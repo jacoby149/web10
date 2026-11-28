@@ -43,6 +43,12 @@ if os.environ.get('FANOUT_CONFIG_F') != '1':
     raise RuntimeError('explicit isolated F opt-in required')
 ROOT = Path(os.environ['FANOUT_STATE'])
 admission = json.loads((ROOT / 'admission.json').read_bytes())
+_windowed_prepare = os.environ.get('DAU_PREPARATION_PATH') == 'windowed'
+if _windowed_prepare and not (admission.get('dau_windowed_preparation') is True
+        and admission.get('purpose') == 'DAU_SUSTAINED_CONTRACT_RATE' and os.environ.get('DAU_CELL_BUNDLE')):
+    raise RuntimeError('windowed preparation requires the exact admitted DAU cell')
+if _windowed_prepare:
+    import dau_windowed_preparation as windowed_prepare
 _read_shard = os.environ.get('DAU_WORKER_ROLE') == 'read'
 if _read_shard and (os.environ.get('DAU_BUNDLE_ACTIVE') != '1' or
         admission.get('purpose') != 'DAU_SUSTAINED_CONTRACT_RATE' or admission.get('dau_calibration_utilization') is not True):
@@ -442,8 +448,15 @@ def compile_query(*args, **kwargs):
         current.setdefault('fanout_scopes', []).append({'reader': reader, 'readable': readable,
             'is_main': False, 'sql_sha256': hashlib.sha256(compiled.encode()).hexdigest()})
         return compiled
-    tree = sqlglot.parse_one(compiled, read='clickhouse')
-    is_main = 'profile_body' in {item.alias_or_name for item in tree.expressions} and bool(tree.args.get('joins'))
+    if _windowed_prepare:
+        is_main, qualified, service, size = windowed_prepare.query_shape(compiled)
+    else:
+        tree = sqlglot.parse_one(compiled, read='clickhouse')
+        is_main = 'profile_body' in {item.alias_or_name for item in tree.expressions} and bool(tree.args.get('joins'))
+        qualified = tree.args.get('qualify') is not None
+        if is_main and qualified:
+            service = tree.args['from_'].this.name
+            size = int(tree.args['limit'].expression.this)
     current.setdefault('fanout_scopes', []).append({'reader': reader, 'readable': readable,
         'is_main': is_main, 'sql_sha256': hashlib.sha256(compiled.encode()).hexdigest()})
     # No global journal/reader lock across ClickHouse I/O. Immutable-receipt
@@ -456,11 +469,9 @@ def compile_query(*args, **kwargs):
         return compiled
     if not is_main:
         return p.compile_query(*args, **kwargs)
-    if tree.args.get('qualify') is None:
+    if not qualified:
         return compiled  # Never silently deduplicate an ordinary caller query.
-    service = tree.args['from_'].this.name
     scope = p.scope_for('main', reader, readable)
-    size = int(tree.args['limit'].expression.this)
     selected = readable[service]
     lanes = build['group_members']
     if set(selected) - set(lanes):
@@ -490,13 +501,23 @@ def compile_query(*args, **kwargs):
         for row in rows:
             row['created_ms'] = p.serve.created_ms(row['created_at'])
         return rows
-    rows = f.merge_page(sources, size, fetch, resolve)
+    if _windowed_prepare:
+        winners = f.merge_page(sources, size, fetch, lambda pointers: windowed_prepare.page_proof(p.run, compiled, pointers),
+            window=size * 2)
+        rows = resolve(winners)
+        fields = ('author_key', 'doc_id', 'group_id', 'created_ms')
+        if [tuple(row[field] for field in fields) for row in rows] != [tuple(row[field] for field in fields) for row in winners]:
+            raise ValueError('canonical result changed after bounded authority selection')
+    else:
+        rows = f.merge_page(sources, size, fetch, resolve)
     if not read_certificate(reader)[0]:
         raise ValueError('canonical generation changed during bounded read')
     if not columns:
         raise ValueError('empty result schema not established')
     pending.set((current['request_id'], columns, [tuple(row[column] for column in columns) for row in rows]))
     current['fanout'] = {'path': MODE, 'canonical_body_reads': True, 'small_groups': len(small), 'seek_groups': len(large)}
+    if _windowed_prepare:
+        current['fanout']['prepare_path'] = 'windowed'
     return MARKER
 
 
@@ -540,7 +561,8 @@ if os.environ.get('HYBRID_K20_PROJECTED') == '1':
     install_full_key_prepare(query_endpoint, project=k20.preparation)
 else:
     install_full_key_prepare(query_endpoint, batch_unique_ids=bool(os.environ.get('DAU_CELL_BUNDLE'))
-        and admission.get('purpose') == 'DAU_SUSTAINED_CONTRACT_RATE' and admission.get('dau_overnight') is True)
+        and admission.get('purpose') == 'DAU_SUSTAINED_CONTRACT_RATE' and admission.get('dau_overnight') is True,
+        restrict=windowed_prepare.prepare_lookup if _windowed_prepare else None)
 
 
 def inventory():

@@ -13,6 +13,7 @@ import sqlglot
 from sqlglot import exp
 
 import arm_f_infrastructure as infrastructure
+from arm_f_prepare import inside_batched_prepare
 from arm_satellite_sql import literal as q
 import dau_sustain_cell_policy as policy
 from dau_sustain_candidate import cached_candidate
@@ -131,7 +132,8 @@ def publish(request, data, real_author, client_id, **kwargs):
 
 f.read_certificate = certify
 f.candidate = cached_candidate(f.candidate)
-e.use_uniform_copy = lambda: e.uniform and not inside_publication.get()
+e.use_uniform_copy = lambda: (e.uniform and not inside_publication.get() and not
+    (f._windowed_prepare and inside_batched_prepare.get()))
 p._compile = memoize_sql(p._compile)
 e.uniform_sql = memoize_sql(e.uniform_sql)
 p.scope_for = scope_for

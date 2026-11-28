@@ -20,6 +20,7 @@ import dau_sustain_parity as parity
 import dau_sustain_scope_transport as transport
 import dau_sustain_timed as timed
 import dau_sustain_workload as wl
+import dau_windowed_verify as windowed
 import dau_serving_bundle as serving
 import engagement_cells as cells
 import engagement_modern as modern
@@ -309,7 +310,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
     if bundle_active:
         driver_fds = serving.driver_limit()
         serving.configure_engine(root, session)
-    cell = cells.boot(root, 'dau-sustain', 'ordinary', 'uniform', aggregate=True, dau=True)
+    experiment = windowed.enabled(approval)
+    old = await windowed.baseline(root, session, packets[0]) if experiment else None
+    cell = cells.boot(root, 'dau-sustain', 'ordinary', 'uniform', aggregate=True, dau=True,
+        dau_preparation_path='windowed' if experiment else None)
     output = cell / 'live'
     output.mkdir(mode=0o700)
     if bundle_active:
@@ -391,6 +395,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
         tokens = await credentials(http, selected, writers)
         driver = timed.HTTPWorkload(http, output, run_id=bundle['run_id'], reader_tokens=tokens,
             writers=writers, writer_tokens=tokens, read_ports=serving.READ_PORTS if bundle_active else ())
+        if experiment:
+            await windowed.verify(root, session, http, packets, tokens, old, output)
         idle = []
         for actor in selected[:3]:
             routed = serving.read_port.set(serving.READ_PORTS[actor['index'] % len(serving.READ_PORTS)] if bundle_active else None)
