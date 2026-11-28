@@ -16,7 +16,7 @@ from sqlglot import exp
 inside_batched_prepare = ContextVar('F_batched_canonical_prepare', default=False)
 
 
-def install(endpoint, *, project=None, batch_unique_ids=False):
+def install(endpoint, *, project=None, batch_unique_ids=False, restrict=None):
     canonical = endpoint._canonical_prepare_docs
     execute = endpoint.ch.execute_query
     selected_author = ContextVar('F_canonical_prepare_author', default=None)
@@ -26,6 +26,8 @@ def install(endpoint, *, project=None, batch_unique_ids=False):
     def exact_lookup(sql, *args, **kwargs):
         pairs = selected_pairs.get()
         if pairs is not None:
+            if restrict is not None:
+                sql = restrict(sql, tuple(pairs))
             values = ','.join('(' + ','.join(exp.Literal.string(item).sql(dialect='clickhouse') for item in pair) + ')'
                 for pair in pairs)
             sql = 'SELECT * FROM (' + sql + ') AS f_full_key_lookup WHERE (author_key,doc_id) IN (' + values + ')'
@@ -63,12 +65,17 @@ def install(endpoint, *, project=None, batch_unique_ids=False):
         result = [None] * len(rows)
         for author, indexed in partitions.items():
             token = selected_author.set(author)
+            pair_token = selected_pairs.set(sorted((author, row['doc_id']) for _, row in indexed)) if restrict else None
+            internal = inside_batched_prepare.set(True) if restrict else None
             try:
                 # ORIGINAL binder: same services/grants/history/visibility,
                 # ambiguity denial, body provenance and missing-row refusal.
                 bound = canonical([row for _, row in indexed], reader, readable)
             finally:
                 selected_author.reset(token)
+                if restrict:
+                    selected_pairs.reset(pair_token)
+                    inside_batched_prepare.reset(internal)
             for (index, _), row in zip(indexed, bound, strict=True):
                 result[index] = row
         return result

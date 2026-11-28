@@ -51,6 +51,10 @@ def uniform_guard(sql, current, *, parse=parse_sql):
 
 
 def classify(sql, callers, current, *, parse=parse_sql):
+    if '/* DAU_PREPARE_EXACT_HISTORY */' in sql:
+        return 'bounded_preparation'
+    if '/* DAU_WINDOW_AUTHORITY */' in sql:
+        return 'window_authority'
     try:
         tree = parse(sql)
     except Exception:

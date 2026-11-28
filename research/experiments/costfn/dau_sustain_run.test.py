@@ -958,6 +958,48 @@ class DiverseCellPolicy(unittest.TestCase):
             self.assertEqual(candidate(sql, group, after, limit), arm_satellite_serve.candidate_sql(sql, group, after, limit))
         original.assert_called_once()
 
+    def test_page_window_bounds_physical_history_without_removing_authority(self):
+        with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[3] / 'api'), *sys.path]):
+            from app.v3.services.safe_query import build_safe_query
+        from sqlglot import exp
+        import dau_windowed_preparation as windowed
+
+        compiled = build_safe_query('SELECT DISTINCT doc_id,author_key,posted_by,body,ad_mode,ad_target '
+            "FROM posts WHERE doc_id IN ('same')", {'posts': ['allowed']}, member_key='reader')
+        keys = (('one', 'same'), ('two', 'same'))
+        sql = windowed.prepare_lookup(compiled, keys)
+        tree = windowed.parse(sql)
+        tables = {node.name: node for node in tree.find_all(exp.Table)}
+        docs = tables['documents'].find_ancestor(exp.Select)
+        links = tables['doc_groups'].find_ancestor(exp.Select)
+        self.assertIn("(author_key, doc_id) IN ((UNHEX('6f6e65'), UNHEX('73616d65')), "
+            "(UNHEX('74776f'), UNHEX('73616d65')))", str(docs.args['where']))
+        self.assertIn("doc_id IN (UNHEX('73616d65'))", str(links.args['where']))
+        self.assertNotIn('deleted =', str(docs.args['where']))
+        self.assertNotIn('deleted =', str(links.args['where']))
+        self.assertTrue({'user_blacklist', 'group_blacklist', 'group_hidden_docs', 'banned_users'} <= tables.keys())
+        self.assertIs(sql, windowed.prepare_lookup(compiled, keys))
+        self.assertNotEqual(sql, windowed.prepare_lookup(compiled, keys[:1]))
+
+    def test_overfetch_authorizes_then_cuts_and_retains_alternative_routes(self):
+        from arm_f import merge_page, key
+
+        def pointer(author, doc, group, ms):
+            return dict(author_key=author, doc_id=doc, group_id=group, created_ms=ms)
+
+        denied, stale, valid, third = (pointer('a', 'd', 'first', 4), pointer('a', 'v', 'first', 3),
+            pointer('a', 'v', 'second', 3), pointer('b', 'w', 'first', 2))
+        fourth = pointer('c', 'z', 'second', 1)
+        routes = {'first': [denied, stale, third], 'second': [valid, fourth]}
+        def fetch(group, after, limit):
+            return [row for row in routes[group] if after is None or key(row) > key(after)][:limit]
+        received = []
+        def authority(window):
+            received.append(window)
+            return [row for row in window if row not in (denied, stale)]
+        self.assertEqual(merge_page(list(routes), 2, fetch, authority, window=4), [valid, third])
+        self.assertEqual(received, [[denied, stale, valid, third, fourth]])
+
     def test_unique_canonical_prepare_batches_full_keys_but_collision_still_partitions(self):
         calls, inside = [], []
         endpoint = SimpleNamespace(ch=SimpleNamespace(execute_query=lambda sql: calls.append(sql)))

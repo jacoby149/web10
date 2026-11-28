@@ -1,3 +1,6 @@
+6.32.79 || 28.11.2026
+research: add the isolated DAU windowed-preparation treatment. Resolve canonical history and visibility on over-fetched keys before materializing survivors; constrain the binder's physical history reads and retain exact-input SQL reuse. Require old/new native cost evidence and all 150 exact reader responses before calibration; native verdict pending.
+
 6.32.77 || 28.11.2026
 research: read the DAU serving pool counters from the pinned ClickHouse client's HTTP pool manager, not its backend wrapper. Keep the recorded configuration, frozen inputs, and acceptance gates unchanged.
 

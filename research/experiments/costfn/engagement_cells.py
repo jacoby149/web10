@@ -63,7 +63,7 @@ def serving_state(parent, cell, profile_name):
 
 
 def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1', aggregate=False, projected=False,
-         hybrid=False, dau=False):
+         hybrid=False, dau=False, dau_preparation_path=None):
     parent = Path(parent)
     approval = json.loads((parent / 'admission.json').read_bytes())
     import dau_serving_bundle as serving
@@ -71,9 +71,13 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
     completion = approval.get('engagement_completion_admitted') is True
     if dau:
         from dau_sustain_cell_policy import validate
-        if (name, profile_name, mode, serving_mode, aggregate, projected, hybrid) != (
-                'dau-sustain', 'ordinary', 'uniform', 'F_DOCUMENT_STREAM_V1', True, False, False):
+        if ((profile_name, mode, serving_mode, aggregate, projected, hybrid) != (
+                'ordinary', 'uniform', 'F_DOCUMENT_STREAM_V1', True, False, False)
+                or (name != 'dau-sustain' and not (name == 'dau-prepare-baseline' and dau_preparation_path == 'baseline'))):
             raise ValueError('DAU overlay requires the admitted indexed uniform cell')
+        if dau_preparation_path is not None and (dau_preparation_path not in ('baseline', 'windowed')
+                or approval.get('dau_windowed_preparation') is not True or not bundle_active):
+            raise ValueError('explicit DAU preparation treatment and one bundled host required')
         bundle_path = parent / 'dau-cell-bundle.json'
         bundle = json.loads(bundle_path.read_bytes())
         validate(approval, bundle['scope_proof'], bundle['writers'])
@@ -116,6 +120,8 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
     if dau:
         entry = 'dau_sustain_cell'
         env['DAU_CELL_BUNDLE'] = '/dau-cell-bundle.json'
+        if dau_preparation_path is not None:
+            env['DAU_PREPARATION_PATH'] = dau_preparation_path
         volumes.append(str(bundle_path) + ':/dau-cell-bundle.json:ro')
     settings = {'volumes': volumes, 'environment': env,
         'command': ['uv', 'run', 'uvicorn', entry + ':application', '--host', '0.0.0.0', '--port', '80', '--no-access-log']}
