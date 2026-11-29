@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.32.85 CPU profile and calibration stop] **RD4-DAU-8X16-CPU-REPLAY** — sealed-store restore and reader CPU profile complete. Eight readers clear the average calibration offer but not the peak-burst drain; no sustained windows. Preserve both snapshots, the prediction and verified evidence; amend draft v8 without a capacity claim. [Results](../../research/experiments/costfn/evidence/dau-reader-8x16-20261129/RESULTS.md).
+
 - [✓ 6.32.66 local] **One neutral navbar entry button** — the "Open web10 social" navbar button keeps Home's outline treatment on App Store, Freedom, Docs, Appearance and their detail routes in both themes; the shared tabs no longer render a brand fill.
 
 - [✓ 6.32.65 local] **Charcoal Dark marketing tabs** — extend the Dark Home header palette to all shared marketing routes without changing the Light navbar or page canvases.
