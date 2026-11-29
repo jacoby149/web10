@@ -42,3 +42,31 @@ calibration. No grants or reader identities were substituted. Warm-up,
 peak, average, drain, and their latency and debt measurements did not run.
 This is a fixture authority finding, not a bound on sustainable throughput
 or a verdict on the host's resource envelope (\pr{1706}).
+
+The amended calibration used 150 independently authorized Following readers
+on a 32-logical-CPU cloud guest. An initial eight-reader, 16-slot proposal
+was not run, and a four-reader, 40-slot proposal was superseded before
+restart. The subsequent four-reader, 64-slot configuration backed up at
+the average offer with near-one-core use per reader process and no sampled
+handler ceiling hit (\pr{1766}). Its prepared snapshot was restored with
+matching native counts, reader census and three exact HTTP spot checks.
+
+On that restore, a one-feed-per-second probe used 1.3065 reader-process
+CPU-seconds per completed feed. Isolated means were 1.174 for the main
+request and 0.185 for its three overlapping follow-up requests. The earlier
+windowed run's sampled CPU and in-window completions imply about 0.91
+CPU-seconds per feed, but use different observation intervals. The earlier
+workers had served all 150 oracle checks before calibration, while the
+restored workers had served three. On 11 paired first and repeat requests,
+median main-handler compile/resolution time fell from 1.390 to 0.442 seconds;
+that elapsed bucket includes native work and is not a CPU attribution.
+
+Before activating eight readers with 16 slots each, the measured CPU demand
+predicted a CPU-only ceiling of 6.12 complete feeds/s, above the average
+offer but below the peak. In calibration, 344 of 348 feeds completed within
+the 120-second average offer (2.867/s), and 208 of 900 within the 60-second
+peak burst (3.467/s). All submitted feeds eventually completed, but only
+584 of 1,248 had finished at the drain deadline. All eight handler pools
+filled while sampled ClickHouse concurrency peaked at 16 of 256. Warm-up,
+sustained read windows and the publication stream were not admitted; these
+results do not establish concurrent mixed-load capacity.

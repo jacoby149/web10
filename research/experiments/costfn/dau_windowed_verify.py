@@ -140,6 +140,11 @@ def snapshot_restore_proof(root, approval):
             or seal['selection_sha256'] != digest(root / 'dau-diverse-reader-selection.json')
             or seal['cell_bundle_sha256'] != digest(root / 'dau-cell-bundle.json')):
         raise ValueError('matching restored prepared snapshot is required before calibration')
+    if approval.get('dau_prepared_snapshot_id') is not None:
+        if (str(value['snapshot_id']) != approval['dau_prepared_snapshot_id']
+                or digest(root / 'dau-replay-cell-bundle.json') != value['replay_bundle_sha256']
+                or digest(root / 'dau-replay-composition.json') != value['replay_composition_sha256']):
+            raise ValueError('restored identity does not bind the successor serving receipts')
     return value
 
 

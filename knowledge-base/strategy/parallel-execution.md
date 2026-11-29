@@ -2,6 +2,7 @@
 
 ### Lane: rd4-events-layout-clock
 **Owns:** research/experiments/costfn/, additive CI, serialized knowledge-base/ and AGENTS.md updates; ordinary API/production read-only.
+- [✓ 6.32.85 CPU profile and calibration stop; sustained NOT RUN] **RD4-DAU-8X16-CPU-REPLAY** — restore sealed snapshot without rebuilding, profile complete-feed CPU and its main/follow-up split, then verify and test eight 16-slot readers. Average offer clears; peak burst drain fails. Both snapshots retained; private custody and cleanup verified, draft v8 updated. [Results](../../research/experiments/costfn/evidence/dau-reader-8x16-20261129/RESULTS.md).
 - [✓ 6.28.9 model and plan only] **RD4-HYBRID-K20-PREFLIGHT** — bank the reproducible no-engine K20 and fault model and separate logical-byte reporting from the R630 physical disk allowance. [Findings and gates](../../research/experiments/costfn/HYBRID-K20-PREFLIGHT.md).
 - [✓ 6.28.10 source only] **RD4-HYBRID-K20-CURRENT-ADAPTER** — invoke the unchanged indexed K20 cell after native slice preparation; validate ordered-response parity status, exact SQL/receipt attribution and sampled cost scope.
 - [✓ 6.28.11 source only] **RD4-HYBRID-K20-SLICE-SOURCE** — fixed slice and baseline-only runner; rebuild furniture for the sliced generation and refuse unsliced oracle mismatch before measuring. Native baseline reproduction, challenger arms and fault suite remain open.

@@ -46,10 +46,10 @@ loss. In one historical 1,000-group trial, batching reduced median handler
 time from 7.64\,s to 363\,ms, but cost more at one group. Two full-store
 hybrid reads of a synthetic million-account store matched the exact ordered
 oracle and read 93.0\,MB of logical data each, 24.5\% below a previously
-measured indexed read; complete HTTP wall time increased. A separate
-sustained-load preflight found one qualifying reader for a 150-reader
-identical-authority workload. No calibration or concurrent capacity result
-follows.
+ measured indexed read; complete HTTP wall time increased. A separate
+ 150-reader calibration with eight reader processes completed 344 of 348
+ feeds within the average offer and 208 of 900 within the peak burst. It
+ missed the drain gate; the sustained mixed workload did not run.
 \end{abstract}
 \maketitle
 
@@ -947,9 +947,10 @@ The historical trial found 7.64\,s versus 363\,ms handler time at 1,000
 groups, with a cost at one group. The later experiments distinguish precomputed
 counts from selective physical access, reject decomposing entire bodies, and
 show that lowering read volume need not lower complete response time. Two
-post-merge hybrid reads passed exact parity; the sustained run stopped before
-calibration on reader authority. Production cross-node integration, revocation
-bounds, and broader parser/media correctness remain open.
+post-merge hybrid reads passed exact parity. A revised reader pool cleared
+the original authority preflight, but the eight-reader peak calibration
+missed its drain gate. Production cross-node integration, revocation bounds,
+and broader parser/media correctness remain open.
 
 The contribution is the combination: user-managed access and
 application-defined computation on the same shared columnar store,
