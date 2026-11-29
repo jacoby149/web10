@@ -1,3 +1,6 @@
+6.32.83 || 29.11.2026
+research: supersede the unrun reader-headroom proposal with four readers at 64 slots each, 128 retained connections each, and a 256-query engine ceiling. Add a pre-calibration snapshot seal and identity-only restore gate without changing the serving query, publication stream or workload.
+
 6.32.82 || 29.11.2026
 research: add the explicitly admitted DAU reader-headroom profile: eight readers with 16 slots each, 32 retained engine connections per reader, and 96 native concurrent queries. Keep the windowed serving path, publisher, frozen workload and prior profiles unchanged; native verdict pending.
 

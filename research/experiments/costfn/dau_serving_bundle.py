@@ -8,8 +8,11 @@ from contextvars import ContextVar
 
 
 READ_PORTS = (6101, 6102, 6103, 6104)
-HEADROOM_PORTS = tuple(range(6101, 6109))
-HEADROOM = 'reader-headroom-v1'
+HEADROOM_PORTS = READ_PORTS
+# The inherited admission bytes are immutable; this name records which
+# configuration actually executes under the subsequent operator direction.
+HEADROOM_ADMISSION = 'reader-headroom-v1'
+HEADROOM = 'reader-4x64-v2'
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1
@@ -36,7 +39,7 @@ def headroom_enabled(approval):
     selected = approval.get('dau_serving_profile')
     if selected is None:
         return False
-    if selected != HEADROOM or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
+    if selected not in (HEADROOM_ADMISSION, HEADROOM) or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
         raise ValueError('reader headroom requires the admitted windowed DAU cell')
     return True
 
@@ -50,11 +53,11 @@ def selected_worker_profile():
 
 
 def pool_size(headroom, role):
-    return 32 if headroom and role == 'read' else POOL_KEEPALIVE
+    return 128 if headroom and role == 'read' else POOL_KEEPALIVE
 
 
 def engine_concurrency(headroom):
-    return 96 if headroom else ENGINE_CONCURRENCY
+    return 256 if headroom else ENGINE_CONCURRENCY
 
 
 def driver_limit():
@@ -81,7 +84,7 @@ def engine_xml(headroom=False):
 
 
 def worker_layout(headroom=False):
-    slots = 16 if headroom else READ_TOKENS
+    slots = 64 if headroom else READ_TOKENS
     return [(80, 'write', WRITE_TOKENS), *[(number, 'read', slots) for number in range(81, 81 + len(ports(headroom)))]]
 
 
