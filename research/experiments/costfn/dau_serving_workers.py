@@ -1,6 +1,7 @@
 """Run four isolated read processes and the single canonical publication owner."""
 
 import os
+import json
 from pathlib import Path
 import shutil
 import signal
@@ -8,11 +9,14 @@ import subprocess
 import sys
 import time
 
-from dau_serving_bundle import worker_layout
+from dau_serving_bundle import headroom_enabled, selected_worker_profile, worker_layout
 
 
 def main():
     parent = Path(os.environ['FANOUT_STATE'])
+    headroom = headroom_enabled(json.loads((parent / 'admission.json').read_bytes()))
+    if selected_worker_profile() != headroom:
+        raise ValueError('serving worker profile differs from admission')
     workers = []
 
     def stop(signum, frame):
@@ -21,7 +25,7 @@ def main():
     for signum in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signum, stop)
     try:
-        for index, (port, role, tokens) in enumerate(worker_layout()):
+        for index, (port, role, tokens) in enumerate(worker_layout(headroom)):
             env = {**os.environ, 'DAU_BUNDLE_ACTIVE': '1', 'DAU_THREAD_TOKENS': str(tokens), 'DAU_WORKER_ROLE': role,
                    'DAU_WORKER_PORT': str(port)}
             if role == 'read':

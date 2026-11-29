@@ -28,8 +28,8 @@ def clients():
     pool = None
     if os.environ.get('DAU_BUNDLE_ACTIVE') == '1':
         from clickhouse_connect.driver.httputil import get_pool_manager
-        from dau_serving_bundle import POOL_KEEPALIVE
-        pool = get_pool_manager(maxsize=POOL_KEEPALIVE, block=False)
+        from dau_serving_bundle import pool_size, selected_worker_profile
+        pool = get_pool_manager(maxsize=pool_size(selected_worker_profile(), os.environ.get('DAU_WORKER_ROLE')), block=False)
     def client(*args, **kwargs):
         # Pinned1.6 computes progress_interval from this number during init and
         # cannot accept None there. Disable the actual read deadline AFTER init;

@@ -139,6 +139,18 @@ def append_only_audit(session, output, started, ended):
     return not (rows or changes)
 
 
+def verify_no_reader_delivery_writes(session, output, label, start):
+    """Verify the seeded 24h delivery dedupe held; never bypass its live read."""
+    session.query('dau_flush_writer_only_' + label, 'SYSTEM FLUSH LOGS')
+    rows, identity = session.rows('dau_writer_only_' + label, 'SELECT count() AS inserts,sum(written_rows) AS rows '
+        "FROM system.query_log WHERE type='QueryFinish' AND query_kind='Insert' AND written_rows>0 "
+        "AND has(tables,'web10.content_events') AND event_time_microseconds>=parseDateTime64BestEffort("
+        + q(start.isoformat()) + ",6,'UTC')")
+    save(output / ('writer-only-' + label + '.json'), dict(counts=rows, proof=native.native_finish(session, identity)))
+    if len(rows) != 1 or int(rows[0]['inserts']) or int(rows[0]['rows']):
+        raise ValueError('new reader-delivery writes violated the writer-only traffic fence')
+
+
 def resource_debt(session, phase, in_flight, disk):
     parts, _ = session.rows('dau_timed_parts', "SELECT table,count() AS n FROM system.parts WHERE database='web10' AND active "
         "AND table IN ('documents','engagement_documents','content_events','doc_groups') GROUP BY table")
@@ -307,9 +319,11 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
     session = modern.Session(root)
     preserved = preserve_precalibration_cell(root, session)
     bundle_active = serving.enabled(approval)
+    headroom = serving.headroom_enabled(approval)
+    ports = serving.ports(headroom) if bundle_active else ()
     if bundle_active:
         driver_fds = serving.driver_limit()
-        serving.configure_engine(root, session)
+        serving.configure_engine(root, session, headroom=headroom)
     experiment = windowed.enabled(approval)
     comparison = None
     if experiment and (root / 'dau-oracle-clock-repair.json').is_file():
@@ -317,16 +331,18 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
         source = paths[0] if paths else preserved / 'live/preparation-comparison.json'
         windowed.repair_report(root, root / 'costfn-task-diverse.json', source)
         comparison = read(source)
-    old = await windowed.baseline(root, session, packets[0]) if experiment else None
+    old = await windowed.baseline(root, session, packets[0]) if experiment and not headroom else None
     cell = cells.boot(root, 'dau-sustain', 'ordinary', 'uniform', aggregate=True, dau=True,
         dau_preparation_path='windowed' if experiment else None)
     output = cell / 'live'
     output.mkdir(mode=0o700)
     if bundle_active:
-        save(output / 'serving-bundle.json', dict(read_processes=len(serving.READ_PORTS), publication_processes=1,
-            read_thread_tokens=serving.READ_TOKENS, publication_thread_tokens=serving.WRITE_TOKENS,
-            query_threads=serving.ENGINE_THREADS, server_concurrent_queries=serving.ENGINE_CONCURRENCY,
-            merge_pool=serving.MERGE_POOL, retained_connections_per_process=serving.POOL_KEEPALIVE,
+        save(output / 'serving-bundle.json', dict(profile=approval.get('dau_serving_profile'),
+            read_processes=len(ports), publication_processes=1, read_thread_tokens=serving.worker_layout(headroom)[1][2],
+            publication_thread_tokens=serving.WRITE_TOKENS, query_threads=serving.ENGINE_THREADS,
+            server_concurrent_queries=serving.engine_concurrency(headroom), merge_pool=serving.MERGE_POOL,
+            retained_connections_per_process=serving.pool_size(headroom, 'read'),
+            retained_publication_connections=serving.pool_size(headroom, 'write'),
             api_nofile=memory.DAU_API_NOFILE, engine_nofile=serving.ENGINE_NOFILE, driver_nofile=driver_fds))
     http = HTTP(cell, session, cell / 'http')
     envelope = approval['dau_envelope']
@@ -337,7 +353,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
     save(output / 'api-descriptor-preflight.json', limits)
     worker_processes = {}
     if bundle_active:
-        worker_processes = serving.worker_pids(limits)
+        worker_processes = serving.worker_pids(limits, headroom=headroom)
         save(output / 'api-worker-pids.json', worker_processes)
         native_limits = memory.api_descriptors(pids[0])
         if any((row['soft'], row['hard']) != (serving.ENGINE_NOFILE, serving.ENGINE_NOFILE) for row in native_limits):
@@ -400,12 +416,13 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
             reason='verified derived-cache bootstrap, not scheduled publication'))
         tokens = await credentials(http, selected, writers)
         driver = timed.HTTPWorkload(http, output, run_id=bundle['run_id'], reader_tokens=tokens,
-            writers=writers, writer_tokens=tokens, read_ports=serving.READ_PORTS if bundle_active else ())
+            writers=writers, writer_tokens=tokens, read_ports=ports)
         if experiment:
             await windowed.verify(root, session, http, packets, tokens, old, output, comparison=comparison)
+        read_only_start = datetime.now(UTC)
         idle = []
         for actor in selected[:3]:
-            routed = serving.read_port.set(serving.READ_PORTS[actor['index'] % len(serving.READ_PORTS)] if bundle_active else None)
+            routed = serving.read_port.set(ports[actor['index'] % len(ports)] if ports else None)
             try:
                 value = await http.sequence(tokens[actor['reader']], actor['groups'], phase='idle')
             finally:
@@ -425,6 +442,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
         if not drained:
             await cal.drain(None)
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
+        if headroom:
+            await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'calibration', read_only_start)
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
         storage = await asyncio.to_thread(verify_storage, root, output)
@@ -444,6 +463,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability):
         writers_dispatch = result.pop('writer_dispatch')
         # Native work that exceeded the drain gate is still retained and awaited.
         await asyncio.gather(readers_dispatch.drain(None), writers_dispatch.drain(None))
+        if headroom:
+            await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'sustained', measured_start)
         after = await asyncio.to_thread(native.views_bookend, session, packets, 'after')
         save(output / 'raw-views-after.json', after)
         append_only = await asyncio.to_thread(verify_delivery_stability, session, output, measured_start, measured_end)

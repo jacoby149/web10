@@ -1,3 +1,6 @@
+6.32.82 || 29.11.2026
+research: add the explicitly admitted DAU reader-headroom profile: eight readers with 16 slots each, 32 retained engine connections per reader, and 96 native concurrent queries. Keep the windowed serving path, publisher, frozen workload and prior profiles unchanged; native verdict pending.
+
 6.32.80 || 29.11.2026
 research: align each DAU oracle view check with the individual response before offering the next reader. Preserve the original mismatched-clock attempt and successful scan comparison; permit only an explicitly proven, archived, no-calibration successor on the same store. Neither the response nor the workload changes.
 

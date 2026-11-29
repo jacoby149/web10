@@ -51,9 +51,9 @@ class HTTP:
         if setup_group:
             row.update(setup_only=True, request_timeout_seconds=options['timeout'])
         try:
-            from dau_serving_bundle import READ_PATHS, READ_PORTS, read_port
+            from dau_serving_bundle import HEADROOM_PORTS, READ_PATHS, read_port
             port = read_port.get()
-            if port is not None and (port not in READ_PORTS or path not in READ_PATHS):
+            if port is not None and (port not in HEADROOM_PORTS or path not in READ_PATHS):
                 raise ValueError('DAU reader transport cannot route mutation or non-workload paths')
             destination = f'http://127.0.0.1:{port}{path}' if port is not None else path
             response = await self.client.post(destination, json=body, headers=headers, **options)

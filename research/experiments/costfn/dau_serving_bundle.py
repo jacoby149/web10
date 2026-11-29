@@ -8,6 +8,8 @@ from contextvars import ContextVar
 
 
 READ_PORTS = (6101, 6102, 6103, 6104)
+HEADROOM_PORTS = tuple(range(6101, 6109))
+HEADROOM = 'reader-headroom-v1'
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1
@@ -30,6 +32,31 @@ def enabled(approval):
         and approval.get('dau_overnight') is True and approval.get('dau_calibration_utilization') is True)
 
 
+def headroom_enabled(approval):
+    selected = approval.get('dau_serving_profile')
+    if selected is None:
+        return False
+    if selected != HEADROOM or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
+        raise ValueError('reader headroom requires the admitted windowed DAU cell')
+    return True
+
+
+def ports(headroom=False):
+    return HEADROOM_PORTS if headroom else READ_PORTS
+
+
+def selected_worker_profile():
+    return os.environ.get('DAU_SERVING_PROFILE') == HEADROOM
+
+
+def pool_size(headroom, role):
+    return 32 if headroom and role == 'read' else POOL_KEEPALIVE
+
+
+def engine_concurrency(headroom):
+    return 96 if headroom else ENGINE_CONCURRENCY
+
+
 def driver_limit():
     soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
     if hard != resource.RLIM_INFINITY and hard < DRIVER_NOFILE:
@@ -39,9 +66,9 @@ def driver_limit():
     return dict(soft=resource.getrlimit(resource.RLIMIT_NOFILE)[0], hard=hard)
 
 
-def engine_xml():
+def engine_xml(headroom=False):
     return f'''<clickhouse>
-  <max_concurrent_queries>{ENGINE_CONCURRENCY}</max_concurrent_queries>
+  <max_concurrent_queries>{engine_concurrency(headroom)}</max_concurrent_queries>
   <background_pool_size>{MERGE_POOL}</background_pool_size>
   <background_merges_mutations_concurrency_ratio>2</background_merges_mutations_concurrency_ratio>
   <merge_tree>
@@ -53,8 +80,9 @@ def engine_xml():
 '''
 
 
-def worker_layout():
-    return [(80, 'write', WRITE_TOKENS), *[(number, 'read', READ_TOKENS) for number in range(81, 81 + len(READ_PORTS))]]
+def worker_layout(headroom=False):
+    slots = 16 if headroom else READ_TOKENS
+    return [(80, 'write', WRITE_TOKENS), *[(number, 'read', slots) for number in range(81, 81 + len(ports(headroom)))]]
 
 
 def write_public_config(path, text):
@@ -63,7 +91,7 @@ def write_public_config(path, text):
     path.chmod(0o444)
 
 
-def configure_engine(root, session):
+def configure_engine(root, session, *, headroom=False):
     """Restart only the owned engine with the bundle; do not rebuild tables."""
     from arm_f_infrastructure import CANONICAL_TABLES
     from arm_f_native import save
@@ -82,7 +110,7 @@ def configure_engine(root, session):
     original = json.loads(overlays.read_bytes())
     clickhouse = original['services']['clickhouse']
     config = root / 'dau-serving-bundle.xml'
-    write_public_config(config, engine_xml())
+    write_public_config(config, engine_xml(headroom))
     profile = root / 'dau-serving-profile.xml'
     write_public_config(profile, f'<clickhouse><profiles><default><max_threads>{ENGINE_THREADS}</max_threads>'
         '</default></profiles></clickhouse>\n')
@@ -102,7 +130,7 @@ def configure_engine(root, session):
     rows, _ = session.rows('dau_bundle_engine_readback', "SELECT name,value FROM system.server_settings WHERE name IN "
         "('max_concurrent_queries','background_pool_size','background_merges_mutations_concurrency_ratio')")
     actual = {row['name']: int(row['value']) for row in rows}
-    if actual != {'max_concurrent_queries': ENGINE_CONCURRENCY, 'background_pool_size': MERGE_POOL,
+    if actual != {'max_concurrent_queries': engine_concurrency(headroom), 'background_pool_size': MERGE_POOL,
             'background_merges_mutations_concurrency_ratio': 2}:
         raise ValueError('live ClickHouse concurrency settings differ from the DAU bundle')
     rows, _ = session.rows('dau_bundle_merge_tree_readback', 'SELECT name,value FROM system.merge_tree_settings WHERE name IN ('
@@ -118,8 +146,8 @@ def configure_engine(root, session):
         verified_generation=certificate['canonical_generation']))
 
 
-def worker_pids(descriptors, *, proc=Path('/proc')):
-    """Resolve all five real Uvicorn processes within the owned API cgroup."""
+def worker_pids(descriptors, *, proc=Path('/proc'), headroom=False):
+    """Resolve each real Uvicorn process within the owned API cgroup."""
     result = {}
     for row in descriptors:
         pid = row['pid']
@@ -133,7 +161,7 @@ def worker_pids(descriptors, *, proc=Path('/proc')):
         if port in result:
             raise ValueError('duplicate live DAU worker port')
         result[port] = pid
-    if set(result) != {port for port, _, _ in worker_layout()}:
+    if set(result) != {port for port, _, _ in worker_layout(headroom)}:
         raise ValueError('live DAU worker layout differs from the serving bundle')
     return result
 
