@@ -31,6 +31,20 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(bundle.pool_size(True, 'write'), 16)
         self.assertIn('<max_concurrent_queries>256</max_concurrent_queries>', bundle.engine_xml(True))
         self.assertIn('<background_pool_size>8</background_pool_size>', bundle.engine_xml(True))
+
+    def test_prepared_eight_reader_successor(self):
+        approval = dict(purpose='DAU_SUSTAINED_CONTRACT_RATE', dau_overnight=True,
+            dau_calibration_utilization=True, dau_windowed_preparation=True, dau_serving_profile=bundle.EIGHT)
+        with self.assertRaises(ValueError):
+            bundle.headroom_enabled(approval)
+        selected = bundle.headroom_enabled(dict(approval, dau_prepared_snapshot_id='257042090'))
+        self.assertEqual(bundle.ports(selected), tuple(range(6101, 6109)))
+        self.assertEqual(bundle.worker_layout(selected), [(80, 'write', 4),
+            *[(port, 'read', 16) for port in range(81, 89)]])
+        self.assertEqual(bundle.pool_size(selected, 'read'), 32)
+        self.assertEqual(bundle.pool_size(selected, 'write'), 16)
+        self.assertEqual(bundle.engine_concurrency(selected), 256)
+
     def test_bundle_has_one_publication_owner_and_deliberate_native_thread_budget(self):
         roles = bundle.worker_layout()
         self.assertEqual([port for port, role, _ in roles if role == 'write'], [80])

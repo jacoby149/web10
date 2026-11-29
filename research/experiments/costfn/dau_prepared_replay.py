@@ -1,0 +1,201 @@
+"""Profile then replay the one admitted, sealed DAU store without rebuilding it."""
+import argparse
+import asyncio
+from datetime import UTC, datetime, timedelta
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import uuid
+
+import arm_f_cloud as cloud
+from arm_f_native import save
+import arm_t
+from costfn_task import digest, read
+import dau_reader_cpu_profile as profiling
+import dau_serving_bundle as serving
+import dau_sustain_live as live
+import dau_sustain_readers as readers
+import dau_sustain_run as run
+import dau_sustain_scope_proof as scope
+import engagement_certificates as certificates
+import engagement_cells as cells
+import engagement_composition_setup as parts
+import engagement_modern as modern
+
+
+ORIGINAL_HOST = 624558088
+SEAL = '5f0f94833046ac2ef84479784caf252cc381a6f145784eab5709eb8977d0b361'
+
+
+def deadline_guard(lease, root):
+    cloud.validate(lease)
+    now = datetime.now(UTC)
+    expected = datetime.fromtimestamp(lease['deadline'], UTC)
+    actual = subprocess.check_output(['systemctl', 'show', 'fanout-hard-stop.timer',
+        '-p', 'NextElapseUSecRealtime', '--value'], text=True).strip()
+    if (not cloud.prepared_dau(lease) or lease.get('restored_snapshot_id') != cloud.PREPARED_DAU
+            or lease['droplet_id'] == ORIGINAL_HOST or lease['droplet_id'] != arm_t.digitalocean_id()
+            or now >= expected - timedelta(minutes=55)
+            or actual != expected.strftime('%a %Y-%m-%d %H:%M:%S UTC')):
+        raise ValueError('exact fresh restored lease and armed backstop required')
+    subprocess.run(['systemctl', 'is-active', '--quiet', 'fanout-hard-stop.timer'], check=True)
+    # Do not start on a delivery state whose dedupe TTL could expire during
+    # profiling, calibration, the complete contracted windows or native drain.
+    prepared = read(root / 'costfn-task-snapshotprep.json')['attempts'][-1]
+    if now >= datetime.fromisoformat(prepared['started_utc']) + timedelta(hours=22):
+        raise ValueError('prepared reader delivery window too old to run writer-only experiment')
+    return run.verify_diverse_guest()
+
+
+def initial_receipts(root):
+    original = root / 'dau-replay-original'
+    paths = ['admission.json', 'evidence/operation.json', 'certification.json',
+        'profile-ordinary.json', 'profile-fixture.json']
+    paths.extend(str(path.relative_to(root)) for path in certificates.receipt_paths(root).values())
+    if not original.exists():
+        stage = original.with_suffix('.staging')
+        stage.mkdir(mode=0o700)
+        for relative in paths:
+            target = stage / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(root / relative, target)
+        stage.rename(original)
+    certificate = read(original / 'certification.json')
+    for key, path in certificates.receipt_paths(root).items():
+        relative = path.relative_to(root)
+        if (digest(original / relative) != certificate['receipts'][key]
+                or read(original / relative)['droplet_id'] != ORIGINAL_HOST):
+            raise ValueError('restored source certificate receipt changed')
+    return original, certificate
+
+
+def admission(root, lease, original, profile):
+    src = Path(__file__).resolve().parents[3]
+    sha = subprocess.check_output(['git', '-C', str(src), 'rev-parse', 'HEAD'], text=True).strip()
+    subprocess.run(['git', '-C', str(src), 'diff', '--quiet', 'HEAD'], check=True)
+    inherited = read(original / 'admission.json')
+    if inherited['droplet_id'] != ORIGINAL_HOST or inherited['costfn_task_id'] != 'dau-headroom-20261129':
+        raise ValueError('unexpected snapshot predecessor')
+    stamp = lambda field: datetime.fromtimestamp(lease[field], UTC).isoformat()
+    value = dict(inherited, droplet_id=lease['droplet_id'], costfn_task_id=lease['costfn_task_id'],
+        approved_utc=stamp('created_epoch'), deadline_utc=stamp('deadline'), hybrid_k20_source_commit=sha,
+        dau_serving_profile=profile, dau_prepared_snapshot_id=cloud.PREPARED_DAU)
+    run.admission_gate(value)
+    run.diverse_host_admission(value)
+    save(root / 'admission.json', value)
+    modern.operation(root)
+    return value
+
+
+def census(root, session, before):
+    counts = run.store_counts(session)
+    frozen = read(root / 'dau-diverse-reader-census.json')
+    manifest = read(root / 'input/manifest.json')
+    query = readers.census_sql(manifest['origin'], manifest['provider'])
+    if query != frozen['sql'] or counts != before['counts']:
+        raise ValueError('restored store native counts or census predicate differ')
+    rows, identity = session.rows('dau_prepared_replay_census', query, setup_seconds=600)
+    native = session.native(identity)
+    if (native['query_id'], native['type'], int(native['exception_code'])) != (identity, 'QueryFinish', 0):
+        raise ValueError('restored reader census has no exact native finish')
+    selected = read(root / 'dau-diverse-reader-selection.json')['readers']
+    census_hash = hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+    if rows != frozen['rows'] or readers.selection(rows) != selected or census_hash != before['census_sha256']:
+        raise ValueError('restored census or frozen selected readers changed')
+    return dict(counts=counts, hash=census_hash, qualifying=len(rows), selected=len(selected), native=native)
+
+
+def bind(root, lease, guest, original, cert, approval):
+    seal_file = root / 'dau-prepared-snapshot-seal.json'
+    if digest(seal_file) != SEAL:
+        raise ValueError('expected exact sealed prepared snapshot')
+    seal = read(seal_file)
+    for name, key in [('dau-cell-bundle.json', 'cell_bundle_sha256'),
+                      ('dau-diverse-reader-selection.json', 'selection_sha256'),
+                      ('dau-reader-oracles/oracle-index.json', 'oracle_index_sha256')]:
+        if digest(root / name) != seal[key]:
+            raise ValueError('prepared shell contains a modified sealed input: ' + name)
+    session = modern.Session(root)
+    run.verify_envelope(root)
+    cert_generation = cert['canonical_generation']
+    generation, _ = certificates.counts.generation(session)
+    composition = read(root / 'composition-proof.json')
+    bundle = read(root / 'dau-cell-bundle.json')
+    if (cert['droplet_id'] != ORIGINAL_HOST or generation != cert_generation
+            or composition['droplet_id'] != ORIGINAL_HOST or bundle['host_id'] != ORIGINAL_HOST
+            or parts.parts(session, 'engagement_documents')[0] != composition['copy_parts_sha256']
+            or any(parts.parts(session, name)[0] != expected for name, expected in composition['immutable_parts'].items())
+            or scope.tally_parts(session)[0] != bundle['scope_proof']['parts_sha256']):
+        raise ValueError('restore does not match the sealed canonical and derived part identities')
+    before = read(root / 'dau-snapshot-identity-before.json')
+    if before['host'] != ORIGINAL_HOST or before['seal_sha256'] != SEAL:
+        raise ValueError('original native identity is not bound to the seal')
+    actual = census(root, session, before)
+    save(root / 'dau-prepared-replay-census.json', actual)
+    provenance = dict(kind='SEALED_SNAPSHOT_SAME_GENERATION_HOST_REBIND', original_host=ORIGINAL_HOST,
+        snapshot_id=cloud.PREPARED_DAU, seal_sha256=SEAL, cached_values_rebuilt=False, scope_keys_rewritten=False)
+    # Re-derive only host-bound runtime metadata, not query state or store rows.
+    for path in certificates.receipt_paths(root).values():
+        shutil.copyfile(original / path.relative_to(root), path)
+    certificates.bind(root, session, generation, provenance)
+    certificates.verify(root)
+    for name in ('profile-ordinary.json', 'profile-fixture.json'):
+        profile = read(original / name)
+        if profile['droplet_id'] != ORIGINAL_HOST:
+            raise ValueError('source profile was not bound to the sealed host')
+        save(root / name, dict(profile, droplet_id=session.host_id))
+    replay_comp = root / 'dau-replay-composition.json'
+    replay_bundle = root / 'dau-replay-cell-bundle.json'
+    save(replay_comp, dict(composition, droplet_id=session.host_id))
+    save(replay_bundle, dict(bundle, host_id=session.host_id, task_id=approval['costfn_task_id'],
+        run_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f'{approval["costfn_task_id"]}:{session.host_id}'))))
+    save(root / 'dau-prepared-snapshot-restore.json', dict(host=session.host_id,
+        snapshot_id=cloud.PREPARED_DAU, restore_action_id=lease['create_action_id'], restore_action_status='completed',
+        restore_action_type='create_from_snapshot', effective_profile=serving.HEADROOM, seal_sha256=SEAL,
+        canonical_counts_before=before['counts'], canonical_counts_after=actual['counts'], census_match=True,
+        census_sha256=actual['hash'], guest=guest, replay_bundle_sha256=digest(replay_bundle),
+        replay_composition_sha256=digest(replay_comp)))
+
+
+def run_stage(root, lease, mode):
+    guest = deadline_guard(lease, root)
+    modern.install_sessions()
+    original, cert = initial_receipts(root)
+    marks = root / 'dau-profile-complete.json'
+    prediction_file = root / 'dau-8x16-prediction.json'
+    if mode == 'profile':
+        if marks.exists():
+            raise ValueError('profile already banked')
+        approval = admission(root, lease, original, serving.HEADROOM)
+        if not (root / 'dau-prepared-snapshot-restore.json').exists():
+            bind(root, lease, guest, original, cert, approval)
+    else:
+        if read(marks)['prediction_sha256'] != digest(prediction_file):
+            raise ValueError('banked Stage 1 prediction is required before calibration')
+        admission(root, lease, original, serving.EIGHT)
+    session = modern.Session(root)
+    disk = live.engine_disk(session)
+    try:
+        result = asyncio.run(live.run(root,
+            sample_debt=lambda current, phase, pending: live.resource_debt(current, phase, pending, disk),
+            verify_storage=lambda path, output: live.storage_probe(path, output, disk),
+            verify_delivery_stability=live.append_only_audit,
+            profile_reads=profiling.profile if mode == 'profile' else None))
+        if mode == 'profile':
+            save(marks, dict(prediction_sha256=digest(prediction_file), banked_utc=datetime.now(UTC).isoformat()))
+            print(json.dumps(result['prediction']), flush=True)
+        else:
+            print(result['status'], flush=True)
+    finally:
+        cells.stop(root)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', choices=('profile', 'calibrate'))
+    parser.add_argument('root', type=Path)
+    parser.add_argument('lease', type=Path)
+    args = parser.parse_args()
+    run_stage(args.root.resolve(), read(args.lease), args.mode)

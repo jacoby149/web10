@@ -37,3 +37,25 @@ import or full oracle rebuild on same-store restore. Record image ID, size,
 monthly storage estimate, timings and identity receipts. Verify
 archive SHA-256 off-host before deleting owned resources and update draft v8
 only with the verified result.
+
+## Fresh 8×16 CPU-profile successor
+
+Admitted on 29 November: one fresh `c-32`, $25 compute, same 24-hour
+failsafe, using the sealed prepared snapshot `257042090`. Keep both images.
+Rebind host-scoped receipts only after matching the sealed native counts,
+population, canonical generation and indexed part identities; do not import,
+rewrite store rows, rebuild oracles or add grants. Verify HTTP spots at 0, 74
+and 149 before the probe and again before calibration. Audit reader-driven
+delivery writes as zero; only the existing scheduled publisher may write
+application data during the measured workload.
+
+First profile the inherited 4×64 shape: 12 isolated complete feeds and a
+60-second light offer at 1/s, measuring `/proc` reader-process CPU through
+drain. Attribute isolated CPU to the main request and overlapping follow-ups;
+retain HTTP/handler wall phases without treating those as CPU. Bank the
+8-process CPU ceiling and required cores at both contract rates before any
+calibration offer. Then use `reader-8x16-v3`: eight readers × 16 handler slots,
+32 retained ClickHouse connections each, and the original separate publisher.
+Keep 256 engine queries, one thread per query, merge pool eight, and the
+recorded descriptor and memory limits. Read back all nine process settings.
+The original calibration and sustained gates and workload are unchanged.

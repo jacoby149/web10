@@ -304,15 +304,16 @@ def preserve_precalibration_cell(root, session):
     return saved
 
 
-async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, snapshot_only=False):
+async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, snapshot_only=False, profile_reads=None):
     """Run the measured HTTP contract; keep all results private until proof holds.
 
     Caller supplies the admitted storage calibration and independent
     append-only delivery proof. A missing or failed gate cannot degrade to an
     approximate oracle or to an unsupported resource attribution.
     """
-    bundle = read(root / 'dau-cell-bundle.json')
     approval = read(root / 'admission.json')
+    restored = approval.get('dau_prepared_snapshot_id') is not None
+    bundle = read(root / ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json'))
     packets = private_packets(root)
     selected = [packets[index]['profile'] for index in range(wl.READERS)]
     writers = bundle['writers']['actors']
@@ -340,7 +341,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     output = cell / 'live'
     output.mkdir(mode=0o700)
     if bundle_active:
-        save(output / 'serving-bundle.json', dict(profile=serving.HEADROOM if headroom else None,
+        save(output / 'serving-bundle.json', dict(profile=headroom or None,
             read_processes=len(ports), publication_processes=1, read_thread_tokens=serving.worker_layout(headroom)[1][2],
             publication_thread_tokens=serving.WRITE_TOKENS, query_threads=serving.ENGINE_THREADS,
             server_concurrent_queries=serving.engine_concurrency(headroom), merge_pool=serving.MERGE_POOL,
@@ -418,8 +419,17 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         save(output / 'publication-boundary.json', dict(first_excluded_sequence=first_write_sequence,
             reason='verified derived-cache bootstrap, not scheduled publication'))
         tokens = await credentials(http, selected, writers)
+        if restored:
+            for port in ports:
+                (await http.client.get(f'http://127.0.0.1:{port}/docs')).raise_for_status()
+            rows = [json.loads(line) for line in (cell / 'fanout-state/utilization-queues.jsonl').read_text().splitlines()]
+            inventory = {row['worker_port']: row for row in rows if 'client_pool' in row}
+            if set(inventory) != set(worker_processes):
+                raise ValueError('not all reader/publisher process settings were observed')
+            save(output / 'guest-worker-settings.json', inventory)
         driver = timed.HTTPWorkload(http, output, run_id=bundle['run_id'], reader_tokens=tokens,
             writers=writers, writer_tokens=tokens, read_ports=ports)
+        read_only_start = datetime.now(UTC)
         if restore_proof is not None:
             spot = {index: packets[index] for index in (0, 74, 149)}
             await windowed.verify(root, session, http, spot, tokens, None, output)
@@ -432,10 +442,13 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 oracle_index_sha256=digest(root / 'dau-reader-oracles/oracle-index.json'),
                 oracle_receipt_sha256=digest(output / 'preparation-oracle-parity.json'),
                 selection_sha256=digest(root / 'dau-diverse-reader-selection.json'),
-                cell_bundle_sha256=digest(root / 'dau-cell-bundle.json'), effective_profile=serving.HEADROOM)
+                cell_bundle_sha256=digest(root / 'dau-cell-bundle.json'), effective_profile=headroom)
             save(root / 'dau-prepared-snapshot-seal.json', result)
             return result
-        read_only_start = datetime.now(UTC)
+        if profile_reads is not None:
+            result = await profile_reads(root, output, driver, selected, worker_processes)
+            await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'profiling', read_only_start)
+            return result
         idle = []
         for actor in selected[:3]:
             routed = serving.read_port.set(ports[actor['index'] % len(ports)] if ports else None)
