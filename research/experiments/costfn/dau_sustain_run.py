@@ -984,7 +984,7 @@ def prepare_mixed_cell(root, session, settled_ledger):
     return dict(bundle_sha256=digest(destination), readers=len(proof['routes']), writers=len(writers['actors']))
 
 
-def run(root, *, note=None):
+def run(root, *, note=None, snapshot_only=False):
     root = Path(root).resolve()
     if not (root / 'admission.json').is_file() or not (root / 'composition-proof.json').is_file():
         raise ValueError('sustained windows blocked: an owned admission and the certified setup chain are required')
@@ -1000,18 +1000,32 @@ def run(root, *, note=None):
     if preflight['status'] == readers.REFUSED:
         return preflight
     task = measurement_task(root, approval, sha)
+    if snapshot_only:
+        from dau_serving_bundle import headroom_enabled
+        if not headroom_enabled(approval):
+            raise ValueError('prepared snapshot is limited to the owned reader sizing task')
+        task.path = root / 'costfn-task-snapshotprep.json'
     with task.attempt(note):
         modern.install_sessions()
         session = modern.Session(root)
         try:
             verify_envelope(root)
-            task.step('indexed-mixed-cell', lambda: prepare_mixed_cell(root, session, read(root / 'billboards/setup.json')),
-                validate=lambda stored: verify_cell_bundle(root, stored))
+            def preparation():
+                path = root / 'costfn-task-snapshotprep.json'
+                if not snapshot_only and (root / 'dau-prepared-snapshot-seal.json').is_file():
+                    snapshot = read(path)
+                    if snapshot['status'] != 'COMPLETE':
+                        raise ValueError('prepared snapshot has not sealed its indexed predecessor')
+                    stored = snapshot['steps']['indexed-mixed-cell']['evidence']
+                    verify_cell_bundle(root, stored)
+                    return stored
+                return prepare_mixed_cell(root, session, read(root / 'billboards/setup.json'))
+            task.step('indexed-mixed-cell', preparation, validate=lambda stored: verify_cell_bundle(root, stored))
             disk = live.engine_disk(session)
             result = task.step('diverse-http', lambda: asyncio.run(live.run(root,
                 sample_debt=lambda current, phase, pending: live.resource_debt(current, phase, pending, disk),
                 verify_storage=lambda path, output: live.storage_probe(path, output, disk),
-                verify_delivery_stability=live.append_only_audit)))
+                verify_delivery_stability=live.append_only_audit, snapshot_only=snapshot_only)))
             return result
         finally:
             cells.stop(root)
@@ -1174,6 +1188,10 @@ if __name__ == '__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--reader-preflight-only', action='store_true')
     modes.add_argument('--prepare-only', action='store_true')
+    modes.add_argument('--snapshot-preflight-only', action='store_true')
     args = parser.parse_args()
     action = reader_preflight if args.reader_preflight_only else prepare_only if args.prepare_only else run
-    action(args.root, note=args.repair_note)
+    if args.snapshot_preflight_only:
+        run(args.root, note=args.repair_note, snapshot_only=True)
+    else:
+        action(args.root, note=args.repair_note)

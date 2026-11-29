@@ -124,7 +124,23 @@ async def verify(root, session, http, packets, tokens, old, output, *, compariso
         save(output / 'preparation-oracle-progress.json', dict(verified=verified))
     save(output / 'preparation-oracle-parity.json', dict(exact_ordered_parity='PASS', readers=len(verified),
         verified=verified, oracle_index=digest(root / 'dau-reader-oracles/oracle-index.json')))
-    print('[dau-preparation] all 150 reader responses match exact ordered oracles', flush=True)
+    print(f'[dau-preparation] all {len(verified)} reader responses match exact ordered oracles', flush=True)
+
+
+def snapshot_restore_proof(root, approval):
+    seal_file = root / 'dau-prepared-snapshot-seal.json'
+    seal = read(seal_file)
+    value = read(root / 'dau-prepared-snapshot-restore.json')
+    if (value['host'] != approval['droplet_id'] or value['seal_sha256'] != digest(seal_file)
+            or value['effective_profile'] != serving.HEADROOM or value['snapshot_id'] == '255003176'
+            or int(value['snapshot_id']) <= 0 or value['restore_action_status'] != 'completed'
+            or value['canonical_counts_after'] != value['canonical_counts_before']
+            or value['census_match'] is not True or seal['readers'] != 150
+            or seal['oracle_index_sha256'] != digest(root / 'dau-reader-oracles/oracle-index.json')
+            or seal['selection_sha256'] != digest(root / 'dau-diverse-reader-selection.json')
+            or seal['cell_bundle_sha256'] != digest(root / 'dau-cell-bundle.json')):
+        raise ValueError('matching restored prepared snapshot is required before calibration')
+    return value
 
 
 def repair_report(root, failure, comparison):
