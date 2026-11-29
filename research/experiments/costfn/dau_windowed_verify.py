@@ -20,7 +20,8 @@ def enabled(approval):
 
 
 async def fetch(http, token, actor):
-    routed = serving.read_port.set(serving.READ_PORTS[actor['index'] % len(serving.READ_PORTS)])
+    ports = serving.ports(serving.headroom_enabled(http.session.operation)) if hasattr(http, 'session') else serving.READ_PORTS
+    routed = serving.read_port.set(ports[actor['index'] % len(ports)])
     try:
         return await http.sequence(token, actor['groups'], phase='preparation-verification')
     finally:
@@ -105,7 +106,7 @@ async def verify(root, session, http, packets, tokens, old, output, *, compariso
         sample = await fetch(http, tokens[actor['reader']], actor)
         if http.observation(sample['request_ids'][0]).get('fanout', {}).get('prepare_path') != 'windowed':
             raise ValueError('reader parity took the wrong preparation path')
-        if index == 0:
+        if index == 0 and (old is not None or comparison is not None):
             if comparison is None:
                 actual = await asyncio.to_thread(profile, http, sample, session, treatment=True)
                 if payload(sample) != old['response']:

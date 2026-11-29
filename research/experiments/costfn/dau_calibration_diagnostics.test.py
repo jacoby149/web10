@@ -16,6 +16,20 @@ import engagement_limits
 
 
 class Diagnostics(unittest.TestCase):
+    def test_headroom_is_named_windowed_profile_and_keeps_single_writer(self):
+        approval = dict(purpose='DAU_SUSTAINED_CONTRACT_RATE', dau_overnight=True,
+            dau_calibration_utilization=True, dau_windowed_preparation=True, dau_serving_profile=bundle.HEADROOM)
+        self.assertTrue(bundle.headroom_enabled(approval))
+        with self.assertRaises(ValueError):
+            bundle.headroom_enabled(dict(approval, dau_windowed_preparation=False))
+        layout = bundle.worker_layout(True)
+        self.assertEqual(layout[0], (80, 'write', 4))
+        self.assertEqual(sum(tokens for _, role, tokens in layout if role == 'read'), 128)
+        self.assertEqual(len(bundle.ports(True)), 8)
+        self.assertEqual(bundle.pool_size(True, 'read'), 32)
+        self.assertEqual(bundle.pool_size(True, 'write'), 16)
+        self.assertIn('<max_concurrent_queries>96</max_concurrent_queries>', bundle.engine_xml(True))
+        self.assertIn('<background_pool_size>8</background_pool_size>', bundle.engine_xml(True))
     def test_bundle_has_one_publication_owner_and_deliberate_native_thread_budget(self):
         roles = bundle.worker_layout()
         self.assertEqual([port for port, role, _ in roles if role == 'write'], [80])

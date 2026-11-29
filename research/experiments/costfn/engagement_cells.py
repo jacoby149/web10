@@ -129,8 +129,11 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         from dau_sustain_memory import DAU_API_NOFILE
         settings['ulimits'] = {'nofile': {'soft': DAU_API_NOFILE, 'hard': DAU_API_NOFILE}}
     if bundle_active:
+        headroom = serving.headroom_enabled(approval)
+        if headroom:
+            env['DAU_SERVING_PROFILE'] = serving.HEADROOM
         settings['command'] = ['uv', 'run', 'python', '/research/dau_serving_workers.py']
-        settings['ports'] = [f'127.0.0.1:{port}:{index}' for index, port in enumerate(serving.READ_PORTS, 81)]
+        settings['ports'] = [f'127.0.0.1:{port}:{index}' for index, port in enumerate(serving.ports(headroom), 81)]
         settings['stop_grace_period'] = '610s'
     save(overlay, {'services': {'api': settings}})
     here = Path(__file__).parent
@@ -140,7 +143,7 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
     arm_f_startup.ready(cell, compose, environment, boot_id)
     if bundle_active:
         from restore_dataset import wait_for
-        for index, port in enumerate(serving.READ_PORTS, 1):
+        for index, port in enumerate(serving.ports(headroom), 1):
             wait_for(lambda port=port: urllib.request.urlopen(f'http://127.0.0.1:{port}/docs', timeout=3).status == 200,
                 f'owned DAU read worker {index}')
             arm_f_startup.verify_hooks(cell, boot_id, receipt_path=f'fanout-state/read-workers/{index}/hook-install.json')

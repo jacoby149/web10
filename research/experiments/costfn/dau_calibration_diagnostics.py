@@ -96,12 +96,13 @@ def api_observer(root, client, *, port=None):
             fields['api_client_query_settings'] = dict(rows=rows,
                 absent=sorted(set(QUERY) - {row['name'] for row in rows}))
             if port is not None:
-                from dau_serving_bundle import ENGINE_THREADS, POOL_KEEPALIVE, worker_layout
+                from dau_serving_bundle import ENGINE_THREADS, pool_size, selected_worker_profile, worker_layout
 
-                expected_tokens = {number: tokens for number, _, tokens in worker_layout()}[port]
+                headroom = selected_worker_profile()
+                _, role, expected_tokens = next(row for row in worker_layout(headroom) if row[0] == port)
                 actual_threads = next(row['value'] for row in rows if row['name'] == 'max_threads')
                 if (limiter.total_tokens != expected_tokens or int(actual_threads) != ENGINE_THREADS or
-                        kwargs.get('maxsize') != POOL_KEEPALIVE or kwargs.get('block') is not False):
+                        kwargs.get('maxsize') != pool_size(headroom, role) or kwargs.get('block') is not False):
                     raise ValueError('effective DAU worker thread/connection configuration differs from the bundle')
             state['inventory'] = True
         if port is not None:
