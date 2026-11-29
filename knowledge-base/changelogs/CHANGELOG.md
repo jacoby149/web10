@@ -1,3 +1,6 @@
+6.32.84 || 29.11.2026
+research: bank the 4×64 DAU average-rate calibration stop. All 150 reader oracles passed before the prepared snapshot; same-droplet restore matched native counts, census and three HTTP spots. Calibration failed its drain gate; sustained windows did not run. Private custody and owned cleanup verified; the prepared snapshot is retained.
+
 6.32.83 || 29.11.2026
 research: supersede the unrun reader-headroom proposal with four readers at 64 slots each, 128 retained connections each, and a 256-query engine ceiling. Add a pre-calibration snapshot seal and identity-only restore gate without changing the serving query, publication stream or workload.
 
