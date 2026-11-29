@@ -78,7 +78,8 @@ def admission(root, lease, original, profile):
     inherited = read(original / 'admission.json')
     if inherited['droplet_id'] != ORIGINAL_HOST or inherited['costfn_task_id'] != 'dau-headroom-20261129':
         raise ValueError('unexpected snapshot predecessor')
-    stamp = lambda field: datetime.fromtimestamp(lease[field], UTC).isoformat()
+    def stamp(field):
+        return datetime.fromtimestamp(lease[field], UTC).isoformat()
     value = dict(inherited, droplet_id=lease['droplet_id'], costfn_task_id=lease['costfn_task_id'],
         approved_utc=stamp('created_epoch'), deadline_utc=stamp('deadline'), hybrid_k20_source_commit=sha,
         dau_serving_profile=profile, dau_prepared_snapshot_id=cloud.PREPARED_DAU)
