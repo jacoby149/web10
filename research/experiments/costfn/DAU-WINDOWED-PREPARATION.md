@@ -28,7 +28,10 @@ the baseline must expose all four broad scans and the replacement's four
 bounded preparation lookups must each read no more than two million rows in
 the comparison (a post-measurement check, not a query limit). Gate two: all 150
 distinct reader oracle packets, with independent canonical raw view counts
-checked on the fresh store. Gate three: the unchanged calibration, then the
+checked immediately after each response, before the next reader can append
+another delivery to a shared post. A clock defect needs an archived original
+stop and an exact raw reconstruction before a separately named verification
+successor; do not turn the old mismatch into a PASS. Gate three: the unchanged calibration, then the
 original writer/read phases only if calibration admits them. Preserve failed
 stage receipts and validated preparation. Verify off-host SHA-256 custody
 before owned cleanup. Draft v8 only reports what the latest verified receipt
