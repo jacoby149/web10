@@ -36,3 +36,8 @@ original writer/read phases only if calibration admits them. Preserve failed
 stage receipts and validated preparation. Verify off-host SHA-256 custody
 before owned cleanup. Draft v8 only reports what the latest verified receipt
 actually establishes.
+
+**Closed:** [29 November receipt](evidence/dau-windowed-preparation-20261129/RESULTS.md).
+Single-read physical and all-reader parity gates passed. Calibration failed
+on the reader-worker backlog, so the measured writer/read windows did not
+run. Verified custody and owned cleanup; original snapshot retained.

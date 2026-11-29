@@ -62,6 +62,13 @@ windows, measured writer stream, final drain, storage headroom proof, or draft
 v8 update. Private custody and owned cleanup were verified, and snapshot
 `255003176` was retained.
 
+The [windowed-preparation replay](evidence/dau-windowed-preparation-20261129/RESULTS.md)
+removed four broad canonical preparation scans (12.93 GB → 75.66 MB logical
+for the four lookups) with exact old/new and 150-reader parity. Calibration
+still missed the burst drain gate on the recorded bundle. All issued reads
+settled, no sustained windows ran, custody/cleanup verified, and draft v8
+records the stop rather than claiming capacity.
+
 ## D117 row-model proving cell — complete; maximal model rejected
 
 Merged #1620 completed the full post-family load, independent parity, and six
