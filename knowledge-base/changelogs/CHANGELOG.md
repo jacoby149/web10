@@ -1,3 +1,6 @@
+6.32.80 || 29.11.2026
+research: align each DAU oracle view check with the individual response before offering the next reader. Preserve the original mismatched-clock attempt and successful scan comparison; permit only an explicitly proven, archived, no-calibration successor on the same store. Neither the response nor the workload changes.
+
 6.32.79 || 28.11.2026
 research: add the isolated DAU windowed-preparation treatment. Resolve canonical history and visibility on over-fetched keys before materializing survivors; constrain the binder's physical history reads and retain exact-input SQL reuse. Require old/new native cost evidence and all 150 exact reader responses before calibration; native verdict pending.
 

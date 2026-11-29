@@ -1041,6 +1041,16 @@ def measurement_task(root, approval, sha):
     else:
         save(handoff, value)
     task.next_phase('diverse', handoff)
+    repair = root / 'dau-oracle-clock-repair.json'
+    if approval.get('dau_windowed_preparation') is True and repair.is_file():
+        from dau_windowed_verify import repair_report
+        paths = sorted(root.glob('cells/dau-sustain-refused-calibration-*/live/preparation-comparison.json'))
+        comparison = root / 'cells/dau-sustain/live/preparation-comparison.json'
+        if paths:
+            comparison = paths[0]
+        repair_report(root, task.path, comparison)
+        task.identity['verification_clock_repair_sha256'] = digest(repair)
+        task.path = root / 'costfn-task-diverseviewsrepair.json'
     return task
 
 

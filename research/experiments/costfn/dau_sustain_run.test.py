@@ -1000,6 +1000,34 @@ class DiverseCellPolicy(unittest.TestCase):
         self.assertEqual(merge_page(list(routes), 2, fetch, authority, window=4), [valid, third])
         self.assertEqual(received, [[denied, stale, valid, third, fourth]])
 
+    def test_reader_views_are_checked_before_the_next_shared_delivery(self):
+        import dau_windowed_verify as verify
+
+        calls = []
+        hits = 0
+        packets = {i: dict(profile={'index': i, 'reader': str(i)}, rows=[{'doc_id': 'shared'}],
+            followups=[{}, {}]) for i in range(2)}
+        async def fetch(_http, token, actor):
+            nonlocal hits
+            hits += 1
+            calls.append(('http', actor['index']))
+            return dict(request_ids=[token], rows=[{'doc_id': 'shared'}], followups=[{}, {}, {'shared': hits}])
+        def raw(_session, packet, _label):
+            index, = packet.keys()
+            calls.append(('raw', index))
+            return {}, {index: {'shared': hits}}
+        http = SimpleNamespace(observation=lambda identity: {'fanout': {'prepare_path': 'windowed'}})
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            index = path / 'dau-reader-oracles/oracle-index.json'
+            index.parent.mkdir()
+            index.write_text('{}')
+            with patch.object(verify, 'fetch', fetch), patch.object(verify, 'views', raw):
+                asyncio.run(verify.verify(path, None, http, packets, {'0': 'a', '1': 'b'}, {}, path,
+                    comparison={'exact_ordered_parity': 'PASS'}))
+            self.assertEqual(json.loads((path / 'preparation-oracle-parity.json').read_bytes())['readers'], 2)
+        self.assertEqual(calls, [('http', 0), ('raw', 0), ('http', 1), ('raw', 1)])
+
     def test_unique_canonical_prepare_batches_full_keys_but_collision_still_partitions(self):
         calls, inside = [], []
         endpoint = SimpleNamespace(ch=SimpleNamespace(execute_query=lambda sql: calls.append(sql)))

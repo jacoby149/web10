@@ -98,34 +98,45 @@ async def baseline(root, session, packet):
         cells.stop(root)
 
 
-async def verify(root, session, http, packets, tokens, old, output):
-    async def run(index):
-        actor = packets[index]['profile']
-        return await fetch(http, tokens[actor['reader']], actor)
-
-    first = await run(0)
-    first_actual = await asyncio.to_thread(profile, http, first, session, treatment=True)
-    if payload(first) != old['response']:
-        raise ParityDivergence('same-store single-reader old/new exact response mismatch')
-    summary = compare_profiles(old['profile'], first_actual)
-    save(output / 'preparation-comparison.json', dict(exact_ordered_parity='PASS', summary=summary,
-        old=old['profile'], new=first_actual))
-    print('[dau-preparation] single-reader ordered parity and scan gate PASS', flush=True)
-    samples = {0: first}
-    for start in range(1, len(packets), 4):
-        indexes = range(start, min(start + 4, len(packets)))
-        results = await asyncio.gather(*(run(index) for index in indexes), return_exceptions=True)
-        for index, value in zip(indexes, results, strict=True):
-            if isinstance(value, BaseException):
-                raise value
-            if http.observation(value['request_ids'][0]).get('fanout', {}).get('prepare_path') != 'windowed':
-                raise ValueError('reader parity took the wrong preparation path')
-            if value['rows'] != packets[index]['rows'] or value['followups'][:2] != packets[index]['followups']:
-                raise ParityDivergence(f'HTTP rows or engagement differ for reader index {index}')
-            samples[index] = value
-    bookend, expected = await asyncio.to_thread(views, session, packets, 'preparation_windowed')
-    for index in sorted(packets):
-        exact(samples[index], packets[index], expected[index])
-    save(output / 'preparation-oracle-parity.json', dict(exact_ordered_parity='PASS', readers=len(samples),
-        independent_canonical_views=bookend, oracle_index=digest(root / 'dau-reader-oracles/oracle-index.json')))
+async def verify(root, session, http, packets, tokens, old, output, *, comparison=None):
+    verified = []
+    for index, packet in sorted(packets.items()):
+        actor = packet['profile']
+        sample = await fetch(http, tokens[actor['reader']], actor)
+        if http.observation(sample['request_ids'][0]).get('fanout', {}).get('prepare_path') != 'windowed':
+            raise ValueError('reader parity took the wrong preparation path')
+        if index == 0:
+            if comparison is None:
+                actual = await asyncio.to_thread(profile, http, sample, session, treatment=True)
+                if payload(sample) != old['response']:
+                    raise ParityDivergence('same-store single-reader old/new exact response mismatch')
+                summary = compare_profiles(old['profile'], actual)
+                comparison = dict(exact_ordered_parity='PASS', summary=summary, old=old['profile'], new=actual)
+            save(output / 'preparation-comparison.json', comparison)
+            print('[dau-preparation] single-reader ordered parity and scan gate PASS', flush=True)
+        # The main HTTP query records a delivery. A later reader can legitimately
+        # increase this reader's counts on their shared posts. Observe the raw
+        # canonical state immediately, with no other reader or writer in flight.
+        bookend, expected = await asyncio.to_thread(views, session, {index: packet}, f'preparation_windowed_{index}')
+        exact(sample, packet, expected[index])
+        verified.append(dict(reader_index=index, request_ids=sample['request_ids'], independent_canonical_views=bookend))
+        save(output / 'preparation-oracle-progress.json', dict(verified=verified))
+    save(output / 'preparation-oracle-parity.json', dict(exact_ordered_parity='PASS', readers=len(verified),
+        verified=verified, oracle_index=digest(root / 'dau-reader-oracles/oracle-index.json')))
     print('[dau-preparation] all 150 reader responses match exact ordered oracles', flush=True)
+
+
+def repair_report(root, failure, comparison):
+    report_file = root / 'dau-oracle-clock-repair.json'
+    report = read(report_file)
+    stopped = read(failure)
+    failed = stopped['attempts'][-1]
+    if (stopped['status'] != 'PARITY_DIVERGENCE' or failed['active_step'] != 'diverse-http'
+            or not failed['failure']['failure_message'].startswith('HTTP preparation parity differed for reader index ')
+            or int(failed['failure']['failure_message'].split()[-1]) != report['reader_index']
+            or report['failure_sha256'] != digest(failure) or report['comparison_sha256'] != digest(comparison)
+            or read(comparison)['exact_ordered_parity'] != 'PASS' or report['calibration_offers'] != 0
+            or report['original_request_matches_exact_canonical_at_its_cutoff'] is not True
+            or report['later_raw_deliveries'] < 1 or len(report['offhost_archive_sha256']) != 64):
+        raise ValueError('only an archived oracle-clock mismatch can enter the verification-only successor')
+    return report_file, report
