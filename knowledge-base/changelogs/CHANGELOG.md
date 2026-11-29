@@ -1,3 +1,6 @@
+6.32.81 || 29.11.2026
+research: bank the DAU windowed preparation replay. Four lookups fall from 12.93 GB to 75.66 MB logical with exact old/new and 150-reader parity; the burst still fails the reader-worker drain gate at 421 of 1,248. No sustained windows or capacity claim. Verified private custody and cleanup, retained snapshot, updated draft v8.
+
 6.32.80 || 29.11.2026
 research: align each DAU oracle view check with the individual response before offering the next reader. Preserve the original mismatched-clock attempt and successful scan comparison; permit only an explicitly proven, archived, no-calibration successor on the same store. Neither the response nor the workload changes.
 
