@@ -39,8 +39,11 @@ compares file bytes and general metadata against the stopped source, checks
 the oracle seal, flushes the volume, and then renames the `.incomplete` tree
 to `web10-dau-prepared`. Record the manifest SHA-256 from the off-host
 `portable-export.json` printed by the command. A failed copy stays labelled
-`.incomplete`; never rename it as a substitute for verification. The source
-boot snapshot is unchanged. After the receipt is banked, unmount and detach
+`.incomplete`; never rename it as a substitute for verification. The
+controller can recover a lost SSH acknowledgement only from the atomically
+committed manifest on the same pinned host and exact snapshot identity.
+That readback is not a substitute for checking the destination bytes.
+The source boot snapshot is unchanged. After the receipt is banked, unmount and detach
 the volume; only then close the owned transfer lease using
 `arm_f_cloud.py stop --lease "$(jq -r .lease "$state")"` and the normal
 cleanup verification. The transfer script never deletes the droplet itself.

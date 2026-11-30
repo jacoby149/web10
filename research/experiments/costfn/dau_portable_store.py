@@ -295,7 +295,8 @@ def export(state, mount, device):
     pinned = read(private / 'host.json')
     if pinned['id'] != lease['droplet_id']:
         raise ValueError('host binding differs from export lease')
-    ssh = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o',
+    ssh = ['ssh', '-T', '-F', '/dev/null', '-o', 'ClearAllForwardings=yes',
+        '-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes', '-o',
         'UserKnownHostsFile=' + str(private / 'known_hosts'), '-o', 'IdentitiesOnly=yes',
         '-i', str(private / 'client-key'), 'root@' + pinned['ip']]
     marker = private / 'portable-export.json'
@@ -303,10 +304,33 @@ def export(state, mount, device):
         raise FileExistsError('export already receipted; validate that export instead')
     command = shlex.join(['python3', '-', 'pack', '--mount', str(mount), '--device', str(device),
         '--host-id', str(lease['droplet_id']), '--deadline', str(lease['deadline'])])
-    result = run(*ssh, command, input=Path(__file__).read_bytes(), stdout=subprocess.PIPE).stdout.decode().strip()
+    try:
+        result = run(*ssh, command, input=Path(__file__).read_bytes(), stdout=subprocess.PIPE,
+            timeout=1800).stdout.decode().strip()
+        observed = 'pack acknowledgement'
+    except subprocess.TimeoutExpired:
+        # A remote cold copy can finish while the controller's SSH channel
+        # remains open. Refuse partial work; only the flushed, atomically
+        # renamed export can recover its off-host receipt.
+        program = '''from pathlib import Path
+import sys,json,hashlib
+root=Path(sys.argv[1])
+if (root/'web10-dau-prepared.incomplete').exists():
+    raise SystemExit('export is still incomplete')
+raw=(root/'web10-dau-prepared'/'manifest.json').read_bytes()
+j=json.loads(raw)
+if [j['format'],j['snapshot'],j['source_host'],j['seal']]!=json.loads(sys.argv[2]):
+    raise SystemExit('committed export identity mismatch')
+print(hashlib.sha256(raw).hexdigest())
+'''
+        committed = shlex.join(['python3', '-c', program, str(mount),
+            json.dumps([FORMAT, SNAPSHOT, lease['droplet_id'], SEAL])])
+        result = run(*ssh, committed, capture_output=True, text=True, timeout=30).stdout.strip()
+        observed = 'committed export readback after controller timeout'
     if len(result) != 64 or any(c not in '0123456789abcdef' for c in result):
         raise ValueError('source did not return a portable export digest')
-    save(marker, dict(manifest_sha256=result, mount=str(mount), host=lease['droplet_id'], snapshot=SNAPSHOT))
+    save(marker, dict(manifest_sha256=result, mount=str(mount), host=lease['droplet_id'], snapshot=SNAPSHOT,
+        observation=observed))
     print(marker)
 
 

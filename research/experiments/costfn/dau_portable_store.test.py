@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -75,6 +76,23 @@ class PortableStoreTests(unittest.TestCase):
             with patch.object(portable, 'stdout', return_value=json.dumps([data])):
                 with self.assertRaisesRegex(ValueError, 'not the sealed local Docker volume'):
                     portable.docker_volume('clickhouse-data')
+
+    def test_timeout_readback_receipts_only_the_committed_identity(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            portable.save(root / 'host.json', dict(id=41, ip='192.0.2.41'))
+            lease = dict(droplet_id=41, deadline=123456)
+            provider = [dict(status='active', image=dict(id=int(portable.SNAPSHOT)))]
+            sha = 'c' * 64
+            reply = subprocess.CompletedProcess([], 0, stdout=sha + '\n')
+            with (patch.object(portable, 'lease_root', return_value=(root, lease)),
+                  patch('arm_f_cloud.account'), patch('arm_f_cloud.api', return_value=provider),
+                  patch('arm_f_cloud.owned', return_value=True),
+                  patch.object(portable, 'run', side_effect=[subprocess.TimeoutExpired('ssh', 1800), reply]) as calls):
+                portable.export(root / 'state', Path('/mnt/transfer'), Path('/dev/volume'))
+            self.assertIn('web10-dau-prepared.incomplete', calls.call_args.args[-1])
+            self.assertIn('committed export identity mismatch', calls.call_args.args[-1])
+            self.assertEqual(portable.read(root / 'portable-export.json')['manifest_sha256'], sha)
 
 
 if __name__ == '__main__':
