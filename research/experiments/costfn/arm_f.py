@@ -103,7 +103,7 @@ def key(row):
     return -row['created_ms'], descending(row['doc_id']), descending(row['author_key']), row['group_id']
 
 
-def merge_page(sources, size, fetch, resolve, *, window=None):
+def merge_page(sources, size, fetch, resolve, *, window=None, initial_fetch=None):
     """Bounded sorted sources; canonical resolution owns entitlement and refill.
 
     Sources may be recipient cache or seeks. Fully identical documents appearing
@@ -115,13 +115,16 @@ def merge_page(sources, size, fetch, resolve, *, window=None):
     if window is not None and (type(window) is not int or not size <= window <= size * 2):
         raise ValueError('invalid bounded fanout overfetch')
     slice_size = (window or size) + 1
+    initial = initial_fetch(slice_size) if initial_fetch is not None else {}
+    if not isinstance(initial, dict) or set(initial) - set(sources):
+        raise ValueError('initial candidates must bind to requested sources')
     cursors, buffers, exhausted, seen = {}, {s: [] for s in sources}, set(), set()
     heap, serial = [], 0
 
     def advance(source):
         nonlocal serial
         if not buffers[source] and source not in exhausted:
-            rows = fetch(source, cursors.get(source), slice_size)
+            rows = initial.pop(source) if source in initial else fetch(source, cursors.get(source), slice_size)
             previous = key(cursors[source]) if source in cursors else None
             for row in rows:
                 current = key(row)

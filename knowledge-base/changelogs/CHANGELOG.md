@@ -1,3 +1,6 @@
+6.32.87 || 30.11.2026
+research: add an opt-in batch for the DAU adapter’s initial independent candidate seeks. Keep per-group caps, refill and live canonical checks, and require a matched per-statement native scan/call comparison and 150 exact oracles before calibration. Native result pending.
+
 6.32.86 || 30.11.2026
 research: share exact DAU query forms and version-keyed derived resolution without caching authority. Bank both cache-lock refusals and the repaired 150-reader parity pass: warmed CPU falls to 0.5132 core-seconds/feed, but the 8×16 burst still misses drain. Retain both snapshots, verify evidence custody and cleanup, and amend draft v8.
 

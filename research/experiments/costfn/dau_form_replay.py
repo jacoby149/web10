@@ -115,6 +115,18 @@ async def workload_gate(root, output, driver, readers, workers, session, packets
         raise ValueError('delivery bookends disallow warmup comparisons after source mutation')
     save(output / 'dau-cache-warmed.json', dict(completed=300, unique_readers=150,
         counters=metrics(driver.http, records), cache=cache_state(output)))
+    if session.operation.get('dau_candidate_batch'):
+        treated = await candidate_point(driver, session, packets, 'batched')
+        baseline = read(root / 'dau-serial-candidate-control.json')
+        if treated['source'] != baseline['source'] or treated['page_sha256'] != baseline['page_sha256']:
+            raise ValueError('candidate comparison requires a matched exact response and source')
+        value = dict(baseline=baseline, treatment=treated,
+            fewer_calls=treated['candidate_calls'] < baseline['candidate_calls'],
+            no_scan_growth=treated['candidate_bytes'] <= baseline['candidate_bytes']
+                and treated['candidate_rows'] <= baseline['candidate_rows'])
+        save(root / 'dau-candidate-comparison.json', value)
+        if not treated['initial_batches'] or not value['fewer_calls'] or not value['no_scan_growth']:
+            raise ValueError('candidate transport did not reduce calls at the matched native scan bound')
     result = await profiling.profile(root, output, driver, readers, workers, filename='dau-cache-warm-profile.json')
     paths = sorted((output / 'responses').glob('CAL-*.json'))
     receipts = [read(path) for path in paths]
@@ -139,6 +151,28 @@ async def workload_gate(root, output, driver, readers, workers, session, packets
 
 
 async def identity_only(*unused):
+    return False
+
+
+async def candidate_point(driver, session, packets, label):
+    from dau_candidate_profile import profile
+
+    packet = packets[0]
+    actor = packet['profile']
+    token = driver.reader_tokens[actor['reader']]
+    for _ in range(2):
+        await windowed.fetch(driver.http, token, actor)
+    sample = await windowed.fetch(driver.http, token, actor)
+    _, expected = await asyncio.to_thread(windowed.views, session, {0: packet}, label + '_candidate')
+    windowed.exact(sample, packet, expected[0])
+    return await asyncio.to_thread(profile, driver.http, sample, label)
+
+
+async def candidate_control(root, _output, driver, _readers, _workers, session, packets):
+    result = await candidate_point(driver, session, packets, 'serial')
+    if result['initial_batches'] or not result['candidate_calls']:
+        raise ValueError('serial candidate control must use individual ClickHouse seeks')
+    save(root / 'dau-serial-candidate-control.json', result)
     return False
 
 
@@ -186,7 +220,7 @@ def recover_cache_write_defect(root, source):
     save(consumed, dict(**permit, archived_cell=archived.name, applied_utc=at().isoformat()))
 
 
-def run_form_replay(root, lease):
+def run_form_replay(root, lease, *, batch_candidates=False):
     if lease.get('costfn_task_id') != cloud.DAU_CACHE_TASK or lease.get('cancelled') or lease.get('cleanup_verified'):
         raise ValueError('current shared-form experiment admission required')
     guest = restore.deadline_guard(lease, root)
@@ -196,19 +230,24 @@ def run_form_replay(root, lease):
         text=True).strip()
     if (root / 'cells/dau-sustain/live/reads.jsonl').exists():
         recover_cache_write_defect(root, source)
-    for name, callback in [('restore', identity_only), ('parity', parity_gate), ('workload', workload_gate)]:
+    stages = [('restore', identity_only), *([('candidate-control', candidate_control)] if batch_candidates else []),
+        ('parity', parity_gate), ('workload', workload_gate)]
+    for name, callback in stages:
         marker = root / ('dau-cache-stage-' + name + '.json')
         previous = read(marker) if marker.exists() else None
-        if previous and previous['status'] == 'COMPLETED' and previous['source'] == source:
+        if (previous and previous['status'] == 'COMPLETED' and previous['source'] == source
+                and previous.get('batch_candidates', False) == batch_candidates):
             continue
         restore.deadline_guard(lease, root)
-        approval = restore.admission(root, lease, original, serving.EIGHT, query_cache=None if name == 'restore' else TAG)
+        approval = restore.admission(root, lease, original, serving.EIGHT, query_cache=None if name == 'restore' else TAG,
+            candidate_batch=batch_candidates and name in ('parity', 'workload'))
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
             restore.bind(root, lease, guest, original, cert, approval)
         session = modern.Session(root)
         disk = live.engine_disk(session)
         attempts = [*previous.get('attempts', []), {k: v for k, v in previous.items() if k != 'attempts'}] if previous else []
-        value = dict(status='RUNNING', started_utc=at().isoformat(), source=approval['hybrid_k20_source_commit'], attempts=attempts)
+        value = dict(status='RUNNING', started_utc=at().isoformat(), source=approval['hybrid_k20_source_commit'],
+            batch_candidates=batch_candidates, attempts=attempts)
         save(marker, value)
         try:
             result = asyncio.run(live.run(root,

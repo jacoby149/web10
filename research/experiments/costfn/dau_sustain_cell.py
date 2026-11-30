@@ -170,6 +170,15 @@ def publish(request, data, real_author, client_id, **kwargs):
 
 
 f.read_certificate = certify
+if f.admission.get('dau_candidate_batch') is not None:
+    from dau_candidate_batch import initial
+    from dau_serving_bundle import EIGHT, headroom_enabled
+
+    if (f.admission['dau_candidate_batch'] != 'initial-union-v1' or cache is None or not f._windowed_prepare
+            or headroom_enabled(f.admission) != EIGHT):
+        raise ValueError('initial candidate batching requires the sealed 8x16 shared-cache cell')
+    f.initial_candidate_batch = initial
+    f.observation.FIELDS += ('dau_initial_candidate_batches',)
 f.candidate = cached_candidate(f.candidate)
 e.use_uniform_copy = lambda: (e.uniform and not inside_publication.get() and not
     (f._windowed_prepare and inside_batched_prepare.get()))

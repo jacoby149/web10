@@ -71,7 +71,7 @@ def initial_receipts(root):
     return original, certificate
 
 
-def admission(root, lease, original, profile, *, query_cache=None):
+def admission(root, lease, original, profile, *, query_cache=None, candidate_batch=False):
     src = Path(__file__).resolve().parents[3]
     sha = subprocess.check_output(['git', '-C', str(src), 'rev-parse', 'HEAD'], text=True).strip()
     subprocess.run(['git', '-C', str(src), 'diff', '--quiet', 'HEAD'], check=True)
@@ -89,6 +89,10 @@ def admission(root, lease, original, profile, *, query_cache=None):
         if lease['costfn_task_id'] != cloud.DAU_CACHE_TASK or query_cache != TAG or profile != serving.EIGHT:
             raise ValueError('the shared cache is limited to the admitted 8x16 treatment')
         value['dau_query_cache'] = TAG
+    if candidate_batch:
+        if query_cache is None:
+            raise ValueError('candidate batching needs the admitted shared-cache successor')
+        value['dau_candidate_batch'] = 'initial-union-v1'
     run.admission_gate(value)
     run.diverse_host_admission(value)
     save(root / 'admission.json', value)
@@ -204,10 +208,13 @@ if __name__ == '__main__':
     parser.add_argument('mode', choices=('profile', 'calibrate', 'form-cache'))
     parser.add_argument('root', type=Path)
     parser.add_argument('lease', type=Path)
+    parser.add_argument('--batch-candidates', action='store_true')
     args = parser.parse_args()
     if args.mode == 'form-cache':
         from dau_form_replay import run_form_replay
 
-        run_form_replay(args.root.resolve(), read(args.lease))
+        run_form_replay(args.root.resolve(), read(args.lease), batch_candidates=args.batch_candidates)
     else:
+        if args.batch_candidates:
+            parser.error('--batch-candidates requires form-cache mode')
         run_stage(args.root.resolve(), read(args.lease), args.mode)

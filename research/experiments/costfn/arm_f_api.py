@@ -432,6 +432,7 @@ def candidate(compiled, group, after, limit):
 
 
 early_scope_certificate = None
+initial_candidate_batch = None
 
 
 def compile_query(*args, **kwargs):
@@ -510,8 +511,18 @@ def compile_query(*args, **kwargs):
             row['created_ms'] = p.serve.created_ms(row['created_at'])
         return rows
     if _windowed_prepare:
+        prefetch = None
+        if initial_candidate_batch is not None:
+            def prefetch(limit):
+                # Receiver-cache and deficit reads retain their original path.
+                # All other initial streams are independent and already scoped.
+                result, batches = initial_candidate_batch(p.run,
+                    lambda source, after, size: candidate(compiled, source, after, size),
+                    [source for source in sources if source != '__small__'], limit)
+                current['dau_initial_candidate_batches'] = batches
+                return result
         winners = f.merge_page(sources, size, fetch, lambda pointers: windowed_prepare.page_proof(p.run, compiled, pointers),
-            window=size * 2)
+            window=size * 2, initial_fetch=prefetch)
         rows = resolve(winners)
         fields = ('author_key', 'doc_id', 'group_id', 'created_ms')
         if [tuple(row[field] for field in fields) for row in rows] != [tuple(row[field] for field in fields) for row in winners]:
