@@ -51,10 +51,18 @@ PREPARED_DAU = '257042090'
 PREPARED_DAU_TASK = 'dau-8x16-cpu-20261129'
 DAU_CACHE_TASK = 'dau-form-cache-20261130'
 DAU_EXPORT_TASK = 'dau-prepared-store-export'
+DAU_PORTABLE64_TASK = 'dau-portable-64-atl1'
+DAU_PORTABLE64_SKU = 'g5-64vcpu-128gb-80gb'
+DAU_PORTABLE64_HOURLY = 2.32022
+DAU_PORTABLE64_SECONDS = 6 * 3600
 
 
 def prepared_dau(lease):
     return lease.get('costfn_task_id') in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK) and lease.get('snapshot_id') == PREPARED_DAU
+
+
+def portable64(lease):
+    return lease.get('costfn_task_id') == DAU_PORTABLE64_TASK and lease.get('portable_snapshot_id') == PREPARED_DAU
 
 
 def validate(lease):
@@ -78,6 +86,11 @@ def validate(lease):
             and lease.get('max_usd') == 25 and task(lease)
             and (lease.get('snapshot_id') == '255003176' or prepared_dau(lease)))
         region = 'nyc1'
+    if portable64(lease):
+        hardware = (lease.get('size') == DAU_PORTABLE64_SKU and lease.get('hourly_usd') == DAU_PORTABLE64_HOURLY
+            and lease.get('max_usd') == 25 and task(lease)
+            and lease.get('budget_deadline') == lease['created_epoch'] + DAU_PORTABLE64_SECONDS)
+        region = 'atl1'
     if (not re.fullmatch(r'web10-fanout-f-[a-f0-9]{12}', lease.get('name', ''))
             or lease.get('tag') != lease['name'] or lease.get('configuration') != 'F'
             or lease.get('region') != region or not hardware

@@ -823,7 +823,14 @@ def preload_expected(root, stored_steps, actions):
 
 def diverse_host_admission(approval):
     host, envelope = approval['dau_host'], approval['dau_envelope']
-    if host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:
+    portable = approval.get('dau_portable_64')
+    if portable:
+        import arm_f_cloud as cloud
+
+        if (approval.get('costfn_task_id') != cloud.DAU_PORTABLE64_TASK or len(portable) != 64
+                or host['size'] != cloud.DAU_PORTABLE64_SKU or host.get('expected_guest_logical_cpus') != 64):
+            raise ValueError('exact verified portable 64-vCPU admission required')
+    elif host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:
         raise ValueError('diverse-reader admission requires c-32 with 32 guest-visible logical CPUs')
     if (envelope['container_bytes'], envelope['server_bytes']) != (28 * 1024**3, 22 * 1024**3):
         raise ValueError('diverse-reader admission retains the 28/22 GiB ClickHouse envelope')

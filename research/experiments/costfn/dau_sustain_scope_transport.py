@@ -82,7 +82,10 @@ def connect(session):
         from dau_windowed_verify import snapshot_restore_proof
 
         receipt = snapshot_restore_proof(session.root, session.operation)
-        if receipt.get('restore_action_type') != 'create_from_snapshot':
+        direct = receipt.get('restore_action_type') == 'create_from_snapshot'
+        portable = (receipt.get('restore_action_type') == 'create_from_portable'
+            and receipt.get('portable_export_sha256') and receipt['portable_export_sha256'] == session.operation.get('dau_portable_64'))
+        if not (direct or portable):
             raise ValueError('restored engine project requires a fresh snapshot boot receipt')
         project = 'web10-costfn-frozen-satellite-dau-624558088'
     identifiers = restore.command(session.compose, session.env, 'ps', '-q', 'clickhouse').decode().split()

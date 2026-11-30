@@ -221,7 +221,8 @@ def recover_cache_write_defect(root, source):
 
 
 def run_form_replay(root, lease, *, batch_candidates=False):
-    if lease.get('costfn_task_id') != cloud.DAU_CACHE_TASK or lease.get('cancelled') or lease.get('cleanup_verified'):
+    if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK)
+            or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
     guest = restore.deadline_guard(lease, root)
     modern.install_sessions()

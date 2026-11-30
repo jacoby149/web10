@@ -1,0 +1,117 @@
+"""Provision the one admitted private destination for the DAU portable trial."""
+import argparse
+from datetime import UTC, datetime
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+import uuid
+
+import arm_f_cloud as cloud
+from engagement_window import TASK_RULES, SECONDS
+
+
+def one(*args):
+    rows = cloud.api(*args)
+    row, = rows
+    return row
+
+
+def prepare(source_file, state):
+    source = json.loads(source_file.read_bytes())
+    cloud.validate(source)
+    cloud.account(source)
+    if source['costfn_task_id'] != cloud.DAU_EXPORT_TASK or not source.get('droplet_id'):
+        raise ValueError('the exact disposable transfer source must be booked first')
+    rows = cloud.api('compute', 'droplet', 'list') or []
+    if any(not cloud.owned(row, source) for row in rows):
+        raise ValueError('unexpected existing droplet; refusing to start another trial')
+    sizes = cloud.api('compute', 'size', 'list')
+    shape, = [item for item in sizes if item['slug'] == cloud.DAU_PORTABLE64_SKU]
+    if (shape['vcpus'], shape['memory'], shape['disk'], shape['price_hourly']) != (64, 131072, 80, cloud.DAU_PORTABLE64_HOURLY) or (
+            not shape['available'] or 'atl1' not in shape['regions']):
+        raise ValueError('admitted Atlanta 64-vCPU SKU differs from provider offer')
+    name = 'web10-fanout-f-' + uuid.uuid4().hex[:12]
+    private = Path.home() / '.local/state/web10-research' / name
+    private.mkdir(mode=0o700)
+    start = int(time.time())
+    lease = dict(name=name, tag=name, configuration='F', size=shape['slug'], region='atl1',
+        account_uuid=source['account_uuid'], max_usd=25, hourly_usd=shape['price_hourly'], created_epoch=start,
+        deadline=start + SECONDS, budget_deadline=start + cloud.DAU_PORTABLE64_SECONDS,
+        costfn_task_id=cloud.DAU_PORTABLE64_TASK, costfn_run_rules=TASK_RULES, portable_snapshot_id=cloud.PREPARED_DAU,
+        approved_by='Jacob', cancelled=False, cleanup_model='agent-supervised-self-kill', guardian_required=False,
+        ssh_source_cidr=source['ssh_source_cidr'])
+    cloud.validate(lease)
+    cloud.save(private / 'lease.json', lease)
+    cloud.save(state, dict(root=str(private), lease=str(private / 'lease.json')))
+    return private, lease
+
+
+def create(private, lease):
+    if lease.get('creation_uncertain') or lease.get('droplet_id') or lease.get('ssh_key_id'):
+        raise ValueError('partial/already-bound destination; reconcile before creating')
+    for name in ('client-key', 'host-key'):
+        subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(private / name)], check=True)
+    public = (private / 'client-key.pub').read_text().strip()
+    key = one('compute', 'ssh-key', 'create', lease['name'], '--public-key', public)
+    lease.update(ssh_key_id=key['id'], key_fingerprint=key['fingerprint'])
+    cloud.save(private / 'lease.json', lease)
+    cloud.api('compute', 'tag', 'create', lease['tag'])
+    firewall = one('compute', 'firewall', 'create', '--name', lease['name'], '--tag-names', lease['tag'],
+        '--inbound-rules', 'protocol:tcp,ports:22,address:' + lease['ssh_source_cidr'],
+        '--outbound-rules', 'protocol:tcp,ports:1-65535,address:0.0.0.0/0 protocol:udp,ports:1-65535,address:0.0.0.0/0 protocol:icmp,address:0.0.0.0/0')
+    lease['firewall_id'] = firewall['id']
+    cloud.save(private / 'lease.json', lease)
+    cloud.firewall_verified(one('compute', 'firewall', 'get', firewall['id']), lease)
+    halt = datetime.fromtimestamp(lease['budget_deadline'], UTC).strftime('%Y-%m-%d %H:%M:%S UTC')
+    config = dict(ssh_deletekeys=False, ssh_genkeytypes=[], ssh_pwauth=False, disable_root=False,
+        ssh_keys=dict(ed25519_private=(private / 'host-key').read_text(),
+            ed25519_public=(private / 'host-key.pub').read_text().strip()),
+        users=[dict(name='root', lock_passwd=True, ssh_authorized_keys=[public])],
+        bootcmd=[['systemd-run', '--unit=fanout-hard-stop', '--on-calendar=' + halt, '/sbin/poweroff']],
+        packages=['docker.io', 'docker-compose-v2', 'git', 'rsync', 'python3-venv', 'fio'],
+        runcmd=[['systemctl', 'enable', '--now', 'docker']])
+    path = private / 'cloud-init.yaml'
+    path.write_text('#cloud-config\n' + json.dumps(config))
+    path.chmod(0o600)
+    lease['creation_uncertain'] = True
+    cloud.save(private / 'lease.json', lease)
+    row = one('compute', 'droplet', 'create', lease['name'], '--region', 'atl1', '--size', lease['size'],
+        '--image', 'ubuntu-24-04-x64', '--ssh-keys', str(lease['ssh_key_id']), '--tag-names', lease['tag'],
+        '--user-data-file', str(path))
+    lease.update(droplet_id=row['id'], creation_uncertain=False)
+    cloud.save(private / 'lease.json', lease)
+    print(json.dumps(dict(id=row['id'], budget_deadline_utc=halt)), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source-lease', type=Path, required=True)
+    parser.add_argument('--state', type=Path, required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    if args.state.exists():
+        private = Path(json.loads(args.state.read_bytes())['root'])
+        lease = json.loads((private / 'lease.json').read_bytes())
+    else:
+        private, lease = prepare(args.source_lease, args.state)
+    cloud.validate(lease)
+    cloud.account(lease)
+    if not cloud.portable64(lease) or lease.get('cancelled'):
+        raise ValueError('live portable 64-vCPU lease required')
+    if not lease.get('droplet_id'):
+        create(private, lease)
+    if not (private / 'host.json').exists():
+        for attempt in range(5):
+            try:
+                cloud.bind_ready_host(private / 'lease.json', seconds=120)
+                break
+            except TimeoutError:
+                if attempt == 4:
+                    raise
+    print((private / 'host.json').read_text())
+
+
+if __name__ == '__main__':
+    main()
