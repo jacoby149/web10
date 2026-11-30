@@ -16,6 +16,7 @@ from costfn_task import digest, read
 import dau_reader_cpu_profile as profiling
 import dau_serving_bundle as serving
 import dau_sustain_live as live
+import dau_sustain_memory as memory
 import dau_sustain_readers as readers
 import dau_sustain_run as run
 import dau_sustain_scope_proof as scope
@@ -54,6 +55,8 @@ def deadline_guard(lease, root):
                 or work['export_sha256'] != lease.get('export_sha256') or work['status'] != 'NATIVE_REVALIDATION_REQUIRED'
                 or work['source_snapshot'] != cloud.PREPARED_DAU or Path(work['state_root']) != root):
             raise ValueError('64-vCPU guest or verified portable working copy mismatch')
+    if lease.get('slot_arm') == 'expanded':
+        guest['slot_memory_budget'] = memory.expanded_budget(guest['guest_memory_bytes'])
     return guest
 
 
@@ -109,8 +112,12 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if lease.get('slot_comparison') is not None:
         if not cloud.portable64(lease) or lease['slot_comparison'] != serving.SLOT_COMPARISON:
             raise ValueError('slot comparison requires the portable lease')
-        value.update(dau_slot_comparison=serving.SLOT_COMPARISON, dau_slot_arm=lease['slot_arm'],
-            dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES))
+        expanded = lease['slot_arm'] == 'expanded'
+        caps = serving.SLOT_EXPANDED_CAPS if expanded else dict(api_bytes=serving.SLOT_API_BYTES)
+        value.update(dau_slot_comparison=serving.SLOT_COMPARISON, dau_slot_arm='treatment' if expanded else lease['slot_arm'],
+            dau_envelope=dict(value['dau_envelope'], **caps))
+        if expanded:
+            value['dau_slot_memory'] = serving.SLOT_EXPANDED
     serving.headroom_enabled(value)
     run.admission_gate(value)
     run.diverse_host_admission(value)

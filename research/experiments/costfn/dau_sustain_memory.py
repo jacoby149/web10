@@ -1,6 +1,9 @@
 """Non-additive process/cgroup readings and a separate additive host snapshot."""
 
 from pathlib import Path
+import json
+
+from dau_serving_bundle import GIB, SLOT_EXPANDED_CAPS
 
 DAU_API_NOFILE = 65536
 
@@ -17,6 +20,37 @@ def meminfo(text):
 
 def memory_stat(text):
     return {key: int(value) for key, value in (line.split() for line in text.splitlines())}
+
+
+def expanded_budget(usable_bytes):
+    reserved_caps = SLOT_EXPANDED_CAPS['api_bytes'] + SLOT_EXPANDED_CAPS['container_bytes']
+    reserve = usable_bytes - reserved_caps
+    if reserve < 55 * GIB // 4:
+        raise ValueError('expanded caps would leave less than 13.75 GiB on this guest')
+    return dict(**SLOT_EXPANDED_CAPS, guest_usable_bytes=usable_bytes, unassigned_bytes=reserve)
+
+
+def expand_portable_overlay(root, *, proc=Path('/proc')):
+    root = Path(root).resolve()
+    budget = expanded_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'])
+    work = json.loads((root.parent / 'portable-work.json').read_bytes())
+    overlay_path = root / 'portable.overlay.json'
+    if (root.parent.name != 'dau-slots-expanded' or work.get('state_root') != str(root)
+            or work.get('status') != 'NATIVE_REVALIDATION_REQUIRED' or work.get('compose_overlay') != str(overlay_path)):
+        raise ValueError('memory expansion requires the separate verified writable copy')
+    overlay = json.loads(overlay_path.read_bytes())
+    service = overlay['services']['clickhouse']
+    config = root / 'dau-memory.xml'
+    bind = f'{config}:/etc/clickhouse-server/config.d/costfn-memory.xml:ro'
+    old_xml = config.read_text()
+    old_value = f'<max_server_memory_usage>{22 * GIB}</max_server_memory_usage>'
+    if int(service['mem_limit']) != 28 * GIB or service['volumes'].count(bind) != 1 or old_xml.count(old_value) != 1:
+        raise ValueError('expected original 28/22 GiB configuration in the fresh copy')
+    config.write_text(old_xml.replace(old_value,
+        f'<max_server_memory_usage>{budget["server_bytes"]}</max_server_memory_usage>'))
+    service['mem_limit'] = str(budget['container_bytes'])
+    overlay_path.write_text(json.dumps(overlay))
+    return budget
 
 
 def account(host, engine, api, *, engine_current, api_current, api_rss, engine_cap, server_cap):
@@ -52,6 +86,19 @@ def cgroup(pid, proc, cgroups):
     if not path.is_relative_to(cgroups.resolve()):
         raise ValueError('cgroup path escapes the host mount')
     return path
+
+
+def boundary(engine_pid, api_pid, *, proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):
+    result = {}
+    for name, pid in (('engine', engine_pid), ('api', api_pid)):
+        path = cgroup(pid, proc, cgroups)
+        stats = memory_stat((path / 'memory.stat').read_text())
+        result[name] = dict(current_bytes=int((path / 'memory.current').read_text()),
+            peak_bytes=int((path / 'memory.peak').read_text()), cap_bytes=int((path / 'memory.max').read_text()),
+            events=memory_stat((path / 'memory.events').read_text()),
+            vm={key: stats[key] for key in ('anon', 'file', 'pgfault', 'pgmajfault', 'pgscan', 'pgsteal',
+                'pgscan_direct', 'pgsteal_direct', 'workingset_refault_anon', 'workingset_refault_file') if key in stats})
+    return result
 
 
 def sample(engine_pid, api_pid, *, engine_cap, server_cap, proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):

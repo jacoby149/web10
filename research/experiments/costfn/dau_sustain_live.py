@@ -403,6 +403,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             point['engine_queue'] = await asyncio.to_thread(diagnostics.engine_queue, direct)
             if io_disk is not None:
                 point['container_device_io'] = await asyncio.to_thread(diagnostics.container_io, *pids, io_disk)
+                point['memory_boundary'] = await asyncio.to_thread(memory.boundary, *pids)
                 diagnostics.append(output / 'utilization-samples.jsonl', dict(phase=phase, elapsed_s=elapsed,
                     **point, host_memory=host, io=values['io'], debt=values['values'], api_descriptors=descriptors))
             collapse = saturation_observation(phase, elapsed, observed_reads)
@@ -483,6 +484,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 save(output / 'utilization-one-read.json', dict(reader_index=actor['index'],
                     request_ids=value['request_ids'], elapsed_ms=value['elapsed_ms'], path_mode=value['path_mode']))
         bound = wl.DRAIN_MULTIPLIER * statistics.median(idle) / 1000
+        if io_disk is not None:
+            save(output / 'memory-before-calibration.json', memory.boundary(*pids))
         cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
         if utilization:
             save(output / 'utilization-calibration-boundary.json', dict(counts=dict(cal.counts),
@@ -490,6 +493,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 assessed_before_waiting_for_later_native_completions=True))
         if not drained:
             await cal.drain(None)
+        if io_disk is not None:
+            save(output / 'memory-after-calibration.json', memory.boundary(*pids))
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'calibration', read_only_start)

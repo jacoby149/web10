@@ -17,7 +17,10 @@ EIGHT = 'reader-8x16-v3'
 EIGHT32 = 'reader-8x32-v1'
 EIGHT_PROFILES = (EIGHT, EIGHT32)
 SLOT_COMPARISON = 'atlas-8x16-vs-8x32-v1'
-SLOT_API_BYTES = 4 * 1024**3
+GIB = 1024**3
+SLOT_API_BYTES = 4 * GIB
+SLOT_EXPANDED = 'atlas-32-80-74-v1'
+SLOT_EXPANDED_CAPS = dict(api_bytes=32 * GIB, container_bytes=80 * GIB, server_bytes=74 * GIB)
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1
@@ -40,6 +43,17 @@ def enabled(approval):
         and approval.get('dau_overnight') is True and approval.get('dau_calibration_utilization') is True)
 
 
+def expanded_slot_memory(approval):
+    if approval.get('dau_slot_memory') is None:
+        return False
+    if (approval['dau_slot_memory'] != SLOT_EXPANDED or approval.get('dau_slot_arm') != 'treatment'
+            or approval.get('dau_serving_profile') != EIGHT32 or approval.get('dau_slot_comparison') != SLOT_COMPARISON
+            or not approval.get('dau_portable_64')
+            or any(approval.get('dau_envelope', {}).get(key) != cap for key, cap in SLOT_EXPANDED_CAPS.items())):
+        raise ValueError('expanded memory requires the exact portable 8x32 envelope')
+    return True
+
+
 def headroom_enabled(approval):
     selected = approval.get('dau_serving_profile')
     if selected is None:
@@ -49,9 +63,10 @@ def headroom_enabled(approval):
     if selected in EIGHT_PROFILES and approval.get('dau_prepared_snapshot_id') != '257042090':
         raise ValueError('the eight-worker profiles require the admitted prepared snapshot')
     arm = approval.get('dau_slot_arm')
+    expanded = expanded_slot_memory(approval)
     if arm is not None or selected == EIGHT32:
         if (not approval.get('dau_portable_64') or approval.get('dau_slot_comparison') != SLOT_COMPARISON
-                or approval.get('dau_envelope', {}).get('api_bytes') != SLOT_API_BYTES
+                or approval.get('dau_envelope', {}).get('api_bytes') != (SLOT_EXPANDED_CAPS['api_bytes'] if expanded else SLOT_API_BYTES)
                 or {'control': EIGHT, 'treatment': EIGHT32}.get(arm) != selected):
             raise ValueError('slot comparison requires exact portable arm and shared API memory cap')
     return selected if selected in EIGHT_PROFILES else HEADROOM

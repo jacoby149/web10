@@ -25,3 +25,23 @@ cgroup I/O on that device. Counters describe guest-observed I/O, not provider
 capacity or per-file attribution. A control drain stop is evidence, not a reason
 to change the offer or abandon a clean treatment. A correctness divergence
 stops the comparison without publishing performance costs.
+
+## After the 4 GiB comparison: expanded memory at the same 256 slots
+
+Bank and SHA-verify both first-arm archives off-host before changing any cap.
+On that same guest, make a third writable copy from the sealed export. Repeat
+only 8×32 with **32 GiB API / 80 GiB ClickHouse container / 74 GiB ClickHouse
+server**. A 125.77 GiB guest has about 13.77 GiB left after the two container
+caps; compute this reserve in bytes from `/proc/meminfo` and refuse a guest
+below the 13.75 GiB reserve floor. The server cap is inside its container,
+not an additional allocation. MinIO is unchanged and uses part of the reserve.
+Query shape, per-query serving limits, profiles, rates, proofs and advancement
+gates stay fixed; only the envelope changes.
+
+Compare sampled residency and cumulative cgroup memory counters, including
+major faults, reclaim and `memory.events` (`high`, `max`, OOM), from both
+8×32 arms. Reconstruct the burst and drain slopes from the read completions.
+Attribute a gain to the combined envelope only when the measured boundary
+evidence supports it; the test does not isolate the API cap from the engine
+caps. Little or no change does not justify claiming that the volume bound the
+run; compare its queue and flush latency to the reader backlog.

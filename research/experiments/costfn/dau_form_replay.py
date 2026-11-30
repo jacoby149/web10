@@ -226,7 +226,7 @@ def run_form_replay(root, lease, *, batch_candidates=False):
         raise ValueError('current shared-form experiment admission required')
     profile = serving.EIGHT
     if lease.get('slot_comparison') is not None:
-        profile = {'control': serving.EIGHT, 'treatment': serving.EIGHT32}.get(lease.get('slot_arm'))
+        profile = {'control': serving.EIGHT, 'treatment': serving.EIGHT32, 'expanded': serving.EIGHT32}.get(lease.get('slot_arm'))
         if profile is None or not batch_candidates:
             raise ValueError('slot comparison requires a named arm and the banked candidate treatment')
     guest = restore.deadline_guard(lease, root)

@@ -66,6 +66,20 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(diag.io_stat(raw, '8:0'), dict(device_reported=True, rbytes=1, wbytes=2, rios=7, wios=9))
         self.assertEqual(diag.io_stat(raw, '8:4'), dict(device_reported=False, rbytes=0, wbytes=0, rios=0, wios=0))
 
+    def test_expanded_caps_are_treatment_only_and_leave_measured_host_reserve(self):
+        from dau_sustain_memory import expanded_budget
+
+        budget = expanded_budget(135049506816)
+        self.assertEqual(budget['unassigned_bytes'] + budget['api_bytes'] + budget['container_bytes'], 135049506816)
+        self.assertEqual(budget['container_bytes'] - budget['server_bytes'], 6 * bundle.GIB)
+        with self.assertRaisesRegex(ValueError, 'reserve|leave less'):
+            expanded_budget(125 * bundle.GIB)
+        approval = dict(dau_slot_arm='treatment', dau_portable_64='a' * 64, dau_slot_comparison=bundle.SLOT_COMPARISON,
+            dau_serving_profile=bundle.EIGHT32, dau_slot_memory=bundle.SLOT_EXPANDED, dau_envelope=bundle.SLOT_EXPANDED_CAPS)
+        self.assertTrue(bundle.expanded_slot_memory(approval))
+        with self.assertRaisesRegex(ValueError, 'exact portable'):
+            bundle.expanded_slot_memory(dict(approval, dau_slot_arm='control'))
+
     def test_bundle_has_one_publication_owner_and_deliberate_native_thread_budget(self):
         roles = bundle.worker_layout()
         self.assertEqual([port for port, role, _ in roles if role == 'write'], [80])
