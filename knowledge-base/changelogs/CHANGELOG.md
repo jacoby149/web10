@@ -1,3 +1,6 @@
+6.33.0 || 30.11.2026
+research: add an explicit cold export of the sealed DAU Docker data, prepared state and pinned source to mounted portable storage. Verify copies before offering a separate writable Compose layout; native destination admission and revalidation are still required.
+
 6.32.88 || 30.11.2026
 research: bank the native DAU candidate batch: 73→53 calls for the exact matched feed with identical candidate rows and bytes and 150/150 reader oracle parity. Eight workers still missed peak drain; 4×16 and sustained windows were not run. Verified snapshots, evidence and cleanup.
 
