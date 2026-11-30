@@ -37,7 +37,7 @@ def prediction(demand):
         scope='CPU-only ceiling; not an achieved throughput or queue/drain prediction')
 
 
-async def profile(root, output, driver, readers, workers):
+async def isolated(output, driver, readers, workers, *, label='isolated'):
     hz = os.sysconf('SC_CLK_TCK')
     http = driver.http
     serial = []
@@ -69,10 +69,15 @@ async def profile(root, output, driver, readers, workers):
         serial.append(dict(reader_index=actor['index'], main_cpu_s=cpu_seconds(start, main_finish, hz),
             followups_cpu_s=cpu_seconds(main_finish, end, hz), elapsed_ms=page['elapsed_ms'],
             requests=[dict(request_id=rid, path=by_id[rid]['path'], http_ms=by_id[rid]['elapsed_ms'],
-                **{key: http.observation(rid).get(key) for key in ('phases_ms', 'unattributed_handler_ms')})
+                **{key: http.observation(rid).get(key) for key in ('phases_ms', 'unattributed_handler_ms', 'dau_derived_cache')})
                 for rid in page['request_ids']]))
-        save(output / 'cpu-profile-isolated-progress.json', serial)
+        save(output / ('cpu-profile-' + label + '-progress.json'), serial)
+    return serial
 
+
+async def profile(root, output, driver, readers, workers, *, filename='dau-8x16-prediction.json'):
+    serial = await isolated(output, driver, readers, workers)
+    hz = os.sysconf('SC_CLK_TCK')
     # Light diagnostic only, not the 2.9/s calibration. Count CPU through the
     # final completion so work in flight never inflates CPU per completion.
     stop = asyncio.Event()
@@ -99,5 +104,5 @@ async def profile(root, output, driver, readers, workers):
         isolated_mean_followups_cpu_s=mean(row['followups_cpu_s'] for row in serial),
         light=dict(counts=counts, duration_s=elapsed, reader_cpu_s=cpu, per_complete_cpu_s=cpu / 60),
         prediction=prediction(cpu / 60))
-    save(root / 'dau-8x16-prediction.json', result)
+    save(root / filename, result)
     return result

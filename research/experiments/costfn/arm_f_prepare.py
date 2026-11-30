@@ -14,6 +14,7 @@ from sqlglot import exp
 
 
 inside_batched_prepare = ContextVar('F_batched_canonical_prepare', default=False)
+prepare_resolution = None
 
 
 def install(endpoint, *, project=None, batch_unique_ids=False, restrict=None):
@@ -27,7 +28,7 @@ def install(endpoint, *, project=None, batch_unique_ids=False, restrict=None):
         pairs = selected_pairs.get()
         if pairs is not None:
             if restrict is not None:
-                sql = restrict(sql, tuple(pairs))
+                sql = (prepare_resolution or restrict)(sql, tuple(pairs))
             values = ','.join('(' + ','.join(exp.Literal.string(item).sql(dialect='clickhouse') for item in pair) + ')'
                 for pair in pairs)
             sql = 'SELECT * FROM (' + sql + ') AS f_full_key_lookup WHERE (author_key,doc_id) IN (' + values + ')'

@@ -71,7 +71,7 @@ def initial_receipts(root):
     return original, certificate
 
 
-def admission(root, lease, original, profile):
+def admission(root, lease, original, profile, *, query_cache=None):
     src = Path(__file__).resolve().parents[3]
     sha = subprocess.check_output(['git', '-C', str(src), 'rev-parse', 'HEAD'], text=True).strip()
     subprocess.run(['git', '-C', str(src), 'diff', '--quiet', 'HEAD'], check=True)
@@ -83,6 +83,12 @@ def admission(root, lease, original, profile):
     value = dict(inherited, droplet_id=lease['droplet_id'], costfn_task_id=lease['costfn_task_id'],
         approved_utc=stamp('created_epoch'), deadline_utc=stamp('deadline'), hybrid_k20_source_commit=sha,
         dau_serving_profile=profile, dau_prepared_snapshot_id=cloud.PREPARED_DAU)
+    if query_cache is not None:
+        from dau_shared_cache import TAG
+
+        if lease['costfn_task_id'] != cloud.DAU_CACHE_TASK or query_cache != TAG or profile != serving.EIGHT:
+            raise ValueError('the shared cache is limited to the admitted 8x16 treatment')
+        value['dau_query_cache'] = TAG
     run.admission_gate(value)
     run.diverse_host_admission(value)
     save(root / 'admission.json', value)
@@ -195,8 +201,13 @@ def run_stage(root, lease, mode):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('profile', 'calibrate'))
+    parser.add_argument('mode', choices=('profile', 'calibrate', 'form-cache'))
     parser.add_argument('root', type=Path)
     parser.add_argument('lease', type=Path)
     args = parser.parse_args()
-    run_stage(args.root.resolve(), read(args.lease), args.mode)
+    if args.mode == 'form-cache':
+        from dau_form_replay import run_form_replay
+
+        run_form_replay(args.root.resolve(), read(args.lease))
+    else:
+        run_stage(args.root.resolve(), read(args.lease), args.mode)

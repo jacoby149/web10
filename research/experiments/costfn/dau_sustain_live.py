@@ -304,7 +304,8 @@ def preserve_precalibration_cell(root, session):
     return saved
 
 
-async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, snapshot_only=False, profile_reads=None):
+async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, snapshot_only=False, profile_reads=None,
+              pretraffic=None, skip_restore_spots=False):
     """Run the measured HTTP contract; keep all results private until proof holds.
 
     Caller supplies the admitted storage calibration and independent
@@ -430,7 +431,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         driver = timed.HTTPWorkload(http, output, run_id=bundle['run_id'], reader_tokens=tokens,
             writers=writers, writer_tokens=tokens, read_ports=ports)
         read_only_start = datetime.now(UTC)
-        if restore_proof is not None:
+        if skip_restore_spots:
+            if restore_proof is None or pretraffic is None or not approval.get('dau_query_cache'):
+                raise ValueError('skipping duplicate restore spots requires the proved cache runner')
+        elif restore_proof is not None:
             spot = {index: packets[index] for index in (0, 74, 149)}
             await windowed.verify(root, session, http, spot, tokens, None, output)
             save(root / 'dau-prepared-snapshot-verified.json', dict(**restore_proof, spot_checked=list(spot),
@@ -449,6 +453,11 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             result = await profile_reads(root, output, driver, selected, worker_processes)
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'profiling', read_only_start)
             return result
+        if pretraffic is not None:
+            proceed = await pretraffic(root, output, driver, selected, worker_processes, session, packets)
+            await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'pretraffic', read_only_start)
+            if not proceed:
+                return dict(status='PREFLIGHT_ONLY')
         idle = []
         for actor in selected[:3]:
             routed = serving.read_port.set(ports[actor['index'] % len(ports)] if ports else None)

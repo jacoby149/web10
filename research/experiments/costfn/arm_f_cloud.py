@@ -49,10 +49,11 @@ def save(path, value):
 
 PREPARED_DAU = '257042090'
 PREPARED_DAU_TASK = 'dau-8x16-cpu-20261129'
+DAU_CACHE_TASK = 'dau-form-cache-20261130'
 
 
 def prepared_dau(lease):
-    return lease.get('costfn_task_id') == PREPARED_DAU_TASK and lease.get('snapshot_id') == PREPARED_DAU
+    return lease.get('costfn_task_id') in (PREPARED_DAU_TASK, DAU_CACHE_TASK) and lease.get('snapshot_id') == PREPARED_DAU
 
 
 def validate(lease):
@@ -240,7 +241,7 @@ def initialize(*, state=Path('.context/fanout-run.json'), scope=None, ssh_source
                     cleanup_model='agent-supervised-self-kill', guardian_required=False)
     if dau_overnight:
         from engagement_modern import DIRECTIVE, ENGINE
-        snapshot_id = PREPARED_DAU if task_id == PREPARED_DAU_TASK else '255003176'
+        snapshot_id = PREPARED_DAU if task_id in (PREPARED_DAU_TASK, DAU_CACHE_TASK) else '255003176'
         lease.update(dau_overnight=True, max_usd=25, snapshot_id=snapshot_id,
             engagement_engine=ENGINE, engagement_directive=DIRECTIVE)
     if hardware_override:
