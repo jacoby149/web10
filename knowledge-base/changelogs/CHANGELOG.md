@@ -1,3 +1,18 @@
+6.33.0 || 30.11.2026
+research: add an explicit cold export of the sealed DAU Docker data, prepared state and pinned source to mounted portable storage. Verify copies before offering a separate writable Compose layout; native destination admission and revalidation are still required.
+
+6.32.88 || 30.11.2026
+research: bank the native DAU candidate batch: 73→53 calls for the exact matched feed with identical candidate rows and bytes and 150/150 reader oracle parity. Eight workers still missed peak drain; 4×16 and sustained windows were not run. Verified snapshots, evidence and cleanup.
+
+6.32.87 || 30.11.2026
+research: add an opt-in batch for the DAU adapter’s initial independent candidate seeks. Keep per-group caps, refill and live canonical checks, and require a matched per-statement native scan/call comparison and 150 exact oracles before calibration. Native result pending.
+
+6.32.86 || 30.11.2026
+research: share exact DAU query forms and version-keyed derived resolution without caching authority. Bank both cache-lock refusals and the repaired 150-reader parity pass: warmed CPU falls to 0.5132 core-seconds/feed, but the 8×16 burst still misses drain. Retain both snapshots, verify evidence custody and cleanup, and amend draft v8.
+
+6.32.85 || 29.11.2026
+research: bank the sealed-store 8×16 DAU CPU profile and calibration stop. Record the advance CPU prediction, same-reader warm-state comparison, verified guest settings, average completion and failed peak drain; no sustained traffic. Verify off-host custody and cleanup, retain both snapshots, and update draft v8.
+
 6.32.83 || 29.11.2026
 research: supersede the unrun reader-headroom proposal with four readers at 64 slots each, 128 retained connections each, and a 256-query engine ceiling. Add a pre-calibration snapshot seal and identity-only restore gate without changing the serving query, publication stream or workload.
 

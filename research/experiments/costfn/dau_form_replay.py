@@ -1,0 +1,268 @@
+"""Run the sealed form-cache experiment in gate order, with no rebuild."""
+import asyncio
+from collections import Counter
+from datetime import UTC, datetime
+import json
+from pathlib import Path
+import re
+from statistics import mean, median
+import subprocess
+
+from arm_f_native import save
+from costfn_task import digest, read
+import arm_f_cloud as cloud
+import dau_prepared_replay as restore
+import dau_reader_cpu_profile as profiling
+import dau_serving_bundle as serving
+from dau_shared_cache import TAG, SharedCache
+import dau_sustain_live as live
+import dau_sustain_native_audit as native
+import dau_windowed_verify as windowed
+import engagement_cells as cells
+import engagement_modern as modern
+
+
+def at():
+    return datetime.now(UTC)
+
+
+def metrics(http, samples):
+    totals = Counter()
+    for row in samples:
+        for request in row['request_ids']:
+            totals.update(http.observation(request).get('dau_derived_cache', {}))
+    return dict(sorted(totals.items()))
+
+
+def summarize(rows):
+    return dict(reads=len(rows), main_cpu_s=mean(row['main_cpu_s'] for row in rows),
+        followups_cpu_s=mean(row['followups_cpu_s'] for row in rows),
+        isolated_total_cpu_s=mean(row['main_cpu_s'] + row['followups_cpu_s'] for row in rows),
+        median_main_compile_resolution_ms=median(row['requests'][0]['phases_ms']['compile'] for row in rows),
+        cache=dict(sum((Counter(r.get('dau_derived_cache') or {})
+            for row in rows for r in row['requests']), Counter())))
+
+
+def cache_state(output):
+    path = output.parent / 'fanout-state/dau-derived-cache.sqlite3'
+    if not path.is_file():
+        raise ValueError('treated processes did not create a shared store')
+    return SharedCache(path, initialize=False).state()
+
+
+async def parity_gate(root, output, driver, _readers, _workers, session, packets):
+    await windowed.verify(root, session, driver.http, packets, driver.reader_tokens, None, output)
+    path = output / 'preparation-oracle-parity.json'
+    gate = read(path)
+    if gate['readers'] != 150 or gate['exact_ordered_parity'] != 'PASS' or not cache_state(output)['segments']:
+        raise ValueError('treated all-reader parity and live cache are required')
+    observations = metrics(driver.http, gate['verified'])
+    if not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
+        raise ValueError('parity did not use a shared compiled form')
+    save(root / 'dau-cached-reader-gate.json', dict(status='PASS', parity_sha256=digest(path),
+        oracle_index=gate['oracle_index'], gate=gate, counters=observations, cache=cache_state(output)))
+    return False
+
+
+async def warm(batch, http, packets, tokens, expected):
+    result = []
+    # Offer only one feed per worker in each batch, with every reader on the
+    # same worker as in calibration. Complete each pair before advancing.
+    for _ in range(2):
+        values = await asyncio.gather(*(windowed.fetch(http, tokens[actor['reader']], actor) for actor in batch),
+            return_exceptions=True)
+        for actor, page in zip(batch, values, strict=True):
+            if isinstance(page, BaseException):
+                raise page
+            index = actor['index']
+            windowed.exact(page, packets[index], expected[index])
+            result.append(dict(index=index, request_ids=page['request_ids']))
+    return result
+
+
+def expected_views(gate):
+    rows = {}
+    for item in gate['verified']:
+        index = str(item['reader_index'])
+        rows[index] = item['independent_canonical_views']['rows'][index]
+    bookend = dict(rows=rows)
+    return native.settled_views(bookend, bookend, at(), append_only_verified=True)
+
+
+async def workload_gate(root, output, driver, readers, workers, session, packets):
+    gate = read(root / 'dau-cached-reader-gate.json')
+    if (gate['status'] != 'PASS' or gate['gate']['readers'] != 150
+            or read(root / 'dau-cache-stage-parity.json')['source'] != session.operation['hybrid_k20_source_commit']
+            or gate['oracle_index'] != digest(root / 'dau-reader-oracles/oracle-index.json')):
+        raise ValueError('exact all-reader treatment proof is required before profiling')
+    if cache_state(output)['segments']:
+        raise ValueError('cold profile requires new processes and a fresh derived cache')
+    cold = await profiling.isolated(output, driver, readers, workers, label='cold')
+    cold_cache = cache_state(output)
+    wanted = expected_views(gate['gate'])
+    records = []
+    for start in range(0, len(readers), 8):
+        records.extend(await warm(readers[start:start+8], driver.http, packets, driver.reader_tokens, wanted))
+        save(output / 'dau-cache-warm-progress.json', dict(complete=len(records), expected=300))
+    if len(records) != 300:
+        raise ValueError('all 150 readers must warm twice in their calibrated workers')
+    now = at()
+    # The earlier oracle and the warm outputs are comparable only if no
+    # intervening insert or mutation changed the canonical delivery input.
+    start = datetime.fromisoformat(read(root / 'dau-cache-stage-parity.json')['started_utc'])
+    await asyncio.to_thread(live.verify_no_reader_delivery_writes, session, output, 'since-parity', start)
+    if not await asyncio.to_thread(live.append_only_audit, session, output, start, now):
+        raise ValueError('delivery bookends disallow warmup comparisons after source mutation')
+    save(output / 'dau-cache-warmed.json', dict(completed=300, unique_readers=150,
+        counters=metrics(driver.http, records), cache=cache_state(output)))
+    if session.operation.get('dau_candidate_batch'):
+        treated = await candidate_point(driver, session, packets, 'batched')
+        baseline = read(root / 'dau-serial-candidate-control.json')
+        if treated['source'] != baseline['source'] or treated['page_sha256'] != baseline['page_sha256']:
+            raise ValueError('candidate comparison requires a matched exact response and source')
+        value = dict(baseline=baseline, treatment=treated,
+            fewer_calls=treated['candidate_calls'] < baseline['candidate_calls'],
+            no_scan_growth=treated['candidate_bytes'] <= baseline['candidate_bytes']
+                and treated['candidate_rows'] <= baseline['candidate_rows'])
+        save(root / 'dau-candidate-comparison.json', value)
+        if not treated['initial_batches'] or not value['fewer_calls'] or not value['no_scan_growth']:
+            raise ValueError('candidate transport did not reduce calls at the matched native scan bound')
+    result = await profiling.profile(root, output, driver, readers, workers, filename='dau-cache-warm-profile.json')
+    paths = sorted((output / 'responses').glob('CAL-*.json'))
+    receipts = [read(path) for path in paths]
+    if len(receipts) != 60:
+        raise ValueError('light profile response custody incomplete')
+    private = output / 'cpu-light-responses'
+    private.mkdir(mode=0o700)
+    for path in paths:
+        path.rename(private / path.name)
+    seal = root / 'dau-cache-prediction.json'
+    value = dict(status='SEALED_BEFORE_CALIBRATION', sealed_utc=at().isoformat(),
+        source=session.operation['hybrid_k20_source_commit'],
+        parity_sha256=digest(root / 'dau-cached-reader-gate.json'),
+        warmup_sha256=digest(output / 'dau-cache-warmed.json'),
+        cold=dict(**summarize(cold), size=cold_cache),
+        warm=dict(**summarize(result['isolated']), light=result['light'],
+            light_cache=metrics(driver.http, receipts), size=cache_state(output)), prediction=result['prediction'])
+    save(seal, value)
+    save(root / 'dau-cache-prediction-seal.json', dict(sha256=digest(seal), sealed_utc=value['sealed_utc']))
+    print('[dau-form-cache] sealed prediction', digest(seal), json.dumps(value['prediction']), flush=True)
+    return True
+
+
+async def identity_only(*unused):
+    return False
+
+
+async def candidate_point(driver, session, packets, label):
+    from dau_candidate_profile import profile
+
+    packet = packets[0]
+    actor = packet['profile']
+    token = driver.reader_tokens[actor['reader']]
+    for _ in range(2):
+        await windowed.fetch(driver.http, token, actor)
+    sample = await windowed.fetch(driver.http, token, actor)
+    _, expected = await asyncio.to_thread(windowed.views, session, {0: packet}, label + '_candidate')
+    windowed.exact(sample, packet, expected[0])
+    return await asyncio.to_thread(profile, driver.http, sample, label)
+
+
+async def candidate_control(root, _output, driver, _readers, _workers, session, packets):
+    result = await candidate_point(driver, session, packets, 'serial')
+    if result['initial_batches'] or not result['candidate_calls']:
+        raise ValueError('serial candidate control must use individual ClickHouse seeks')
+    save(root / 'dau-serial-candidate-control.json', result)
+    return False
+
+
+def recover_cache_write_defect(root, source):
+    """Only the archived derived-cache lock failure can reopen calibration."""
+    marker = root / 'dau-cache-repair-admission.json'
+    consumed = root / 'dau-cache-repair-used.json'
+    active = root / 'cells/dau-sustain'
+    output = active / 'live'
+    if not marker.is_file() or consumed.exists():
+        raise ValueError('submitted calibration is not replayable')
+    permit = read(marker)
+    report = root / 'dau-cache-stage-workload.json'
+    state = read(report)
+    reads = [json.loads(line) for line in (output / 'reads.jsonl').read_text().splitlines()]
+    settled = read(output / 'calibration.json')['counts']
+    failures = [path for path in (active / 'fanout-state/read-workers').glob('*/failures/*.json')
+        if digest(path) == permit['failure_sha256']]
+    if (source != permit['successor_source'] or state['source'] == source
+            or digest(report) != permit['stop_sha256'] or state['status'] != 'CALIBRATION_STOP'
+            or not re.fullmatch('[0-9a-f]{64}', permit['offhost_archive_sha256'])
+            or len(failures) != 1 or len(reads) != settled['finished'] or settled['finished'] != settled['offered']
+            or any(row['phase'] not in ('CAL', 'CAL-BURST') for row in reads)
+            or any((output / name).exists() for name in ('raw-views-before.json', 'storage.json', 'live-receipt.json'))
+            or any((output / 'publication-acks').iterdir())):
+        raise ValueError('archived same-lease cache repair requires fully drained calibration only')
+    failure = read(failures[0])
+    if (failure['failure_class'] != 'OperationalError' or failure['failure_message'] != 'database is locked'
+            or 'dau_shared_cache.py' not in failure['failure_traceback']):
+        raise ValueError('only the known derived-cache write defect is repairable')
+    if read(output / 'writer-only-calibration.json')['counts'] != [{'inserts': 0, 'rows': 0}]:
+        raise ValueError('attempt changed the frozen delivery fixture')
+    from dau_sustain_scope_transport import connect
+
+    with connect(modern.Session(root)) as session:
+        rows, identity = session.rows('dau_cache_repair_quiescent',
+            'SELECT count() AS n FROM system.processes WHERE query_id!=currentQueryID()')
+        native.native_finish(session, identity)
+    if int(rows[0]['n']):
+        raise ValueError('prior native work is still active')
+    archived = active.with_name('dau-sustain-archived-cache-lock-stop')
+    if archived.exists():
+        raise ValueError('original cache-lock stop already archived')
+    active.rename(archived)
+    save(consumed, dict(**permit, archived_cell=archived.name, applied_utc=at().isoformat()))
+
+
+def run_form_replay(root, lease, *, batch_candidates=False):
+    if lease.get('costfn_task_id') != cloud.DAU_CACHE_TASK or lease.get('cancelled') or lease.get('cleanup_verified'):
+        raise ValueError('current shared-form experiment admission required')
+    guest = restore.deadline_guard(lease, root)
+    modern.install_sessions()
+    original, cert = restore.initial_receipts(root)
+    source = subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parents[3]), 'rev-parse', 'HEAD'],
+        text=True).strip()
+    if (root / 'cells/dau-sustain/live/reads.jsonl').exists():
+        recover_cache_write_defect(root, source)
+    stages = [('restore', identity_only), *([('candidate-control', candidate_control)] if batch_candidates else []),
+        ('parity', parity_gate), ('workload', workload_gate)]
+    for name, callback in stages:
+        marker = root / ('dau-cache-stage-' + name + '.json')
+        previous = read(marker) if marker.exists() else None
+        if (previous and previous['status'] == 'COMPLETED' and previous['source'] == source
+                and previous.get('batch_candidates', False) == batch_candidates):
+            continue
+        restore.deadline_guard(lease, root)
+        approval = restore.admission(root, lease, original, serving.EIGHT, query_cache=None if name == 'restore' else TAG,
+            candidate_batch=batch_candidates and name in ('parity', 'workload'))
+        if not (root / 'dau-prepared-snapshot-restore.json').exists():
+            restore.bind(root, lease, guest, original, cert, approval)
+        session = modern.Session(root)
+        disk = live.engine_disk(session)
+        attempts = [*previous.get('attempts', []), {k: v for k, v in previous.items() if k != 'attempts'}] if previous else []
+        value = dict(status='RUNNING', started_utc=at().isoformat(), source=approval['hybrid_k20_source_commit'],
+            batch_candidates=batch_candidates, attempts=attempts)
+        save(marker, value)
+        try:
+            result = asyncio.run(live.run(root,
+                sample_debt=lambda current, phase, pending: live.resource_debt(current, phase, pending, disk),
+                verify_storage=lambda path, output: live.storage_probe(path, output, disk),
+                verify_delivery_stability=live.append_only_audit, pretraffic=callback, skip_restore_spots=name != 'restore'))
+        except Exception as error:
+            output = root / 'cells/dau-sustain/live'
+            result = read(output / 'calibration.json') if (output / 'calibration.json').exists() else None
+            value.update(status='CALIBRATION_STOP' if result and not result['drained'] else 'REFUSED',
+                failure_class=type(error).__name__, finished_utc=at().isoformat())
+            save(marker, value)
+            raise
+        else:
+            value.update(status='COMPLETED', result=result['status'], finished_utc=at().isoformat())
+            save(marker, value)
+        finally:
+            cells.stop(root)

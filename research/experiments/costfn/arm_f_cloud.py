@@ -47,6 +47,16 @@ def save(path, value):
     temporary.replace(path)
 
 
+PREPARED_DAU = '257042090'
+PREPARED_DAU_TASK = 'dau-8x16-cpu-20261129'
+DAU_CACHE_TASK = 'dau-form-cache-20261130'
+DAU_EXPORT_TASK = 'dau-prepared-store-export'
+
+
+def prepared_dau(lease):
+    return lease.get('costfn_task_id') in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK) and lease.get('snapshot_id') == PREPARED_DAU
+
+
 def validate(lease):
     legacy = (lease.get('max_usd') == 2
         and lease.get('deadline', 0) - lease.get('created_epoch', 0) == 14400)
@@ -65,7 +75,8 @@ def validate(lease):
     region = 'nyc3'
     if lease.get('dau_overnight') is True:
         hardware = (lease.get('size') == 'c-32' and lease.get('hourly_usd') == 1
-            and lease.get('max_usd') == 25 and task(lease) and lease.get('snapshot_id') == '255003176')
+            and lease.get('max_usd') == 25 and task(lease)
+            and (lease.get('snapshot_id') == '255003176' or prepared_dau(lease)))
         region = 'nyc1'
     if (not re.fullmatch(r'web10-fanout-f-[a-f0-9]{12}', lease.get('name', ''))
             or lease.get('tag') != lease['name'] or lease.get('configuration') != 'F'
@@ -231,7 +242,8 @@ def initialize(*, state=Path('.context/fanout-run.json'), scope=None, ssh_source
                     cleanup_model='agent-supervised-self-kill', guardian_required=False)
     if dau_overnight:
         from engagement_modern import DIRECTIVE, ENGINE
-        lease.update(dau_overnight=True, max_usd=25, snapshot_id='255003176',
+        snapshot_id = PREPARED_DAU if task_id in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK) else '255003176'
+        lease.update(dau_overnight=True, max_usd=25, snapshot_id=snapshot_id,
             engagement_engine=ENGINE, engagement_directive=DIRECTIVE)
     if hardware_override:
         lease.update(hardware_directive=hardware_override,tally_wiring_admitted=True)
@@ -268,13 +280,15 @@ def create(path, *, snapshot=None):
             raise ValueError('DAU must boot from the exact retained source image to export its fixture')
         if snapshot is not None:
             from engagement_modern import DIRECTIVE, ENGINE
-            if (str(snapshot) != '255003176' or lease.get('engagement_engine') != ENGINE
+            allowed = PREPARED_DAU if prepared_dau(lease) else '255003176'
+            source_host = '624558088' if prepared_dau(lease) else '620121703'
+            if (str(snapshot) != allowed or lease.get('engagement_engine') != ENGINE
                     or lease.get('engagement_directive') != DIRECTIVE):
                 raise ValueError('only the explicitly admitted retained engagement snapshot may be restored')
             saved = api('compute', 'snapshot', 'get', str(snapshot))
             saved = saved[0] if isinstance(saved, list) else saved
             if (str(saved.get('id')) != str(snapshot) or saved.get('resource_type') != 'droplet'
-                    or str(saved.get('resource_id')) != '620121703' or lease['region'] not in saved.get('regions', [])
+                    or str(saved.get('resource_id')) != source_host or lease['region'] not in saved.get('regions', [])
                     or saved.get('min_disk_size', 1000) > 400):
                 raise ValueError('retained snapshot identity/region/shape changed')
             image = str(snapshot)
@@ -320,6 +334,17 @@ def create(path, *, snapshot=None):
                          ['systemd-run', '--unit=fanout-hard-stop', '--on-calendar=' + halt, '/sbin/poweroff']]}
         if lease.get('dau_overnight') is True:
             cloud['packages'].append('fio')
+        if prepared_dau(lease):
+            # The prepared image already has the same persistent timer unit.
+            # Bind it to this lease instead of layering a second timer on top.
+            cloud['write_files'] = [dict(path='/etc/systemd/system/fanout-hard-stop.timer', permissions='0644',
+                content='[Timer]\nOnCalendar=' + halt + '\nPersistent=true\nRemainAfterElapse=no\n'
+                    '\n[Install]\nWantedBy=timers.target\n')]
+            cloud['runcmd'][-1:] = [
+                ['install', '-d', '-m', '0700', '/root/.ssh'],
+                ['bash', '-c', 'umask 077; printf "%s\\n" "$1" > /root/.ssh/authorized_keys', 'keys', public],
+                ['systemctl', 'daemon-reload'], ['systemctl', 'restart', 'fanout-hard-stop.timer'],
+                ['systemctl', 'restart', 'ssh']]
         cloud_path = root / 'cloud-init.yaml'
         cloud_path.write_text('#cloud-config\n' + json.dumps(cloud))
         os.chmod(cloud_path, 0o600)

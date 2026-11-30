@@ -11,6 +11,7 @@ from sqlglot import exp
 
 from arm_f_failure import details
 from arm_f_observe import append
+from dau_candidate_batch import MARKER as INITIAL_CANDIDATES
 
 
 def parse_sql(sql):
@@ -51,6 +52,8 @@ def uniform_guard(sql, current, *, parse=parse_sql):
 
 
 def classify(sql, callers, current, *, parse=parse_sql):
+    if sql.startswith(INITIAL_CANDIDATES):
+        return 'candidate_batch_initial'
     if '/* DAU_PREPARE_EXACT_HISTORY */' in sql:
         return 'bounded_preparation'
     if '/* DAU_WINDOW_AUTHORITY */' in sql:
@@ -147,8 +150,10 @@ def install(original, observer, directory, *, operation=None):
             proof = uniform_guard(rendered, current, parse=parse)
             if proof:
                 row['attachment_execution_guard'] = proof
+            driver_started = time.perf_counter()
             result = original(**bound.arguments) if bound is not None else original(sql, *args, **kwargs)
-            row.update(query_id=result.query_id, success=True)
+            row.update(query_id=result.query_id, success=True,
+                driver_query_ms=(time.perf_counter() - driver_started) * 1000)
             return result
         except BaseException as error:
             row.update(details(error))

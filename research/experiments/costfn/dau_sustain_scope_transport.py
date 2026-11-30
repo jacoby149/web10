@@ -75,6 +75,16 @@ def connect(session):
         raise ValueError('direct preparation transport requires the owned DAU admission')
     modern.admitted(session.operation, session.host_id)
     project = 'web10-costfn-frozen-satellite-dau-' + str(session.host_id)
+    if session.operation.get('dau_prepared_snapshot_id') == '257042090':
+        # A restored Docker volume retains its original project label. This
+        # exception requires the successor's verified sealed-store manifest;
+        # the actual service and single private bridge address still bind below.
+        from dau_windowed_verify import snapshot_restore_proof
+
+        receipt = snapshot_restore_proof(session.root, session.operation)
+        if receipt.get('restore_action_type') != 'create_from_snapshot':
+            raise ValueError('restored engine project requires a fresh snapshot boot receipt')
+        project = 'web10-costfn-frozen-satellite-dau-624558088'
     identifiers = restore.command(session.compose, session.env, 'ps', '-q', 'clickhouse').decode().split()
     if len(identifiers) != 1:
         raise ValueError('one exact owned engine required')
