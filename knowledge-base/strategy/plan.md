@@ -1,6 +1,6 @@
 # web10 v3 Plan
 
-- [ ] **RD4-DAU-HANDLER-WAIT-LEDGER** — quantify queue time separately from occupied slot-seconds, exact oracle parity, stack and native/device cross-checks, and amend draft v8 from the measured ledger. First admission stopped before cloud creation on the unavailable exact `nyc1` c-32; the sealed delivery window is now stale. [Stop receipt](../../research/experiments/costfn/evidence/dau-slot-ledger-20261130/RESULTS.md).
+- [ ] **RD4-DAU-HANDLER-WAIT-LEDGER** — quantify queue time separately from occupied slot-seconds with stack and native/device cross-checks, exact oracle parity and a measured draft v8 amendment. The `nyc1` attempt was refused; the approved SFO3 successor has source controls only. The regional transfer is pending and the exact c-32 is not listed in either approved region. [Stop receipt](../../research/experiments/costfn/evidence/dau-slot-ledger-20261130/RESULTS.md).
 
 - [✓ 6.33.2 native comparison; peak drain stop] **RD4-DAU-READER-SLOTS-MEMORY** — compare two 8×32 memory envelopes on one Atlanta host. Both match all 150 reader oracles and eventually settle all offers; expanded memory does not clear drain. Retain exact cap readbacks, memory and volume diagnostics, and verified custody/cleanup. [Results](../../research/experiments/costfn/evidence/dau-reader-slots-memory-20261130/RESULTS.md).
 

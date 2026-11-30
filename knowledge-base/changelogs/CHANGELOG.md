@@ -1,3 +1,6 @@
+6.33.4 || 30.11.2026
+research: add diagnostic-only handler occupancy instrumentation and a scoped delivery refresh for the approved SFO3 replay. Offline controls pass; regional snapshot transfer and exact c-32 availability block native execution. No measured ledger or v8 update.
+
 6.33.3 || 30.11.2026
 research: bank the c-32 handler-ledger admission refusal: the exact NYC1 SKU was unavailable, and the sealed delivery window aged out. No cloud spend, throughput or wait measurements, or draft change.
 
