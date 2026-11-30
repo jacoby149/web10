@@ -36,5 +36,6 @@ parity. At load, handler/queue observations are not a per-request slot timer.
 The ordinary query-engine path is a useful **separate** control; match the
 document-stream dedupe, ordering and response first rather than comparing
 different pages. The implemented pair isolates candidate transport, not
-the gap between ordinary and research execution. Native cost, parity,
-handler occupancy and capacity are pending. No cloud action is implied.
+the gap between ordinary and research execution. The [banked native run](evidence/dau-candidate-batch-20261130/RESULTS.md)
+reduced calls with exact parity and no candidate scan growth, but peak
+calibration failed drain. No sustained result or further lease is implied.

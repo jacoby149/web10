@@ -1,3 +1,6 @@
+6.32.88 || 30.11.2026
+research: bank the native DAU candidate batch: 73→53 calls for the exact matched feed with identical candidate rows and bytes and 150/150 reader oracle parity. Eight workers still missed peak drain; 4×16 and sustained windows were not run. Verified snapshots, evidence and cleanup.
+
 6.32.87 || 30.11.2026
 research: add an opt-in batch for the DAU adapter’s initial independent candidate seeks. Keep per-group caps, refill and live canonical checks, and require a matched per-statement native scan/call comparison and 150 exact oracles before calibration. Native result pending.
 

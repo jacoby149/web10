@@ -1,6 +1,6 @@
 # web10 v3 Plan
 
-- [✓ 6.32.87 source only; native pending] **RD4-DAU-CANDIDATE-BATCH** — reduce serial candidate round trips in an opt-in research cell, not the ordinary node. Keep exact responses and per-branch bounds; require native call and scan evidence before calibration. [Contract](../../research/experiments/costfn/DAU-CANDIDATE-BATCH.md).
+- [✓ 6.32.88 native statement pass; peak drain stop] **RD4-DAU-CANDIDATE-BATCH** — 20 fewer database calls with unchanged candidate scans, exact matched response and 150 exact oracles. Eight workers still miss peak drain; four workers are below the modeled peak CPU demand. [Results](../../research/experiments/costfn/evidence/dau-candidate-batch-20261130/RESULTS.md).
 
 - [✓ 6.32.86 warmed CPU reduced; sustained NOT RUN] **RD4-DAU-SHARED-QUERY-FORMS** — share compiled forms and version-keyed derived lookups among eight readers while keeping canonical authority live. Exact parity passes and the warmed CPU forecast fits 15/s; the actual peak burst fills handler pools and fails drain. Both snapshots retained, SHA-verified evidence and cleanup banked; draft v8 amended. [Results](../../research/experiments/costfn/evidence/dau-shared-query-forms-20261130/RESULTS.md).
 
