@@ -49,3 +49,8 @@ Attribute a gain to the combined envelope only when the measured boundary
 evidence supports it; the test does not isolate the API cap from the engine
 caps. Little or no change does not justify claiming that the volume bound the
 run; compare its queue and flush latency to the reader backlog.
+
+**Closed:** the [native receipt](evidence/dau-reader-slots-memory-20261130/RESULTS.md)
+banks both exact 8×32 calibrations, the 8×16 transport stop and the expanded
+startup refusal. More memory did not clear the drain. The expanded envelope
+remains the research configuration for future separately admitted Atlanta runs.

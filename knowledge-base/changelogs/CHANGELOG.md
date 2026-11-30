@@ -1,3 +1,6 @@
+6.33.2 || 30.11.2026
+research: bank matched Atlanta 8×32 calibrations at 4/28–22 and 32/80–74 GiB. Exact parity in both; peak completion 358/900 versus 345/900 and both miss drain. Record memory pressure, device writes and latency, startup/transport stops, verified archives and cleanup; retain the expanded research envelope.
+
 6.33.1 || 30.11.2026
 research: verify the portable million-account store and all 150 reader oracles on Atlanta's 64-vCPU host without rebuilding. The unchanged 8×16 readers finish 398/900 in the burst versus 205/900 on c-32 but still miss peak drain. Bank private state/native evidence, close all guests and retain the detached portable volume.
 

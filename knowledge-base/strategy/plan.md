@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.33.2 native comparison; peak drain stop] **RD4-DAU-READER-SLOTS-MEMORY** — compare two 8×32 memory envelopes on one Atlanta host. Both match all 150 reader oracles and eventually settle all offers; expanded memory does not clear drain. Retain exact cap readbacks, memory and volume diagnostics, and verified custody/cleanup. [Results](../../research/experiments/costfn/evidence/dau-reader-slots-memory-20261130/RESULTS.md).
+
 - [✓ 6.33.1 native restore; peak drain stop] **RD4-DAU-PORTABLE-STORE** — uncouple the prepared data from the boot disk; verify the Atlanta restore and 150 reader oracles without rebuilding. The unchanged 8×16 tier nearly doubles in-window peak completions but misses drain; sustained windows not run. Retain the sealed volume after custody and cleanup. [Runbook](../../research/experiments/costfn/DAU-PORTABLE-STORE.md) · [Results](../../research/experiments/costfn/evidence/dau-portable-64-20261130/RESULTS.md).
 
 - [✓ 6.32.88 native statement pass; peak drain stop] **RD4-DAU-CANDIDATE-BATCH** — 20 fewer database calls with unchanged candidate scans, exact matched response and 150 exact oracles. Eight workers still miss peak drain; four workers are below the modeled peak CPU demand. [Results](../../research/experiments/costfn/evidence/dau-candidate-batch-20261130/RESULTS.md).
