@@ -224,6 +224,11 @@ def run_form_replay(root, lease, *, batch_candidates=False):
     if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
+    profile = serving.EIGHT
+    if lease.get('slot_comparison') is not None:
+        profile = {'control': serving.EIGHT, 'treatment': serving.EIGHT32}.get(lease.get('slot_arm'))
+        if profile is None or not batch_candidates:
+            raise ValueError('slot comparison requires a named arm and the banked candidate treatment')
     guest = restore.deadline_guard(lease, root)
     modern.install_sessions()
     original, cert = restore.initial_receipts(root)
@@ -240,7 +245,7 @@ def run_form_replay(root, lease, *, batch_candidates=False):
                 and previous.get('batch_candidates', False) == batch_candidates):
             continue
         restore.deadline_guard(lease, root)
-        approval = restore.admission(root, lease, original, serving.EIGHT, query_cache=None if name == 'restore' else TAG,
+        approval = restore.admission(root, lease, original, profile, query_cache=None if name == 'restore' else TAG,
             candidate_batch=batch_candidates and name in ('parity', 'workload'))
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
             restore.bind(root, lease, guest, original, cert, approval)

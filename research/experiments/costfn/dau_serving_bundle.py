@@ -14,6 +14,10 @@ HEADROOM_PORTS = tuple(range(6101, 6109))
 HEADROOM_ADMISSION = 'reader-headroom-v1'
 HEADROOM = 'reader-4x64-v2'
 EIGHT = 'reader-8x16-v3'
+EIGHT32 = 'reader-8x32-v1'
+EIGHT_PROFILES = (EIGHT, EIGHT32)
+SLOT_COMPARISON = 'atlas-8x16-vs-8x32-v1'
+SLOT_API_BYTES = 4 * 1024**3
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1
@@ -40,29 +44,35 @@ def headroom_enabled(approval):
     selected = approval.get('dau_serving_profile')
     if selected is None:
         return False
-    if selected not in (HEADROOM_ADMISSION, HEADROOM, EIGHT) or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
+    if selected not in (HEADROOM_ADMISSION, HEADROOM, *EIGHT_PROFILES) or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
         raise ValueError('reader headroom requires the admitted windowed DAU cell')
-    if selected == EIGHT and approval.get('dau_prepared_snapshot_id') != '257042090':
-        raise ValueError('the 8x16 profile requires the admitted prepared snapshot')
-    return EIGHT if selected == EIGHT else HEADROOM
+    if selected in EIGHT_PROFILES and approval.get('dau_prepared_snapshot_id') != '257042090':
+        raise ValueError('the eight-worker profiles require the admitted prepared snapshot')
+    arm = approval.get('dau_slot_arm')
+    if arm is not None or selected == EIGHT32:
+        if (not approval.get('dau_portable_64') or approval.get('dau_slot_comparison') != SLOT_COMPARISON
+                or approval.get('dau_envelope', {}).get('api_bytes') != SLOT_API_BYTES
+                or {'control': EIGHT, 'treatment': EIGHT32}.get(arm) != selected):
+            raise ValueError('slot comparison requires exact portable arm and shared API memory cap')
+    return selected if selected in EIGHT_PROFILES else HEADROOM
 
 
 def ports(headroom=False):
-    return HEADROOM_PORTS if headroom == EIGHT else READ_PORTS
+    return HEADROOM_PORTS if headroom in EIGHT_PROFILES else READ_PORTS
 
 
 def selected_worker_profile():
     selected = os.environ.get('DAU_SERVING_PROFILE')
     if selected is None:
         return False
-    if selected not in (HEADROOM, EIGHT):
+    if selected not in (HEADROOM, *EIGHT_PROFILES):
         raise ValueError('unknown DAU worker profile')
     return selected
 
 
 def pool_size(headroom, role):
     if role == 'read' and headroom:
-        return 32 if headroom == EIGHT else 128
+        return 32 if headroom in EIGHT_PROFILES else 128
     return POOL_KEEPALIVE
 
 
@@ -94,7 +104,7 @@ def engine_xml(headroom=False):
 
 
 def worker_layout(headroom=False):
-    slots = 16 if headroom == EIGHT else 64 if headroom else READ_TOKENS
+    slots = {EIGHT: 16, EIGHT32: 32}.get(headroom, 64 if headroom else READ_TOKENS)
     return [(80, 'write', WRITE_TOKENS), *[(number, 'read', slots) for number in range(81, 81 + len(ports(headroom)))]]
 
 

@@ -1,7 +1,12 @@
 """Offline fences for the paid portable destination (no provider calls)."""
 import unittest
+from unittest.mock import patch
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import json
 
 import arm_f_cloud as cloud
+import dau_portable64_boot as boot
 from engagement_window import SECONDS, TASK_RULES
 
 
@@ -22,6 +27,20 @@ class PortableHost(unittest.TestCase):
                          dict(budget_deadline=lease['deadline']), dict(max_usd=26)]:
             with self.assertRaisesRegex(ValueError, 'exact owned Config F'):
                 cloud.validate(dict(lease, **mismatch))
+
+    def test_slot_comparison_rejects_wrong_predecessor_or_attached_volume(self):
+        with TemporaryDirectory() as directory, patch.object(cloud, 'account'), patch.object(boot, 'one') as one:
+            source = Path(directory) / 'source.json'
+            state = Path(directory) / 'state.json'
+            source.write_text(json.dumps(dict(self.lease(), droplet_id=624785188)))
+            with self.assertRaisesRegex(ValueError, 'closed Atlanta predecessor'):
+                boot.prepare(source, state, slot_comparison=True)
+            source.write_text(json.dumps(dict(self.lease(), droplet_id=624785188, cleanup_verified=True)))
+            one.return_value = dict(id=boot.RETAINED_VOLUME, name='web10-dau64-dest-20261130',
+                region={'slug': 'atl1'}, size_gigabytes=400, droplet_ids=[1])
+            with self.assertRaisesRegex(ValueError, 'detached Atlanta volume'):
+                boot.prepare(source, state, slot_comparison=True)
+            self.assertFalse(state.exists())
 
 
 if __name__ == '__main__':

@@ -97,7 +97,10 @@ def io_sample(path):
         fields = line.split()
         if len(fields) >= 14 and (int(fields[0]), int(fields[1])) == (os.major(dev), os.minor(dev)):
             return dict(device=fields[2], read_bytes=int(fields[5]) * 512, write_bytes=int(fields[9]) * 512,
-                busy_ms=int(fields[12]), weighted_busy_ms=int(fields[13]), in_progress=int(fields[11]))
+                busy_ms=int(fields[12]), weighted_busy_ms=int(fields[13]), in_progress=int(fields[11]),
+                writes=int(fields[7]), write_ms=int(fields[10]),
+                flushes=int(fields[18]) if len(fields) >= 20 else None,
+                flush_ms=int(fields[19]) if len(fields) >= 20 else None)
     raise ValueError('ClickHouse device lacks attributable guest I/O counters')
 
 
@@ -352,6 +355,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     http = HTTP(cell, session, cell / 'http')
     envelope = approval['dau_envelope']
     pids = service_pid(session, 'clickhouse'), service_pid(session, 'api')
+    io_disk = None
+    if approval.get('dau_slot_arm'):
+        group = memory.cgroup(pids[1], Path('/proc'), Path('/sys/fs/cgroup'))
+        if int((group / 'memory.max').read_text()) != envelope['api_bytes']:
+            raise ValueError('live API memory cap differs from the matched slot comparison')
+        io_disk = engine_disk(session)
     limits = memory.api_descriptors(pids[1])
     if any((row['soft'], row['hard']) != (memory.DAU_API_NOFILE, memory.DAU_API_NOFILE) for row in limits):
         raise ValueError('live API descriptor limits differ from the DAU calibration setup')
@@ -389,9 +398,11 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             elapsed = loop.time() - origin
             resources(dict(phase=phase, elapsed_s=elapsed, debt=values, memory=host, api_descriptors=descriptors,
                 guest_cpu=Path('/proc/stat').read_text().splitlines()[0]))
-            if utilization and (bundle_active or phase in ('CAL', 'CAL-BURST')):
-                point = diagnostics.host_probe(*pids, workers=worker_processes)
-                point['engine_queue'] = await asyncio.to_thread(diagnostics.engine_queue, direct)
+        if utilization and (bundle_active or phase in ('CAL', 'CAL-BURST')):
+            point = diagnostics.host_probe(*pids, workers=worker_processes)
+            point['engine_queue'] = await asyncio.to_thread(diagnostics.engine_queue, direct)
+            if io_disk is not None:
+                point['container_device_io'] = await asyncio.to_thread(diagnostics.container_io, *pids, io_disk)
                 diagnostics.append(output / 'utilization-samples.jsonl', dict(phase=phase, elapsed_s=elapsed,
                     **point, host_memory=host, io=values['io'], debt=values['values'], api_descriptors=descriptors))
             collapse = saturation_observation(phase, elapsed, observed_reads)
@@ -484,6 +495,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'calibration', read_only_start)
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
+        if approval.get('dau_slot_arm') == 'control':
+            return dict(status='CALIBRATION_ONLY_CONTROL')
         storage = await asyncio.to_thread(verify_storage, root, output)
         save(output / 'storage.json', storage)
         if storage['outcome'] != 'NON_BINDING':

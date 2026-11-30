@@ -9,7 +9,10 @@ import time
 import uuid
 
 import arm_f_cloud as cloud
+from dau_serving_bundle import SLOT_COMPARISON
 from engagement_window import TASK_RULES, SECONDS
+
+RETAINED_VOLUME = 'bbd0d48e-ec81-11f1-a890-cef675e63d49'
 
 
 def one(*args):
@@ -18,14 +21,21 @@ def one(*args):
     return row
 
 
-def prepare(source_file, state):
+def prepare(source_file, state, *, slot_comparison=False):
     source = json.loads(source_file.read_bytes())
     cloud.validate(source)
     cloud.account(source)
-    if source['costfn_task_id'] != cloud.DAU_EXPORT_TASK or not source.get('droplet_id'):
+    if slot_comparison:
+        if not (cloud.portable64(source) and source.get('droplet_id') == 624785188 and source.get('cleanup_verified')):
+            raise ValueError('closed Atlanta predecessor required for the slot comparison')
+        volume = one('compute', 'volume', 'get', RETAINED_VOLUME)
+        if (volume['id'], volume['name'], volume['region']['slug'], volume['size_gigabytes']) != (
+                RETAINED_VOLUME, 'web10-dau64-dest-20261130', 'atl1', 400) or volume.get('droplet_ids'):
+            raise ValueError('exact detached Atlanta volume required')
+    elif source['costfn_task_id'] != cloud.DAU_EXPORT_TASK or not source.get('droplet_id'):
         raise ValueError('the exact disposable transfer source must be booked first')
     rows = cloud.api('compute', 'droplet', 'list') or []
-    if any(not cloud.owned(row, source) for row in rows):
+    if any(slot_comparison or not cloud.owned(row, source) for row in rows):
         raise ValueError('unexpected existing droplet; refusing to start another trial')
     sizes = cloud.api('compute', 'size', 'list')
     shape, = [item for item in sizes if item['slug'] == cloud.DAU_PORTABLE64_SKU]
@@ -42,6 +52,8 @@ def prepare(source_file, state):
         costfn_task_id=cloud.DAU_PORTABLE64_TASK, costfn_run_rules=TASK_RULES, portable_snapshot_id=cloud.PREPARED_DAU,
         approved_by='Jacob', cancelled=False, cleanup_model='agent-supervised-self-kill', guardian_required=False,
         ssh_source_cidr=source['ssh_source_cidr'])
+    if slot_comparison:
+        lease['slot_comparison'] = SLOT_COMPARISON
     cloud.validate(lease)
     cloud.save(private / 'lease.json', lease)
     cloud.save(state, dict(root=str(private), lease=str(private / 'lease.json')))
@@ -97,17 +109,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--source-lease', type=Path, required=True)
     parser.add_argument('--state', type=Path, required=True)
+    parser.add_argument('--slot-comparison', action='store_true')
     args = parser.parse_args()
     os.umask(0o077)
     if args.state.exists():
         private = Path(json.loads(args.state.read_bytes())['root'])
         lease = json.loads((private / 'lease.json').read_bytes())
     else:
-        private, lease = prepare(args.source_lease, args.state)
+        private, lease = prepare(args.source_lease, args.state, slot_comparison=args.slot_comparison)
     cloud.validate(lease)
     cloud.account(lease)
     if not cloud.portable64(lease) or lease.get('cancelled'):
         raise ValueError('live portable 64-vCPU lease required')
+    if bool(lease.get('slot_comparison')) != args.slot_comparison:
+        raise ValueError('stored lease does not match the requested experiment')
     if not lease.get('droplet_id'):
         create(private, lease)
     if not (private / 'host.json').exists():

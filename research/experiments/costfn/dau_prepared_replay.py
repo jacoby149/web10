@@ -94,8 +94,8 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if query_cache is not None:
         from dau_shared_cache import TAG
 
-        if lease['costfn_task_id'] not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK) or query_cache != TAG or profile != serving.EIGHT:
-            raise ValueError('the shared cache is limited to the admitted 8x16 treatment')
+        if lease['costfn_task_id'] not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK) or query_cache != TAG or profile not in serving.EIGHT_PROFILES:
+            raise ValueError('the shared cache is limited to the admitted eight-worker profiles')
         value['dau_query_cache'] = TAG
     if candidate_batch:
         if query_cache is None:
@@ -106,6 +106,12 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         value['dau_host'] = dict(value['dau_host'], size=cloud.DAU_PORTABLE64_SKU, region='atl1',
             expected_guest_logical_cpus=64, price_hourly=cloud.DAU_PORTABLE64_HOURLY,
             storage_class='400 GiB network block volume', backstop_h=24)
+    if lease.get('slot_comparison') is not None:
+        if not cloud.portable64(lease) or lease['slot_comparison'] != serving.SLOT_COMPARISON:
+            raise ValueError('slot comparison requires the portable lease')
+        value.update(dau_slot_comparison=serving.SLOT_COMPARISON, dau_slot_arm=lease['slot_arm'],
+            dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES))
+    serving.headroom_enabled(value)
     run.admission_gate(value)
     run.diverse_host_admission(value)
     save(root / 'admission.json', value)

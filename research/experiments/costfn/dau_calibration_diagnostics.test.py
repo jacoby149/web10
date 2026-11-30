@@ -45,6 +45,27 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(bundle.pool_size(selected, 'write'), 16)
         self.assertEqual(bundle.engine_concurrency(selected), 256)
 
+    def test_matched_slot_comparison_only_changes_reader_tokens(self):
+        approval = dict(purpose='DAU_SUSTAINED_CONTRACT_RATE', dau_overnight=True,
+            dau_calibration_utilization=True, dau_windowed_preparation=True, dau_prepared_snapshot_id='257042090',
+            dau_portable_64='a' * 64, dau_slot_comparison=bundle.SLOT_COMPARISON,
+            dau_envelope={'api_bytes': bundle.SLOT_API_BYTES})
+        control = bundle.headroom_enabled(dict(approval, dau_slot_arm='control', dau_serving_profile=bundle.EIGHT))
+        treatment = bundle.headroom_enabled(dict(approval, dau_slot_arm='treatment', dau_serving_profile=bundle.EIGHT32))
+        self.assertEqual(bundle.ports(control), bundle.ports(treatment))
+        self.assertEqual(bundle.engine_xml(control), bundle.engine_xml(treatment))
+        self.assertEqual(bundle.pool_size(control, 'read'), bundle.pool_size(treatment, 'read'))
+        self.assertEqual(bundle.worker_layout(treatment), [(80, 'write', 4), *[(p, 'read', 32) for p in range(81, 89)]])
+        for bad in (dict(dau_slot_arm='control'), dict(dau_portable_64=None), dict(dau_envelope={'api_bytes': 1})):
+            with self.assertRaisesRegex(ValueError, 'slot comparison'):
+                bundle.headroom_enabled(dict({**approval, 'dau_slot_arm': 'treatment',
+                    'dau_serving_profile': bundle.EIGHT32}, **bad))
+
+    def test_io_attribution_does_not_count_the_boot_disk(self):
+        raw = '252:1 rbytes=100 wbytes=200 rios=3 wios=4\n8:0 rbytes=1 wbytes=2 rios=7 wios=9 dbytes=123\n'
+        self.assertEqual(diag.io_stat(raw, '8:0'), dict(device_reported=True, rbytes=1, wbytes=2, rios=7, wios=9))
+        self.assertEqual(diag.io_stat(raw, '8:4'), dict(device_reported=False, rbytes=0, wbytes=0, rios=0, wios=0))
+
     def test_bundle_has_one_publication_owner_and_deliberate_native_thread_budget(self):
         roles = bundle.worker_layout()
         self.assertEqual([port for port, role, _ in roles if role == 'write'], [80])

@@ -132,6 +132,8 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         settings['ulimits'] = {'nofile': {'soft': DAU_API_NOFILE, 'hard': DAU_API_NOFILE}}
     if bundle_active:
         headroom = serving.headroom_enabled(approval)
+        if approval.get('dau_slot_arm'):
+            settings['mem_limit'] = str(serving.SLOT_API_BYTES)
         if headroom:
             env['DAU_SERVING_PROFILE'] = headroom
         settings['command'] = ['uv', 'run', 'python', '/research/dau_serving_workers.py']
