@@ -65,13 +65,21 @@ def create(private, lease):
     cloud.save(private / 'lease.json', lease)
     cloud.firewall_verified(one('compute', 'firewall', 'get', firewall['id']), lease)
     halt = datetime.fromtimestamp(lease['budget_deadline'], UTC).strftime('%Y-%m-%d %H:%M:%S UTC')
-    config = dict(ssh_deletekeys=False, ssh_genkeytypes=[], ssh_pwauth=False, disable_root=False,
-        ssh_keys=dict(ed25519_private=(private / 'host-key').read_text(),
-            ed25519_public=(private / 'host-key.pub').read_text().strip()),
+    host_private = (private / 'host-key').read_text()
+    host_public = (private / 'host-key.pub').read_text()
+    config = dict(ssh_deletekeys=False, ssh_genkeytypes=['ed25519'], ssh_pwauth=False, disable_root=False,
+        ssh_keys=dict(ed25519_private=host_private, ed25519_public=host_public.strip()),
         users=[dict(name='root', lock_passwd=True, ssh_authorized_keys=[public])],
-        bootcmd=[['systemd-run', '--unit=fanout-hard-stop', '--on-calendar=' + halt, '/sbin/poweroff']],
-        packages=['docker.io', 'docker-compose-v2', 'git', 'rsync', 'python3-venv', 'fio'],
-        runcmd=[['systemctl', 'enable', '--now', 'docker']])
+        write_files=[
+            dict(path='/etc/ssh/ssh_host_ed25519_key', permissions='0600', content=host_private),
+            dict(path='/etc/ssh/ssh_host_ed25519_key.pub', permissions='0644', content=host_public),
+            dict(path='/etc/systemd/system/fanout-hard-stop.service', permissions='0644',
+                content='[Service]\nType=oneshot\nExecStart=/sbin/poweroff\n'),
+            dict(path='/etc/systemd/system/fanout-hard-stop.timer', permissions='0644',
+                content='[Timer]\nOnCalendar=' + halt + '\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n')],
+        packages=['openssh-server', 'docker.io', 'docker-compose-v2', 'git', 'rsync', 'python3-venv', 'fio'],
+        runcmd=[['systemctl', 'daemon-reload'], ['systemctl', 'enable', '--now', 'fanout-hard-stop.timer'],
+            ['/usr/sbin/sshd', '-t'], ['systemctl', 'restart', 'ssh'], ['systemctl', 'enable', '--now', 'docker']])
     path = private / 'cloud-init.yaml'
     path.write_text('#cloud-config\n' + json.dumps(config))
     path.chmod(0o600)
