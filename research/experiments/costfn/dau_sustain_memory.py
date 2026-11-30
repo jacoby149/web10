@@ -30,6 +30,22 @@ def expanded_budget(usable_bytes):
     return dict(**SLOT_EXPANDED_CAPS, guest_usable_bytes=usable_bytes, unassigned_bytes=reserve)
 
 
+def expanded_server_xml(text, server_bytes):
+    old_cap = f'<max_server_memory_usage>{22 * GIB}</max_server_memory_usage>'
+    new_cap = f'<max_server_memory_usage>{server_bytes}</max_server_memory_usage>'
+    end = '</clickhouse>'
+    if text.count(end) != 1 or text.count(old_cap) + text.count(new_cap) != 1:
+        raise ValueError('expected the exact owned server memory setting')
+    text = text.replace(old_cap, new_cap)
+    if '<max_server_memory_usage_to_ram_ratio>' not in text:
+        # The default 0.9 clips the explicit 74 GiB to 72 GiB in an 80 GiB
+        # cgroup. The ratio ceiling is 75 GiB; the explicit cap remains 74.
+        text = text.replace(end, '    <max_server_memory_usage_to_ram_ratio>0.9375</max_server_memory_usage_to_ram_ratio>\n' + end)
+    elif text.count('<max_server_memory_usage_to_ram_ratio>0.9375</max_server_memory_usage_to_ram_ratio>') != 1:
+        raise ValueError('unexpected ratio ceiling in the owned server config')
+    return text
+
+
 def expand_portable_overlay(root, *, proc=Path('/proc')):
     root = Path(root).resolve()
     budget = expanded_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'])
@@ -43,11 +59,11 @@ def expand_portable_overlay(root, *, proc=Path('/proc')):
     config = root / 'dau-memory.xml'
     bind = f'{config}:/etc/clickhouse-server/config.d/costfn-memory.xml:ro'
     old_xml = config.read_text()
-    old_value = f'<max_server_memory_usage>{22 * GIB}</max_server_memory_usage>'
-    if int(service['mem_limit']) != 28 * GIB or service['volumes'].count(bind) != 1 or old_xml.count(old_value) != 1:
-        raise ValueError('expected original 28/22 GiB configuration in the fresh copy')
-    config.write_text(old_xml.replace(old_value,
-        f'<max_server_memory_usage>{budget["server_bytes"]}</max_server_memory_usage>'))
+    if int(service['mem_limit']) not in (28 * GIB, budget['container_bytes']) or service['volumes'].count(bind) != 1:
+        raise ValueError('expected original or preflight-stopped envelope on the separate copy')
+    if any(root.glob('dau-cache-stage-*.json')):
+        raise ValueError('refusing to change an expanded cell once the runner stages begin')
+    config.write_text(expanded_server_xml(old_xml, budget['server_bytes']))
     service['mem_limit'] = str(budget['container_bytes'])
     overlay_path.write_text(json.dumps(overlay))
     return budget

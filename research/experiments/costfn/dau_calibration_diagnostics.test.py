@@ -67,7 +67,7 @@ class Diagnostics(unittest.TestCase):
         self.assertEqual(diag.io_stat(raw, '8:4'), dict(device_reported=False, rbytes=0, wbytes=0, rios=0, wios=0))
 
     def test_expanded_caps_are_treatment_only_and_leave_measured_host_reserve(self):
-        from dau_sustain_memory import expanded_budget
+        from dau_sustain_memory import expanded_budget, expanded_server_xml
 
         budget = expanded_budget(135049506816)
         self.assertEqual(budget['unassigned_bytes'] + budget['api_bytes'] + budget['container_bytes'], 135049506816)
@@ -79,6 +79,11 @@ class Diagnostics(unittest.TestCase):
         self.assertTrue(bundle.expanded_slot_memory(approval))
         with self.assertRaisesRegex(ValueError, 'exact portable'):
             bundle.expanded_slot_memory(dict(approval, dau_slot_arm='control'))
+        blob = f'<clickhouse>\n    <max_server_memory_usage>{22 * bundle.GIB}</max_server_memory_usage>\n</clickhouse>\n'
+        expanded = expanded_server_xml(blob, budget['server_bytes'])
+        self.assertIn(f'>{74 * bundle.GIB}</max_server_memory_usage>', expanded)
+        self.assertIn('>0.9375</max_server_memory_usage_to_ram_ratio>', expanded)
+        self.assertEqual(expanded_server_xml(expanded, budget['server_bytes']), expanded)
 
     def test_bundle_has_one_publication_owner_and_deliberate_native_thread_budget(self):
         roles = bundle.worker_layout()

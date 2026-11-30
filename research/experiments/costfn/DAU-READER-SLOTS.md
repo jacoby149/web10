@@ -35,6 +35,10 @@ server**. A 125.77 GiB guest has about 13.77 GiB left after the two container
 caps; compute this reserve in bytes from `/proc/meminfo` and refuse a guest
 below the 13.75 GiB reserve floor. The server cap is inside its container,
 not an additional allocation. MinIO is unchanged and uses part of the reserve.
+ClickHouse's default 0.9 RAM-ratio ceiling would clip the explicit server cap
+to 72 GiB inside the 80 GiB cgroup. Use 0.9375 (75 GiB ceiling) in the expanded
+copy so the server enforces the explicit 74 GiB limit; verify it live before
+reader traffic.
 Query shape, per-query serving limits, profiles, rates, proofs and advancement
 gates stay fixed; only the envelope changes.
 
