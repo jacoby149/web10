@@ -3,7 +3,9 @@ import asyncio
 from collections import Counter
 from datetime import UTC, datetime
 import json
+from pathlib import Path
 from statistics import mean, median
+import subprocess
 
 from arm_f_native import save
 from costfn_task import digest, read
@@ -89,6 +91,7 @@ def expected_views(gate):
 async def workload_gate(root, output, driver, readers, workers, session, packets):
     gate = read(root / 'dau-cached-reader-gate.json')
     if (gate['status'] != 'PASS' or gate['gate']['readers'] != 150
+            or read(root / 'dau-cache-stage-parity.json')['source'] != session.operation['hybrid_k20_source_commit']
             or gate['oracle_index'] != digest(root / 'dau-reader-oracles/oracle-index.json')):
         raise ValueError('exact all-reader treatment proof is required before profiling')
     if cache_state(output)['segments']:
@@ -112,9 +115,14 @@ async def workload_gate(root, output, driver, readers, workers, session, packets
     save(output / 'dau-cache-warmed.json', dict(completed=300, unique_readers=150,
         counters=metrics(driver.http, records), cache=cache_state(output)))
     result = await profiling.profile(root, output, driver, readers, workers, filename='dau-cache-warm-profile.json')
-    receipts = [read(path) for path in sorted((output / 'responses').glob('CAL-*.json'))]
+    paths = sorted((output / 'responses').glob('CAL-*.json'))
+    receipts = [read(path) for path in paths]
     if len(receipts) != 60:
         raise ValueError('light profile response custody incomplete')
+    private = output / 'cpu-light-responses'
+    private.mkdir(mode=0o700)
+    for path in paths:
+        path.rename(private / path.name)
     seal = root / 'dau-cache-prediction.json'
     value = dict(status='SEALED_BEFORE_CALIBRATION', sealed_utc=at().isoformat(),
         source=session.operation['hybrid_k20_source_commit'],
@@ -139,13 +147,15 @@ def run_form_replay(root, lease):
     guest = restore.deadline_guard(lease, root)
     modern.install_sessions()
     original, cert = restore.initial_receipts(root)
+    source = subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parents[3]), 'rev-parse', 'HEAD'],
+        text=True).strip()
+    if (root / 'cells/dau-sustain/live/reads.jsonl').exists():
+        raise ValueError('submitted calibration is not replayable')
     for name, callback in [('restore', identity_only), ('parity', parity_gate), ('workload', workload_gate)]:
         marker = root / ('dau-cache-stage-' + name + '.json')
         previous = read(marker) if marker.exists() else None
-        if previous and previous['status'] == 'COMPLETED':
+        if previous and previous['status'] == 'COMPLETED' and previous['source'] == source:
             continue
-        if name == 'workload' and (root / 'cells/dau-sustain/live/reads.jsonl').exists():
-            raise ValueError('submitted calibration is not replayable')
         restore.deadline_guard(lease, root)
         approval = restore.admission(root, lease, original, serving.EIGHT, query_cache=None if name == 'restore' else TAG)
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
