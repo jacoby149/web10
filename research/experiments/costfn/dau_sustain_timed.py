@@ -30,7 +30,16 @@ class HTTPWorkload:
         port = self.read_ports[actor['index'] % len(self.read_ports)] if self.read_ports else None
         token = read_port.set(port)
         try:
-            page = await self.http.sequence(self.reader_tokens[actor['reader']], actor['groups'], phase=entry['phase'])
+            if getattr(getattr(self.http, 'session', None), 'operation', {}).get('dau_slot_ledger'):
+                from dau_slot_ledger import calibrating, traffic_phase
+
+                phase = traffic_phase.set(entry['phase'] if calibrating.get() else None)
+                try:
+                    page = await self.http.sequence(self.reader_tokens[actor['reader']], actor['groups'], phase=entry['phase'])
+                finally:
+                    traffic_phase.reset(phase)
+            else:
+                page = await self.http.sequence(self.reader_tokens[actor['reader']], actor['groups'], phase=entry['phase'])
         finally:
             read_port.reset(token)
         if page['path_mode'] != 'F_DOCUMENT_STREAM_V1':

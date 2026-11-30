@@ -64,6 +64,11 @@ async def parity_gate(root, output, driver, _readers, _workers, session, packets
     return False
 
 
+async def refresh_gate(root, output, driver, _readers, _workers, session, packets):
+    await windowed.verify(root, session, driver.http, packets, driver.reader_tokens, None, output)
+    return False
+
+
 async def warm(batch, http, packets, tokens, expected):
     result = []
     # Offer only one feed per worker in each batch, with every reader on the
@@ -221,7 +226,7 @@ def recover_cache_write_defect(root, source):
 
 
 def run_form_replay(root, lease, *, batch_candidates=False):
-    if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK)
+    if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, cloud.DAU_SLOT_LEDGER_TASK)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
     profile = serving.EIGHT
@@ -238,6 +243,11 @@ def run_form_replay(root, lease, *, batch_candidates=False):
         recover_cache_write_defect(root, source)
     stages = [('restore', identity_only), *([('candidate-control', candidate_control)] if batch_candidates else []),
         ('parity', parity_gate), ('workload', workload_gate)]
+    ledger = lease.get('costfn_task_id') == cloud.DAU_SLOT_LEDGER_TASK
+    if ledger:
+        if not batch_candidates:
+            raise ValueError('the ledger requires the banked candidate batch')
+        stages[0] = ('restore', refresh_gate)
     for name, callback in stages:
         marker = root / ('dau-cache-stage-' + name + '.json')
         previous = read(marker) if marker.exists() else None
@@ -245,8 +255,11 @@ def run_form_replay(root, lease, *, batch_candidates=False):
                 and previous.get('batch_candidates', False) == batch_candidates):
             continue
         restore.deadline_guard(lease, root)
-        approval = restore.admission(root, lease, original, profile, query_cache=None if name == 'restore' else TAG,
-            candidate_batch=batch_candidates and name in ('parity', 'workload'))
+        refreshing = ledger and name == 'restore' and not (root / 'dau-delivery-refresh.json').exists()
+        if ledger and name != 'restore' and not (root / 'dau-delivery-refresh.json').is_file():
+            raise ValueError('timed work requires native exact delivery refresh evidence')
+        approval = restore.admission(root, lease, original, profile, query_cache=None if name == 'restore' and not ledger else TAG,
+            candidate_batch=batch_candidates and (name in ('parity', 'workload') or (ledger and name == 'restore')))
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
             restore.bind(root, lease, guest, original, cert, approval)
         session = modern.Session(root)
@@ -259,7 +272,8 @@ def run_form_replay(root, lease, *, batch_candidates=False):
             result = asyncio.run(live.run(root,
                 sample_debt=lambda current, phase, pending: live.resource_debt(current, phase, pending, disk),
                 verify_storage=lambda path, output: live.storage_probe(path, output, disk),
-                verify_delivery_stability=live.append_only_audit, pretraffic=callback, skip_restore_spots=name != 'restore'))
+                verify_delivery_stability=live.append_only_audit, pretraffic=callback, skip_restore_spots=name != 'restore',
+                refresh_delivery=refreshing))
         except Exception as error:
             output = root / 'cells/dau-sustain/live'
             result = read(output / 'calibration.json') if (output / 'calibration.json').exists() else None

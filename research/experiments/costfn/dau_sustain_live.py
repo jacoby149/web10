@@ -180,7 +180,7 @@ async def credentials(http, readers, writers):
     return tokens
 
 
-async def calibration(driver, readers, record, observe, abort, bound):
+async def calibration(driver, readers, record, observe, abort, bound, *, clocks=None):
     dispatcher = Dispatch(limit=2048, record=record, abort=abort)
     origin = asyncio.get_running_loop().time()
     try:
@@ -194,6 +194,11 @@ async def calibration(driver, readers, record, observe, abort, bound):
                     end=origin + phase['duration_s'], operation=lambda entry: driver.read(entry, readers[entry['reader_index']]),
                     classify=classify)
             finally:
+                if clocks is not None:
+                    from time import time_ns, monotonic_ns
+
+                    clocks[phase['name']] = dict(start=round(origin * 1e9), end=min(monotonic_ns(), round((origin + phase['duration_s']) * 1e9)),
+                        epoch_offset_ns=time_ns() - monotonic_ns())
                 finished.set()
                 await observer
             origin += phase['duration_s']
@@ -308,7 +313,7 @@ def preserve_precalibration_cell(root, session):
 
 
 async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, snapshot_only=False, profile_reads=None,
-              pretraffic=None, skip_restore_spots=False):
+              pretraffic=None, skip_restore_spots=False, refresh_delivery=False):
     """Run the measured HTTP contract; keep all results private until proof holds.
 
     Caller supplies the admitted storage calibration and independent
@@ -316,6 +321,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     approximate oracle or to an unsupported resource attribution.
     """
     approval = read(root / 'admission.json')
+    if refresh_delivery and (not approval.get('dau_slot_ledger') or pretraffic is None or skip_restore_spots):
+        raise ValueError('delivery refresh limited to preparation on the admitted ledger copy')
     restored = approval.get('dau_prepared_snapshot_id') is not None
     bundle = read(root / ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json'))
     packets = private_packets(root)
@@ -356,7 +363,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     envelope = approval['dau_envelope']
     pids = service_pid(session, 'clickhouse'), service_pid(session, 'api')
     io_disk = None
-    if approval.get('dau_slot_arm'):
+    if approval.get('dau_slot_arm') or approval.get('dau_slot_ledger'):
         group = memory.cgroup(pids[1], Path('/proc'), Path('/sys/fs/cgroup'))
         if int((group / 'memory.max').read_text()) != envelope['api_bytes']:
             raise ValueError('live API memory cap differs from the matched slot comparison')
@@ -385,6 +392,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     resources = record_to(output / 'resources.jsonl')
     started_utc = datetime.now(UTC)
     utilization = approval.get('dau_calibration_utilization') is True
+    ledger = approval.get('dau_slot_ledger') is True
+    stack_tasks = []
     probe_stack = ExitStack()
     direct = None
 
@@ -418,6 +427,16 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
     async def observe(phase, dispatch, origin, stop):
         try:
+            if ledger and phase == 'CAL-BURST':
+                for port, pid in worker_processes.items():
+                    if port == 80:
+                        continue
+                    outfile = output / f'burst-stack-{port}.txt'
+                    process = await asyncio.create_subprocess_exec('/opt/dau-venv/bin/py-spy', 'record',
+                        '--format', 'raw', '--rate', '9', '--duration', '60', '--idle', '--nonblocking',
+                        '--pid', str(pid), '--output', str(outfile), stdout=asyncio.subprocess.DEVNULL,
+                        stderr=asyncio.subprocess.PIPE)
+                    stack_tasks.append((port, process))
             await sample_window(phase, dispatch, origin, stop)
         except Exception:
             abort.set()
@@ -443,6 +462,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         driver = timed.HTTPWorkload(http, output, run_id=bundle['run_id'], reader_tokens=tokens,
             writers=writers, writer_tokens=tokens, read_ports=ports)
         read_only_start = datetime.now(UTC)
+        if refresh_delivery:
+            import dau_slot_refresh
+
+            refresh_start = dau_slot_refresh.start(root, session, read_only_start)
         if skip_restore_spots:
             if restore_proof is None or pretraffic is None or not approval.get('dau_query_cache'):
                 raise ValueError('skipping duplicate restore spots requires the proved cache runner')
@@ -467,7 +490,13 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             return result
         if pretraffic is not None:
             proceed = await pretraffic(root, output, driver, selected, worker_processes, session, packets)
-            await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'pretraffic', read_only_start)
+            if refresh_delivery:
+                if proceed:
+                    raise ValueError('delivery refresh cannot enter timed traffic')
+                await asyncio.to_thread(dau_slot_refresh.verify, root, session, packets,
+                    http.capture['requests'][0]['payload'], refresh_start, output)
+            else:
+                await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'pretraffic', read_only_start)
             if not proceed:
                 return dict(status='PREFLIGHT_ONLY')
         idle = []
@@ -486,7 +515,17 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         bound = wl.DRAIN_MULTIPLIER * statistics.median(idle) / 1000
         if io_disk is not None:
             save(output / 'memory-before-calibration.json', memory.boundary(*pids))
-        cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
+        clocks = {} if ledger else None
+        if ledger:
+            import dau_slot_ledger
+
+            token = dau_slot_ledger.calibrating.set(True)
+            try:
+                cal, drained = await calibration(driver, selected, record_read, observe, abort, bound, clocks=clocks)
+            finally:
+                dau_slot_ledger.calibrating.reset(token)
+        else:
+            cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
         if utilization:
             save(output / 'utilization-calibration-boundary.json', dict(counts=dict(cal.counts),
                 drained_within_bound=drained, aborted=abort.is_set(), idle_ms=idle, bound_s=bound,
@@ -498,6 +537,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'calibration', read_only_start)
+        if ledger:
+            save(output / 'slot-ledger-clocks.json', clocks)
+            for port, process in stack_tasks:
+                _, error = await process.communicate()
+                save(output / f'burst-stack-{port}-status.json', dict(exit=process.returncode, diagnostic=error.decode(errors='replace')))
+            await asyncio.to_thread(dau_slot_ledger.bank, cell, output, session, clocks)
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
         if approval.get('dau_slot_arm') == 'control':

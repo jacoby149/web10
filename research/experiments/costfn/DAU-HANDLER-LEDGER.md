@@ -1,0 +1,35 @@
+# Handler slot ledger on the sealed c-32 replay
+
+The operator approved making snapshot `257042090` available in `sfo3` after
+the exact `nyc1` SKU was unavailable. Boot that same c-32 class only; retain
+the `nyc1` snapshot and the detached Atlanta volume. The $25 compute cap,
+24-hour guest failsafe and owned cleanup rules still apply.
+
+Before timing, match the sealed native identity, reader census and spot
+responses. On the disposable copy only, refresh expired deliveries through
+the ordinary HTTP path with the frozen readers/pages. Compare new canonical
+delivery tuples against exactly that domain and reject duplicates, other
+activity or mutations. Leave the original oracles byte-identical. Verify all
+150 ordered HTTP responses, derive only the time-dependent view counts from
+raw events at each response's validation point, and require zero further
+reader deliveries during parity, profiling and calibration.
+
+The serving shape is eight 16-slot reader processes, retained pools of 32,
+one query thread, a 256-query engine ceiling, eight background merge workers,
+4 GiB API and 28/22 GiB ClickHouse. Preserve the warm and timed workload.
+The diagnostic wraps the actual AnyIO limiter: acquisition waits are outside
+the occupied denominator. Each occupied interval is clipped against the
+actual offered window, with a separate complete-cohort ledger through drain.
+Pool checkout and wire reads take precedence over enclosing driver spans;
+cache and response labels are likewise de-overlapped. Report unclassified
+occupancy and separate measured worker-thread CPU rather than inferring that
+unclassified means wait. Driver wall and server duration are different
+boundaries; QueryLog and its profile counters corroborate but do not make
+their difference pure network latency. The independent burst sampler captures
+reader stacks without frame locals. Keep device write/flush and native receipts
+on the phase timeline. Raw timings and synthetic data stay private.
+
+Do not infer 128 continuously busy slots from the configured ceiling or
+divide it by throughput and call the result observed occupancy. Do not change
+the read design without approval. A remedy needs a named wait, evidence and
+reverified exact parity; mixed load still requires the original gates.

@@ -50,6 +50,7 @@ def save(path, value):
 PREPARED_DAU = '257042090'
 PREPARED_DAU_TASK = 'dau-8x16-cpu-20261129'
 DAU_CACHE_TASK = 'dau-form-cache-20261130'
+DAU_SLOT_LEDGER_TASK = 'dau-slot-ledger-sfo3-20261130'
 DAU_EXPORT_TASK = 'dau-prepared-store-export'
 DAU_PORTABLE64_TASK = 'dau-portable-64-atl1'
 DAU_PORTABLE64_SKU = 'g5-64vcpu-128gb-80gb'
@@ -58,7 +59,7 @@ DAU_PORTABLE64_SECONDS = 6 * 3600
 
 
 def prepared_dau(lease):
-    return lease.get('costfn_task_id') in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK) and lease.get('snapshot_id') == PREPARED_DAU
+    return lease.get('costfn_task_id') in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK, DAU_SLOT_LEDGER_TASK) and lease.get('snapshot_id') == PREPARED_DAU
 
 
 def portable64(lease):
@@ -85,7 +86,9 @@ def validate(lease):
         hardware = (lease.get('size') == 'c-32' and lease.get('hourly_usd') == 1
             and lease.get('max_usd') == 25 and task(lease)
             and (lease.get('snapshot_id') == '255003176' or prepared_dau(lease)))
-        region = 'nyc1'
+        region = 'sfo3' if lease.get('costfn_task_id') == DAU_SLOT_LEDGER_TASK else 'nyc1'
+    if lease.get('costfn_task_id') == DAU_SLOT_LEDGER_TASK and not (lease.get('dau_overnight') is True and prepared_dau(lease)):
+        raise ValueError('slot ledger requires the exact SFO3 c-32 snapshot replay')
     if portable64(lease):
         hardware = (lease.get('size') == DAU_PORTABLE64_SKU and lease.get('hourly_usd') == DAU_PORTABLE64_HOURLY
             and lease.get('max_usd') == 25 and task(lease)
@@ -237,7 +240,7 @@ def initialize(*, state=Path('.context/fanout-run.json'), scope=None, ssh_source
     regions = shape.get('regions')
     if regions is None:
         regions = [r['slug'] for r in api('compute','region','list') if r.get('available') and sku in r.get('sizes',[])]
-    region = 'nyc1' if dau_overnight else 'nyc3'
+    region = ('sfo3' if task_id == DAU_SLOT_LEDGER_TASK else 'nyc1') if dau_overnight else 'nyc3'
     memory, vcpus, price = (65536, 32, 1) if dau_overnight else (32768, 8, .28571 if hardware_override else .25)
     if (shape['memory'] != memory or shape['vcpus'] != vcpus or shape['disk'] < 400
             or shape['price_hourly'] != price
@@ -255,7 +258,7 @@ def initialize(*, state=Path('.context/fanout-run.json'), scope=None, ssh_source
                     cleanup_model='agent-supervised-self-kill', guardian_required=False)
     if dau_overnight:
         from engagement_modern import DIRECTIVE, ENGINE
-        snapshot_id = PREPARED_DAU if task_id in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK) else '255003176'
+        snapshot_id = PREPARED_DAU if task_id in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK, DAU_SLOT_LEDGER_TASK) else '255003176'
         lease.update(dau_overnight=True, max_usd=25, snapshot_id=snapshot_id,
             engagement_engine=ENGINE, engagement_directive=DIRECTIVE)
     if hardware_override:

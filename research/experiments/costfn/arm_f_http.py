@@ -42,6 +42,11 @@ class HTTP:
             options['timeout'] = min(600, remaining)
         request_id = uuid.uuid4().hex
         headers = {'X-Research-ID': request_id}
+        if getattr(self.session, 'operation', {}).get('dau_slot_ledger'):
+            from dau_slot_ledger import traffic_phase
+
+            if traffic_phase.get() in ('CAL', 'CAL-BURST'):
+                headers['X-Research-DAU-Phase'] = traffic_phase.get()
         if origin:
             headers['Origin'] = origin
         if operation:

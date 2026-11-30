@@ -93,6 +93,13 @@ def classify(sql, callers, current, *, parse=parse_sql):
 
 
 def install(original, observer, directory, *, operation=None):
+    from contextlib import nullcontext
+
+    roundtrip = None
+    if operation and operation.get('dau_slot_ledger'):
+        from dau_slot_ledger import segment
+
+        roundtrip = segment
     directory = Path(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     signature = inspect.signature(original)
@@ -151,9 +158,10 @@ def install(original, observer, directory, *, operation=None):
             if proof:
                 row['attachment_execution_guard'] = proof
             driver_started = time.perf_counter()
-            result = original(**bound.arguments) if bound is not None else original(sql, *args, **kwargs)
-            row.update(query_id=result.query_id, success=True,
-                driver_query_ms=(time.perf_counter() - driver_started) * 1000)
+            with roundtrip('engine_roundtrip', result_id=lambda: row.get('query_id')) if roundtrip else nullcontext():
+                result = original(**bound.arguments) if bound is not None else original(sql, *args, **kwargs)
+                row.update(query_id=result.query_id, success=True,
+                    driver_query_ms=(time.perf_counter() - driver_started) * 1000)
             return result
         except BaseException as error:
             row.update(details(error))

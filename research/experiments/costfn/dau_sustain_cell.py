@@ -205,6 +205,27 @@ p.compile_query = compile_query
 f.documents.create_as = publish
 
 observe_utilization = None
+slot_ledger = None
+if f.admission.get('dau_slot_ledger') and os.environ.get('DAU_WORKER_ROLE') == 'read':
+    from app.v3.endpoints import query as query_endpoint
+    from starlette.responses import JSONResponse
+    import dau_slot_ledger as slot_ledger
+
+    def timed_call(original, name):
+        from functools import wraps
+
+        @wraps(original)
+        def call(*args, **kwargs):
+            with slot_ledger.segment(name):
+                return original(*args, **kwargs)
+        return call
+
+    slot_ledger.install()
+    query_endpoint._serialize_row = timed_call(query_endpoint._serialize_row, 'serialization')
+    query_endpoint._prepare_rows = timed_call(query_endpoint._prepare_rows, 'response_assembly')
+    JSONResponse.render = timed_call(JSONResponse.render, 'serialization')
+    if cache is not None:
+        cache.obtain = timed_call(cache.obtain, 'cache_access')
 if f.admission.get('dau_calibration_utilization') is True:
     from dau_calibration_diagnostics import api_observer
 
@@ -227,6 +248,8 @@ async def application(scope, receive, send):
                 return await f.application(scope, receive, send)
             finally:
                 inside_publication.reset(token)
+        if slot_ledger is not None and method == 'POST':
+            return await slot_ledger.serve(composition.application, scope, receive, send, f._observation_root)
     if scope['type'] == 'lifespan' and os.environ.get('DAU_BUNDLE_ACTIVE') == '1':
         import anyio.to_thread
         limiter = anyio.to_thread.current_default_thread_limiter()
