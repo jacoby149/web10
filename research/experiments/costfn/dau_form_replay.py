@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import UTC, datetime
 import json
 from pathlib import Path
+import re
 from statistics import mean, median
 import subprocess
 
@@ -141,6 +142,50 @@ async def identity_only(*unused):
     return False
 
 
+def recover_cache_write_defect(root, source):
+    """Only the archived derived-cache lock failure can reopen calibration."""
+    marker = root / 'dau-cache-repair-admission.json'
+    consumed = root / 'dau-cache-repair-used.json'
+    active = root / 'cells/dau-sustain'
+    output = active / 'live'
+    if not marker.is_file() or consumed.exists():
+        raise ValueError('submitted calibration is not replayable')
+    permit = read(marker)
+    report = root / 'dau-cache-stage-workload.json'
+    state = read(report)
+    reads = [json.loads(line) for line in (output / 'reads.jsonl').read_text().splitlines()]
+    settled = read(output / 'calibration.json')['counts']
+    failures = [path for path in (active / 'fanout-state/read-workers').glob('*/failures/*.json')
+        if digest(path) == permit['failure_sha256']]
+    if (source != permit['successor_source'] or state['source'] == source
+            or digest(report) != permit['stop_sha256'] or state['status'] != 'CALIBRATION_STOP'
+            or not re.fullmatch('[0-9a-f]{64}', permit['offhost_archive_sha256'])
+            or len(failures) != 1 or len(reads) != settled['finished'] or settled['finished'] != settled['offered']
+            or any(row['phase'] not in ('CAL', 'CAL-BURST') for row in reads)
+            or any((output / name).exists() for name in ('raw-views-before.json', 'storage.json', 'live-receipt.json'))
+            or any((output / 'publication-acks').iterdir())):
+        raise ValueError('archived same-lease cache repair requires fully drained calibration only')
+    failure = read(failures[0])
+    if (failure['failure_class'] != 'OperationalError' or failure['failure_message'] != 'database is locked'
+            or 'dau_shared_cache.py' not in failure['failure_traceback']):
+        raise ValueError('only the known derived-cache write defect is repairable')
+    if read(output / 'writer-only-calibration.json')['counts'] != [{'inserts': 0, 'rows': 0}]:
+        raise ValueError('attempt changed the frozen delivery fixture')
+    from dau_sustain_scope_transport import connect
+
+    with connect(modern.Session(root)) as session:
+        rows, identity = session.rows('dau_cache_repair_quiescent',
+            'SELECT count() AS n FROM system.processes WHERE query_id!=currentQueryID()')
+        native.native_finish(session, identity)
+    if int(rows[0]['n']):
+        raise ValueError('prior native work is still active')
+    archived = active.with_name('dau-sustain-archived-cache-lock-stop')
+    if archived.exists():
+        raise ValueError('original cache-lock stop already archived')
+    active.rename(archived)
+    save(consumed, dict(**permit, archived_cell=archived.name, applied_utc=at().isoformat()))
+
+
 def run_form_replay(root, lease):
     if lease.get('costfn_task_id') != cloud.DAU_CACHE_TASK or lease.get('cancelled') or lease.get('cleanup_verified'):
         raise ValueError('current shared-form experiment admission required')
@@ -150,7 +195,7 @@ def run_form_replay(root, lease):
     source = subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parents[3]), 'rev-parse', 'HEAD'],
         text=True).strip()
     if (root / 'cells/dau-sustain/live/reads.jsonl').exists():
-        raise ValueError('submitted calibration is not replayable')
+        recover_cache_write_defect(root, source)
     for name, callback in [('restore', identity_only), ('parity', parity_gate), ('workload', workload_gate)]:
         marker = root / ('dau-cache-stage-' + name + '.json')
         previous = read(marker) if marker.exists() else None

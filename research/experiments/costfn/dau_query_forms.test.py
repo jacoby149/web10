@@ -73,6 +73,22 @@ class Forms(unittest.TestCase):
             self.assertEqual(events[-1], 'miss')
             self.assertEqual(cache.observe_version('v1'), 3)
 
+    def test_busy_derived_store_returns_fresh_output_not_a_fatal_error(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = SharedCache(Path(tmp) / 'cache.db')
+            holder = SharedCache(cache.path)
+            events = []
+            def count(kind, state):
+                events.append((kind, state))
+            self.assertEqual(cache.observe_version('v1'), 1)
+            cache.obtain('form', 1, 'v1', 'existing', lambda: 'safe form', count)
+            with holder.write():
+                self.assertEqual(cache.obtain('form', 1, 'v1', 'existing', lambda: self.fail(), count), 'safe form')
+                self.assertEqual(cache.obtain('form', 1, 'v1', 'fresh', lambda: 'recompiled', count), 'recompiled')
+                self.assertIsNone(cache.observe_version('v2'))
+            self.assertIn(('form', 'write_deferred'), events)
+            self.assertEqual(cache.observe_version('v2'), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

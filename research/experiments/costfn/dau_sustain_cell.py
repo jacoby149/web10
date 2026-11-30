@@ -110,7 +110,7 @@ def certify(reader):
         current['dau_authority_parts_match'] = fresh
         if cache is not None:
             epoch = cache.observe_version(live)
-            current['dau_scope_version'] = (epoch, live, reader) if fresh else None
+            current['dau_scope_version'] = (epoch, live, reader) if fresh and epoch is not None else None
     return fresh, 'uncertified_authority'
 
 

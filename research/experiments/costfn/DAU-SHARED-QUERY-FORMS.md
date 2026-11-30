@@ -25,10 +25,14 @@ an unexpected scope change also refuses the existing certified read path.
 Neither posting nor a read-delivery count increments the scope version.
 
 Two LRU segments cap payload at 8 MiB probationary and 56 MiB confirmed,
-with at most 8,192 entries and 128 KiB per entry. First-use sweep traffic
+with at most 24,576 entries and 128 KiB per entry. First-use sweep traffic
 cannot evict the confirmed segment. Report payload and file sizes separately.
 SQLite transactions serialize bookkeeping for local processes; there is no
-network service, distributed cache, or credential store.
+network service, distributed cache, or credential store. Bank the original
+8,192-entry run's write-lock refusal. In the repair, hit touches are coalesced
+within one second and allocation accounting is incremental. An admission or
+touch waits at most 3 ms for a writer; on contention, use a verified hit or
+the freshly derived result and count the deferred store, never stale authority.
 
 Check exact ordered parity for all 150 first. Reboot just the reader/API
 processes into a new derived-cache namespace, profile 12 isolated reads,
