@@ -225,6 +225,39 @@ def recover_cache_write_defect(root, source):
     save(consumed, dict(**permit, archived_cell=archived.name, applied_utc=at().isoformat()))
 
 
+def recover_slot_receipts(root, source):
+    """Re-enter only an archived, fully settled read-only diagnostic."""
+    permit = read(root / 'dau-slot-receipt-batch-admission.json')
+    used = root / 'dau-slot-receipt-batch-used.json'
+    active = root / 'cells/dau-sustain'
+    output = active / 'live'
+    stop = root / 'dau-cache-stage-workload.json'
+    summary = output / 'slot-ledger-summary.json'
+    boundary = read(output / 'calibration.json')['counts']
+    if (used.exists() or permit['successor_source'] != source or read(stop)['source'] == source
+            or read(stop)['status'] != 'CALIBRATION_STOP' or permit['stop_sha256'] != digest(stop)
+            or permit['ledger_sha256'] != digest(summary) or permit['receipt_writer_stack_samples'] <= 0
+            or not all(re.fullmatch('[0-9a-f]{64}', permit[name]) for name in ('private_sha256', 'native_sha256'))
+            or boundary['offered'] != boundary['finished'] or boundary['finished'] != boundary['completed']
+            or read(output / 'writer-only-calibration.json')['counts'] != [{'inserts': 0, 'rows': 0}]
+            or any((output / name).exists() for name in ('storage.json', 'raw-views-before.json', 'live-receipt.json'))
+            or any((output / 'publication-acks').iterdir())):
+        raise ValueError('same-host receipt batching requires proved, archived read-only calibration')
+    from dau_sustain_scope_transport import connect
+
+    with connect(modern.Session(root)) as session:
+        rows, identity = session.rows('dau_receipt_batch_quiescent',
+            'SELECT count() AS n FROM system.processes WHERE query_id!=currentQueryID()')
+        native.native_finish(session, identity)
+    if int(rows[0]['n']):
+        raise ValueError('submitted native work remains live')
+    archived = active.with_name('dau-sustain-archived-per-statement-receipts')
+    if archived.exists():
+        raise ValueError('old diagnostic was already archived')
+    active.rename(archived)
+    save(used, dict(**permit, archived_cell=archived.name, applied_utc=at().isoformat()))
+
+
 def run_form_replay(root, lease, *, batch_candidates=False):
     if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
@@ -239,8 +272,14 @@ def run_form_replay(root, lease, *, batch_candidates=False):
     original, cert = restore.initial_receipts(root)
     source = subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parents[3]), 'rev-parse', 'HEAD'],
         text=True).strip()
+    batch_repair = lease.get('slot_receipt_batch') is True
+    if batch_repair and lease.get('costfn_task_id') != cloud.DAU_ATL_LEDGER_TASK:
+        raise ValueError('receipt batching is scoped to the Atlanta diagnostic')
     if (root / 'cells/dau-sustain/live/reads.jsonl').exists():
-        recover_cache_write_defect(root, source)
+        if batch_repair:
+            recover_slot_receipts(root, source)
+        else:
+            recover_cache_write_defect(root, source)
     stages = [('restore', identity_only), *([('candidate-control', candidate_control)] if batch_candidates else []),
         ('parity', parity_gate), ('workload', workload_gate)]
     ledger = lease.get('costfn_task_id') in cloud.DAU_LEDGER_TASKS
@@ -248,6 +287,10 @@ def run_form_replay(root, lease, *, batch_candidates=False):
         if not batch_candidates:
             raise ValueError('the ledger requires the banked candidate batch')
         stages[0] = ('restore', refresh_gate)
+        if batch_repair:
+            if not (root / 'dau-slot-receipt-batch-used.json').is_file():
+                raise ValueError('verified per-statement receipt stop must be archived before changing it')
+            stages = stages[1:]
     for name, callback in stages:
         marker = root / ('dau-cache-stage-' + name + '.json')
         previous = read(marker) if marker.exists() else None

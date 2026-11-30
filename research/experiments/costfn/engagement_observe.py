@@ -100,6 +100,13 @@ def install(original, observer, directory, *, operation=None):
         from dau_slot_ledger import segment
 
         roundtrip = segment
+    def retain(path, row):
+        if operation and operation.get('dau_slot_batch_read_receipts'):
+            from dau_slot_ledger import defer_receipt
+
+            if defer_receipt(path, row):
+                return
+        append(path, row)
     directory = Path(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     signature = inspect.signature(original)
@@ -175,5 +182,5 @@ def install(original, observer, directory, *, operation=None):
                     stream.write(rendered)
             except FileExistsError:
                 pass  # Identical SQL from concurrent follow-ups shares one file.
-            append(directory / (request_id + '.jsonl'), row)
+            retain(directory / (request_id + '.jsonl'), row)
     return query

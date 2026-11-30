@@ -1,8 +1,12 @@
 """No-engine controls for the handler occupancy ledger."""
 import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from dau_slot_ledger import exclusive, held, install, request, segment
+from dau_slot_ledger import defer_receipt, exclusive, held, install, request, segment, serve
 
 
 class SlotLedger(unittest.TestCase):
@@ -44,6 +48,30 @@ class SlotLedger(unittest.TestCase):
             self.assertLessEqual(slot['segments'][0]['end'], slot['end'])
             self.assertEqual(slot['segments'][0]['query_id'], 'observed-native-id')
         asyncio.run(exercise())
+
+    def test_batches_read_receipts_once_before_responding_in_request_order(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            identity = 'a' * 32
+            file = root / (identity + '.jsonl')
+            events = []
+
+            async def app(_scope, _receive, send):
+                self.assertFalse(defer_receipt(root / 'other.jsonl', {}))
+                self.assertTrue(defer_receipt(file, {'query_id': 'one'}))
+                self.assertTrue(defer_receipt(file, {'query_id': 'two'}))
+                await send({'type': 'http.response.start'})
+                await send({'type': 'http.response.body'})
+
+            async def send(message):
+                events.append(message['type'])
+
+            mock_observe = SimpleNamespace(append_many=lambda p, rows: events.append((p, [r['query_id'] for r in rows])))
+            scope = {'path': '/v3/query', 'headers': [(b'x-research-id', identity.encode())]}
+            with patch.dict('sys.modules', arm_f_observe=mock_observe):
+                asyncio.run(serve(app, scope, None, send, root, batch_receipts=True))
+            self.assertEqual(events, [(file, ['one', 'two']), 'http.response.start', 'http.response.body'])
+            self.assertNotIn('read_receipts', (root / 'slot-ledger.jsonl').read_text())
 
 
 if __name__ == '__main__':

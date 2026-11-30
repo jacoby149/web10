@@ -101,18 +101,53 @@ def install():
     threads.run_sync = run_sync
 
 
-async def serve(app, scope, receive, send, directory):
+def defer_receipt(path, row):
+    state = request.get()
+    pending = state.get('read_receipts') if state is not None else None
+    if pending is None or path.stem != state['request_id']:
+        return False
+    pending.setdefault(path, []).append(row)
+    return True
+
+
+async def serve(app, scope, receive, send, directory, *, batch_receipts=False):
     headers = [value.decode('ascii', 'ignore') for key, value in scope.get('headers', ()) if key == b'x-research-id']
     if len(headers) != 1 or not re.fullmatch('[0-9a-f]{32}', headers[0]):
         return await app(scope, receive, send)
     phases = [value.decode('ascii', 'ignore') for key, value in scope.get('headers', ()) if key == b'x-research-dau-phase']
     phase = phases[0] if len(phases) == 1 and phases[0] in ('CAL', 'CAL-BURST') else None
     state = dict(request_id=headers[0], path=scope['path'], phase=phase, entered=monotonic_ns(), slots=[])
+    if batch_receipts:
+        state['read_receipts'] = {}
+
+    async def flush():
+        import asyncio
+        from arm_f_observe import append_many
+
+        # Request-local ownership. Durability still precedes the HTTP response,
+        # but native statement instrumentation no longer fsyncs per statement.
+        pending = state['read_receipts']
+        start = monotonic_ns()
+        while pending:
+            path = next(iter(pending))
+            rows = pending.pop(path)
+            await asyncio.to_thread(append_many, path, rows)
+        state['receipt_flush_ns'] = monotonic_ns() - start
+
+    async def send_response(message):
+        if batch_receipts and message['type'] == 'http.response.start' and state['read_receipts']:
+            await flush()
+        await send(message)
+
     token = request.set(state)
     try:
-        return await app(scope, receive, send)
+        return await app(scope, receive, send_response if batch_receipts else send)
     finally:
         request.reset(token)
+        if batch_receipts:
+            if state['read_receipts']:
+                await flush()
+            del state['read_receipts']
         state['finished'] = monotonic_ns()
         # One per-worker append, no payload, SQL, JWT or frames with locals.
         with (directory / 'slot-ledger.jsonl').open('a') as stream:
@@ -196,6 +231,7 @@ def bank(root, live, session, windows):
             actual_window_ns=aggregate(traces.values(), clocks['start'], clocks['end']),
             whole_cohort_ns=aggregate(selected, 0, 2**63-1),
             cohort_worker_cpu_ns=sum(s.get('worker_cpu_ns', 0) for r in selected for s in r['slots']),
+            cohort_receipt_flush_ns=sum(r.get('receipt_flush_ns', 0) for r in selected),
             native_statements=len(ids), native_missing=len(set(ids) - set(native)),
             native_wall_ms=sum(int(row['query_duration_ms']) for row in native.values()),
             native_cpu_wait_us=sum(int(row['native_cpu_wait_us']) for row in native.values()),

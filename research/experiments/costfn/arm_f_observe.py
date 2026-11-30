@@ -25,7 +25,11 @@ def target(root, folder, request):
 
 
 def append(path, row):
-    raw = (json.dumps(row, sort_keys=True) + '\n').encode()
+    append_many(path, (row,))
+
+
+def append_many(path, rows):
+    raw = b''.join((json.dumps(row, sort_keys=True) + '\n').encode() for row in rows)
     with LOCK:
         fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
         with os.fdopen(fd, 'ab') as stream:

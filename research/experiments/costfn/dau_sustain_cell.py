@@ -249,7 +249,8 @@ async def application(scope, receive, send):
             finally:
                 inside_publication.reset(token)
         if slot_ledger is not None and method == 'POST':
-            return await slot_ledger.serve(composition.application, scope, receive, send, f._observation_root)
+            return await slot_ledger.serve(composition.application, scope, receive, send, f._observation_root,
+                batch_receipts=f.admission.get('dau_slot_batch_read_receipts') is True)
     if scope['type'] == 'lifespan' and os.environ.get('DAU_BUNDLE_ACTIVE') == '1':
         import anyio.to_thread
         limiter = anyio.to_thread.current_default_thread_limiter()
