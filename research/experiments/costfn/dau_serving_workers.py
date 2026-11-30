@@ -14,9 +14,17 @@ from dau_serving_bundle import headroom_enabled, selected_worker_profile, worker
 
 def main():
     parent = Path(os.environ['FANOUT_STATE'])
-    headroom = headroom_enabled(json.loads((parent / 'admission.json').read_bytes()))
+    admission = json.loads((parent / 'admission.json').read_bytes())
+    headroom = headroom_enabled(admission)
     if selected_worker_profile() != headroom:
         raise ValueError('serving worker profile differs from admission')
+    if admission.get('dau_query_cache') is not None:
+        from dau_shared_cache import TAG, SharedCache
+
+        if admission['dau_query_cache'] != TAG:
+            raise ValueError('unknown shared cache treatment')
+        # One supervisor initializes the file before any workers can contend.
+        SharedCache(parent / 'dau-derived-cache.sqlite3').conn().close()
     workers = []
 
     def stop(signum, frame):

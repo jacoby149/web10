@@ -47,7 +47,7 @@ def cache_state(output):
     path = output.parent / 'fanout-state/dau-derived-cache.sqlite3'
     if not path.is_file():
         raise ValueError('treated processes did not create a shared store')
-    return SharedCache(path).state()
+    return SharedCache(path, initialize=False).state()
 
 
 async def parity_gate(root, output, driver, _readers, _workers, session, packets):

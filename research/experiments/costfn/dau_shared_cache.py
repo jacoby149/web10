@@ -29,14 +29,16 @@ def encode(value):
 
 
 class SharedCache:
-    def __init__(self, path, *, probation=PROBATION, hot=HOT):
+    def __init__(self, path, *, probation=PROBATION, hot=HOT, initialize=True):
         self.path, self.budgets = Path(path), (probation, hot)
         self.local = threading.local()
-        self.path.touch(mode=0o600, exist_ok=True)
+        if initialize:
+            self.path.touch(mode=0o600, exist_ok=True)
         if not self.path.is_file() or self.path.is_symlink() or self.path.stat().st_mode & 0o077:
             raise ValueError('shared cache requires an owner-only ordinary database')
-        connection = self.conn()
-        connection.execute('PRAGMA busy_timeout=15000')
+        if not initialize:
+            return
+        connection = self.conn(timeout=15)
         connection.execute('PRAGMA journal_mode=WAL')
         connection.executescript('''
             CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, kind TEXT NOT NULL, payload BLOB NOT NULL,
@@ -60,13 +62,17 @@ class SharedCache:
         ''')
         connection.execute('PRAGMA busy_timeout=3')
 
-    def conn(self):
+    def conn(self, timeout=0.003):
         if not hasattr(self.local, 'connection'):
-            result = sqlite3.connect(self.path, timeout=0.003, isolation_level=None)
-            result.execute('PRAGMA synchronous=NORMAL')
-            result.execute('PRAGMA cache_size=-128')
-            result.execute('PRAGMA wal_autocheckpoint=256')
-            result.execute('PRAGMA journal_size_limit=4194304')
+            result = sqlite3.connect(self.path, timeout=timeout, isolation_level=None)
+            try:
+                result.execute('PRAGMA synchronous=NORMAL')
+                result.execute('PRAGMA cache_size=-128')
+                result.execute('PRAGMA wal_autocheckpoint=256')
+                result.execute('PRAGMA journal_size_limit=4194304')
+            except sqlite3.OperationalError:
+                result.close()
+                raise
             self.local.connection = result
         return self.local.connection
 

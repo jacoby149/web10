@@ -63,7 +63,7 @@ if f.admission.get('dau_query_cache') is not None:
 
     if f.admission['dau_query_cache'] != TAG or f.admission.get('dau_prepared_snapshot_id') != '257042090':
         raise ValueError('shared forms require their explicit sealed research admission')
-    cache = SharedCache(f._observation_root / 'dau-derived-cache.sqlite3')
+    cache = SharedCache(f._observation_root / 'dau-derived-cache.sqlite3', initialize=False)
 
 
 def cache_event(kind, status):
