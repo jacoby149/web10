@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [ ] **RD4-DAU-HANDLER-WAIT-LEDGER** — quantify queue time separately from occupied slot-seconds, exact oracle parity, stack and native/device cross-checks, and amend draft v8 from the measured ledger. First admission stopped before cloud creation on the unavailable exact `nyc1` c-32; the sealed delivery window is now stale. [Stop receipt](../../research/experiments/costfn/evidence/dau-slot-ledger-20261130/RESULTS.md).
+
 - [✓ 6.33.2 native comparison; peak drain stop] **RD4-DAU-READER-SLOTS-MEMORY** — compare two 8×32 memory envelopes on one Atlanta host. Both match all 150 reader oracles and eventually settle all offers; expanded memory does not clear drain. Retain exact cap readbacks, memory and volume diagnostics, and verified custody/cleanup. [Results](../../research/experiments/costfn/evidence/dau-reader-slots-memory-20261130/RESULTS.md).
 
 - [✓ 6.33.1 native restore; peak drain stop] **RD4-DAU-PORTABLE-STORE** — uncouple the prepared data from the boot disk; verify the Atlanta restore and 150 reader oracles without rebuilding. The unchanged 8×16 tier nearly doubles in-window peak completions but misses drain; sustained windows not run. Retain the sealed volume after custody and cleanup. [Runbook](../../research/experiments/costfn/DAU-PORTABLE-STORE.md) · [Results](../../research/experiments/costfn/evidence/dau-portable-64-20261130/RESULTS.md).

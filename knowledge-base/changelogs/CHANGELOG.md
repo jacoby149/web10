@@ -1,3 +1,6 @@
+6.33.3 || 30.11.2026
+research: bank the c-32 handler-ledger admission refusal: the exact NYC1 SKU was unavailable, and the sealed delivery window aged out. No cloud spend, throughput or wait measurements, or draft change.
+
 6.33.2 || 30.11.2026
 research: bank matched Atlanta 8×32 calibrations at 4/28–22 and 32/80–74 GiB. Exact parity in both; peak completion 358/900 versus 345/900 and both miss drain. Record memory pressure, device writes and latency, startup/transport stops, verified archives and cleanup; retain the expanded research envelope.
 
