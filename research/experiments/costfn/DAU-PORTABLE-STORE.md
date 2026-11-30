@@ -82,4 +82,6 @@ also needs a separately validated setup before timed traffic. Network block
 storage has different performance from the originally measured local disk;
 record the destination storage and don't attribute that difference to cores.
 
-Offline controls only so far; no cloud transfer or destination boot proof.
+The [Atlanta replay](evidence/dau-portable-64-20261130/RESULTS.md) verified the
+cross-region transfer and native boot with no rebuild. The sealed package is
+on the retained, detached Atlanta volume; the peak drain did not pass.

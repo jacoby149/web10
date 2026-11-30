@@ -30,3 +30,8 @@ a CPU-only hardware experiment. Retain the original storage headroom
 gate rather than inferring disk supply from cache-warm calibration.
 Read-worker resizing, if needed, is a separate named treatment, not an
 inline change to the first 64-vCPU cell.
+
+**Closed:** the [native receipt](evidence/dau-portable-64-20261130/RESULTS.md)
+banks the verified restore, all 150 exact oracles and the improved but failed
+peak drain. The detached Atlanta volume remains reusable; no sustained windows
+or new admission follow.

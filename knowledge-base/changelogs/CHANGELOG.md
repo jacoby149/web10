@@ -1,3 +1,6 @@
+6.33.1 || 30.11.2026
+research: verify the portable million-account store and all 150 reader oracles on Atlanta's 64-vCPU host without rebuilding. The unchanged 8×16 readers finish 398/900 in the burst versus 205/900 on c-32 but still miss peak drain. Bank private state/native evidence, close all guests and retain the detached portable volume.
+
 6.33.0 || 30.11.2026
 research: add an explicit cold export of the sealed DAU Docker data, prepared state and pinned source to mounted portable storage. Verify copies before offering a separate writable Compose layout; native destination admission and revalidation are still required.
 

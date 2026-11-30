@@ -1,6 +1,6 @@
 # web10 v3 Plan
 
-- [✓ 6.33.0 source only] **RD4-DAU-PORTABLE-STORE** — uncouple the prepared research data from the source VM boot disk; preserve the exact oracle state and a separate portable export. No native transfer or destination admission yet. [Runbook](../../research/experiments/costfn/DAU-PORTABLE-STORE.md).
+- [✓ 6.33.1 native restore; peak drain stop] **RD4-DAU-PORTABLE-STORE** — uncouple the prepared data from the boot disk; verify the Atlanta restore and 150 reader oracles without rebuilding. The unchanged 8×16 tier nearly doubles in-window peak completions but misses drain; sustained windows not run. Retain the sealed volume after custody and cleanup. [Runbook](../../research/experiments/costfn/DAU-PORTABLE-STORE.md) · [Results](../../research/experiments/costfn/evidence/dau-portable-64-20261130/RESULTS.md).
 
 - [✓ 6.32.88 native statement pass; peak drain stop] **RD4-DAU-CANDIDATE-BATCH** — 20 fewer database calls with unchanged candidate scans, exact matched response and 150 exact oracles. Eight workers still miss peak drain; four workers are below the modeled peak CPU demand. [Results](../../research/experiments/costfn/evidence/dau-candidate-batch-20261130/RESULTS.md).
 
