@@ -398,12 +398,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             elapsed = loop.time() - origin
             resources(dict(phase=phase, elapsed_s=elapsed, debt=values, memory=host, api_descriptors=descriptors,
                 guest_cpu=Path('/proc/stat').read_text().splitlines()[0]))
-        if utilization and (bundle_active or phase in ('CAL', 'CAL-BURST')):
-            point = diagnostics.host_probe(*pids, workers=worker_processes)
-            point['engine_queue'] = await asyncio.to_thread(diagnostics.engine_queue, direct)
-            if io_disk is not None:
-                point['container_device_io'] = await asyncio.to_thread(diagnostics.container_io, *pids, io_disk)
-                point['memory_boundary'] = await asyncio.to_thread(memory.boundary, *pids)
+            if utilization and (bundle_active or phase in ('CAL', 'CAL-BURST')):
+                point = diagnostics.host_probe(*pids, workers=worker_processes)
+                point['engine_queue'] = await asyncio.to_thread(diagnostics.engine_queue, direct)
+                if io_disk is not None:
+                    point['container_device_io'] = await asyncio.to_thread(diagnostics.container_io, *pids, io_disk)
+                    point['memory_boundary'] = await asyncio.to_thread(memory.boundary, *pids)
                 diagnostics.append(output / 'utilization-samples.jsonl', dict(phase=phase, elapsed_s=elapsed,
                     **point, host_memory=host, io=values['io'], debt=values['values'], api_descriptors=descriptors))
             collapse = saturation_observation(phase, elapsed, observed_reads)
