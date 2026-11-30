@@ -226,7 +226,7 @@ def recover_cache_write_defect(root, source):
 
 
 def run_form_replay(root, lease, *, batch_candidates=False):
-    if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, cloud.DAU_SLOT_LEDGER_TASK)
+    if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
     profile = serving.EIGHT
@@ -243,7 +243,7 @@ def run_form_replay(root, lease, *, batch_candidates=False):
         recover_cache_write_defect(root, source)
     stages = [('restore', identity_only), *([('candidate-control', candidate_control)] if batch_candidates else []),
         ('parity', parity_gate), ('workload', workload_gate)]
-    ledger = lease.get('costfn_task_id') == cloud.DAU_SLOT_LEDGER_TASK
+    ledger = lease.get('costfn_task_id') in cloud.DAU_LEDGER_TASKS
     if ledger:
         if not batch_candidates:
             raise ValueError('the ledger requires the banked candidate batch')

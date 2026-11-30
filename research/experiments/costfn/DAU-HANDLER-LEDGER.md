@@ -5,6 +5,15 @@ the exact `nyc1` SKU was unavailable. Boot that same c-32 class only; retain
 the `nyc1` snapshot and the detached Atlanta volume. The $25 compute cap,
 24-hour guest failsafe and owned cleanup rules still apply.
 
+The operator subsequently approved an Atlanta diagnostic while the SFO3
+transfer was pending. Use the previously verified 64-vCPU Atlanta SKU and
+retained 400 GiB volume, with its six-hour budget backstop and $25 compute
+ceiling. Leave the sealed package alone. On this volume, create new run
+metadata and reuse only the prior disposable 8×16 control's stopped
+ClickHouse data after off-host evidence verification and native identity
+revalidation. The old control's archives and run metadata are not overwritten.
+This is not a matched c-32 result; the host and storage class differ.
+
 Before timing, match the sealed native identity, reader census and spot
 responses. On the disposable copy only, refresh expired deliveries through
 the ordinary HTTP path with the frozen readers/pages. Compare new canonical

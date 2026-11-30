@@ -1,0 +1,65 @@
+"""Fresh controller state atop the banked disposable Atlanta control data."""
+import argparse
+from pathlib import Path
+
+import dau_portable_store as store
+
+
+MANIFEST = '7d718beeb2daead0bc24a8c09ed43a2db88f9b420c0bc7a2fee643d1abe33c67'
+PRIOR_NATIVE = '67dc9966b15695f5a65ede5afc8eeca0ac0017e40f4a0ca137d6d8c77e54d6a3'
+PRIOR_STATE = 'a2dfa2a79f9087e88420ca1b9e2239afa5bc936355d1777e55d02f4aff4cf328'
+
+
+def prepare(mount, device, custody):
+    mount = store.mounted_storage(mount, device)
+    package, previous, work = (mount / name for name in ('web10-dau-prepared', 'dau-slots-control', 'dau-handler-ledger'))
+    if any(path.is_symlink() for path in (package, previous, previous / 'clickhouse', work)):
+        raise ValueError('all data roots must be the named real directories')
+    if custody != {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}:
+        raise ValueError('prior stopped control archives must verify off-host')
+    saved = store.read(previous / 'portable-work.json')
+    audit = store.read(previous / 'run/cells/dau-sustain/live/writer-only-calibration.json')
+    if (saved.get('state_root') != str(previous / 'run') or saved.get('export_sha256') != MANIFEST
+            or audit['counts'] != [{'inserts': 0, 'rows': 0}] or not (previous / 'clickhouse').is_dir()):
+        raise ValueError('only the prior disposable control DB with zero reader writes may be rebound')
+    for words in [('ps', '-aq'), ('volume', 'ls', '-q'), ('network', 'ls', '-q')]:
+        if store.stdout('docker', *words, '--filter', 'label=com.docker.compose.project=' + store.PROJECT):
+            raise ValueError('destination Docker project already exists')
+    value = store.verify(package, MANIFEST)
+    store.check_space([package / 'run', package / 'minio'], mount)
+    work.mkdir(mode=0o700)
+    for label in ('run', 'minio'):
+        store.verified_copy(package / label, work / label, expected=value['trees'][label])
+    (work / 'input').symlink_to(package / 'input', target_is_directory=True)
+    state = work / 'run'
+    for name, old, new in [('input', store.INPUT, '../input'),
+            ('metadata', store.RUN / 'cells/infra-dau-parquet/metadata', 'cells/infra-dau-parquet/metadata'),
+            ('metadata-parity', store.RUN / 'cells/infra-dau-parquet/metadata-parity', 'cells/infra-dau-parquet/metadata-parity')]:
+        link = state / name
+        if not link.is_symlink() or link.readlink() != old:
+            raise ValueError('unexpected sealed state link: ' + name)
+        link.unlink()
+        link.symlink_to(new, target_is_directory=True)
+    config = store.overlay_for(work, store.read(state / 'restore.overlay.json'))
+    config['volumes']['clickhouse-data']['driver_opts']['device'] = str(previous / 'clickhouse')
+    input_bind, = [mount for mount in config['services']['clickhouse']['volumes']
+        if isinstance(mount, dict) and mount.get('target') == '/var/lib/clickhouse/user_files/input']
+    if input_bind.get('source') != str(work / 'input') or input_bind.get('read_only') is not True:
+        raise ValueError('sealed Parquet input must stay read only')
+    compose = state / 'portable.overlay.json'
+    store.save(compose, config)
+    restored = store.read(state / 'restore.json')
+    (state / 'restore.json').rename(state / 'restore.snapshot-source.json')
+    store.save(state / 'restore.json', dict(restored, overlay=str(compose)))
+    store.save(work / 'portable-work.json', dict(status='NATIVE_REVALIDATION_REQUIRED', export_sha256=MANIFEST,
+        source_snapshot=store.SNAPSHOT, compose_overlay=str(compose), state_root=str(state), prior_archives=custody))
+    print(work / 'portable-work.json', flush=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mount', type=Path)
+    parser.add_argument('device', type=Path)
+    parser.add_argument('custody', type=Path)
+    parsed = parser.parse_args()
+    prepare(parsed.mount, parsed.device, store.read(parsed.custody))

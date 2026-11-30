@@ -428,11 +428,14 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     async def observe(phase, dispatch, origin, stop):
         try:
             if ledger and phase == 'CAL-BURST':
+                import os
+
+                sampler = os.environ.get('DAU_SLOT_STACK_BINARY', '/opt/dau-venv/bin/py-spy')
                 for port, pid in worker_processes.items():
                     if port == 80:
                         continue
                     outfile = output / f'burst-stack-{port}.txt'
-                    process = await asyncio.create_subprocess_exec('/opt/dau-venv/bin/py-spy', 'record',
+                    process = await asyncio.create_subprocess_exec(sampler, 'record',
                         '--format', 'raw', '--rate', '9', '--duration', '60', '--idle', '--nonblocking',
                         '--pid', str(pid), '--output', str(outfile), stdout=asyncio.subprocess.DEVNULL,
                         stderr=asyncio.subprocess.PIPE)

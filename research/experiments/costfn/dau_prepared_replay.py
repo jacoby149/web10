@@ -47,7 +47,7 @@ def deadline_guard(lease, root):
     # profiling, calibration, the complete contracted windows or native drain.
     prepared = read(root / 'costfn-task-snapshotprep.json')['attempts'][-1]
     refresh = root / 'dau-delivery-refresh.json'
-    ledger = lease.get('costfn_task_id') == cloud.DAU_SLOT_LEDGER_TASK
+    ledger = lease.get('costfn_task_id') in cloud.DAU_LEDGER_TASKS
     if ledger and refresh.is_file():
         prepared = read(refresh)
         if prepared['host'] != lease['droplet_id'] or prepared['seal'] != SEAL or prepared['rows'] <= 0:
@@ -103,7 +103,7 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if query_cache is not None:
         from dau_shared_cache import TAG
 
-        if lease['costfn_task_id'] not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, cloud.DAU_SLOT_LEDGER_TASK) or query_cache != TAG or profile not in serving.EIGHT_PROFILES:
+        if lease['costfn_task_id'] not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS) or query_cache != TAG or profile not in serving.EIGHT_PROFILES:
             raise ValueError('the shared cache is limited to the admitted eight-worker profiles')
         value['dau_query_cache'] = TAG
     if candidate_batch:
@@ -115,9 +115,9 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         value['dau_host'] = dict(value['dau_host'], size=cloud.DAU_PORTABLE64_SKU, region='atl1',
             expected_guest_logical_cpus=64, price_hourly=cloud.DAU_PORTABLE64_HOURLY,
             storage_class='400 GiB network block volume', backstop_h=24)
-    if lease['costfn_task_id'] == cloud.DAU_SLOT_LEDGER_TASK:
+    if lease['costfn_task_id'] in cloud.DAU_LEDGER_TASKS:
         value.update(dau_slot_ledger=True, dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES),
-            dau_host=dict(value['dau_host'], region='sfo3'))
+            dau_host=dict(value['dau_host'], region=lease['region']))
     if lease.get('slot_comparison') is not None:
         if not cloud.portable64(lease) or lease['slot_comparison'] != serving.SLOT_COMPARISON:
             raise ValueError('slot comparison requires the portable lease')
