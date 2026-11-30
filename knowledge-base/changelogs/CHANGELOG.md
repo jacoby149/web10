@@ -1,3 +1,9 @@
+6.32.86 || 30.11.2026
+research: share exact DAU query forms and version-keyed derived resolution without caching authority. Bank both cache-lock refusals and the repaired 150-reader parity pass: warmed CPU falls to 0.5132 core-seconds/feed, but the 8×16 burst still misses drain. Retain both snapshots, verify evidence custody and cleanup, and amend draft v8.
+
+6.32.85 || 29.11.2026
+research: bank the sealed-store 8×16 DAU CPU profile and calibration stop. Record the advance CPU prediction, same-reader warm-state comparison, verified guest settings, average completion and failed peak drain; no sustained traffic. Verify off-host custody and cleanup, retain both snapshots, and update draft v8.
+
 6.32.83 || 29.11.2026
 research: supersede the unrun reader-headroom proposal with four readers at 64 slots each, 128 retained connections each, and a 256-query engine ceiling. Add a pre-calibration snapshot seal and identity-only restore gate without changing the serving query, publication stream or workload.
 

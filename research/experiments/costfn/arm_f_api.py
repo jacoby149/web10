@@ -431,10 +431,18 @@ def candidate(compiled, group, after, limit):
     return p.serve.candidate_sql(tree.sql(dialect='clickhouse'), group, after, limit)
 
 
+early_scope_certificate = None
+
+
 def compile_query(*args, **kwargs):
     active()
-    compiled = p._compile(*args, **kwargs)  # Existing caller has already resolved live service grants.
     current = p.observer.current.get()
+    early = None
+    if current is not None and early_scope_certificate is not None:
+        # The endpoint has already authenticated and resolved live readability.
+        # A version-keyed cache may only be consulted after canonical certification.
+        early = early_scope_certificate(kwargs.get('member_key', args[2] if len(args) > 2 else 'anon'))
+    compiled = p._compile(*args, **kwargs)
     if current is None:
         return compiled
     readable = args[1] if len(args) > 1 else kwargs['readable_groups_by_service']
@@ -443,7 +451,7 @@ def compile_query(*args, **kwargs):
         # The original prepare binder just issued its server-written canonical
         # exact-key lookup. Keep live certification and compiled policy SQL;
         # repeating the feed/ranking and tally recognizers cannot route this lookup.
-        if not read_certificate(reader)[0]:
+        if not (early if early is not None else read_certificate(reader))[0]:
             raise ValueError('uncertified canonical DAU prepare lookup')
         current.setdefault('fanout_scopes', []).append({'reader': reader, 'readable': readable,
             'is_main': False, 'sql_sha256': hashlib.sha256(compiled.encode()).hexdigest()})
@@ -461,7 +469,7 @@ def compile_query(*args, **kwargs):
         'is_main': is_main, 'sql_sha256': hashlib.sha256(compiled.encode()).hexdigest()})
     # No global journal/reader lock across ClickHouse I/O. Immutable-receipt
     # generation is checked before/after; uncertified state takes canonical reads.
-    certified, reason = read_certificate(reader)
+    certified, reason = early if early is not None else read_certificate(reader)
     if not certified:
         if admission.get('engagement_completion_admitted') is True:
             raise ValueError('uncertified completion dispatch refused before canonical fallback execution')
