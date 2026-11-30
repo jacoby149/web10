@@ -44,7 +44,8 @@ This is a fixture authority finding, not a bound on sustainable throughput
 or a verdict on the host's resource envelope (\pr{1706}).
 
 The amended calibration used 150 independently authorized Following readers
-on a 32-logical-CPU cloud guest. An initial eight-reader, 16-slot proposal
+on a 32-logical-CPU cloud guest. Its windowed preparation change constrained
+four broad canonical lookups to full page identities (\pr{1761}). An initial eight-reader, 16-slot proposal
 was not run, and a four-reader, 40-slot proposal was superseded before
 restart. The subsequent four-reader, 64-slot configuration backed up at
 the average offer with near-one-core use per reader process and no sampled
@@ -68,5 +69,19 @@ the 120-second average offer (2.867/s), and 208 of 900 within the 60-second
 peak burst (3.467/s). All submitted feeds eventually completed, but only
 584 of 1,248 had finished at the drain deadline. All eight handler pools
 filled while sampled ClickHouse concurrency peaked at 16 of 256. Warm-up,
-sustained read windows and the publication stream were not admitted; these
-results do not establish concurrent mixed-load capacity.
+sustained read windows and the publication stream were not admitted
+(\pr{1767}).
+
+A successor compiled allowlisted query forms once per scope version and
+shared derived SQL, not authority, across the same eight readers. All 150
+oracle responses matched. Fresh processes and an empty cache averaged
+1.807 API CPU-seconds per isolated feed; after two untimed passes per reader,
+isolated CPU fell to 0.578 and the 60-feed light probe used 0.5132 CPU-seconds
+per feed, 61\% below the previous 1.3065. Median main compile/resolution wall
+time fell from 1.725 to 0.672 seconds within the successor. The CPU model
+predicted 15.59 feeds/s before calibration, but the burst achieved only
+2.80/s in-window (168 of 900), with 541 of 1,248 complete at the drain
+deadline. All eligible burst form and resolution lookups hit, yet all
+eight handler pools filled. An earlier cache-lock refusal and a separate
+startup lock refusal were archived, not counted as repaired performance.
+The stop establishes neither sustained throughput nor a mixed-load result.
