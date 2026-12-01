@@ -120,8 +120,13 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
             dau_host=dict(value['dau_host'], region=lease['region']))
     if lease.get('slot_receipt_batch') is True:
         used = read(root / 'dau-slot-receipt-batch-used.json')
-        if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK or used['successor_source'] != sha:
+        if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK:
             raise ValueError('read receipt batching requires the archived same-host diagnostic stop')
+        if used['successor_source'] != sha:
+            repair = read(root / 'dau-slot-parity-transport-repair.json')
+            if (repair['source'], repair['successor'], repair['failure_class']) != (used['successor_source'], sha, 'TimeoutExpired') or len(repair['offhost_sha256']) != 64:
+                raise ValueError('read receipt batching source differs from its admitted transport-only repair')
+            value['dau_slot_parity_direct'] = True
         value['dau_slot_batch_read_receipts'] = True
     if lease.get('slot_comparison') is not None:
         if not cloud.portable64(lease) or lease['slot_comparison'] != serving.SLOT_COMPARISON:
