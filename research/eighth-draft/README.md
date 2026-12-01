@@ -15,6 +15,10 @@ records a reader-authority preflight refusal. The [8×16 profile](../experiments
 and [shared-query successor](../experiments/costfn/evidence/dau-shared-query-forms-20261130/RESULTS.md)
 profile reader CPU and stop at peak-burst drain. Neither establishes
 sustained mixed-load capacity or physical supply for the R630's disk array.
+The [Atlanta handler ledger](../experiments/costfn/evidence/dau-slot-ledger-atlanta-20261130/RESULTS.md)
+reports occupied slot time separately from queue time and locates contention
+in the benchmark's own receipt path. Batching reduces occupied time but does
+not clear peak drain. This is not a matched c-32 or a production result.
 
 See the [submission strategy](../../knowledge-base/strategy/paper-submission.md)
 for the separate anonymous-submission and venue gates. This named draft is not

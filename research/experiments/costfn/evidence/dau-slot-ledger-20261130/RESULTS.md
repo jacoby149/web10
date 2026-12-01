@@ -40,3 +40,7 @@ no native or oracle acceptance follows. No droplet, alternate SKU, input
 refresh, load, or draft amendment was started. Compute remained $0 and the
 Atlanta volume stayed detached and untouched. Resume only after confirmed
 regional image availability and exact host capacity.
+
+The operator chose Atlanta instead. The [completed Atlanta diagnostic](../dau-slot-ledger-atlanta-20261130/RESULTS.md)
+is separate, not a c-32 result. Transfer `3585696658` later completed at
+22:42:47 UTC with both regions listed; no SFO3 droplet followed.

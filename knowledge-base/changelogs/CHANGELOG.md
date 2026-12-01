@@ -1,3 +1,6 @@
+6.33.5 || 30.11.2026
+research: bank Atlanta handler slot-seconds and independent stacks. The benchmark receipt writer dominates active burst stacks; batching frees 23.4% of occupied cohort time but lifts in-window throughput only from 438 to 457 of 900. Both exact-oracle arms miss drain; verified custody, cleanup and draft v8 update.
+
 6.33.4 || 30.11.2026
 research: add diagnostic-only handler occupancy instrumentation and a scoped delivery refresh for the approved SFO3 replay. Offline controls pass; regional snapshot transfer and exact c-32 availability block native execution. No measured ledger or v8 update.
 

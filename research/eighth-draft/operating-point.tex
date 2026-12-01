@@ -85,3 +85,19 @@ deadline. All eligible burst form and resolution lookups hit, yet all
 eight handler pools filled. An earlier cache-lock refusal and a separate
 startup lock refusal were archived, not counted as repaired performance.
 The stop establishes neither sustained throughput nor a mixed-load result.
+
+An instrumented 64-vCPU Atlanta fallback localizes a benchmark-side wait;
+it is not a matched c-32 result. Two 8-by-16 cells match all 150 reader
+oracles. In the original 60-second burst, occupied handlers consume
+4,021 slot-seconds and wait another 2,448 seconds for admission. Of occupied
+time, wire operations account for 565 seconds (14.0\%), connection checkout
+for 0.85 seconds, and 3,180 seconds (79.1\%) remain unclassified. Independent
+stack samples put 56.9\% of active worker samples in the research receipt
+writer, mostly at its process-wide lock; this is a stack share, not a timed
+lock share. Batching read receipts and flushing outside the handler slot,
+but still before responding, reduces full burst-cohort occupancy including
+drain from 6,971 to 5,339 slot-seconds. Volume busy time falls from 65.6\% to
+22.9\%, but in-window peak completions rise only from 438 to 457 of 900,
+and 420 reads remain at the repaired drain decision. Receipt flushes still
+delay the response after the slot is released. Neither calibration advances
+to sustained mixed load; no production capacity inference follows.
