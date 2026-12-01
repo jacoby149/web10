@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).
+
 - [✓ 6.33.5 Atlanta ledger; drain stop] **RD4-DAU-HANDLER-WAIT-LEDGER** — bank both slot-second probes with independent stacks, native receipts, exact oracles and draft v8 amendment. The read receipt batch frees handler slots but both arms miss peak drain. The operator-approved Atlanta fallback is not a c-32 run. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-atlanta-20261130/RESULTS.md).
 
 - [✓ 6.33.2 native comparison; peak drain stop] **RD4-DAU-READER-SLOTS-MEMORY** — compare two 8×32 memory envelopes on one Atlanta host. Both match all 150 reader oracles and eventually settle all offers; expanded memory does not clear drain. Retain exact cap readbacks, memory and volume diagnostics, and verified custody/cleanup. [Results](../../research/experiments/costfn/evidence/dau-reader-slots-memory-20261130/RESULTS.md).

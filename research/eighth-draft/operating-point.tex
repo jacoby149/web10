@@ -101,3 +101,12 @@ drain from 6,971 to 5,339 slot-seconds. Volume busy time falls from 65.6\% to
 and 420 reads remain at the repaired drain decision. Receipt flushes still
 delay the response after the slot is released. Neither calibration advances
 to sustained mixed load; no production capacity inference follows.
+
+A fresh Atlanta replay defers all timed server-side read receipts until
+after the measured feed drain. All 4,992 request receipts and all 1,248
+ordered feed responses reconcile exactly. In-window peak completions rise
+to 489 of 900 (8.15/s), with 393 unfinished at the drain decision. For 246
+of those feeds, the client had started an HTTP call but no server handler
+trace was active. This locates the dominant outstanding cohort before the
+instrumented server handler; it does not identify the client, transport or
+server-ingress mechanism. The sustained mixed windows were not reached.

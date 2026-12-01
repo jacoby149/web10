@@ -19,6 +19,9 @@ The [Atlanta handler ledger](../experiments/costfn/evidence/dau-slot-ledger-atla
 reports occupied slot time separately from queue time and locates contention
 in the benchmark's own receipt path. Batching reduces occupied time but does
 not clear peak drain. This is not a matched c-32 or a production result.
+The [nonblocking successor](../experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md)
+separates read-log custody from the measured feed drain and locates the largest
+remaining backlog before the instrumented handler boundary.
 
 See the [submission strategy](../../knowledge-base/strategy/paper-submission.md)
 for the separate anonymous-submission and venue gates. This named draft is not

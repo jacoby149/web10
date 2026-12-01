@@ -1,3 +1,6 @@
+6.33.6 || 30.11.2026
+research: bank the nonblocking Atlanta receipt run. Peak improves to 489/900 but drain still fails; 246/393 outstanding feeds had a client call started without an active server handler trace. Exact parity and receipt custody pass, droplet cleaned up, draft v8 updated.
+
 6.33.5 || 30.11.2026
 research: bank Atlanta handler slot-seconds and independent stacks. The benchmark receipt writer dominates active burst stacks; batching frees 23.4% of occupied cohort time but lifts in-window throughput only from 438 to 457 of 900. Both exact-oracle arms miss drain; verified custody, cleanup and draft v8 update.
 
