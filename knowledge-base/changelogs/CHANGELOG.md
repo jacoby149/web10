@@ -1,3 +1,6 @@
+6.33.8 || 01.12.2026
+research: bank the Atlanta ingress probe and both pretraffic restore stops. Peak finishes 490/900 and still misses drain; all 576 calls in the dominant pre-parser interval had completed the client socket sends. Exact reader parity and native receipt reconciliation pass; no sustained run.
+
 6.33.7 || 01.12.2026
 research: add the isolated Atlanta ingress ledger. Join monotonic timing from client dispatch through HTTP transport, server header parsing and ASGI entry; reconcile the burst drain by exact request ID without adding timed-path trace writes. Native result pending.
 
