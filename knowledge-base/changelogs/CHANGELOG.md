@@ -1,3 +1,6 @@
+6.33.10 || 01.12.2026
+research: bank the direct Atlanta ingress arm. Direct routing leaves the drain missed at 485/900 in-window and 390 unfinished; the new telemetry shows delayed Uvicorn accept with listener headroom and multi-second reader loop lag. Exact oracles and native receipt reconciliation pass; no sustained run.
+
 6.33.9 || 01.12.2026
 research: add the Atlanta direct-container ingress arm and record reader accept, socket-queue and event-loop timing without changing worker limits or ClickHouse settings. Native comparison pending.
 
