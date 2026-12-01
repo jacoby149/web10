@@ -78,7 +78,8 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         if dau_preparation_path is not None and (dau_preparation_path not in ('baseline', 'windowed')
                 or approval.get('dau_windowed_preparation') is not True or not bundle_active):
             raise ValueError('explicit DAU preparation treatment and one bundled host required')
-        bundle_path = parent / 'dau-cell-bundle.json'
+        restored = approval.get('dau_prepared_snapshot_id') is not None
+        bundle_path = parent / ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json')
         bundle = json.loads(bundle_path.read_bytes())
         validate(approval, bundle['scope_proof'], bundle['writers'])
     if projected:
@@ -116,7 +117,8 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
     if json.loads((parent / 'admission.json').read_bytes()).get('composition_admitted') is True:
         entry = 'hybrid_k20_attachment_api' if hybrid else 'engagement_composition_api'
         env['ENGAGEMENT_COMPOSITION_PROOF'] = '/composition-proof.json'
-        volumes.append(str(parent / 'composition-proof.json') + ':/composition-proof.json:ro')
+        proof = 'dau-replay-composition.json' if dau and restored else 'composition-proof.json'
+        volumes.append(str(parent / proof) + ':/composition-proof.json:ro')
     if dau:
         entry = 'dau_sustain_cell'
         env['DAU_CELL_BUNDLE'] = '/dau-cell-bundle.json'
@@ -130,8 +132,10 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         settings['ulimits'] = {'nofile': {'soft': DAU_API_NOFILE, 'hard': DAU_API_NOFILE}}
     if bundle_active:
         headroom = serving.headroom_enabled(approval)
+        if approval.get('dau_slot_arm') or approval.get('dau_slot_ledger'):
+            settings['mem_limit'] = str(approval['dau_envelope']['api_bytes'])
         if headroom:
-            env['DAU_SERVING_PROFILE'] = serving.HEADROOM
+            env['DAU_SERVING_PROFILE'] = headroom
         settings['command'] = ['uv', 'run', 'python', '/research/dau_serving_workers.py']
         settings['ports'] = [f'127.0.0.1:{port}:{index}' for index, port in enumerate(serving.ports(headroom), 81)]
         settings['stop_grace_period'] = '610s'

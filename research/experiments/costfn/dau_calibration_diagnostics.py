@@ -43,6 +43,21 @@ def host_probe(engine_pid, api_pid, workers=None):
         api_worker_ticks={port: process_ticks(pid) for port, pid in (workers or {}).items()})
 
 
+def io_stat(text, device):
+    rows = [line.split()[1:] for line in text.splitlines() if line.split() and line.split()[0] == device]
+    row = dict(field.split('=', 1) for field in rows[0]) if rows else {}
+    return dict(device_reported=bool(rows), **{key: int(row.get(key, 0)) for key in ('rbytes', 'wbytes', 'rios', 'wios')})
+
+
+def container_io(engine_pid, api_pid, disk, *, proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):
+    from dau_sustain_memory import cgroup
+
+    dev = disk.stat().st_dev
+    key = f'{os.major(dev)}:{os.minor(dev)}'
+    return {name: io_stat((cgroup(pid, proc, cgroups) / 'io.stat').read_text(), key)
+        for name, pid in (('engine', engine_pid), ('api', api_pid))}
+
+
 def inventory(session, output, *, serving_bundle=False):
     settings, ids = {}, []
     for table, fields in (('server_settings', SERVER),):

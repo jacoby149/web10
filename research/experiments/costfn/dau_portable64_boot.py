@@ -1,0 +1,159 @@
+"""Provision the one admitted private destination for the DAU portable trial."""
+import argparse
+from datetime import UTC, datetime
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+import uuid
+
+import arm_f_cloud as cloud
+from dau_serving_bundle import SLOT_COMPARISON
+from engagement_window import TASK_RULES, SECONDS
+
+RETAINED_VOLUME = 'bbd0d48e-ec81-11f1-a890-cef675e63d49'
+
+
+def one(*args):
+    rows = cloud.api(*args)
+    row, = rows
+    return row
+
+
+def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, async_ledger=False, ingress_ledger=False):
+    source = json.loads(source_file.read_bytes())
+    cloud.validate(source)
+    cloud.account(source)
+    if slot_comparison or handler_ledger or async_ledger or ingress_ledger:
+        previous = 625114403 if ingress_ledger else 625037518 if async_ledger else 624860780 if handler_ledger else 624785188
+        if not (cloud.portable64(source) and source.get('droplet_id') == previous and source.get('cleanup_verified')):
+            raise ValueError('closed Atlanta predecessor required for the slot comparison')
+        volume = one('compute', 'volume', 'get', RETAINED_VOLUME)
+        if (volume['id'], volume['name'], volume['region']['slug'], volume['size_gigabytes']) != (
+                RETAINED_VOLUME, 'web10-dau64-dest-20261130', 'atl1', 400) or volume.get('droplet_ids'):
+            raise ValueError('exact detached Atlanta volume required')
+    elif source['costfn_task_id'] != cloud.DAU_EXPORT_TASK or not source.get('droplet_id'):
+        raise ValueError('the exact disposable transfer source must be booked first')
+    rows = cloud.api('compute', 'droplet', 'list') or []
+    if any(slot_comparison or handler_ledger or async_ledger or ingress_ledger or not cloud.owned(row, source) for row in rows):
+        raise ValueError('unexpected existing droplet; refusing to start another trial')
+    sizes = cloud.api('compute', 'size', 'list')
+    shape, = [item for item in sizes if item['slug'] == cloud.DAU_PORTABLE64_SKU]
+    if (shape['vcpus'], shape['memory'], shape['disk'], shape['price_hourly']) != (64, 131072, 80, cloud.DAU_PORTABLE64_HOURLY) or (
+            not shape['available'] or 'atl1' not in shape['regions']):
+        raise ValueError('admitted Atlanta 64-vCPU SKU differs from provider offer')
+    name = 'web10-fanout-f-' + uuid.uuid4().hex[:12]
+    private = Path.home() / '.local/state/web10-research' / name
+    private.mkdir(mode=0o700)
+    start = int(time.time())
+    lease = dict(name=name, tag=name, configuration='F', size=shape['slug'], region='atl1',
+        account_uuid=source['account_uuid'], max_usd=25, hourly_usd=shape['price_hourly'], created_epoch=start,
+        deadline=start + SECONDS, budget_deadline=start + cloud.DAU_PORTABLE64_SECONDS,
+        costfn_task_id=cloud.DAU_PORTABLE64_TASK, costfn_run_rules=TASK_RULES, portable_snapshot_id=cloud.PREPARED_DAU,
+        approved_by='Jacob', cancelled=False, cleanup_model='agent-supervised-self-kill', guardian_required=False,
+        ssh_source_cidr=source['ssh_source_cidr'])
+    if slot_comparison:
+        lease['slot_comparison'] = SLOT_COMPARISON
+    if handler_ledger:
+        lease['costfn_task_id'] = cloud.DAU_ATL_LEDGER_TASK
+    if async_ledger:
+        lease['costfn_task_id'] = cloud.DAU_ASYNC_LEDGER_TASK
+    if ingress_ledger:
+        lease['costfn_task_id'] = cloud.DAU_INGRESS_TASK
+    cloud.validate(lease)
+    cloud.save(private / 'lease.json', lease)
+    cloud.save(state, dict(root=str(private), lease=str(private / 'lease.json')))
+    return private, lease
+
+
+def create(private, lease):
+    if lease.get('creation_uncertain') or lease.get('droplet_id') or lease.get('ssh_key_id'):
+        raise ValueError('partial/already-bound destination; reconcile before creating')
+    for name in ('client-key', 'host-key'):
+        subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(private / name)], check=True)
+    public = (private / 'client-key.pub').read_text().strip()
+    key = one('compute', 'ssh-key', 'create', lease['name'], '--public-key', public)
+    lease.update(ssh_key_id=key['id'], key_fingerprint=key['fingerprint'])
+    cloud.save(private / 'lease.json', lease)
+    cloud.api('compute', 'tag', 'create', lease['tag'])
+    firewall = one('compute', 'firewall', 'create', '--name', lease['name'], '--tag-names', lease['tag'],
+        '--inbound-rules', 'protocol:tcp,ports:22,address:' + lease['ssh_source_cidr'],
+        '--outbound-rules', 'protocol:tcp,ports:1-65535,address:0.0.0.0/0 protocol:udp,ports:1-65535,address:0.0.0.0/0 protocol:icmp,address:0.0.0.0/0')
+    lease['firewall_id'] = firewall['id']
+    cloud.save(private / 'lease.json', lease)
+    cloud.firewall_verified(one('compute', 'firewall', 'get', firewall['id']), lease)
+    halt = datetime.fromtimestamp(lease['budget_deadline'], UTC).strftime('%Y-%m-%d %H:%M:%S UTC')
+    host_private = (private / 'host-key').read_text()
+    host_public = (private / 'host-key.pub').read_text()
+    config = dict(ssh_deletekeys=False, ssh_genkeytypes=['ed25519'], ssh_pwauth=False, disable_root=False,
+        ssh_keys=dict(ed25519_private=host_private, ed25519_public=host_public.strip()),
+        users=[dict(name='root', lock_passwd=True, ssh_authorized_keys=[public])],
+        write_files=[
+            dict(path='/etc/ssh/ssh_host_ed25519_key', permissions='0600', content=host_private),
+            dict(path='/etc/ssh/ssh_host_ed25519_key.pub', permissions='0644', content=host_public),
+            dict(path='/etc/systemd/system/fanout-hard-stop.service', permissions='0644',
+                content='[Service]\nType=oneshot\nExecStart=/sbin/poweroff\n'),
+            dict(path='/etc/systemd/system/fanout-hard-stop.timer', permissions='0644',
+                content='[Timer]\nOnCalendar=' + halt + '\nPersistent=true\n\n[Install]\nWantedBy=timers.target\n')],
+        packages=['openssh-server', 'docker.io', 'docker-compose-v2', 'git', 'rsync', 'python3-venv', 'fio'],
+        runcmd=[['systemctl', 'daemon-reload'], ['systemctl', 'enable', '--now', 'fanout-hard-stop.timer'],
+            ['/usr/sbin/sshd', '-t'], ['systemctl', 'restart', 'ssh'], ['systemctl', 'enable', '--now', 'docker']])
+    path = private / 'cloud-init.yaml'
+    path.write_text('#cloud-config\n' + json.dumps(config))
+    path.chmod(0o600)
+    lease['creation_uncertain'] = True
+    cloud.save(private / 'lease.json', lease)
+    row = one('compute', 'droplet', 'create', lease['name'], '--region', 'atl1', '--size', lease['size'],
+        '--image', 'ubuntu-24-04-x64', '--ssh-keys', str(lease['ssh_key_id']), '--tag-names', lease['tag'],
+        '--user-data-file', str(path))
+    lease.update(droplet_id=row['id'], creation_uncertain=False)
+    cloud.save(private / 'lease.json', lease)
+    print(json.dumps(dict(id=row['id'], budget_deadline_utc=halt)), flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--source-lease', type=Path, required=True)
+    parser.add_argument('--state', type=Path, required=True)
+    parser.add_argument('--slot-comparison', action='store_true')
+    parser.add_argument('--handler-ledger', action='store_true')
+    parser.add_argument('--async-ledger', action='store_true')
+    parser.add_argument('--ingress-ledger', action='store_true')
+    args = parser.parse_args()
+    if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger)) > 1:
+        parser.error('choose one experiment')
+    os.umask(0o077)
+    if args.state.exists():
+        private = Path(json.loads(args.state.read_bytes())['root'])
+        lease = json.loads((private / 'lease.json').read_bytes())
+    else:
+        private, lease = prepare(args.source_lease, args.state, slot_comparison=args.slot_comparison,
+            handler_ledger=args.handler_ledger, async_ledger=args.async_ledger, ingress_ledger=args.ingress_ledger)
+    cloud.validate(lease)
+    cloud.account(lease)
+    if not cloud.portable64(lease) or lease.get('cancelled'):
+        raise ValueError('live portable 64-vCPU lease required')
+    if bool(lease.get('slot_comparison')) != args.slot_comparison:
+        raise ValueError('stored lease does not match the requested experiment')
+    if (lease.get('costfn_task_id') == cloud.DAU_ATL_LEDGER_TASK) != args.handler_ledger:
+        raise ValueError('stored lease does not match the requested handler-ledger experiment')
+    if (lease.get('costfn_task_id') == cloud.DAU_ASYNC_LEDGER_TASK) != args.async_ledger:
+        raise ValueError('stored lease does not match the requested asynchronous experiment')
+    if (lease.get('costfn_task_id') == cloud.DAU_INGRESS_TASK) != args.ingress_ledger:
+        raise ValueError('stored lease does not match the requested ingress experiment')
+    if not lease.get('droplet_id'):
+        create(private, lease)
+    if not (private / 'host.json').exists():
+        for attempt in range(5):
+            try:
+                cloud.bind_ready_host(private / 'lease.json', seconds=120)
+                break
+            except TimeoutError:
+                if attempt == 4:
+                    raise
+    print((private / 'host.json').read_text())
+
+
+if __name__ == '__main__':
+    main()

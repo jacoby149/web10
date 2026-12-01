@@ -70,7 +70,13 @@ class Session(arm_f_runtime.Session):
         memory = int(restore.command(['docker'], self.env, 'inspect', '--format', '{{.HostConfig.Memory}}', container))
         version, _ = self.query('modern_engine', 'SELECT version()')
         cap, _ = self.query('modern_server_cap', "SELECT value FROM system.server_settings WHERE name='max_server_memory_usage'")
-        if version != ENGINE or memory != 28 * 1024**3 or int(cap) != 22 * 1024**3:
+        expected = (28 * 1024**3, 22 * 1024**3)
+        if self.operation.get('dau_slot_memory') is not None:
+            from dau_serving_bundle import expanded_slot_memory, SLOT_EXPANDED_CAPS
+
+            if expanded_slot_memory(self.operation):
+                expected = (SLOT_EXPANDED_CAPS['container_bytes'], SLOT_EXPANDED_CAPS['server_bytes'])
+        if version != ENGINE or (memory, int(cap)) != expected:
             raise ValueError('live modern engine/envelope differs from explicit admission')
         return dict(engine=version, container_bytes=memory, server_bytes=int(cap))
 

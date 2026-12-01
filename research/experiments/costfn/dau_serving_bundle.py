@@ -8,11 +8,19 @@ from contextvars import ContextVar
 
 
 READ_PORTS = (6101, 6102, 6103, 6104)
-HEADROOM_PORTS = READ_PORTS
+HEADROOM_PORTS = tuple(range(6101, 6109))
 # The inherited admission bytes are immutable; this name records which
 # configuration actually executes under the subsequent operator direction.
 HEADROOM_ADMISSION = 'reader-headroom-v1'
 HEADROOM = 'reader-4x64-v2'
+EIGHT = 'reader-8x16-v3'
+EIGHT32 = 'reader-8x32-v1'
+EIGHT_PROFILES = (EIGHT, EIGHT32)
+SLOT_COMPARISON = 'atlas-8x16-vs-8x32-v1'
+GIB = 1024**3
+SLOT_API_BYTES = 4 * GIB
+SLOT_EXPANDED = 'atlas-32-80-74-v1'
+SLOT_EXPANDED_CAPS = dict(api_bytes=32 * GIB, container_bytes=80 * GIB, server_bytes=74 * GIB)
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1
@@ -35,25 +43,52 @@ def enabled(approval):
         and approval.get('dau_overnight') is True and approval.get('dau_calibration_utilization') is True)
 
 
+def expanded_slot_memory(approval):
+    if approval.get('dau_slot_memory') is None:
+        return False
+    if (approval['dau_slot_memory'] != SLOT_EXPANDED or approval.get('dau_slot_arm') != 'treatment'
+            or approval.get('dau_serving_profile') != EIGHT32 or approval.get('dau_slot_comparison') != SLOT_COMPARISON
+            or not approval.get('dau_portable_64')
+            or any(approval.get('dau_envelope', {}).get(key) != cap for key, cap in SLOT_EXPANDED_CAPS.items())):
+        raise ValueError('expanded memory requires the exact portable 8x32 envelope')
+    return True
+
+
 def headroom_enabled(approval):
     selected = approval.get('dau_serving_profile')
     if selected is None:
         return False
-    if selected not in (HEADROOM_ADMISSION, HEADROOM) or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
+    if selected not in (HEADROOM_ADMISSION, HEADROOM, *EIGHT_PROFILES) or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
         raise ValueError('reader headroom requires the admitted windowed DAU cell')
-    return True
+    if selected in EIGHT_PROFILES and approval.get('dau_prepared_snapshot_id') != '257042090':
+        raise ValueError('the eight-worker profiles require the admitted prepared snapshot')
+    arm = approval.get('dau_slot_arm')
+    expanded = expanded_slot_memory(approval)
+    if arm is not None or selected == EIGHT32:
+        if (not approval.get('dau_portable_64') or approval.get('dau_slot_comparison') != SLOT_COMPARISON
+                or approval.get('dau_envelope', {}).get('api_bytes') != (SLOT_EXPANDED_CAPS['api_bytes'] if expanded else SLOT_API_BYTES)
+                or {'control': EIGHT, 'treatment': EIGHT32}.get(arm) != selected):
+            raise ValueError('slot comparison requires exact portable arm and shared API memory cap')
+    return selected if selected in EIGHT_PROFILES else HEADROOM
 
 
 def ports(headroom=False):
-    return HEADROOM_PORTS if headroom else READ_PORTS
+    return HEADROOM_PORTS if headroom in EIGHT_PROFILES else READ_PORTS
 
 
 def selected_worker_profile():
-    return os.environ.get('DAU_SERVING_PROFILE') == HEADROOM
+    selected = os.environ.get('DAU_SERVING_PROFILE')
+    if selected is None:
+        return False
+    if selected not in (HEADROOM, *EIGHT_PROFILES):
+        raise ValueError('unknown DAU worker profile')
+    return selected
 
 
 def pool_size(headroom, role):
-    return 128 if headroom and role == 'read' else POOL_KEEPALIVE
+    if role == 'read' and headroom:
+        return 32 if headroom in EIGHT_PROFILES else 128
+    return POOL_KEEPALIVE
 
 
 def engine_concurrency(headroom):
@@ -84,7 +119,7 @@ def engine_xml(headroom=False):
 
 
 def worker_layout(headroom=False):
-    slots = 64 if headroom else READ_TOKENS
+    slots = {EIGHT: 16, EIGHT32: 32}.get(headroom, 64 if headroom else READ_TOKENS)
     return [(80, 'write', WRITE_TOKENS), *[(number, 'read', slots) for number in range(81, 81 + len(ports(headroom)))]]
 
 

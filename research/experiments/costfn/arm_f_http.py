@@ -42,6 +42,11 @@ class HTTP:
             options['timeout'] = min(600, remaining)
         request_id = uuid.uuid4().hex
         headers = {'X-Research-ID': request_id}
+        if getattr(self.session, 'operation', {}).get('dau_slot_ledger'):
+            from dau_slot_ledger import TIMED_PHASES, traffic_phase
+
+            if traffic_phase.get() in TIMED_PHASES:
+                headers['X-Research-DAU-Phase'] = traffic_phase.get()
         if origin:
             headers['Origin'] = origin
         if operation:
@@ -51,9 +56,9 @@ class HTTP:
         if setup_group:
             row.update(setup_only=True, request_timeout_seconds=options['timeout'])
         try:
-            from dau_serving_bundle import HEADROOM_PORTS, READ_PATHS, read_port
+            from dau_serving_bundle import READ_PATHS, headroom_enabled, ports, read_port
             port = read_port.get()
-            if port is not None and (port not in HEADROOM_PORTS or path not in READ_PATHS):
+            if port is not None and (port not in ports(headroom_enabled(self.session.operation)) or path not in READ_PATHS):
                 raise ValueError('DAU reader transport cannot route mutation or non-workload paths')
             destination = f'http://127.0.0.1:{port}{path}' if port is not None else path
             response = await self.client.post(destination, json=body, headers=headers, **options)

@@ -1,5 +1,19 @@
 # web10 v3 Plan
 
+- [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).
+
+- [✓ 6.33.5 Atlanta ledger; drain stop] **RD4-DAU-HANDLER-WAIT-LEDGER** — bank both slot-second probes with independent stacks, native receipts, exact oracles and draft v8 amendment. The read receipt batch frees handler slots but both arms miss peak drain. The operator-approved Atlanta fallback is not a c-32 run. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-atlanta-20261130/RESULTS.md).
+
+- [✓ 6.33.2 native comparison; peak drain stop] **RD4-DAU-READER-SLOTS-MEMORY** — compare two 8×32 memory envelopes on one Atlanta host. Both match all 150 reader oracles and eventually settle all offers; expanded memory does not clear drain. Retain exact cap readbacks, memory and volume diagnostics, and verified custody/cleanup. [Results](../../research/experiments/costfn/evidence/dau-reader-slots-memory-20261130/RESULTS.md).
+
+- [✓ 6.33.1 native restore; peak drain stop] **RD4-DAU-PORTABLE-STORE** — uncouple the prepared data from the boot disk; verify the Atlanta restore and 150 reader oracles without rebuilding. The unchanged 8×16 tier nearly doubles in-window peak completions but misses drain; sustained windows not run. Retain the sealed volume after custody and cleanup. [Runbook](../../research/experiments/costfn/DAU-PORTABLE-STORE.md) · [Results](../../research/experiments/costfn/evidence/dau-portable-64-20261130/RESULTS.md).
+
+- [✓ 6.32.88 native statement pass; peak drain stop] **RD4-DAU-CANDIDATE-BATCH** — 20 fewer database calls with unchanged candidate scans, exact matched response and 150 exact oracles. Eight workers still miss peak drain; four workers are below the modeled peak CPU demand. [Results](../../research/experiments/costfn/evidence/dau-candidate-batch-20261130/RESULTS.md).
+
+- [✓ 6.32.86 warmed CPU reduced; sustained NOT RUN] **RD4-DAU-SHARED-QUERY-FORMS** — share compiled forms and version-keyed derived lookups among eight readers while keeping canonical authority live. Exact parity passes and the warmed CPU forecast fits 15/s; the actual peak burst fills handler pools and fails drain. Both snapshots retained, SHA-verified evidence and cleanup banked; draft v8 amended. [Results](../../research/experiments/costfn/evidence/dau-shared-query-forms-20261130/RESULTS.md).
+
+- [✓ 6.32.85 CPU profile and calibration stop] **RD4-DAU-8X16-CPU-REPLAY** — sealed-store restore and reader CPU profile complete. Eight readers clear the average calibration offer but not the peak-burst drain; no sustained windows. Preserve both snapshots, the prediction and verified evidence; amend draft v8 without a capacity claim. [Results](../../research/experiments/costfn/evidence/dau-reader-8x16-20261129/RESULTS.md).
+
 - [✓ 6.32.66 local] **One neutral navbar entry button** — the "Open web10 social" navbar button keeps Home's outline treatment on App Store, Freedom, Docs, Appearance and their detail routes in both themes; the shared tabs no longer render a brand fill.
 
 - [✓ 6.32.65 local] **Charcoal Dark marketing tabs** — extend the Dark Home header palette to all shared marketing routes without changing the Light navbar or page canvases.

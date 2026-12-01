@@ -100,6 +100,16 @@ async def baseline(root, session, packet):
 
 
 async def verify(root, session, http, packets, tokens, old, output, *, comparison=None):
+    if getattr(session, 'operation', {}).get('dau_slot_parity_direct') is True:
+        from dau_sustain_scope_transport import connect
+
+        with connect(session) as direct:
+            return await verify_pages(root, session, http, packets, tokens, old, output,
+                comparison=comparison, view_session=direct)
+    return await verify_pages(root, session, http, packets, tokens, old, output, comparison=comparison, view_session=session)
+
+
+async def verify_pages(root, session, http, packets, tokens, old, output, *, comparison, view_session):
     verified = []
     for index, packet in sorted(packets.items()):
         actor = packet['profile']
@@ -118,7 +128,7 @@ async def verify(root, session, http, packets, tokens, old, output, *, compariso
         # The main HTTP query records a delivery. A later reader can legitimately
         # increase this reader's counts on their shared posts. Observe the raw
         # canonical state immediately, with no other reader or writer in flight.
-        bookend, expected = await asyncio.to_thread(views, session, {index: packet}, f'preparation_windowed_{index}')
+        bookend, expected = await asyncio.to_thread(views, view_session, {index: packet}, f'preparation_windowed_{index}')
         exact(sample, packet, expected[index])
         verified.append(dict(reader_index=index, request_ids=sample['request_ids'], independent_canonical_views=bookend))
         save(output / 'preparation-oracle-progress.json', dict(verified=verified))
@@ -140,6 +150,11 @@ def snapshot_restore_proof(root, approval):
             or seal['selection_sha256'] != digest(root / 'dau-diverse-reader-selection.json')
             or seal['cell_bundle_sha256'] != digest(root / 'dau-cell-bundle.json')):
         raise ValueError('matching restored prepared snapshot is required before calibration')
+    if approval.get('dau_prepared_snapshot_id') is not None:
+        if (str(value['snapshot_id']) != approval['dau_prepared_snapshot_id']
+                or digest(root / 'dau-replay-cell-bundle.json') != value['replay_bundle_sha256']
+                or digest(root / 'dau-replay-composition.json') != value['replay_composition_sha256']):
+            raise ValueError('restored identity does not bind the successor serving receipts')
     return value
 
 

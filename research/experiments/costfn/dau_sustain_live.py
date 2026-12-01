@@ -97,7 +97,10 @@ def io_sample(path):
         fields = line.split()
         if len(fields) >= 14 and (int(fields[0]), int(fields[1])) == (os.major(dev), os.minor(dev)):
             return dict(device=fields[2], read_bytes=int(fields[5]) * 512, write_bytes=int(fields[9]) * 512,
-                busy_ms=int(fields[12]), weighted_busy_ms=int(fields[13]), in_progress=int(fields[11]))
+                busy_ms=int(fields[12]), weighted_busy_ms=int(fields[13]), in_progress=int(fields[11]),
+                writes=int(fields[7]), write_ms=int(fields[10]),
+                flushes=int(fields[18]) if len(fields) >= 20 else None,
+                flush_ms=int(fields[19]) if len(fields) >= 20 else None)
     raise ValueError('ClickHouse device lacks attributable guest I/O counters')
 
 
@@ -177,7 +180,7 @@ async def credentials(http, readers, writers):
     return tokens
 
 
-async def calibration(driver, readers, record, observe, abort, bound):
+async def calibration(driver, readers, record, observe, abort, bound, *, clocks=None):
     dispatcher = Dispatch(limit=2048, record=record, abort=abort)
     origin = asyncio.get_running_loop().time()
     try:
@@ -191,6 +194,11 @@ async def calibration(driver, readers, record, observe, abort, bound):
                     end=origin + phase['duration_s'], operation=lambda entry: driver.read(entry, readers[entry['reader_index']]),
                     classify=classify)
             finally:
+                if clocks is not None:
+                    from time import time_ns, monotonic_ns
+
+                    clocks[phase['name']] = dict(start=round(origin * 1e9), end=min(monotonic_ns(), round((origin + phase['duration_s']) * 1e9)),
+                        epoch_offset_ns=time_ns() - monotonic_ns())
                 finished.set()
                 await observer
             origin += phase['duration_s']
@@ -199,6 +207,19 @@ async def calibration(driver, readers, record, observe, abort, bound):
         await dispatcher.drain(None)
         raise
     return dispatcher, await dispatcher.drain(bound)
+
+
+def collect_async_reads(cell, output, phases, finished):
+    from dau_read_spool import collect
+
+    paths = [path for path in (output / 'responses').glob('*.json')
+        if any(path.name.rsplit('-', 1)[0] == phase for phase in phases)]
+    responses = [read(path) for path in paths]
+    ids = [key for row in responses for key in row['request_ids']]
+    if len(responses) != finished or len(ids) != 4 * finished or len(set(ids)) != len(ids):
+        raise ValueError('async read receipts require four distinct response IDs per completed feed')
+    workers = collect(cell, ids)
+    return responses, dict(responses=len(responses), exact_ids=len(ids), workers=workers)
 
 
 def phase_reconciliation(records, phases):
@@ -304,15 +325,19 @@ def preserve_precalibration_cell(root, session):
     return saved
 
 
-async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, snapshot_only=False):
+async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, snapshot_only=False, profile_reads=None,
+              pretraffic=None, skip_restore_spots=False, refresh_delivery=False):
     """Run the measured HTTP contract; keep all results private until proof holds.
 
     Caller supplies the admitted storage calibration and independent
     append-only delivery proof. A missing or failed gate cannot degrade to an
     approximate oracle or to an unsupported resource attribution.
     """
-    bundle = read(root / 'dau-cell-bundle.json')
     approval = read(root / 'admission.json')
+    if refresh_delivery and (not approval.get('dau_slot_ledger') or pretraffic is None or skip_restore_spots):
+        raise ValueError('delivery refresh limited to preparation on the admitted ledger copy')
+    restored = approval.get('dau_prepared_snapshot_id') is not None
+    bundle = read(root / ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json'))
     packets = private_packets(root)
     selected = [packets[index]['profile'] for index in range(wl.READERS)]
     writers = bundle['writers']['actors']
@@ -340,7 +365,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     output = cell / 'live'
     output.mkdir(mode=0o700)
     if bundle_active:
-        save(output / 'serving-bundle.json', dict(profile=serving.HEADROOM if headroom else None,
+        save(output / 'serving-bundle.json', dict(profile=headroom or None,
             read_processes=len(ports), publication_processes=1, read_thread_tokens=serving.worker_layout(headroom)[1][2],
             publication_thread_tokens=serving.WRITE_TOKENS, query_threads=serving.ENGINE_THREADS,
             server_concurrent_queries=serving.engine_concurrency(headroom), merge_pool=serving.MERGE_POOL,
@@ -350,6 +375,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     http = HTTP(cell, session, cell / 'http')
     envelope = approval['dau_envelope']
     pids = service_pid(session, 'clickhouse'), service_pid(session, 'api')
+    io_disk = None
+    if approval.get('dau_slot_arm') or approval.get('dau_slot_ledger'):
+        group = memory.cgroup(pids[1], Path('/proc'), Path('/sys/fs/cgroup'))
+        if int((group / 'memory.max').read_text()) != envelope['api_bytes']:
+            raise ValueError('live API memory cap differs from the matched slot comparison')
+        io_disk = engine_disk(session)
     limits = memory.api_descriptors(pids[1])
     if any((row['soft'], row['hard']) != (memory.DAU_API_NOFILE, memory.DAU_API_NOFILE) for row in limits):
         raise ValueError('live API descriptor limits differ from the DAU calibration setup')
@@ -374,6 +405,9 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     resources = record_to(output / 'resources.jsonl')
     started_utc = datetime.now(UTC)
     utilization = approval.get('dau_calibration_utilization') is True
+    ledger = approval.get('dau_slot_ledger') is True
+    async_receipts = approval.get('dau_slot_async_read_receipts') is True
+    stack_tasks = []
     probe_stack = ExitStack()
     direct = None
 
@@ -390,6 +424,9 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             if utilization and (bundle_active or phase in ('CAL', 'CAL-BURST')):
                 point = diagnostics.host_probe(*pids, workers=worker_processes)
                 point['engine_queue'] = await asyncio.to_thread(diagnostics.engine_queue, direct)
+                if io_disk is not None:
+                    point['container_device_io'] = await asyncio.to_thread(diagnostics.container_io, *pids, io_disk)
+                    point['memory_boundary'] = await asyncio.to_thread(memory.boundary, *pids)
                 diagnostics.append(output / 'utilization-samples.jsonl', dict(phase=phase, elapsed_s=elapsed,
                     **point, host_memory=host, io=values['io'], debt=values['values'], api_descriptors=descriptors))
             collapse = saturation_observation(phase, elapsed, observed_reads)
@@ -404,6 +441,19 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
     async def observe(phase, dispatch, origin, stop):
         try:
+            if ledger and phase == 'CAL-BURST':
+                import os
+
+                sampler = os.environ.get('DAU_SLOT_STACK_BINARY', '/opt/dau-venv/bin/py-spy')
+                for port, pid in worker_processes.items():
+                    if port == 80:
+                        continue
+                    outfile = output / f'burst-stack-{port}.txt'
+                    process = await asyncio.create_subprocess_exec(sampler, 'record',
+                        '--format', 'raw', '--rate', '9', '--duration', '60', '--idle', '--nonblocking',
+                        '--pid', str(pid), '--output', str(outfile), stdout=asyncio.subprocess.DEVNULL,
+                        stderr=asyncio.subprocess.PIPE)
+                    stack_tasks.append((port, process))
             await sample_window(phase, dispatch, origin, stop)
         except Exception:
             abort.set()
@@ -418,9 +468,25 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         save(output / 'publication-boundary.json', dict(first_excluded_sequence=first_write_sequence,
             reason='verified derived-cache bootstrap, not scheduled publication'))
         tokens = await credentials(http, selected, writers)
+        if restored:
+            for port in ports:
+                (await http.client.get(f'http://127.0.0.1:{port}/docs')).raise_for_status()
+            rows = [json.loads(line) for line in (cell / 'fanout-state/utilization-queues.jsonl').read_text().splitlines()]
+            inventory = {row['worker_port']: row for row in rows if 'client_pool' in row}
+            if set(inventory) != set(worker_processes):
+                raise ValueError('not all reader/publisher process settings were observed')
+            save(output / 'guest-worker-settings.json', inventory)
         driver = timed.HTTPWorkload(http, output, run_id=bundle['run_id'], reader_tokens=tokens,
             writers=writers, writer_tokens=tokens, read_ports=ports)
-        if restore_proof is not None:
+        read_only_start = datetime.now(UTC)
+        if refresh_delivery:
+            import dau_slot_refresh
+
+            refresh_start = dau_slot_refresh.start(root, session, read_only_start)
+        if skip_restore_spots:
+            if restore_proof is None or pretraffic is None or not approval.get('dau_query_cache'):
+                raise ValueError('skipping duplicate restore spots requires the proved cache runner')
+        elif restore_proof is not None:
             spot = {index: packets[index] for index in (0, 74, 149)}
             await windowed.verify(root, session, http, spot, tokens, None, output)
             save(root / 'dau-prepared-snapshot-verified.json', dict(**restore_proof, spot_checked=list(spot),
@@ -432,10 +498,24 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 oracle_index_sha256=digest(root / 'dau-reader-oracles/oracle-index.json'),
                 oracle_receipt_sha256=digest(output / 'preparation-oracle-parity.json'),
                 selection_sha256=digest(root / 'dau-diverse-reader-selection.json'),
-                cell_bundle_sha256=digest(root / 'dau-cell-bundle.json'), effective_profile=serving.HEADROOM)
+                cell_bundle_sha256=digest(root / 'dau-cell-bundle.json'), effective_profile=headroom)
             save(root / 'dau-prepared-snapshot-seal.json', result)
             return result
-        read_only_start = datetime.now(UTC)
+        if profile_reads is not None:
+            result = await profile_reads(root, output, driver, selected, worker_processes)
+            await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'profiling', read_only_start)
+            return result
+        if pretraffic is not None:
+            proceed = await pretraffic(root, output, driver, selected, worker_processes, session, packets)
+            if refresh_delivery:
+                if proceed:
+                    raise ValueError('delivery refresh cannot enter timed traffic')
+                await asyncio.to_thread(dau_slot_refresh.verify, root, session, packets,
+                    http.capture['requests'][0]['payload'], refresh_start, output)
+            else:
+                await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'pretraffic', read_only_start)
+            if not proceed:
+                return dict(status='PREFLIGHT_ONLY')
         idle = []
         for actor in selected[:3]:
             routed = serving.read_port.set(ports[actor['index'] % len(ports)] if ports else None)
@@ -450,18 +530,58 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 save(output / 'utilization-one-read.json', dict(reader_index=actor['index'],
                     request_ids=value['request_ids'], elapsed_ms=value['elapsed_ms'], path_mode=value['path_mode']))
         bound = wl.DRAIN_MULTIPLIER * statistics.median(idle) / 1000
-        cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
+        if io_disk is not None:
+            save(output / 'memory-before-calibration.json', memory.boundary(*pids))
+        clocks = {} if ledger else None
+        if ledger:
+            import dau_slot_ledger
+
+            token = dau_slot_ledger.calibrating.set(True)
+            try:
+                cal, drained = await calibration(driver, selected, record_read, observe, abort, bound, clocks=clocks)
+            finally:
+                dau_slot_ledger.calibrating.reset(token)
+        else:
+            cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
         if utilization:
+            from time import monotonic_ns
+
             save(output / 'utilization-calibration-boundary.json', dict(counts=dict(cal.counts),
                 drained_within_bound=drained, aborted=abort.is_set(), idle_ms=idle, bound_s=bound,
-                assessed_before_waiting_for_later_native_completions=True))
+                assessed_before_waiting_for_later_native_completions=True, decision_monotonic_ns=monotonic_ns()))
         if not drained:
             await cal.drain(None)
+        if io_disk is not None:
+            save(output / 'memory-after-calibration.json', memory.boundary(*pids))
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'calibration', read_only_start)
+        if async_receipts:
+            from dau_form_replay import expected_views
+
+            if cal.counts.get('failed') or cal.counts['finished'] != cal.counts['completed']:
+                raise ValueError('failed feeds prevent complete async receipt acceptance')
+            responses, custody = await asyncio.to_thread(collect_async_reads, cell, output,
+                ('CAL', 'CAL-BURST'), cal.counts['completed'])
+            if not await asyncio.to_thread(verify_delivery_stability, session, output, read_only_start, datetime.now(UTC)):
+                raise ValueError('async calibration views changed')
+            expected = expected_views(read(root / 'dau-cached-reader-gate.json')['gate'])
+            for response in responses:
+                index = response['reader_index']
+                windowed.exact(response, packets[index], expected[index])
+            save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS'))
+        if ledger:
+            save(output / 'slot-ledger-clocks.json', clocks)
+            for port, process in stack_tasks:
+                _, error = await process.communicate()
+                save(output / f'burst-stack-{port}-status.json', dict(exit=process.returncode, diagnostic=error.decode(errors='replace')))
+            await asyncio.to_thread(dau_slot_ledger.bank, cell, output, session, clocks)
+            if async_receipts and any(value['native_missing'] for value in read(output / 'slot-ledger-summary.json').values()):
+                raise ValueError('async calibration is missing native terminal receipts')
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
+        if approval.get('dau_slot_arm') == 'control':
+            return dict(status='CALIBRATION_ONLY_CONTROL')
         storage = await asyncio.to_thread(verify_storage, root, output)
         save(output / 'storage.json', storage)
         if storage['outcome'] != 'NON_BINDING':
@@ -471,14 +591,26 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         before = await asyncio.to_thread(native.views_bookend, session, packets, 'before')
         save(output / 'raw-views-before.json', before)
         measured_start = datetime.now(UTC)
-        result = await timed.workload(phases=MEASUREMENT, readers=selected, writer_count=len(writers),
-            read=driver.read, write=driver.write, observe=observe, record_read=record_read, record_write=record_write,
-            classify=classify, drain_bound=bound, max_reads=2048, max_writes=100, abort=abort)
+        if async_receipts:
+            token = dau_slot_ledger.calibrating.set(True)
+        try:
+            result = await timed.workload(phases=MEASUREMENT, readers=selected, writer_count=len(writers),
+                read=driver.read, write=driver.write, observe=observe, record_read=record_read, record_write=record_write,
+                classify=classify, drain_bound=bound, max_reads=2048, max_writes=100, abort=abort)
+        finally:
+            if async_receipts:
+                dau_slot_ledger.calibrating.reset(token)
         measured_end = datetime.now(UTC)
         readers_dispatch = result.pop('reader_dispatch')
         writers_dispatch = result.pop('writer_dispatch')
         # Native work that exceeded the drain gate is still retained and awaited.
         await asyncio.gather(readers_dispatch.drain(None), writers_dispatch.drain(None))
+        if async_receipts:
+            if readers_dispatch.counts.get('failed'):
+                raise ValueError('failed feeds prevent complete async mixed-window custody')
+            _, custody = await asyncio.to_thread(collect_async_reads, cell, output,
+                ('W', 'A', 'B'), readers_dispatch.counts['completed'])
+            save(output / 'read-spool-mixed.json', custody)
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'sustained', measured_start)
         after = await asyncio.to_thread(native.views_bookend, session, packets, 'after')

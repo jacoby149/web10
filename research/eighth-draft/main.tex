@@ -46,10 +46,11 @@ loss. In one historical 1,000-group trial, batching reduced median handler
 time from 7.64\,s to 363\,ms, but cost more at one group. Two full-store
 hybrid reads of a synthetic million-account store matched the exact ordered
 oracle and read 93.0\,MB of logical data each, 24.5\% below a previously
-measured indexed read; complete HTTP wall time increased. A separate
-sustained-load preflight found one qualifying reader for a 150-reader
-identical-authority workload. No calibration or concurrent capacity result
-follows.
+ measured indexed read; complete HTTP wall time increased. A separate
+ 150-reader calibration with shared query forms cut warm reader CPU by 61\%
+ at light load. At the same eight-reader shape, 342 of 348 feeds finished
+ within the average offer and 168 of 900 within the peak burst. It missed
+ the drain gate; the sustained mixed workload did not run.
 \end{abstract}
 \maketitle
 
@@ -908,8 +909,8 @@ the uniform synthetic fixture is not that whole browser page.
 \textbf{Regimes and capacity.} The tally comparison changes computation time
 and storage placement together. Assembly cells, transient fixed-slice reads,
 and post-merge full-store reads have distinct denominators. The frozen fault
-lab is not live concurrent publish, cleanup, or recovery. Neither device I/O
-headroom nor CPU demand was measured under the declared offered load. The
+lab is not live concurrent publish, cleanup, or recovery. The calibration does
+not measure device I/O headroom or CPU demand in sustained mixed windows. The
 reader-authority refusal is evidence about the fixture, not about how much
 load a 16-core or 32-thread node can sustain. Audience diversity, media,
 engagement-heavy pages, long-duration behavior, and stepped user-load trials
@@ -947,9 +948,11 @@ The historical trial found 7.64\,s versus 363\,ms handler time at 1,000
 groups, with a cost at one group. The later experiments distinguish precomputed
 counts from selective physical access, reject decomposing entire bodies, and
 show that lowering read volume need not lower complete response time. Two
-post-merge hybrid reads passed exact parity; the sustained run stopped before
-calibration on reader authority. Production cross-node integration, revocation
-bounds, and broader parser/media correctness remain open.
+post-merge hybrid reads passed exact parity. A revised reader pool cleared
+the original authority preflight, and shared query forms lowered warm API
+CPU, but the eight-reader peak calibration still missed its drain gate.
+Production cross-node integration, revocation bounds, and broader
+parser/media correctness remain open.
 
 The contribution is the combination: user-managed access and
 application-defined computation on the same shared columnar store,

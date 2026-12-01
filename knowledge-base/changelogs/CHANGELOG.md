@@ -1,3 +1,36 @@
+6.33.6 || 30.11.2026
+research: bank the nonblocking Atlanta receipt run. Peak improves to 489/900 but drain still fails; 246/393 outstanding feeds had a client call started without an active server handler trace. Exact parity and receipt custody pass, droplet cleaned up, draft v8 updated.
+
+6.33.5 || 30.11.2026
+research: bank Atlanta handler slot-seconds and independent stacks. The benchmark receipt writer dominates active burst stacks; batching frees 23.4% of occupied cohort time but lifts in-window throughput only from 438 to 457 of 900. Both exact-oracle arms miss drain; verified custody, cleanup and draft v8 update.
+
+6.33.4 || 30.11.2026
+research: add diagnostic-only handler occupancy instrumentation and a scoped delivery refresh for the approved SFO3 replay. Offline controls pass; regional snapshot transfer and exact c-32 availability block native execution. No measured ledger or v8 update.
+
+6.33.3 || 30.11.2026
+research: bank the c-32 handler-ledger admission refusal: the exact NYC1 SKU was unavailable, and the sealed delivery window aged out. No cloud spend, throughput or wait measurements, or draft change.
+
+6.33.2 || 30.11.2026
+research: bank matched Atlanta 8×32 calibrations at 4/28–22 and 32/80–74 GiB. Exact parity in both; peak completion 358/900 versus 345/900 and both miss drain. Record memory pressure, device writes and latency, startup/transport stops, verified archives and cleanup; retain the expanded research envelope.
+
+6.33.1 || 30.11.2026
+research: verify the portable million-account store and all 150 reader oracles on Atlanta's 64-vCPU host without rebuilding. The unchanged 8×16 readers finish 398/900 in the burst versus 205/900 on c-32 but still miss peak drain. Bank private state/native evidence, close all guests and retain the detached portable volume.
+
+6.33.0 || 30.11.2026
+research: add an explicit cold export of the sealed DAU Docker data, prepared state and pinned source to mounted portable storage. Verify copies before offering a separate writable Compose layout; native destination admission and revalidation are still required.
+
+6.32.88 || 30.11.2026
+research: bank the native DAU candidate batch: 73→53 calls for the exact matched feed with identical candidate rows and bytes and 150/150 reader oracle parity. Eight workers still missed peak drain; 4×16 and sustained windows were not run. Verified snapshots, evidence and cleanup.
+
+6.32.87 || 30.11.2026
+research: add an opt-in batch for the DAU adapter’s initial independent candidate seeks. Keep per-group caps, refill and live canonical checks, and require a matched per-statement native scan/call comparison and 150 exact oracles before calibration. Native result pending.
+
+6.32.86 || 30.11.2026
+research: share exact DAU query forms and version-keyed derived resolution without caching authority. Bank both cache-lock refusals and the repaired 150-reader parity pass: warmed CPU falls to 0.5132 core-seconds/feed, but the 8×16 burst still misses drain. Retain both snapshots, verify evidence custody and cleanup, and amend draft v8.
+
+6.32.85 || 29.11.2026
+research: bank the sealed-store 8×16 DAU CPU profile and calibration stop. Record the advance CPU prediction, same-reader warm-state comparison, verified guest settings, average completion and failed peak drain; no sustained traffic. Verify off-host custody and cleanup, retain both snapshots, and update draft v8.
+
 6.32.83 || 29.11.2026
 research: supersede the unrun reader-headroom proposal with four readers at 64 slots each, 128 retained connections each, and a 256-query engine ceiling. Add a pre-calibration snapshot seal and identity-only restore gate without changing the serving query, publication stream or workload.
 
