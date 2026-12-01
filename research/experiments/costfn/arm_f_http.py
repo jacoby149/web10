@@ -43,9 +43,9 @@ class HTTP:
         request_id = uuid.uuid4().hex
         headers = {'X-Research-ID': request_id}
         if getattr(self.session, 'operation', {}).get('dau_slot_ledger'):
-            from dau_slot_ledger import traffic_phase
+            from dau_slot_ledger import TIMED_PHASES, traffic_phase
 
-            if traffic_phase.get() in ('CAL', 'CAL-BURST'):
+            if traffic_phase.get() in TIMED_PHASES:
                 headers['X-Research-DAU-Phase'] = traffic_phase.get()
         if origin:
             headers['Origin'] = origin

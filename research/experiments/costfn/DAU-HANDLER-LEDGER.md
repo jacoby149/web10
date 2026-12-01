@@ -42,3 +42,23 @@ Do not infer 128 continuously busy slots from the configured ceiling or
 divide it by throughput and call the result observed occupancy. Do not change
 the read design without approval. A remedy needs a named wait, evidence and
 reverified exact parity; mixed load still requires the original gates.
+
+## Nonblocking Atlanta successor
+
+Use the same Atlanta SKU and 8×16 shape, $25 compute and six-hour guest
+backstop. Rebind the prior disposable 8×32 baseline's untouched canonical
+store after off-host receipt verification; restore independent run state
+and exact 150-reader parity. Native refresh stays on the new disposable copy.
+
+For timed reads only, buffer research statement receipts, SQL evidence,
+request observations and slot traces in each reader worker. No filesystem
+flush on the HTTP response path. A worker-local bounded queue may lag through
+calibration; only after the measured feed drain does the controller release
+the writer threads, fsync the shard files and reconcile all request and native
+query identities. Queue overflow, errors, duplicates or missing receipts
+invalidate the verdict, never block requests or silently count as success.
+Recheck all settled calibration responses against the frozen oracles and
+proved unchanging view counts. If mixed windows are admitted, the writers
+stay asynchronous and are drained again for full parity. Preserve publication
+durability, application cache writes and the existing load-generator response
+custody so this changes only server read-side research observation.

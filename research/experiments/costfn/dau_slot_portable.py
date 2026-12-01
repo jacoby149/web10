@@ -8,14 +8,18 @@ import dau_portable_store as store
 MANIFEST = '7d718beeb2daead0bc24a8c09ed43a2db88f9b420c0bc7a2fee643d1abe33c67'
 PRIOR_NATIVE = '67dc9966b15695f5a65ede5afc8eeca0ac0017e40f4a0ca137d6d8c77e54d6a3'
 PRIOR_STATE = 'a2dfa2a79f9087e88420ca1b9e2239afa5bc936355d1777e55d02f4aff4cf328'
+ASYNC_NATIVE = '23447fc2a1610fb3ce9be56d62f93e70cfb59883e4d03f61726049370186ae33'
+ASYNC_STATE = '2551668d250f7a28bcc9556c4e784fbff58626f0d350e192761524b5aeb14f51'
 
 
-def prepare(mount, device, custody):
+def prepare(mount, device, custody, *, asynchronous=False):
     mount = store.mounted_storage(mount, device)
-    package, previous, work = (mount / name for name in ('web10-dau-prepared', 'dau-slots-control', 'dau-handler-ledger'))
+    previous, work = ('dau-slots-treatment', 'dau-handler-async') if asynchronous else ('dau-slots-control', 'dau-handler-ledger')
+    package, previous, work = mount / 'web10-dau-prepared', mount / previous, mount / work
     if any(path.is_symlink() for path in (package, previous, previous / 'clickhouse', work)):
         raise ValueError('all data roots must be the named real directories')
-    if custody != {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}:
+    wanted = {'native': ASYNC_NATIVE, 'state': ASYNC_STATE} if asynchronous else {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}
+    if custody != wanted:
         raise ValueError('prior stopped control archives must verify off-host')
     saved = store.read(previous / 'portable-work.json')
     audit = store.read(previous / 'run/cells/dau-sustain/live/writer-only-calibration.json')
@@ -61,5 +65,6 @@ if __name__ == '__main__':
     parser.add_argument('mount', type=Path)
     parser.add_argument('device', type=Path)
     parser.add_argument('custody', type=Path)
+    parser.add_argument('--asynchronous', action='store_true')
     parsed = parser.parse_args()
-    prepare(parsed.mount, parsed.device, store.read(parsed.custody))
+    prepare(parsed.mount, parsed.device, store.read(parsed.custody), asynchronous=parsed.asynchronous)

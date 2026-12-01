@@ -2,6 +2,7 @@
 import asyncio
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -72,6 +73,24 @@ class SlotLedger(unittest.TestCase):
                 asyncio.run(serve(app, scope, None, send, root, batch_receipts=True))
             self.assertEqual(events, [(file, ['one', 'two']), 'http.response.start', 'http.response.body'])
             self.assertNotIn('read_receipts', (root / 'slot-ledger.jsonl').read_text())
+
+    def test_nonblocking_spool_can_lag_and_rejects_overflow_without_synchronous_writes(self):
+        from dau_read_spool import Spool
+
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            spool = Spool(root, root, max_jobs=1, max_bytes=64)
+            spool.offer({'request_id': 'one'}, [], 40)
+            spool.offer({'request_id': 'over-limit'}, [], 40)
+            self.assertEqual((spool.accepted, spool.lost, spool.written), (1, 1, 0))
+            self.assertFalse((root / 'read-spool.jsonl').exists())
+            (root / 'read-spool-release').touch()
+            for _ in range(100):
+                if (root / 'read-spool-status.json').exists():
+                    break
+                time.sleep(0.01)
+            self.assertEqual(spool.written, 1)
+            self.assertIn('one', (root / 'read-spool.jsonl').read_text())
 
 
 if __name__ == '__main__':

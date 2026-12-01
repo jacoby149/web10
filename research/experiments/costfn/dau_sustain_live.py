@@ -209,6 +209,19 @@ async def calibration(driver, readers, record, observe, abort, bound, *, clocks=
     return dispatcher, await dispatcher.drain(bound)
 
 
+def collect_async_reads(cell, output, phases, finished):
+    from dau_read_spool import collect
+
+    paths = [path for path in (output / 'responses').glob('*.json')
+        if any(path.name.rsplit('-', 1)[0] == phase for phase in phases)]
+    responses = [read(path) for path in paths]
+    ids = [key for row in responses for key in row['request_ids']]
+    if len(responses) != finished or len(ids) != 4 * finished or len(set(ids)) != len(ids):
+        raise ValueError('async read receipts require four distinct response IDs per completed feed')
+    workers = collect(cell, ids)
+    return responses, dict(responses=len(responses), exact_ids=len(ids), workers=workers)
+
+
 def phase_reconciliation(records, phases):
     result = {}
     for phase in phases:
@@ -393,6 +406,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     started_utc = datetime.now(UTC)
     utilization = approval.get('dau_calibration_utilization') is True
     ledger = approval.get('dau_slot_ledger') is True
+    async_receipts = approval.get('dau_slot_async_read_receipts') is True
     stack_tasks = []
     probe_stack = ExitStack()
     direct = None
@@ -530,9 +544,11 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         else:
             cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
         if utilization:
+            from time import monotonic_ns
+
             save(output / 'utilization-calibration-boundary.json', dict(counts=dict(cal.counts),
                 drained_within_bound=drained, aborted=abort.is_set(), idle_ms=idle, bound_s=bound,
-                assessed_before_waiting_for_later_native_completions=True))
+                assessed_before_waiting_for_later_native_completions=True, decision_monotonic_ns=monotonic_ns()))
         if not drained:
             await cal.drain(None)
         if io_disk is not None:
@@ -540,12 +556,28 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'calibration', read_only_start)
+        if async_receipts:
+            from dau_form_replay import expected_views
+
+            if cal.counts.get('failed') or cal.counts['finished'] != cal.counts['completed']:
+                raise ValueError('failed feeds prevent complete async receipt acceptance')
+            responses, custody = await asyncio.to_thread(collect_async_reads, cell, output,
+                ('CAL', 'CAL-BURST'), cal.counts['completed'])
+            if not await asyncio.to_thread(verify_delivery_stability, session, output, read_only_start, datetime.now(UTC)):
+                raise ValueError('async calibration views changed')
+            expected = expected_views(read(root / 'dau-cached-reader-gate.json')['gate'])
+            for response in responses:
+                index = response['reader_index']
+                windowed.exact(response, packets[index], expected[index])
+            save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS'))
         if ledger:
             save(output / 'slot-ledger-clocks.json', clocks)
             for port, process in stack_tasks:
                 _, error = await process.communicate()
                 save(output / f'burst-stack-{port}-status.json', dict(exit=process.returncode, diagnostic=error.decode(errors='replace')))
             await asyncio.to_thread(dau_slot_ledger.bank, cell, output, session, clocks)
+            if async_receipts and any(value['native_missing'] for value in read(output / 'slot-ledger-summary.json').values()):
+                raise ValueError('async calibration is missing native terminal receipts')
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
         if approval.get('dau_slot_arm') == 'control':
@@ -559,14 +591,26 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         before = await asyncio.to_thread(native.views_bookend, session, packets, 'before')
         save(output / 'raw-views-before.json', before)
         measured_start = datetime.now(UTC)
-        result = await timed.workload(phases=MEASUREMENT, readers=selected, writer_count=len(writers),
-            read=driver.read, write=driver.write, observe=observe, record_read=record_read, record_write=record_write,
-            classify=classify, drain_bound=bound, max_reads=2048, max_writes=100, abort=abort)
+        if async_receipts:
+            token = dau_slot_ledger.calibrating.set(True)
+        try:
+            result = await timed.workload(phases=MEASUREMENT, readers=selected, writer_count=len(writers),
+                read=driver.read, write=driver.write, observe=observe, record_read=record_read, record_write=record_write,
+                classify=classify, drain_bound=bound, max_reads=2048, max_writes=100, abort=abort)
+        finally:
+            if async_receipts:
+                dau_slot_ledger.calibrating.reset(token)
         measured_end = datetime.now(UTC)
         readers_dispatch = result.pop('reader_dispatch')
         writers_dispatch = result.pop('writer_dispatch')
         # Native work that exceeded the drain gate is still retained and awaited.
         await asyncio.gather(readers_dispatch.drain(None), writers_dispatch.drain(None))
+        if async_receipts:
+            if readers_dispatch.counts.get('failed'):
+                raise ValueError('failed feeds prevent complete async mixed-window custody')
+            _, custody = await asyncio.to_thread(collect_async_reads, cell, output,
+                ('W', 'A', 'B'), readers_dispatch.counts['completed'])
+            save(output / 'read-spool-mixed.json', custody)
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'sustained', measured_start)
         after = await asyncio.to_thread(native.views_bookend, session, packets, 'after')

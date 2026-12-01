@@ -41,7 +41,11 @@ def append_many(path, rows):
 def request(root, current):
     if not current or current.get('request_id') == 'unlabelled':
         return
-    append(target(root, 'requests', current['request_id']), {key: current[key] for key in FIELDS if key in current})
+    from dau_slot_ledger import defer_event
+
+    row = {key: current[key] for key in FIELDS if key in current}
+    if not defer_event('request', current['request_id'], row):
+        append(target(root, 'requests', current['request_id']), row)
 
 
 def pointers(root, current, table, rows, columns):

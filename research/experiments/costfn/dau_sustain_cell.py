@@ -206,6 +206,7 @@ f.documents.create_as = publish
 
 observe_utilization = None
 slot_ledger = None
+read_spool = None
 if f.admission.get('dau_slot_ledger') and os.environ.get('DAU_WORKER_ROLE') == 'read':
     from app.v3.endpoints import query as query_endpoint
     from starlette.responses import JSONResponse
@@ -221,6 +222,10 @@ if f.admission.get('dau_slot_ledger') and os.environ.get('DAU_WORKER_ROLE') == '
         return call
 
     slot_ledger.install()
+    if f.admission.get('dau_slot_async_read_receipts') is True:
+        from dau_read_spool import Spool
+
+        read_spool = Spool(f.ROOT, f._observation_root)
     query_endpoint._serialize_row = timed_call(query_endpoint._serialize_row, 'serialization')
     query_endpoint._prepare_rows = timed_call(query_endpoint._prepare_rows, 'response_assembly')
     JSONResponse.render = timed_call(JSONResponse.render, 'serialization')
@@ -250,7 +255,7 @@ async def application(scope, receive, send):
                 inside_publication.reset(token)
         if slot_ledger is not None and method == 'POST':
             return await slot_ledger.serve(composition.application, scope, receive, send, f._observation_root,
-                batch_receipts=f.admission.get('dau_slot_batch_read_receipts') is True)
+                batch_receipts=f.admission.get('dau_slot_batch_read_receipts') is True, spool=read_spool)
     if scope['type'] == 'lifespan' and os.environ.get('DAU_BUNDLE_ACTIVE') == '1':
         import anyio.to_thread
         limiter = anyio.to_thread.current_default_thread_limiter()

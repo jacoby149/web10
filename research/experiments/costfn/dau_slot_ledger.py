@@ -10,6 +10,7 @@ request = ContextVar('dau_ledger_request', default=None)
 held = ContextVar('dau_ledger_slot', default=None)
 traffic_phase = ContextVar('dau_ledger_traffic', default=None)
 calibrating = ContextVar('dau_ledger_calibrating', default=False)
+TIMED_PHASES = ('CAL', 'CAL-BURST', 'W', 'A', 'B')
 PRIORITY = ('pool_checkout', 'wire_response', 'engine_roundtrip', 'cache_access', 'serialization', 'response_assembly')
 
 
@@ -110,13 +111,25 @@ def defer_receipt(path, row):
     return True
 
 
-async def serve(app, scope, receive, send, directory, *, batch_receipts=False):
+def defer_event(kind, key, value):
+    state = request.get()
+    pending = state.get('spool_events') if state is not None else None
+    if pending is None:
+        return False
+    pending.append((kind, key, value))
+    return True
+
+
+async def serve(app, scope, receive, send, directory, *, batch_receipts=False, spool=None):
     headers = [value.decode('ascii', 'ignore') for key, value in scope.get('headers', ()) if key == b'x-research-id']
     if len(headers) != 1 or not re.fullmatch('[0-9a-f]{32}', headers[0]):
         return await app(scope, receive, send)
     phases = [value.decode('ascii', 'ignore') for key, value in scope.get('headers', ()) if key == b'x-research-dau-phase']
-    phase = phases[0] if len(phases) == 1 and phases[0] in ('CAL', 'CAL-BURST') else None
+    phase = phases[0] if len(phases) == 1 and phases[0] in TIMED_PHASES else None
     state = dict(request_id=headers[0], path=scope['path'], phase=phase, entered=monotonic_ns(), slots=[])
+    queued = spool is not None and phase is not None
+    if queued:
+        state['spool_events'] = []
     if batch_receipts:
         state['read_receipts'] = {}
 
@@ -149,9 +162,22 @@ async def serve(app, scope, receive, send, directory, *, batch_receipts=False):
                 await flush()
             del state['read_receipts']
         state['finished'] = monotonic_ns()
-        # One per-worker append, no payload, SQL, JWT or frames with locals.
-        with (directory / 'slot-ledger.jsonl').open('a') as stream:
-            stream.write(json.dumps(state, separators=(',', ':')) + '\n')
+        if queued:
+            events = []
+            estimate = 2048 + sum(1024 + 384 * len(slot['segments']) for slot in state['slots'])
+            for kind, key, value in state.pop('spool_events'):
+                if kind == 'sql':
+                    if key in spool.sql:
+                        continue
+                    spool.sql.add(key)
+                    estimate += 512 + 4 * len(value)
+                else:
+                    estimate += 4096  # small content-free metadata only
+                events.append((kind, key, value))
+            spool.offer(state, events, estimate)
+        else:
+            with (directory / 'slot-ledger.jsonl').open('a') as stream:
+                stream.write(json.dumps(state, separators=(',', ':')) + '\n')
 
 
 def exclusive(slot, start, end):

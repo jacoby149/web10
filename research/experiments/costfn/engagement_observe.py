@@ -96,10 +96,15 @@ def install(original, observer, directory, *, operation=None):
     from contextlib import nullcontext
 
     roundtrip = None
+    async_retain = None
     if operation and operation.get('dau_slot_ledger'):
         from dau_slot_ledger import segment
 
         roundtrip = segment
+    if operation and operation.get('dau_slot_async_read_receipts'):
+        from dau_slot_ledger import defer_event
+
+        async_retain = defer_event
     def retain(path, row):
         if operation and operation.get('dau_slot_batch_read_receipts'):
             from dau_slot_ledger import defer_receipt
@@ -175,12 +180,15 @@ def install(original, observer, directory, *, operation=None):
             raise
         finally:
             row['client_query_ms'] = (time.perf_counter() - started) * 1000
-            path = directory / (row['sql_sha256'] + '.sql')
-            try:
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                with os.fdopen(fd, 'w') as stream:
-                    stream.write(rendered)
-            except FileExistsError:
-                pass  # Identical SQL from concurrent follow-ups shares one file.
-            retain(directory / (request_id + '.jsonl'), row)
+            if async_retain and async_retain('stage', request_id, row):
+                async_retain('sql', row['sql_sha256'], rendered)
+            else:
+                path = directory / (row['sql_sha256'] + '.sql')
+                try:
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    with os.fdopen(fd, 'w') as stream:
+                        stream.write(rendered)
+                except FileExistsError:
+                    pass  # Identical SQL from concurrent follow-ups shares one file.
+                retain(directory / (request_id + '.jsonl'), row)
     return query
