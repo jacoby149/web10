@@ -1,6 +1,9 @@
 """Content-free ingress observations for the isolated Atlanta replay."""
 from collections import Counter
+import ipaddress
 import json
+from pathlib import Path
+import subprocess
 from time import monotonic_ns
 
 
@@ -30,13 +33,78 @@ def protocol_class():
         raise ValueError('ingress probe requires the unchanged httptools auto backend')
 
     class ObservedHTTP(HttpToolsProtocol):
+        def connection_made(self, transport):
+            self.ingress_accepted_ns = monotonic_ns()
+            super().connection_made(transport)
+
         def on_headers_complete(self):
             # Same parser and request scheduling as the control; stamp the
             # scope before the event loop can enter the ASGI application.
             self.scope['dau_ingress_headers_ns'] = monotonic_ns()
+            self.scope['dau_ingress_accepted_ns'] = self.ingress_accepted_ns
             super().on_headers_complete()
 
     return ObservedHTTP
+
+
+class LoopProbe:
+    def __init__(self, loop, interval=0.25):
+        from collections import deque
+
+        self.loop, self.interval = loop, interval
+        self.samples = deque(maxlen=16384)
+        self.handle = None
+        self.arm()
+
+    def arm(self):
+        self.target = self.loop.time() + self.interval
+        self.handle = self.loop.call_at(self.target, self.tick)
+
+    def tick(self):
+        late = max(0, self.loop.time() - self.target)
+        self.samples.append((monotonic_ns(), round(late * 1e9)))
+        self.arm()
+
+    def close(self, output):
+        self.handle.cancel()
+        Path(output).write_text(json.dumps(list(self.samples)))
+
+
+def direct_routes(info, published):
+    config, network = info['Config'], info['NetworkSettings']
+    project = config['Labels']['com.docker.compose.project']
+    if config['Labels']['com.docker.compose.service'] != 'api' or set(network['Networks']) != {project + '_default'}:
+        raise ValueError('direct DAU route requires the owned API and exactly its isolated Compose bridge')
+    address = ipaddress.IPv4Address(network['Networks'][project + '_default']['IPAddress'])
+    if not any(address in ipaddress.IPv4Network(prefix) for prefix in ('10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16')):
+        raise ValueError('direct DAU route requires a private container address')
+    for inside, outside in enumerate(published, 81):
+        if network['Ports'].get(f'{inside}/tcp') != [{'HostIp': '127.0.0.1', 'HostPort': str(outside)}]:
+            raise ValueError('reader bridge mapping differs from the published arm')
+    return {outside: (str(address), inside) for inside, outside in enumerate(published, 81)}
+
+
+def socket_snapshot(pid, ports):
+    started = monotonic_ns()
+    prefix = ['nsenter', '--target', str(pid), '--net', '--']
+    rows = subprocess.check_output([*prefix, 'ss', '-Htan'], text=True, timeout=4)
+    counts = {port: Counter() for port in ports}
+    for line in rows.splitlines():
+        state, receive, send, local, *_ = line.split()
+        port = local.rsplit(':', 1)[-1]
+        if port.isdecimal() and int(port) in counts:
+            current = counts[int(port)]
+            current[state] += 1
+            if state == 'LISTEN':
+                current.update(listen_pending=int(receive), listen_capacity=int(send))
+            elif state == 'ESTAB':
+                current.update(recv_bytes=int(receive), send_bytes=int(send), recv_nonempty=int(int(receive) > 0))
+    tcp_ext = [line.split()[1:] for line in Path(f'/proc/{pid}/net/netstat').read_text().splitlines() if line.startswith('TcpExt:')]
+    counters = dict(zip(*tcp_ext, strict=True))
+    if any(row['LISTEN'] != 1 for row in counts.values()):
+        raise ValueError('reader listener inventory incomplete')
+    return dict(started_ns=started, finished_ns=monotonic_ns(), reader_ports=counts,
+        tcp_ext={key: int(counters[key]) for key in ('ListenOverflows', 'ListenDrops', 'TCPBacklogDrop', 'TCPReqQFullDrop')})
 
 
 def location(client, server, at):
@@ -64,6 +132,7 @@ def location(client, server, at):
 
 def distributions(traces):
     spans = {key: [] for key in ('dispatch_to_first_transport_event', 'send_start_to_headers_parsed',
+        'body_send_complete_to_headers_parsed', 'connect_complete_to_server_accept',
         'headers_parsed_to_asgi', 'asgi_to_handler_trace', 'tcp_connect')}
     for trace in traces.values():
         client, server = trace['client'], trace['server']
@@ -71,7 +140,12 @@ def distributions(traces):
         connecting = client.get('connection.connect_tcp.started')
         spans['dispatch_to_first_transport_event'].append((sending if connecting is None else connecting) - client['dispatch'])
         if connecting is not None:
-            spans['tcp_connect'].append(client['connection.connect_tcp.complete'] - connecting)
+            connected = client['connection.connect_tcp.complete']
+            spans['tcp_connect'].append(connected - connecting)
+            if 'accepted' in server:
+                spans['connect_complete_to_server_accept'].append(server['accepted'] - connected)
+        if 'http11.send_request_body.complete' in client:
+            spans['body_send_complete_to_headers_parsed'].append(server['headers'] - client['http11.send_request_body.complete'])
         spans['send_start_to_headers_parsed'].append(server['headers'] - sending)
         spans['headers_parsed_to_asgi'].append(server['asgi'] - server['headers'])
         spans['asgi_to_handler_trace'].append(server['entered'] - server['asgi'])

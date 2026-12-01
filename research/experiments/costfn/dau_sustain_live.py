@@ -393,6 +393,18 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         if any((row['soft'], row['hard']) != (serving.ENGINE_NOFILE, serving.ENGINE_NOFILE) for row in native_limits):
             raise ValueError('live ClickHouse descriptor limits differ from the DAU bundle')
         save(output / 'engine-descriptor-preflight.json', native_limits)
+    direct_ingress = approval.get('dau_direct_ingress') is True
+    if direct_ingress:
+        from dau_ingress import direct_routes, socket_snapshot
+
+        container, = restore.command(session.compose, session.env, 'ps', '-q', 'api').decode().split()
+        info, = json.loads(restore.command(['docker', 'inspect', container], session.env))
+        if info['State']['Pid'] != pids[1]:
+            raise ValueError('direct DAU route does not match the owned API process')
+        http.direct_readers = direct_routes(info, ports)
+        ingress_ports = tuple(internal for _, internal in http.direct_readers.values())
+        save(output / 'ingress-route.json', dict(mode='direct-container', ports={port: internal
+            for port, (_, internal) in http.direct_readers.items()}))
     abort = asyncio.Event()
     read_sink = record_to(output / 'reads.jsonl')
     observed_reads = []
@@ -414,6 +426,9 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     async def sample_window(phase, dispatch, origin, stop):
         loop = asyncio.get_running_loop()
         while not stop.is_set():
+            if direct_ingress and phase == 'CAL-BURST':
+                snapshot = await asyncio.to_thread(socket_snapshot, pids[1], ingress_ports)
+                diagnostics.append(output / 'ingress-socket-queues.jsonl', snapshot)
             values = await asyncio.to_thread(sample_debt, session, phase, len(dispatch.pending))
             host = await asyncio.to_thread(memory.sample, *pids, engine_cap=envelope['container_bytes'],
                 server_cap=envelope['server_bytes'])

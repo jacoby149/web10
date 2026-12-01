@@ -54,7 +54,8 @@ DAU_SLOT_LEDGER_TASK = 'dau-slot-ledger-sfo3-20261130'
 DAU_ATL_LEDGER_TASK = 'dau-slot-ledger-atl1-20261130'
 DAU_ASYNC_LEDGER_TASK = 'dau-slot-ledger-async-atl1-20261130'
 DAU_INGRESS_TASK = 'dau-ingress-ledger-atl1-20261201'
-DAU_LEDGER_TASKS = (DAU_SLOT_LEDGER_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK)
+DAU_DIRECT_TASK = 'dau-direct-ingress-atl1-20261201'
+DAU_LEDGER_TASKS = (DAU_SLOT_LEDGER_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK, DAU_DIRECT_TASK)
 DAU_EXPORT_TASK = 'dau-prepared-store-export'
 DAU_PORTABLE64_TASK = 'dau-portable-64-atl1'
 DAU_PORTABLE64_SKU = 'g5-64vcpu-128gb-80gb'
@@ -67,7 +68,7 @@ def prepared_dau(lease):
 
 
 def portable64(lease):
-    return lease.get('costfn_task_id') in (DAU_PORTABLE64_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK) and lease.get('portable_snapshot_id') == PREPARED_DAU
+    return lease.get('costfn_task_id') in (DAU_PORTABLE64_TASK, *DAU_LEDGER_TASKS[1:]) and lease.get('portable_snapshot_id') == PREPARED_DAU
 
 
 def validate(lease):

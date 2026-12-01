@@ -1,3 +1,6 @@
+6.33.9 || 01.12.2026
+research: add the Atlanta direct-container ingress arm and record reader accept, socket-queue and event-loop timing without changing worker limits or ClickHouse settings. Native comparison pending.
+
 6.33.8 || 01.12.2026
 research: bank the Atlanta ingress probe and both pretraffic restore stops. Peak finishes 490/900 and still misses drain; all 576 calls in the dominant pre-parser interval had completed the client socket sends. Exact reader parity and native receipt reconciliation pass; no sustained run.
 

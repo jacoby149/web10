@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.33.9 source; native pending] **RD4-DAU-DIRECT-INGRESS** — replay the frozen Atlanta 8×16 burst with direct container reads and measure accept/receive queues and worker loop lag; compare with the banked published-port result, not a same-guest A/B.
+
 - [✓ 6.33.8 native diagnostic; drain stop] **RD4-DAU-INGRESS-LEDGER** — reconcile all 390 outstanding burst feeds. Of those, 286 were waiting only after client send and before server header parsing. Exact oracles and receipt reconciliation pass; no sustained capacity claim. [Results](../../research/experiments/costfn/evidence/dau-ingress-ledger-20261201/RESULTS.md).
 
 - [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).

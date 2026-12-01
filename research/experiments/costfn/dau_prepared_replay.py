@@ -118,10 +118,12 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if lease['costfn_task_id'] in cloud.DAU_LEDGER_TASKS:
         value.update(dau_slot_ledger=True, dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES),
             dau_host=dict(value['dau_host'], region=lease['region']))
-    if lease['costfn_task_id'] in (cloud.DAU_ASYNC_LEDGER_TASK, cloud.DAU_INGRESS_TASK):
+    if lease['costfn_task_id'] in (cloud.DAU_ASYNC_LEDGER_TASK, cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK):
         value.update(dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
-    if lease['costfn_task_id'] == cloud.DAU_INGRESS_TASK:
+    if lease['costfn_task_id'] in (cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK):
         value['dau_ingress_ledger'] = True
+    if lease['costfn_task_id'] == cloud.DAU_DIRECT_TASK:
+        value['dau_direct_ingress'] = True
     if lease.get('slot_receipt_batch') is True:
         used = read(root / 'dau-slot-receipt-batch-used.json')
         if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK:

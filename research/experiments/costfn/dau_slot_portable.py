@@ -12,26 +12,32 @@ ASYNC_NATIVE = '23447fc2a1610fb3ce9be56d62f93e70cfb59883e4d03f61726049370186ae33
 ASYNC_STATE = '2551668d250f7a28bcc9556c4e784fbff58626f0d350e192761524b5aeb14f51'
 PORTABLE_NATIVE = '854dbf7bcc594a3858c107cf4f16429a7ca3679ecc8cb10debeb095170b41613'
 PORTABLE_STATE = 'fa9118a04872a3e918dbf2a08e5838d24655b0878556c353ebef0cf09ac75776'
+EXPANDED_NATIVE = 'aa392a926205944ed851d61f6e121a3141acdaad9ef37ed8b8986f83e5b87a8c'
+EXPANDED_STATE = '8ceae31835cba52c4ea94077804cce00d0a139ad51d67e1d499c22d0cb9c8dd7'
 
 
-def prepare(mount, device, custody, *, asynchronous=False, ingress=False):
+def prepare(mount, device, custody, *, asynchronous=False, ingress=False, direct=False):
     mount = store.mounted_storage(mount, device)
     previous, work = ('dau-slots-treatment', 'dau-handler-async') if asynchronous else ('dau-slots-control', 'dau-handler-ledger')
     if ingress:
         # The later treatment DB retains a prior ledger refresh. Reuse the
         # earlier disposable native store with the sealed event population.
         previous, work = 'dau-working', 'dau-handler-ingress-rebound'
+    if direct:
+        previous, work = 'dau-slots-expanded', 'dau-direct-ingress'
     package, previous, work = mount / 'web10-dau-prepared', mount / previous, mount / work
     if any(path.is_symlink() for path in (package, previous, previous / 'clickhouse', work)):
         raise ValueError('all data roots must be the named real directories')
     wanted = {'native': ASYNC_NATIVE, 'state': ASYNC_STATE} if asynchronous else {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}
     if ingress:
         wanted = {'native': PORTABLE_NATIVE, 'state': PORTABLE_STATE}
+    if direct:
+        wanted = {'native': EXPANDED_NATIVE, 'state': EXPANDED_STATE}
     if custody != wanted:
         raise ValueError('prior stopped control archives must verify off-host')
     saved = store.read(previous / 'portable-work.json')
     audit = store.read(previous / 'run/cells/dau-sustain/live/writer-only-calibration.json')
-    if ingress and (previous / 'run/dau-delivery-refresh.json').exists():
+    if (ingress or direct) and (previous / 'run/dau-delivery-refresh.json').exists():
         raise ValueError('ingress requires a predecessor without a later delivery refresh')
     if (saved.get('state_root') != str(previous / 'run') or saved.get('export_sha256') != MANIFEST
             or audit['counts'] != [{'inserts': 0, 'rows': 0}] or not (previous / 'clickhouse').is_dir()):
@@ -78,5 +84,7 @@ if __name__ == '__main__':
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--asynchronous', action='store_true')
     mode.add_argument('--ingress', action='store_true')
+    mode.add_argument('--direct-ingress', action='store_true')
     parsed = parser.parse_args()
-    prepare(parsed.mount, parsed.device, store.read(parsed.custody), asynchronous=parsed.asynchronous, ingress=parsed.ingress)
+    prepare(parsed.mount, parsed.device, store.read(parsed.custody), asynchronous=parsed.asynchronous,
+        ingress=parsed.ingress, direct=parsed.direct_ingress)

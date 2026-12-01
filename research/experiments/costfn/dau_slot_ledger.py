@@ -129,6 +129,8 @@ async def serve(app, scope, receive, send, directory, *, batch_receipts=False, s
     state = dict(request_id=headers[0], path=scope['path'], phase=phase, entered=monotonic_ns(), slots=[])
     if ingress and phase == 'CAL-BURST':
         state['ingress'] = dict(headers=scope.get('dau_ingress_headers_ns'), asgi=scope.get('dau_ingress_asgi_ns'))
+        if 'dau_ingress_accepted_ns' in scope:
+            state['ingress']['accepted'] = scope['dau_ingress_accepted_ns']
     queued = spool is not None and phase is not None
     if queued:
         state['spool_events'] = []

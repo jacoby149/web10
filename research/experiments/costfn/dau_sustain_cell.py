@@ -268,10 +268,20 @@ async def application(scope, receive, send):
         if os.environ['DAU_WORKER_ROLE'] == 'read':
             # Read workers install all serving/auth hooks at import. Only the
             # publisher runs node startup DDL and background write workers.
-            for event in ('startup', 'shutdown'):
-                message = await receive()
-                if message['type'] != 'lifespan.' + event:
-                    raise RuntimeError('unexpected read-worker lifespan event')
-                await send({'type': 'lifespan.' + event + '.complete'})
+            probe = None
+            if f.admission.get('dau_direct_ingress') is True:
+                import asyncio
+                from dau_ingress import LoopProbe
+
+                probe = LoopProbe(asyncio.get_running_loop())
+            try:
+                for event in ('startup', 'shutdown'):
+                    message = await receive()
+                    if message['type'] != 'lifespan.' + event:
+                        raise RuntimeError('unexpected read-worker lifespan event')
+                    await send({'type': 'lifespan.' + event + '.complete'})
+            finally:
+                if probe is not None:
+                    probe.close(f.ROOT / 'ingress-loop-lag.json')
             return
     return await composition.application(scope, receive, send)

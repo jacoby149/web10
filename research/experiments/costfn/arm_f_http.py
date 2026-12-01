@@ -25,6 +25,7 @@ class HTTP:
             limits=httpx.Limits(max_connections=2048, max_keepalive_connections=256))
         self.records = []
         self.ingress_records = []
+        self.direct_readers = {}
         self.capture = core_feed.wire()
         self.capture['requests'][0]['payload']['sql'] = arm_f.document_contract(self.capture['requests'][0]['payload']['sql'])
 
@@ -62,6 +63,10 @@ class HTTP:
             if port is not None and (port not in ports(headroom_enabled(self.session.operation)) or path not in READ_PATHS):
                 raise ValueError('DAU reader transport cannot route mutation or non-workload paths')
             destination = f'http://127.0.0.1:{port}{path}' if port is not None else path
+            if port is not None and self.direct_readers:
+                host, internal = self.direct_readers[port]
+                headers['Host'] = f'127.0.0.1:{port}'
+                destination = f'http://{host}:{internal}{path}'
             if ('X-Research-DAU-Phase' in headers and
                     self.session.operation.get('dau_ingress_ledger') is True and headers['X-Research-DAU-Phase'] == 'CAL-BURST'):
                 from dau_ingress import client_trace
