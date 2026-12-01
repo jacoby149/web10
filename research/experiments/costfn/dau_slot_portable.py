@@ -12,13 +12,15 @@ ASYNC_NATIVE = '23447fc2a1610fb3ce9be56d62f93e70cfb59883e4d03f61726049370186ae33
 ASYNC_STATE = '2551668d250f7a28bcc9556c4e784fbff58626f0d350e192761524b5aeb14f51'
 
 
-def prepare(mount, device, custody, *, asynchronous=False):
+def prepare(mount, device, custody, *, asynchronous=False, ingress=False):
     mount = store.mounted_storage(mount, device)
     previous, work = ('dau-slots-treatment', 'dau-handler-async') if asynchronous else ('dau-slots-control', 'dau-handler-ledger')
+    if ingress:
+        previous, work = 'dau-slots-treatment', 'dau-handler-ingress'
     package, previous, work = mount / 'web10-dau-prepared', mount / previous, mount / work
     if any(path.is_symlink() for path in (package, previous, previous / 'clickhouse', work)):
         raise ValueError('all data roots must be the named real directories')
-    wanted = {'native': ASYNC_NATIVE, 'state': ASYNC_STATE} if asynchronous else {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}
+    wanted = {'native': ASYNC_NATIVE, 'state': ASYNC_STATE} if asynchronous or ingress else {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}
     if custody != wanted:
         raise ValueError('prior stopped control archives must verify off-host')
     saved = store.read(previous / 'portable-work.json')
@@ -65,6 +67,8 @@ if __name__ == '__main__':
     parser.add_argument('mount', type=Path)
     parser.add_argument('device', type=Path)
     parser.add_argument('custody', type=Path)
-    parser.add_argument('--asynchronous', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--asynchronous', action='store_true')
+    mode.add_argument('--ingress', action='store_true')
     parsed = parser.parse_args()
-    prepare(parsed.mount, parsed.device, store.read(parsed.custody), asynchronous=parsed.asynchronous)
+    prepare(parsed.mount, parsed.device, store.read(parsed.custody), asynchronous=parsed.asynchronous, ingress=parsed.ingress)

@@ -533,6 +533,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         if io_disk is not None:
             save(output / 'memory-before-calibration.json', memory.boundary(*pids))
         clocks = {} if ledger else None
+        ingress = approval.get('dau_ingress_ledger') is True
         if ledger:
             import dau_slot_ledger
 
@@ -543,6 +544,11 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 dau_slot_ledger.calibrating.reset(token)
         else:
             cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
+        if ingress and 'CAL-BURST' in clocks:
+            from time import monotonic_ns
+
+            clocks['CAL-BURST']['decision'] = monotonic_ns()
+            burst_finished_at_decision = sum(row['phase'] == 'CAL-BURST' and row['offered_s'] is not None for row in observed_reads)
         if utilization:
             from time import monotonic_ns
 
@@ -571,6 +577,13 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 windowed.exact(response, packets[index], expected[index])
             save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS'))
         if ledger:
+            if ingress and 'CAL-BURST' in clocks:
+                from dau_ingress import bank
+
+                burst_offered = sum(row['phase'] == 'CAL-BURST' and row['offered_s'] is not None for row in observed_reads)
+                clocks['CAL-BURST']['burst_outstanding'] = burst_offered - burst_finished_at_decision
+                await asyncio.to_thread(bank, output, http.ingress_records,
+                    dau_slot_ledger.request_rows(cell / 'fanout-state'), clocks['CAL-BURST'])
             save(output / 'slot-ledger-clocks.json', clocks)
             for port, process in stack_tasks:
                 _, error = await process.communicate()

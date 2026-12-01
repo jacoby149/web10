@@ -1,3 +1,6 @@
+6.33.7 || 01.12.2026
+research: add the isolated Atlanta ingress ledger. Join monotonic timing from client dispatch through HTTP transport, server header parsing and ASGI entry; reconcile the burst drain by exact request ID without adding timed-path trace writes. Native result pending.
+
 6.33.6 || 30.11.2026
 research: bank the nonblocking Atlanta receipt run. Peak improves to 489/900 but drain still fails; 246/393 outstanding feeds had a client call started without an active server handler trace. Exact parity and receipt custody pass, droplet cleaned up, draft v8 updated.
 

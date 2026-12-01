@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.33.7 source; native pending] **RD4-DAU-INGRESS-LEDGER** — join burst HTTP transport, parsed-header, ASGI and handler clocks by request ID and reconcile unfinished feeds at the drain decision. Same Atlanta serving shape, nonblocking read receipts and exact oracles; no capacity inference until native measurement.
+
 - [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).
 
 - [✓ 6.33.5 Atlanta ledger; drain stop] **RD4-DAU-HANDLER-WAIT-LEDGER** — bank both slot-second probes with independent stacks, native receipts, exact oracles and draft v8 amendment. The read receipt batch frees handler slots but both arms miss peak drain. The operator-approved Atlanta fallback is not a c-32 run. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-atlanta-20261130/RESULTS.md).

@@ -242,6 +242,10 @@ if f.admission.get('dau_calibration_utilization') is True:
 
 async def application(scope, receive, send):
     if scope['type'] == 'http':
+        if 'dau_ingress_headers_ns' in scope:
+            from time import monotonic_ns
+
+            scope['dau_ingress_asgi_ns'] = monotonic_ns()
         method, path = scope['method'], scope['path']
         if not worker_route(os.environ.get('DAU_WORKER_ROLE'), method, path):
             return await JSONResponse({'detail': 'route is outside this admitted DAU worker'}, status_code=403)(scope, receive, send)
@@ -255,7 +259,8 @@ async def application(scope, receive, send):
                 inside_publication.reset(token)
         if slot_ledger is not None and method == 'POST':
             return await slot_ledger.serve(composition.application, scope, receive, send, f._observation_root,
-                batch_receipts=f.admission.get('dau_slot_batch_read_receipts') is True, spool=read_spool)
+                batch_receipts=f.admission.get('dau_slot_batch_read_receipts') is True, spool=read_spool,
+                ingress=f.admission.get('dau_ingress_ledger') is True)
     if scope['type'] == 'lifespan' and os.environ.get('DAU_BUNDLE_ACTIVE') == '1':
         import anyio.to_thread
         limiter = anyio.to_thread.current_default_thread_limiter()

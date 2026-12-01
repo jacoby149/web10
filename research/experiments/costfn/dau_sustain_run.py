@@ -827,7 +827,7 @@ def diverse_host_admission(approval):
     if portable:
         import arm_f_cloud as cloud
 
-        if (approval.get('costfn_task_id') not in (cloud.DAU_PORTABLE64_TASK, cloud.DAU_ATL_LEDGER_TASK, cloud.DAU_ASYNC_LEDGER_TASK) or len(portable) != 64
+        if (not cloud.portable64(dict(approval, portable_snapshot_id=approval.get('dau_prepared_snapshot_id'))) or len(portable) != 64
                 or host['size'] != cloud.DAU_PORTABLE64_SKU or host.get('expected_guest_logical_cpus') != 64):
             raise ValueError('exact verified portable 64-vCPU admission required')
     elif host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:

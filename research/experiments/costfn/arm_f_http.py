@@ -24,6 +24,7 @@ class HTTP:
         self.client = httpx.AsyncClient(base_url='http://127.0.0.1:6098', timeout=None if policy else 65, trust_env=False,
             limits=httpx.Limits(max_connections=2048, max_keepalive_connections=256))
         self.records = []
+        self.ingress_records = []
         self.capture = core_feed.wire()
         self.capture['requests'][0]['payload']['sql'] = arm_f.document_contract(self.capture['requests'][0]['payload']['sql'])
 
@@ -61,7 +62,16 @@ class HTTP:
             if port is not None and (port not in ports(headroom_enabled(self.session.operation)) or path not in READ_PATHS):
                 raise ValueError('DAU reader transport cannot route mutation or non-workload paths')
             destination = f'http://127.0.0.1:{port}{path}' if port is not None else path
+            if ('X-Research-DAU-Phase' in headers and
+                    self.session.operation.get('dau_ingress_ledger') is True and headers['X-Research-DAU-Phase'] == 'CAL-BURST'):
+                from dau_ingress import client_trace
+
+                ingress = dict(request_id=request_id)
+                options['extensions'] = {'trace': client_trace(ingress, port)}
+                self.ingress_records.append(ingress)
             response = await self.client.post(destination, json=body, headers=headers, **options)
+            if 'extensions' in options:
+                ingress['ingress']['done'] = time.monotonic_ns()
             row.update(status=response.status_code, elapsed_ms=(time.perf_counter() - begin) * 1000,
                        stop=response.headers.get('x-arm-p-stop') == '1', path_mode=response.headers.get('x-fanout-path'))
             if response.headers.get('x-research-id') != request_id or row['stop']:
