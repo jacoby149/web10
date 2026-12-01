@@ -10,21 +10,29 @@ PRIOR_NATIVE = '67dc9966b15695f5a65ede5afc8eeca0ac0017e40f4a0ca137d6d8c77e54d6a3
 PRIOR_STATE = 'a2dfa2a79f9087e88420ca1b9e2239afa5bc936355d1777e55d02f4aff4cf328'
 ASYNC_NATIVE = '23447fc2a1610fb3ce9be56d62f93e70cfb59883e4d03f61726049370186ae33'
 ASYNC_STATE = '2551668d250f7a28bcc9556c4e784fbff58626f0d350e192761524b5aeb14f51'
+PORTABLE_NATIVE = '854dbf7bcc594a3858c107cf4f16429a7ca3679ecc8cb10debeb095170b41613'
+PORTABLE_STATE = 'fa9118a04872a3e918dbf2a08e5838d24655b0878556c353ebef0cf09ac75776'
 
 
 def prepare(mount, device, custody, *, asynchronous=False, ingress=False):
     mount = store.mounted_storage(mount, device)
     previous, work = ('dau-slots-treatment', 'dau-handler-async') if asynchronous else ('dau-slots-control', 'dau-handler-ledger')
     if ingress:
-        previous, work = 'dau-slots-treatment', 'dau-handler-ingress'
+        # The later treatment DB retains a prior ledger refresh. Reuse the
+        # earlier disposable native store with the sealed event population.
+        previous, work = 'dau-working', 'dau-handler-ingress-rebound'
     package, previous, work = mount / 'web10-dau-prepared', mount / previous, mount / work
     if any(path.is_symlink() for path in (package, previous, previous / 'clickhouse', work)):
         raise ValueError('all data roots must be the named real directories')
-    wanted = {'native': ASYNC_NATIVE, 'state': ASYNC_STATE} if asynchronous or ingress else {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}
+    wanted = {'native': ASYNC_NATIVE, 'state': ASYNC_STATE} if asynchronous else {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}
+    if ingress:
+        wanted = {'native': PORTABLE_NATIVE, 'state': PORTABLE_STATE}
     if custody != wanted:
         raise ValueError('prior stopped control archives must verify off-host')
     saved = store.read(previous / 'portable-work.json')
     audit = store.read(previous / 'run/cells/dau-sustain/live/writer-only-calibration.json')
+    if ingress and (previous / 'run/dau-delivery-refresh.json').exists():
+        raise ValueError('ingress requires a predecessor without a later delivery refresh')
     if (saved.get('state_root') != str(previous / 'run') or saved.get('export_sha256') != MANIFEST
             or audit['counts'] != [{'inserts': 0, 'rows': 0}] or not (previous / 'clickhouse').is_dir()):
         raise ValueError('only the prior disposable control DB with zero reader writes may be rebound')
