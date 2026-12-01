@@ -1,3 +1,6 @@
+6.33.11 || 01.12.2026
+research: defer the timed direct-ingress reader's stdout observation through the existing spool, with exact post-drain custody. Preserve all ordinary logging and publication receipts; revalidate the prior delivery refresh without a new write or clock reset. Native result pending.
+
 6.33.10 || 01.12.2026
 research: bank the direct Atlanta ingress arm. Direct routing leaves the drain missed at 485/900 in-window and 390 unfinished; the new telemetry shows delayed Uvicorn accept with listener headroom and multi-second reader loop lag. Exact oracles and native receipt reconciliation pass; no sustained run.
 

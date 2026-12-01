@@ -118,12 +118,14 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if lease['costfn_task_id'] in cloud.DAU_LEDGER_TASKS:
         value.update(dau_slot_ledger=True, dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES),
             dau_host=dict(value['dau_host'], region=lease['region']))
-    if lease['costfn_task_id'] in (cloud.DAU_ASYNC_LEDGER_TASK, cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK):
+    if lease['costfn_task_id'] in (cloud.DAU_ASYNC_LEDGER_TASK, cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK, cloud.DAU_STDOUT_TASK):
         value.update(dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
-    if lease['costfn_task_id'] in (cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK):
+    if lease['costfn_task_id'] in (cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK, cloud.DAU_STDOUT_TASK):
         value['dau_ingress_ledger'] = True
-    if lease['costfn_task_id'] == cloud.DAU_DIRECT_TASK:
+    if lease['costfn_task_id'] in (cloud.DAU_DIRECT_TASK, cloud.DAU_STDOUT_TASK):
         value['dau_direct_ingress'] = True
+    if lease['costfn_task_id'] == cloud.DAU_STDOUT_TASK:
+        value['dau_defer_stdout'] = True
     if lease.get('slot_receipt_batch') is True:
         used = read(root / 'dau-slot-receipt-batch-used.json')
         if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK:
@@ -151,12 +153,13 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     return value
 
 
-def census(root, session, before):
+def census(root, session, before, *, verified_refresh=0):
     counts = run.store_counts(session)
     frozen = read(root / 'dau-diverse-reader-census.json')
     manifest = read(root / 'input/manifest.json')
     query = readers.census_sql(manifest['origin'], manifest['provider'])
-    if query != frozen['sql'] or counts != before['counts']:
+    expected = [dict(row, events=row['events'] + verified_refresh) for row in before['counts']]
+    if query != frozen['sql'] or counts != expected:
         raise ValueError('restored store native counts or census predicate differ')
     rows, identity = session.rows('dau_prepared_replay_census', query, setup_seconds=600)
     native = session.native(identity)
@@ -194,7 +197,12 @@ def bind(root, lease, guest, original, cert, approval):
     before = read(root / 'dau-snapshot-identity-before.json')
     if before['host'] != ORIGINAL_HOST or before['seal_sha256'] != SEAL:
         raise ValueError('original native identity is not bound to the seal')
-    actual = census(root, session, before)
+    refresh = 0
+    if approval.get('dau_defer_stdout') is True:
+        import dau_slot_refresh
+
+        refresh = dau_slot_refresh.rebind(root, session, live.private_packets(root), before)
+    actual = census(root, session, before, verified_refresh=refresh)
     save(root / 'dau-prepared-replay-census.json', actual)
     provenance = dict(kind='SEALED_SNAPSHOT_SAME_GENERATION_HOST_REBIND', original_host=ORIGINAL_HOST,
         snapshot_id=cloud.PREPARED_DAU, seal_sha256=SEAL, cached_values_rebuilt=False, scope_keys_rewritten=False)

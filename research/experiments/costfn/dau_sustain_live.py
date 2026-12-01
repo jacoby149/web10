@@ -584,6 +584,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 raise ValueError('failed feeds prevent complete async receipt acceptance')
             responses, custody = await asyncio.to_thread(collect_async_reads, cell, output,
                 ('CAL', 'CAL-BURST'), cal.counts['completed'])
+            if approval.get('dau_defer_stdout') is True:
+                from dau_read_spool import stdout_custody
+
+                custody['deferred_stdout_exact_ids'] = await asyncio.to_thread(stdout_custody, cell / 'fanout-state', responses)
             if not await asyncio.to_thread(verify_delivery_stability, session, output, read_only_start, datetime.now(UTC)):
                 raise ValueError('async calibration views changed')
             expected = expected_views(read(root / 'dau-cached-reader-gate.json')['gate'])

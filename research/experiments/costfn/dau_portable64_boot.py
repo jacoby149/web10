@@ -21,13 +21,15 @@ def one(*args):
     return row
 
 
-def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, async_ledger=False, ingress_ledger=False, direct_ingress=False):
+def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, async_ledger=False, ingress_ledger=False,
+            direct_ingress=False, defer_stdout=False):
     source = json.loads(source_file.read_bytes())
     cloud.validate(source)
     cloud.account(source)
-    successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress
+    successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress or defer_stdout
     if successor:
-        previous = 625223141 if direct_ingress else 625114403 if ingress_ledger else 625037518 if async_ledger else 624860780 if handler_ledger else 624785188
+        previous = (625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
+            else 625037518 if async_ledger else 624860780 if handler_ledger else 624785188)
         if not (cloud.portable64(source) and source.get('droplet_id') == previous and source.get('cleanup_verified')):
             raise ValueError('closed Atlanta predecessor required for the slot comparison')
         volume = one('compute', 'volume', 'get', RETAINED_VOLUME)
@@ -64,6 +66,8 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
         lease['costfn_task_id'] = cloud.DAU_INGRESS_TASK
     if direct_ingress:
         lease['costfn_task_id'] = cloud.DAU_DIRECT_TASK
+    if defer_stdout:
+        lease['costfn_task_id'] = cloud.DAU_STDOUT_TASK
     cloud.validate(lease)
     cloud.save(private / 'lease.json', lease)
     cloud.save(state, dict(root=str(private), lease=str(private / 'lease.json')))
@@ -124,8 +128,9 @@ def main():
     parser.add_argument('--async-ledger', action='store_true')
     parser.add_argument('--ingress-ledger', action='store_true')
     parser.add_argument('--direct-ingress', action='store_true')
+    parser.add_argument('--defer-stdout', action='store_true')
     args = parser.parse_args()
-    if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger, args.direct_ingress)) > 1:
+    if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger, args.direct_ingress, args.defer_stdout)) > 1:
         parser.error('choose one experiment')
     os.umask(0o077)
     if args.state.exists():
@@ -134,7 +139,7 @@ def main():
     else:
         private, lease = prepare(args.source_lease, args.state, slot_comparison=args.slot_comparison,
             handler_ledger=args.handler_ledger, async_ledger=args.async_ledger, ingress_ledger=args.ingress_ledger,
-            direct_ingress=args.direct_ingress)
+            direct_ingress=args.direct_ingress, defer_stdout=args.defer_stdout)
     cloud.validate(lease)
     cloud.account(lease)
     if not cloud.portable64(lease) or lease.get('cancelled'):
@@ -149,6 +154,8 @@ def main():
         raise ValueError('stored lease does not match the requested ingress experiment')
     if (lease.get('costfn_task_id') == cloud.DAU_DIRECT_TASK) != args.direct_ingress:
         raise ValueError('stored lease does not match the requested direct-ingress experiment')
+    if (lease.get('costfn_task_id') == cloud.DAU_STDOUT_TASK) != args.defer_stdout:
+        raise ValueError('stored lease does not match the requested stdout experiment')
     if not lease.get('droplet_id'):
         create(private, lease)
     if not (private / 'host.json').exists():

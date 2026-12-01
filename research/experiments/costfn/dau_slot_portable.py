@@ -14,9 +14,12 @@ PORTABLE_NATIVE = '854dbf7bcc594a3858c107cf4f16429a7ca3679ecc8cb10debeb095170b41
 PORTABLE_STATE = 'fa9118a04872a3e918dbf2a08e5838d24655b0878556c353ebef0cf09ac75776'
 EXPANDED_NATIVE = 'aa392a926205944ed851d61f6e121a3141acdaad9ef37ed8b8986f83e5b87a8c'
 EXPANDED_STATE = '8ceae31835cba52c4ea94077804cce00d0a139ad51d67e1d499c22d0cb9c8dd7'
+DIRECT_NATIVE = '553b6dd88bf11ac0f0ad812e4d7325f1d1d24b543859731797527520ddbcea42'
+DIRECT_STATE = '8e977b67b40bb982b43cd87aa23901b0df3b6fc7fdf92ad383ffb3ce5c338836'
+DIRECT_REFRESH_SHA = '8c3c3583753a4540efc3473fb8d76e951f4c2e49399677554fcd77bdd005c1d1'
 
 
-def prepare(mount, device, custody, *, asynchronous=False, ingress=False, direct=False):
+def prepare(mount, device, custody, *, asynchronous=False, ingress=False, direct=False, stdout=False):
     mount = store.mounted_storage(mount, device)
     previous, work = ('dau-slots-treatment', 'dau-handler-async') if asynchronous else ('dau-slots-control', 'dau-handler-ledger')
     if ingress:
@@ -25,14 +28,19 @@ def prepare(mount, device, custody, *, asynchronous=False, ingress=False, direct
         previous, work = 'dau-working', 'dau-handler-ingress-rebound'
     if direct:
         previous, work = 'dau-slots-expanded', 'dau-direct-ingress'
+    if stdout:
+        previous, work = 'dau-direct-ingress', 'dau-deferred-stdout'
     package, previous, work = mount / 'web10-dau-prepared', mount / previous, mount / work
-    if any(path.is_symlink() for path in (package, previous, previous / 'clickhouse', work)):
+    engine_root = mount / 'dau-slots-expanded' if stdout else previous
+    if any(path.is_symlink() for path in (package, previous, engine_root, engine_root / 'clickhouse', work)):
         raise ValueError('all data roots must be the named real directories')
     wanted = {'native': ASYNC_NATIVE, 'state': ASYNC_STATE} if asynchronous else {'native': PRIOR_NATIVE, 'state': PRIOR_STATE}
     if ingress:
         wanted = {'native': PORTABLE_NATIVE, 'state': PORTABLE_STATE}
     if direct:
         wanted = {'native': EXPANDED_NATIVE, 'state': EXPANDED_STATE}
+    if stdout:
+        wanted = {'native': DIRECT_NATIVE, 'state': DIRECT_STATE}
     if custody != wanted:
         raise ValueError('prior stopped control archives must verify off-host')
     saved = store.read(previous / 'portable-work.json')
@@ -40,7 +48,7 @@ def prepare(mount, device, custody, *, asynchronous=False, ingress=False, direct
     if (ingress or direct) and (previous / 'run/dau-delivery-refresh.json').exists():
         raise ValueError('ingress requires a predecessor without a later delivery refresh')
     if (saved.get('state_root') != str(previous / 'run') or saved.get('export_sha256') != MANIFEST
-            or audit['counts'] != [{'inserts': 0, 'rows': 0}] or not (previous / 'clickhouse').is_dir()):
+            or audit['counts'] != [{'inserts': 0, 'rows': 0}] or not (engine_root / 'clickhouse').is_dir()):
         raise ValueError('only the prior disposable control DB with zero reader writes may be rebound')
     for words in [('ps', '-aq'), ('volume', 'ls', '-q'), ('network', 'ls', '-q')]:
         if store.stdout('docker', *words, '--filter', 'label=com.docker.compose.project=' + store.PROJECT):
@@ -52,6 +60,13 @@ def prepare(mount, device, custody, *, asynchronous=False, ingress=False, direct
         store.verified_copy(package / label, work / label, expected=value['trees'][label])
     (work / 'input').symlink_to(package / 'input', target_is_directory=True)
     state = work / 'run'
+    if stdout:
+        source = previous / 'run/dau-delivery-refresh.json'
+        original_overlay = store.read(previous / 'run/portable.overlay.json')
+        if (source.is_symlink() or store.digest(source) != DIRECT_REFRESH_SHA
+                or original_overlay['volumes']['clickhouse-data']['driver_opts']['device'] != str(engine_root / 'clickhouse')):
+            raise ValueError('direct-arm refresh receipt or disposable engine binding changed')
+        (state / 'dau-prior-direct-refresh.json').write_bytes(source.read_bytes())
     for name, old, new in [('input', store.INPUT, '../input'),
             ('metadata', store.RUN / 'cells/infra-dau-parquet/metadata', 'cells/infra-dau-parquet/metadata'),
             ('metadata-parity', store.RUN / 'cells/infra-dau-parquet/metadata-parity', 'cells/infra-dau-parquet/metadata-parity')]:
@@ -61,7 +76,7 @@ def prepare(mount, device, custody, *, asynchronous=False, ingress=False, direct
         link.unlink()
         link.symlink_to(new, target_is_directory=True)
     config = store.overlay_for(work, store.read(state / 'restore.overlay.json'))
-    config['volumes']['clickhouse-data']['driver_opts']['device'] = str(previous / 'clickhouse')
+    config['volumes']['clickhouse-data']['driver_opts']['device'] = str(engine_root / 'clickhouse')
     input_bind, = [mount for mount in config['services']['clickhouse']['volumes']
         if isinstance(mount, dict) and mount.get('target') == '/var/lib/clickhouse/user_files/input']
     if input_bind.get('source') != str(work / 'input') or input_bind.get('read_only') is not True:
@@ -85,6 +100,7 @@ if __name__ == '__main__':
     mode.add_argument('--asynchronous', action='store_true')
     mode.add_argument('--ingress', action='store_true')
     mode.add_argument('--direct-ingress', action='store_true')
+    mode.add_argument('--defer-stdout', action='store_true')
     parsed = parser.parse_args()
     prepare(parsed.mount, parsed.device, store.read(parsed.custody), asynchronous=parsed.asynchronous,
-        ingress=parsed.ingress, direct=parsed.direct_ingress)
+        ingress=parsed.ingress, direct=parsed.direct_ingress, stdout=parsed.defer_stdout)

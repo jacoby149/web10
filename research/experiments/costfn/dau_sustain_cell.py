@@ -226,6 +226,12 @@ if f.admission.get('dau_slot_ledger') and os.environ.get('DAU_WORKER_ROLE') == '
         from dau_read_spool import Spool
 
         read_spool = Spool(f.ROOT, f._observation_root)
+    if f.admission.get('dau_defer_stdout') is True:
+        import research_api
+
+        if read_spool is None or not f.admission.get('dau_direct_ingress'):
+            raise ValueError('deferred stdout requires the direct ingress read spool')
+        research_api.request_observer = slot_ledger.offload_stdout(research_api.request_observer)
     query_endpoint._serialize_row = timed_call(query_endpoint._serialize_row, 'serialization')
     query_endpoint._prepare_rows = timed_call(query_endpoint._prepare_rows, 'response_assembly')
     JSONResponse.render = timed_call(JSONResponse.render, 'serialization')

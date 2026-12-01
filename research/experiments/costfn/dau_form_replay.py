@@ -298,13 +298,13 @@ def run_form_replay(root, lease, *, batch_candidates=False):
                 and previous.get('batch_candidates', False) == batch_candidates):
             continue
         restore.deadline_guard(lease, root)
-        refreshing = ledger and name == 'restore' and not (root / 'dau-delivery-refresh.json').exists()
         if ledger and name != 'restore' and not (root / 'dau-delivery-refresh.json').is_file():
             raise ValueError('timed work requires native exact delivery refresh evidence')
         approval = restore.admission(root, lease, original, profile, query_cache=None if name == 'restore' and not ledger else TAG,
             candidate_batch=batch_candidates and (name in ('parity', 'workload') or (ledger and name == 'restore')))
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
             restore.bind(root, lease, guest, original, cert, approval)
+        refreshing = ledger and name == 'restore' and not (root / 'dau-delivery-refresh.json').exists()
         session = modern.Session(root)
         disk = live.engine_disk(session)
         attempts = [*previous.get('attempts', []), {k: v for k, v in previous.items() if k != 'attempts'}] if previous else []

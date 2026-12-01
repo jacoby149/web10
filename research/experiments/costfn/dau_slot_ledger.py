@@ -120,6 +120,17 @@ def defer_event(kind, key, value):
     return True
 
 
+def offload_stdout(original):
+    def observe(row):
+        state = request.get()
+        if state is None or state['phase'] not in ('CAL', 'CAL-BURST'):
+            return original(row)
+        key = state['request_id']
+        if row['request_id'] != key or not defer_event('stdout_observation', key, row):
+            raise ValueError('timed DAU stdout observation lacks its deferred owner')
+    return observe
+
+
 async def serve(app, scope, receive, send, directory, *, batch_receipts=False, spool=None, ingress=False):
     headers = [value.decode('ascii', 'ignore') for key, value in scope.get('headers', ()) if key == b'x-research-id']
     if len(headers) != 1 or not re.fullmatch('[0-9a-f]{32}', headers[0]):
