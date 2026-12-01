@@ -1,6 +1,6 @@
 # web10 v3 Plan
 
-- [✓ 6.33.11 source; native pending] **RD4-DAU-DEFER-STDOUT** — remove the timed reader's synchronous request-observation flush on the direct Atlanta route. Preserve each observation through deferred custody and measure accept delay, loop lag and drain against the prior direct arm.
+- [✓ 6.33.12 native diagnostic; drain stop] **RD4-DAU-DEFER-STDOUT** — defer the synchronous request observation and reconcile all 4,992 records. Burst completion is 490/900; backlog and accept/loop lag persist, including a matched three-second drain comparison. [Results](../../research/experiments/costfn/evidence/dau-deferred-stdout-20261201/RESULTS.md).
 
 - [✓ 6.33.10 native diagnostic; drain stop] **RD4-DAU-DIRECT-INGRESS** — bypass published ports on the same Atlanta SKU: 485/900 in-window and 390 unfinished. Trace the dominant remaining wait to before Uvicorn's accept callback; sampled queues are below capacity and reader event loops are late. [Results](../../research/experiments/costfn/evidence/dau-direct-ingress-20261201/RESULTS.md).
 

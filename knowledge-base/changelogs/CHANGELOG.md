@@ -1,3 +1,6 @@
+6.33.12 || 01.12.2026
+research: bank the deferred stdout arm and the pretraffic restore refusal. All 4,992 deferred observations and exact responses reconcile; burst 490/900, with 388 treated versus 386 control feeds outstanding at the common three-second cutoff. Accept and event-loop lag persist; no sustained run.
+
 6.33.11 || 01.12.2026
 research: defer the timed direct-ingress reader's stdout observation through the existing spool, with exact post-drain custody. Preserve all ordinary logging and publication receipts; revalidate the prior delivery refresh without a new write or clock reset. Native result pending.
 
