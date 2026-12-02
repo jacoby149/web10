@@ -1,3 +1,6 @@
+6.33.13 || 02.12.2026
+research: bank the reader main-thread profile and loopback metadata-log control. Synchronous API log inserts dominate recognized Uvicorn stacks in both archived bursts; the bounded writer preserves all 48 metadata rows in the local controlled test. No production change or new native throughput verdict.
+
 6.33.12 || 01.12.2026
 research: bank the deferred stdout arm and the pretraffic restore refusal. All 4,992 deferred observations and exact responses reconcile; burst 490/900, with 388 treated versus 386 control feeds outstanding at the common three-second cutoff. Accept and event-loop lag persist; no sustained run.
 
