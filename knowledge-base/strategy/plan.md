@@ -11,6 +11,8 @@
 
 - [✓ 6.33.8 local] **SOCIAL-VIDEO-TRANSFER-RECOVERY** — classify and bound failures on the standard progress upload, preserve deliberate retry and prove no duplicate app submission from rapid taps. Chromium covers four cross-origin failure cases on the real composer; connected-node and physical-phone acceptance remain open. [Contract](../web10-v3/media/video-experience.md#standard-composer-transfer-recovery).
 
+- [✓ 6.33.7 local] **Open Social from the App Store in the current tab** — launch the canonical Social destination before sign-in and leave the listing in Back history. Other listings and review sign-in stay unchanged. Physical Android sign-in remains open.
+
 - [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).
 
 - [✓ 6.33.5 Atlanta ledger; drain stop] **RD4-DAU-HANDLER-WAIT-LEDGER** — bank both slot-second probes with independent stacks, native receipts, exact oracles and draft v8 amendment. The read receipt batch frees handler slots but both arms miss peak drain. The operator-approved Atlanta fallback is not a c-32 run. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-atlanta-20261130/RESULTS.md).
