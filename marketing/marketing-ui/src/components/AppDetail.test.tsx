@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@testing-library/jest-dom';
+import { SOCIAL_ORIGIN } from '@/lib/origins';
 
 vi.mock('lucide-react', () => ({
   ArrowUpRight: (props) => <svg data-testid="arrow-up-right" {...props} />,
@@ -233,7 +234,30 @@ describe('AppDetail', () => {
       const btn = screen.getByTestId('open-app-button');
       expect(btn).toHaveAttribute('href', 'https://test.web10.app/');
       expect(btn).toHaveAttribute('target', '_blank');
+      expect(btn).toHaveAttribute('rel', 'noopener noreferrer');
     });
+  });
+
+  it('opens the canonical Social listing in the current tab', async () => {
+    const url = new URL(SOCIAL_ORIGIN).href;
+    mockFetch({ detail: { url } });
+    const { default: AppDetail } = await import('@/pages/AppDetail');
+    renderWithRouter(<AppDetail />, `/app-store/app/${encodeURIComponent(SOCIAL_ORIGIN)}`);
+
+    const open = await screen.findByTestId('open-app-button');
+    expect(open).toHaveAttribute('href', url);
+    expect(open).not.toHaveAttribute('target');
+  });
+
+  it('keeps a different listing on the Social origin in a new tab', async () => {
+    const url = new URL('/unrelated-app', SOCIAL_ORIGIN).href;
+    mockFetch({ detail: { url } });
+    const { default: AppDetail } = await import('@/pages/AppDetail');
+    renderWithRouter(<AppDetail />, `/app-store/app/${encodeURIComponent(url)}`);
+
+    const open = await screen.findByTestId('open-app-button');
+    expect(open).toHaveAttribute('href', url);
+    expect(open).toHaveAttribute('target', '_blank');
   });
 
   it('renders 404 state on 404 response', async () => {

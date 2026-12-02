@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, PackageX, Star, LogIn, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { AUTH_ORIGIN } from '@/lib/origins'
+import { AUTH_ORIGIN, SOCIAL_ORIGIN } from '@/lib/origins'
 import { catalogIconFor } from '@/lib/catalogBrand'
 
 function nodeApi(): string {
@@ -134,6 +134,14 @@ function formatDate(iso: string): string {
 }
 
 const MAX_COMMENT_LEN = 1000
+
+function isCanonicalSocialUrl(url: string): boolean {
+  try {
+    return new URL(url).href === new URL(SOCIAL_ORIGIN).href
+  } catch {
+    return false
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Page
@@ -379,9 +387,10 @@ function AppDetail() {
                 {description}
               </p>
             ) : null}
+            {/* Keep the store in Back history, not in a separate tab beneath Social's sign-in popup. */}
             <a
               href={app.url}
-              target="_blank"
+              target={isCanonicalSocialUrl(app.url) ? undefined : '_blank'}
               rel="noopener noreferrer"
               className="inline-flex w-fit items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-brand-foreground transition-colors duration-150 ease-out hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               data-testid="open-app-button"

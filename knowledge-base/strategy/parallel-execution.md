@@ -294,6 +294,8 @@ Local verification for 5.32.0 after dev integration: all 2,590 social tests (177
 
 - [✓ 6.32.10 local] **Hub in App Store Browse** — one searchable, unbadged Hub card; Social alone is featured. Preserve Hub's keys icon, registration count and link.
 
+- [✓ 6.33.7 local] **Open Social from the App Store in the current tab** — match the configured Social listing URL; leave other Open links and review sign-in unchanged. Desktop and 375px Chromium verify navigation without a second tab and Back to the listing; physical Android sign-in and rollout remain open.
+
 - [✓ 6.32.55 local] **Marketing quick-links page** — update the six destinations' hierarchy and wording without changing configured origins. Give the existing marketing navbar entry a visible Quick links label and list icon. Verify standalone desktop/375px Light and Dark, plus same-tab navigation and Back.
 
 - [✓ 6.32.57 local] **Quick-links image ownership** — use the shared image component for the bundled Social icon; keep it decorative and retain the 48px footprint and unchanged click destination.
