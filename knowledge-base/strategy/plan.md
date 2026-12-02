@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [ ] **RD4-DAU-API-LOGGING-AB** — run paired calibration on one Atlanta guest with identical fresh starts. Prove exact metadata custody and compare completions at the same cutoff before raising load. [Contract](../../research/experiments/costfn/DAU-LOGGING-AB.md).
+
 - [✓ 6.33.14 local; native and rollout pending] **API request log writer** — keep standard metadata inserts off the ASGI loop with bounded queueing and a finite shutdown drain. No change to content deliveries, publication auditing or response contracts.
 
 - [✓ 6.33.13 archive profile and local control; native pending] **RD4-DAU-READER-LOOP-PROFILE** — isolate Uvicorn's main-thread stacks and verify the API metadata logger can block it independently of research stdout. Run a real HTTP and simulated-insert control that preserves every metadata row. [Results](../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md).

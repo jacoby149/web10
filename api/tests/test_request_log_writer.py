@@ -4,6 +4,7 @@ from threading import Event, get_ident
 from types import SimpleNamespace
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -11,7 +12,8 @@ from app import middleware
 from app.services.request_log_writer import RequestLogWriter
 
 
-async def test_http_stays_responsive_while_log_sink_and_queue_are_full(monkeypatch, caplog):
+@pytest.mark.parametrize(("capacity", "burst_size"), [(1, 24), (1024, 1100)])
+async def test_http_stays_responsive_while_log_sink_and_queue_are_full(monkeypatch, caplog, capacity, burst_size):
     loop = asyncio.get_running_loop()
     started, release = asyncio.Event(), Event()
     inserts = []
@@ -20,12 +22,12 @@ async def test_http_stays_responsive_while_log_sink_and_queue_are_full(monkeypat
     def insert(*args, **kwargs):
         inserts.append(get_ident())
         loop.call_soon_threadsafe(started.set)
-        assert release.wait(5), "blocked sink was never released"
+        assert release.wait(10), "blocked sink was never released"
 
     monkeypatch.setattr(middleware.ch, "client", SimpleNamespace(insert=insert))
     app = FastAPI()
     app.middleware("http")(middleware.log_requests)
-    app.state.request_log_writer = RequestLogWriter(middleware._insert_log, capacity=1)
+    app.state.request_log_writer = RequestLogWriter(middleware._insert_log, capacity=capacity)
 
     @app.get("/reader")
     async def reader():
@@ -36,15 +38,24 @@ async def test_http_stays_responsive_while_log_sink_and_queue_are_full(monkeypat
             first = await asyncio.wait_for(client.get("/reader"), 1)
             assert first.json() == {"ok": True}
             await asyncio.wait_for(started.wait(), 1)
-            burst = [client.get("/reader") for _ in range(24)]
-            replies = await asyncio.wait_for(asyncio.gather(*burst), 1)
+            burst = [client.get("/reader") for _ in range(burst_size)]
+            replies = await asyncio.wait_for(asyncio.gather(*burst), 5)
             assert all(response.json() == {"ok": True} for response in replies)
             assert len(inserts) == 1 and inserts[0] != event_loop_thread
     finally:
         release.set()
         await middleware.stop_request_logging(app)
-    assert len(inserts) == 2
-    assert "dropped=23" in caplog.text
+    assert len(inserts) == capacity + 1
+    assert f"dropped={burst_size - capacity}" in caplog.text
+    assert app.state.request_log_writer.snapshot() == dict(
+        accepted=capacity + 1,
+        written=capacity + 1,
+        pending=0,
+        dropped=burst_size - capacity,
+        failed=0,
+        peak_pending=capacity + 1,
+        queue_capacity=capacity,
+    )
 
 
 def test_lifespan_drains_accepted_rows_and_reopens_on_next_start(monkeypatch):

@@ -3,6 +3,7 @@
 ### Lane: api-request-logging
 **Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
 - [✓ 6.33.14 local; native and rollout pending] **API request log writer** — preserve metadata-only rows, keep requests responsive during sink saturation, account for dropped/failed records, and do not change content delivery semantics.
+- [ ] **RD4-DAU-API-LOGGING-AB** — matched Atlanta direct-route replay with fixed deadlines, exact native metadata custody, no delivery writes and no capacity claim unless measured. [Contract](../../research/experiments/costfn/DAU-LOGGING-AB.md).
 
 ### Lane: rd4-events-layout-clock
 **Owns:** research/experiments/costfn/, additive CI, serialized knowledge-base/ and AGENTS.md updates; ordinary API/production read-only.

@@ -18,6 +18,7 @@ class RequestLogWriter:
         self._lock = Lock()
         self._stopping = Event()
         self._pending = self._dropped = self._failed = 0
+        self._accepted = self._peak_pending = 0
         self._warned = (0, 0)
         self._next_report = 0.0
         self._thread = Thread(target=self._run, name="web10-request-log", daemon=True)
@@ -34,7 +35,22 @@ class RequestLogWriter:
                 self._dropped += 1
                 return False
             self._pending += 1
+            self._accepted += 1
+            self._peak_pending = max(self._peak_pending, self._pending)
             return True
+
+    def snapshot(self) -> dict[str, int]:
+        """Process-local counters; no row content or client data."""
+        with self._lock:
+            return dict(
+                accepted=self._accepted,
+                written=self._accepted - self._pending - self._failed,
+                pending=self._pending,
+                dropped=self._dropped,
+                failed=self._failed,
+                peak_pending=self._peak_pending,
+                queue_capacity=self._queue.maxsize,
+            )
 
     def _run(self) -> None:
         while not self._stopping.is_set() or not self._queue.empty():

@@ -62,6 +62,7 @@ jobs:
           python dau_sustain_run.test.py
           python dau_calibration_diagnostics.test.py
           python dau_slot_ledger.test.py
+          python dau_logging_ab.test.py
           python costfn_task.test.py
       - name: Check DAU ingress over a loopback HTTP socket
         working-directory: research/experiments/costfn

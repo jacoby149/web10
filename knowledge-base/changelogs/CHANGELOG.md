@@ -1,3 +1,6 @@
+6.33.15 || 02.12.2026
+research: fix common-cutoff and zero-loss acceptance for the Atlanta logging A/B. Add queue counter readback and test the actual per-worker queue limit locally; native comparative results are not yet available.
+
 6.33.14 || 02.12.2026
 fix(api): move ordinary request metadata inserts off the ASGI loop with a bounded per-worker writer and explicit loss/shutdown diagnostics. Preserve metadata-only rows, HTTP responses and delivery accounting; bank the blocking, backpressure and loopback controls. Native load and rollout pending.
 
