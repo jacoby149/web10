@@ -1,3 +1,6 @@
+6.33.16 || 02.12.2026
+research: wire the fresh Atlanta API log writer arm against the banked control, with timed ClickHouse log-insert reconciliation, direct ingress telemetry, fresh delivery admission and calibration-only scope. Native result pending.
+
 6.33.15 || 02.12.2026
 research: fix common-cutoff and zero-loss acceptance for the Atlanta logging A/B. Add queue counter readback and test the actual per-worker queue limit locally; native comparative results are not yet available.
 

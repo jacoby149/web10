@@ -126,6 +126,9 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         value['dau_direct_ingress'] = True
     if lease['costfn_task_id'] == cloud.DAU_STDOUT_TASK:
         value['dau_defer_stdout'] = True
+    if lease['costfn_task_id'] == cloud.DAU_LOG_WRITER_TASK:
+        value.update(dau_api_log_writer=True, dau_direct_ingress=True, dau_ingress_ledger=True,
+            dau_defer_stdout=True, dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
     if lease.get('slot_receipt_batch') is True:
         used = read(root / 'dau-slot-receipt-batch-used.json')
         if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK:
@@ -198,7 +201,7 @@ def bind(root, lease, guest, original, cert, approval):
     if before['host'] != ORIGINAL_HOST or before['seal_sha256'] != SEAL:
         raise ValueError('original native identity is not bound to the seal')
     refresh = 0
-    if approval.get('dau_defer_stdout') is True:
+    if approval.get('dau_defer_stdout') is True and not approval.get('dau_api_log_writer'):
         import dau_slot_refresh
 
         refresh = dau_slot_refresh.rebind(root, session, live.private_packets(root), before)

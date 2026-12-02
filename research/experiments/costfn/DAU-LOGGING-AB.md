@@ -6,7 +6,23 @@ plus synchronous insert on the reader loop. Arm B uses the implemented
 dedicated writer, one per reader. Both call the same insert with the same row
 and leave research stdout, delivery accounting and publication audit unchanged.
 
+## 2 December operator amendment: B only
+
+Use the stopped [deferred stdout arm](evidence/dau-deferred-stdout-20261201/RESULTS.md)
+as the banked A comparison: 490/900 in-window and 388 unfinished at the common
+three-second cutoff. Authorize one fresh Atlanta B guest and one temporary
+80 GiB working volume. Mount the retained source read-only, restore the exact
+sealed package, prove a fresh delivery refresh, and layer just the API logger
+files onto the verified existing API image. Preserve the existing direct route,
+8×16 shape and research stdout treatment. Check exact timed metadata inserts in
+native ClickHouse before calling B comparable. `dau_logging_ab.py`'s same-host
+comparison stays strict; cross-guest differences are diagnostic, not a
+single-variable causal or capacity claim. Do not repeat A or raise load in B.
+
 ## Native launch prerequisites
+
+The following full paired protocol remains available as a later confirmation;
+the amendment above controls the current B-only launch.
 
 - On one 64-vCPU Atlanta guest, use one API image (including this source) and
   choose the logging arm only in the research launcher. Do not compare the

@@ -142,7 +142,7 @@ def snapshot_restore_proof(root, approval):
     seal = read(seal_file)
     value = read(root / 'dau-prepared-snapshot-restore.json')
     expected_counts = value['canonical_counts_before']
-    if approval.get('dau_defer_stdout') is True:
+    if approval.get('dau_defer_stdout') is True and not approval.get('dau_api_log_writer'):
         from dau_slot_portable import DIRECT_REFRESH_SHA
 
         prior = root / 'dau-prior-direct-refresh.json'

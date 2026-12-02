@@ -595,6 +595,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 index = response['reader_index']
                 windowed.exact(response, packets[index], expected[index])
             save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS'))
+            if approval.get('dau_api_log_writer') is True:
+                from dau_api_log_native import native_logs
+
+                await asyncio.to_thread(native_logs, session, output, responses)
         if ledger:
             if ingress and 'CAL-BURST' in clocks:
                 from dau_ingress import bank
@@ -612,7 +616,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 raise ValueError('async calibration is missing native terminal receipts')
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
-        if approval.get('dau_slot_arm') == 'control':
+        if approval.get('dau_slot_arm') == 'control' or approval.get('dau_api_log_writer') is True:
             return dict(status='CALIBRATION_ONLY_CONTROL')
         storage = await asyncio.to_thread(verify_storage, root, output)
         save(output / 'storage.json', storage)

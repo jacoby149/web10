@@ -290,8 +290,15 @@ async def application(scope, receive, send):
                         raise RuntimeError('unexpected read-worker lifespan event')
                     if event == 'startup':
                         start_request_logging(node_app)
+                        if f.admission.get('dau_api_log_writer') is True:
+                            from dau_api_log_native import instrument
+                            from research_api import current as observer
+
+                            instrument(node_app.state.request_log_writer, slot_ledger.request, observer)
                     else:
                         await stop_request_logging(node_app)
+                        if f.admission.get('dau_api_log_writer') is True:
+                            (f.ROOT / 'api-log-writer.json').write_text(json.dumps(node_app.state.request_log_writer.snapshot()))
                     await send({'type': 'lifespan.' + event + '.complete'})
             finally:
                 if probe is not None:
