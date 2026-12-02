@@ -47,6 +47,19 @@ under a synthetic sink, not native capacity. The only saved Atlanta refresh
 used here is past its 22-hour admission window. No additional paid run or
 production change took place.
 
+The production-path source follow-up uses a bounded per-process writer for the
+same API metadata only, not the delivery ledger. The updated loopback probe
+recreates the old task on the control arm and uses the actual production writer
+on the treatment arm. One local run again reconciled 48 responses and inserts
+per arm: maximum loop lag **836 ms vs. 0.78 ms**, HTTP p95 **1,127 ms vs. 43
+ms**. The mocked sink is unchanged; these are not native gains. The test suite
+also keeps responses moving with a held insert and a full queue, checks loss
+diagnostics, and exercises bounded shutdown and restart.
+The API regression suite had 2,307 passes (plus eight subtests), one skip,
+and one unrelated OAuth refresh fixture with a December 1 expiry. The same
+assertion (`400` instead of `200`) failed on untouched `origin/dev` on December
+2. With only that fixture deselected, the full rerun passed.
+
 For a native comparison, revalidate a fresh disposable store without touching
 the sealed export. Keep the direct route, 8×16 readers and ClickHouse settings;
 compare the original logger with bounded off-loop writes. Reconcile exact

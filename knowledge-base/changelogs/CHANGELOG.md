@@ -1,3 +1,6 @@
+6.33.14 || 02.12.2026
+fix(api): move ordinary request metadata inserts off the ASGI loop with a bounded per-worker writer and explicit loss/shutdown diagnostics. Preserve metadata-only rows, HTTP responses and delivery accounting; bank the blocking, backpressure and loopback controls. Native load and rollout pending.
+
 6.33.13 || 02.12.2026
 research: bank the reader main-thread profile and loopback metadata-log control. Synchronous API log inserts dominate recognized Uvicorn stacks in both archived bursts; the bounded writer preserves all 48 metadata rows in the local controlled test. No production change or new native throughput verdict.
 

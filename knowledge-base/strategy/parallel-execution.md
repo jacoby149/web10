@@ -1,5 +1,9 @@
 # Parallel Execution
 
+### Lane: api-request-logging
+**Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
+- [✓ 6.33.14 local; native and rollout pending] **API request log writer** — preserve metadata-only rows, keep requests responsive during sink saturation, account for dropped/failed records, and do not change content delivery semantics.
+
 ### Lane: rd4-events-layout-clock
 **Owns:** research/experiments/costfn/, additive CI, serialized knowledge-base/ and AGENTS.md updates; ordinary API/production read-only.
 - [✓ 6.33.13 archive profile and local control; native pending] **RD4-DAU-READER-LOOP-PROFILE** — classify both stopped eight-reader profile sets, compare the actual request middleware against a bounded writer over loopback with a synthetic blocking insert, preserve exact metadata, and require fresh native admission before claiming Atlanta capacity. [Results](../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md).

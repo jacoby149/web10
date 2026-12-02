@@ -274,6 +274,9 @@ async def application(scope, receive, send):
         if os.environ['DAU_WORKER_ROLE'] == 'read':
             # Read workers install all serving/auth hooks at import. Only the
             # publisher runs node startup DDL and background write workers.
+            from app.middleware import start_request_logging, stop_request_logging
+            from research_api import app as node_app
+
             probe = None
             if f.admission.get('dau_direct_ingress') is True:
                 import asyncio
@@ -285,6 +288,10 @@ async def application(scope, receive, send):
                     message = await receive()
                     if message['type'] != 'lifespan.' + event:
                         raise RuntimeError('unexpected read-worker lifespan event')
+                    if event == 'startup':
+                        start_request_logging(node_app)
+                    else:
+                        await stop_request_logging(node_app)
                     await send({'type': 'lifespan.' + event + '.complete'})
             finally:
                 if probe is not None:

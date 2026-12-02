@@ -1,54 +1,47 @@
 import asyncio
-import logging
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 
 from fastapi import Request
 
+from app.services.request_log_writer import RequestLogWriter
 from app.v3.services import clickhouse as ch
 
-log = logging.getLogger(__name__)
+_LOG_COLUMNS = (
+    "ts",
+    "service",
+    "level",
+    "method",
+    "path",
+    "status",
+    "latency_ms",
+    "user_key",
+    "origin",
+    "message",
+    "request_body",
+    "response_body",
+    "meta",
+)
 
 
-async def _insert_log(row: dict):
-    try:
-        ch.client.insert(
-            "logs",
-            [
-                [
-                    row["ts"],
-                    row["service"],
-                    row["level"],
-                    row["method"],
-                    row["path"],
-                    row["status"],
-                    row["latency_ms"],
-                    row["user_key"],
-                    row["origin"],
-                    row["message"],
-                    row["request_body"],
-                    row["response_body"],
-                    row["meta"],
-                ]
-            ],
-            column_names=[
-                "ts",
-                "service",
-                "level",
-                "method",
-                "path",
-                "status",
-                "latency_ms",
-                "user_key",
-                "origin",
-                "message",
-                "request_body",
-                "response_body",
-                "meta",
-            ],
-        )
-    except Exception:
-        log.debug("log insert failed (CH unavailable?)")
+def _insert_log(row: dict) -> None:
+    # Resolve the blocking driver's thread-local connection on the writer thread.
+    ch.client.insert("logs", [[row[column] for column in _LOG_COLUMNS]], column_names=list(_LOG_COLUMNS))
+
+
+def start_request_logging(app) -> None:
+    app.state.request_log_writer = RequestLogWriter(_insert_log)
+
+
+async def stop_request_logging(app) -> None:
+    writer = getattr(app.state, "request_log_writer", None)
+    if writer is not None:
+        await asyncio.to_thread(writer.close)
+
+
+def _request_log_writer(request: Request) -> RequestLogWriter | None:
+    # Standalone ASGI fixtures may not install the node's lifecycle handlers.
+    return getattr(getattr(request.scope.get("app"), "state", None), "request_log_writer", None)
 
 
 async def log_requests(request: Request, call_next):
@@ -71,10 +64,11 @@ async def log_requests(request: Request, call_next):
     elif status_code >= 400:
         level = "warn"
 
-    asyncio.create_task(
-        _insert_log(
+    writer = _request_log_writer(request)
+    if writer is not None:
+        writer.offer(
             {
-                "ts": datetime.utcnow(),
+                "ts": datetime.now(UTC),
                 "service": "api",
                 "level": level,
                 "method": method,
@@ -89,6 +83,5 @@ async def log_requests(request: Request, call_next):
                 "meta": "",
             }
         )
-    )
 
     return response

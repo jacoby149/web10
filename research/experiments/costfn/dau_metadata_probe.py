@@ -15,14 +15,18 @@ import uvicorn
 from fastapi import FastAPI
 
 from dau_ingress import LoopProbe
-from dau_metadata_writer import MetadataWriter
 
 
 def load_middleware(insert):
-    modules = {name: ModuleType(name) for name in ('app', 'app.v3', 'app.v3.services')}
+    modules = {name: ModuleType(name) for name in ('app', 'app.services', 'app.v3', 'app.v3.services')}
     modules['app.v3.services'].clickhouse = SimpleNamespace(client=SimpleNamespace(insert=insert))
-    path = Path(__file__).resolve().parents[3] / 'api/app/middleware.py'
-    spec = spec_from_file_location('dau_probe_actual_middleware', path)
+    root = Path(__file__).resolve().parents[3] / 'api/app'
+    name = 'app.services.request_log_writer'
+    writer_spec = spec_from_file_location(name, root / 'services/request_log_writer.py')
+    writer = module_from_spec(writer_spec)
+    writer_spec.loader.exec_module(writer)
+    modules[name] = writer
+    spec = spec_from_file_location('dau_probe_actual_middleware', root / 'middleware.py')
     module = module_from_spec(spec)
     with patch.dict(sys.modules, modules):
         spec.loader.exec_module(module)
@@ -53,10 +57,22 @@ async def experiment(defer, *, count=48, delay=0.020):
         insert_threads.add(get_ident())
 
     middleware = load_middleware(insert)
-    writer = MetadataWriter(middleware._insert_log) if defer else None
-    if writer:
-        middleware._insert_log = writer.enqueue
     app = FastAPI()
+    tasks = set()
+
+    def offer_blocking(row):
+        async def insert_on_loop():
+            middleware._insert_log(row)
+
+        task = asyncio.create_task(insert_on_loop())
+        tasks.add(task)
+        task.add_done_callback(tasks.discard)
+
+    if defer:
+        middleware.start_request_logging(app)
+    else:
+        # Recreate the previous create_task + synchronous insert on the loop.
+        app.state.request_log_writer = SimpleNamespace(offer=offer_blocking)
     app.middleware('http')(middleware.log_requests)
 
     @app.get('/reader')
@@ -78,8 +94,10 @@ async def experiment(defer, *, count=48, delay=0.020):
                 await asyncio.sleep(0.010)
     finally:
         probe.handle.cancel()
-        if writer:
-            await asyncio.to_thread(writer.finish)
+        if defer:
+            await middleware.stop_request_logging(app)
+        else:
+            await asyncio.gather(*tasks)
     if len(rows) != count or (insert_threads == {loop_thread}) == defer or len(insert_threads) != 1:
         raise ValueError('requests, writes, or thread affinity failed to reconcile')
     return dict(http_p95_ms=sorted(timings)[(len(timings) * 95 + 99) // 100 - 1],

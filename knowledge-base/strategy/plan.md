@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.33.14 local; native and rollout pending] **API request log writer** — keep standard metadata inserts off the ASGI loop with bounded queueing and a finite shutdown drain. No change to content deliveries, publication auditing or response contracts.
+
 - [✓ 6.33.13 archive profile and local control; native pending] **RD4-DAU-READER-LOOP-PROFILE** — isolate Uvicorn's main-thread stacks and verify the API metadata logger can block it independently of research stdout. Run a real HTTP and simulated-insert control that preserves every metadata row. [Results](../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md).
 
 - [✓ 6.33.12 native diagnostic; drain stop] **RD4-DAU-DEFER-STDOUT** — defer the synchronous request observation and reconcile all 4,992 records. Burst completion is 490/900; backlog and accept/loop lag persist, including a matched three-second drain comparison. [Results](../../research/experiments/costfn/evidence/dau-deferred-stdout-20261201/RESULTS.md).

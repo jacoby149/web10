@@ -26,6 +26,24 @@ and severity diagnostics; do not add a silent request-origin/auth-context owner.
 Any future trusted attribution/context must be integrated with its actual issuer/
 app -> API credential verification rather than reintroducing unsigned body-derived metadata.
 
+## Backpressure and shutdown
+
+At the API -> ClickHouse boundary, each API worker hands the existing metadata
+row to a 1,024-row in-memory queue. One dedicated thread uses the existing
+thread-local ClickHouse client; an HTTP request never awaits the insert or waits
+for queue capacity. A full queue sheds new diagnostics, not HTTP traffic. The
+writer reports aggregate drop and insert-failure counts without row contents or
+driver exception text; a stalled sink can delay those reports. On orderly
+shutdown the API stops accepting log rows and allows up to two seconds for the
+queue to drain. Outstanding rows can be lost on timeout or process exit:
+this is operational telemetry, not a durable security or publication audit.
+
+This is separate from both research stdout and the content delivery rows in
+`content_events`. The [reader profile and controlled experiment](../../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md)
+show why scheduling a blocking insert in an async coroutine was not enough.
+Native throughput, queue shedding under real load, and production rollout are
+separate checks; a green synthetic test does not certify capacity.
+
 ## Limits
 
 L1-VAL-01: request-validation handling in `main.py` logs only a generated
