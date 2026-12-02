@@ -52,6 +52,12 @@ cover missing, unresolved, non-video and wrong-ratio variants. Live-node
 Video/Watch/Shorts, Android/iOS memory and lock-screen behavior, near-cap files,
 foreign sources and full publication idempotence remain acceptance work.
 
+The signed-in and anonymous Shorts readers use the same variant-selection
+rules. Prepared foreign rows split the primary and Shorts variant before
+Video/Shorts classification; both URLs pass through the same source-owned
+normalization. Escape in the crop editor closes that editor first (or does
+nothing while encoding); it never discards the parent post draft.
+
 ## A short is a post, not a new thing
 
 The load-bearing fact: **in web10, a post appears in a feed because it is attached to a group the reader can read.** One `posts` collection; groups define access (D30/D58). A short is *already* a public post, so it is *already* attached to the discover group. **The Shorts feed is a *view* over the discover group, filtered to shorts — not a new place, not a new group, not a new collection.**

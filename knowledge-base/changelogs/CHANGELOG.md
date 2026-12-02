@@ -1,3 +1,6 @@
+6.37.1 || 02.12.2026
+fix(social): keep paired videos visible in signed-in Shorts and on mixed sources, close the crop editor without discarding the parent draft, and make ambiguous final media-post publication read-only until verified. No server idempotency or physical-device acceptance claim.
+
 6.37.0 || 02.12.2026
 feat(social): offer Video only, Video + Short and Short only for a single portrait source. Short only stays the default and has no crop action. Video only publishes just the required 16:9 crop without a Shorts tag; Video + Short keeps the portrait original alongside it.
 

@@ -72,6 +72,20 @@ export function VideoEditorSheet({
   const playheadRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number>(0);
 
+  // This modal is nested within NewPostSheet. Consume Escape before the
+  // parent document listener can discard the whole draft.
+  useEffect(() => {
+    if (!open || !file) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!processing) onClose();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open, file, processing, onClose]);
+
   // One object URL per file — a fresh URL per render would restart playback
   // on every timeupdate and leak.
   const previewUrl = useMemo(() => (open && file ? URL.createObjectURL(file) : null), [open, file]);

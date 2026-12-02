@@ -154,4 +154,11 @@ The poster's small, non-progress transfer has its own two-minute deadline; it mu
 
 If a metadata confirmation gets an ambiguous response, Social tries one read of recent media for the same account, requiring one exact match by storage key and metadata. It never automatically issues a second confirm and does not assume absence from that bounded read means the write failed.
 
+For a standard composer post with media, an ambiguous final create reply is
+checked against a random attempt marker in a bounded read of the intended
+audience, scoped to the original author and signed-in account. One matching
+post confirms it exists. If the result is unknown, the open draft offers
+**Check post status** instead of another write. This does not persist across
+reload, guarantee all delivery side effects, or provide node-level idempotence.
+
 Open: same-node and reverse-proxy verification, HTTPS/presign expiry and near-cap files, physical Android/iOS lock and network handoff, stalled form/confirmation API steps, and fully idempotent confirmation/publication. The standard confirm endpoint generates a document ID each time it is called; a failed read-back leaves the outcome unknown. The isolated Chromium fixture does not identify which failure affected the reported phone upload.

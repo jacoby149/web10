@@ -35,6 +35,7 @@ import type { VideoEditResult } from './VideoEditorSheet';
 import { VideoThumbnailSheet } from './VideoThumbnailSheet';
 import { editVideo, isNoopEdit } from '@/lib/videoEditing';
 import { isShortCrop, isVideoCrop } from '@/lib/shortCrop';
+import { makePublishMarker, UncertainPostPublish } from '@/lib/publishRecovery';
 import { markdownToHtml } from '@/lib/markdownHtml';
 import { DiscoverAudience } from './DiscoverAudience';
 import { MusicTagToggle } from './MusicTagToggle';
@@ -526,6 +527,7 @@ export default function PostComposer({
   const retainedEditRefs = (editingPost?.media_refs || []).filter((ref) => !removedEditMediaIds.has(mediaRefId(ref)));
   const [uploading, setUploading] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [pendingPublish, setPendingPublish] = useState<UncertainPostPublish | null>(null);
   const submissionInFlight = useRef(false);
   const [audienceBusy, setAudienceBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -545,6 +547,15 @@ export default function PostComposer({
     if (submissionInFlight.current) return;
     submissionInFlight.current = true;
     try {
+      if (pendingPublish) {
+        setPosting(true);
+        try {
+          const found = await pendingPublish.check();
+          if (found) completeSuccessfulPost();
+          else setError('This post still couldn’t be verified. You can check again; no second post was sent.');
+        } finally { setPosting(false); }
+        return;
+      }
       await (editingPost ? handleSaveEdit() : handleSubmit());
     } finally {
       submissionInFlight.current = false;
@@ -1394,6 +1405,7 @@ export default function PostComposer({
           title: title.trim() || undefined,
           text: markdown,
           media_refs: publishedRefs,
+          ...(publishedRefs.length && { client_publish_id: makePublishMarker() }),
           ...(linkedShort && { short_media_ref: linkedShort, ...(portraitSource && { short_media_original: true }) }),
           visibility,
           ...(location.trim() ? { location: { name: location.trim() } } : {}),
@@ -1414,30 +1426,37 @@ export default function PostComposer({
         }
       }
 
-      mediaItems.forEach((item) => previewUrlsRef.current.delete(item.previewUrl));
-      previewUrlsRef.current.clear();
-      setTitle('');
-      setLocation('');
-      setLocationOpen(false);
-      editor?.commands.clearContent();
-      setHasText(false);
-      setMediaItems([]);
-      setPinnedAd(null);
-      completedUploads.current.clear();
-      savedCrop.current = null;
-      setDestinationCrop(null);
-      setVideoDestination('original');
-      onPostCreated?.();
+      completeSuccessfulPost();
     } catch (e) {
       console.warn('[social-composer] post attempt failed', { errorType: e instanceof Error ? e.name : 'unknown' });
       // Drop the in-flight phase so the tray returns to a retryable state
       // (a stuck "Uploading 45%" spinner would read as still working).
       setMediaItems((prev) => prev.map((item) => (item.postPhase ? { ...item, postPhase: undefined, postProgress: undefined } : item)));
+      if (e instanceof UncertainPostPublish) setPendingPublish(e);
       showSubmitError(e);
     } finally {
       setUploading(false);
       setPosting(false);
     }
+  }
+
+  function completeSuccessfulPost() {
+    mediaItems.forEach(item => previewUrlsRef.current.delete(item.previewUrl));
+    previewUrlsRef.current.clear();
+    setTitle('');
+    setLocation('');
+    setLocationOpen(false);
+    editor?.commands.clearContent();
+    setHasText(false);
+    setMediaItems([]);
+    setPinnedAd(null);
+    setError(null);
+    setPendingPublish(null);
+    completedUploads.current.clear();
+    savedCrop.current = null;
+    setDestinationCrop(null);
+    setVideoDestination('original');
+    onPostCreated?.();
   }
 
   // A plain repost (no comment, no media) is valid — the repost itself is the
@@ -1871,7 +1890,7 @@ export default function PostComposer({
            <Button
              variant="brand"
              size="default"
-             disabled={!canPost || hasErroredMedia}
+             disabled={pendingPublish ? posting : !canPost || hasErroredMedia}
              onClick={submitDraft}
              data-testid="post-submit"
              className="mt-3 h-11 w-full font-semibold"
@@ -1879,11 +1898,11 @@ export default function PostComposer({
                {posting || uploading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                   {posting ? (isEditing ? 'Saving…' : repostingTo ? 'Reposting…' : 'Posting…') : 'Preparing media…'}
+                   {pendingPublish ? 'Checking post status…' : posting ? (isEditing ? 'Saving…' : repostingTo ? 'Reposting…' : 'Posting…') : 'Preparing media…'}
                 </>
               ) : (
                 <>
-                  {isEditing
+                   {pendingPublish ? 'Check post status' : isEditing
                     ? 'Save'
                     : repostingTo
                       ? <><Repeat2 className="w-3.5 h-3.5" strokeWidth={2} /> Repost</>

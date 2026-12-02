@@ -56,7 +56,7 @@ const storage = createServer((req, res) => {
   });
 });
 const vite = await createVite({ root, configFile: path.join(root, 'screenshots/vite.config.ts'),
-  server: { host: '127.0.0.1', port: 4595, strictPort: false }, clearScreen: false });
+  server: { host: '127.0.0.1', port: 4595, strictPort: false, hmr: false }, clearScreen: false });
 let browser;
 try {
   await vite.listen();
@@ -152,7 +152,7 @@ try {
     await page.getByTestId('composer-short-cut').click();
     const editor = page.getByRole('dialog', { name: 'Crop for Shorts' });
     await editor.getByRole('button', { name: 'Apply 9:16 crop' }).waitFor({ timeout: 20000 });
-    await page.waitForFunction(() => !document.querySelector('[data-testid="video-editor-apply"]').disabled);
+    await page.waitForFunction(() => document.querySelector('[data-testid="video-editor-apply"]')?.disabled === false);
     await editor.screenshot({ path: path.join(output, `short-crop-${width}.png`) });
     await editor.getByRole('button', { name: 'Apply 9:16 crop' }).click();
     await page.getByRole('button', { name: 'Edit Shorts crop' }).waitFor({ timeout: 30000 });
@@ -227,6 +227,27 @@ try {
       receipt.push({ width, destination, landscapeDimensions: [video.width, video.height], uploads });
       await page.close();
     }
+  }
+  if (!long) {
+    const page = await browser.newPage({ viewport: { width: 375, height: 900 }, colorScheme: 'light' });
+    await page.goto(`${origin}/screenshots/harness/index.html?screen=feed`);
+    await page.getByRole('button', { name: 'New post', exact: true }).first().click();
+    const sheet = page.getByTestId('new-post-sheet');
+    await sheet.getByTestId('composer-title').fill('Keep this draft');
+    await sheet.locator('input[type="file"][multiple]').setInputFiles({ name: 'fixture.mp4', mimeType: 'video/mp4', buffer });
+    await sheet.getByRole('radio', { name: /^Video \+ Short/ }).check();
+    await sheet.getByRole('button', { name: 'Crop for Shorts' }).click();
+    const editor = page.getByRole('dialog', { name: 'Crop for Shorts' });
+    await editor.waitFor();
+    await page.keyboard.press('Escape');
+    await editor.waitFor({ state: 'detached' });
+    assert.equal(await sheet.getByTestId('composer-title').inputValue(), 'Keep this draft');
+    assert.equal(await sheet.getByTestId('media-tray').count(), 1);
+    assert.equal(await sheet.getByRole('radio', { name: /^Video \+ Short/ }).isChecked(), true);
+    await page.keyboard.press('Escape');
+    await sheet.waitFor({ state: 'detached' });
+    receipt.push({ width: 375, cropEscapePreservesDraft: true });
+    await page.close();
   }
   if (!long) {
     const start = traffic.length;

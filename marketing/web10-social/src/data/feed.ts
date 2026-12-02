@@ -3,7 +3,7 @@ import type { PowerMeanSort } from './v3';
 import { getDiscoverGroupId, getMyGroups, getFeedGroups, followersGroupId } from './groups';
 import { getActingAuthor, matchesActingAuthor, actingPostGroups } from './actingIdentity';
 import { fromV3DocToPost, fromV3DocToProfile, fromV3FeedPost, extractUsername, mediaRefId, dropAdPosts, type PostRecord, type ResolvedMediaRef } from './types';
-import { isShortCrop } from '@/lib/shortCrop';
+import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
 import { resolveMediaRefs, resolvePostAuthors } from './posts';
 import { readReactionDocuments } from './reactions';
 import type { MediaRecord } from './types';
@@ -140,8 +140,7 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
   const posts = await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
   // The board page size (before the 9:16 gate) — the paging signal.
   const hasMore = posts.length >= limit;
-  const shortsRefs = (p: PostRecord) => p.short_media_unavailable ? [] : p.short_media_ref ? [p.short_media_ref] : p.media_refs || [];
-  const withMedia = posts.filter((p) => shortsRefs(p).length);
+  const withMedia = posts.filter((p) => shortMediaRefs(p).length === 1);
   if (!withMedia.length) return { shorts: [], hasMore };
 
   const token = getV3Client().readToken();
@@ -151,9 +150,9 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
     const entry = byAuthor.get(key);
     if (entry) {
       entry.posts.push(p);
-      entry.refs.push(...shortsRefs(p));
+      entry.refs.push(...shortMediaRefs(p));
     } else {
-      byAuthor.set(key, { posts: [p], refs: [...shortsRefs(p)] });
+      byAuthor.set(key, { posts: [p], refs: [...shortMediaRefs(p)] });
     }
   }
 
@@ -172,7 +171,7 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
     try {
       const media = await resolveMediaRefs(uniqueRefs, { username, provider }, isOwn ? 'media' : 'public_media');
       for (const p of entry.posts) {
-        const refIds = new Set(shortsRefs(p).map(mediaRefId));
+        const refIds = new Set(shortMediaRefs(p).map(mediaRefId));
         mediaByPost[p._id || ''] = media.filter((m) => m._id && refIds.has(m._id));
       }
     } catch {
@@ -184,12 +183,9 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
   for (const p of withMedia) {
     // The render-time gate (shorts.md): a real 9:16 video, re-derived from the
     // resolved media — not trusted from the client-asserted `short` tag.
-    const vertical = (mediaByPost[p._id || ''] || []).filter(
-      (m) => m.mime_type?.startsWith('video/') && m.width && m.height && m.width < m.height,
-    );
-    if (vertical.length === 1 && shortsRefs(p).length === 1
-      && (!p.short_media_ref || (p.media_refs?.length === 1 && (p.short_media_original || isShortCrop(vertical[0].width, vertical[0].height))))) {
-      shorts.push({ post: p, media: vertical[0] });
+    const media = mediaByPost[p._id || ''] || [];
+    if (media.length === 1 && isPostShortMedia(p, media[0])) {
+      shorts.push({ post: p, media: media[0] });
     }
   }
   // Group faces were resolved by readDiscoverFeed. Personal profile names

@@ -15,6 +15,7 @@ import { mentionedUsernames } from './mentions';
 import { hashtagTexts } from './hashtags';
 import { sendNotification } from './notifications';
 import { postStorageForm, StorageUploadError, withAbortDeadline } from '../lib/storageUpload';
+import { postWriteWasRejected, UncertainPostPublish } from '../lib/publishRecovery';
 
 /** Resolve group faces under their own readable groups, never as user profiles. */
 export async function resolvePostAuthors(posts: PostRecord[], isCurrent?: () => boolean): Promise<PostRecord[]> {
@@ -114,6 +115,7 @@ export async function createPost(
     media_refs: post.short_media_ref ? [...(post.media_refs || []), mediaRefId(post.short_media_ref)] : post.media_refs,
     short_media_ref: post.short_media_ref ? mediaRefId(post.short_media_ref) : undefined,
     short_media_original: post.short_media_ref && post.short_media_original ? true : undefined,
+    ...(post.client_publish_id && { client_publish_id: post.client_publish_id }),
     origin: post.origin,
     origin_id: post.origin_id,
     visibility: post.visibility,
@@ -161,16 +163,59 @@ export async function createPost(
 
   console.log('[social-feed] createPost — authorAs:', authorAs ?? 'self', 'target groups:', JSON.stringify(targetGroups), 'ad_preference:', JSON.stringify(adPreference ?? null));
 
-  const doc = await w.create('posts', body, {
+  const options = {
     groups: targetGroups,
     ...(adPreference ? { ad_preference: adPreference } : {}),
     ...(authorAs ? { author_as: authorAs } : {}),
-  });
+  };
+  let doc: V3Document;
+  try {
+    doc = await w.create('posts', body, options);
+  } catch (error) {
+    if (!post.client_publish_id || postWriteWasRejected(error)) throw error;
+    const readBack = createPostReadBack(w, token, post.client_publish_id, targetGroups, authorAs);
+    console.warn('[social-feed] post write response uncertain; checking read-only');
+    const found = await readBack();
+    if (!found) throw new UncertainPostPublish(async () => {
+      const result = await readBack();
+      return result && fromV3DocToPost(result);
+    });
+    doc = found;
+  }
   console.log('[social-feed] createPost — success, doc_id:', doc.doc_id);
   for (const username of mentionedUsernames(post.text)) {
     sendNotification({ username, provider: token.provider }, { type: 'post_mention', from: authorAs || token.username, ref_doc_id: doc.doc_id });
   }
   return fromV3DocToPost(doc);
+}
+
+function createPostReadBack(
+  w: ReturnType<typeof getV3Client>, owner: { username: string; provider: string }, marker: string, groups: string[], authorAs?: string,
+) {
+  const { username, provider } = owner;
+  const stillSame = () => {
+    const current = w.readToken();
+    return current?.username === username && current?.provider === provider;
+  };
+  let pending: Promise<V3Document | undefined> | undefined;
+  return async () => {
+    if (!stillSame()) return undefined;
+    // The SDK read is not cancelable. Keep one outstanding read rather than
+    // piling up requests if the user checks again while it is still hung.
+    pending ??= w.read('posts', { groups, limit: 50 }).then(rows => {
+      if (!stillSame()) return undefined;
+      const matches = rows.filter(doc => doc.body.client_publish_id === marker && (authorAs
+        ? doc.author_key === authorAs && doc.posted_by === username
+        : doc.author_key === username || doc.author_key === `${provider}/users/${username}`));
+      const unique = new Map(matches.map(doc => [doc.doc_id, doc]));
+      return unique.size === 1 ? [...unique.values()][0] : undefined;
+    }).catch(() => undefined).finally(() => { pending = undefined; });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race([pending, new Promise<undefined>(resolve => { timer = setTimeout(resolve, 5000); })]);
+      return stillSame() ? result : undefined;
+    } finally { clearTimeout(timer); }
+  };
 }
 
 /**

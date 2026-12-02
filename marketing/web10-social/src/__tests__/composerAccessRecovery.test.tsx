@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom';
 import { Web10Error } from '@/data/v3';
 import { StorageUploadError } from '@/lib/storageUpload';
+import { UncertainPostPublish } from '@/lib/publishRecovery';
 import { lucideMock } from './helpers/lucideMock';
 
 vi.mock('lucide-react', () => lucideMock);
@@ -52,6 +53,21 @@ async function draft() {
 }
 
 describe('composer access recovery at the actual upload/post failure', () => {
+  it('checks a lost publish reply without a second upload or post', async () => {
+    const check = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce({ _id: 'committed' });
+    mocks.create.mockRejectedValueOnce(new UncertainPostPublish(check));
+    const { onPostCreated } = await draft();
+    fireEvent.click(screen.getByTestId('post-submit'));
+    await screen.findByText(/couldn’t confirm whether your post/);
+    fireEvent.click(screen.getByRole('button', { name: 'Check post status' }));
+    await screen.findByText(/no second post was sent/);
+    expect(screen.getByTestId('composer-title')).toHaveValue('My song');
+    fireEvent.click(screen.getByRole('button', { name: 'Check post status' }));
+    await waitFor(() => expect(onPostCreated).toHaveBeenCalledTimes(1));
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.create.mock.calls[0][0].client_publish_id).toMatch(/^[\da-f]{32}$/);
+  });
   it('defaults an existing portrait upload to Short only without a crop', async () => {
     const { file, onPostCreated } = await draft();
     expect(screen.getByRole('radio', { name: /^Short only/ })).toBeChecked();

@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.37.1 local] **SOCIAL-PAIRED-VIDEO-REVIEW-REPAIRS** — align signed-in/foreign variant selection, preserve the draft on nested Escape, and prevent an ambiguous final media-post reply from causing a second write in the open composer.
+
 - [✓ 6.37.0 local] **SOCIAL-PORTRAIT-VIDEO-ONLY** — add Video only for portrait uploads without changing the Short only default. The landscape crop is required and is the sole published video in Video only.
 
 - [✓ 6.36.0 local] **SOCIAL-RECIPROCAL-VIDEO-CROPS** — optional landscape crop for Original video; Video + Short preserves the source and requires the missing orientation. Portrait defaults to Short only without a Video-only choice.

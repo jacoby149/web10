@@ -1,5 +1,6 @@
 import type { V3Document, V3FeedPost } from './v3';
 import type { KnobState } from '@/lib/powerMean';
+import { partitionShortMedia } from '@web10/discover/feed-query';
 
 // ── V3 document mapping ────────────────────────────────────────────────────
 // The v3 API returns V3Document (doc_id, author_key, collection_name, body,
@@ -47,6 +48,8 @@ export interface PostRecord {
   short_media_original?: boolean;
   /** A linked cut was declared but is absent from this authorized response. */
   short_media_unavailable?: boolean;
+  /** Write-only random marker for read-back after an ambiguous publish response. */
+  client_publish_id?: string;
   created_at: string;
   updated_at?: string;
   origin?: Origin;
@@ -152,8 +155,6 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
   const provider = extractProvider(doc.author_key);
   const refs = body.media_refs as PostRecord['media_refs'];
   const tags = doc.tags || (body.tags as string[]) || undefined;
-  const shortId = tags?.includes('short') && typeof body.short_media_ref === 'string' && body.short_media_ref;
-  const shortMedia = shortId && Array.isArray(refs) ? refs.find(ref => mediaRefId(ref) === shortId) : undefined;
   return {
     _id: doc.doc_id,
     title: (body.title as string) || undefined,
@@ -163,10 +164,7 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
     // — preserve them. A surface that paints from the one read (the Video
     // wall) renders thumbnails straight from these without a second media
     // round-trip; a write-path doc still carries bare doc_id strings.
-    media_refs: shortMedia ? refs!.filter(ref => mediaRefId(ref) !== shortId) : refs || undefined,
-    short_media_ref: shortMedia,
-    ...(shortMedia && body.short_media_original === true ? { short_media_original: true } : {}),
-    ...(shortId && !shortMedia ? { short_media_unavailable: true } : {}),
+    ...partitionShortMedia(Array.isArray(refs) ? refs : undefined, tags, body.short_media_ref, body.short_media_original),
     created_at: doc.created_at,
     updated_at: doc.updated_at,
     origin: (body.origin as Origin) || undefined,
