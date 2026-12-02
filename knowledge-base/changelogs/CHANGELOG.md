@@ -1,3 +1,6 @@
+6.33.19 || 02.12.2026
+research: bank the 16-vCPU Atlanta portable calibration. Exact parity and metadata receipts pass; average 346/348, peak 455/900, and 428 unfinished at +3 s with sampled CPU 98.1%. No sustained-capacity claim.
+
 6.33.18 || 02.12.2026
 research: admit the Atlanta 16-vCPU / 32-GB portable logger replay with a 4/22–16 GiB API/engine envelope and a verified minimum OS reserve. Keep the frozen 8×16 reader shape, 15/s burst, exact native receipts, and calibration-only scope.
 
