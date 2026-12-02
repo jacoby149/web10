@@ -1,6 +1,7 @@
 """Bounded reuse of pure SQL rendering, never permissions or query results."""
 
 from collections import OrderedDict
+from functools import wraps
 from threading import RLock
 
 
@@ -24,6 +25,7 @@ def memoize_sql(render, *, max_entries=512, max_bytes=32 * 1024**2):
     storage = OrderedDict()
     used = 0
 
+    @wraps(render)
     def cached(*args, **kwargs):
         nonlocal used
         try:

@@ -499,7 +499,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
             refresh_start = dau_slot_refresh.start(root, session, read_only_start)
         if skip_restore_spots:
-            if restore_proof is None or pretraffic is None or not approval.get('dau_query_cache'):
+            if restore_proof is None or pretraffic is None or not (approval.get('dau_query_cache') or approval.get('dau_no_app_cache')):
                 raise ValueError('skipping duplicate restore spots requires the proved cache runner')
         elif restore_proof is not None:
             spot = {index: packets[index] for index in (0, 74, 149)}

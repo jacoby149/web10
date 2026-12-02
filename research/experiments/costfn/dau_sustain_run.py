@@ -827,10 +827,11 @@ def diverse_host_admission(approval):
     if portable:
         import arm_f_cloud as cloud
 
-        compact = approval.get('costfn_task_id') == cloud.DAU_COMPACT_TASK
+        compact = cloud.memory_capped(approval)
+        capped32 = approval.get('costfn_task_id') == cloud.DAU_CAPPED_TASK
         if (not cloud.portable_replay(dict(approval, portable_snapshot_id=approval.get('dau_prepared_snapshot_id'))) or len(portable) != 64
-                or host['size'] != (cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU)
-                or host.get('expected_guest_logical_cpus') != (16 if compact else 64)):
+                or host['size'] != (cloud.DAU_CAPPED_SKU if capped32 else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU)
+                or host.get('expected_guest_logical_cpus') != (32 if capped32 else 16 if compact else 64)):
             raise ValueError('exact verified portable guest admission required')
     elif host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:
         raise ValueError('diverse-reader admission requires c-32 with 32 guest-visible logical CPUs')

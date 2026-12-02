@@ -22,15 +22,15 @@ def one(*args):
 
 
 def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, async_ledger=False, ingress_ledger=False,
-            direct_ingress=False, defer_stdout=False, log_writer=False, compact=False):
+            direct_ingress=False, defer_stdout=False, log_writer=False, compact=False, capped32=False):
     source = json.loads(source_file.read_bytes())
     cloud.validate(source)
     cloud.account(source)
-    successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress or defer_stdout or log_writer or compact
+    successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress or defer_stdout or log_writer or compact or capped32
     if successor:
-        previous = (625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
+        previous = (625625746 if capped32 else 625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
             else 625037518 if async_ledger else 624860780 if handler_ledger else 624785188)
-        if not (cloud.portable64(source) and source.get('droplet_id') == previous and source.get('cleanup_verified')):
+        if not (cloud.portable_replay(source) and source.get('droplet_id') == previous and source.get('cleanup_verified')):
             raise ValueError('closed Atlanta predecessor required for the slot comparison')
         volume = one('compute', 'volume', 'get', RETAINED_VOLUME)
         if (volume['id'], volume['name'], volume['region']['slug'], volume['size_gigabytes']) != (
@@ -42,8 +42,9 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
     if any(successor or not cloud.owned(row, source) for row in rows):
         raise ValueError('unexpected existing droplet; refusing to start another trial')
     sizes = cloud.api('compute', 'size', 'list')
-    sku = cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU
-    spec = (16, 32768, 80, cloud.DAU_COMPACT_HOURLY) if compact else (64, 131072, 80, cloud.DAU_PORTABLE64_HOURLY)
+    sku = cloud.DAU_CAPPED_SKU if capped32 else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU
+    spec = {cloud.DAU_CAPPED_SKU: (32, 65536, 80, cloud.DAU_CAPPED_HOURLY),
+        cloud.DAU_COMPACT_SKU: (16, 32768, 80, cloud.DAU_COMPACT_HOURLY)}.get(sku, (64, 131072, 80, cloud.DAU_PORTABLE64_HOURLY))
     shape, = [item for item in sizes if item['slug'] == sku]
     if (shape['vcpus'], shape['memory'], shape['disk'], shape['price_hourly']) != spec or (
             not shape['available'] or 'atl1' not in shape['regions']):
@@ -74,6 +75,9 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
         lease['costfn_task_id'] = cloud.DAU_LOG_WRITER_TASK
     if compact:
         lease['costfn_task_id'] = cloud.DAU_COMPACT_TASK
+    if capped32:
+        lease['costfn_task_id'] = cloud.DAU_CAPPED_TASK
+        lease['cache_arm'] = 'on'
     cloud.validate(lease)
     cloud.save(private / 'lease.json', lease)
     cloud.save(state, dict(root=str(private), lease=str(private / 'lease.json')))
@@ -137,8 +141,9 @@ def main():
     parser.add_argument('--defer-stdout', action='store_true')
     parser.add_argument('--log-writer', action='store_true')
     parser.add_argument('--compact', action='store_true')
+    parser.add_argument('--capped32', action='store_true')
     args = parser.parse_args()
-    if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger, args.direct_ingress, args.defer_stdout, args.log_writer, args.compact)) > 1:
+    if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger, args.direct_ingress, args.defer_stdout, args.log_writer, args.compact, args.capped32)) > 1:
         parser.error('choose one experiment')
     os.umask(0o077)
     if args.state.exists():
@@ -147,7 +152,7 @@ def main():
     else:
         private, lease = prepare(args.source_lease, args.state, slot_comparison=args.slot_comparison,
             handler_ledger=args.handler_ledger, async_ledger=args.async_ledger, ingress_ledger=args.ingress_ledger,
-            direct_ingress=args.direct_ingress, defer_stdout=args.defer_stdout, log_writer=args.log_writer, compact=args.compact)
+            direct_ingress=args.direct_ingress, defer_stdout=args.defer_stdout, log_writer=args.log_writer, compact=args.compact, capped32=args.capped32)
     cloud.validate(lease)
     cloud.account(lease)
     if not cloud.portable_replay(lease) or lease.get('cancelled'):
@@ -168,6 +173,8 @@ def main():
         raise ValueError('stored lease does not match the requested API log writer experiment')
     if (lease.get('costfn_task_id') == cloud.DAU_COMPACT_TASK) != args.compact:
         raise ValueError('stored lease does not match the requested compact experiment')
+    if (lease.get('costfn_task_id') == cloud.DAU_CAPPED_TASK) != args.capped32:
+        raise ValueError('stored lease does not match the requested cache pair')
     if not lease.get('droplet_id'):
         create(private, lease)
     if not (private / 'host.json').exists():

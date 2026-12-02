@@ -52,7 +52,8 @@ composition.tally.receipt['parts_sha256'] = proof['parts_sha256']
 ordinary_compile = p.compile_query
 ordinary_publish = f.documents.create_as
 inside_publication = ContextVar('dau_authorized_publication', default=False)
-render_tallied_main = memoize_sql(tallies.main)
+no_app_cache = f.admission.get('dau_no_app_cache') is True
+render_tallied_main = tallies.main if no_app_cache else memoize_sql(tallies.main)
 
 
 cache = None
@@ -174,16 +175,28 @@ if f.admission.get('dau_candidate_batch') is not None:
     from dau_candidate_batch import initial
     from dau_serving_bundle import EIGHT_PROFILES, headroom_enabled
 
-    if (f.admission['dau_candidate_batch'] != 'initial-union-v1' or cache is None or not f._windowed_prepare
+    if (f.admission['dau_candidate_batch'] != 'initial-union-v1' or (cache is None and not no_app_cache) or not f._windowed_prepare
             or headroom_enabled(f.admission) not in EIGHT_PROFILES):
         raise ValueError('initial candidate batching requires a sealed eight-worker shared-cache cell')
     f.initial_candidate_batch = initial
     f.observation.FIELDS += ('dau_initial_candidate_batches',)
-f.candidate = cached_candidate(f.candidate)
+if no_app_cache:
+    import dau_windowed_preparation as windowed
+
+    if cache is not None:
+        raise ValueError('cache-off arm must not open the shared cache')
+    followup_shape = followup_shape.__wrapped__
+    render_followup = render_followup.__wrapped__
+    for name in ('query_shape', 'page_shape', 'authority_lookup', 'prepare_lookup'):
+        setattr(windowed, name, getattr(windowed, name).__wrapped__)
+    # The candidate batch and canonical early authority check stay in place.
+    f.early_scope_certificate = certify
+else:
+    f.candidate = cached_candidate(f.candidate)
+    p._compile = memoize_sql(p._compile)
+    e.uniform_sql = memoize_sql(e.uniform_sql)
 e.use_uniform_copy = lambda: (e.uniform and not inside_publication.get() and not
     (f._windowed_prepare and inside_batched_prepare.get()))
-p._compile = memoize_sql(p._compile)
-e.uniform_sql = memoize_sql(e.uniform_sql)
 if cache is not None:
     f.early_scope_certificate = certify
 

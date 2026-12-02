@@ -27,6 +27,17 @@ ceiling, exact output/native log gates, and no sustained or higher-rate work.
 Same sealed data and image treatment, different host and memory envelope;
 attribute the result to the tested configuration, not to CPU count alone.
 
+**32-vCPU cache pair:** one fresh Atlanta guest with the boot-time `mem=32G`
+ceiling and the compact service caps above. The capped guest must report at
+least 3.75 GiB unassigned and at most 32 GiB usable RAM. Keep the new logger,
+candidate batching, exact oracle, direct route and offered workload in both
+arms. After banking cache-on, start fresh API processes and disable the DAU
+shared SQL cache and local query/render memoization for cache-off; retain
+Linux page cache, driver behavior and observation-only sampling/parse reuse.
+Use the same disposable DB with still-fresh verified delivery state and no
+writer. This fixed-order pair does not measure cold storage, unfamiliar
+readers, policy churn or sustained capacity.
+
 ## Native launch prerequisites
 
 The following full paired protocol remains available as a later confirmation;

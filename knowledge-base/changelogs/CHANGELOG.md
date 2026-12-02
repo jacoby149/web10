@@ -1,3 +1,6 @@
+6.33.20 || 02.12.2026
+research: add the same-guest 32-vCPU cache pair with a kernel 32 GiB RAM ceiling. Preserve the portable store, candidate batching, exact response and log gates, and allow the explicit cache-off arm without purging OS cache. Native results pending.
+
 6.33.19 || 02.12.2026
 research: bank the 16-vCPU Atlanta portable calibration. Exact parity and metadata receipts pass; average 346/348, peak 455/900, and 428 unfinished at +3 s with sampled CPU 98.1%. No sustained-capacity claim.
 

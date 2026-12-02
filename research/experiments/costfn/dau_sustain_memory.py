@@ -69,16 +69,17 @@ def expand_portable_overlay(root, *, proc=Path('/proc')):
     return budget
 
 
-def compact_budget(usable_bytes):
+def compact_budget(usable_bytes, *, capped32=False):
     reserved = sum(COMPACT_CAPS[key] for key in ('api_bytes', 'container_bytes', 'minio_bytes'))
-    if usable_bytes - reserved < 4 * GIB:
-        raise ValueError('compact caps require at least 4 GiB of unassigned guest RAM')
+    minimum_reserve = 15 * GIB // 4 if capped32 else 4 * GIB
+    if usable_bytes - reserved < minimum_reserve:
+        raise ValueError('compact caps require the declared unassigned guest RAM')
     return dict(**COMPACT_CAPS, guest_usable_bytes=usable_bytes, unassigned_bytes=usable_bytes - reserved)
 
 
-def compact_portable_overlay(root, *, proc=Path('/proc')):
+def compact_portable_overlay(root, *, proc=Path('/proc'), capped32=False):
     root = Path(root).resolve()
-    budget = compact_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'])
+    budget = compact_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'], capped32=capped32)
     work = json.loads((root.parent / 'portable-work.json').read_bytes())
     overlay_path = root / 'portable.overlay.json'
     if (root.parent.name != 'writer-arm' or work.get('state_root') != str(root)

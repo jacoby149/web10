@@ -34,7 +34,8 @@ def deadline_guard(lease, root):
     cloud.validate(lease)
     now = datetime.now(UTC)
     portable = cloud.portable_replay(lease)
-    compact = lease.get('costfn_task_id') == cloud.DAU_COMPACT_TASK
+    compact = cloud.memory_capped(lease)
+    capped32 = lease.get('costfn_task_id') == cloud.DAU_CAPPED_TASK
     expected = datetime.fromtimestamp(lease['budget_deadline'] if portable else lease['deadline'], UTC)
     actual = subprocess.check_output(['systemctl', 'show', 'fanout-hard-stop.timer',
         '-p', 'NextElapseUSecRealtime', '--value'], text=True).strip()
@@ -55,16 +56,18 @@ def deadline_guard(lease, root):
             raise ValueError('fresh delivery proof does not match this sealed copy')
     if not (ledger and not refresh.is_file()) and now >= datetime.fromisoformat(prepared['started_utc']) + timedelta(hours=22):
         raise ValueError('prepared reader delivery window too old to run writer-only experiment')
-    guest = run.verify_diverse_guest(min_cpus=16, min_memory_gib=30) if compact else run.verify_diverse_guest()
+    guest = run.verify_diverse_guest(min_cpus=32 if capped32 else 16, min_memory_gib=30) if compact else run.verify_diverse_guest()
     if portable:
         work = read(root.parent / 'portable-work.json')
-        cpus = 16 if compact else 64
+        cpus = 32 if capped32 else 16 if compact else 64
         if (guest['guest_logical_cpus'] != cpus or guest['process_available_logical_cpus'] != cpus
                 or work['export_sha256'] != lease.get('export_sha256') or work['status'] != 'NATIVE_REVALIDATION_REQUIRED'
                 or work['source_snapshot'] != cloud.PREPARED_DAU or Path(work['state_root']) != root):
             raise ValueError('admitted guest size or verified portable working copy mismatch')
     if compact:
-        guest['compact_memory_budget'] = memory.compact_budget(guest['guest_memory_bytes'])
+        guest['compact_memory_budget'] = memory.compact_budget(guest['guest_memory_bytes'], capped32=capped32)
+    if capped32 and ('mem=32G' not in Path('/proc/cmdline').read_text().split() or guest['guest_memory_bytes'] > 32 * serving.GIB):
+        raise ValueError('32-vCPU cache pair requires the verified kernel RAM ceiling')
     if lease.get('slot_arm') == 'expanded':
         guest['slot_memory_budget'] = memory.expanded_budget(guest['guest_memory_bytes'])
     return guest
@@ -111,14 +114,15 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
             raise ValueError('the shared cache is limited to the admitted eight-worker profiles')
         value['dau_query_cache'] = TAG
     if candidate_batch:
-        if query_cache is None:
+        if query_cache is None and not (lease.get('costfn_task_id') == cloud.DAU_CAPPED_TASK and lease.get('cache_arm') == 'off'):
             raise ValueError('candidate batching needs the admitted shared-cache successor')
         value['dau_candidate_batch'] = 'initial-union-v1'
-    compact = lease['costfn_task_id'] == cloud.DAU_COMPACT_TASK
+    compact = cloud.memory_capped(lease)
+    capped32 = lease['costfn_task_id'] == cloud.DAU_CAPPED_TASK
     if cloud.portable_replay(lease):
         value['dau_portable_64'] = lease['export_sha256']
         value['dau_host'] = dict(value['dau_host'], size=lease['size'], region='atl1',
-            expected_guest_logical_cpus=16 if compact else 64, price_hourly=lease['hourly_usd'],
+            expected_guest_logical_cpus=32 if capped32 else 16 if compact else 64, price_hourly=lease['hourly_usd'],
             storage_class='400 GiB network block volume', backstop_h=24)
     if lease['costfn_task_id'] in cloud.DAU_LEDGER_TASKS:
         value.update(dau_slot_ledger=True, dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES),
@@ -131,11 +135,15 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         value['dau_direct_ingress'] = True
     if lease['costfn_task_id'] == cloud.DAU_STDOUT_TASK:
         value['dau_defer_stdout'] = True
-    if lease['costfn_task_id'] in (cloud.DAU_LOG_WRITER_TASK, cloud.DAU_COMPACT_TASK):
+    if lease['costfn_task_id'] in (cloud.DAU_LOG_WRITER_TASK, cloud.DAU_COMPACT_TASK, cloud.DAU_CAPPED_TASK):
         value.update(dau_api_log_writer=True, dau_direct_ingress=True, dau_ingress_ledger=True,
             dau_defer_stdout=True, dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
     if compact:
         value['dau_envelope'] = dict(value['dau_envelope'], **serving.COMPACT_CAPS)
+    if capped32:
+        if lease.get('cache_arm') not in ('on', 'off'):
+            raise ValueError('explicit cache treatment required')
+        value['dau_no_app_cache'] = lease['cache_arm'] == 'off'
     if lease.get('slot_receipt_batch') is True:
         used = read(root / 'dau-slot-receipt-batch-used.json')
         if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK:
