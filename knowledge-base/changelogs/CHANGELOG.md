@@ -1,3 +1,6 @@
+6.33.17 || 02.12.2026
+research: bank the Atlanta API log writer B-only calibration. Peak finishes 884/900 within the offer and drains in 1.093 s; all 4,992 metadata inserts and exact responses reconcile. Same-class banked comparison, not same-host or sustained-capacity proof.
+
 6.33.16 || 02.12.2026
 research: wire the fresh Atlanta API log writer arm against the banked control, with timed ClickHouse log-insert reconciliation, direct ingress telemetry, fresh delivery admission and calibration-only scope. Native result pending.
 

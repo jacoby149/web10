@@ -3,7 +3,7 @@
 ### Lane: api-request-logging
 **Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
 - [✓ 6.33.14 local; native and rollout pending] **API request log writer** — preserve metadata-only rows, keep requests responsive during sink saturation, account for dropped/failed records, and do not change content delivery semantics.
-- [ ] **RD4-DAU-API-LOGGING-AB** — matched Atlanta direct-route replay with fixed deadlines, exact native metadata custody, no delivery writes and no capacity claim unless measured. [Contract](../../research/experiments/costfn/DAU-LOGGING-AB.md).
+- [✓ 6.33.17 B-only native calibration; sustained pending] **RD4-DAU-API-LOGGING-AB** — fresh Atlanta B clears the burst: 884/900 in-window and 0 outstanding at +3 s versus banked A's 490 and 388. Exact responses and 4,992 metadata insert terminals; no queue drops or higher-rate trial. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md).
 
 ### Lane: rd4-events-layout-clock
 **Owns:** research/experiments/costfn/, additive CI, serialized knowledge-base/ and AGENTS.md updates; ordinary API/production read-only.
