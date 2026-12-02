@@ -19,6 +19,14 @@ native ClickHouse before calling B comparable. `dau_logging_ab.py`'s same-host
 comparison stays strict; cross-guest differences are diagnostic, not a
 single-variable causal or capacity claim. Do not repeat A or raise load in B.
 
+**Compact follow-up:** after B clears the burst, run the identical offered
+schedule and 8×16 direct route on the Atlanta 16-vCPU / 32-GB SKU. Reserve at
+least 4 GiB of guest memory outside the 4 GiB API, 22 GiB engine container and
+512 MiB MinIO caps; ClickHouse's server limit is 16 GiB. Keep the 256-query
+ceiling, exact output/native log gates, and no sustained or higher-rate work.
+Same sealed data and image treatment, different host and memory envelope;
+attribute the result to the tested configuration, not to CPU count alone.
+
 ## Native launch prerequisites
 
 The following full paired protocol remains available as a later confirmation;

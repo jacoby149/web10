@@ -33,7 +33,8 @@ SEAL = '5f0f94833046ac2ef84479784caf252cc381a6f145784eab5709eb8977d0b361'
 def deadline_guard(lease, root):
     cloud.validate(lease)
     now = datetime.now(UTC)
-    portable = cloud.portable64(lease)
+    portable = cloud.portable_replay(lease)
+    compact = lease.get('costfn_task_id') == cloud.DAU_COMPACT_TASK
     expected = datetime.fromtimestamp(lease['budget_deadline'] if portable else lease['deadline'], UTC)
     actual = subprocess.check_output(['systemctl', 'show', 'fanout-hard-stop.timer',
         '-p', 'NextElapseUSecRealtime', '--value'], text=True).strip()
@@ -54,13 +55,16 @@ def deadline_guard(lease, root):
             raise ValueError('fresh delivery proof does not match this sealed copy')
     if not (ledger and not refresh.is_file()) and now >= datetime.fromisoformat(prepared['started_utc']) + timedelta(hours=22):
         raise ValueError('prepared reader delivery window too old to run writer-only experiment')
-    guest = run.verify_diverse_guest()
+    guest = run.verify_diverse_guest(min_cpus=16, min_memory_gib=30) if compact else run.verify_diverse_guest()
     if portable:
         work = read(root.parent / 'portable-work.json')
-        if (guest['guest_logical_cpus'] != 64 or guest['process_available_logical_cpus'] != 64
+        cpus = 16 if compact else 64
+        if (guest['guest_logical_cpus'] != cpus or guest['process_available_logical_cpus'] != cpus
                 or work['export_sha256'] != lease.get('export_sha256') or work['status'] != 'NATIVE_REVALIDATION_REQUIRED'
                 or work['source_snapshot'] != cloud.PREPARED_DAU or Path(work['state_root']) != root):
-            raise ValueError('64-vCPU guest or verified portable working copy mismatch')
+            raise ValueError('admitted guest size or verified portable working copy mismatch')
+    if compact:
+        guest['compact_memory_budget'] = memory.compact_budget(guest['guest_memory_bytes'])
     if lease.get('slot_arm') == 'expanded':
         guest['slot_memory_budget'] = memory.expanded_budget(guest['guest_memory_bytes'])
     return guest
@@ -110,10 +114,11 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         if query_cache is None:
             raise ValueError('candidate batching needs the admitted shared-cache successor')
         value['dau_candidate_batch'] = 'initial-union-v1'
-    if cloud.portable64(lease):
+    compact = lease['costfn_task_id'] == cloud.DAU_COMPACT_TASK
+    if cloud.portable_replay(lease):
         value['dau_portable_64'] = lease['export_sha256']
-        value['dau_host'] = dict(value['dau_host'], size=cloud.DAU_PORTABLE64_SKU, region='atl1',
-            expected_guest_logical_cpus=64, price_hourly=cloud.DAU_PORTABLE64_HOURLY,
+        value['dau_host'] = dict(value['dau_host'], size=lease['size'], region='atl1',
+            expected_guest_logical_cpus=16 if compact else 64, price_hourly=lease['hourly_usd'],
             storage_class='400 GiB network block volume', backstop_h=24)
     if lease['costfn_task_id'] in cloud.DAU_LEDGER_TASKS:
         value.update(dau_slot_ledger=True, dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES),
@@ -126,9 +131,11 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         value['dau_direct_ingress'] = True
     if lease['costfn_task_id'] == cloud.DAU_STDOUT_TASK:
         value['dau_defer_stdout'] = True
-    if lease['costfn_task_id'] == cloud.DAU_LOG_WRITER_TASK:
+    if lease['costfn_task_id'] in (cloud.DAU_LOG_WRITER_TASK, cloud.DAU_COMPACT_TASK):
         value.update(dau_api_log_writer=True, dau_direct_ingress=True, dau_ingress_ledger=True,
             dau_defer_stdout=True, dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
+    if compact:
+        value['dau_envelope'] = dict(value['dau_envelope'], **serving.COMPACT_CAPS)
     if lease.get('slot_receipt_batch') is True:
         used = read(root / 'dau-slot-receipt-batch-used.json')
         if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK:
@@ -224,7 +231,7 @@ def bind(root, lease, guest, original, cert, approval):
     save(replay_comp, dict(composition, droplet_id=session.host_id))
     save(replay_bundle, dict(bundle, host_id=session.host_id, task_id=approval['costfn_task_id'],
         run_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f'{approval["costfn_task_id"]}:{session.host_id}'))))
-    kind = 'create_from_portable' if cloud.portable64(lease) else 'create_from_snapshot'
+    kind = 'create_from_portable' if cloud.portable_replay(lease) else 'create_from_snapshot'
     save(root / 'dau-prepared-snapshot-restore.json', dict(host=session.host_id,
         snapshot_id=cloud.PREPARED_DAU, restore_action_id=lease['create_action_id'], restore_action_status='completed',
         restore_action_type=kind, portable_export_sha256=lease.get('export_sha256'),

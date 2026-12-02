@@ -1,3 +1,6 @@
+6.33.18 || 02.12.2026
+research: admit the Atlanta 16-vCPU / 32-GB portable logger replay with a 4/22–16 GiB API/engine envelope and a verified minimum OS reserve. Keep the frozen 8×16 reader shape, 15/s burst, exact native receipts, and calibration-only scope.
+
 6.33.17 || 02.12.2026
 research: bank the Atlanta API log writer B-only calibration. Peak finishes 884/900 within the offer and drains in 1.093 s; all 4,992 metadata inserts and exact responses reconcile. Same-class banked comparison, not same-host or sustained-capacity proof.
 

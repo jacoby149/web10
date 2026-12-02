@@ -21,6 +21,7 @@ GIB = 1024**3
 SLOT_API_BYTES = 4 * GIB
 SLOT_EXPANDED = 'atlas-32-80-74-v1'
 SLOT_EXPANDED_CAPS = dict(api_bytes=32 * GIB, container_bytes=80 * GIB, server_bytes=74 * GIB)
+COMPACT_CAPS = dict(api_bytes=4 * GIB, container_bytes=22 * GIB, server_bytes=16 * GIB, minio_bytes=GIB // 2)
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1

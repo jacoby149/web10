@@ -827,26 +827,32 @@ def diverse_host_admission(approval):
     if portable:
         import arm_f_cloud as cloud
 
-        if (not cloud.portable64(dict(approval, portable_snapshot_id=approval.get('dau_prepared_snapshot_id'))) or len(portable) != 64
-                or host['size'] != cloud.DAU_PORTABLE64_SKU or host.get('expected_guest_logical_cpus') != 64):
-            raise ValueError('exact verified portable 64-vCPU admission required')
+        compact = approval.get('costfn_task_id') == cloud.DAU_COMPACT_TASK
+        if (not cloud.portable_replay(dict(approval, portable_snapshot_id=approval.get('dau_prepared_snapshot_id'))) or len(portable) != 64
+                or host['size'] != (cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU)
+                or host.get('expected_guest_logical_cpus') != (16 if compact else 64)):
+            raise ValueError('exact verified portable guest admission required')
     elif host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:
         raise ValueError('diverse-reader admission requires c-32 with 32 guest-visible logical CPUs')
-    from dau_serving_bundle import expanded_slot_memory
+    from dau_serving_bundle import COMPACT_CAPS, expanded_slot_memory
 
-    if not expanded_slot_memory(approval) and (envelope['container_bytes'], envelope['server_bytes']) != (28 * 1024**3, 22 * 1024**3):
+    if portable and compact:
+        if any(envelope.get(key) != value for key, value in COMPACT_CAPS.items()):
+            raise ValueError('compact guest requires its explicit memory envelope')
+    elif not expanded_slot_memory(approval) and (envelope['container_bytes'], envelope['server_bytes']) != (28 * 1024**3, 22 * 1024**3):
         raise ValueError('diverse-reader admission retains the 28/22 GiB ClickHouse envelope')
+
     if approval.get('dau_reader_criterion') != readers.CRITERION:
         raise ValueError('explicit diverse-reader criterion binding required')
 
 
-def verify_diverse_guest():
+def verify_diverse_guest(*, min_cpus=32, min_memory_gib=32):
     online = os.cpu_count()
     available = len(os.sched_getaffinity(0))
     memory_kib = int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines()
         if line.startswith('MemTotal:')))
-    if min(online or 0, available) < 32 or memory_kib < 32 * 1024**2:
-        raise ValueError('guest exposes fewer than 32 logical CPUs or less than 32 GiB RAM')
+    if min(online or 0, available) < min_cpus or memory_kib < min_memory_gib * 1024**2:
+        raise ValueError(f'guest exposes fewer than {min_cpus} logical CPUs or less than {min_memory_gib} GiB RAM')
     return dict(guest_logical_cpus=online, process_available_logical_cpus=available,
         guest_memory_bytes=memory_kib * 1024, topology_claim='guest logical CPUs only')
 

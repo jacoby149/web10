@@ -71,6 +71,12 @@ class Session(arm_f_runtime.Session):
         version, _ = self.query('modern_engine', 'SELECT version()')
         cap, _ = self.query('modern_server_cap', "SELECT value FROM system.server_settings WHERE name='max_server_memory_usage'")
         expected = (28 * 1024**3, 22 * 1024**3)
+        from arm_f_cloud import DAU_COMPACT_TASK
+
+        if self.operation.get('costfn_task_id') == DAU_COMPACT_TASK:
+            from dau_serving_bundle import COMPACT_CAPS
+
+            expected = COMPACT_CAPS['container_bytes'], COMPACT_CAPS['server_bytes']
         if self.operation.get('dau_slot_memory') is not None:
             from dau_serving_bundle import expanded_slot_memory, SLOT_EXPANDED_CAPS
 
