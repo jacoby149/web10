@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.33.21 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
+
 - [✓ 6.33.19 native portability proof; burst drain missed] **RD4-DAU-COMPACT-LOGGER** — run the same 15/s burst and verify exact responses/metadata on the 16-vCPU / 32-GB Atlanta guest. CPU saturates at the observed rate; peak 455/900, no sustained capacity verdict. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-16-20261202/RESULTS.md).
 
 - [✓ 6.33.17 B-only native calibration; sustained pending] **RD4-DAU-API-LOGGING-AB** — compare the authorized fresh B arm with banked A. Peak 884/900, zero outstanding at +3 s and 4,992 exact metadata writes; no same-guest or sustained-capacity claim. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md).

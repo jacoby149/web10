@@ -1,3 +1,6 @@
+6.33.21 || 02.12.2026
+research: bank the capped-RAM 32-vCPU cache pair. Cache-on clears 15 feeds/s with exact custody. Cache-off costs 9.8× the API CPU per light feed and stops on one HTTP read error during average calibration; no cache-off peak result.
+
 6.33.20 || 02.12.2026
 research: add the same-guest 32-vCPU cache pair with a kernel 32 GiB RAM ceiling. Preserve the portable store, candidate batching, exact response and log gates, and allow the explicit cache-off arm without purging OS cache. Native results pending.
 

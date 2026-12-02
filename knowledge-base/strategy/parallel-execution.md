@@ -5,6 +5,7 @@
 - [✓ 6.33.14 local; native and rollout pending] **API request log writer** — preserve metadata-only rows, keep requests responsive during sink saturation, account for dropped/failed records, and do not change content delivery semantics.
 - [✓ 6.33.17 B-only native calibration; sustained pending] **RD4-DAU-API-LOGGING-AB** — fresh Atlanta B clears the burst: 884/900 in-window and 0 outstanding at +3 s versus banked A's 490 and 388. Exact responses and 4,992 metadata insert terminals; no queue drops or higher-rate trial. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md).
 - [✓ 6.33.19 native portability proof; burst drain missed] **RD4-DAU-COMPACT-LOGGER** — the verified sealed store and exact responses move to 16 vCPUs without rebuilding. At unchanged load, CPU is 98.1% busy and 428 feeds remain at +3 s. No sustained result. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-16-20261202/RESULTS.md).
+- [✓ 6.33.21 cache-on calibration pass; cache-off peak not run] **RD4-DAU-CAPPED-CACHE-PAIR** — boot-cap the 32-vCPU guest at 32 GiB; preserve cache-on's exact burst pass and cache-off's exact preflight, 9.8× light CPU, and HTTP stop during average calibration. No randomized, peak cache-off or sustained comparison. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
 
 ### Lane: rd4-events-layout-clock
 **Owns:** research/experiments/costfn/, additive CI, serialized knowledge-base/ and AGENTS.md updates; ordinary API/production read-only.
