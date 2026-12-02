@@ -46,6 +46,16 @@ describe('posts v3 data layer', () => {
   });
 
   describe('createPost (v3: create in posts collection)', () => {
+    it('writes both media references once under the post’s existing audience', async () => {
+      mock.create.mockImplementation(async (_service, body) => ({ doc_id: 'p', author_key: 'alice', body, created_at: '2026-12-02T00:00:00Z' }));
+      const groups = ['web10.app/groups/web10/discover'];
+      const post = await createPost({ media_refs: ['original'], short_media_ref: 'cut', tags: ['short', 'music'], created_at: '2026-12-02T00:00:00Z' }, groups);
+      expect(mock.create).toHaveBeenCalledExactlyOnceWith('posts', expect.objectContaining({
+        media_refs: ['original', 'cut'], short_media_ref: 'cut', tags: ['short', 'music'],
+      }), { groups });
+      expect(post).toMatchObject({ _id: 'p', media_refs: ['original'], short_media_ref: 'cut' });
+    });
+
     it('derives body hashtags on create and edit without reclassifying document tags', async () => {
       mock.create.mockResolvedValue({ doc_id: 'p', author_key: 'alice', body: {}, created_at: '2026-11-12T00:00:00Z' });
       mock.update.mockResolvedValue({ doc_id: 'p', author_key: 'alice', body: {}, created_at: '2026-11-12T00:00:00Z' });

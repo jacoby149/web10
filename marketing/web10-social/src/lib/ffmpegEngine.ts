@@ -11,8 +11,7 @@
 // COOP/COEP headers. Lazy-loaded on editor open (the intent signal) — the
 // no-op fast path (unedited videos) never touches it.
 
-import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { fetchFile } from '@ffmpeg/util';
+import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg';
 // Self-host the core: `?url` makes Vite emit each file as an asset served from
 // OUR origin (not unpkg). `@ffmpeg/core` → the JS loader, `@ffmpeg/core/wasm`
 // → the WASM binary (the package's two export subpaths).
@@ -21,6 +20,7 @@ import wasmURL from '@ffmpeg/core/wasm?url';
 
 let ffmpeg: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
+let editTail: Promise<unknown> = Promise.resolve();
 
 /**
  * Load the ffmpeg.wasm core (singleton). The core is fetched once and cached
@@ -33,7 +33,12 @@ export function loadFFmpeg(): Promise<FFmpeg> {
   if (loading) return loading;
   loading = (async () => {
     const ff = new FFmpeg();
-    await ff.load({ coreURL, wasmURL });
+    try {
+      await ff.load({ coreURL, wasmURL });
+    } catch (error) {
+      ff.terminate();
+      throw error;
+    }
     ffmpeg = ff;
     return ff;
   })();
@@ -58,19 +63,22 @@ export interface TranscodeOptions {
  * be valid + trimmed + cropped — the preset is `veryfast` (fast, good enough for
  * social; the node's ffmpeg is the final-quality path).
  */
-export async function transcodeWithFFmpeg(
+export function transcodeWithFFmpeg(
   file: File,
   opts: TranscodeOptions,
   onProgress?: (fraction: number) => void,
 ): Promise<Blob> {
-  const ff = await loadFFmpeg();
-  const inputName = 'input.mp4';
-  const outputName = 'output.mp4';
+  const edit = editTail.then(() => runEdit(file, opts, onProgress));
+  editTail = edit.catch(() => {}); // a failed edit must not poison the next one
+  return edit;
+}
 
-  // The worker FS persists per-instance — clear any stale files from a prior run.
-  await ff.deleteFile(inputName).catch(() => {});
-  await ff.deleteFile(outputName).catch(() => {});
-  await ff.writeFile(inputName, await fetchFile(file));
+async function runEdit(file: File, opts: TranscodeOptions, onProgress?: (fraction: number) => void): Promise<Blob> {
+  const ff = await loadFFmpeg();
+  const inputDir = '/edit-source';
+  const inputName = `${inputDir}/input`;
+  const outputName = 'output.mp4';
+  let mounted = false;
 
   // ffmpeg.wasm emits progress events as it processes the input — a good
   // spinner estimate for a trim (the output is shorter, so it's approximate).
@@ -106,13 +114,19 @@ export async function transcodeWithFFmpeg(
   ];
 
   try {
+    // Keep the source as a File backed by the browser rather than copying all
+    // of its bytes into JS and then into the worker's memory filesystem.
+    await ff.createDir(inputDir);
+    mounted = await ff.mount(FFFSType.WORKERFS, { blobs: [{ name: 'input', data: file }] }, inputDir);
+    if (!mounted) throw new Error('Could not open the video in the editor.');
     const code = await ff.exec(args);
     if (code !== 0) throw new Error(`ffmpeg exited with code ${code}`);
     const data = await ff.readFile(outputName);
     return new Blob([data as Uint8Array], { type: 'video/mp4' });
   } finally {
     ff.off('progress', onFFProgress);
-    await ff.deleteFile(inputName).catch(() => {});
+    if (mounted) await ff.unmount(inputDir).catch(() => {});
+    await ff.deleteDir(inputDir).catch(() => {});
     await ff.deleteFile(outputName).catch(() => {});
   }
 }

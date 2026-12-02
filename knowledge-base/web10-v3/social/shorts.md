@@ -17,6 +17,41 @@ A fan opens Shorts. They land on **the wall** — a responsive grid of 9:16 vert
 
 That is the whole goal. Everything below is in service of it.
 
+## Optional Shorts cut
+
+For a single landscape or square upload, **Post video as** offers three choices:
+**Original video** (default, Posts and Video, optional 16:9 crop), **Video + Short**
+(original in Posts/Video/Watch, linked 9:16 crop in Shorts) and **Short only**
+(upload only the 9:16 crop to Posts/Shorts). Both Shorts choices for a landscape
+source require an applied crop before submission. A portrait source defaults
+to **Short only**, which uploads the original without a crop. **Video only**
+requires a 16:9 crop and uploads only that version to Posts/Video/Watch.
+**Video + Short** requires the same landscape crop but also retains the
+original portrait file for Shorts. **Mark as music** remains independent.
+
+One post, two media records, one caption, audience and
+engagement thread. Keep normal post rendering from treating the cut as an
+extra carousel slide. Publish only after both media records are confirmed;
+retry keeps any completed half pinned to the exact draft and never silently
+publishes a half-finished pair. Recheck the variant's resolved video type and
+portrait dimensions; fail closed on a missing variant or audience mismatch.
+No new node collection or automatic fallback to multipart is implied.
+
+Duration/encoding: there is no Shorts-specific time limit. A creator can crop
+the full duration or optionally trim it. The browser worker mounts the original
+file without copying it wholesale into its memory filesystem; the encoded
+output still uses memory. Both files remain subject to the ordinary attachment
+limits. The standard composer path owns the pair; the default-off resumable
+queue does not yet carry two media files for one post.
+
+Local Chromium exercised real browser encoding and storage requests at desktop
+and 375px, including a lightweight 10:01 fixture at 375px. A forced `503` for
+the cut leaves zero posts; retry reuses the confirmed original and sends only
+the cut again. The original upload is byte-for-byte unchanged. Read controls
+cover missing, unresolved, non-video and wrong-ratio variants. Live-node
+Video/Watch/Shorts, Android/iOS memory and lock-screen behavior, near-cap files,
+foreign sources and full publication idempotence remain acceptance work.
+
 ## A short is a post, not a new thing
 
 The load-bearing fact: **in web10, a post appears in a feed because it is attached to a group the reader can read.** One `posts` collection; groups define access (D30/D58). A short is *already* a public post, so it is *already* attached to the discover group. **The Shorts feed is a *view* over the discover group, filtered to shorts — not a new place, not a new group, not a new collection.**

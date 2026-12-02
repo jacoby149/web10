@@ -41,6 +41,12 @@ export interface PostRecord {
   // mime_type, filename, size_bytes, read_url} with a fresh presigned
   // read_url on every read).
   media_refs?: (string | ResolvedMediaRef)[];
+  /** Optional 9:16 rendition, excluded from the ordinary post carousel. */
+  short_media_ref?: string | ResolvedMediaRef;
+  /** A paired post uses the existing portrait upload, not a 9:16 re-encode. */
+  short_media_original?: boolean;
+  /** A linked cut was declared but is absent from this authorized response. */
+  short_media_unavailable?: boolean;
   created_at: string;
   updated_at?: string;
   origin?: Origin;
@@ -144,6 +150,10 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
   const body = doc.body as Record<string, unknown>;
   const username = extractUsername(doc.author_key);
   const provider = extractProvider(doc.author_key);
+  const refs = body.media_refs as PostRecord['media_refs'];
+  const tags = doc.tags || (body.tags as string[]) || undefined;
+  const shortId = tags?.includes('short') && typeof body.short_media_ref === 'string' && body.short_media_ref;
+  const shortMedia = shortId && Array.isArray(refs) ? refs.find(ref => mediaRefId(ref) === shortId) : undefined;
   return {
     _id: doc.doc_id,
     title: (body.title as string) || undefined,
@@ -153,14 +163,17 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
     // — preserve them. A surface that paints from the one read (the Video
     // wall) renders thumbnails straight from these without a second media
     // round-trip; a write-path doc still carries bare doc_id strings.
-    media_refs: (body.media_refs as (string | ResolvedMediaRef)[]) || undefined,
+    media_refs: shortMedia ? refs!.filter(ref => mediaRefId(ref) !== shortId) : refs || undefined,
+    short_media_ref: shortMedia,
+    ...(shortMedia && body.short_media_original === true ? { short_media_original: true } : {}),
+    ...(shortId && !shortMedia ? { short_media_unavailable: true } : {}),
     created_at: doc.created_at,
     updated_at: doc.updated_at,
     origin: (body.origin as Origin) || undefined,
     origin_id: (body.origin_id as string) || undefined,
     visibility: (body.visibility as Visibility) || undefined,
     location: (body.location as PostLocation) || undefined,
-    tags: doc.tags || (body.tags as string[]) || undefined,
+    tags,
     // The hashtag index (D110): app-derived body content (the write layer
     // parsed the markdown), opaque to the node — mapped exactly like the
     // body-carried fields (never from the doc `tags` column).

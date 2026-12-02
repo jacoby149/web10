@@ -138,3 +138,20 @@ This is the feature that turns the architecture into a product claim: the delive
 - The streaming layers: `streaming.md` (in this folder)
 - Client-side pre-encode (ffmpeg.wasm): `client-side-transcoding.md` (in this folder)
 - Decision record: D44 (HLS is v3, P2P stays v4) in `../../../strategy/decisions.md`
+## Standard composer transfer recovery
+
+At the Social -> object-storage boundary, a visible HTTP rejection, explicit browser abort, idle transfer and unreadable network response are different outcomes. An unreadable response does not establish that the file was too large, that the device was offline, or that storage did not receive the bytes. The progress path stops a transfer after two minutes without byte progress or a response; slow transfers that keep moving are not subject to that two-minute total limit. A failed transfer never proceeds to metadata confirmation. The open composer keeps the draft and supports a deliberate retry (new signed form); it does not resend silently or claim to resume. A visible storage 401/403 is not a Social app-permission prompt. The file cap and default-off multipart policy remain unchanged.
+
+| When the creator… | Expected behavior and evidence |
+| --- | --- |
+| Posts a short video with Music checked | Chromium drives the real picker, poster capture and cross-origin transfer. A failed upload creates no post. A successful explicit retry preserves the title, caption, file and Music mark. |
+| Has a working poster upload but blocked video preflight | Chromium observes a poster POST and a video OPTIONS, but no video POST. The error does not blame file size. |
+| Hits a proxy size limit, loses the connection mid-body, or storage's reply is unreadable | Chromium tests a visible 413, a socket reset after partial bytes, and a CORS-blocked response after the full body. Only a visible 413 gets size-specific guidance. The app issues one transfer per file per tap; the browser may replay an interrupted connection below the app. |
+| Has a slow or stalled uplink | Timer controls cover progress without a known total, repeated byte counts, explicit abort and a stuck response after the last byte. No metadata confirmation on failed transfer. |
+| Taps twice, cannot obtain a form, loses the poster upload, or hits a metadata or post error | Local controls cover single-flight submission, no original transfer after poster failure, no implicit resend after confirmation failure, and reuse of a fully confirmed upload after a post permission denial. An ambiguous confirmation/post response still does not guarantee idempotent manual retry. |
+
+The poster's small, non-progress transfer has its own two-minute deadline; it must not leave the composer waiting indefinitely before the original even starts. After metadata confirmation, bound the best-effort transcode enqueue wait to 15 seconds. Timing out does not undo the confirmed upload, prove the node discarded the enqueue or imply the video is already transcoded. Neither deadline is a total-time limit on the original file transfer.
+
+If a metadata confirmation gets an ambiguous response, Social tries one read of recent media for the same account, requiring one exact match by storage key and metadata. It never automatically issues a second confirm and does not assume absence from that bounded read means the write failed.
+
+Open: same-node and reverse-proxy verification, HTTPS/presign expiry and near-cap files, physical Android/iOS lock and network handoff, stalled form/confirmation API steps, and fully idempotent confirmation/publication. The standard confirm endpoint generates a document ID each time it is called; a failed read-back leaves the outcome unknown. The isolated Chromium fixture does not identify which failure affected the reported phone upload.
