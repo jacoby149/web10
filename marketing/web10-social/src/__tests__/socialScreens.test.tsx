@@ -1023,6 +1023,19 @@ describe('Layout', () => {
     expect(profileCard.compareDocumentPosition(appearance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it.each([false, true])('offers Podcasts under desktop and phone More (signed out: %s)', async (isAnon) => {
+    const { default: Layout } = await import('@/components/Social/Layout');
+    render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon={isAnon} onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
+    expect(screen.queryByText('Podcasts')).not.toBeInTheDocument();
+    for (const device of ['desktop', 'mobile']) {
+      const trigger = screen.getByTestId(`nav-more-${device}`);
+      fireEvent.click(trigger);
+      fireEvent.click(screen.getByTestId(`nav-podcasts-${device}`));
+      expect(trigger).toHaveAttribute('aria-current', 'page');
+      expect(screen.queryByTestId(`nav-podcasts-${device}`)).not.toBeInTheDocument();
+    }
+  });
+
   it.each([false, true])('offers public About and rating links in desktop and phone More (signed out: %s)', async (isAnon) => {
     const { default: Layout } = await import('@/components/Social/Layout');
     render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon={isAnon} onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);

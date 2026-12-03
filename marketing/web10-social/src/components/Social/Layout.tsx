@@ -54,6 +54,7 @@ const feedItem = { path: '/feed', icon: Flame, label: 'Posts', testId: 'nav-feed
 const videoItem = { path: '/video', icon: Video, label: 'Video', testId: 'nav-video' };
 const shortsItem = { path: '/shorts', icon: Clapperboard, label: 'Shorts', testId: 'nav-shorts' };
 const musicItem = { path: '/music', icon: Music, label: 'Music', testId: 'nav-music' };
+const podcastsPath = '/podcasts';
 // One consumption dock for signed-in and signed-out readers; never fork its order.
 const bottomNavItems = [feedItem, videoItem, shortsItem, musicItem];
 const peopleItem = { path: '/people', icon: Users, label: 'People', testId: 'nav-people' };
@@ -376,10 +377,11 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               data-testid="nav-more-desktop"
               aria-haspopup="menu"
               aria-expanded={moreMenuOpen}
+              aria-current={isActive(podcastsPath) ? 'page' : undefined}
               onClick={() => setMoreMenuOpen((o) => !o)}
               className={cn(
                 'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
-                moreMenuOpen
+                isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : moreMenuOpen
                   ? 'bg-elevated/80 text-foreground'
                   : 'text-muted-foreground hover:text-foreground hover:bg-elevated/80 hover:border hover:border-border/50',
               )}
@@ -414,6 +416,12 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     {nodeSettingsItem.label}
                   </button>
                 )}
+                <button type="button" role="menuitem" data-testid="nav-podcasts-desktop"
+                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                  onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
+                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                  <Radio className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                </button>
                 <MoreAboutLinks menu />
                 <p className="px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
                   Coming soon
@@ -719,7 +727,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
           <button
             data-testid="nav-more-mobile"
             aria-label={!isAnon && messagesUnread > 0 ? `More, ${messagesUnread > 99 ? '99+' : messagesUnread} unread messages` : 'More'}
-            aria-current={isActive(peopleItem.path) || (!isAnon && isActive(messagesItem.path)) ? 'page' : undefined}
+            aria-current={isActive(peopleItem.path) || isActive(podcastsPath) || (!isAnon && isActive(messagesItem.path)) ? 'page' : undefined}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
             className="chrome-nav-item relative min-w-0 flex-1 flex flex-col items-center justify-center gap-1 min-h-12 py-2 text-foreground"
@@ -828,7 +836,12 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                 </>}
               </div>
 
-              <MoreAboutLinks />
+               <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
+                 aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                 className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                 <Radio className="h-5 w-5" strokeWidth={1.75} />Podcasts
+               </button>
+               <MoreAboutLinks />
               <div className="mt-4 pt-3 border-t border-border/60">
                 <p className="px-3 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
                   Coming soon

@@ -1,3 +1,6 @@
+6.34.0 || 02.12.2026
+feat(social): add Podcasts under desktop and mobile More. Audio and video episodes reuse Music's browsing, playlists, queue and player, with their own catalog and Saved Podcasts. The composer can mark an upload as a podcast without changing audience rules or adding a dock slot. No node API or catalog import.
+
 6.33.7 || 02.12.2026
 fix(marketing): the web10 Social listing’s Open button now launches Social in the current tab, leaving the App Store in Back history rather than a separate tab during sign-in. Other listings and rating sign-in are unchanged. Desktop and 375px Chromium confirm the launch and Back behavior with a fixture destination; physical Android sign-in and rollout remain unverified.
 

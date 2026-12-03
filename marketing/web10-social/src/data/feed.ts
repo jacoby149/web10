@@ -7,7 +7,7 @@ import { resolveMediaRefs, resolvePostAuthors } from './posts';
 import { readReactionDocuments } from './reactions';
 import type { MediaRecord } from './types';
 import { knobStateToSort } from '@/lib/powerMean';
-import { musicTrackFromPost, type MusicTrack } from './musicTrack';
+import { musicTrackFromPost, type ListeningTag, type MusicTrack } from './musicTrack';
 import { peopleFaceSql, facePrepare } from '@web10/discover/face';
 export type { MusicTrack } from './musicTrack';
 
@@ -259,9 +259,9 @@ export interface MusicPage {
  *      that drops fakes: a doc tagged `music` whose media is neither a real
  *      audio nor a video file).
  */
-export async function readMusicPage(limit = 50, offset = 0): Promise<MusicPage> {
+export async function readMusicPage(limit = 50, offset = 0, tag: ListeningTag = 'music'): Promise<MusicPage> {
   const docs = await getV3Client().read('posts', {
-    groups: [getDiscoverGroupId()], limit, offset, tags: ['music'], surface: 'music',
+    groups: [getDiscoverGroupId()], limit, offset, tags: [tag], ...(tag === 'music' ? { surface: 'music' } : {}),
   });
   const hasMore = docs.length >= limit;
   const nextOffset = offset + docs.length;
@@ -309,7 +309,7 @@ export async function readMusicPage(limit = 50, offset = 0): Promise<MusicPage> 
 
   const tracks: MusicTrack[] = [];
   for (const p of withMedia) {
-    const track = musicTrackFromPost(p, mediaByPost[p._id || ''] || []);
+    const track = musicTrackFromPost(p, mediaByPost[p._id || ''] || [], tag);
     if (track) tracks.push(track);
   }
   console.log('[music-feed] attachment gate', { candidates: withMedia.length, tracks: tracks.length });

@@ -1,14 +1,16 @@
 import { getV3Client } from './v3';
 import { readPostById, resolveMediaRefs } from './posts';
 import { createCollection, getMyCollections, readCollection, savePostToCollection, removePostFromCollection, type CollectionRecord } from './saved';
-import { musicTrackFromPost, type MusicTrack } from './musicTrack';
+import { musicTrackFromPost, type ListeningTag, type MusicTrack } from './musicTrack';
 export { musicTrackFromPost } from './musicTrack';
 
 /** Reserved group path segment. CollectionRecord.slug strips its first saved-. */
 export const SAVED_MUSIC_SLUG = 'saved-saved-music';
 
-export function findSavedMusicCollection(collections: CollectionRecord[]): CollectionRecord | undefined {
-  return collections.find((collection) => `saved-${collection.slug}` === SAVED_MUSIC_SLUG);
+const savedSlug = (tag: ListeningTag) => tag === 'podcast' ? 'saved-podcasts' : 'saved-music';
+
+export function findSavedMusicCollection(collections: CollectionRecord[], tag: ListeningTag = 'music'): CollectionRecord | undefined {
+  return collections.find((collection) => collection.slug === savedSlug(tag));
 }
 
 function sessionCheck(assertCurrent?: () => void) {
@@ -26,7 +28,7 @@ function sessionCheck(assertCurrent?: () => void) {
   } };
 }
 
-export async function readMusicCollection(groupId: string): Promise<{ tracks: MusicTrack[]; skipped: number; name: string; visibility: 'private' | 'public' }> {
+export async function readMusicCollection(groupId: string, tag: ListeningTag = 'music'): Promise<{ tracks: MusicTrack[]; skipped: number; name: string; visibility: 'private' | 'public' }> {
   const session = sessionCheck();
   console.log('[music-library] collection read start');
   const contents = await readCollection(groupId);
@@ -46,7 +48,7 @@ export async function readMusicCollection(groupId: string): Promise<{ tracks: Mu
   const tracks: MusicTrack[] = [];
   for (const item of contents.posts) {
     if (item.unavailable || !item.post) continue;
-    const track = musicTrackFromPost(item.post, Object.values(contents.mediaMap));
+    const track = musicTrackFromPost(item.post, Object.values(contents.mediaMap), tag);
     if (track) tracks.push(track);
   }
   const skipped = contents.posts.length - tracks.length;
@@ -62,29 +64,29 @@ export async function readMusicCollection(groupId: string): Promise<{ tracks: Mu
   };
 }
 
-export async function readMusicTrack(postId: string): Promise<MusicTrack | null> {
+export async function readMusicTrack(postId: string, tag: ListeningTag = 'music'): Promise<MusicTrack | null> {
   const session = sessionCheck();
   const post = await readPostById(postId);
   session.check();
   if (!post) return null;
   const media = await resolveMediaRefs(post.media_refs || []);
   session.check();
-  return musicTrackFromPost(post, media);
+  return musicTrackFromPost(post, media, tag);
 }
 
 /** saved is the CURRENT state: true removes; false saves. Caller serializes mutations
  * and supplies a mount/session-generation guard; no creation is shared across lifecycles. */
-export async function toggleSavedMusic(postId: string, saved: boolean, assertCurrent?: () => void): Promise<{ groupId: string }> {
+export async function toggleSavedMusic(postId: string, saved: boolean, assertCurrent?: () => void, tag: ListeningTag = 'music'): Promise<{ groupId: string }> {
   if (!postId) throw new Error('cannot save a post without an id');
   const session = sessionCheck(assertCurrent);
   if (!session.key || !getV3Client().isSignedIn()) throw new Error('not authenticated');
   console.log('[music-library] mutation start', { remove: saved });
   const collections = await getMyCollections();
   session.check();
-  let groupId = findSavedMusicCollection(collections)?.groupId;
+  let groupId = findSavedMusicCollection(collections, tag)?.groupId;
   if (!groupId && !saved) {
     session.check();
-    groupId = await createCollection('Saved Music', { slug: 'saved-music', assertCurrent: session.check });
+    groupId = await createCollection(tag === 'podcast' ? 'Saved Podcasts' : 'Saved Music', { slug: savedSlug(tag), assertCurrent: session.check });
     session.check();
   }
   if (!groupId) throw new Error('Saved Music collection not found');

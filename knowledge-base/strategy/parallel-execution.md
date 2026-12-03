@@ -1,5 +1,10 @@
 # Parallel Execution
 
+### Lane: social-podcasts
+**Owns:** Social listening screen, More navigation, composer/queued publish tagging, focused tests and browser fixtures. No API/SDK, deployment or catalog-import work.
+- [✓ 6.34.0 local] **Podcasts in Social More** — share the Music experience, keep the episode catalog and Saved Podcasts separate, and preserve player deep links and the five-item phone dock. [Contract](podcasts.md).
+- [ ] **Podcasts connected acceptance** — on an isolated node, publish an audio and a video episode through the existing composer, open public links signed out, verify audio/video playback and Music separation, and exercise first/return Saved Podcasts and mixed playlists. Owns Social listening/composer and focused e2e fixtures; no production writes. Acceptance: dated real-node, desktop/375px receipts, with physical-phone and rollout limits called out separately.
+
 ### Lane: rd4-events-layout-clock
 **Owns:** research/experiments/costfn/, additive CI, serialized knowledge-base/ and AGENTS.md updates; ordinary API/production read-only.
 - [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — matched Atlanta serving shape without HTTP receipt flush, independent writer custody and all exact responses; 489/900 finish in-window, 393 still waiting at drain and 246 before the first active server trace. No sustained run; verified archives and cleanup. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).

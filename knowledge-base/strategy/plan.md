@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.34.0 local] **Podcasts in Social More** — the Music listening screen and transport, branded for explicitly tagged audio/video episodes. Separate Saved Podcasts; no new primary dock slot or node API. [Contract](podcasts.md).
+
 - [✓ 6.33.7 local] **Open Social from the App Store in the current tab** — launch the canonical Social destination before sign-in and leave the listing in Back history. Other listings and review sign-in stay unchanged. Physical Android sign-in remains open.
 
 - [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).

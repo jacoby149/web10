@@ -9,6 +9,7 @@ import { getPreset, PRESETS, type KnobState } from '@/lib/powerMean';
 import { KnobRack } from '@/components/Discover/KnobRack';
 import { FeedSourcesEditor } from './FeedSourcesEditor';
 import { useFeedSources } from './useFeedSources';
+import type { ListeningTag } from '@/data/musicTrack';
 
 const keys: (keyof KnobState)[] = ['recency', 'likes', 'comments', 'halfLife', 'character'];
 const emptyPosts: PostRecord[] = [];
@@ -24,7 +25,8 @@ export function tunedShort(post: PostRecord) {
 }
 
 /** One owned paging session per media surface. Catalog rows are not approval. */
-export function useTunedSurface(tag: 'short' | 'music') {
+export function useTunedSurface(tag: 'short' | ListeningTag) {
+  const trackList = tag !== 'short';
   const control = useFeedSources();
   const acting = useActingAuthor();
   const [params, setParams] = useSearchParams();
@@ -64,7 +66,7 @@ export function useTunedSurface(tag: 'short' | 'music') {
     setState(previous => ({ ...previous, loading: true }));
     console.info('[tuned-surface] page started', { tag });
     try {
-      const page = await active.next(tag === 'music' ? prefix => {
+      const page = await active.next(trackList ? prefix => {
         if (live.current !== captured || reader.current !== active) return;
         setState(previous => ({ ...previous,
           posts: [...new Map([...previous.posts, ...prefix].map(post => [surfaceKey(post), post])).values()] }));
@@ -84,7 +86,7 @@ export function useTunedSurface(tag: 'short' | 'music') {
     } catch {
       if (live.current === captured && reader.current === active) setState(previous => ({ ...previous, loading: false }));
     } finally { if (reader.current === active) pending.current = false; }
-  }, [tag]);
+  }, [tag, trackList]);
   useEffect(() => {
     cursor.current = undefined;
     pages.current = 0;
@@ -103,9 +105,9 @@ export function useTunedSurface(tag: 'short' | 'music') {
     const options = { sources: JSON.parse(destinations), homeOrigin: control.home,
       credential: control.credential, knobState: knobs, actingAuthor: acting || undefined,
       groupMode: 'discover' as const, tags: [tag],
-      prepareAds: tag !== 'music',
+      prepareAds: !trackList,
       isCurrent: () => live.current === captured && control.live() && getActingAuthor() === acting,
-      homeRead: (options: Parameters<typeof readFeedPage>[0]) => readFeedPage({ ...options, groups: [getDiscoverGroupId()], tags: [tag], trackList: tag === 'music' }),
+      homeRead: (options: Parameters<typeof readFeedPage>[0]) => readFeedPage({ ...options, groups: [getDiscoverGroupId()], tags: [tag], trackList }),
     };
     let active: ReturnType<typeof createMixedFeedReader>;
     try { active = createMixedFeedReader({ ...options, initialCursor }); }
@@ -121,7 +123,7 @@ export function useTunedSurface(tag: 'short' | 'music') {
   const update = (state: KnobState) => setParams(previous => {
     const next = new URLSearchParams(previous); next.set('knobs', keys.map(key => state[key]).join(',')); return next;
   });
-  const panel = <section className="mb-4 rounded-lg bg-background p-3" aria-label={`${tag === 'short' ? 'Shorts' : 'Music'} tuning`}>
+  const panel = <section className="mb-4 rounded-lg bg-background p-3" aria-label={`${tag === 'short' ? 'Shorts' : tag === 'podcast' ? 'Podcasts' : 'Music'} tuning`}>
     <KnobRack state={knobs} activePreset={PRESETS.find(preset => keys.every(key => preset.state[key] === knobs[key]))?.id || null}
       onChange={(key, value) => update({ ...knobs, [key]: value })} onPreset={id => update(getPreset(id)!.state)}
       expanded={params.get('tune') === '1' || params.get('editServers') === '1'}
