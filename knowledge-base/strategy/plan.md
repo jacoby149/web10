@@ -1,5 +1,18 @@
 # web10 v3 Plan
 
+- [✓ 6.37.1 local] **SOCIAL-PAIRED-VIDEO-REVIEW-REPAIRS** — align signed-in/foreign variant selection, preserve the draft on nested Escape, and prevent an ambiguous final media-post reply from causing a second write in the open composer.
+
+- [✓ 6.37.0 local] **SOCIAL-PORTRAIT-VIDEO-ONLY** — add Video only for portrait uploads without changing the Short only default. The landscape crop is required and is the sole published video in Video only.
+
+- [✓ 6.36.0 local] **SOCIAL-RECIPROCAL-VIDEO-CROPS** — optional landscape crop for Original video; Video + Short preserves the source and requires the missing orientation. Portrait defaults to Short only without a Video-only choice.
+
+- [✓ 6.35.0 local] **SOCIAL-VIDEO-DESTINATIONS** — let a single nonportrait attachment post the original, both versions, or the 9:16 crop alone; a single portrait attachment has no Video option. No production rollout.
+
+- [✓ 6.33.9 local] **SOCIAL-VIDEO-TRANSFER-DEADLINES** — bound the silent poster transfer and best-effort transcode enqueue wait without capping the original video’s total transfer time. Leave API confirmation and publication reconciliation open.
+- [✓ 6.34.0 local] **SOCIAL-SHORTS-CUT** — optional 9:16 cut alongside the original with no Shorts-specific duration limit, existing portrait auto-placement and independent Music. Local browser crop/second-upload retry and read selection controls pass. [Contract and connected gates](../web10-v3/social/shorts.md#optional-shorts-cut).
+
+- [✓ 6.33.8 local] **SOCIAL-VIDEO-TRANSFER-RECOVERY** — classify and bound failures on the standard progress upload, preserve deliberate retry and prove no duplicate app submission from rapid taps. Chromium covers four cross-origin failure cases on the real composer; connected-node and physical-phone acceptance remain open. [Contract](../web10-v3/media/video-experience.md#standard-composer-transfer-recovery).
+
 - [✓ 6.33.7 local] **Open Social from the App Store in the current tab** — launch the canonical Social destination before sign-in and leave the listing in Back history. Other listings and review sign-in stay unchanged. Physical Android sign-in remains open.
 
 - [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).

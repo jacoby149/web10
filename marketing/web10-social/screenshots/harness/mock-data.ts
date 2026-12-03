@@ -323,7 +323,12 @@ export async function readMyPosts(): Promise<unknown[]> { return PROFILE_POSTS; 
 export async function readFollowsByUser(): Promise<unknown[]> { return []; }
 export async function followUser(): Promise<unknown> { return {}; }
 export async function unfollowUser(): Promise<void> {}
-export async function uploadMedia(): Promise<{ url: string }> { return { url: '' }; }
+export async function uploadMedia(request: import('@/data/types').MediaUploadRequest) {
+  if (new URLSearchParams(location.search).has('storageFixture')) {
+    return (await import('@/data/posts')).uploadMedia(request);
+  }
+  return { url: '' };
+}
 export async function fanOutToFollowers(): Promise<void> {}
 export async function readMyAds(): Promise<{ ads: unknown[]; albums: unknown[] }> { return { ads: [], albums: [] }; }
  export async function refreshMediaUrls<T>(records: T[]): Promise<T[]> { return records; }

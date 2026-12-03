@@ -475,6 +475,33 @@ describe('feed v3 data layer', () => {
   });
 
   describe('readShortsFeed (the two-layer filter — shorts.md v1.5)', () => {
+    it('feeds the explicit crop to Shorts while ordinary post media keeps the original', async () => {
+      const p = discoverPost('paired', ['original', 'crop'], ['short', 'music']);
+      serverFilteredRead([{ ...p, body: { ...p.body, short_media_ref: 'crop' } }]);
+      mock.listMedia.mockResolvedValue([mediaDoc('crop', 'video/mp4', 606, 1080)]);
+      const [ordinary] = await readDiscoverFeed(null);
+      expect(ordinary.media_refs).toEqual(['original']);
+      const [short] = await readShortsFeed();
+      expect(short.post._id).toBe('paired');
+      expect(short.media._id).toBe('crop');
+      expect(short.post.tags).toEqual(['short', 'music']);
+    });
+
+    it('keeps a paired 4:5 portrait source in Shorts while the landscape derivative is primary', async () => {
+      const p = discoverPost('paired-portrait', ['landscape-crop', 'portrait'], ['short']);
+      serverFilteredRead([{ ...p, body: { ...p.body, short_media_ref: 'portrait', short_media_original: true } }]);
+      mock.listMedia.mockResolvedValue([mediaDoc('portrait', 'video/mp4', 800, 1000)]);
+      const [short] = await readShortsFeed();
+      expect(short.media._id).toBe('portrait');
+      expect(short.post.media_refs).toEqual(['landscape-crop']);
+    });
+
+    it.each(['unlinked', 'unresolved', 'not 9:16', 'image'])('does not serve a %s paired crop', async reason => {
+      const p = discoverPost('bad-pair', reason === 'unlinked' ? ['original'] : ['original', 'crop'], ['short']);
+      serverFilteredRead([{ ...p, body: { ...p.body, short_media_ref: 'crop' } }]);
+      mock.listMedia.mockResolvedValue(reason === 'unresolved' ? [] : [mediaDoc('crop', reason === 'image' ? 'image/jpeg' : 'video/mp4', reason === 'not 9:16' ? 800 : 720, 1280)]);
+      expect(await readShortsFeed()).toEqual([]);
+    });
     it.each([true, false])('batches personal display names by exact author (signed in: %s)', async (signedIn) => {
       if (!signedIn) mock.readToken.mockReturnValue(null as any);
       serverFilteredRead([

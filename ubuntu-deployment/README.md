@@ -391,11 +391,19 @@ is enough for the API — CORS is runtime, not baked).
 
 ### Minio presigned URLs not working
 
-The API generates presigned URLs using `S3_ENDPOINT` =
-`http://{stack}-minio:9000` (internal). For browser access, the minio
-container also carries the public hostname (`MINIO_HOST`) as a
-network alias. If uploads fail, check the alias matches the env's
-`minio.` vhost and the NPM proxy host forwards to `{stack}-minio:9000`.
+The API uses `S3_ENDPOINT` for internal storage operations and signs browser
+forms using `S3_PUBLIC_ENDPOINT` (`https://${MINIO_HOST}` on ecosystem stacks).
+Check that public DNS/TLS and the NPM vhost reach `{stack}-minio:9000`.
+
+At the browser -> storage proxy boundary, a video with progress first sends
+`OPTIONS` for its cross-origin POST. A poster can succeed without that
+preflight. Check the preflight **and** the actual response (including proxy
+errors) for the Social origin's CORS headers. A visible `413` indicates a size
+rejection; check the proxy body limit separately from the app file limit. If
+there is no readable status, compare the browser transfer timestamp and phase
+with the proxy's `OPTIONS`/`POST` status and upstream timings. A missing or
+unreadable response does not prove the bytes never arrived. Don't collect the
+signed form, object key, file contents, or credentials in incident logs.
 
 ### TLS cert renewal
 

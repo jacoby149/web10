@@ -1,3 +1,24 @@
+6.37.1 || 02.12.2026
+fix(social): keep paired videos visible in signed-in Shorts and on mixed sources, close the crop editor without discarding the parent draft, and make ambiguous final media-post publication read-only until verified. No server idempotency or physical-device acceptance claim.
+
+6.37.0 || 02.12.2026
+feat(social): offer Video only, Video + Short and Short only for a single portrait source. Short only stays the default and has no crop action. Video only publishes just the required 16:9 crop without a Shorts tag; Video + Short keeps the portrait original alongside it.
+
+6.36.0 || 02.12.2026
+feat(social): let Original video use an optional 16:9 crop and make Video + Short work in both directions. Portrait uploads still default to Short only with no Video-only choice; selecting both keeps the portrait original for Shorts and uses its 16:9 derivative for Video and Posts.
+
+6.35.0 || 02.12.2026
+feat(social): use an explicit video-destination choice for a single landscape or square upload. Short only publishes only the applied portrait crop; Original + Short keeps both versions. A single portrait video stays automatic with no Video selection. Music labeling is unchanged.
+
+6.34.0 || 02.12.2026
+feat(social): add an optional 9:16 Shorts cut beside the original video in one post. Keep Music independent and portrait-only posting automatic, with no new duration cap. Use file-backed FFmpeg input, reuse the original after the cut fails, and try exact same-account read-back of ambiguous media confirmations without another write. Local Chromium encodes and uploads both variants, including a lightweight 10:01 cut. Live-node, physical-device and full publication-idempotence gates stay open.
+
+6.33.9 || 02.12.2026
+fix(social): cap the wait for a stalled poster transfer and best-effort transcode enqueue without imposing a total deadline on the original video. Add focused abort/recovery controls and document the optional Shorts cut as planned, not shipped.
+
+6.33.8 || 02.12.2026
+fix(social): distinguish storage rejection, unreadable response, abort and stalled composer transfers; retain the draft for explicit retry and guard double taps. Add stage diagnostics without signed forms or object keys. All 2,719 Social tests and the production build pass. Two-origin Chromium tests cover blocked preflight, visible 413, mid-body reset and unreadable response after full transfer, with title/caption/Music preserved on explicit retry. No production diagnosis, deployment, size-limit change or multipart activation.
+
 6.33.7 || 02.12.2026
 fix(marketing): the web10 Social listing’s Open button now launches Social in the current tab, leaving the App Store in Back history rather than a separate tab during sign-in. Other listings and rating sign-in are unchanged. Desktop and 375px Chromium confirm the launch and Back behavior with a fixture destination; physical Android sign-in and rollout remain unverified.
 
