@@ -334,7 +334,7 @@ def run_form_replay(root, lease, *, batch_candidates=False):
         profile = {'control': serving.EIGHT, 'treatment': serving.EIGHT32, 'expanded': serving.EIGHT32}.get(lease.get('slot_arm'))
         if profile is None or not batch_candidates:
             raise ValueError('slot comparison requires a named arm and the banked candidate treatment')
-    guest = restore.deadline_guard(lease, root)
+    guest = restore.deadline_guard(lease, root, stage='workload')
     modern.install_sessions()
     original, cert = restore.initial_receipts(root)
     source = subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parents[3]), 'rev-parse', 'HEAD'],
@@ -372,7 +372,7 @@ def run_form_replay(root, lease, *, batch_candidates=False):
         if (previous and previous['status'] == 'COMPLETED' and previous['source'] == source
                 and previous.get('batch_candidates', False) == batch_candidates):
             continue
-        restore.deadline_guard(lease, root)
+        restore.deadline_guard(lease, root, stage=name)
         if ledger and name != 'restore' and not (root / 'dau-delivery-refresh.json').is_file():
             raise ValueError('timed work requires native exact delivery refresh evidence')
         approval = restore.admission(root, lease, original, profile, query_cache=None if no_cache or (name == 'restore' and not ledger) else TAG,

@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 import arm_f_cloud as cloud
 import dau_portable64_boot as boot
+from dau_prepared_replay import stage_reserve
 import dau_sustain_cell_policy as policy
 import dau_sustain_readers as readers
 import dau_sustain_scope_proof as scope
@@ -85,6 +86,15 @@ class Schedule(unittest.TestCase):
 
 
 class LeasePinning(unittest.TestCase):
+    def test_peak_only_reserve_is_stage_specific(self):
+        lease = dict(self.diverse_lease(), dau_peak_only=True)
+        cloud.validate(lease)
+        self.assertEqual(stage_reserve(lease, 'scope').total_seconds(), 9000)
+        self.assertEqual(stage_reserve(lease, 'workload').total_seconds(), 900)
+        self.assertEqual(stage_reserve(self.diverse_lease(), 'workload').total_seconds(), 3300)
+        with self.assertRaisesRegex(ValueError, 'peak-only'):
+            cloud.validate(dict(lease, costfn_task_id=cloud.DAU_CAPPED_TASK))
+
     def diverse_lease(self, created=1000):
         return dict(name='web10-fanout-f-0123456789ab', tag='web10-fanout-f-0123456789ab',
             configuration='F', costfn_task_id=cloud.DAU_DIVERSE_TASK, costfn_run_rules=TASK_RULES,

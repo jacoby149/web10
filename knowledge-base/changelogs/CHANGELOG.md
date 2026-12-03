@@ -1,3 +1,6 @@
+6.37.20 || 03.12.2026
+research: give Atlanta's 900-reader replay stage-specific launch reserves, a larger working volume, and a peak-only 900-feed offer with a fixed three-second drain and 3,600 native log receipts. Native outcome pending.
+
 6.37.19 || 03.12.2026
 research: bank the 900-reader Atlanta setup stop with 900 independent response packets and 542 partial tally finalizations. No timed traffic; verified private and native evidence and owned cleanup. Flag the average/burst reader overlap for the next first-use test.
 

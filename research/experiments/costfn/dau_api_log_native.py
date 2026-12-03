@@ -28,11 +28,11 @@ def instrument(writer, request, observer):
     writer.offer = observed_offer
 
 
-def native_logs(session, output, responses, *, timeout=120):
+def native_logs(session, output, responses, *, timeout=120, expected=4992):
     from dau_sustain_native_audit import native_finish
 
     ids = [f'F_WRITE:{key}' for row in responses for key in row['request_ids']]
-    if len(ids) != 4992 or len(set(ids)) != 4992:
+    if len(ids) != expected or len(set(ids)) != expected:
         raise ValueError('exact timed metadata log IDs required')
     pending, verified = set(ids), []
     until = monotonic() + timeout

@@ -99,6 +99,10 @@ def portable_replay(lease):
 
 
 def validate(lease):
+    if lease.get('dau_peak_only') is not None and (
+            lease.get('dau_peak_only') is not True or lease.get('costfn_task_id') != DAU_DIVERSE_TASK
+            or not portable_replay(lease)):
+        raise ValueError('peak-only requires the exact portable 900-reader lease')
     legacy = (lease.get('max_usd') == 2
         and lease.get('deadline', 0) - lease.get('created_epoch', 0) == 14400)
     if task(lease):

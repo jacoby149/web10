@@ -2,6 +2,16 @@
 
 **Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
 
+**3 December replay amendment:** one fresh identical capped guest with a
+120 GiB disposable volume and the existing 12-hour hard stop. Reuse only
+the off-host verified 900 reference packets on a revalidated sealed restore;
+rebuild the incomplete tallies. Stage entry reserves are 150 minutes for
+scope preparation, 30 each for delivery refresh and parity, 10 for the
+candidate control, and 15 for timed work. The replay is peak-only: no
+average or idle feed traffic in the timed cell, 900 feeds at 15/s for 60 s,
+fixed +3 s drain scored by completion timestamps, and 3,600 exact metadata
+inserts. Other parity, delivery, cleanup, and custody gates remain unchanged.
+
 The [32-vCPU cache pair](evidence/dau-cache-32-20261202/RESULTS.md) passed the
 fixed burst with the application caches on, but its workload cycled the same
 150 sealed readers six times each. That measures repeat visits from a hot
