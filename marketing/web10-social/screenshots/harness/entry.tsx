@@ -168,7 +168,9 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
       : screen === 'notifications-all' ? '/notifications?filter=all'
       : screen === 'discover' ? discoverUrl('/discover')
       : screen === 'video' ? '/video'
-      : screen === 'music' ? '/music'
+       : screen === 'music' ? '/music'
+       : screen === 'podcasts' ? '/podcasts'
+       : screen === 'podcasts-player' ? '/podcasts?track=episode-1&panel=player'
       : screen === 'music-saved' ? '/music?view=saved'
       : screen === 'music-playlists' ? '/music?view=playlists'
       : screen === 'music-player' ? '/music?track=music-1&panel=player'
@@ -245,6 +247,7 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
           <Route path="/discover" element={<DiscoverScreen />} />
           <Route path="/video" element={<DiscoverScreen />} />
           <Route path="/music" element={<MusicScreen />} />
+          <Route path="/podcasts" element={<MusicScreen key="podcast" tag="podcast" />} />
           <Route path="/hot-gossip" element={<DiscoverScreen />} />
           <Route path="/watch/:postId" element={<WatchScreen />} />
           <Route path="/shorts" element={<ShortsScreen />} />

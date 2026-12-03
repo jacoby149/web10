@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.38.0 local] **Podcasts in Social More** — the Music listening screen and transport, branded for explicitly tagged audio/video episodes. Separate Saved Podcasts; no new primary dock slot or node API. [Contract](podcasts.md).
+
 - [~ 6.37.17 source admission; native pending] **RD4-DAU-DIVERSE-900-BURST** — measure the 15/s burst with 900 distinct readers (one feed load each, no repeats) instead of 150 readers ×6, on the same 32-vCPU / 32-GB-capped guest. The sealed 150 shell stays byte-identical; the 900 shell is derived untimed and receipted; the timed cell starts with a segment-free derived cache so no burst reader is personally warmed. Exact 900 oracles, 4,992 metadata join, drain and zero new delivery writes are the gates; no sustained window, no higher rate, no second paid attempt. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 
 - [✓ 6.37.16 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).

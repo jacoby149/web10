@@ -1,5 +1,10 @@
 # Parallel Execution
 
+### Lane: social-podcasts
+**Owns:** Social listening screen, More navigation, composer/queued publish tagging, focused tests and browser fixtures. No API/SDK, deployment or catalog-import work.
+- [✓ 6.38.0 local] **Podcasts in Social More** — share the Music experience, keep the episode catalog and Saved Podcasts separate, and preserve player deep links and the five-item phone dock. [Contract](podcasts.md).
+- [ ] **Podcasts connected acceptance** — on an isolated node, publish an audio and a video episode through the existing composer, open public links signed out, verify audio/video playback and Music separation, and exercise first/return Saved Podcasts and mixed playlists. Owns Social listening/composer and focused e2e fixtures; no production writes. Acceptance: dated real-node, desktop/375px receipts, with physical-phone and rollout limits called out separately.
+
 ### Lane: api-request-logging
 **Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
 - [~ 6.37.17 source admission; native pending] **RD4-DAU-DIVERSE-900-BURST** — distinct-reader burst: 900 readers, one feed load each, at the modeled 15/s peak on the 32-vCPU / 32-GB-capped guest. The 6× shell (900 oracles, extended scope proof, re-derived writer pool, 900 bundle) is derived untimed against the byte-sealed 150 shell; the timed cell starts segment-free so no burst reader is personally warmed. Gates: exact 900 oracles, 4,992 metadata joins, drain, zero new delivery writes since the 900 refresh. 12-hour budget window and $25 cap are this task's admitted departures. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
