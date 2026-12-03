@@ -48,10 +48,13 @@ def start(root, session, now):
 
 def verify(root, session, packets, payload, started, output):
     from dau_sustain_live import append_only_audit
+    import dau_sustain_workload as wl
 
     expected = {(str(row['doc_id']), packet['profile']['reader'], payload['content_service'], payload['surface'])
         for packet in packets.values() for row in packet['rows'] if row.get('doc_id')}
-    if len(packets) != 150 or not expected or not append_only_audit(session, output, started, datetime.now(UTC)):
+    population = read(root / 'admission.json').get('dau_diverse_readers') or wl.READERS
+    if (len(packets) != population or not expected
+            or not append_only_audit(session, output, started, datetime.now(UTC))):
         raise ValueError('delivery refresh requires the complete frozen reader set and append-only history')
     cutoff = 'parseDateTime64BestEffort(' + q(started.isoformat()) + ",6,'UTC')"
     rows, identity = session.rows('dau_slot_delivery_refresh_exact_domain',

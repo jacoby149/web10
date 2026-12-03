@@ -828,7 +828,7 @@ def diverse_host_admission(approval):
         import arm_f_cloud as cloud
 
         compact = cloud.memory_capped(approval)
-        capped32 = approval.get('costfn_task_id') == cloud.DAU_CAPPED_TASK
+        capped32 = cloud.ram_ceiling(approval)
         if (not cloud.portable_replay(dict(approval, portable_snapshot_id=approval.get('dau_prepared_snapshot_id'))) or len(portable) != 64
                 or host['size'] != (cloud.DAU_CAPPED_SKU if capped32 else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU)
                 or host.get('expected_guest_logical_cpus') != (32 if capped32 else 16 if compact else 64)):

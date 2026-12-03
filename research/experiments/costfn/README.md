@@ -62,6 +62,20 @@ windows, measured writer stream, final drain, storage headroom proof, or draft
 v8 update. Private custody and owned cleanup were verified, and snapshot
 `255003176` was retained.
 
+The December ingress/logging series banked the off-loop API log writer
+([B-only result](evidence/dau-api-log-writer-20261202/RESULTS.md): 884/900
+in-window, zero outstanding at +3 s) and then showed the cache pair on a
+32-vCPU guest capped at 32 GiB
+([result](evidence/dau-cache-32-20261202/RESULTS.md): cache-on 875/900 in
+1.38 s drain; cache-off 9.8× API CPU, stopped in average calibration). The
+open weakness is that the burst cycled the same 150 readers six times. The
+[distinct-reader burst contract](DAU-DIVERSE-900.md) admits 900 distinct
+readers, one feed load each, on the same capped 32-vCPU host: the 900 shell
+(selection, oracles, extended scope proof, re-derived writer pool, bundle) is
+derived untimed on the working copy with the sealed 150 shell byte-identical,
+the timed cell starts segment-free, and the 12-hour budget window is this
+task's only admission departure.
+
 ## D117 row-model proving cell — complete; maximal model rejected
 
 Merged #1620 completed the full post-family load, independent parity, and six
