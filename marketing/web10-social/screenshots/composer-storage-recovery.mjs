@@ -21,6 +21,7 @@ execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi
 const buffer = await readFile(clip);
 
 let mode, origin;
+let heldTransfer;
 const traffic = [];
 let shortOutput, originalOutput, landscapeOutput, portraitOutput;
 const storage = createServer((req, res) => {
@@ -40,6 +41,11 @@ const storage = createServer((req, res) => {
     if (video && mode === 'disconnect') req.socket.destroy();
   });
   req.on('end', async () => {
+    if (video && mode === 'hold-video') {
+      res.once('close', heldTransfer.closed.resolve);
+      heldTransfer.opened.resolve();
+      return;
+    }
     if (capture) {
       const form = await new Response(Buffer.concat(chunks), { headers: { 'Content-Type': req.headers['content-type'] } }).formData();
       const bytes = Buffer.from(await form.get('file').arrayBuffer());
@@ -154,6 +160,15 @@ try {
     await editor.getByRole('button', { name: 'Apply 9:16 crop' }).waitFor({ timeout: 20000 });
     await page.waitForFunction(() => document.querySelector('[data-testid="video-editor-apply"]')?.disabled === false);
     await editor.screenshot({ path: path.join(output, `short-crop-${width}.png`) });
+    if (long) {
+      await editor.getByRole('button', { name: 'Apply 9:16 crop' }).click();
+      await editor.getByRole('button', { name: 'Cancel edit' }).click();
+      await editor.waitFor({ state: 'detached' });
+      assert.equal(await page.getByTestId('composer-title').inputValue(), 'Original and crop');
+      assert.equal(await page.getByTestId('post-submit').isEnabled(), false);
+      await page.getByTestId('composer-short-cut').click();
+      receipt.push({ width, canceledEncodingPreservedDraft: true });
+    }
     await editor.getByRole('button', { name: 'Apply 9:16 crop' }).click();
     await page.getByRole('button', { name: 'Edit Shorts crop' }).waitFor({ timeout: 30000 });
     await page.getByTestId('post-submit').click();
@@ -178,6 +193,49 @@ try {
     assert.ok(Math.abs(video.width - video.height * 9 / 16) <= 2);
     assert.ok(Math.abs(Number(info.format.duration) - seconds) < 0.1);
     receipt.push({ width, shortRetry: true, originalPosts: 1, cropPosts: 2, crop: [video.width, video.height], duration: info.format.duration });
+    await page.close();
+  }
+  if (!long) {
+    const page = await browser.newPage({ viewport: { width: 375, height: 900 }, colorScheme: 'light' });
+    await page.goto(`${origin}/screenshots/harness/index.html?screen=feed&storageFixture=${encodeURIComponent(storageOrigin)}`);
+    const sheet = page.getByTestId('new-post-sheet');
+    async function openDraft(title, attach = false) {
+      await page.getByRole('button', { name: 'New post', exact: true }).first().click();
+      await sheet.getByTestId('composer-title').fill(title);
+      if (attach) await sheet.locator('input[type="file"][multiple]').setInputFiles({ name: 'fixture.mp4', mimeType: 'video/mp4', buffer });
+    }
+    await openDraft('Close while uploading', true);
+    mode = 'hold-video';
+    heldTransfer = { opened: Promise.withResolvers(), closed: Promise.withResolvers() };
+    await sheet.getByTestId('post-submit').click();
+    async function within(promise) {
+      let timer;
+      try {
+        return await Promise.race([promise, new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Storage did not observe the expected transfer event')), 8000);
+        })]);
+      } finally { clearTimeout(timer); }
+    }
+    await within(heldTransfer.opened.promise);
+    await sheet.getByTestId('new-post-sheet-close').click();
+    await within(heldTransfer.closed.promise);
+    await openDraft('Replacement after cancel');
+    assert.equal(await page.evaluate(() => (window.__mentionWrites || []).length), 0);
+    assert.equal(await sheet.getByTestId('composer-title').inputValue(), 'Replacement after cancel');
+    await sheet.getByTestId('new-post-sheet-close').click();
+
+    mode = 'ok';
+    await page.evaluate(() => sessionStorage.setItem('fixture:delayCreate', 'yes'));
+    await openDraft('Already sent to the node', true);
+    await sheet.getByTestId('post-submit').click();
+    await page.waitForFunction(() => typeof window.__releaseStoragePublish === 'function');
+    await sheet.getByTestId('new-post-sheet-close').click();
+    await openDraft('Replacement after commit');
+    await page.evaluate(() => window.__releaseStoragePublish());
+    await page.waitForFunction(() => window.__storagePublishReleased === true);
+    assert.equal(await sheet.getByTestId('composer-title').inputValue(), 'Replacement after commit');
+    assert.equal(await page.evaluate(() => window.__mentionWrites.length), 1);
+    receipt.push({ width: 375, closedTransferAborted: true, postsAfterTransferCancel: 0, latePublishReplyPreservedReplacement: true });
     await page.close();
   }
   if (!long) {

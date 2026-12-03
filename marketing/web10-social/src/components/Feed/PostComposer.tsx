@@ -35,7 +35,7 @@ import type { VideoEditResult } from './VideoEditorSheet';
 import { VideoThumbnailSheet } from './VideoThumbnailSheet';
 import { editVideo, isNoopEdit } from '@/lib/videoEditing';
 import { isShortCrop, isVideoCrop } from '@/lib/shortCrop';
-import { makePublishMarker, UncertainPostPublish } from '@/lib/publishRecovery';
+import { ensureDraftActive, makePublishMarker, UncertainPostPublish } from '@/lib/publishRecovery';
 import { markdownToHtml } from '@/lib/markdownHtml';
 import { DiscoverAudience } from './DiscoverAudience';
 import { MusicTagToggle } from './MusicTagToggle';
@@ -444,6 +444,7 @@ export default function PostComposer({
   groups,
   editingPost,
   draftText,
+  draftSignal,
   compact = false,
   chromeless = false,
   onQueueMediaPost,
@@ -477,6 +478,7 @@ export default function PostComposer({
    */
   editingPost?: PostRecord;
   draftText?: string;
+  draftSignal?: AbortSignal;
   /**
    * Compact (collapsed) mode: the composer rests as a single-line "What's on
    * your mind?" bar and expands to the full form on focus. The Discover
@@ -544,13 +546,14 @@ export default function PostComposer({
 
   async function submitDraft() {
     // Claim synchronously: disabled state only updates after React renders.
-    if (submissionInFlight.current) return;
+    if (submissionInFlight.current || draftSignal?.aborted) return;
     submissionInFlight.current = true;
     try {
       if (pendingPublish) {
         setPosting(true);
         try {
           const found = await pendingPublish.check();
+          if (draftSignal?.aborted) return;
           if (found) completeSuccessfulPost();
           else setError('This post still couldn’t be verified. You can check again; no second post was sent.');
         } finally { setPosting(false); }
@@ -1116,6 +1119,7 @@ export default function PostComposer({
       setPosting(true);
       try {
         await createRepost(repostingTo, markdown, authorAs, groups);
+        ensureDraftActive(draftSignal);
         // Group reposts never use the human's follower delivery path.
         if (!authorAs) {
           try {
@@ -1127,8 +1131,10 @@ export default function PostComposer({
         editor?.commands.clearContent();
         setHasText(false);
         setMediaItems([]);
-        onRepostCancel?.();
-        onPostCreated?.();
+        if (!draftSignal?.aborted) {
+          onRepostCancel?.();
+          onPostCreated?.();
+        }
       } catch (e) {
         console.error('Failed to create repost:', e);
         showSubmitError(e);
@@ -1159,6 +1165,7 @@ export default function PostComposer({
       const mediaRecords: MediaRecord[] = [];
 
       if (onQueueMediaPost && mediaItems.length && !activeCrop) {
+        ensureDraftActive(draftSignal);
         const human = getWapi()?.readToken();
         if (!human || !draftHuman || human.provider !== draftHuman.provider || human.username !== draftHuman.username) {
           throw new Error('The account changed. Reopen the composer under the intended account before posting.');
@@ -1189,11 +1196,13 @@ export default function PostComposer({
           return;
         }
       }
+      ensureDraftActive(draftSignal);
 
       const mediaService = visibility === 'public' ? 'public_media' : 'media';
       const uploader = getWapi()?.readToken();
       const uploadScope = uploader ? JSON.stringify([API_ORIGIN, uploader.provider, uploader.username, mediaService]) : null;
       function ensureCropOwner() {
+        ensureDraftActive(draftSignal);
         if (!activeCrop) return;
         const current = getWapi()?.readToken();
         if (!current || !draftHuman || current.provider !== draftHuman.provider || current.username !== draftHuman.username) {
@@ -1203,6 +1212,7 @@ export default function PostComposer({
       ensureCropOwner();
 
       for (const item of cropOnly ? [] : mediaItems) {
+        ensureDraftActive(draftSignal);
         const completed = completedUploads.current.get(item.id);
         if (uploadScope && completed?.scope === uploadScope && completed.file === item.file
           && completed.altText === item.altText && completed.albumArt === item.albumArt && completed.thumbnail === item.thumbnail) {
@@ -1223,6 +1233,7 @@ export default function PostComposer({
           }
 
           record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
             file: item.file,
             thumbnailFile: albumArtFile,
             durationSeconds: Math.round(item.duration * 100) / 100,
@@ -1256,6 +1267,7 @@ export default function PostComposer({
             patchItem(item.id, { postPhase: 'encoding', postProgress: 0 });
             const result = await editVideo(item.file, {
               onProgress: (f) => patchItem(item.id, { postProgress: f }),
+              signal: draftSignal,
             });
             fileToUpload = new File(
               [result.blob],
@@ -1294,6 +1306,7 @@ export default function PostComposer({
           }
 
           record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
             file: fileToUpload,
             thumbnailFile: posterFile,
             width: info.width,
@@ -1309,6 +1322,7 @@ export default function PostComposer({
           const thumbFile = new File([thumb.blob], `thumb-${Date.now()}.webp`, { type: thumb.mimeType });
 
           record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
             file: item.file,
             thumbnailFile: thumbFile,
             width: item.width,
@@ -1338,6 +1352,7 @@ export default function PostComposer({
           const poster = await captureVideoPoster(activeCrop.file);
           ensureCropOwner();
           const record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
             file: activeCrop.file,
             thumbnailFile: new File([poster.blob], `crop-poster-${Date.now()}.webp`, { type: poster.mimeType }),
             width: activeCrop.width, height: activeCrop.height, durationSeconds: activeCrop.duration,
@@ -1415,7 +1430,9 @@ export default function PostComposer({
         targetGroups,
         pinnedAd ? { mode: 'pinned', target: pinnedAd._id } : undefined,
         authorAs || undefined,
+        ...(draftSignal ? [draftSignal] as const : []),
       );
+      ensureDraftActive(draftSignal);
 
       // Fan-out to followers' inboxes (public posts only)
       if (visibility === 'public' && !authorAs) {
@@ -1428,6 +1445,7 @@ export default function PostComposer({
 
       completeSuccessfulPost();
     } catch (e) {
+      if (draftSignal?.aborted) return;
       console.warn('[social-composer] post attempt failed', { errorType: e instanceof Error ? e.name : 'unknown' });
       // Drop the in-flight phase so the tray returns to a retryable state
       // (a stuck "Uploading 45%" spinner would read as still working).
@@ -1441,6 +1459,7 @@ export default function PostComposer({
   }
 
   function completeSuccessfulPost() {
+    if (draftSignal?.aborted) return;
     mediaItems.forEach(item => previewUrlsRef.current.delete(item.previewUrl));
     previewUrlsRef.current.clear();
     setTitle('');

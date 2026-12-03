@@ -1,5 +1,9 @@
 import type { PostRecord } from '@/data/types';
 
+export function ensureDraftActive(signal?: AbortSignal) {
+  if (signal?.aborted) throw new DOMException('The draft was closed.', 'AbortError');
+}
+
 export function makePublishMarker(): string {
   return [...crypto.getRandomValues(new Uint8Array(16))].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
