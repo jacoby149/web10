@@ -54,12 +54,26 @@ DAU_SLOT_LEDGER_TASK = 'dau-slot-ledger-sfo3-20261130'
 DAU_ATL_LEDGER_TASK = 'dau-slot-ledger-atl1-20261130'
 DAU_ASYNC_LEDGER_TASK = 'dau-slot-ledger-async-atl1-20261130'
 DAU_INGRESS_TASK = 'dau-ingress-ledger-atl1-20261201'
-DAU_LEDGER_TASKS = (DAU_SLOT_LEDGER_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK)
+DAU_DIRECT_TASK = 'dau-direct-ingress-atl1-20261201'
+DAU_STDOUT_TASK = 'dau-deferred-stdout-atl1-20261201'
+DAU_LOG_WRITER_TASK = 'dau-api-log-writer-atl1-20261202'
+DAU_COMPACT_TASK = 'dau-api-log-writer-16-atl1-20261202'
+DAU_COMPACT_SKU = 'g5-16vcpu-32gb-80gb'
+DAU_COMPACT_HOURLY = 0.58828
+DAU_CAPPED_TASK = 'dau-cache-pair-32-atl1-20261202'
+DAU_CAPPED_SKU = 'g5-32vcpu-64gb-80gb'
+DAU_CAPPED_HOURLY = 1.16559
+DAU_DIVERSE_TASK = 'dau-diverse-900-atl1-20261203'
+DAU_LEDGER_TASKS = (DAU_SLOT_LEDGER_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK, DAU_DIRECT_TASK, DAU_STDOUT_TASK, DAU_LOG_WRITER_TASK, DAU_COMPACT_TASK, DAU_CAPPED_TASK, DAU_DIVERSE_TASK)
 DAU_EXPORT_TASK = 'dau-prepared-store-export'
 DAU_PORTABLE64_TASK = 'dau-portable-64-atl1'
 DAU_PORTABLE64_SKU = 'g5-64vcpu-128gb-80gb'
 DAU_PORTABLE64_HOURLY = 2.32022
 DAU_PORTABLE64_SECONDS = 6 * 3600
+# The distinct-reader task derives six times the shell work (900 oracles and
+# scope extensions) before any timed window; DAU-DIVERSE-900.md admits the
+# longer budget window for that task only.
+DAU_DIVERSE_SECONDS = 12 * 3600
 
 
 def prepared_dau(lease):
@@ -67,7 +81,21 @@ def prepared_dau(lease):
 
 
 def portable64(lease):
-    return lease.get('costfn_task_id') in (DAU_PORTABLE64_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK) and lease.get('portable_snapshot_id') == PREPARED_DAU
+    return portable_replay(lease) and not memory_capped(lease)
+
+
+def memory_capped(lease):
+    return lease.get('costfn_task_id') in (DAU_COMPACT_TASK, DAU_CAPPED_TASK, DAU_DIVERSE_TASK)
+
+
+def ram_ceiling(lease):
+    """The 32-vCPU class: the provider pairs 64 GiB, the run verifies a
+    kernel `mem=32G` ceiling instead."""
+    return lease.get('costfn_task_id') in (DAU_CAPPED_TASK, DAU_DIVERSE_TASK)
+
+
+def portable_replay(lease):
+    return lease.get('costfn_task_id') in (DAU_PORTABLE64_TASK, *DAU_LEDGER_TASKS[1:]) and lease.get('portable_snapshot_id') == PREPARED_DAU
 
 
 def validate(lease):
@@ -93,10 +121,14 @@ def validate(lease):
         region = 'sfo3' if lease.get('costfn_task_id') == DAU_SLOT_LEDGER_TASK else 'nyc1'
     if lease.get('costfn_task_id') == DAU_SLOT_LEDGER_TASK and not (lease.get('dau_overnight') is True and prepared_dau(lease)):
         raise ValueError('slot ledger requires the exact SFO3 c-32 snapshot replay')
-    if portable64(lease):
-        hardware = (lease.get('size') == DAU_PORTABLE64_SKU and lease.get('hourly_usd') == DAU_PORTABLE64_HOURLY
+    if portable_replay(lease):
+        sku, hourly = {DAU_COMPACT_TASK: (DAU_COMPACT_SKU, DAU_COMPACT_HOURLY),
+            DAU_CAPPED_TASK: (DAU_CAPPED_SKU, DAU_CAPPED_HOURLY),
+            DAU_DIVERSE_TASK: (DAU_CAPPED_SKU, DAU_CAPPED_HOURLY)}.get(lease['costfn_task_id'], (DAU_PORTABLE64_SKU, DAU_PORTABLE64_HOURLY))
+        budget = DAU_DIVERSE_SECONDS if lease['costfn_task_id'] == DAU_DIVERSE_TASK else DAU_PORTABLE64_SECONDS
+        hardware = (lease.get('size') == sku and lease.get('hourly_usd') == hourly
             and lease.get('max_usd') == 25 and task(lease)
-            and lease.get('budget_deadline') == lease['created_epoch'] + DAU_PORTABLE64_SECONDS)
+            and lease.get('budget_deadline') == lease['created_epoch'] + budget)
         region = 'atl1'
     if (not re.fullmatch(r'web10-fanout-f-[a-f0-9]{12}', lease.get('name', ''))
             or lease.get('tag') != lease['name'] or lease.get('configuration') != 'F'

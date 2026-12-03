@@ -4,6 +4,24 @@
 
 - [✓ 6.37.18 local] **SOCIAL-COMPOSER-DRAFT-OWNERSHIP** — abort the closing draft's storage request, stop unsent publication, and isolate late replies from the replacement draft. Local browser and seam controls; no reload-surviving receipt or phone/real-node claim.
 
+- [~ 6.37.17 source admission; native pending] **RD4-DAU-DIVERSE-900-BURST** — measure the 15/s burst with 900 distinct readers (one feed load each, no repeats) instead of 150 readers ×6, on the same 32-vCPU / 32-GB-capped guest. The sealed 150 shell stays byte-identical; the 900 shell is derived untimed and receipted; the timed cell starts with a segment-free derived cache so no burst reader is personally warmed. Exact 900 oracles, 4,992 metadata join, drain and zero new delivery writes are the gates; no sustained window, no higher rate, no second paid attempt. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
+
+- [✓ 6.37.16 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
+
+- [✓ 6.37.14 native portability proof; burst drain missed] **RD4-DAU-COMPACT-LOGGER** — run the same 15/s burst and verify exact responses/metadata on the 16-vCPU / 32-GB Atlanta guest. CPU saturates at the observed rate; peak 455/900, no sustained capacity verdict. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-16-20261202/RESULTS.md).
+
+- [✓ 6.37.12 B-only native calibration; sustained pending] **RD4-DAU-API-LOGGING-AB** — compare the authorized fresh B arm with banked A. Peak 884/900, zero outstanding at +3 s and 4,992 exact metadata writes; no same-guest or sustained-capacity claim. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md).
+
+- [✓ 6.37.9 local; native and rollout pending] **API request log writer** — keep standard metadata inserts off the ASGI loop with bounded queueing and a finite shutdown drain. No change to content deliveries, publication auditing or response contracts.
+
+- [✓ 6.37.8 archive profile and local control; native pending] **RD4-DAU-READER-LOOP-PROFILE** — isolate Uvicorn's main-thread stacks and verify the API metadata logger can block it independently of research stdout. Run a real HTTP and simulated-insert control that preserves every metadata row. [Results](../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md).
+
+- [✓ 6.37.7 native diagnostic; drain stop] **RD4-DAU-DEFER-STDOUT** — defer the synchronous request observation and reconcile all 4,992 records. Burst completion is 490/900; backlog and accept/loop lag persist, including a matched three-second drain comparison. [Results](../../research/experiments/costfn/evidence/dau-deferred-stdout-20261201/RESULTS.md).
+
+- [✓ 6.37.5 native diagnostic; drain stop] **RD4-DAU-DIRECT-INGRESS** — bypass published ports on the same Atlanta SKU: 485/900 in-window and 390 unfinished. Trace the dominant remaining wait to before Uvicorn's accept callback; sampled queues are below capacity and reader event loops are late. [Results](../../research/experiments/costfn/evidence/dau-direct-ingress-20261201/RESULTS.md).
+
+- [✓ 6.37.3 native diagnostic; drain stop] **RD4-DAU-INGRESS-LEDGER** — reconcile all 390 outstanding burst feeds. Of those, 286 were waiting only after client send and before server header parsing. Exact oracles and receipt reconciliation pass; no sustained capacity claim. [Results](../../research/experiments/costfn/evidence/dau-ingress-ledger-20261201/RESULTS.md).
+
 - [✓ 6.37.1 local] **SOCIAL-PAIRED-VIDEO-REVIEW-REPAIRS** — align signed-in/foreign variant selection, preserve the draft on nested Escape, and prevent an ambiguous final media-post reply from causing a second write in the open composer.
 
 - [✓ 6.37.0 local] **SOCIAL-PORTRAIT-VIDEO-ONLY** — add Video only for portrait uploads without changing the Short only default. The landscape crop is required and is the sole published video in Video only.

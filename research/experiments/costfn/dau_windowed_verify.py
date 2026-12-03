@@ -141,10 +141,24 @@ def snapshot_restore_proof(root, approval):
     seal_file = root / 'dau-prepared-snapshot-seal.json'
     seal = read(seal_file)
     value = read(root / 'dau-prepared-snapshot-restore.json')
+    expected_counts = value['canonical_counts_before']
+    if approval.get('dau_defer_stdout') is True and not approval.get('dau_api_log_writer'):
+        from dau_slot_portable import DIRECT_REFRESH_SHA
+
+        prior = root / 'dau-prior-direct-refresh.json'
+        current = read(root / 'dau-delivery-refresh.json')
+        rebind = read(root / 'dau-stdout-refresh-rebind.json')
+        if (digest(prior) != DIRECT_REFRESH_SHA or rebind['original'] != read(prior) or rebind['rebound'] != current
+                or (current['host'], current['seal'], current['rows'], current['started_utc']) != (
+                    approval['droplet_id'], digest(seal_file), 3135, rebind['original']['started_utc'])
+                or any(proof.get('type') != 'QueryFinish' or int(proof['exception_code']) != 0
+                    for proof in (rebind['sealed_event_census'], current['proof']))):
+            raise ValueError('stdout arm lacks native proof of the exact archived delivery append')
+        expected_counts = [dict(row, events=row['events'] + current['rows']) for row in expected_counts]
     if (value['host'] != approval['droplet_id'] or value['seal_sha256'] != digest(seal_file)
             or value['effective_profile'] != serving.HEADROOM or value['snapshot_id'] == '255003176'
             or int(value['snapshot_id']) <= 0 or value['restore_action_status'] != 'completed'
-            or value['canonical_counts_after'] != value['canonical_counts_before']
+            or value['canonical_counts_after'] != expected_counts
             or value['census_match'] is not True or seal['readers'] != 150
             or seal['oracle_index_sha256'] != digest(root / 'dau-reader-oracles/oracle-index.json')
             or seal['selection_sha256'] != digest(root / 'dau-diverse-reader-selection.json')

@@ -43,8 +43,11 @@ def main():
                     shutil.copyfile(parent / name, shard / name)
                 env['FANOUT_STATE'] = str(shard)
             env['DAU_OBSERVATION_ROOT'] = str(parent)
-            workers.append(subprocess.Popen([sys.executable, '-m', 'uvicorn', 'dau_sustain_cell:application',
-                '--host', '0.0.0.0', '--port', str(port), '--workers', '1', '--no-access-log'], env=env))
+            command = [sys.executable, '-m', 'uvicorn', 'dau_sustain_cell:application',
+                '--host', '0.0.0.0', '--port', str(port), '--workers', '1', '--no-access-log']
+            if role == 'read' and admission.get('dau_ingress_ledger') is True:
+                command[2] = 'dau_ingress'
+            workers.append(subprocess.Popen(command, env=env))
         while all(worker.poll() is None for worker in workers):
             time.sleep(0.25)
         raise RuntimeError('owned DAU worker exited; stop the complete cell')

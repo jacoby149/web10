@@ -31,8 +31,14 @@ CALIBRATION = (dict(name='CAL', duration_s=120, rate=2.9), dict(name='CAL-BURST'
 MEASUREMENT = tuple(phase for phase in wl.PHASES if phase['rate'])
 
 
-def private_packets(root):
-    directory = root / 'dau-reader-oracles'
+def oracle_directory(approval):
+    return 'dau-diverse-900-oracles' if approval.get('dau_diverse_readers') else 'dau-reader-oracles'
+
+
+def private_packets(root, population=None):
+    approval = read(root / 'admission.json')
+    population = population or approval.get('dau_diverse_readers') or wl.READERS
+    directory = root / oracle_directory(approval)
     index = read(directory / 'oracle-index.json')
     packets = {}
     for row in index['readers']:
@@ -43,7 +49,7 @@ def private_packets(root):
         if row['reader'] != value['profile']['reader'] or row['index'] in packets:
             raise ValueError('reader oracle index has different or duplicate identities')
         packets[row['index']] = value
-    if set(packets) != set(range(wl.READERS)):
+    if set(packets) != set(range(population)):
         raise ValueError('indexed oracle population is incomplete')
     return packets
 
@@ -337,9 +343,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     if refresh_delivery and (not approval.get('dau_slot_ledger') or pretraffic is None or skip_restore_spots):
         raise ValueError('delivery refresh limited to preparation on the admitted ledger copy')
     restored = approval.get('dau_prepared_snapshot_id') is not None
-    bundle = read(root / ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json'))
-    packets = private_packets(root)
-    selected = [packets[index]['profile'] for index in range(wl.READERS)]
+    diverse = approval.get('dau_diverse_readers')
+    bundle_name = 'dau-diverse-900-cell-bundle.json' if diverse else ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json')
+    bundle = read(root / bundle_name)
+    population = diverse or wl.READERS
+    packets = private_packets(root, population)
+    selected = [packets[index]['profile'] for index in range(population)]
     writers = bundle['writers']['actors']
     session = modern.Session(root)
     preserved = preserve_precalibration_cell(root, session)
@@ -393,6 +402,18 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         if any((row['soft'], row['hard']) != (serving.ENGINE_NOFILE, serving.ENGINE_NOFILE) for row in native_limits):
             raise ValueError('live ClickHouse descriptor limits differ from the DAU bundle')
         save(output / 'engine-descriptor-preflight.json', native_limits)
+    direct_ingress = approval.get('dau_direct_ingress') is True
+    if direct_ingress:
+        from dau_ingress import direct_routes, socket_snapshot
+
+        container, = restore.command(session.compose, session.env, 'ps', '-q', 'api').decode().split()
+        info, = json.loads(restore.command(['docker', 'inspect', container], session.env))
+        if info['State']['Pid'] != pids[1]:
+            raise ValueError('direct DAU route does not match the owned API process')
+        http.direct_readers = direct_routes(info, ports)
+        ingress_ports = tuple(internal for _, internal in http.direct_readers.values())
+        save(output / 'ingress-route.json', dict(mode='direct-container', ports={port: internal
+            for port, (_, internal) in http.direct_readers.items()}))
     abort = asyncio.Event()
     read_sink = record_to(output / 'reads.jsonl')
     observed_reads = []
@@ -414,6 +435,9 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     async def sample_window(phase, dispatch, origin, stop):
         loop = asyncio.get_running_loop()
         while not stop.is_set():
+            if direct_ingress and phase == 'CAL-BURST':
+                snapshot = await asyncio.to_thread(socket_snapshot, pids[1], ingress_ports)
+                diagnostics.append(output / 'ingress-socket-queues.jsonl', snapshot)
             values = await asyncio.to_thread(sample_debt, session, phase, len(dispatch.pending))
             host = await asyncio.to_thread(memory.sample, *pids, engine_cap=envelope['container_bytes'],
                 server_cap=envelope['server_bytes'])
@@ -484,10 +508,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
             refresh_start = dau_slot_refresh.start(root, session, read_only_start)
         if skip_restore_spots:
-            if restore_proof is None or pretraffic is None or not approval.get('dau_query_cache'):
+            if restore_proof is None or pretraffic is None or not (approval.get('dau_query_cache') or approval.get('dau_no_app_cache')):
                 raise ValueError('skipping duplicate restore spots requires the proved cache runner')
         elif restore_proof is not None:
-            spot = {index: packets[index] for index in (0, 74, 149)}
+            spot = {index: packets[index] for index in ((0, 449, 899) if diverse else (0, 74, 149))}
             await windowed.verify(root, session, http, spot, tokens, None, output)
             save(root / 'dau-prepared-snapshot-verified.json', dict(**restore_proof, spot_checked=list(spot),
                 parity_sha256=digest(output / 'preparation-oracle-parity.json')))
@@ -533,6 +557,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         if io_disk is not None:
             save(output / 'memory-before-calibration.json', memory.boundary(*pids))
         clocks = {} if ledger else None
+        ingress = approval.get('dau_ingress_ledger') is True
         if ledger:
             import dau_slot_ledger
 
@@ -543,6 +568,11 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 dau_slot_ledger.calibrating.reset(token)
         else:
             cal, drained = await calibration(driver, selected, record_read, observe, abort, bound)
+        if ingress and 'CAL-BURST' in clocks:
+            from time import monotonic_ns
+
+            clocks['CAL-BURST']['decision'] = monotonic_ns()
+            burst_finished_at_decision = sum(row['phase'] == 'CAL-BURST' and row['offered_s'] is not None for row in observed_reads)
         if utilization:
             from time import monotonic_ns
 
@@ -563,6 +593,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 raise ValueError('failed feeds prevent complete async receipt acceptance')
             responses, custody = await asyncio.to_thread(collect_async_reads, cell, output,
                 ('CAL', 'CAL-BURST'), cal.counts['completed'])
+            if approval.get('dau_defer_stdout') is True:
+                from dau_read_spool import stdout_custody
+
+                custody['deferred_stdout_exact_ids'] = await asyncio.to_thread(stdout_custody, cell / 'fanout-state', responses)
             if not await asyncio.to_thread(verify_delivery_stability, session, output, read_only_start, datetime.now(UTC)):
                 raise ValueError('async calibration views changed')
             expected = expected_views(read(root / 'dau-cached-reader-gate.json')['gate'])
@@ -570,7 +604,18 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 index = response['reader_index']
                 windowed.exact(response, packets[index], expected[index])
             save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS'))
+            if approval.get('dau_api_log_writer') is True:
+                from dau_api_log_native import native_logs
+
+                await asyncio.to_thread(native_logs, session, output, responses)
         if ledger:
+            if ingress and 'CAL-BURST' in clocks:
+                from dau_ingress import bank
+
+                burst_offered = sum(row['phase'] == 'CAL-BURST' and row['offered_s'] is not None for row in observed_reads)
+                clocks['CAL-BURST']['burst_outstanding'] = burst_offered - burst_finished_at_decision
+                await asyncio.to_thread(bank, output, http.ingress_records,
+                    dau_slot_ledger.request_rows(cell / 'fanout-state'), clocks['CAL-BURST'])
             save(output / 'slot-ledger-clocks.json', clocks)
             for port, process in stack_tasks:
                 _, error = await process.communicate()
@@ -580,7 +625,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 raise ValueError('async calibration is missing native terminal receipts')
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
-        if approval.get('dau_slot_arm') == 'control':
+        if approval.get('dau_slot_arm') == 'control' or approval.get('dau_api_log_writer') is True:
             return dict(status='CALIBRATION_ONLY_CONTROL')
         storage = await asyncio.to_thread(verify_storage, root, output)
         save(output / 'storage.json', storage)

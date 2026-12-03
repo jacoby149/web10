@@ -14,22 +14,31 @@ from starlette.requests import Request
 from starlette.responses import StreamingResponse
 
 from app import middleware
+from app.services.request_log_writer import RequestLogWriter
 
 
 async def _empty_receive():
     return {"type": "http.request", "body": b"", "more_body": False}
 
 
+class LogRows(list):
+    def finish(self):
+        self.writer.close()
+
+
 @pytest.fixture
 def rows(monkeypatch):
-    captured = []
+    captured = LogRows()
 
     def insert(table, values, column_names):
         assert table == "logs"
         captured.extend(dict(zip(column_names, value, strict=True)) for value in values)
 
     monkeypatch.setattr(middleware.ch, "client", SimpleNamespace(insert=insert))
-    return captured
+    captured.writer = RequestLogWriter(middleware._insert_log)
+    monkeypatch.setattr(middleware, "_request_log_writer", lambda _: captured.writer)
+    yield captured
+    captured.finish()
 
 
 @pytest.mark.parametrize("status,level", [(200, "info"), (400, "warn"), (422, "warn"), (500, "error")])
@@ -63,7 +72,7 @@ async def test_logging_omits_all_untrusted_content(rows, status, level):
         return response
 
     returned = await middleware.log_requests(request, endpoint)
-    await asyncio.sleep(0)
+    await asyncio.to_thread(rows.finish)
     assert len(rows) == 1
     stored = json.dumps(rows, default=str)
     assert all(value not in stored for value in [*private.values(), token])
@@ -91,6 +100,7 @@ def test_real_router_records_template_and_preserves_payload(rows):
     with TestClient(app) as client:
         response = client.post(f"/echo/{secret}?token={secret}", json={"password": secret})
         invalid = client.get("/validate", params={"count": secret})
+    rows.finish()
     assert response.json() == {"item_id": secret, "body": {"password": secret}}
     assert rows[0]["path"] == "/echo/{item_id}" and rows[0]["status"] == 200
     assert invalid.status_code == 422 and secret in invalid.text
@@ -112,6 +122,7 @@ def test_real_stream_preserves_cookies_and_runs_background(rows):
 
     with TestClient(app) as client:
         response = client.get("/stream")
+    rows.finish()
     assert response.content == b"firstsecond" and len(response.headers.get_list("set-cookie")) == 2
     assert completed == ["done"] and rows[0]["path"] == "/stream"
 
@@ -136,7 +147,7 @@ async def test_logging_does_not_read_request_or_consume_stream(rows):
         return response
 
     returned = await middleware.log_requests(request, endpoint)
-    await asyncio.sleep(0)
+    await asyncio.to_thread(rows.finish)
     assert returned is response and returned.body_iterator is iterator
     assert returned.raw_headers == headers and returned.background is background
     assert not consumed
@@ -150,7 +161,7 @@ async def test_unmatched_paths_and_hostile_methods_are_not_logged(rows):
         return StreamingResponse(iter([]), status_code=404)
 
     await middleware.log_requests(request, endpoint)
-    await asyncio.sleep(0)
+    await asyncio.to_thread(rows.finish)
     assert rows[0]["method"] == "OTHER" and rows[0]["path"] == "<unmatched>"
     assert secret not in json.dumps(rows, default=str)
 
@@ -165,9 +176,9 @@ async def test_log_storage_failure_does_not_disclose_exception(rows, monkeypatch
     async def endpoint(_):
         return StreamingResponse(iter([]))
 
-    with caplog.at_level(logging.DEBUG, logger=middleware.__name__):
+    with caplog.at_level(logging.WARNING, logger="app.services.request_log_writer"):
         await middleware.log_requests(request, endpoint)
-        await asyncio.sleep(0)
+        await asyncio.to_thread(rows.finish)
     assert "SYNTHETIC-PRIVATE-DB-DETAIL" not in caplog.text
     assert all(record.exc_info is None for record in caplog.records)
-    assert "log insert failed" in caplog.text
+    assert "insert_failed=1" in caplog.text

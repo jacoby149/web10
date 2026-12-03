@@ -63,6 +63,21 @@ pattern generalized) — a reader refreshing the same post on the same surface
 within the window is one delivery, not N. **Impressions** = `count()` of
 delivery rows; **reach** = `countDistinct(reader_key)` over them.
 
+**Read-path cost (current, not a change to delivery):** At the API ->
+ClickHouse boundary, the existing read and query paths run the delivery
+dedupe lookup synchronously and insert any new rows before returning. Delivery
+failure is best-effort, but latency is still on the read path. This is not the
+HTTP metadata logger, and the Atlanta timed burst recorded no new delivery
+inserts because dedupe was already warm.
+
+**Follow-up experiment:** returning the authorized document before the
+delivery write is a separate proposal. Keep the server-owned delivery identity
+and dedupe, count queue loss and retry/failure, and measure how long counts can
+lag. The current viewport/click admission requires a preceding delivery:
+test immediate signals against a pending delivery and preserve the denial when
+the node did not serve that document. Do not replace that gate with client-side
+view reports or use the best-effort request-log queue as a delivery ledger.
+
 **Anon gap (planned, not yet built):** delivery is currently logged for
 **verified readers only** — a signed-out visitor (often the majority on a
 public board) does not count. The fix (log anon deliveries with a coarse hashed-IP

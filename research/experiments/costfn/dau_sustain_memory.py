@@ -3,7 +3,7 @@
 from pathlib import Path
 import json
 
-from dau_serving_bundle import GIB, SLOT_EXPANDED_CAPS
+from dau_serving_bundle import COMPACT_CAPS, GIB, SLOT_EXPANDED_CAPS
 
 DAU_API_NOFILE = 65536
 
@@ -64,6 +64,37 @@ def expand_portable_overlay(root, *, proc=Path('/proc')):
     if any(root.glob('dau-cache-stage-*.json')):
         raise ValueError('refusing to change an expanded cell once the runner stages begin')
     config.write_text(expanded_server_xml(old_xml, budget['server_bytes']))
+    service['mem_limit'] = str(budget['container_bytes'])
+    overlay_path.write_text(json.dumps(overlay))
+    return budget
+
+
+def compact_budget(usable_bytes, *, capped32=False):
+    reserved = sum(COMPACT_CAPS[key] for key in ('api_bytes', 'container_bytes', 'minio_bytes'))
+    minimum_reserve = 15 * GIB // 4 if capped32 else 4 * GIB
+    if usable_bytes - reserved < minimum_reserve:
+        raise ValueError('compact caps require the declared unassigned guest RAM')
+    return dict(**COMPACT_CAPS, guest_usable_bytes=usable_bytes, unassigned_bytes=usable_bytes - reserved)
+
+
+def compact_portable_overlay(root, *, proc=Path('/proc'), capped32=False):
+    root = Path(root).resolve()
+    budget = compact_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'], capped32=capped32)
+    work = json.loads((root.parent / 'portable-work.json').read_bytes())
+    overlay_path = root / 'portable.overlay.json'
+    if (root.parent.name != 'writer-arm' or work.get('state_root') != str(root)
+            or work.get('status') != 'NATIVE_REVALIDATION_REQUIRED' or work.get('compose_overlay') != str(overlay_path)
+            or any(root.glob('dau-cache-stage-*.json'))):
+        raise ValueError('compact envelope requires the unopened verified working copy')
+    overlay = json.loads(overlay_path.read_bytes())
+    service = overlay['services']['clickhouse']
+    config = root / 'dau-memory.xml'
+    bind = f'{config}:/etc/clickhouse-server/config.d/costfn-memory.xml:ro'
+    old = f'<max_server_memory_usage>{22 * GIB}</max_server_memory_usage>'
+    text = config.read_text()
+    if int(service['mem_limit']) != 28 * GIB or service['volumes'].count(bind) != 1 or text.count(old) != 1:
+        raise ValueError('expected untouched sealed ClickHouse envelope')
+    config.write_text(text.replace(old, f"<max_server_memory_usage>{budget['server_bytes']}</max_server_memory_usage>"))
     service['mem_limit'] = str(budget['container_bytes'])
     overlay_path.write_text(json.dumps(overlay))
     return budget

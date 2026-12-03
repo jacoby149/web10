@@ -29,11 +29,23 @@ import engagement_modern as modern
 ORIGINAL_HOST = 624558088
 SEAL = '5f0f94833046ac2ef84479784caf252cc381a6f145784eab5709eb8977d0b361'
 
+# The 900 distinct-reader shell (DAU-DIVERSE-900.md): derived on the working
+# copy, receipted, and separate from the byte-sealed 150-reader shell.
+DIVERSE_SELECTION = 'dau-diverse-900-selection.json'
+DIVERSE_ORACLES = 'dau-diverse-900-oracles'
+DIVERSE_SCOPES = 'dau-diverse-900-scopes'
+DIVERSE_WRITER_POOL = 'dau-diverse-writer-pool-900.json'
+DIVERSE_BUNDLE = 'dau-diverse-900-cell-bundle.json'
+DIVERSE_SHELL = 'dau-diverse-900-shell.json'
+DIVERSE_PREPARE_MARKER = 'dau-diverse-900-prepare.json'
+
 
 def deadline_guard(lease, root):
     cloud.validate(lease)
     now = datetime.now(UTC)
-    portable = cloud.portable64(lease)
+    portable = cloud.portable_replay(lease)
+    compact = cloud.memory_capped(lease)
+    capped32 = cloud.ram_ceiling(lease)
     expected = datetime.fromtimestamp(lease['budget_deadline'] if portable else lease['deadline'], UTC)
     actual = subprocess.check_output(['systemctl', 'show', 'fanout-hard-stop.timer',
         '-p', 'NextElapseUSecRealtime', '--value'], text=True).strip()
@@ -54,13 +66,18 @@ def deadline_guard(lease, root):
             raise ValueError('fresh delivery proof does not match this sealed copy')
     if not (ledger and not refresh.is_file()) and now >= datetime.fromisoformat(prepared['started_utc']) + timedelta(hours=22):
         raise ValueError('prepared reader delivery window too old to run writer-only experiment')
-    guest = run.verify_diverse_guest()
+    guest = run.verify_diverse_guest(min_cpus=32 if capped32 else 16, min_memory_gib=30) if compact else run.verify_diverse_guest()
     if portable:
         work = read(root.parent / 'portable-work.json')
-        if (guest['guest_logical_cpus'] != 64 or guest['process_available_logical_cpus'] != 64
+        cpus = 32 if capped32 else 16 if compact else 64
+        if (guest['guest_logical_cpus'] != cpus or guest['process_available_logical_cpus'] != cpus
                 or work['export_sha256'] != lease.get('export_sha256') or work['status'] != 'NATIVE_REVALIDATION_REQUIRED'
                 or work['source_snapshot'] != cloud.PREPARED_DAU or Path(work['state_root']) != root):
-            raise ValueError('64-vCPU guest or verified portable working copy mismatch')
+            raise ValueError('admitted guest size or verified portable working copy mismatch')
+    if compact:
+        guest['compact_memory_budget'] = memory.compact_budget(guest['guest_memory_bytes'], capped32=capped32)
+    if capped32 and ('mem=32G' not in Path('/proc/cmdline').read_text().split() or guest['guest_memory_bytes'] > 32 * serving.GIB):
+        raise ValueError('32-vCPU guest requires the verified kernel RAM ceiling')
     if lease.get('slot_arm') == 'expanded':
         guest['slot_memory_budget'] = memory.expanded_budget(guest['guest_memory_bytes'])
     return guest
@@ -88,7 +105,7 @@ def initial_receipts(root):
     return original, certificate
 
 
-def admission(root, lease, original, profile, *, query_cache=None, candidate_batch=False):
+def admission(root, lease, original, profile, *, query_cache=None, candidate_batch=False, require_shell=True):
     src = Path(__file__).resolve().parents[3]
     sha = subprocess.check_output(['git', '-C', str(src), 'rev-parse', 'HEAD'], text=True).strip()
     subprocess.run(['git', '-C', str(src), 'diff', '--quiet', 'HEAD'], check=True)
@@ -107,19 +124,37 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
             raise ValueError('the shared cache is limited to the admitted eight-worker profiles')
         value['dau_query_cache'] = TAG
     if candidate_batch:
-        if query_cache is None:
+        if query_cache is None and not (lease.get('costfn_task_id') == cloud.DAU_CAPPED_TASK and lease.get('cache_arm') == 'off'):
             raise ValueError('candidate batching needs the admitted shared-cache successor')
         value['dau_candidate_batch'] = 'initial-union-v1'
-    if cloud.portable64(lease):
+    compact = cloud.memory_capped(lease)
+    capped32 = cloud.ram_ceiling(lease)
+    if cloud.portable_replay(lease):
         value['dau_portable_64'] = lease['export_sha256']
-        value['dau_host'] = dict(value['dau_host'], size=cloud.DAU_PORTABLE64_SKU, region='atl1',
-            expected_guest_logical_cpus=64, price_hourly=cloud.DAU_PORTABLE64_HOURLY,
+        value['dau_host'] = dict(value['dau_host'], size=lease['size'], region='atl1',
+            expected_guest_logical_cpus=32 if capped32 else 16 if compact else 64, price_hourly=lease['hourly_usd'],
             storage_class='400 GiB network block volume', backstop_h=24)
     if lease['costfn_task_id'] in cloud.DAU_LEDGER_TASKS:
         value.update(dau_slot_ledger=True, dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES),
             dau_host=dict(value['dau_host'], region=lease['region']))
-    if lease['costfn_task_id'] == cloud.DAU_ASYNC_LEDGER_TASK:
+    if lease['costfn_task_id'] in (cloud.DAU_ASYNC_LEDGER_TASK, cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK, cloud.DAU_STDOUT_TASK):
         value.update(dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
+    if lease['costfn_task_id'] in (cloud.DAU_INGRESS_TASK, cloud.DAU_DIRECT_TASK, cloud.DAU_STDOUT_TASK):
+        value['dau_ingress_ledger'] = True
+    if lease['costfn_task_id'] in (cloud.DAU_DIRECT_TASK, cloud.DAU_STDOUT_TASK):
+        value['dau_direct_ingress'] = True
+    if lease['costfn_task_id'] == cloud.DAU_STDOUT_TASK:
+        value['dau_defer_stdout'] = True
+    if lease['costfn_task_id'] in (cloud.DAU_LOG_WRITER_TASK, cloud.DAU_COMPACT_TASK, cloud.DAU_CAPPED_TASK,
+            cloud.DAU_DIVERSE_TASK):
+        value.update(dau_api_log_writer=True, dau_direct_ingress=True, dau_ingress_ledger=True,
+            dau_defer_stdout=True, dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
+    if compact:
+        value['dau_envelope'] = dict(value['dau_envelope'], **serving.COMPACT_CAPS)
+    if lease['costfn_task_id'] == cloud.DAU_CAPPED_TASK:
+        if lease.get('cache_arm') not in ('on', 'off'):
+            raise ValueError('explicit cache treatment required')
+        value['dau_no_app_cache'] = lease['cache_arm'] == 'off'
     if lease.get('slot_receipt_batch') is True:
         used = read(root / 'dau-slot-receipt-batch-used.json')
         if lease['costfn_task_id'] != cloud.DAU_ATL_LEDGER_TASK:
@@ -139,6 +174,18 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
             dau_envelope=dict(value['dau_envelope'], **caps))
         if expanded:
             value['dau_slot_memory'] = serving.SLOT_EXPANDED
+    if lease['costfn_task_id'] == cloud.DAU_DIVERSE_TASK:
+        import dau_sustain_workload as wl
+        value['dau_diverse_readers'] = wl.DIVERSE_READERS
+        shell = root / DIVERSE_SHELL
+        if not shell.is_file() and require_shell:
+            raise ValueError('the banked 900-reader shell is required before timed diverse admission')
+        if shell.is_file():
+            stored = read(shell)
+            if (stored['population'] != wl.DIVERSE_READERS or stored['seal_sha256'] != SEAL
+                    or stored['source'] != sha or stored['host'] != lease['droplet_id']):
+                raise ValueError('diverse shell does not bind this sealed copy, source and host')
+            value['dau_diverse_shell'] = digest(shell)
     serving.headroom_enabled(value)
     run.admission_gate(value)
     run.diverse_host_admission(value)
@@ -147,12 +194,13 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     return value
 
 
-def census(root, session, before):
+def census(root, session, before, *, verified_refresh=0):
     counts = run.store_counts(session)
     frozen = read(root / 'dau-diverse-reader-census.json')
     manifest = read(root / 'input/manifest.json')
     query = readers.census_sql(manifest['origin'], manifest['provider'])
-    if query != frozen['sql'] or counts != before['counts']:
+    expected = [dict(row, events=row['events'] + verified_refresh) for row in before['counts']]
+    if query != frozen['sql'] or counts != expected:
         raise ValueError('restored store native counts or census predicate differ')
     rows, identity = session.rows('dau_prepared_replay_census', query, setup_seconds=600)
     native = session.native(identity)
@@ -190,7 +238,12 @@ def bind(root, lease, guest, original, cert, approval):
     before = read(root / 'dau-snapshot-identity-before.json')
     if before['host'] != ORIGINAL_HOST or before['seal_sha256'] != SEAL:
         raise ValueError('original native identity is not bound to the seal')
-    actual = census(root, session, before)
+    refresh = 0
+    if approval.get('dau_defer_stdout') is True and not approval.get('dau_api_log_writer'):
+        import dau_slot_refresh
+
+        refresh = dau_slot_refresh.rebind(root, session, live.private_packets(root), before)
+    actual = census(root, session, before, verified_refresh=refresh)
     save(root / 'dau-prepared-replay-census.json', actual)
     provenance = dict(kind='SEALED_SNAPSHOT_SAME_GENERATION_HOST_REBIND', original_host=ORIGINAL_HOST,
         snapshot_id=cloud.PREPARED_DAU, seal_sha256=SEAL, cached_values_rebuilt=False, scope_keys_rewritten=False)
@@ -209,7 +262,7 @@ def bind(root, lease, guest, original, cert, approval):
     save(replay_comp, dict(composition, droplet_id=session.host_id))
     save(replay_bundle, dict(bundle, host_id=session.host_id, task_id=approval['costfn_task_id'],
         run_id=str(uuid.uuid5(uuid.NAMESPACE_URL, f'{approval["costfn_task_id"]}:{session.host_id}'))))
-    kind = 'create_from_portable' if cloud.portable64(lease) else 'create_from_snapshot'
+    kind = 'create_from_portable' if cloud.portable_replay(lease) else 'create_from_snapshot'
     save(root / 'dau-prepared-snapshot-restore.json', dict(host=session.host_id,
         snapshot_id=cloud.PREPARED_DAU, restore_action_id=lease['create_action_id'], restore_action_status='completed',
         restore_action_type=kind, portable_export_sha256=lease.get('export_sha256'),
@@ -217,6 +270,89 @@ def bind(root, lease, guest, original, cert, approval):
         canonical_counts_before=before['counts'], canonical_counts_after=actual['counts'], census_match=True,
         census_sha256=actual['hash'], guest=guest, replay_bundle_sha256=digest(replay_bundle),
         replay_composition_sha256=digest(replay_comp)))
+
+
+def diverse_prepare(root, lease):
+    """Derive and bank the 900 distinct-reader shell on the verified copy.
+
+    The sealed 150 shell is re-proven first and stays byte-identical; every
+    900 artifact is receipted against it (DAU-DIVERSE-900.md). Untimed.
+    """
+    if lease.get('costfn_task_id') != cloud.DAU_DIVERSE_TASK:
+        raise ValueError('distinct-reader shell preparation requires its exact lease')
+    marker = root / DIVERSE_PREPARE_MARKER
+    src = Path(__file__).resolve().parents[3]
+    sha = subprocess.check_output(['git', '-C', str(src), 'rev-parse', 'HEAD'], text=True).strip()
+    subprocess.run(['git', '-C', str(src), 'diff', '--quiet', 'HEAD'], check=True)
+    if marker.is_file():
+        stored = read(marker)
+        if (stored['status'], stored['source'], stored['shell_sha256']) != (
+                'COMPLETED', sha, digest(root / DIVERSE_SHELL)):
+            raise ValueError('banked 900 shell preparation does not match this source')
+        return stored
+    guest = deadline_guard(lease, root)
+    modern.install_sessions()
+    original, cert = initial_receipts(root)
+    approval = admission(root, lease, original, serving.EIGHT, require_shell=False)
+    if not (root / 'dau-prepared-snapshot-restore.json').exists():
+        bind(root, lease, guest, original, cert, approval)
+    session = modern.Session(root)
+    import dau_sustain_reference as reference
+    import dau_sustain_cell_policy as policy
+    import dau_sustain_workload as wl
+    deadline_guard(lease, root)
+    selection = readers.freeze(root, session, count=wl.DIVERSE_READERS, selection_name=DIVERSE_SELECTION)
+    if selection['outcome'] != 'SELECTED' or len(selection['readers']) != wl.DIVERSE_READERS:
+        raise ValueError('distinct-reader census cannot supply the admitted population')
+    settled = read(root / 'billboards/setup.json')
+    session.env['DAU_ORACLE_BATCH_UNTIMED'] = '1'
+    try:
+        index = reference.prepare(root, session, settled, directory=DIVERSE_ORACLES, selection_name=DIVERSE_SELECTION)
+    finally:
+        session.env.pop('DAU_ORACLE_BATCH_UNTIMED', None)
+    proof = scope.prepare(root, session, index, directory=DIVERSE_SCOPES, source_directory=DIVERSE_ORACLES,
+        prior_proof_directory='dau-scopes', task_setup='task-setup/' + DIVERSE_SCOPES)
+    writers = policy.writer_population(root, session, selection, pool_name=DIVERSE_WRITER_POOL)
+    policy.validate(approval, proof, writers)
+    run_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f'{lease["costfn_task_id"]}:{session.host_id}:diverse900'))
+    writer_slot_cap = sum(p['duration_s'] for p in wl.PHASES if p['duration_s']) + 1800
+    value = dict(host_id=session.host_id, task_id=lease['costfn_task_id'], run_id=run_id,
+        writer_slot_cap=writer_slot_cap, scope_proof=proof, writers=writers)
+    bundle_path = root / DIVERSE_BUNDLE
+    if bundle_path.exists() and read(bundle_path) != value:
+        raise ValueError('retained 900 cell bundle differs from the current validated preparation')
+    if not bundle_path.exists():
+        save(bundle_path, value)
+    shell = dict(population=wl.DIVERSE_READERS, host=session.host_id, task=lease['costfn_task_id'], source=sha,
+        seal_sha256=SEAL, census_receipt_sha256=digest(root / 'dau-prepared-replay-census.json'),
+        selection_sha256=digest(root / DIVERSE_SELECTION),
+        oracle_index_sha256=digest(root / DIVERSE_ORACLES / 'oracle-index.json'),
+        proof_sha256=digest(root / DIVERSE_SCOPES / 'proof.json'),
+        bundle_sha256=digest(root / DIVERSE_BUNDLE),
+        writer_pool_sha256=digest(root / DIVERSE_WRITER_POOL),
+        sealed_150=dict(selection=digest(root / 'dau-diverse-reader-selection.json'),
+            oracle_index=digest(root / 'dau-reader-oracles/oracle-index.json'),
+            cell_bundle=digest(root / 'dau-cell-bundle.json'),
+            seal=digest(root / 'dau-prepared-snapshot-seal.json')),
+        reused_scopes=proof.get('prior_proof', {}).get('reused_scopes'),
+        created_utc=datetime.now(UTC).isoformat())
+    shell_path = root / DIVERSE_SHELL
+    if shell_path.exists():
+        previous = read(shell_path)
+        if ({k: v for k, v in previous.items() if k != 'created_utc'}
+                != {k: v for k, v in shell.items() if k != 'created_utc'}):
+            raise ValueError('retained 900 shell manifest differs from the current validated preparation')
+        shell = previous
+    else:
+        save(shell_path, shell)
+    admission(root, lease, original, serving.EIGHT, require_shell=True)
+    stored = dict(status='COMPLETED', source=sha, shell_sha256=digest(root / DIVERSE_SHELL),
+        finished_utc=datetime.now(UTC).isoformat())
+    save(marker, stored)
+    print('[dau-diverse-900] shell banked', json.dumps(dict(
+        selection=shell['selection_sha256'][:16], oracle_index=shell['oracle_index_sha256'][:16],
+        proof=shell['proof_sha256'][:16], reused_scopes=shell['reused_scopes'])), flush=True)
+    return stored
 
 
 def run_stage(root, lease, mode):
@@ -254,7 +390,7 @@ def run_stage(root, lease, mode):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode', choices=('profile', 'calibrate', 'form-cache'))
+    parser.add_argument('mode', choices=('profile', 'calibrate', 'form-cache', 'diverse-prepare'))
     parser.add_argument('root', type=Path)
     parser.add_argument('lease', type=Path)
     parser.add_argument('--batch-candidates', action='store_true')
@@ -263,6 +399,10 @@ if __name__ == '__main__':
         from dau_form_replay import run_form_replay
 
         run_form_replay(args.root.resolve(), read(args.lease), batch_candidates=args.batch_candidates)
+    elif args.mode == 'diverse-prepare':
+        if args.batch_candidates:
+            parser.error('--batch-candidates requires form-cache mode')
+        diverse_prepare(args.root.resolve(), read(args.lease))
     else:
         if args.batch_candidates:
             parser.error('--batch-candidates requires form-cache mode')
