@@ -52,7 +52,8 @@ composition.tally.receipt['parts_sha256'] = proof['parts_sha256']
 ordinary_compile = p.compile_query
 ordinary_publish = f.documents.create_as
 inside_publication = ContextVar('dau_authorized_publication', default=False)
-render_tallied_main = memoize_sql(tallies.main)
+no_app_cache = f.admission.get('dau_no_app_cache') is True
+render_tallied_main = tallies.main if no_app_cache else memoize_sql(tallies.main)
 
 
 cache = None
@@ -174,16 +175,28 @@ if f.admission.get('dau_candidate_batch') is not None:
     from dau_candidate_batch import initial
     from dau_serving_bundle import EIGHT_PROFILES, headroom_enabled
 
-    if (f.admission['dau_candidate_batch'] != 'initial-union-v1' or cache is None or not f._windowed_prepare
+    if (f.admission['dau_candidate_batch'] != 'initial-union-v1' or (cache is None and not no_app_cache) or not f._windowed_prepare
             or headroom_enabled(f.admission) not in EIGHT_PROFILES):
         raise ValueError('initial candidate batching requires a sealed eight-worker shared-cache cell')
     f.initial_candidate_batch = initial
     f.observation.FIELDS += ('dau_initial_candidate_batches',)
-f.candidate = cached_candidate(f.candidate)
+if no_app_cache:
+    import dau_windowed_preparation as windowed
+
+    if cache is not None:
+        raise ValueError('cache-off arm must not open the shared cache')
+    followup_shape = followup_shape.__wrapped__
+    render_followup = render_followup.__wrapped__
+    for name in ('query_shape', 'page_shape', 'authority_lookup', 'prepare_lookup'):
+        setattr(windowed, name, getattr(windowed, name).__wrapped__)
+    # The candidate batch and canonical early authority check stay in place.
+    f.early_scope_certificate = certify
+else:
+    f.candidate = cached_candidate(f.candidate)
+    p._compile = memoize_sql(p._compile)
+    e.uniform_sql = memoize_sql(e.uniform_sql)
 e.use_uniform_copy = lambda: (e.uniform and not inside_publication.get() and not
     (f._windowed_prepare and inside_batched_prepare.get()))
-p._compile = memoize_sql(p._compile)
-e.uniform_sql = memoize_sql(e.uniform_sql)
 if cache is not None:
     f.early_scope_certificate = certify
 
@@ -226,6 +239,12 @@ if f.admission.get('dau_slot_ledger') and os.environ.get('DAU_WORKER_ROLE') == '
         from dau_read_spool import Spool
 
         read_spool = Spool(f.ROOT, f._observation_root)
+    if f.admission.get('dau_defer_stdout') is True:
+        import research_api
+
+        if read_spool is None or not f.admission.get('dau_direct_ingress'):
+            raise ValueError('deferred stdout requires the direct ingress read spool')
+        research_api.request_observer = slot_ledger.offload_stdout(research_api.request_observer)
     query_endpoint._serialize_row = timed_call(query_endpoint._serialize_row, 'serialization')
     query_endpoint._prepare_rows = timed_call(query_endpoint._prepare_rows, 'response_assembly')
     JSONResponse.render = timed_call(JSONResponse.render, 'serialization')
@@ -242,6 +261,10 @@ if f.admission.get('dau_calibration_utilization') is True:
 
 async def application(scope, receive, send):
     if scope['type'] == 'http':
+        if 'dau_ingress_headers_ns' in scope:
+            from time import monotonic_ns
+
+            scope['dau_ingress_asgi_ns'] = monotonic_ns()
         method, path = scope['method'], scope['path']
         if not worker_route(os.environ.get('DAU_WORKER_ROLE'), method, path):
             return await JSONResponse({'detail': 'route is outside this admitted DAU worker'}, status_code=403)(scope, receive, send)
@@ -255,7 +278,8 @@ async def application(scope, receive, send):
                 inside_publication.reset(token)
         if slot_ledger is not None and method == 'POST':
             return await slot_ledger.serve(composition.application, scope, receive, send, f._observation_root,
-                batch_receipts=f.admission.get('dau_slot_batch_read_receipts') is True, spool=read_spool)
+                batch_receipts=f.admission.get('dau_slot_batch_read_receipts') is True, spool=read_spool,
+                ingress=f.admission.get('dau_ingress_ledger') is True)
     if scope['type'] == 'lifespan' and os.environ.get('DAU_BUNDLE_ACTIVE') == '1':
         import anyio.to_thread
         limiter = anyio.to_thread.current_default_thread_limiter()
@@ -263,10 +287,34 @@ async def application(scope, receive, send):
         if os.environ['DAU_WORKER_ROLE'] == 'read':
             # Read workers install all serving/auth hooks at import. Only the
             # publisher runs node startup DDL and background write workers.
-            for event in ('startup', 'shutdown'):
-                message = await receive()
-                if message['type'] != 'lifespan.' + event:
-                    raise RuntimeError('unexpected read-worker lifespan event')
-                await send({'type': 'lifespan.' + event + '.complete'})
+            from app.middleware import start_request_logging, stop_request_logging
+            from research_api import app as node_app
+
+            probe = None
+            if f.admission.get('dau_direct_ingress') is True:
+                import asyncio
+                from dau_ingress import LoopProbe
+
+                probe = LoopProbe(asyncio.get_running_loop())
+            try:
+                for event in ('startup', 'shutdown'):
+                    message = await receive()
+                    if message['type'] != 'lifespan.' + event:
+                        raise RuntimeError('unexpected read-worker lifespan event')
+                    if event == 'startup':
+                        start_request_logging(node_app)
+                        if f.admission.get('dau_api_log_writer') is True:
+                            from dau_api_log_native import instrument
+                            from research_api import current as observer
+
+                            instrument(node_app.state.request_log_writer, slot_ledger.request, observer)
+                    else:
+                        await stop_request_logging(node_app)
+                        if f.admission.get('dau_api_log_writer') is True:
+                            (f.ROOT / 'api-log-writer.json').write_text(json.dumps(node_app.state.request_log_writer.snapshot()))
+                    await send({'type': 'lifespan.' + event + '.complete'})
+            finally:
+                if probe is not None:
+                    probe.close(f.ROOT / 'ingress-loop-lag.json')
             return
     return await composition.application(scope, receive, send)

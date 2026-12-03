@@ -7,10 +7,37 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from dau_slot_ledger import defer_receipt, exclusive, held, install, request, segment, serve
+from dau_slot_ledger import defer_receipt, exclusive, held, install, offload_stdout, request, segment, serve
 
 
 class SlotLedger(unittest.TestCase):
+    def test_stdout_moves_to_owned_spool_only_for_timed_reads_and_reconciles(self):
+        from dau_read_spool import materialize, stdout_custody
+
+        key = 'a' * 32
+        row = dict(request_id=key, status=200)
+        original = []
+        observe = offload_stdout(original.append)
+        observe(row)
+        self.assertEqual(original, [row])
+        state = dict(request_id=key, phase='CAL-BURST', spool_events=[])
+        token = request.set(state)
+        try:
+            observe(row)
+            self.assertEqual(original, [row])
+            with self.assertRaises(ValueError):
+                observe(dict(row, request_id='b' * 32))
+        finally:
+            request.reset(token)
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'F-stages').mkdir()
+            (root / 'stdout-observations').mkdir()
+            materialize(root, root, key, {}, [*state['spool_events'], ('stage', key, {})])
+            self.assertEqual(stdout_custody(root, [dict(request_ids=[key])]), 1)
+            with self.assertRaises(ValueError):
+                stdout_custody(root, [])
+
     def test_queue_never_enters_occupancy_or_double_counts_the_driver_pool(self):
         slot = dict(queued=0, start=5, end=20, segments=[dict(name='engine_roundtrip', start=3, end=17),
             dict(name='pool_checkout', start=6, end=8), dict(name='cache_access', start=10, end=15)])

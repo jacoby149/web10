@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 import app.docs as docs
 import app.exceptions as exceptions
 from app.endpoints import contact_delivery, system
-from app.middleware import log_requests
+from app.middleware import log_requests, start_request_logging, stop_request_logging
 from app.v3 import endpoints as v3
 
 # App loggers (web10-transcode, web10-media, ...) log at INFO — without a
@@ -80,6 +80,16 @@ def _start_hls_workers():
     from app.services import deferred_worker
 
     deferred_worker.start_workers()
+
+
+@app.on_event("startup")
+def _start_request_log_writer():
+    start_request_logging(app)
+
+
+@app.on_event("shutdown")
+async def _stop_request_log_writer():
+    await stop_request_logging(app)
 
 
 # Map bare Exception strings (raised by auth.py / services) to HTTPExceptions.

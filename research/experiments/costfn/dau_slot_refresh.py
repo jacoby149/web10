@@ -1,10 +1,38 @@
 """Admitted untimed delivery refresh through the original serving path."""
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from arm_f_native import save
 from arm_satellite_sql import literal as q
 from costfn_task import digest, read
 import dau_sustain_native_audit as native
+from dau_slot_portable import DIRECT_REFRESH_SHA
+
+
+def rebind(root, session, packets, before):
+    """Read-only proof of the exact prior append; never renew its clock."""
+    from core_feed import wire
+
+    source = root / 'dau-prior-direct-refresh.json'
+    if digest(source) != DIRECT_REFRESH_SHA:
+        raise ValueError('prior direct refresh does not match the archived receipt')
+    prior = read(source)
+    started = datetime.fromisoformat(prior['started_utc'])
+    if (prior['host'], prior['seal'], prior['rows']) != (625242667, digest(root / 'dau-prepared-snapshot-seal.json'), 3135):
+        raise ValueError('prior direct refresh identity invalid')
+    if not started <= datetime.now(UTC) - timedelta(minutes=1) < started + timedelta(hours=21):
+        raise ValueError('prior delivery refresh is too old for a fresh timed cell')
+    cutoff = 'parseDateTime64BestEffort(' + q(started.isoformat()) + ",6,'UTC')"
+    rows, query = session.rows('dau_stdout_unmodified_event_census',
+        'SELECT count() AS events FROM content_events WHERE seen_at < ' + cutoff)
+    proof = native.native_finish(session, query)
+    if rows != [{'events': before['counts'][0]['events']}]:
+        raise ValueError('event population before the prior exact refresh differs from the seal')
+    verify(root, session, packets, wire()['requests'][0]['payload'], started, root)
+    current = read(root / 'dau-delivery-refresh.json')
+    if current['rows'] != prior['rows']:
+        raise ValueError('rebound event delta does not match the archived refresh')
+    save(root / 'dau-stdout-refresh-rebind.json', dict(original=prior, rebound=current, sealed_event_census=proof))
+    return current['rows']
 
 
 def start(root, session, now):

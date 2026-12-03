@@ -120,13 +120,28 @@ def defer_event(kind, key, value):
     return True
 
 
-async def serve(app, scope, receive, send, directory, *, batch_receipts=False, spool=None):
+def offload_stdout(original):
+    def observe(row):
+        state = request.get()
+        if state is None or state['phase'] not in ('CAL', 'CAL-BURST'):
+            return original(row)
+        key = state['request_id']
+        if row['request_id'] != key or not defer_event('stdout_observation', key, row):
+            raise ValueError('timed DAU stdout observation lacks its deferred owner')
+    return observe
+
+
+async def serve(app, scope, receive, send, directory, *, batch_receipts=False, spool=None, ingress=False):
     headers = [value.decode('ascii', 'ignore') for key, value in scope.get('headers', ()) if key == b'x-research-id']
     if len(headers) != 1 or not re.fullmatch('[0-9a-f]{32}', headers[0]):
         return await app(scope, receive, send)
     phases = [value.decode('ascii', 'ignore') for key, value in scope.get('headers', ()) if key == b'x-research-dau-phase']
     phase = phases[0] if len(phases) == 1 and phases[0] in TIMED_PHASES else None
     state = dict(request_id=headers[0], path=scope['path'], phase=phase, entered=monotonic_ns(), slots=[])
+    if ingress and phase == 'CAL-BURST':
+        state['ingress'] = dict(headers=scope.get('dau_ingress_headers_ns'), asgi=scope.get('dau_ingress_asgi_ns'))
+        if 'dau_ingress_accepted_ns' in scope:
+            state['ingress']['accepted'] = scope['dau_ingress_accepted_ns']
     queued = spool is not None and phase is not None
     if queued:
         state['spool_events'] = []

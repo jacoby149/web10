@@ -45,6 +45,10 @@ def summarize(rows):
 
 def cache_state(output):
     path = output.parent / 'fanout-state/dau-derived-cache.sqlite3'
+    if read(output.parent / 'admission.json').get('dau_no_app_cache') is True:
+        if path.exists():
+            raise ValueError('cache-off cell unexpectedly initialized shared SQLite')
+        return dict(segments=[], disabled=True)
     if not path.is_file():
         raise ValueError('treated processes did not create a shared store')
     return SharedCache(path, initialize=False).state()
@@ -54,10 +58,13 @@ async def parity_gate(root, output, driver, _readers, _workers, session, packets
     await windowed.verify(root, session, driver.http, packets, driver.reader_tokens, None, output)
     path = output / 'preparation-oracle-parity.json'
     gate = read(path)
-    if gate['readers'] != 150 or gate['exact_ordered_parity'] != 'PASS' or not cache_state(output)['segments']:
-        raise ValueError('treated all-reader parity and live cache are required')
+    state = cache_state(output)
+    if gate['readers'] != 150 or gate['exact_ordered_parity'] != 'PASS' or not (state['segments'] or state.get('disabled')):
+        raise ValueError('all-reader parity and admitted cache configuration are required')
     observations = metrics(driver.http, gate['verified'])
-    if not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
+    if state.get('disabled') and observations:
+        raise ValueError('cache-off reader reported cache events')
+    if not state.get('disabled') and not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
         raise ValueError('parity did not use a shared compiled form')
     save(root / 'dau-cached-reader-gate.json', dict(status='PASS', parity_sha256=digest(path),
         oracle_index=gate['oracle_index'], gate=gate, counters=observations, cache=cache_state(output)))
@@ -273,6 +280,9 @@ def run_form_replay(root, lease, *, batch_candidates=False):
     source = subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parents[3]), 'rev-parse', 'HEAD'],
         text=True).strip()
     batch_repair = lease.get('slot_receipt_batch') is True
+    no_cache = lease.get('costfn_task_id') == cloud.DAU_CAPPED_TASK and lease.get('cache_arm') == 'off'
+    if no_cache and not (root / 'dau-cache-pair-on-custody.json').is_file():
+        raise ValueError('off arm needs the separately verified and preserved on arm')
     if batch_repair and lease.get('costfn_task_id') != cloud.DAU_ATL_LEDGER_TASK:
         raise ValueError('receipt batching is scoped to the Atlanta diagnostic')
     if (root / 'cells/dau-sustain/live/reads.jsonl').exists():
@@ -298,13 +308,13 @@ def run_form_replay(root, lease, *, batch_candidates=False):
                 and previous.get('batch_candidates', False) == batch_candidates):
             continue
         restore.deadline_guard(lease, root)
-        refreshing = ledger and name == 'restore' and not (root / 'dau-delivery-refresh.json').exists()
         if ledger and name != 'restore' and not (root / 'dau-delivery-refresh.json').is_file():
             raise ValueError('timed work requires native exact delivery refresh evidence')
-        approval = restore.admission(root, lease, original, profile, query_cache=None if name == 'restore' and not ledger else TAG,
+        approval = restore.admission(root, lease, original, profile, query_cache=None if no_cache or (name == 'restore' and not ledger) else TAG,
             candidate_batch=batch_candidates and (name in ('parity', 'workload') or (ledger and name == 'restore')))
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
             restore.bind(root, lease, guest, original, cert, approval)
+        refreshing = ledger and name == 'restore' and not (root / 'dau-delivery-refresh.json').exists()
         session = modern.Session(root)
         disk = live.engine_disk(session)
         attempts = [*previous.get('attempts', []), {k: v for k, v in previous.items() if k != 'attempts'}] if previous else []
