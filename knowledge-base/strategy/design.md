@@ -543,7 +543,9 @@ readers share Posts, Video, Shorts, Music, More in that order. People and
 Appearance stay reachable in More for everyone; personal/account actions remain
 signed-in-only. Desktop navigation is unchanged.
 Podcasts is also in More on desktop and phone for both session states, not a
-primary item. It reuses Music's layout and controls with episode-specific copy.
+primary item. It uses a microphone icon and reuses Music's layout and controls
+with episode-specific copy. On Podcasts, leave the primary navigation inactive
+and hide the badge on the phone More button; retain the Messages row count.
 Messages moves into More, retaining its unread count both on the More
 entry and its Messages row, direct routes and active destination indication.
 More begins with a distinct personal profile card: resolved profile photo (or

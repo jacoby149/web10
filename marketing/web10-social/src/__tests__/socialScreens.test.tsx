@@ -1025,14 +1025,21 @@ describe('Layout', () => {
 
   it.each([false, true])('offers Podcasts under desktop and phone More (signed out: %s)', async (isAnon) => {
     const { default: Layout } = await import('@/components/Social/Layout');
+    messagesUnreadState.unread = 3;
     render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon={isAnon} onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
     expect(screen.queryByText('Podcasts')).not.toBeInTheDocument();
     for (const device of ['desktop', 'mobile']) {
       const trigger = screen.getByTestId(`nav-more-${device}`);
       fireEvent.click(trigger);
       fireEvent.click(screen.getByTestId(`nav-podcasts-${device}`));
-      expect(trigger).toHaveAttribute('aria-current', 'page');
+      expect(trigger).not.toHaveAttribute('aria-current');
+      expect(trigger).toHaveAccessibleName('More');
+      expect(screen.queryByTestId('nav-more-messages-badge')).not.toBeInTheDocument();
       expect(screen.queryByTestId(`nav-podcasts-${device}`)).not.toBeInTheDocument();
+      fireEvent.click(trigger);
+      expect(screen.getByTestId(`nav-podcasts-${device}`)).toHaveAttribute('aria-current', 'page');
+      if (!isAnon && device === 'mobile') expect(screen.getByTestId('nav-messages-badge-mobile')).toHaveTextContent('3');
+      fireEvent.click(screen.getByTestId(`nav-podcasts-${device}`));
     }
   });
 

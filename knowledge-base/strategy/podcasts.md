@@ -4,6 +4,9 @@ A listener wants to put on an interview or conversation, not hunt through a
 video wall. **More → Podcasts** on desktop and phone opens `/podcasts` for
 signed-in and signed-out visitors. Keep the primary dock unchanged. Podcasts
 includes audio and video; it is not a catch-all for television series.
+The More menu uses a microphone icon for Podcasts. On `/podcasts`, the primary
+navigation stays unselected and More shows no unread badge. The badge is still
+available on the Messages row in the open phone menu.
 
 ## First slice: the same listening experience
 

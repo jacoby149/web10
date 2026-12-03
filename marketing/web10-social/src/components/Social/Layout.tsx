@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Palette, Sparkles, Star, ExternalLink } from 'lucide-react';
+import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getWapi } from '@/data/wapi';
@@ -138,6 +138,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // The Messages unread badge (the purple count on the Messages icon) — DMs
   // have their own badge, separate from the notifications bell.
   const { unread: messagesUnread } = useMessagesUnread();
+  const moreUnread = !isAnon && pathname !== podcastsPath ? messagesUnread : 0;
   const { isAdmin: isNodeAdmin } = useNodeAdmin();
   const isNotifications = pathname === '/notifications';
   // The notifications panel (the operator: notifications "just toggles open
@@ -377,11 +378,10 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               data-testid="nav-more-desktop"
               aria-haspopup="menu"
               aria-expanded={moreMenuOpen}
-              aria-current={isActive(podcastsPath) ? 'page' : undefined}
               onClick={() => setMoreMenuOpen((o) => !o)}
               className={cn(
                 'w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all duration-150',
-                isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : moreMenuOpen
+                moreMenuOpen
                   ? 'bg-elevated/80 text-foreground'
                   : 'text-muted-foreground hover:text-foreground hover:bg-elevated/80 hover:border hover:border-border/50',
               )}
@@ -420,7 +420,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   aria-current={isActive(podcastsPath) ? 'page' : undefined}
                   onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
                   className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                  <Radio className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
                 </button>
                 <MoreAboutLinks menu />
                 <p className="px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
@@ -726,14 +726,14 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               destinations and message counts remain signed-in-only. */}
           <button
             data-testid="nav-more-mobile"
-            aria-label={!isAnon && messagesUnread > 0 ? `More, ${messagesUnread > 99 ? '99+' : messagesUnread} unread messages` : 'More'}
-            aria-current={isActive(peopleItem.path) || isActive(podcastsPath) || (!isAnon && isActive(messagesItem.path)) ? 'page' : undefined}
+            aria-label={moreUnread > 0 ? `More, ${moreUnread > 99 ? '99+' : moreUnread} unread messages` : 'More'}
+            aria-current={isActive(peopleItem.path) || (!isAnon && isActive(messagesItem.path)) ? 'page' : undefined}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
             className="chrome-nav-item relative min-w-0 flex-1 flex flex-col items-center justify-center gap-1 min-h-12 py-2 text-foreground"
           >
             <span className="relative"><MoreHorizontal className="w-5 h-5" strokeWidth={1.75} />
-               {!isAnon && messagesUnread > 0 && <span data-testid="nav-more-messages-badge" aria-hidden="true" className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[0.5625rem] font-bold text-brand-foreground">{messagesUnread > 99 ? '99+' : messagesUnread}</span>}
+               {moreUnread > 0 && <span data-testid="nav-more-messages-badge" aria-hidden="true" className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[0.5625rem] font-bold text-brand-foreground">{moreUnread > 99 ? '99+' : moreUnread}</span>}
             </span>
             <span className="text-[0.625rem] font-medium">More</span>
           </button>
@@ -839,7 +839,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                 <Radio className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                 <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
                </button>
                <MoreAboutLinks />
               <div className="mt-4 pt-3 border-t border-border/60">
