@@ -1,3 +1,9 @@
+6.37.19 || 03.12.2026
+fix(social): make active video edits cancelable, recover a stalled FFmpeg worker without capping moving encodes, and verify readable output dimensions before applying a crop. Canceling preserves the parent draft and the original clip.
+
+6.37.18 || 03.12.2026
+fix(social): closing or replacing New Post aborts the draft’s storage transfer, prevents unsent publication, and fences late replies from the next draft. Local Chromium tests close during transfer and after simulated commit; durable publication recovery and unsupported-codec playback remain separate gates.
+
 6.37.1 || 02.12.2026
 fix(social): keep paired videos visible in signed-in Shorts and on mixed sources, close the crop editor without discarding the parent draft, and make ambiguous final media-post publication read-only until verified. No server idempotency or physical-device acceptance claim.
 

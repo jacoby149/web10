@@ -218,6 +218,29 @@ describe('PostComposer video edit step', () => {
     expect(editVideoMock).not.toHaveBeenCalled();
   });
 
+  it('cancels a running Shorts crop without applying a stale result or losing the draft', async () => {
+    let finish!: (result: unknown) => void;
+    editVideoMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    await attachVideo();
+    fireEvent.change(screen.getByTestId('composer-title'), { target: { value: 'Keep this draft' } });
+    fireEvent.click(screen.getByRole('radio', { name: /^Video \+ Short/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Crop for Shorts' }));
+    const sheet = await screen.findByTestId('video-editor');
+    const videoEl = within(sheet).getByTestId('video-editor-preview');
+    Object.defineProperty(videoEl, 'duration', { value: 10, configurable: true });
+    fireEvent.loadedMetadata(videoEl);
+    await waitFor(() => expect(within(sheet).getByTestId('video-editor-apply')).toBeEnabled());
+    fireEvent.click(within(sheet).getByTestId('video-editor-apply'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel edit' }));
+    expect(editVideoMock.mock.calls[0][1].signal.aborted).toBe(true);
+    await act(async () => finish({ blob: new Blob(['old bytes']), mimeType: 'video/mp4', width: 608, height: 1080, duration: 5 }));
+    expect(screen.getByTestId('composer-title')).toHaveValue('Keep this draft');
+    expect(screen.getByRole('button', { name: 'Crop for Shorts' })).toBeInTheDocument();
+    expect(screen.getByTestId('post-submit')).toBeDisabled();
+    expect(screen.getByTestId('media-tray')).toHaveTextContent('1920×1080');
+    expect(uploadMediaMock).not.toHaveBeenCalled();
+  });
+
   it('a failed edit shows the error state and keeps the original file', async () => {
     editVideoMock.mockRejectedValueOnce(new Error('recorder exploded'));
     await attachVideo();

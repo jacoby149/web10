@@ -1,5 +1,9 @@
 # web10 v3 Plan
 
+- [✓ 6.37.19 local] **SOCIAL-CROP-WORKER-RECOVERY** — terminate stalled or canceled edits; honor continuing progress and verify encoded metadata before allowing publication. Physical-phone memory and codec gates remain open.
+
+- [✓ 6.37.18 local] **SOCIAL-COMPOSER-DRAFT-OWNERSHIP** — abort the closing draft's storage request, stop unsent publication, and isolate late replies from the replacement draft. Local browser and seam controls; no reload-surviving receipt or phone/real-node claim.
+
 - [✓ 6.37.1 local] **SOCIAL-PAIRED-VIDEO-REVIEW-REPAIRS** — align signed-in/foreign variant selection, preserve the draft on nested Escape, and prevent an ambiguous final media-post reply from causing a second write in the open composer.
 
 - [✓ 6.37.0 local] **SOCIAL-PORTRAIT-VIDEO-ONLY** — add Video only for portrait uploads without changing the Short only default. The landscape crop is required and is the sole published video in Video only.

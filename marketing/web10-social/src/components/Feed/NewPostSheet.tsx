@@ -27,7 +27,7 @@ import { useUploads } from '@/context/UploadContext';
  */
 export function NewPostSheet() {
   const uploads = useUploads();
-  const { composerOpen, composerGroups, editingPost, draftText, closeComposer: closeSheet } = useComposer();
+  const { composerOpen, composerGroups, editingPost, draftText, draftSession, closeComposer: closeSheet } = useComposer();
   const [params, setParams] = useSearchParams();
   function closeComposer() {
     closeSheet();
@@ -90,6 +90,8 @@ export function NewPostSheet() {
           </button>
         </div>
         <PostComposer
+          key={draftSession?.key}
+          draftSignal={draftSession?.signal}
           chromeless
           groups={composerGroups}
           repostingTo={repostingTo}
@@ -98,6 +100,7 @@ export function NewPostSheet() {
           onRepostCancel={clearReposting}
           onQueueMediaPost={uploads?.enabled && !isEditing && !repostingTo ? uploads.queue : undefined}
           onPostCreated={() => {
+            if (draftSession?.signal.aborted) return;
             console.log('[social-composer] post saved/created — closing sheet, notifying screens');
             clearReposting();
             closeComposer();
