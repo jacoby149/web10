@@ -1,47 +1,71 @@
-6.33.21 || 02.12.2026
+6.37.16 || 02.12.2026
 research: bank the capped-RAM 32-vCPU cache pair. Cache-on clears 15 feeds/s with exact custody. Cache-off costs 9.8× the API CPU per light feed and stops on one HTTP read error during average calibration; no cache-off peak result.
 
-6.33.20 || 02.12.2026
+6.37.15 || 02.12.2026
 research: add the same-guest 32-vCPU cache pair with a kernel 32 GiB RAM ceiling. Preserve the portable store, candidate batching, exact response and log gates, and allow the explicit cache-off arm without purging OS cache. Native results pending.
 
-6.33.19 || 02.12.2026
+6.37.14 || 02.12.2026
 research: bank the 16-vCPU Atlanta portable calibration. Exact parity and metadata receipts pass; average 346/348, peak 455/900, and 428 unfinished at +3 s with sampled CPU 98.1%. No sustained-capacity claim.
 
-6.33.18 || 02.12.2026
+6.37.13 || 02.12.2026
 research: admit the Atlanta 16-vCPU / 32-GB portable logger replay with a 4/22–16 GiB API/engine envelope and a verified minimum OS reserve. Keep the frozen 8×16 reader shape, 15/s burst, exact native receipts, and calibration-only scope.
 
-6.33.17 || 02.12.2026
+6.37.12 || 02.12.2026
 research: bank the Atlanta API log writer B-only calibration. Peak finishes 884/900 within the offer and drains in 1.093 s; all 4,992 metadata inserts and exact responses reconcile. Same-class banked comparison, not same-host or sustained-capacity proof.
 
-6.33.16 || 02.12.2026
+6.37.11 || 02.12.2026
 research: wire the fresh Atlanta API log writer arm against the banked control, with timed ClickHouse log-insert reconciliation, direct ingress telemetry, fresh delivery admission and calibration-only scope. Native result pending.
 
-6.33.15 || 02.12.2026
+6.37.10 || 02.12.2026
 research: fix common-cutoff and zero-loss acceptance for the Atlanta logging A/B. Add queue counter readback and test the actual per-worker queue limit locally; native comparative results are not yet available.
 
-6.33.14 || 02.12.2026
+6.37.9 || 02.12.2026
 fix(api): move ordinary request metadata inserts off the ASGI loop with a bounded per-worker writer and explicit loss/shutdown diagnostics. Preserve metadata-only rows, HTTP responses and delivery accounting; bank the blocking, backpressure and loopback controls. Native load and rollout pending.
 
-6.33.13 || 02.12.2026
+6.37.8 || 02.12.2026
 research: bank the reader main-thread profile and loopback metadata-log control. Synchronous API log inserts dominate recognized Uvicorn stacks in both archived bursts; the bounded writer preserves all 48 metadata rows in the local controlled test. No production change or new native throughput verdict.
 
-6.33.12 || 01.12.2026
+6.37.7 || 01.12.2026
 research: bank the deferred stdout arm and the pretraffic restore refusal. All 4,992 deferred observations and exact responses reconcile; burst 490/900, with 388 treated versus 386 control feeds outstanding at the common three-second cutoff. Accept and event-loop lag persist; no sustained run.
 
-6.33.11 || 01.12.2026
+6.37.6 || 01.12.2026
 research: defer the timed direct-ingress reader's stdout observation through the existing spool, with exact post-drain custody. Preserve all ordinary logging and publication receipts; revalidate the prior delivery refresh without a new write or clock reset. Native result pending.
 
-6.33.10 || 01.12.2026
+6.37.5 || 01.12.2026
 research: bank the direct Atlanta ingress arm. Direct routing leaves the drain missed at 485/900 in-window and 390 unfinished; the new telemetry shows delayed Uvicorn accept with listener headroom and multi-second reader loop lag. Exact oracles and native receipt reconciliation pass; no sustained run.
 
-6.33.9 || 01.12.2026
+6.37.4 || 01.12.2026
 research: add the Atlanta direct-container ingress arm and record reader accept, socket-queue and event-loop timing without changing worker limits or ClickHouse settings. Native comparison pending.
 
-6.33.8 || 01.12.2026
+6.37.3 || 01.12.2026
 research: bank the Atlanta ingress probe and both pretraffic restore stops. Peak finishes 490/900 and still misses drain; all 576 calls in the dominant pre-parser interval had completed the client socket sends. Exact reader parity and native receipt reconciliation pass; no sustained run.
 
-6.33.7 || 01.12.2026
+6.37.2 || 01.12.2026
 research: add the isolated Atlanta ingress ledger. Join monotonic timing from client dispatch through HTTP transport, server header parsing and ASGI entry; reconcile the burst drain by exact request ID without adding timed-path trace writes. Native result pending.
+
+6.37.1 || 02.12.2026
+fix(social): keep paired videos visible in signed-in Shorts and on mixed sources, close the crop editor without discarding the parent draft, and make ambiguous final media-post publication read-only until verified. No server idempotency or physical-device acceptance claim.
+
+6.37.0 || 02.12.2026
+feat(social): offer Video only, Video + Short and Short only for a single portrait source. Short only stays the default and has no crop action. Video only publishes just the required 16:9 crop without a Shorts tag; Video + Short keeps the portrait original alongside it.
+
+6.36.0 || 02.12.2026
+feat(social): let Original video use an optional 16:9 crop and make Video + Short work in both directions. Portrait uploads still default to Short only with no Video-only choice; selecting both keeps the portrait original for Shorts and uses its 16:9 derivative for Video and Posts.
+
+6.35.0 || 02.12.2026
+feat(social): use an explicit video-destination choice for a single landscape or square upload. Short only publishes only the applied portrait crop; Original + Short keeps both versions. A single portrait video stays automatic with no Video selection. Music labeling is unchanged.
+
+6.34.0 || 02.12.2026
+feat(social): add an optional 9:16 Shorts cut beside the original video in one post. Keep Music independent and portrait-only posting automatic, with no new duration cap. Use file-backed FFmpeg input, reuse the original after the cut fails, and try exact same-account read-back of ambiguous media confirmations without another write. Local Chromium encodes and uploads both variants, including a lightweight 10:01 cut. Live-node, physical-device and full publication-idempotence gates stay open.
+
+6.33.9 || 02.12.2026
+fix(social): cap the wait for a stalled poster transfer and best-effort transcode enqueue without imposing a total deadline on the original video. Add focused abort/recovery controls and document the optional Shorts cut as planned, not shipped.
+
+6.33.8 || 02.12.2026
+fix(social): distinguish storage rejection, unreadable response, abort and stalled composer transfers; retain the draft for explicit retry and guard double taps. Add stage diagnostics without signed forms or object keys. All 2,719 Social tests and the production build pass. Two-origin Chromium tests cover blocked preflight, visible 413, mid-body reset and unreadable response after full transfer, with title/caption/Music preserved on explicit retry. No production diagnosis, deployment, size-limit change or multipart activation.
+
+6.33.7 || 02.12.2026
+fix(marketing): the web10 Social listing’s Open button now launches Social in the current tab, leaving the App Store in Back history rather than a separate tab during sign-in. Other listings and rating sign-in are unchanged. Desktop and 375px Chromium confirm the launch and Back behavior with a fixture destination; physical Android sign-in and rollout remain unverified.
 
 6.33.6 || 30.11.2026
 research: bank the nonblocking Atlanta receipt run. Peak improves to 489/900 but drain still fails; 246/393 outstanding feeds had a client call started without an active server handler trace. Exact parity and receipt custody pass, droplet cleaned up, draft v8 updated.

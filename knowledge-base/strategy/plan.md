@@ -1,20 +1,35 @@
 # web10 v3 Plan
 
-- [✓ 6.33.21 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
+- [✓ 6.37.16 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
 
-- [✓ 6.33.19 native portability proof; burst drain missed] **RD4-DAU-COMPACT-LOGGER** — run the same 15/s burst and verify exact responses/metadata on the 16-vCPU / 32-GB Atlanta guest. CPU saturates at the observed rate; peak 455/900, no sustained capacity verdict. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-16-20261202/RESULTS.md).
+- [✓ 6.37.14 native portability proof; burst drain missed] **RD4-DAU-COMPACT-LOGGER** — run the same 15/s burst and verify exact responses/metadata on the 16-vCPU / 32-GB Atlanta guest. CPU saturates at the observed rate; peak 455/900, no sustained capacity verdict. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-16-20261202/RESULTS.md).
 
-- [✓ 6.33.17 B-only native calibration; sustained pending] **RD4-DAU-API-LOGGING-AB** — compare the authorized fresh B arm with banked A. Peak 884/900, zero outstanding at +3 s and 4,992 exact metadata writes; no same-guest or sustained-capacity claim. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md).
+- [✓ 6.37.12 B-only native calibration; sustained pending] **RD4-DAU-API-LOGGING-AB** — compare the authorized fresh B arm with banked A. Peak 884/900, zero outstanding at +3 s and 4,992 exact metadata writes; no same-guest or sustained-capacity claim. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md).
 
-- [✓ 6.33.14 local; native and rollout pending] **API request log writer** — keep standard metadata inserts off the ASGI loop with bounded queueing and a finite shutdown drain. No change to content deliveries, publication auditing or response contracts.
+- [✓ 6.37.9 local; native and rollout pending] **API request log writer** — keep standard metadata inserts off the ASGI loop with bounded queueing and a finite shutdown drain. No change to content deliveries, publication auditing or response contracts.
 
-- [✓ 6.33.13 archive profile and local control; native pending] **RD4-DAU-READER-LOOP-PROFILE** — isolate Uvicorn's main-thread stacks and verify the API metadata logger can block it independently of research stdout. Run a real HTTP and simulated-insert control that preserves every metadata row. [Results](../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md).
+- [✓ 6.37.8 archive profile and local control; native pending] **RD4-DAU-READER-LOOP-PROFILE** — isolate Uvicorn's main-thread stacks and verify the API metadata logger can block it independently of research stdout. Run a real HTTP and simulated-insert control that preserves every metadata row. [Results](../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md).
 
-- [✓ 6.33.12 native diagnostic; drain stop] **RD4-DAU-DEFER-STDOUT** — defer the synchronous request observation and reconcile all 4,992 records. Burst completion is 490/900; backlog and accept/loop lag persist, including a matched three-second drain comparison. [Results](../../research/experiments/costfn/evidence/dau-deferred-stdout-20261201/RESULTS.md).
+- [✓ 6.37.7 native diagnostic; drain stop] **RD4-DAU-DEFER-STDOUT** — defer the synchronous request observation and reconcile all 4,992 records. Burst completion is 490/900; backlog and accept/loop lag persist, including a matched three-second drain comparison. [Results](../../research/experiments/costfn/evidence/dau-deferred-stdout-20261201/RESULTS.md).
 
-- [✓ 6.33.10 native diagnostic; drain stop] **RD4-DAU-DIRECT-INGRESS** — bypass published ports on the same Atlanta SKU: 485/900 in-window and 390 unfinished. Trace the dominant remaining wait to before Uvicorn's accept callback; sampled queues are below capacity and reader event loops are late. [Results](../../research/experiments/costfn/evidence/dau-direct-ingress-20261201/RESULTS.md).
+- [✓ 6.37.5 native diagnostic; drain stop] **RD4-DAU-DIRECT-INGRESS** — bypass published ports on the same Atlanta SKU: 485/900 in-window and 390 unfinished. Trace the dominant remaining wait to before Uvicorn's accept callback; sampled queues are below capacity and reader event loops are late. [Results](../../research/experiments/costfn/evidence/dau-direct-ingress-20261201/RESULTS.md).
 
-- [✓ 6.33.8 native diagnostic; drain stop] **RD4-DAU-INGRESS-LEDGER** — reconcile all 390 outstanding burst feeds. Of those, 286 were waiting only after client send and before server header parsing. Exact oracles and receipt reconciliation pass; no sustained capacity claim. [Results](../../research/experiments/costfn/evidence/dau-ingress-ledger-20261201/RESULTS.md).
+- [✓ 6.37.3 native diagnostic; drain stop] **RD4-DAU-INGRESS-LEDGER** — reconcile all 390 outstanding burst feeds. Of those, 286 were waiting only after client send and before server header parsing. Exact oracles and receipt reconciliation pass; no sustained capacity claim. [Results](../../research/experiments/costfn/evidence/dau-ingress-ledger-20261201/RESULTS.md).
+
+- [✓ 6.37.1 local] **SOCIAL-PAIRED-VIDEO-REVIEW-REPAIRS** — align signed-in/foreign variant selection, preserve the draft on nested Escape, and prevent an ambiguous final media-post reply from causing a second write in the open composer.
+
+- [✓ 6.37.0 local] **SOCIAL-PORTRAIT-VIDEO-ONLY** — add Video only for portrait uploads without changing the Short only default. The landscape crop is required and is the sole published video in Video only.
+
+- [✓ 6.36.0 local] **SOCIAL-RECIPROCAL-VIDEO-CROPS** — optional landscape crop for Original video; Video + Short preserves the source and requires the missing orientation. Portrait defaults to Short only without a Video-only choice.
+
+- [✓ 6.35.0 local] **SOCIAL-VIDEO-DESTINATIONS** — let a single nonportrait attachment post the original, both versions, or the 9:16 crop alone; a single portrait attachment has no Video option. No production rollout.
+
+- [✓ 6.33.9 local] **SOCIAL-VIDEO-TRANSFER-DEADLINES** — bound the silent poster transfer and best-effort transcode enqueue wait without capping the original video’s total transfer time. Leave API confirmation and publication reconciliation open.
+- [✓ 6.34.0 local] **SOCIAL-SHORTS-CUT** — optional 9:16 cut alongside the original with no Shorts-specific duration limit, existing portrait auto-placement and independent Music. Local browser crop/second-upload retry and read selection controls pass. [Contract and connected gates](../web10-v3/social/shorts.md#optional-shorts-cut).
+
+- [✓ 6.33.8 local] **SOCIAL-VIDEO-TRANSFER-RECOVERY** — classify and bound failures on the standard progress upload, preserve deliberate retry and prove no duplicate app submission from rapid taps. Chromium covers four cross-origin failure cases on the real composer; connected-node and physical-phone acceptance remain open. [Contract](../web10-v3/media/video-experience.md#standard-composer-transfer-recovery).
+
+- [✓ 6.33.7 local] **Open Social from the App Store in the current tab** — launch the canonical Social destination before sign-in and leave the listing in Back history. Other listings and review sign-in stay unchanged. Physical Android sign-in remains open.
 
 - [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).
 

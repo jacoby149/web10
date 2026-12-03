@@ -8,7 +8,8 @@ import * as musicData from '@/data/music';
 import { useTunedSurface, tunedShort, preparedSurfaceMedia } from '@/components/Feed/useTunedSurface';
 import { musicTrackFromPost, musicTrackKey } from '@/data/musicTrack';
 import { readFeedPage } from '@/data/feed';
-import type { PostRecord } from '@/data/types';
+import { fromV3DocToPost, type PostRecord } from '@/data/types';
+import { fromFeedQueryRow } from '@web10/discover/feed-query';
 
 const setup = vi.hoisted(() => ({ home: 'https://home.example', foreign: 'https://foreign.example',
   sources: [] as { origin: string; weight: number }[], approved: new Set<string>(), credential: 'synthetic-session' }));
@@ -136,15 +137,32 @@ describe('real media-surface mixed reads', () => {
     expect(homeRecovery).not.toHaveBeenCalled();
   });
 
-  it('renders a foreign Short from prepared media while blocking home comments and reactions', async () => {
+  it('renders the foreign cut of a pair while blocking home comments and reactions', async () => {
     setup.sources = [{ origin: setup.foreign, weight: 100 }];
-    const remote = { ...row, body: { title: 'Foreign short', media_refs: [{ doc_id: 'video', read_url: '/short.mp4', mime_type: 'video/mp4', width: 720, height: 1280 }] } };
+    const remote = { ...row, body: { title: 'Foreign short', short_media_ref: 'cut', media_refs: [
+      { doc_id: 'main', read_url: '/wide.mp4', mime_type: 'video/mp4', width: 1280, height: 720 },
+      { doc_id: 'cut', read_url: '/short.mp4', mime_type: 'video/mp4', width: 720, height: 1280 },
+    ] } };
+    expect(fromFeedQueryRow(remote).media_refs?.map(ref => typeof ref === 'string' ? ref : ref.doc_id)).toEqual(['main']);
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ rows: [remote] }))));
     render(<MemoryRouter initialEntries={['/shorts/same?source=https%3A%2F%2Fforeign.example']}><Routes><Route path="/shorts/:postId" element={<ShortsScreen />} /></Routes></MemoryRouter>);
     await screen.findByText('Foreign short');
+    expect(screen.getByTestId('short-slide-0').querySelector('video')?.getAttribute('src')).toBe(`${setup.foreign}/short.mp4`);
     expect(screen.getByTestId('short-like-0').hasAttribute('disabled')).toBe(true);
     expect(screen.getByTestId('short-comment-0').hasAttribute('disabled')).toBe(true);
     expect(screen.queryByTestId('short-comments-0')).toBeNull();
+  });
+
+  it.each(['/shorts', '/shorts/same'])('shows a paired home post in signed-in %s', async route => {
+    setup.sources = [{ origin: setup.home, weight: 100 }];
+    const post = fromV3DocToPost({ ...row, collection_name: 'posts', updated_at: row.created_at, body: { title: 'Home pair', short_media_ref: 'cut', media_refs: [
+      { doc_id: 'main', read_url: '/main.mp4', mime_type: 'video/mp4', width: 1280, height: 720 },
+      { doc_id: 'cut', read_url: '/short.mp4', mime_type: 'video/mp4', width: 720, height: 1280 },
+    ] } });
+    vi.mocked(readFeedPage).mockResolvedValue({ posts: [post], has_more: false, next_cursor: null });
+    render(<MemoryRouter initialEntries={[route]}><Routes><Route path="/shorts/:postId?" element={<ShortsScreen />} /></Routes></MemoryRouter>);
+    if (route === '/shorts') expect(await screen.findByTestId('short-wall-tile-same')).toBeTruthy();
+    else expect((await screen.findByTestId('short-slide-0')).querySelector('video')?.getAttribute('src')).toBe(`${setup.home}/short.mp4`);
   });
 });
 
@@ -163,6 +181,8 @@ describe('prepared source media gates', () => {
     expect(tunedShort(post('image/jpeg'))).toBeNull();
     expect(tunedShort(post('video/mp4', 1280, 720))).toBeNull();
     expect(tunedShort({ ...post('video/mp4'), media_refs: ['raw-foreign-id'] })).toBeNull();
+    expect(tunedShort({ ...post('video/mp4'), short_media_unavailable: true })).toBeNull();
+    expect(tunedShort({ ...post('video/mp4', 1280, 720), short_media_ref: 'raw-foreign-id' })).toBeNull();
   });
   it('retains the existing native music attachment gate and composite identity', () => {
     const source = post('audio/mpeg');

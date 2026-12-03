@@ -51,6 +51,21 @@ export interface SourcePost {
       variants?: { width: number; height: number; bitrate_kbps?: number; codec?: string; duration_seconds?: number }[];
     };
   })[];
+  short_media_ref?: NonNullable<SourcePost['media_refs']>[number];
+  short_media_original?: boolean;
+  short_media_unavailable?: boolean;
+}
+
+/** Interpret the app's placement marker only within the media resolved for this post. */
+export function partitionShortMedia<T extends string | { doc_id?: string }>(
+  refs: T[] | undefined, tags: string[] | undefined, shortId: unknown, original: unknown,
+): { media_refs?: T[]; short_media_ref?: T; short_media_original?: boolean; short_media_unavailable?: boolean } {
+  if (!Array.isArray(tags) || !tags.includes('short') || typeof shortId !== 'string' || !shortId) return { media_refs: refs };
+  const refId = (ref: T) => typeof ref === 'string' ? ref : ref?.doc_id;
+  const short = refs?.find(ref => refId(ref) === shortId);
+  if (!short) return { media_refs: refs, short_media_unavailable: true };
+  return { media_refs: refs?.filter(ref => refId(ref) !== shortId), short_media_ref: short,
+    ...(original === true ? { short_media_original: true } : {}) };
 }
 
 /** Same app detents: retired Time/Character knobs never change ranking. */
@@ -207,13 +222,15 @@ export function fromFeedQueryRow(row: Fields): SourcePost & Fields {
   const author = username(key), host = provider(key);
   const profile = typeof row.profile_body === 'string' && row.profile_body
     ? JSON.parse(row.profile_body) as Fields : row.profile_body as Fields | undefined;
+  const tags = (row.tags || body.tags || undefined) as string[] | undefined;
   return {
     _id: row.doc_id as string, title: text(body.title), text: text(body.text),
-    media_refs: (body.media_refs || undefined) as SourcePost['media_refs'],
+    ...partitionShortMedia(Array.isArray(body.media_refs) ? body.media_refs as SourcePost['media_refs'] : undefined,
+      tags, body.short_media_ref, body.short_media_original),
     created_at: row.created_at as string, updated_at: undefined,
     origin: body.origin || undefined, origin_id: body.origin_id || undefined,
     visibility: body.visibility || undefined, location: body.location || undefined,
-    tags: (row.tags || body.tags || undefined) as string[] | undefined,
+    tags,
     mentions: body.mentions || undefined, encrypted: body.encrypted, repost_of: body.repost_of || undefined,
     product: product(body), author_username: author, author_key: key,
     groups: row.group_id ? [String(row.group_id)] : undefined, author_provider: host,

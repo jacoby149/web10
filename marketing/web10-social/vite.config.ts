@@ -54,7 +54,7 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-    exclude: ['@web10/discover'],
+    exclude: ['@web10/discover', '@ffmpeg/ffmpeg'],
   },
   server: {
     port: 3000,

@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Web10Error } from '@/data/v3';
+import { StorageUploadError } from '@/lib/storageUpload';
+import { UncertainPostPublish } from '@/lib/publishRecovery';
 import { lucideMock } from './helpers/lucideMock';
 
 vi.mock('lucide-react', () => lucideMock);
@@ -51,6 +53,39 @@ async function draft() {
 }
 
 describe('composer access recovery at the actual upload/post failure', () => {
+  it('checks a lost publish reply without a second upload or post', async () => {
+    const check = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce({ _id: 'committed' });
+    mocks.create.mockRejectedValueOnce(new UncertainPostPublish(check));
+    const { onPostCreated } = await draft();
+    fireEvent.click(screen.getByTestId('post-submit'));
+    await screen.findByText(/couldn’t confirm whether your post/);
+    fireEvent.click(screen.getByRole('button', { name: 'Check post status' }));
+    await screen.findByText(/no second post was sent/);
+    expect(screen.getByTestId('composer-title')).toHaveValue('My song');
+    fireEvent.click(screen.getByRole('button', { name: 'Check post status' }));
+    await waitFor(() => expect(onPostCreated).toHaveBeenCalledTimes(1));
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.create.mock.calls[0][0].client_publish_id).toMatch(/^[\da-f]{32}$/);
+  });
+  it('defaults an existing portrait upload to Short only without a crop', async () => {
+    const { file, onPostCreated } = await draft();
+    expect(screen.getByRole('radio', { name: /^Short only/ })).toBeChecked();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
+    expect(screen.queryByTestId('composer-short-cut')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: /^Video only/ }));
+    expect(screen.getByRole('button', { name: 'Crop for Video' })).toBeInTheDocument();
+    expect(screen.getByTestId('post-submit')).toBeDisabled();
+    fireEvent.click(screen.getByRole('radio', { name: /^Short only/ }));
+    expect(screen.queryByTestId('composer-short-cut')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mark as music' }));
+    fireEvent.click(screen.getByTestId('post-submit'));
+    await waitFor(() => expect(onPostCreated).toHaveBeenCalledTimes(1));
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.upload.mock.calls[0][0].file).toBe(file);
+    expect(mocks.create.mock.calls[0][0]).toMatchObject({ tags: ['short', 'music'], media_refs: ['media-1'] });
+    expect(mocks.create.mock.calls[0][0]).not.toHaveProperty('short_media_ref');
+  });
   it.each([401, 403])('keeps the video/title and offers approval + explicit retry after an upload %s', async status => {
     mocks.upload.mockRejectedValueOnce(new Web10Error('No app contract', status));
     const { file, onPostCreated } = await draft();
@@ -127,5 +162,37 @@ describe('composer access recovery at the actual upload/post failure', () => {
     expect(await screen.findByTestId('composer-error')).toHaveTextContent(error.message);
     expect(screen.queryByRole('button', { name: 'Allow access' })).not.toBeInTheDocument();
     expect(screen.getByTestId('media-tray')).toBeInTheDocument();
+  });
+
+  it.each([
+    [new StorageUploadError('http', 413), 'Try a smaller copy'],
+    [new StorageUploadError('http', 403), 'fresh upload link'],
+    [new StorageUploadError('http', 503), 'Try again shortly'],
+    [new StorageUploadError('unreachable'), 'Check your connection'],
+    [new StorageUploadError('aborted'), 'was interrupted'],
+    [new StorageUploadError('idle'), 'stopped responding'],
+  ] as const)('keeps an explicit retry and no permission prompt after %s', async (error, guidance) => {
+    mocks.upload.mockRejectedValueOnce(error);
+    const { file, onPostCreated } = await draft();
+    fireEvent.click(screen.getByTestId('post-submit'));
+    expect(await screen.findByTestId('composer-error')).toHaveTextContent(guidance);
+    expect(screen.queryByRole('button', { name: 'Allow access' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('composer-title')).toHaveValue('My song');
+    expect(screen.getByTestId('media-tray')).toBeInTheDocument();
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByTestId('post-submit'));
+    await waitFor(() => expect(onPostCreated).toHaveBeenCalledTimes(1));
+    expect(mocks.upload.mock.calls[1][0].file).toBe(file);
+  });
+
+  it('does not start a second submission from a rapid double tap', async () => {
+    const { onPostCreated } = await draft();
+    const submit = screen.getByTestId('post-submit');
+    // Same turn: React has not had to commit the disabled button for the lock to work.
+    await act(async () => { submit.click(); submit.click(); });
+    await waitFor(() => expect(onPostCreated).toHaveBeenCalledTimes(1));
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
   });
 });
