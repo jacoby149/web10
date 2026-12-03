@@ -87,6 +87,14 @@ function sourced(post: SourcePost, origin: string, credential: string | null): S
   };
   const positive = (value: unknown) => typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
   const count = (value: unknown) => (typeof value === 'number' || typeof value === 'string') && Number.isFinite(Number(value)) && Number(value) >= 0 ? Math.floor(Number(value)) : 0;
+  const media = (ref: NonNullable<SourcePost['media_refs']>[number]) => typeof ref === 'string' ? ref : { ...ref,
+    read_url: url(ref.read_url), thumbnail_url: url(ref.thumbnail_url),
+    mime_type: typeof ref.mime_type === 'string' ? ref.mime_type : undefined,
+    width: positive(ref.width), height: positive(ref.height), duration_seconds: positive(ref.duration_seconds),
+    transcoding_settings: ref.transcoding_settings ? { ...ref.transcoding_settings, manifest_url: url(ref.transcoding_settings.manifest_url),
+      variants: Array.isArray(ref.transcoding_settings.variants) ? ref.transcoding_settings.variants.filter(variant => variant && positive(variant.width) && positive(variant.height)) : undefined,
+    } : undefined,
+  };
   return { ...post, source_origin: origin, source_key: JSON.stringify([origin, anchor.author_key, anchor.doc_id]),
     author_provider: post.author_key?.includes('/users/') || post.author_key?.includes('/groups/') ? post.author_provider : new URL(origin).host,
     title: typeof post.title === 'string' ? post.title : undefined,
@@ -95,14 +103,8 @@ function sourced(post: SourcePost, origin: string, credential: string | null): S
     likes: count(post.likes), dislikes: count(post.dislikes), comments: count(post.comments), reposts: count(post.reposts),
     profile: post.profile ? { ...post.profile, display_name: typeof post.profile.display_name === 'string' ? post.profile.display_name : undefined } : undefined,
     avatar_url: url(post.avatar_url),
-    media_refs: Array.isArray(post.media_refs) ? post.media_refs.filter(ref => typeof ref === 'string' || (ref && typeof ref === 'object')).map(ref => typeof ref === 'string' ? ref : { ...ref,
-      read_url: url(ref.read_url), thumbnail_url: url(ref.thumbnail_url),
-      mime_type: typeof ref.mime_type === 'string' ? ref.mime_type : undefined,
-      width: positive(ref.width), height: positive(ref.height), duration_seconds: positive(ref.duration_seconds),
-      transcoding_settings: ref.transcoding_settings ? { ...ref.transcoding_settings, manifest_url: url(ref.transcoding_settings.manifest_url),
-        variants: Array.isArray(ref.transcoding_settings.variants) ? ref.transcoding_settings.variants.filter(variant => variant && positive(variant.width) && positive(variant.height)) : undefined,
-      } : undefined,
-    }) : undefined,
+    media_refs: Array.isArray(post.media_refs) ? post.media_refs.filter(ref => typeof ref === 'string' || (ref && typeof ref === 'object')).map(media) : undefined,
+    short_media_ref: post.short_media_ref ? media(post.short_media_ref) : undefined,
   };
 }
 

@@ -65,6 +65,7 @@ def collect(cell, expected, *, timeout=300):
     from arm_f_native import save
 
     state = cell / 'fanout-state'
+    (state / 'stdout-observations').mkdir(exist_ok=True, mode=0o700)
     (state / 'read-spool-release').touch(exist_ok=True)
     old = state / 'async-read-committed.json'
     committed = set(json.loads(old.read_bytes())) if old.exists() else set()
@@ -112,6 +113,9 @@ def materialize(cell, state, key, trace, events):
         elif name == key and kind == 'request':
             with (state / 'requests' / (key + '.jsonl')).open('x') as stream:
                 stream.write(json.dumps(value) + '\n')
+        elif name == key and kind == 'stdout_observation' and value.get('request_id') == key:
+            with (state / 'stdout-observations' / (key + '.json')).open('x') as stream:
+                json.dump(value, stream, separators=(',', ':'))
         else:
             raise ValueError('unexpected deferred receipt shape')
     if not stages:
@@ -120,3 +124,15 @@ def materialize(cell, state, key, trace, events):
         stream.writelines(json.dumps(row) + '\n' for row in stages)
     with (state / 'slot-ledger.jsonl').open('a') as stream:
         stream.write(json.dumps(trace) + '\n')
+
+
+def stdout_custody(state, responses):
+    paths = list((state / 'stdout-observations').glob('*.json'))
+    expected = {key for response in responses for key in response['request_ids']}
+    if {path.stem for path in paths} != expected:
+        raise ValueError('timed stdout observation IDs did not reconcile')
+    for path in paths:
+        row = json.loads(path.read_bytes())
+        if row.get('request_id') != path.stem or row.get('status') != 200:
+            raise ValueError('timed stdout observation does not match its response')
+    return len(paths)

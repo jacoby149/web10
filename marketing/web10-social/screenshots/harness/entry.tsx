@@ -270,7 +270,7 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
         </Route>
       </Routes>
       <MusicPlayer />
-       {params.get('signin-prompts') !== '1' && <UploadPreviewDock />}
+        {params.get('signin-prompts') !== '1' && !params.has('storageFixture') && <UploadPreviewDock />}
       {/* D72: the install surface — forced open by ?pwa-prompt=1 for the capture. */}
       <InstallPrompt />
       {/* The app-level New Post sheet (the FAB in the Layout opens it). */}

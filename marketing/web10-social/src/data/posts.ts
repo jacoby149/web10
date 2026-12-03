@@ -14,6 +14,8 @@ import { resolveFaceMedia, GROUP_FACE_SQL } from '@web10/discover/face';
 import { mentionedUsernames } from './mentions';
 import { hashtagTexts } from './hashtags';
 import { sendNotification } from './notifications';
+import { postStorageForm, StorageUploadError, withAbortDeadline } from '../lib/storageUpload';
+import { postWriteWasRejected, UncertainPostPublish } from '../lib/publishRecovery';
 
 /** Resolve group faces under their own readable groups, never as user profiles. */
 export async function resolvePostAuthors(posts: PostRecord[], isCurrent?: () => boolean): Promise<PostRecord[]> {
@@ -110,7 +112,10 @@ export async function createPost(
     // surface (D60); the app writes + reads the field.
     title: post.title,
     text: post.text,
-    media_refs: post.media_refs,
+    media_refs: post.short_media_ref ? [...(post.media_refs || []), mediaRefId(post.short_media_ref)] : post.media_refs,
+    short_media_ref: post.short_media_ref ? mediaRefId(post.short_media_ref) : undefined,
+    short_media_original: post.short_media_ref && post.short_media_original ? true : undefined,
+    ...(post.client_publish_id && { client_publish_id: post.client_publish_id }),
     origin: post.origin,
     origin_id: post.origin_id,
     visibility: post.visibility,
@@ -158,16 +163,59 @@ export async function createPost(
 
   console.log('[social-feed] createPost — authorAs:', authorAs ?? 'self', 'target groups:', JSON.stringify(targetGroups), 'ad_preference:', JSON.stringify(adPreference ?? null));
 
-  const doc = await w.create('posts', body, {
+  const options = {
     groups: targetGroups,
     ...(adPreference ? { ad_preference: adPreference } : {}),
     ...(authorAs ? { author_as: authorAs } : {}),
-  });
+  };
+  let doc: V3Document;
+  try {
+    doc = await w.create('posts', body, options);
+  } catch (error) {
+    if (!post.client_publish_id || postWriteWasRejected(error)) throw error;
+    const readBack = createPostReadBack(w, token, post.client_publish_id, targetGroups, authorAs);
+    console.warn('[social-feed] post write response uncertain; checking read-only');
+    const found = await readBack();
+    if (!found) throw new UncertainPostPublish(async () => {
+      const result = await readBack();
+      return result && fromV3DocToPost(result);
+    });
+    doc = found;
+  }
   console.log('[social-feed] createPost — success, doc_id:', doc.doc_id);
   for (const username of mentionedUsernames(post.text)) {
     sendNotification({ username, provider: token.provider }, { type: 'post_mention', from: authorAs || token.username, ref_doc_id: doc.doc_id });
   }
   return fromV3DocToPost(doc);
+}
+
+function createPostReadBack(
+  w: ReturnType<typeof getV3Client>, owner: { username: string; provider: string }, marker: string, groups: string[], authorAs?: string,
+) {
+  const { username, provider } = owner;
+  const stillSame = () => {
+    const current = w.readToken();
+    return current?.username === username && current?.provider === provider;
+  };
+  let pending: Promise<V3Document | undefined> | undefined;
+  return async () => {
+    if (!stillSame()) return undefined;
+    // The SDK read is not cancelable. Keep one outstanding read rather than
+    // piling up requests if the user checks again while it is still hung.
+    pending ??= w.read('posts', { groups, limit: 50 }).then(rows => {
+      if (!stillSame()) return undefined;
+      const matches = rows.filter(doc => doc.body.client_publish_id === marker && (authorAs
+        ? doc.author_key === authorAs && doc.posted_by === username
+        : doc.author_key === username || doc.author_key === `${provider}/users/${username}`));
+      const unique = new Map(matches.map(doc => [doc.doc_id, doc]));
+      return unique.size === 1 ? [...unique.values()][0] : undefined;
+    }).catch(() => undefined).finally(() => { pending = undefined; });
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const result = await Promise.race([pending, new Promise<undefined>(resolve => { timer = setTimeout(resolve, 5000); })]);
+      return stillSame() ? result : undefined;
+    } finally { clearTimeout(timer); }
+  };
 }
 
 /**
@@ -541,7 +589,11 @@ export async function updatePost(
   // The hashtag index re-derives with the body (D110): an edit that drops the
   // `#` drops the tag; one that adds it gains the tag. Absent → preserved.
   if (updates.text !== undefined) body.hashtags = hashtagTexts(updates.text);
-  if (updates.media_refs !== undefined) body.media_refs = updates.media_refs;
+  if (updates.media_refs !== undefined) {
+    body.media_refs = updates.short_media_ref ? [...updates.media_refs, mediaRefId(updates.short_media_ref)] : updates.media_refs;
+    body.short_media_ref = updates.short_media_ref ? mediaRefId(updates.short_media_ref) : null;
+    body.short_media_original = !!updates.short_media_ref && updates.short_media_original === true;
+  }
   if (updates.visibility !== undefined) body.visibility = updates.visibility;
   if (updates.tags !== undefined) body.tags = updates.tags;
   if (updates.location !== undefined) body.location = updates.location;
@@ -574,6 +626,8 @@ export async function movePostVisibility(post: PostRecord): Promise<PostRecord> 
 
 // ── Media data layer (v3) ────────────────────────────────────────────────────
 
+let mediaUploadSequence = 0;
+
 /**
  * Upload a media file through the v3 media pipeline.
  * 1. Request presigned POST form (via the v3 API)
@@ -582,23 +636,30 @@ export async function movePostVisibility(post: PostRecord): Promise<PostRecord> 
  *    (never a URL — the node presigns fresh read URLs on demand)
  */
 export async function uploadMedia(request: MediaUploadRequest): Promise<MediaRecord> {
+  return uploadMediaFile(request, false);
+}
+
+async function uploadMediaFile(request: MediaUploadRequest, thumbnail: boolean): Promise<MediaRecord> {
   const w = getV3Client();
-  console.log('[social-media] uploadMedia — start, file:', request.file.name, request.file.type, request.file.size, 'service:', request.service);
+  const owner = w.readToken();
+  const attempt = ++mediaUploadSequence;
+  console.log('[social-media] upload started', { attempt, bytes: request.file.size, hasThumbnail: !!request.thumbnailFile });
 
   // Upload thumbnail/poster first if provided
   let thumbnailObjectKey: string | null = null;
   if (request.thumbnailFile) {
-    const thumbRecord = await uploadMedia({ file: request.thumbnailFile, service: request.service });
+    const thumbRecord = await uploadMediaFile({ file: request.thumbnailFile, service: request.service }, true);
     thumbnailObjectKey = thumbRecord.object_key || null;
   }
 
   // 1. Presigned POST form
+  console.log('[social-media] requesting upload form', { attempt });
   const presigned = await w.requestMediaUploadUrl({
     filename: request.file.name,
     mimeType: request.file.type || 'application/octet-stream',
     sizeBytes: request.file.size,
   });
-  console.log('[social-media] uploadMedia — presigned form ok, object_key:', presigned.object_key);
+  console.log('[social-media] upload form received', { attempt });
 
   // 2. Upload the file to object storage
   const formData = new FormData();
@@ -606,27 +667,24 @@ export async function uploadMedia(request: MediaUploadRequest): Promise<MediaRec
     formData.append(key, value);
   }
   formData.append('file', request.file, request.file.name);
-  let putStatus: number;
-  if (request.onProgress) {
-    // fetch() cannot report upload progress — XHR is the standard way to get
-    // xhr.upload.onprogress (the per-file % the composer's tray shows).
-    putStatus = await new Promise<number>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', presigned.upload_url);
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) request.onProgress!(e.loaded / e.total);
-      };
-      xhr.onload = () => resolve(xhr.status);
-      xhr.onerror = () => reject(new Error('Media upload failed: network error'));
-      xhr.send(formData);
+  const started = performance.now();
+  let progress = 0;
+  const report = request.onProgress;
+  console.log('[social-media] storage transfer started', { attempt, progressEnabled: !!report });
+  try {
+    const status = await postStorageForm(presigned.upload_url, formData, report && (fraction => {
+      progress = fraction;
+      report(fraction);
+    }), thumbnail);
+    console.log('[social-media] storage transfer accepted', { attempt, status, elapsedMs: Math.round(performance.now() - started) });
+  } catch (error) {
+    const failure = error instanceof StorageUploadError ? error : undefined;
+    console.warn('[social-media] storage transfer failed', {
+      attempt, kind: failure?.kind ?? 'unknown', status: failure?.storageStatus,
+      progressPercent: report ? Math.round(progress * 100) : undefined,
+      elapsedMs: Math.round(performance.now() - started),
     });
-  } else {
-    const putRes = await fetch(presigned.upload_url, { method: 'POST', body: formData });
-    putStatus = putRes.status;
-  }
-  console.log('[social-media] uploadMedia — object storage response status:', putStatus);
-  if (putStatus < 200 || putStatus >= 300) {
-    throw new Error(`Media upload failed: ${putStatus}`);
+    throw error;
   }
 
   // 3. Confirm — store the reference, not a URL
@@ -648,8 +706,9 @@ export async function uploadMedia(request: MediaUploadRequest): Promise<MediaRec
   if (isVideo) {
     metadata.video = { type: 'minio', value: presigned.object_key };
   }
-  const doc = await w.confirmMediaUpload(metadata);
-  console.log('[social-media] uploadMedia — confirmed, doc_id:', doc.doc_id);
+  console.log('[social-media] confirming uploaded media', { attempt });
+  const doc = await confirmOrReadMedia(w, metadata, owner, attempt);
+  console.log('[social-media] media confirmed', { attempt });
 
   // Queue the HLS transcode (best-effort — a transcode failure must never
   // fail the upload; the direct read_url stays the playback fallback).
@@ -658,6 +717,31 @@ export async function uploadMedia(request: MediaUploadRequest): Promise<MediaRec
   }
 
   return fromV3DocToMedia(doc);
+}
+
+async function confirmOrReadMedia(
+  w: ReturnType<typeof getV3Client>, metadata: Record<string, unknown>, owner: ReturnType<ReturnType<typeof getV3Client>['readToken']>, attempt: number,
+): Promise<V3Document> {
+  try {
+    return await w.confirmMediaUpload(metadata);
+  } catch (error) {
+    const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+    // Read back the exact new object once; never replay a write on an
+    // ambiguous response. A definitely denied write keeps its normal recovery.
+    if (!owner || (typeof status === 'number' && status >= 400 && status < 500 && status !== 408)) throw error;
+    const stillOwner = () => {
+      const current = w.readToken();
+      return current?.provider === owner.provider && current?.username === owner.username;
+    };
+    if (!stillOwner()) throw error;
+    console.log('[social-media] recovering unreadable media confirmation', { attempt });
+    const recent = await w.listMedia({ limit: 50 }).catch(() => []);
+    const matches = recent.filter(doc => doc.doc_id && doc.author_key === owner.username
+      && Object.entries(metadata).every(([key, value]) => key === 'video' || doc.body[key] === value));
+    if (!stillOwner() || matches.length !== 1) throw error;
+    console.log('[social-media] recovered confirmed media by exact object and metadata', { attempt });
+    return matches[0];
+  }
 }
 
 /**
@@ -673,17 +757,19 @@ export async function queueTranscode(docId: string): Promise<void> {
     return;
   }
   try {
-    const res = await fetch(`${API_ORIGIN}/v3/media/transcode`, {
+    console.log('[social-media] requesting best-effort transcode');
+    const res = await withAbortDeadline(15_000, signal => fetch(`${API_ORIGIN}/v3/media/transcode`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, doc_id: docId }),
-    });
+      signal,
+    }));
     console.log('[social-media] queueTranscode — response status:', res.status, 'doc_id:', docId);
     if (!res.ok) {
       console.warn('[social-media] queueTranscode — non-ok (non-fatal):', res.status);
     }
   } catch (e) {
-    console.warn('[social-media] queueTranscode — error (non-fatal):', e);
+    console.warn('[social-media] transcode request failed (non-fatal)', { outcome: e instanceof Error && e.name === 'AbortError' ? 'deadline' : 'unreachable' });
   }
 }
 

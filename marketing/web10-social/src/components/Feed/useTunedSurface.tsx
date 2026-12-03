@@ -6,6 +6,7 @@ import { getDiscoverGroupId } from '@/data/groups';
 import { createMixedFeedReader, type MixedFeedPage } from '@/data/mixedFeed';
 import { fromResolvedMediaRef, type PostRecord } from '@/data/types';
 import { getPreset, PRESETS, type KnobState } from '@/lib/powerMean';
+import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
 import { KnobRack } from '@/components/Discover/KnobRack';
 import { FeedSourcesEditor } from './FeedSourcesEditor';
 import { useFeedSources } from './useFeedSources';
@@ -18,10 +19,10 @@ export function preparedSurfaceMedia(post: PostRecord) {
   return (post.media_refs || []).flatMap(ref => typeof ref === 'object' && ref && ref.read_url ? [fromResolvedMediaRef(ref)] : []);
 }
 export function tunedShort(post: PostRecord) {
-  const media = preparedSurfaceMedia(post);
-  return post.tags?.includes('short') && post.media_refs?.length === 1 && media.length === 1 &&
-    media[0].mime_type?.startsWith('video/') && media[0].width && media[0].height && media[0].width < media[0].height
-    ? { post, media: media[0] } : null;
+  const refs = shortMediaRefs(post);
+  const ref = refs[0];
+  if (!post.tags?.includes('short') || refs.length !== 1 || typeof ref !== 'object' || !ref?.read_url || !isPostShortMedia(post, ref)) return null;
+  return { post, media: fromResolvedMediaRef(ref) };
 }
 
 /** One owned paging session per media surface. Catalog rows are not approval. */

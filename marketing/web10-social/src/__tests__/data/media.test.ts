@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as v3 from '../../data/v3';
 import { uploadMedia, refreshMediaUrls, refreshMediaUrl, resolveMediaRefs } from '../../data/posts';
 import { API_ORIGIN } from '../../lib/origins';
+import { STORAGE_UPLOAD_IDLE_MS } from '../../lib/storageUpload';
 
 // A tiny valid 1x1 PNG (base64 — no Buffer in the browser tsconfig)
 const TINY_PNG_B64 =
@@ -43,6 +44,12 @@ function pngFile(name = 'a.png') {
   return new File([TINY_PNG], name, { type: 'image/png' });
 }
 
+function waitForFetchAbort(_url: unknown, init: RequestInit): Promise<Response> {
+  return new Promise((_, reject) => {
+    init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true });
+  });
+}
+
 describe('media data layer (v3) — the real functions', () => {
   let mock: ReturnType<typeof mockV3Client>;
   let fetchMock: ReturnType<typeof vi.fn>;
@@ -54,6 +61,7 @@ describe('media data layer (v3) — the real functions', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -112,6 +120,69 @@ describe('media data layer (v3) — the real functions', () => {
       expect(record.thumbnail_object_key).toBe('alice/thumb.webp');
     });
 
+    it('does not send bytes if form issuance fails', async () => {
+      mock.requestMediaUploadUrl.mockRejectedValueOnce(new Error('API unavailable'));
+      await expect(uploadMedia({ file: pngFile() })).rejects.toThrow('API unavailable');
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
+    });
+
+    it('stops at a failed thumbnail and never requests the original form', async () => {
+      fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      await expect(uploadMedia({ file: pngFile(), thumbnailFile: pngFile('poster.png') }))
+        .rejects.toMatchObject({ kind: 'unreachable' });
+      expect(mock.requestMediaUploadUrl).toHaveBeenCalledTimes(1);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
+    });
+
+    it('aborts a stalled thumbnail without starting the original or confirming metadata', async () => {
+      vi.useFakeTimers();
+      fetchMock.mockImplementationOnce(waitForFetchAbort);
+      const result = uploadMedia({ file: pngFile(), thumbnailFile: pngFile('poster.png'), onProgress: vi.fn() });
+      const verdict = expect(result).rejects.toMatchObject({ kind: 'idle' });
+      await vi.advanceTimersByTimeAsync(STORAGE_UPLOAD_IDLE_MS);
+      await verdict;
+      expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+      expect(mock.requestMediaUploadUrl).toHaveBeenCalledTimes(1);
+      expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('does not replay bytes or queue a transcode if metadata confirmation fails', async () => {
+      const file = new File(['video'], 'clip.mp4', { type: 'video/mp4' });
+      mock.confirmMediaUpload.mockRejectedValueOnce(new Error('Confirmation unavailable'));
+      await expect(uploadMedia({ file })).rejects.toThrow('Confirmation unavailable');
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(mock.confirmMediaUpload).toHaveBeenCalledTimes(1);
+    });
+
+    it('recovers a committed confirmation after a lost reply without a second upload or confirm', async () => {
+      mock.confirmMediaUpload.mockImplementationOnce(async body => {
+        mock.listMedia.mockResolvedValueOnce([
+          { doc_id: 'wrong', author_key: 'alice', body: { ...body, size_bytes: 0 } },
+          { doc_id: 'recovered', author_key: 'alice', body },
+        ]);
+        throw new TypeError('connection lost after confirm');
+      });
+      await expect(uploadMedia({ file: pngFile() })).resolves.toMatchObject({ _id: 'recovered' });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(mock.confirmMediaUpload).toHaveBeenCalledTimes(1);
+      expect(mock.listMedia).toHaveBeenCalledWith({ limit: 50 });
+    });
+
+    it('refuses confirmation recovery if the signed-in account changes mid-read', async () => {
+      mock.confirmMediaUpload.mockImplementationOnce(async body => {
+        mock.listMedia.mockImplementationOnce(async () => {
+          mock.readToken.mockReturnValue({ provider: 'web10.app', username: 'bob' });
+          return [{ doc_id: 'not-for-bob', author_key: 'alice', body }];
+        });
+        throw new TypeError('connection lost after confirm');
+      });
+      await expect(uploadMedia({ file: pngFile() })).rejects.toThrow('connection lost after confirm');
+      expect(mock.confirmMediaUpload).toHaveBeenCalledTimes(1);
+    });
+
     describe('onProgress — the XHR upload path', () => {
       // fetch() can't report upload progress, so uploadMedia switches to XHR
       // when onProgress is provided. This mock records the progress events.
@@ -121,12 +192,16 @@ describe('media data layer (v3) — the real functions', () => {
         };
         onload: (() => void) | null = null;
         onerror: (() => void) | null = null;
+        onabort: (() => void) | null = null;
+        ontimeout: (() => void) | null = null;
         status = 200;
         url = '';
         sentBody: FormData | null = null;
         open(_method: string, url: string) {
+          expect(this.upload.onprogress).toBeTypeOf('function');
           this.url = url;
         }
+        abort = vi.fn(() => this.onabort?.());
         send(body: FormData) {
           this.sentBody = body;
           this.upload.onprogress?.({ lengthComputable: true, loaded: 25, total: 100 });
@@ -174,9 +249,9 @@ describe('media data layer (v3) — the real functions', () => {
             }
           },
         );
-        await expect(uploadMedia({ file: pngFile(), onProgress: vi.fn() })).rejects.toThrow(
-          'Media upload failed: 413',
-        );
+        await expect(uploadMedia({ file: pngFile(), onProgress: vi.fn() })).rejects.toMatchObject({
+          kind: 'http', storageStatus: 413,
+        });
         expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
       });
 
@@ -189,9 +264,52 @@ describe('media data layer (v3) — the real functions', () => {
             }
           },
         );
-        await expect(uploadMedia({ file: pngFile(), onProgress: vi.fn() })).rejects.toThrow(
-          'Media upload failed: network error',
-        );
+        await expect(uploadMedia({ file: pngFile(), onProgress: vi.fn() })).rejects.toMatchObject({ kind: 'unreachable' });
+        expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
+        expect(fetchMock).not.toHaveBeenCalled(); // XHR may have sent the bytes; never silently fall back
+      });
+
+      function holdTransfer() {
+        vi.useFakeTimers();
+        vi.spyOn(MockXHR.prototype, 'send').mockImplementation(() => {});
+        return uploadMedia({ file: pngFile(), onProgress: vi.fn() });
+      }
+
+      it.each([['onabort', 'aborted'], ['ontimeout', 'idle']] as const)('handles %s and cleans up', async (event, kind) => {
+        const result = holdTransfer();
+        const verdict = expect(result).rejects.toMatchObject({ kind });
+        await vi.advanceTimersByTimeAsync(0);
+        lastXhr[event]?.();
+        await verdict;
+        expect(vi.getTimerCount()).toBe(0);
+        expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
+      });
+
+      it('does not let duplicate byte counts hide an idle transfer', async () => {
+        const result = holdTransfer();
+        const verdict = expect(result).rejects.toMatchObject({ kind: 'idle' });
+        await vi.advanceTimersByTimeAsync(0);
+        const event = { lengthComputable: true, loaded: 5, total: 100 };
+        lastXhr.upload.onprogress?.(event);
+        await vi.advanceTimersByTimeAsync(STORAGE_UPLOAD_IDLE_MS - 1);
+        lastXhr.upload.onprogress?.(event);
+        await vi.advanceTimersByTimeAsync(1);
+        await verdict;
+        expect(lastXhr.abort).toHaveBeenCalledTimes(1);
+        expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
+      });
+
+      it('allows a long moving upload but bounds the wait after its final byte', async () => {
+        const result = holdTransfer();
+        const verdict = expect(result).rejects.toMatchObject({ kind: 'idle' });
+        await vi.advanceTimersByTimeAsync(STORAGE_UPLOAD_IDLE_MS - 1);
+        lastXhr.upload.onprogress?.({ lengthComputable: false, loaded: 5, total: 0 });
+        await vi.advanceTimersByTimeAsync(STORAGE_UPLOAD_IDLE_MS - 1);
+        lastXhr.upload.onprogress?.({ lengthComputable: true, loaded: 100, total: 100 });
+        expect(lastXhr.abort).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(STORAGE_UPLOAD_IDLE_MS);
+        await verdict;
+        expect(lastXhr.abort).toHaveBeenCalledTimes(1);
         expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
       });
     });
@@ -246,6 +364,20 @@ describe('media data layer (v3) — the real functions', () => {
       });
       const record = await uploadMedia({ file: videoFile() });
       expect(record._id).toBe('media-1');
+    });
+
+    it('does not hold a confirmed upload indefinitely when transcode never answers', async () => {
+      vi.useFakeTimers();
+      setTokenCookie('tok-abc');
+      fetchMock.mockImplementationOnce(async () => new Response(null, { status: 204 }))
+        .mockImplementationOnce(waitForFetchAbort);
+      const result = uploadMedia({ file: videoFile(), service: 'public_media' });
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(result).resolves.toMatchObject({ _id: 'media-1' });
+      expect(transcodeCalls()).toHaveLength(1);
+      expect(transcodeCalls()[0][1].signal.aborted).toBe(true);
+      expect(mock.confirmMediaUpload).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
     });
 
     it('skips the queue when there is no token cookie (still uploads)', async () => {
