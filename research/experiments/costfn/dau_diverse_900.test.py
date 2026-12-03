@@ -9,12 +9,33 @@ import arm_f_cloud as cloud
 import dau_portable64_boot as boot
 import dau_sustain_cell_policy as policy
 import dau_sustain_readers as readers
+import dau_sustain_scope_proof as scope
 import dau_sustain_workload as wl
 from dau_sustain_timed import assign_readers
 from engagement_window import SECONDS, TASK_RULES
 
 CAL = dict(name='CAL', duration_s=120, rate=2.9)
 BURST = dict(name='CAL-BURST', duration_s=60, rate=15.0)
+
+
+class ScratchTables(unittest.TestCase):
+    def test_extended_domain_uses_distinct_tables_and_receipt_labels(self):
+        from unittest.mock import Mock
+
+        writer = Mock()
+        writer.query.return_value = (None, 'scan')
+        writer.rows.return_value = ([{'doc_id': 'test-doc'}], 'census')
+        writer.native.side_effect = lambda query_id: dict(query_id=query_id, type='QueryFinish', exception_code=0)
+        scope.prepare_independent_keys(writer, ['test-doc'], namespace='dau_900_oracle')
+        statements = [call.args for call in writer.query.call_args_list + writer.rows.call_args_list]
+        self.assertTrue(all(label.startswith('dau_900_oracle_') for label, _ in statements))
+        self.assertTrue(all(scope.REFERENCE_IDS not in statement and scope.RAW_KEYS not in statement
+            for _, statement in statements))
+        self.assertIn('INSERT INTO dau_900_oracle_ref_keys', statements[3][1])
+        sql = scope.bounded_independent_oracle('comments', ['following'], 'reader', ['test-doc'],
+            raw_keys='dau_900_oracle_ref_keys')
+        self.assertIn('dau_900_oracle_ref_keys', sql)
+        self.assertNotIn(scope.RAW_KEYS, sql)
 
 
 def census_rows(n=20000):
