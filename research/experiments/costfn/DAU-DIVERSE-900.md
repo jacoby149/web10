@@ -1,5 +1,7 @@
 # DAU distinct-reader burst: 900 readers, one load each
 
+**Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
+
 The [32-vCPU cache pair](evidence/dau-cache-32-20261202/RESULTS.md) passed the
 fixed burst with the application caches on, but its workload cycled the same
 150 sealed readers six times each. That measures repeat visits from a hot
@@ -23,11 +25,13 @@ reader shape are unchanged from the cache-pair admission.
 
 The 900 readers are the first 900 rows of the frozen 20,000-reader census in
 key order: the sealed 150 is a strict prefix, so readers 0–149 keep their
-sealed oracles' identities and pages. Their personalized cache entries are
-**not** warmed before the timed windows: the parity and refresh cells are
-discarded before the timed cell starts, and no bulk warm-up or profile offer
-runs in the timed cell. The generic compiled forms and the indexed tallies
-warm naturally from the first reads; the Linux page cache stays warm. This is
+sealed oracles' identities and pages. The parity and refresh cells are
+discarded before calibration, and no bulk warm-up or profile offer runs in
+the timed cell. However, the implemented average calibration and burst share
+that cell and the first 348 readers, so even a complete burst would not prove
+900 first-use cache accesses. A first-use successor must isolate those readers
+or their personalized cache state while retaining generic form reuse. The
+Linux page cache stays warm. This is
 a fixed single arm, not an order-randomized comparison; the cache-on 150
 result is the banked reference, and cross-guest differences are diagnostic.
 

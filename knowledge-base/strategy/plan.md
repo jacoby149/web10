@@ -1,6 +1,7 @@
 # web10 v3 Plan
 
-- [~ 6.37.17 source admission; native pending] **RD4-DAU-DIVERSE-900-BURST** — measure the 15/s burst with 900 distinct readers (one feed load each, no repeats) instead of 150 readers ×6, on the same 32-vCPU / 32-GB-capped guest. The sealed 150 shell stays byte-identical; the 900 shell is derived untimed and receipted; the timed cell starts with a segment-free derived cache so no burst reader is personally warmed. Exact 900 oracles, 4,992 metadata join, drain and zero new delivery writes are the gates; no sustained window, no higher rate, no second paid attempt. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
+- [✓ 6.37.19 setup stop; burst NOT RUN] **RD4-DAU-DIVERSE-900-BURST** — bank 900 response packets and the repaired scratch-table setup; the tally build did not fit the setup window or storage headroom. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-20261203/RESULTS.md).
+- [ ] **RD4-DAU-DIVERSE-900-REPLAY** — preflight scope preparation time and working-volume reserve, isolate the average cohort from burst personalization, then run the fixed 15 feeds/s burst under fresh admission. Preserve independent parity and exact delivery and metadata gates. [Contract and stop](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 
 - [✓ 6.37.16 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
 

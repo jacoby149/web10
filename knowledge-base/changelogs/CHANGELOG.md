@@ -1,3 +1,6 @@
+6.37.19 || 03.12.2026
+research: bank the 900-reader Atlanta setup stop with 900 independent response packets and 542 partial tally finalizations. No timed traffic; verified private and native evidence and owned cleanup. Flag the average/burst reader overlap for the next first-use test.
+
 6.37.18 || 03.12.2026
 research: isolate the 900-reader tally oracle scratch tables and receipt labels from the sealed 150-reader tables. Resume scope preparation from the 900 saved response checks; timed verdict pending.
 
