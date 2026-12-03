@@ -79,7 +79,11 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
                 or approval.get('dau_windowed_preparation') is not True or not bundle_active):
             raise ValueError('explicit DAU preparation treatment and one bundled host required')
         restored = approval.get('dau_prepared_snapshot_id') is not None
-        bundle_path = parent / ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json')
+        if approval.get('dau_diverse_readers'):
+            bundle_name = 'dau-diverse-900-cell-bundle.json'
+        else:
+            bundle_name = 'dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json'
+        bundle_path = parent / bundle_name
         bundle = json.loads(bundle_path.read_bytes())
         validate(approval, bundle['scope_proof'], bundle['writers'])
     if projected:

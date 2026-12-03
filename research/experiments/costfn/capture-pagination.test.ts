@@ -6,7 +6,14 @@ test('actual app cursor builder is pinned, exclusive and chronological', () => {
   const value = paginationCapture();
   expect(value.sql).toContain('toUnixTimestamp64Milli(p.created_at) < __CURSOR_MS__');
   expect(value.sql).toContain('LIMIT 21');
-  expect(value).toEqual(JSON.parse(readFileSync(new URL('./evidence/core-feed-next-page-v6.json', import.meta.url), 'utf8')));
+  expect(value).toEqual(JSON.parse(readFileSync(new URL('./evidence/core-feed-next-page-v7.json', import.meta.url), 'utf8')));
+});
+
+test('the 2 December recapture moved only the feed.ts source pin', () => {
+  const fresh = paginationCapture();
+  const previous = JSON.parse(readFileSync(new URL('./evidence/core-feed-next-page-v6.json', import.meta.url), 'utf8'));
+  expect(fresh.sql).toBe(previous.sql);
+  expect(fresh.feed_sha256).not.toBe(previous.feed_sha256);
 });
 
 test('exported and local builder declarations capture the same SQL', () => {

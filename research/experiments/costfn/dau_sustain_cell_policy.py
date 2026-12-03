@@ -10,6 +10,13 @@ import dau_sustain_readers as readers
 import dau_sustain_workload as wl
 
 
+def population(approval):
+    value = approval.get('dau_diverse_readers', wl.READERS)
+    if value not in (wl.READERS, wl.DIVERSE_READERS):
+        raise ValueError('reader population must be the admitted sealed or distinct-reader set')
+    return value
+
+
 def validate(approval, proof, writers):
     if (approval.get('purpose') != 'DAU_SUSTAINED_CONTRACT_RATE'
             or approval.get('dau_overnight') is not True
@@ -17,7 +24,10 @@ def validate(approval, proof, writers):
             or approval.get('composition_admitted') is not True):
         raise ValueError('isolated overnight DAU admission required')
     routes = proof['routes']
-    if len(routes) != wl.READERS or sorted(row['index'] for row in routes.values()) != list(range(wl.READERS)):
+    count = population(approval)
+    if approval.get('dau_diverse_readers') is not None and not proof.get('prior_proof'):
+        raise ValueError('the distinct-reader proof must certify its sealed predecessor')
+    if len(routes) != count or sorted(row['index'] for row in routes.values()) != list(range(count)):
         raise ValueError('complete certified reader population required')
     if len(writers['actors']) != wl.WRITER_ACTORS:
         raise ValueError('complete certified writer population required')
@@ -56,7 +66,7 @@ def publication(run_id, actor, expected, payload, operation_id, *, has_origin, d
     return str(uuid.uuid5(uuid.NAMESPACE_URL, actor + ':' + identity + ':publish'))
 
 
-def writer_population(root, session, selection):
+def writer_population(root, session, selection, *, pool_name='dau-diverse-writer-pool.json'):
     manifest = read(root / 'input/manifest.json')
     provider = manifest['provider']
     own = provider + '/groups/users/'
@@ -85,7 +95,7 @@ def writer_population(root, session, selection):
     if len(actors) < wl.WRITER_ACTORS:
         raise ValueError('fewer than 100 qualifying existing writer accounts')
     value = dict(provider=provider, discover=discover, actors=actors[:wl.WRITER_ACTORS], native=receipts)
-    path = root / 'dau-diverse-writer-pool.json'
+    path = root / pool_name
     if path.exists():
         previous = read(path)
         if any(value[key] != previous[key] for key in ('provider', 'discover', 'actors')):
