@@ -3,7 +3,7 @@
 from arm_f_native import save
 from arm_satellite_sql import literal
 from costfn_task import digest, read
-from dau_sustain_workload import READERS
+import dau_sustain_workload as wl
 
 
 CRITERION = 'current-follower-membership-with-ordinary-post-v1'
@@ -65,7 +65,13 @@ FROM following GROUP BY member_key HAVING nonself_with_posts>=1 ORDER BY reader
 """.strip()
 
 
-def selection(rows):
+def selection(rows, count=None):
+    """The deterministic key-ordered prefix of the census; 900 keeps the
+    sealed 150 as a strict prefix, so an extended selection never reshuffles
+    a frozen reader's index or page."""
+    count = wl.READERS if count is None else count
+    if type(count) is not int or count < 1:
+        raise ValueError('reader selection count must be a positive integer')
     keys = [row['reader'] for row in rows]
     if keys != sorted(set(keys)):
         raise ValueError('reader census must contain distinct principals in key order')
@@ -73,12 +79,13 @@ def selection(rows):
         if (not row['reader'] or not row['groups'] or row['groups'] != sorted(set(row['groups']))
                 or not 1 <= int(row['nonself_with_posts']) <= len(row['groups'])):
             raise ValueError('invalid reader census row')
-    if len(rows) < READERS:
+    if len(rows) < count:
         return []
-    return [dict(index=i, **row) for i, row in enumerate(rows[:READERS])]
+    return [dict(index=i, **row) for i, row in enumerate(rows[:count])]
 
 
-def freeze(root, session):
+def freeze(root, session, count=None, selection_name='dau-diverse-reader-selection.json'):
+    count = wl.READERS if count is None else count
     manifest_path = root / 'input/manifest.json'
     manifest = read(manifest_path)
     query = census_sql(manifest['origin'], manifest['provider'])
@@ -89,21 +96,21 @@ def freeze(root, session):
         native = session.native(query_id)
         if (native['query_id'], native['type'], int(native['exception_code'])) != (query_id, 'QueryFinish', 0):
             raise ValueError('reader census requires a successful exact native finish')
-        selected = selection(rows)
+        selected = selection(rows, count)
         save(receipt, dict(criterion=CRITERION, query_id=query_id, native=native, sql=query,
-            qualifying_count=len(rows), required_count=READERS, input_manifest_sha256=input_sha, rows=rows,
+            qualifying_count=len(rows), required_count=count, input_manifest_sha256=input_sha, rows=rows,
             outcome='SELECTED' if selected else REFUSED))
     census = read(receipt)
     rows = census['rows']
-    selected = selection(rows)
+    selected = selection(rows, count)
     result = dict(criterion=CRITERION, dataset_id=manifest['dataset_id'], origin=manifest['origin'], input_manifest_sha256=input_sha,
         census_sha256=digest(receipt), readers_count=len(selected), readers=selected,
         qualifying_count=len(rows), outcome='SELECTED' if selected else REFUSED)
     if (census['criterion'], census['input_manifest_sha256'], census['sql'], census['qualifying_count'],
-            census['required_count'], census['outcome']) != (
-            CRITERION, input_sha, query, len(rows), READERS, result['outcome']):
+            census['outcome']) != (
+            CRITERION, input_sha, query, len(rows), result['outcome']):
         raise ValueError('frozen reader census does not match the admitted input and criterion')
-    path = root / 'dau-diverse-reader-selection.json'
+    path = root / selection_name
     if path.exists():
         if read(path) != result:
             raise ValueError('frozen reader selection was modified')

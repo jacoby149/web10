@@ -31,8 +31,14 @@ CALIBRATION = (dict(name='CAL', duration_s=120, rate=2.9), dict(name='CAL-BURST'
 MEASUREMENT = tuple(phase for phase in wl.PHASES if phase['rate'])
 
 
-def private_packets(root):
-    directory = root / 'dau-reader-oracles'
+def oracle_directory(approval):
+    return 'dau-diverse-900-oracles' if approval.get('dau_diverse_readers') else 'dau-reader-oracles'
+
+
+def private_packets(root, population=None):
+    approval = read(root / 'admission.json')
+    population = population or approval.get('dau_diverse_readers') or wl.READERS
+    directory = root / oracle_directory(approval)
     index = read(directory / 'oracle-index.json')
     packets = {}
     for row in index['readers']:
@@ -43,7 +49,7 @@ def private_packets(root):
         if row['reader'] != value['profile']['reader'] or row['index'] in packets:
             raise ValueError('reader oracle index has different or duplicate identities')
         packets[row['index']] = value
-    if set(packets) != set(range(wl.READERS)):
+    if set(packets) != set(range(population)):
         raise ValueError('indexed oracle population is incomplete')
     return packets
 
@@ -337,9 +343,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     if refresh_delivery and (not approval.get('dau_slot_ledger') or pretraffic is None or skip_restore_spots):
         raise ValueError('delivery refresh limited to preparation on the admitted ledger copy')
     restored = approval.get('dau_prepared_snapshot_id') is not None
-    bundle = read(root / ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json'))
-    packets = private_packets(root)
-    selected = [packets[index]['profile'] for index in range(wl.READERS)]
+    diverse = approval.get('dau_diverse_readers')
+    bundle_name = 'dau-diverse-900-cell-bundle.json' if diverse else ('dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json')
+    bundle = read(root / bundle_name)
+    population = diverse or wl.READERS
+    packets = private_packets(root, population)
+    selected = [packets[index]['profile'] for index in range(population)]
     writers = bundle['writers']['actors']
     session = modern.Session(root)
     preserved = preserve_precalibration_cell(root, session)
@@ -502,7 +511,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             if restore_proof is None or pretraffic is None or not (approval.get('dau_query_cache') or approval.get('dau_no_app_cache')):
                 raise ValueError('skipping duplicate restore spots requires the proved cache runner')
         elif restore_proof is not None:
-            spot = {index: packets[index] for index in (0, 74, 149)}
+            spot = {index: packets[index] for index in ((0, 449, 899) if diverse else (0, 74, 149))}
             await windowed.verify(root, session, http, spot, tokens, None, output)
             save(root / 'dau-prepared-snapshot-verified.json', dict(**restore_proof, spot_checked=list(spot),
                 parity_sha256=digest(output / 'preparation-oracle-parity.json')))

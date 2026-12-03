@@ -560,7 +560,7 @@ Profile navigation never changes the selected posting identity or grants authori
 Change identity opens the existing chooser beside the desktop account menu or
 as a sheet on phones. Closing it returns to the originating control without
 applying a draft choice.
-Below the profile card, More's action order is People, Messages, Appearance,
+Below the profile card, More's action order is People, Podcasts, Messages, Appearance,
 Settings, Monetization, then admin-only Node Settings. Keep the card premier;
 People is the first ordinary navigation row.
 Both phone and desktop More include public ecosystem links before Coming soon:

@@ -54,12 +54,25 @@ export async function capture(rowCount = 21) {
     .map(name => declaration(source.feed, name)).join('\n') + '\n' + declaration(source.posts, 'resolvePostAuthors') + '\n' +
     ['extractUsername', 'extractProvider', 'leafValue', 'numValue', 'parseProductFields',
       'fromV3DocToPost', 'fromV3FeedPost', 'dropAdPosts'].map(name => declaration(source.types, name)).join('\n');
+  // Mirror of marketing/shared/discover/src/feedQuery.ts#partitionShortMedia:
+  // the app's types.ts now routes post records through it. It reshapes media
+  // refs on post records only — never the captured SQL payloads — but the
+  // extraction must run it to stay honest with the executed source.
+  const partitionShortMedia = (refs: any[], tags: string[] | undefined, shortId: unknown, original: unknown) => {
+    if (!Array.isArray(tags) || !tags.includes('short') || typeof shortId !== 'string' || !shortId) return { media_refs: refs };
+    const refId = (ref: any) => typeof ref === 'string' ? ref : ref?.doc_id;
+    const short = refs?.find(ref => refId(ref) === shortId);
+    if (!short) return { media_refs: refs, short_media_unavailable: true };
+    return { media_refs: refs?.filter(ref => refId(ref) !== shortId), short_media_ref: short,
+      ...(original === true ? { short_media_original: true } : {}) };
+  };
   const app = new Function('getV3Client', 'getFeedGroups', 'getDiscoverGroupId',
-    'knobStateToSort', 'resolveFaceMedia', 'GROUP_FACE_SQL', 'console',
+    'knobStateToSort', 'resolveFaceMedia', 'GROUP_FACE_SQL', 'partitionShortMedia', 'console',
     transpiler.transformSync(appCode) + '; return readFeedPage({ limit: 20 });')(
       () => sdk, async () => ['__FEED_GROUPS__'], () => '__DISCOVER__',
       () => { throw new Error('Tuned ranking is outside this capture'); },
       () => { throw new Error('Group-author enrichment is outside this capture'); }, '',
+      partitionShortMedia,
       { log() {}, warn() {} });
   const result = await app;
   const quoted = Array.from({ length: rowCount }, (_, i) => `'__POST_${i}__'`).join(', ');

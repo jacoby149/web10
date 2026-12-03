@@ -1031,7 +1031,9 @@ describe('Layout', () => {
     for (const device of ['desktop', 'mobile']) {
       const trigger = screen.getByTestId(`nav-more-${device}`);
       fireEvent.click(trigger);
-      fireEvent.click(screen.getByTestId(`nav-podcasts-${device}`));
+      const podcasts = screen.getByTestId(`nav-podcasts-${device}`);
+      if (device === 'mobile') expect(screen.getByTestId('nav-people-mobile').nextElementSibling).toBe(podcasts);
+      fireEvent.click(podcasts);
       expect(trigger).not.toHaveAttribute('aria-current');
       expect(trigger).toHaveAccessibleName('More');
       expect(screen.queryByTestId('nav-more-messages-badge')).not.toBeInTheDocument();
@@ -1128,7 +1130,7 @@ describe('Layout', () => {
     expect(within(sheet).queryByTestId('nav-music-mobile')).not.toBeInTheDocument();
     expect(within(sheet).getByTestId('nav-settings-mobile')).toBeInTheDocument();
     const expectedMoreOrder = [
-      'nav-profile-mobile', 'change-identity-mobile', 'nav-people-mobile', 'nav-messages-mobile', 'nav-appearance-mobile', 'nav-settings-mobile', 'nav-monetization-mobile',
+      'nav-profile-mobile', 'change-identity-mobile', 'nav-people-mobile', 'nav-podcasts-mobile', 'nav-messages-mobile', 'nav-appearance-mobile', 'nav-settings-mobile', 'nav-monetization-mobile',
     ].concat(screen.queryByTestId('nav-node-settings-mobile') ? ['nav-node-settings-mobile'] : []);
     expect(Array.from(sheet.querySelectorAll('button[data-testid]')).map(button => button.getAttribute('data-testid')).slice(0, expectedMoreOrder.length)).toEqual(expectedMoreOrder);
     expect(within(sheet).queryByTestId('nav-groups-mobile')).not.toBeInTheDocument();

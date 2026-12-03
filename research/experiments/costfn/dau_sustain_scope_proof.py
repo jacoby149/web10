@@ -151,11 +151,18 @@ def bounded_independent_oracle(service, groups, reader, ids):
     return tree.sql(dialect='clickhouse')
 
 
-def prepare(root, session, oracle_index):
-    """Extend the already-certified tally table on the quiescent working copy."""
-    source = root / 'dau-reader-oracles'
+def prepare(root, session, oracle_index, *, directory='dau-scopes', source_directory='dau-reader-oracles',
+            prior_proof_directory=None, task_setup='task-setup/dau-scopes'):
+    """Extend the already-certified tally table on the quiescent working copy.
+
+    Readers already certified in the banked ledger or a sealed prior proof
+    reuse their scope keys; only the population's new scopes are written and
+    independently checked.
+    """
+    source = root / source_directory
     entries = oracle_index['readers']
-    if len(entries) != wl.READERS or len({entry['reader'] for entry in entries}) != wl.READERS:
+    population = len(entries)
+    if population != oracle_index.get('population', wl.READERS) or len({entry['reader'] for entry in entries}) != population:
         raise ValueError('every distinct frozen reader needs an independent oracle')
     banked = read(root / 'tallies/build.json')
     copy_hash = read(root / 'copy-proof.json')['parts_sha256']
@@ -168,19 +175,32 @@ def prepare(root, session, oracle_index):
     if (composed['copy_parts_sha256'] != copy_hash
             or composed['immutable_parts'][pairs.TABLE] != composition_setup.parts(session, pairs.TABLE)[0]):
         raise ValueError('bounded tally candidates require the certified immutable full-history pairs index')
-    directory = root / 'dau-scopes'
-    directory.mkdir(mode=0o700, exist_ok=True)
+    proof_directory = root / directory
+    proof_directory.mkdir(mode=0o700, exist_ok=True)
     index_file = source / 'oracle-index.json'
     packet_binding = dict(oracle_index_sha256=digest(index_file), canonical_generation=source_generation,
         copy_hash=copy_hash)
-    proof = directory / 'proof.json'
+    proof = proof_directory / 'proof.json'
     if proof.exists():
         value = read(proof)
         if value['binding'] != packet_binding or value['parts_sha256'] != tally_parts(session)[0]:
             raise ValueError('retained reader certificate no longer matches its index and physical parts')
         return value
+    prior_file, prior_scopes = None, {}
+    if prior_proof_directory:
+        prior_file = root / prior_proof_directory / 'proof.json'
+        prior = read(prior_file)
+        if (prior['binding']['oracle_index_sha256'] != digest(root / 'dau-reader-oracles/oracle-index.json')
+                or prior['binding']['canonical_generation'] != source_generation
+                or prior['binding']['copy_hash'] != copy_hash
+                or prior['parts_sha256'] != tally_parts(session)[0]):
+            raise ValueError('prior reader proof does not bind the sealed index and certified tally parts')
+        for profile in prior['routes'].values():
+            for handles in profile['routes'].values():
+                for item in handles.values():
+                    prior_scopes[item['key']] = dict(verified_ids=item['verified_ids'])
     from costfn_seed_resume import setup_writes
-    writer = setup_writes(session, root / 'task-setup/dau-scopes', 'engagement_documents', 'doc_groups')
+    writer = setup_writes(session, root / task_setup, 'engagement_documents', 'doc_groups')
     packets, all_ids = {}, set()
     for entry in entries:
         path = source / f"reader-{entry['index']:03d}" / 'oracle.json'
@@ -203,12 +223,23 @@ def prepare(root, session, oracle_index):
         writer.session = direct
         writer.book.session = direct
         return prepare_routes(proof, packet_binding, session, direct, writer, banked, packets,
-            sorted(all_ids), source_generation, copy_hash)
+            sorted(all_ids), source_generation, copy_hash,
+            prior=dict(sha256=digest(prior_file), reused_scopes=len(prior_scopes)) if prior_file else None,
+            prior_scopes=prior_scopes)
 
 
-def prepare_routes(proof, packet_binding, original, session, writer, banked, packets, all_ids, source_generation, copy_hash):
+def prepare_routes(proof, packet_binding, original, session, writer, banked, packets, all_ids, source_generation, copy_hash,
+                   *, prior=None, prior_scopes=None):
     independent = prepare_independent_keys(writer, all_ids)
-    record = dict(scopes=dict(banked['scopes']))
+    seed = {**dict(banked['scopes']), **(prior_scopes or {})}
+    record_file = proof.parent / 'scope-ledger.json'
+    if record_file.exists():
+        stored = read(record_file)
+        if stored['binding'] != packet_binding or any(stored['scopes'].get(key) != value for key, value in seed.items()):
+            raise ValueError('retained scope ledger no longer matches its certified seed')
+        record = dict(scopes=stored['scopes'])
+    else:
+        record = dict(scopes=seed)
     routes, verified = {}, {}
     for reader, (profile, ids) in packets.items():
         route = routes[reader] = dict(index=profile['index'], groups=profile['groups'],
@@ -232,11 +263,15 @@ def prepare_routes(proof, packet_binding, original, session, writer, banked, pac
                 stored_native=receipts[stored_id])
             verified[key] = item
             route['routes'].setdefault(label, {})[service] = item
+            # Durable checkpoint: a resumed preparation must never re-insert a
+            # scope the stopped attempt already verified natively.
+            save(record_file, dict(binding=packet_binding, scopes=record['scopes']))
     writer.query('dau_tally_settle', 'OPTIMIZE TABLE ' + sql.TABLE + ' FINAL')
     parts_hash, query_id = tally_parts(session)
     if generation(original)[0] != source_generation:
         raise ValueError('canonical source changed while building reader furniture')
     value = dict(binding=packet_binding, routes=routes, parts_sha256=parts_hash,
-        independent_key_source=independent, parts_native=native_finish(session, query_id))
+        independent_key_source=independent, parts_native=native_finish(session, query_id),
+        **(dict(prior_proof=prior) if prior else {}))
     save(proof, value)
     return value

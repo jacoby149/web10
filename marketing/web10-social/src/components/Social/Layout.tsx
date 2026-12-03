@@ -781,6 +781,11 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   <Users className="w-5 h-5" strokeWidth={1.75} />
                   {peopleItem.label}
                 </button>
+                <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
+                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                </button>
                 {/* Messages keeps its route/unread indicator, outside the primary dock. */}
                 {!isAnon && <button
                   data-testid="nav-messages-mobile"
@@ -836,12 +841,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                 </>}
               </div>
 
-               <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
-                 aria-current={isActive(podcastsPath) ? 'page' : undefined}
-                 className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                 <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
-               </button>
-               <MoreAboutLinks />
+              <MoreAboutLinks />
               <div className="mt-4 pt-3 border-t border-border/60">
                 <p className="px-3 pb-1 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
                   Coming soon
