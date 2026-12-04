@@ -132,8 +132,10 @@ async def verify_pages(root, session, http, packets, tokens, old, output, *, com
         exact(sample, packet, expected[index])
         verified.append(dict(reader_index=index, request_ids=sample['request_ids'], independent_canonical_views=bookend))
         save(output / 'preparation-oracle-progress.json', dict(verified=verified))
+    operation = getattr(session, 'operation', {})
+    directory = 'dau-diverse-900-oracles' if operation.get('dau_diverse_readers') else 'dau-reader-oracles'
     save(output / 'preparation-oracle-parity.json', dict(exact_ordered_parity='PASS', readers=len(verified),
-        verified=verified, oracle_index=digest(root / 'dau-reader-oracles/oracle-index.json')))
+        verified=verified, oracle_index=digest(root / directory / 'oracle-index.json')))
     print(f'[dau-preparation] all {len(verified)} reader responses match exact ordered oracles', flush=True)
 
 

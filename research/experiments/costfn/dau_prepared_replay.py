@@ -39,6 +39,17 @@ DIVERSE_WRITER_POOL = 'dau-diverse-writer-pool-900.json'
 DIVERSE_BUNDLE = 'dau-diverse-900-cell-bundle.json'
 DIVERSE_SHELL = 'dau-diverse-900-shell.json'
 DIVERSE_PREPARE_MARKER = 'dau-diverse-900-prepare.json'
+DIVERSE_RECEIPT_REPAIR = 'dau-diverse-900-receipt-repair.json'
+
+
+def diverse_shell_source(root, executing):
+    path = root / DIVERSE_RECEIPT_REPAIR
+    if not path.is_file():
+        return executing
+    value = read(path)
+    if value['executing_source'] != executing or value['shell_sha256'] != digest(root / DIVERSE_SHELL):
+        raise ValueError('invalid source binding for the 900-reader continuation')
+    return value['original_source']
 
 
 def stage_reserve(lease, stage):
@@ -195,7 +206,7 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         if shell.is_file():
             stored = read(shell)
             if (stored['population'] != wl.DIVERSE_READERS or stored['seal_sha256'] != SEAL
-                    or stored['source'] != sha or stored['host'] != lease['droplet_id']):
+                    or stored['source'] != diverse_shell_source(root, sha) or stored['host'] != lease['droplet_id']):
                 raise ValueError('diverse shell does not bind this sealed copy, source and host')
             value['dau_diverse_shell'] = digest(shell)
             if value.get('dau_peak_only'):
@@ -415,11 +426,13 @@ if __name__ == '__main__':
     parser.add_argument('root', type=Path)
     parser.add_argument('lease', type=Path)
     parser.add_argument('--batch-candidates', action='store_true')
+    parser.add_argument('--repair-oracle-binding', action='store_true')
     args = parser.parse_args()
     if args.mode == 'form-cache':
         from dau_form_replay import run_form_replay
 
-        run_form_replay(args.root.resolve(), read(args.lease), batch_candidates=args.batch_candidates)
+        run_form_replay(args.root.resolve(), read(args.lease), batch_candidates=args.batch_candidates,
+            repair_oracle_binding=args.repair_oracle_binding)
     elif args.mode == 'diverse-prepare':
         if args.batch_candidates:
             parser.error('--batch-candidates requires form-cache mode')

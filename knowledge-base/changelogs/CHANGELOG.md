@@ -1,3 +1,6 @@
+6.37.23 || 04.12.2026
+research: bind the 900-reader parity receipt to the actual expanded oracle index. Preserve the original pretraffic refusal and allow its exact same-host receipt-only continuation without rerunning preflight or repeating any timed offers.
+
 6.37.22 || 04.12.2026
 research: prepare the 900-reader serving group classification from native membership before tally setup, bind it to the worker bundle without editing the sealed fanout template, and keep the original API guards. Native replay pending.
 
