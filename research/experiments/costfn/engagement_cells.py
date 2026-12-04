@@ -86,6 +86,10 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         bundle_path = parent / bundle_name
         bundle = json.loads(bundle_path.read_bytes())
         validate(approval, bundle['scope_proof'], bundle['writers'])
+        if approval.get('dau_peak_only'):
+            from dau_diverse_fanout import overlay
+
+            extended_build = overlay(parent, approval, bundle)
     if projected:
         from hybrid_k20_projected import enabled
         pattern = r'hybrid-K20-r[12]-attempt-[1-9][0-9]*' if hybrid else r'projected-K20(?:-attempt-[1-9][0-9]*)?'
@@ -100,6 +104,8 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         verify(parent)
     cell = root(parent, name)
     serving_state(parent, cell, profile_name)
+    if dau and approval.get('dau_peak_only'):
+        save(cell / 'fanout-state/build.json', extended_build)
     session = modern.Session(cell)
     stages = cell / 'F-stages'
     stages.mkdir(mode=0o700)

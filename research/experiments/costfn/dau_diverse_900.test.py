@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import arm_f_cloud as cloud
+import dau_diverse_fanout as fanout
 import dau_portable64_boot as boot
 from dau_prepared_replay import stage_reserve
 import dau_sustain_cell_policy as policy
@@ -17,6 +18,29 @@ from engagement_window import SECONDS, TASK_RULES
 
 CAL = dict(name='CAL', duration_s=120, rate=2.9)
 BURST = dict(name='CAL-BURST', duration_s=60, rate=15.0)
+
+
+class FanoutExtension(unittest.TestCase):
+    def test_extends_worker_copy_but_refuses_incomplete_or_conflicting_counts(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            base = root / fanout.BASE
+            base.parent.mkdir()
+            original = dict(group_members={'old': 32, 'other': 2000})
+            base.write_text(json.dumps(original))
+            bundle = dict(scope_proof=dict(binding=dict(canonical_generation='gen'),
+                routes={'a': dict(groups=['old', 'new'])}))
+            receipt = root / fanout.RECEIPT
+            binding = dict(host=7, generation='gen', base_sha256=fanout.digest(base))
+            for invalid in ({'old': 32}, {'old': 31, 'new': 9}, {'old': 32, 'new': 0}):
+                receipt.write_text(json.dumps(dict(binding=binding, group_members=invalid)))
+                with self.assertRaisesRegex(ValueError, 'exact certified reader domain'):
+                    fanout.overlay(root, dict(droplet_id=7, dau_fanout_extension=fanout.digest(receipt)), bundle)
+            receipt.write_text(json.dumps(dict(binding=binding, group_members={'old': 32, 'new': 9})))
+            approval = dict(droplet_id=7, dau_fanout_extension=fanout.digest(receipt))
+            self.assertEqual(fanout.overlay(root, approval, bundle)['group_members'],
+                {'old': 32, 'other': 2000, 'new': 9})
+            self.assertEqual(json.loads(base.read_text()), original)
 
 
 class ScratchTables(unittest.TestCase):

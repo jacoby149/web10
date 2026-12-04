@@ -3,6 +3,14 @@
 **Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
 **Peak-only replay:** [setup complete; API boot refused](evidence/dau-diverse-900-peak-20261203/RESULTS.md).
 
+**4 December fanout-preflight replay:** on a fresh owned copy, classify the
+complete 900-reader group domain using bounded native current-membership
+queries before extending tallies. Every selected reader must be present in
+its groups, the retained counts must agree, and the canonical generation
+must stay fixed. Apply the resulting counts only to the disposable workers'
+copies of the fanout build. Keep the sealed template, pointer rows, serving
+algorithm, delivery refresh, real HTTP parity, and peak-only schedule intact.
+
 **3 December replay amendment:** one fresh identical capped guest with a
 120 GiB disposable volume and the existing 12-hour hard stop. Reuse only
 the off-host verified 900 reference packets on a revalidated sealed restore;

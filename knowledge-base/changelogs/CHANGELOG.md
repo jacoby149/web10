@@ -1,3 +1,6 @@
+6.37.22 || 04.12.2026
+research: prepare the 900-reader serving group classification from native membership before tally setup, bind it to the worker bundle without editing the sealed fanout template, and keep the original API guards. Native replay pending.
+
 6.37.21 || 04.12.2026
 research: bank the 900-reader peak replay's completed tally proof and pretraffic API boot refusal: the sealed fanout build lacked classification for 11,537 selected groups. No peak result. Verify stopped evidence and cleanup.
 

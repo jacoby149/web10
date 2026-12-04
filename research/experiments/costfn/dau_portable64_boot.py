@@ -31,7 +31,7 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
         raise ValueError('peak-only replay requires the closed 900-reader predecessor')
     successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress or defer_stdout or log_writer or compact or capped32 or diverse
     if successor:
-        previous = (625810320 if diverse_replay else 625731343 if diverse else 625625746 if capped32 else 625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
+        previous = (625965033 if diverse_replay else 625731343 if diverse else 625625746 if capped32 else 625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
             else 625037518 if async_ledger else 624860780 if handler_ledger else 624785188)
         if not (cloud.portable_replay(source) and source.get('droplet_id') == previous and source.get('cleanup_verified')):
             raise ValueError('closed Atlanta predecessor required for the slot comparison')

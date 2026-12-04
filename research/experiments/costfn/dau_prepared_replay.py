@@ -14,6 +14,7 @@ from arm_f_native import save
 import arm_t
 from costfn_task import digest, read
 import dau_reader_cpu_profile as profiling
+import dau_diverse_fanout as fanout_extension
 import dau_serving_bundle as serving
 import dau_sustain_live as live
 import dau_sustain_memory as memory
@@ -197,6 +198,11 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
                     or stored['source'] != sha or stored['host'] != lease['droplet_id']):
                 raise ValueError('diverse shell does not bind this sealed copy, source and host')
             value['dau_diverse_shell'] = digest(shell)
+            if value.get('dau_peak_only'):
+                if (stored['fanout_extension_sha256'] != digest(root / fanout_extension.RECEIPT)
+                        or stored['bundle_sha256'] != digest(root / DIVERSE_BUNDLE)):
+                    raise ValueError('900-reader fanout or serving bundle changed after preparation')
+                value['dau_fanout_extension'] = stored['fanout_extension_sha256']
     serving.headroom_enabled(value)
     run.admission_gate(value)
     run.diverse_host_admission(value)
@@ -315,6 +321,8 @@ def diverse_prepare(root, lease):
     selection = readers.freeze(root, session, count=wl.DIVERSE_READERS, selection_name=DIVERSE_SELECTION)
     if selection['outcome'] != 'SELECTED' or len(selection['readers']) != wl.DIVERSE_READERS:
         raise ValueError('distinct-reader census cannot supply the admitted population')
+    if approval.get('dau_peak_only'):
+        fanout_extension.prepare(root, session, root / DIVERSE_SELECTION)
     settled = read(root / 'billboards/setup.json')
     session.env['DAU_ORACLE_BATCH_UNTIMED'] = '1'
     try:
@@ -341,6 +349,8 @@ def diverse_prepare(root, lease):
         proof_sha256=digest(root / DIVERSE_SCOPES / 'proof.json'),
         bundle_sha256=digest(root / DIVERSE_BUNDLE),
         writer_pool_sha256=digest(root / DIVERSE_WRITER_POOL),
+        **({'fanout_extension_sha256': digest(root / fanout_extension.RECEIPT)}
+            if approval.get('dau_peak_only') else {}),
         sealed_150=dict(selection=digest(root / 'dau-diverse-reader-selection.json'),
             oracle_index=digest(root / 'dau-reader-oracles/oracle-index.json'),
             cell_bundle=digest(root / 'dau-cell-bundle.json'),
