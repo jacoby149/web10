@@ -1,6 +1,7 @@
 # DAU distinct-reader burst: 900 readers, one load each
 
 **Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
+**Peak-only replay:** [setup complete; API boot refused](evidence/dau-diverse-900-peak-20261203/RESULTS.md).
 
 **3 December replay amendment:** one fresh identical capped guest with a
 120 GiB disposable volume and the existing 12-hour hard stop. Reuse only

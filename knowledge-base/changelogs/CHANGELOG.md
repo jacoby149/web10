@@ -1,3 +1,6 @@
+6.37.21 || 04.12.2026
+research: bank the 900-reader peak replay's completed tally proof and pretraffic API boot refusal: the sealed fanout build lacked classification for 11,537 selected groups. No peak result. Verify stopped evidence and cleanup.
+
 6.37.20 || 03.12.2026
 research: give Atlanta's 900-reader replay stage-specific launch reserves, a larger working volume, and a peak-only 900-feed offer with a fixed three-second drain and 3,600 native log receipts. Native outcome pending.
 
