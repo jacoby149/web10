@@ -1,3 +1,6 @@
+6.37.24 || 04.12.2026
+research: bank the first 900-distinct-reader Atlanta burst: 83 in-window, 812 outstanding at +3 s, all 900 eventually complete and match saved oracles. Native trace spool overflow and API metadata shortfall prevent full receipt acceptance; no sustained claim.
+
 6.37.23 || 04.12.2026
 research: bind the 900-reader parity receipt to the actual expanded oracle index. Preserve the original pretraffic refusal and allow its exact same-host receipt-only continuation without rerunning preflight or repeating any timed offers.
 

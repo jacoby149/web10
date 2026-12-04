@@ -2,6 +2,7 @@
 
 **Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
 **Peak-only replay:** [setup complete; API boot refused](evidence/dau-diverse-900-peak-20261203/RESULTS.md).
+**Fanout-preflight replay:** [900 offered; drain and receipt gates failed](evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
 
 **4 December fanout-preflight replay:** on a fresh owned copy, classify the
 complete 900-reader group domain using bounded native current-membership

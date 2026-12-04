@@ -2,7 +2,8 @@
 
 - [✓ 6.37.19 setup stop; burst NOT RUN] **RD4-DAU-DIVERSE-900-BURST** — bank 900 response packets and the repaired scratch-table setup; the tally build did not fit the setup window or storage headroom. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-20261203/RESULTS.md).
 - [✓ 6.37.21 preparation complete; boot stop] **RD4-DAU-DIVERSE-900-REPLAY** — the peak-only replay completed scope preparation with disk headroom but stopped at missing fanout classification before offering traffic. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-peak-20261203/RESULTS.md).
-- [ ] **RD4-DAU-DIVERSE-900-FANOUT-PREFLIGHT** — certify the complete serving group domain and prove real API boot and new-reader parity before another paid burst. Preserve the indexed path and exact delivery and metadata gates.
+- [✓ 6.37.24 served; drain and receipt gates failed] **RD4-DAU-DIVERSE-900-FANOUT-PREFLIGHT** — certify all 14,194 serving groups and 900 exact responses; burst finished 83/900 in-window, 812 outstanding at +3 s. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
+- [ ] **RD4-DAU-DIVERSE-900-FIRST-USE-PROFILE** — measure first-use reader-worker CPU by request stage and make evidence custody lossless before a fresh peak retry. Keep exact response, delivery and native metadata gates.
 
 - [✓ 6.37.16 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
 
