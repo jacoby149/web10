@@ -1,3 +1,24 @@
+6.37.24 || 04.12.2026
+research: bank the first 900-distinct-reader Atlanta burst: 83 in-window, 812 outstanding at +3 s, all 900 eventually complete and match saved oracles. Native trace spool overflow and API metadata shortfall prevent full receipt acceptance; no sustained claim.
+
+6.37.23 || 04.12.2026
+research: bind the 900-reader parity receipt to the actual expanded oracle index. Preserve the original pretraffic refusal and allow its exact same-host receipt-only continuation without rerunning preflight or repeating any timed offers.
+
+6.37.22 || 04.12.2026
+research: prepare the 900-reader serving group classification from native membership before tally setup, bind it to the worker bundle without editing the sealed fanout template, and keep the original API guards. Native replay pending.
+
+6.37.21 || 04.12.2026
+research: bank the 900-reader peak replay's completed tally proof and pretraffic API boot refusal: the sealed fanout build lacked classification for 11,537 selected groups. No peak result. Verify stopped evidence and cleanup.
+
+6.37.20 || 03.12.2026
+research: give Atlanta's 900-reader replay stage-specific launch reserves, a larger working volume, and a peak-only 900-feed offer with a fixed three-second drain and 3,600 native log receipts. Native outcome pending.
+
+6.37.19 || 03.12.2026
+research: bank the 900-reader Atlanta setup stop with 900 independent response packets and 542 partial tally finalizations. No timed traffic; verified private and native evidence and owned cleanup. Flag the average/burst reader overlap for the next first-use test.
+
+6.37.18 || 03.12.2026
+research: isolate the 900-reader tally oracle scratch tables and receipt labels from the sealed 150-reader tables. Resume scope preparation from the 900 saved response checks; timed verdict pending.
+
 6.37.17 || 02.12.2026
 research: admit the 900 distinct-reader DAU burst on the 32-vCPU / 32-GB-capped Atlanta guest (12-hour budget window, $25 cap, closed predecessor 625731343). The 900 shell (selection, oracles, extended scope proof, re-derived writer pool, cell bundle) is derived untimed on the working copy with the sealed 150 shell byte-identical; the timed cell starts segment-free so no burst reader is personally warmed. Recapture the core-feed wire pins after #1777 — payloads byte-identical (v9), cursor re-pinned (v7). Native result pending.
 

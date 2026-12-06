@@ -1,5 +1,27 @@
 # DAU distinct-reader burst: 900 readers, one load each
 
+**Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
+**Peak-only replay:** [setup complete; API boot refused](evidence/dau-diverse-900-peak-20261203/RESULTS.md).
+**Fanout-preflight replay:** [900 offered; drain and receipt gates failed](evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
+
+**4 December fanout-preflight replay:** on a fresh owned copy, classify the
+complete 900-reader group domain using bounded native current-membership
+queries before extending tallies. Every selected reader must be present in
+its groups, the retained counts must agree, and the canonical generation
+must stay fixed. Apply the resulting counts only to the disposable workers'
+copies of the fanout build. Keep the sealed template, pointer rows, serving
+algorithm, delivery refresh, real HTTP parity, and peak-only schedule intact.
+
+**3 December replay amendment:** one fresh identical capped guest with a
+120 GiB disposable volume and the existing 12-hour hard stop. Reuse only
+the off-host verified 900 reference packets on a revalidated sealed restore;
+rebuild the incomplete tallies. Stage entry reserves are 150 minutes for
+scope preparation, 30 each for delivery refresh and parity, 10 for the
+candidate control, and 15 for timed work. The replay is peak-only: no
+average or idle feed traffic in the timed cell, 900 feeds at 15/s for 60 s,
+fixed +3 s drain scored by completion timestamps, and 3,600 exact metadata
+inserts. Other parity, delivery, cleanup, and custody gates remain unchanged.
+
 The [32-vCPU cache pair](evidence/dau-cache-32-20261202/RESULTS.md) passed the
 fixed burst with the application caches on, but its workload cycled the same
 150 sealed readers six times each. That measures repeat visits from a hot
@@ -23,11 +45,13 @@ reader shape are unchanged from the cache-pair admission.
 
 The 900 readers are the first 900 rows of the frozen 20,000-reader census in
 key order: the sealed 150 is a strict prefix, so readers 0–149 keep their
-sealed oracles' identities and pages. Their personalized cache entries are
-**not** warmed before the timed windows: the parity and refresh cells are
-discarded before the timed cell starts, and no bulk warm-up or profile offer
-runs in the timed cell. The generic compiled forms and the indexed tallies
-warm naturally from the first reads; the Linux page cache stays warm. This is
+sealed oracles' identities and pages. The parity and refresh cells are
+discarded before calibration, and no bulk warm-up or profile offer runs in
+the timed cell. However, the implemented average calibration and burst share
+that cell and the first 348 readers, so even a complete burst would not prove
+900 first-use cache accesses. A first-use successor must isolate those readers
+or their personalized cache state while retaining generic form reuse. The
+Linux page cache stays warm. This is
 a fixed single arm, not an order-randomized comparison; the cache-on 150
 result is the banked reference, and cross-guest differences are diagnostic.
 

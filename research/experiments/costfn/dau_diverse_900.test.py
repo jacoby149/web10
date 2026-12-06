@@ -6,15 +6,61 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import arm_f_cloud as cloud
+import dau_diverse_fanout as fanout
 import dau_portable64_boot as boot
+from dau_prepared_replay import stage_reserve
 import dau_sustain_cell_policy as policy
 import dau_sustain_readers as readers
+import dau_sustain_scope_proof as scope
 import dau_sustain_workload as wl
 from dau_sustain_timed import assign_readers
 from engagement_window import SECONDS, TASK_RULES
 
 CAL = dict(name='CAL', duration_s=120, rate=2.9)
 BURST = dict(name='CAL-BURST', duration_s=60, rate=15.0)
+
+
+class FanoutExtension(unittest.TestCase):
+    def test_extends_worker_copy_but_refuses_incomplete_or_conflicting_counts(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            base = root / fanout.BASE
+            base.parent.mkdir()
+            original = dict(group_members={'old': 32, 'other': 2000})
+            base.write_text(json.dumps(original))
+            bundle = dict(scope_proof=dict(binding=dict(canonical_generation='gen'),
+                routes={'a': dict(groups=['old', 'new'])}))
+            receipt = root / fanout.RECEIPT
+            binding = dict(host=7, generation='gen', base_sha256=fanout.digest(base))
+            for invalid in ({'old': 32}, {'old': 31, 'new': 9}, {'old': 32, 'new': 0}):
+                receipt.write_text(json.dumps(dict(binding=binding, group_members=invalid)))
+                with self.assertRaisesRegex(ValueError, 'exact certified reader domain'):
+                    fanout.overlay(root, dict(droplet_id=7, dau_fanout_extension=fanout.digest(receipt)), bundle)
+            receipt.write_text(json.dumps(dict(binding=binding, group_members={'old': 32, 'new': 9})))
+            approval = dict(droplet_id=7, dau_fanout_extension=fanout.digest(receipt))
+            self.assertEqual(fanout.overlay(root, approval, bundle)['group_members'],
+                {'old': 32, 'other': 2000, 'new': 9})
+            self.assertEqual(json.loads(base.read_text()), original)
+
+
+class ScratchTables(unittest.TestCase):
+    def test_extended_domain_uses_distinct_tables_and_receipt_labels(self):
+        from unittest.mock import Mock
+
+        writer = Mock()
+        writer.query.return_value = (None, 'scan')
+        writer.rows.return_value = ([{'doc_id': 'test-doc'}], 'census')
+        writer.native.side_effect = lambda query_id: dict(query_id=query_id, type='QueryFinish', exception_code=0)
+        scope.prepare_independent_keys(writer, ['test-doc'], namespace='dau_900_oracle')
+        statements = [call.args for call in writer.query.call_args_list + writer.rows.call_args_list]
+        self.assertTrue(all(label.startswith('dau_900_oracle_') for label, _ in statements))
+        self.assertTrue(all(scope.REFERENCE_IDS not in statement and scope.RAW_KEYS not in statement
+            for _, statement in statements))
+        self.assertIn('INSERT INTO dau_900_oracle_ref_keys', statements[3][1])
+        sql = scope.bounded_independent_oracle('comments', ['following'], 'reader', ['test-doc'],
+            raw_keys='dau_900_oracle_ref_keys')
+        self.assertIn('dau_900_oracle_ref_keys', sql)
+        self.assertNotIn(scope.RAW_KEYS, sql)
 
 
 def census_rows(n=20000):
@@ -64,6 +110,15 @@ class Schedule(unittest.TestCase):
 
 
 class LeasePinning(unittest.TestCase):
+    def test_peak_only_reserve_is_stage_specific(self):
+        lease = dict(self.diverse_lease(), dau_peak_only=True)
+        cloud.validate(lease)
+        self.assertEqual(stage_reserve(lease, 'scope').total_seconds(), 9000)
+        self.assertEqual(stage_reserve(lease, 'workload').total_seconds(), 900)
+        self.assertEqual(stage_reserve(self.diverse_lease(), 'workload').total_seconds(), 3300)
+        with self.assertRaisesRegex(ValueError, 'peak-only'):
+            cloud.validate(dict(lease, costfn_task_id=cloud.DAU_CAPPED_TASK))
+
     def diverse_lease(self, created=1000):
         return dict(name='web10-fanout-f-0123456789ab', tag='web10-fanout-f-0123456789ab',
             configuration='F', costfn_task_id=cloud.DAU_DIVERSE_TASK, costfn_run_rules=TASK_RULES,

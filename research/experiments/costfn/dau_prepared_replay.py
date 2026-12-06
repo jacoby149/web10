@@ -14,6 +14,7 @@ from arm_f_native import save
 import arm_t
 from costfn_task import digest, read
 import dau_reader_cpu_profile as profiling
+import dau_diverse_fanout as fanout_extension
 import dau_serving_bundle as serving
 import dau_sustain_live as live
 import dau_sustain_memory as memory
@@ -38,9 +39,27 @@ DIVERSE_WRITER_POOL = 'dau-diverse-writer-pool-900.json'
 DIVERSE_BUNDLE = 'dau-diverse-900-cell-bundle.json'
 DIVERSE_SHELL = 'dau-diverse-900-shell.json'
 DIVERSE_PREPARE_MARKER = 'dau-diverse-900-prepare.json'
+DIVERSE_RECEIPT_REPAIR = 'dau-diverse-900-receipt-repair.json'
 
 
-def deadline_guard(lease, root):
+def diverse_shell_source(root, executing):
+    path = root / DIVERSE_RECEIPT_REPAIR
+    if not path.is_file():
+        return executing
+    value = read(path)
+    if value['executing_source'] != executing or value['shell_sha256'] != digest(root / DIVERSE_SHELL):
+        raise ValueError('invalid source binding for the 900-reader continuation')
+    return value['original_source']
+
+
+def stage_reserve(lease, stage):
+    if lease.get('dau_peak_only') is True:
+        return timedelta(minutes={'scope': 150, 'restore': 30, 'candidate-control': 10,
+            'parity': 30, 'workload': 15}[stage])
+    return timedelta(minutes=55)
+
+
+def deadline_guard(lease, root, *, stage=None):
     cloud.validate(lease)
     now = datetime.now(UTC)
     portable = cloud.portable_replay(lease)
@@ -49,11 +68,13 @@ def deadline_guard(lease, root):
     expected = datetime.fromtimestamp(lease['budget_deadline'] if portable else lease['deadline'], UTC)
     actual = subprocess.check_output(['systemctl', 'show', 'fanout-hard-stop.timer',
         '-p', 'NextElapseUSecRealtime', '--value'], text=True).strip()
-    if (not portable and (not cloud.prepared_dau(lease) or lease.get('restored_snapshot_id') != cloud.PREPARED_DAU)
+    if (lease.get('cancelled') or lease.get('cleanup_verified')
+            or not portable and (not cloud.prepared_dau(lease) or lease.get('restored_snapshot_id') != cloud.PREPARED_DAU)
             or lease['droplet_id'] == ORIGINAL_HOST or lease['droplet_id'] != arm_t.digitalocean_id()
-            or now >= expected - timedelta(minutes=55)
             or actual != expected.strftime('%a %Y-%m-%d %H:%M:%S UTC')):
         raise ValueError('exact fresh restored lease and armed backstop required')
+    if now >= expected - stage_reserve(lease, stage):
+        raise ValueError(f'insufficient time before hard stop for {stage or "stage"}')
     subprocess.run(['systemctl', 'is-active', '--quiet', 'fanout-hard-stop.timer'], check=True)
     # Do not start on a delivery state whose dedupe TTL could expire during
     # profiling, calibration, the complete contracted windows or native drain.
@@ -177,15 +198,22 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if lease['costfn_task_id'] == cloud.DAU_DIVERSE_TASK:
         import dau_sustain_workload as wl
         value['dau_diverse_readers'] = wl.DIVERSE_READERS
+        if lease.get('dau_peak_only') is True:
+            value['dau_peak_only'] = True
         shell = root / DIVERSE_SHELL
         if not shell.is_file() and require_shell:
             raise ValueError('the banked 900-reader shell is required before timed diverse admission')
         if shell.is_file():
             stored = read(shell)
             if (stored['population'] != wl.DIVERSE_READERS or stored['seal_sha256'] != SEAL
-                    or stored['source'] != sha or stored['host'] != lease['droplet_id']):
+                    or stored['source'] != diverse_shell_source(root, sha) or stored['host'] != lease['droplet_id']):
                 raise ValueError('diverse shell does not bind this sealed copy, source and host')
             value['dau_diverse_shell'] = digest(shell)
+            if value.get('dau_peak_only'):
+                if (stored['fanout_extension_sha256'] != digest(root / fanout_extension.RECEIPT)
+                        or stored['bundle_sha256'] != digest(root / DIVERSE_BUNDLE)):
+                    raise ValueError('900-reader fanout or serving bundle changed after preparation')
+                value['dau_fanout_extension'] = stored['fanout_extension_sha256']
     serving.headroom_enabled(value)
     run.admission_gate(value)
     run.diverse_host_admission(value)
@@ -290,7 +318,7 @@ def diverse_prepare(root, lease):
                 'COMPLETED', sha, digest(root / DIVERSE_SHELL)):
             raise ValueError('banked 900 shell preparation does not match this source')
         return stored
-    guest = deadline_guard(lease, root)
+    guest = deadline_guard(lease, root, stage='scope')
     modern.install_sessions()
     original, cert = initial_receipts(root)
     approval = admission(root, lease, original, serving.EIGHT, require_shell=False)
@@ -300,10 +328,12 @@ def diverse_prepare(root, lease):
     import dau_sustain_reference as reference
     import dau_sustain_cell_policy as policy
     import dau_sustain_workload as wl
-    deadline_guard(lease, root)
+    deadline_guard(lease, root, stage='scope')
     selection = readers.freeze(root, session, count=wl.DIVERSE_READERS, selection_name=DIVERSE_SELECTION)
     if selection['outcome'] != 'SELECTED' or len(selection['readers']) != wl.DIVERSE_READERS:
         raise ValueError('distinct-reader census cannot supply the admitted population')
+    if approval.get('dau_peak_only'):
+        fanout_extension.prepare(root, session, root / DIVERSE_SELECTION)
     settled = read(root / 'billboards/setup.json')
     session.env['DAU_ORACLE_BATCH_UNTIMED'] = '1'
     try:
@@ -330,6 +360,8 @@ def diverse_prepare(root, lease):
         proof_sha256=digest(root / DIVERSE_SCOPES / 'proof.json'),
         bundle_sha256=digest(root / DIVERSE_BUNDLE),
         writer_pool_sha256=digest(root / DIVERSE_WRITER_POOL),
+        **({'fanout_extension_sha256': digest(root / fanout_extension.RECEIPT)}
+            if approval.get('dau_peak_only') else {}),
         sealed_150=dict(selection=digest(root / 'dau-diverse-reader-selection.json'),
             oracle_index=digest(root / 'dau-reader-oracles/oracle-index.json'),
             cell_bundle=digest(root / 'dau-cell-bundle.json'),
@@ -394,11 +426,13 @@ if __name__ == '__main__':
     parser.add_argument('root', type=Path)
     parser.add_argument('lease', type=Path)
     parser.add_argument('--batch-candidates', action='store_true')
+    parser.add_argument('--repair-oracle-binding', action='store_true')
     args = parser.parse_args()
     if args.mode == 'form-cache':
         from dau_form_replay import run_form_replay
 
-        run_form_replay(args.root.resolve(), read(args.lease), batch_candidates=args.batch_candidates)
+        run_form_replay(args.root.resolve(), read(args.lease), batch_candidates=args.batch_candidates,
+            repair_oracle_binding=args.repair_oracle_binding)
     elif args.mode == 'diverse-prepare':
         if args.batch_candidates:
             parser.error('--batch-candidates requires form-cache mode')

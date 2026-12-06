@@ -186,11 +186,11 @@ async def credentials(http, readers, writers):
     return tokens
 
 
-async def calibration(driver, readers, record, observe, abort, bound, *, clocks=None):
+async def calibration(driver, readers, record, observe, abort, bound, *, clocks=None, phases=CALIBRATION):
     dispatcher = Dispatch(limit=2048, record=record, abort=abort)
     origin = asyncio.get_running_loop().time()
     try:
-        for phase in CALIBRATION:
+        for phase in phases:
             if abort.is_set():
                 break
             finished = asyncio.Event()
@@ -540,8 +540,11 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'pretraffic', read_only_start)
             if not proceed:
                 return dict(status='PREFLIGHT_ONLY')
+        peak_only = approval.get('dau_peak_only') is True
+        if peak_only and (population != wl.DIVERSE_READERS or not ledger or not async_receipts):
+            raise ValueError('peak-only requires the 900-reader ledger admission')
         idle = []
-        for actor in selected[:3]:
+        for actor in ([] if peak_only else selected[:3]):
             routed = serving.read_port.set(ports[actor['index'] % len(ports)] if ports else None)
             try:
                 value = await http.sequence(tokens[actor['reader']], actor['groups'], phase='idle')
@@ -553,7 +556,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             if utilization and len(idle) == 1:
                 save(output / 'utilization-one-read.json', dict(reader_index=actor['index'],
                     request_ids=value['request_ids'], elapsed_ms=value['elapsed_ms'], path_mode=value['path_mode']))
-        bound = wl.DRAIN_MULTIPLIER * statistics.median(idle) / 1000
+        bound = 3.0 if peak_only else wl.DRAIN_MULTIPLIER * statistics.median(idle) / 1000
         if io_disk is not None:
             save(output / 'memory-before-calibration.json', memory.boundary(*pids))
         clocks = {} if ledger else None
@@ -563,7 +566,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
             token = dau_slot_ledger.calibrating.set(True)
             try:
-                cal, drained = await calibration(driver, selected, record_read, observe, abort, bound, clocks=clocks)
+                cal, drained = await calibration(driver, selected, record_read, observe, abort, bound, clocks=clocks,
+                    phases=CALIBRATION[-1:] if peak_only else CALIBRATION)
             finally:
                 dau_slot_ledger.calibrating.reset(token)
         else:
@@ -581,6 +585,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 assessed_before_waiting_for_later_native_completions=True, decision_monotonic_ns=monotonic_ns()))
         if not drained:
             await cal.drain(None)
+        if peak_only:
+            # Score the common cutoff against actual completion timestamps,
+            # not when the controller got back from its final observer sample.
+            completed = [row for row in observed_reads if row['error_class'] is None]
+            drained = (len(completed) == wl.DIVERSE_READERS and all(
+                row['finished_s'] <= CALIBRATION[-1]['duration_s'] + bound for row in completed))
         if io_disk is not None:
             save(output / 'memory-after-calibration.json', memory.boundary(*pids))
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
@@ -591,6 +601,9 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
             if cal.counts.get('failed') or cal.counts['finished'] != cal.counts['completed']:
                 raise ValueError('failed feeds prevent complete async receipt acceptance')
+            if peak_only and (cal.counts['offered'] != wl.DIVERSE_READERS or
+                    {row['reader_index'] for row in completed} != set(range(wl.DIVERSE_READERS))):
+                raise ValueError('exactly one successful burst feed per admitted reader is required')
             responses, custody = await asyncio.to_thread(collect_async_reads, cell, output,
                 ('CAL', 'CAL-BURST'), cal.counts['completed'])
             if approval.get('dau_defer_stdout') is True:
@@ -607,7 +620,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             if approval.get('dau_api_log_writer') is True:
                 from dau_api_log_native import native_logs
 
-                await asyncio.to_thread(native_logs, session, output, responses)
+                await asyncio.to_thread(native_logs, session, output, responses,
+                    expected=4 * wl.DIVERSE_READERS if peak_only else 4992)
         if ledger:
             if ingress and 'CAL-BURST' in clocks:
                 from dau_ingress import bank
