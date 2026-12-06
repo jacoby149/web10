@@ -374,7 +374,7 @@ def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_bindin
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
     diverse = lease.get('costfn_task_id') == cloud.DAU_DIVERSE_TASK
-    profile = serving.EIGHT
+    profile = serving.SIXTEEN if lease.get('dau_reader_scale') is True else serving.EIGHT
     if lease.get('slot_comparison') is not None:
         profile = {'control': serving.EIGHT, 'treatment': serving.EIGHT32, 'expanded': serving.EIGHT32}.get(lease.get('slot_arm'))
         if profile is None or not batch_candidates:

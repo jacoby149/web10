@@ -1,3 +1,6 @@
+6.37.25 || 06.12.2026
+research: prepare a 16×8 reader-process replay with unchanged total handler slots and per-tier memory caps, complete sixteen-shard trace receipts, and an independent API metadata drain even when research trace collection refuses. Native result pending.
+
 6.37.24 || 04.12.2026
 research: bank the first 900-distinct-reader Atlanta burst: 83 in-window, 812 outstanding at +3 s, all 900 eventually complete and match saved oracles. Native trace spool overflow and API metadata shortfall prevent full receipt acceptance; no sustained claim.
 

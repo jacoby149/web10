@@ -215,16 +215,21 @@ async def calibration(driver, readers, record, observe, abort, bound, *, clocks=
     return dispatcher, await dispatcher.drain(bound)
 
 
-def collect_async_reads(cell, output, phases, finished):
-    from dau_read_spool import collect
-
+def timed_responses(output, phases, finished):
     paths = [path for path in (output / 'responses').glob('*.json')
         if any(path.name.rsplit('-', 1)[0] == phase for phase in phases)]
     responses = [read(path) for path in paths]
     ids = [key for row in responses for key in row['request_ids']]
     if len(responses) != finished or len(ids) != 4 * finished or len(set(ids)) != len(ids):
         raise ValueError('async read receipts require four distinct response IDs per completed feed')
-    workers = collect(cell, ids)
+    return responses, ids
+
+
+def collect_async_reads(cell, output, phases, finished, *, reader_workers=8):
+    from dau_read_spool import collect
+
+    responses, ids = timed_responses(output, phases, finished)
+    workers = collect(cell, ids, workers=reader_workers)
     return responses, dict(responses=len(responses), exact_ids=len(ids), workers=workers)
 
 
@@ -604,8 +609,22 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             if peak_only and (cal.counts['offered'] != wl.DIVERSE_READERS or
                     {row['reader_index'] for row in completed} != set(range(wl.DIVERSE_READERS))):
                 raise ValueError('exactly one successful burst feed per admitted reader is required')
-            responses, custody = await asyncio.to_thread(collect_async_reads, cell, output,
-                ('CAL', 'CAL-BURST'), cal.counts['completed'])
+            phases = ('CAL-BURST',) if peak_only else ('CAL', 'CAL-BURST')
+            responses, _ = timed_responses(output, phases, cal.counts['completed'])
+            tasks = [asyncio.to_thread(collect_async_reads, cell, output, phases,
+                cal.counts['completed'], reader_workers=len(ports))]
+            if approval.get('dau_api_log_writer') is True:
+                from dau_api_log_native import native_logs
+
+                # Wait for exact metadata inserts while the API is still running,
+                # even if research trace custody fails independently.
+                tasks.append(asyncio.to_thread(native_logs, session, output, responses,
+                    expected=4 * wl.DIVERSE_READERS if peak_only else 4992))
+            settled = await asyncio.gather(*tasks, return_exceptions=True)
+            for item in settled:
+                if isinstance(item, BaseException):
+                    raise item
+            _, custody = settled[0]
             if approval.get('dau_defer_stdout') is True:
                 from dau_read_spool import stdout_custody
 
@@ -617,11 +636,6 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 index = response['reader_index']
                 windowed.exact(response, packets[index], expected[index])
             save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS'))
-            if approval.get('dau_api_log_writer') is True:
-                from dau_api_log_native import native_logs
-
-                await asyncio.to_thread(native_logs, session, output, responses,
-                    expected=4 * wl.DIVERSE_READERS if peak_only else 4992)
         if ledger:
             if ingress and 'CAL-BURST' in clocks:
                 from dau_ingress import bank
@@ -668,7 +682,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             if readers_dispatch.counts.get('failed'):
                 raise ValueError('failed feeds prevent complete async mixed-window custody')
             _, custody = await asyncio.to_thread(collect_async_reads, cell, output,
-                ('W', 'A', 'B'), readers_dispatch.counts['completed'])
+                ('W', 'A', 'B'), readers_dispatch.counts['completed'], reader_workers=len(ports))
             save(output / 'read-spool-mixed.json', custody)
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'sustained', measured_start)

@@ -99,6 +99,10 @@ def portable_replay(lease):
 
 
 def validate(lease):
+    if lease.get('dau_reader_scale') is not None and (
+            lease.get('dau_reader_scale') is not True or lease.get('dau_peak_only') is not True
+            or lease.get('costfn_task_id') != DAU_DIVERSE_TASK or not portable_replay(lease)):
+        raise ValueError('reader scaling requires the exact portable peak replay')
     if lease.get('dau_peak_only') is not None and (
             lease.get('dau_peak_only') is not True or lease.get('costfn_task_id') != DAU_DIVERSE_TASK
             or not portable_replay(lease)):

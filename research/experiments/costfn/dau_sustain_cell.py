@@ -173,10 +173,10 @@ def publish(request, data, real_author, client_id, **kwargs):
 f.read_certificate = certify
 if f.admission.get('dau_candidate_batch') is not None:
     from dau_candidate_batch import initial
-    from dau_serving_bundle import EIGHT_PROFILES, headroom_enabled
+    from dau_serving_bundle import REPLAY_PROFILES, headroom_enabled
 
     if (f.admission['dau_candidate_batch'] != 'initial-union-v1' or (cache is None and not no_app_cache) or not f._windowed_prepare
-            or headroom_enabled(f.admission) not in EIGHT_PROFILES):
+            or headroom_enabled(f.admission) not in REPLAY_PROFILES):
         raise ValueError('initial candidate batching requires a sealed eight-worker shared-cache cell')
     f.initial_candidate_batch = initial
     f.observation.FIELDS += ('dau_initial_candidate_batches',)

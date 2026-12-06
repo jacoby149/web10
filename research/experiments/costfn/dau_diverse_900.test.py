@@ -8,7 +8,9 @@ from unittest.mock import patch
 import arm_f_cloud as cloud
 import dau_diverse_fanout as fanout
 import dau_portable64_boot as boot
+from dau_read_spool import collect
 from dau_prepared_replay import stage_reserve
+import dau_serving_bundle as serving
 import dau_sustain_cell_policy as policy
 import dau_sustain_readers as readers
 import dau_sustain_scope_proof as scope
@@ -18,6 +20,33 @@ from engagement_window import SECONDS, TASK_RULES
 
 CAL = dict(name='CAL', duration_s=120, rate=2.9)
 BURST = dict(name='CAL-BURST', duration_s=60, rate=15.0)
+
+
+class ReaderScale(unittest.TestCase):
+    def test_sixteen_workers_keep_one_hundred_twenty_eight_slots(self):
+        approval = dict(purpose='DAU_SUSTAINED_CONTRACT_RATE', dau_overnight=True,
+            dau_calibration_utilization=True, dau_windowed_preparation=True, dau_peak_only=True,
+            dau_prepared_snapshot_id=cloud.PREPARED_DAU, dau_portable_64='a' * 64,
+            dau_serving_profile=serving.SIXTEEN, dau_envelope=serving.COMPACT_CAPS)
+        profile = serving.headroom_enabled(approval)
+        self.assertEqual(serving.ports(profile), tuple(range(6101, 6117)))
+        self.assertEqual(serving.worker_layout(profile)[1:], [(port, 'read', 8) for port in range(81, 97)])
+        self.assertEqual(serving.pool_size(profile, 'read'), 16)
+        with self.assertRaisesRegex(ValueError, 'peak-only compact'):
+            serving.headroom_enabled(dict(approval, dau_peak_only=False))
+
+    def test_spool_custody_includes_every_scaled_worker(self):
+        with TemporaryDirectory() as directory:
+            cell = Path(directory)
+            for i in range(1, 17):
+                shard = cell / 'fanout-state' / 'read-workers' / str(i)
+                shard.mkdir(parents=True)
+                (shard / 'read-spool-status.json').write_text(json.dumps(dict(accepted=0, written=0, lost=0, error=None)))
+                (shard / 'read-spool.jsonl').touch()
+            self.assertEqual(len(collect(cell, [], workers=16)), 16)
+            (shard / 'read-spool-status.json').write_text(json.dumps(dict(accepted=0, written=0, lost=1, error=None)))
+            with self.assertRaisesRegex(ValueError, 'overflowed'):
+                collect(cell, [], workers=16)
 
 
 class FanoutExtension(unittest.TestCase):

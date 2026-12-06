@@ -141,7 +141,7 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if query_cache is not None:
         from dau_shared_cache import TAG
 
-        if lease['costfn_task_id'] not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS) or query_cache != TAG or profile not in serving.EIGHT_PROFILES:
+        if lease['costfn_task_id'] not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS) or query_cache != TAG or profile not in serving.REPLAY_PROFILES:
             raise ValueError('the shared cache is limited to the admitted eight-worker profiles')
         value['dau_query_cache'] = TAG
     if candidate_batch:

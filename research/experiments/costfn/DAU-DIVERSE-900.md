@@ -4,6 +4,16 @@
 **Peak-only replay:** [setup complete; API boot refused](evidence/dau-diverse-900-peak-20261203/RESULTS.md).
 **Fanout-preflight replay:** [900 offered; drain and receipt gates failed](evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
 
+**6 December reader-process replay:** one fresh capped Atlanta guest with
+16×8 reader handlers, rather than 8×16, still exactly 128 total slots and
+the same host, engine and API memory caps. Halve per-worker retained
+ClickHouse connections to hold the aggregate at 256. Keep bounded per-shard
+trace collection and require all sixteen shards to reconcile. Keep the API
+alive for the independent native log drain even when research traces fail.
+No changes to production middleware. Compare to the banked eight-reader
+burst as a cross-guest diagnostic, with the same 900 first-use readers and
+rates, not a randomized same-host comparison. No repeat if the burst fails.
+
 **4 December fanout-preflight replay:** on a fresh owned copy, classify the
 complete 900-reader group domain using bounded native current-membership
 queries before extending tallies. Every selected reader must be present in

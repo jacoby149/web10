@@ -23,15 +23,17 @@ def one(*args):
 
 def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, async_ledger=False, ingress_ledger=False,
             direct_ingress=False, defer_stdout=False, log_writer=False, compact=False, capped32=False, diverse=False,
-            diverse_replay=False):
+            diverse_replay=False, reader_scale=False):
     source = json.loads(source_file.read_bytes())
     cloud.validate(source)
     cloud.account(source)
     if diverse_replay and (not diverse or source.get('costfn_task_id') != cloud.DAU_DIVERSE_TASK):
         raise ValueError('peak-only replay requires the closed 900-reader predecessor')
+    if reader_scale and not diverse_replay:
+        raise ValueError('reader scaling requires peak-only replay')
     successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress or defer_stdout or log_writer or compact or capped32 or diverse
     if successor:
-        previous = (625965033 if diverse_replay else 625731343 if diverse else 625625746 if capped32 else 625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
+        previous = (626237680 if reader_scale else 625965033 if diverse_replay else 625731343 if diverse else 625625746 if capped32 else 625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
             else 625037518 if async_ledger else 624860780 if handler_ledger else 624785188)
         if not (cloud.portable_replay(source) and source.get('droplet_id') == previous and source.get('cleanup_verified')):
             raise ValueError('closed Atlanta predecessor required for the slot comparison')
@@ -88,6 +90,8 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
         from dau_slot_portable import MANIFEST
 
         lease.update(dau_peak_only=True, export_sha256=MANIFEST)
+    if reader_scale:
+        lease['dau_reader_scale'] = True
     cloud.validate(lease)
     cloud.save(private / 'lease.json', lease)
     cloud.save(state, dict(root=str(private), lease=str(private / 'lease.json')))
@@ -154,7 +158,10 @@ def main():
     parser.add_argument('--capped32', action='store_true')
     parser.add_argument('--diverse', action='store_true')
     parser.add_argument('--diverse-replay', action='store_true')
+    parser.add_argument('--reader-scale', action='store_true')
     args = parser.parse_args()
+    if args.reader_scale:
+        args.diverse_replay = True
     if args.diverse_replay:
         args.diverse = True
     if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger, args.direct_ingress, args.defer_stdout, args.log_writer, args.compact, args.capped32, args.diverse)) > 1:
@@ -167,7 +174,8 @@ def main():
         private, lease = prepare(args.source_lease, args.state, slot_comparison=args.slot_comparison,
             handler_ledger=args.handler_ledger, async_ledger=args.async_ledger, ingress_ledger=args.ingress_ledger,
             direct_ingress=args.direct_ingress, defer_stdout=args.defer_stdout, log_writer=args.log_writer, compact=args.compact,
-            capped32=args.capped32, diverse=args.diverse, diverse_replay=args.diverse_replay)
+            capped32=args.capped32, diverse=args.diverse, diverse_replay=args.diverse_replay,
+            reader_scale=args.reader_scale)
     cloud.validate(lease)
     cloud.account(lease)
     if not cloud.portable_replay(lease) or lease.get('cancelled'):
@@ -194,6 +202,8 @@ def main():
         raise ValueError('stored lease does not match the requested distinct-reader experiment')
     if bool(lease.get('dau_peak_only')) != args.diverse_replay:
         raise ValueError('stored lease does not match peak-only replay')
+    if bool(lease.get('dau_reader_scale')) != args.reader_scale:
+        raise ValueError('stored lease does not match reader scaling')
     if not lease.get('droplet_id'):
         create(private, lease)
     if not (private / 'host.json').exists():
