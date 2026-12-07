@@ -38,7 +38,7 @@ import { isShortCrop, isVideoCrop } from '@/lib/shortCrop';
 import { ensureDraftActive, makePublishMarker, UncertainPostPublish } from '@/lib/publishRecovery';
 import { markdownToHtml } from '@/lib/markdownHtml';
 import { DiscoverAudience } from './DiscoverAudience';
-import { MusicTagToggle } from './MusicTagToggle';
+import { ListeningTagToggle } from './ListeningTagToggle';
 import { PostLocationField } from './PostLocationField';
 import type { MediaPostDraft } from '@/components/Uploads/uploadState';
 import { EditorMentions } from '@/components/shared/EditorMentions';
@@ -614,6 +614,8 @@ export default function PostComposer({
   // `music` tag the dedicated audio flow sets, so the post appears in the
   // Music tab and the author's profile Music section.
   const [markAsMusic, setMarkAsMusic] = useState(false);
+  const [markAsPodcast, setMarkAsPodcast] = useState(false);
+  const podcastEligible = mediaItems.length === 1 && (mediaItems[0].isAudio || mediaItems[0].isVideo);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragIdRef = useRef<number | null>(null);
 
@@ -1163,6 +1165,7 @@ export default function PostComposer({
 
     try {
       const mediaRecords: MediaRecord[] = [];
+      const isPodcast = markAsPodcast && podcastEligible;
 
       if (onQueueMediaPost && mediaItems.length && !activeCrop) {
         ensureDraftActive(draftSignal);
@@ -1180,7 +1183,8 @@ export default function PostComposer({
           authorLabel: selectedGroup?.name || profile?.display_name || 'You',
           groups: groups ? [...groups] : undefined,
           pinnedAdId: pinnedAd?._id,
-          markAsMusic,
+          markAsMusic: markAsMusic && !isPodcast,
+          ...(isPodcast ? { markAsPodcast: true } : {}),
           media: mediaItems.map(item => ({
             file: item.file, width: item.width, height: item.height, duration: item.duration,
             altText: item.altText, edited: item.edited, albumArt: item.albumArt,
@@ -1396,7 +1400,8 @@ export default function PostComposer({
       // prod report: the Sam Hanks performance videos carry only ['short']).
       const composerTags: string[] = [];
       if ((isShort && !cropOnly) || (cropMediaId && cropTarget === 'shorts')) composerTags.push('short');
-      if (isMusic || isMarkedMusic) composerTags.push('music');
+      if (isPodcast) composerTags.push('podcast');
+      else if (isMusic || isMarkedMusic) composerTags.push('music');
       // Keep explicit destinations; otherwise use the group's memberships.
       let targetGroups: string[] | undefined = groups;
       if (authorAs) {
@@ -1468,6 +1473,7 @@ export default function PostComposer({
     editor?.commands.clearContent();
     setHasText(false);
     setMediaItems([]);
+    setMarkAsPodcast(false);
     setPinnedAd(null);
     setError(null);
     setPendingPublish(null);
@@ -1642,7 +1648,7 @@ export default function PostComposer({
                   sets the same `music` tag the audio flow sets, so the post
                   appears in the Music tab and the author's profile Music
                   section. No audio file, album art, or metadata required. */}
-              {mediaItems.some((m) => m.isVideo) && !isEditing && (
+              {mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
                 <label className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface p-3 cursor-pointer select-none" data-testid="mark-as-music-toggle">
                   <input
                     type="checkbox"
@@ -1655,6 +1661,17 @@ export default function PostComposer({
                   <Music className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
                   <span className="text-sm text-foreground">Mark as music</span>
                   <span className="text-xs text-muted-foreground ml-auto">Appears in the Music tab</span>
+                </label>
+              )}
+
+              {!isEditing && !repostingTo && podcastEligible && (
+                <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface p-3">
+                  <input type="checkbox" aria-label="Mark as podcast" checked={markAsPodcast} disabled={posting || uploading} onChange={event => {
+                    setMarkAsPodcast(event.target.checked);
+                    if (event.target.checked) setMarkAsMusic(false);
+                  }} className="h-4 w-4 shrink-0 accent-brand focus-visible:ring-2 focus-visible:ring-ring" />
+                  <span className="text-sm text-foreground">Mark as podcast</span>
+                  <span className="ml-auto text-right text-xs text-muted-foreground">Public episodes appear in Podcasts</span>
                 </label>
               )}
 
@@ -1684,33 +1701,24 @@ export default function PostComposer({
                 </fieldset>
               )}
 
-              {/* The "mark as music" toggle in edit mode (music.md): shown when
-                  the post has video OR audio media — a video CAN be music
-                  (opt-in), and an audio post's auto-set `music` tag can be
-                  REMOVED here (the choice, both directions). Saves separately
-                  from post content (like the Discover audience control) —
-                  toggling writes the tag via updatePost. */}
-              {isEditing && editMedia.some((m) => m.mime_type?.startsWith('video/') || m.mime_type?.startsWith('audio/')) && (
-                <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Mark as music" data-testid="edit-mark-as-music">
-                  <div className="flex items-center gap-2">
-                    <Music className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-                    <p className="text-sm font-medium">Mark as music</p>
+              {editingPost?._id && (
+                <section className="mt-3 space-y-2 rounded-lg border border-border bg-surface p-3" aria-label="Post placement">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <p className="text-sm font-medium">Post placement</p>
+                    <p className="text-xs text-muted-foreground">Changes here save separately from the post.</p>
                   </div>
-                  <p className="text-xs text-muted-foreground">Appears in the Music tab and the author's profile Music section. This saves separately from post content.</p>
-                  <MusicTagToggle
-                    docId={editingPost._id || ''}
-                    initialTags={editingPost.tags || []}
-                    authorAs={authorAs || undefined}
-                    disabled={posting}
-                    onBusyChange={setAudienceBusy}
-                  />
+                  {editMedia.some(m => /^(audio|video)\//.test(m.mime_type || '')) && (
+                    <ListeningTagToggle key={editingPost._id} docId={editingPost._id} initialTags={editingPost.tags || []}
+                      authorAs={authorAs || undefined} disabled={posting || audienceBusy} onBusyChange={setAudienceBusy} />
+                  )}
+                  <DiscoverAudience docId={editingPost._id} authorAs={authorAs || undefined}
+                    disabled={posting || audienceBusy} onBusyChange={setAudienceBusy} />
                 </section>
               )}
 
               {/* Edit mode: the post's current media, remove-only (you can't
                   attach new media to an existing post). Each item has a remove
                   button; the survivors are written back on save. */}
-              {editingPost?._id && <DiscoverAudience docId={editingPost._id} authorAs={authorAs || undefined} disabled={posting} onBusyChange={setAudienceBusy} />}
               {isEditing && editMedia.length > 0 && (
                 <div className="mt-3" data-testid="edit-media-grid">
                   <p className="mb-2 text-xs font-medium text-muted-foreground">Media — tap × to remove</p>

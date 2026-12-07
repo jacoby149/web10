@@ -427,6 +427,16 @@ describe('PostComposer doc tags (the additive short+music write)', () => {
     objectUrlCounter = 0;
   });
 
+  it('publishes marked vertical video as a podcast, not music, without losing Shorts', async () => {
+    getVideoInfoMock.mockResolvedValue({ duration: 10, width: 1080, height: 1920 });
+    await attachVideo();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mark as music' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Mark as podcast' }));
+    fireEvent.click(screen.getByTestId('post-submit'));
+    await waitFor(() => expect(createPostMock).toHaveBeenCalled());
+    expect(createPostMock.mock.calls[0][0]).toMatchObject({ tags: ['short', 'podcast'] });
+  });
+
   it.each([
     { width: 1080, height: 1920, marked: true, tags: ['short', 'music'] },
     { width: 1080, height: 1920, marked: false, tags: ['short'] },

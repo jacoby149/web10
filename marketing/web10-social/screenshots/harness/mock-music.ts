@@ -1,4 +1,4 @@
-import type { MusicTrack } from '../../src/data/musicTrack';
+import type { ListeningTag, MusicTrack } from '../../src/data/musicTrack';
 import type { CollectionRecord } from '../../src/data/saved';
 import { MOCK_MUSIC_VIDEO_URL } from './mock-music-video';
 
@@ -77,6 +77,17 @@ const VIDEO_TRACK: MusicTrack = {
 };
 
 export const MUSIC_TRACKS: MusicTrack[] = [...AUDIO_TRACKS, VIDEO_TRACK];
+const EPISODES = [
+  ['Taking the Long Way', 'The Late Conversation', '#134e4a', 3740],
+  ['What Makes a Good Question?', 'Open Mic Radio', '#4c1d95', 2860],
+  ['A City After Midnight', 'The Late Conversation', '#1e3a8a', 3120],
+].map(([title, show, color, duration], index) => {
+  const original = AUDIO_TRACKS[index];
+  const cover = artwork(String(show), String(color), index);
+  return { ...original, artworkUrl: cover,
+    post: { ...original.post, _id: `episode-${index + 1}`, title: String(title), text: '', visibility: 'public' as const, tags: ['podcast'], group_identity: { name: String(show) } },
+    media: { ...original.media, thumbnail_url: cover, duration_seconds: Number(duration) } };
+});
 
 export const SAVED_COLLECTIONS: CollectionRecord[] = [
   { groupId: 'web10/groups/users/me/saved-guitar-riffs', name: 'Guitar Riffs', visibility: 'private', itemCount: 3, slug: 'guitar-riffs', coverUrl: MUSIC_TRACKS[2].media.thumbnail_url },
@@ -108,20 +119,21 @@ export async function toggleMusicReaction(id: string, kind: 'like' | 'dislike') 
   if (songReactions.get(id) === kind) { songReactions.delete(id); return null; }
   songReactions.set(id, kind); return kind;
 }
-export async function readMusicPage(limit = 30, offset = 0) {
-  const tracks = MUSIC_TRACKS.slice(offset, offset + limit);
+export async function readMusicPage(limit = 30, offset = 0, tag: ListeningTag = 'music') {
+  const catalog = tag === 'podcast' ? EPISODES : MUSIC_TRACKS;
+  const tracks = catalog.slice(offset, offset + limit);
   if (new URLSearchParams(window.location.search).has('music-regression') && offset === 0) {
     tracks[0] = { ...tracks[0], post: { ...tracks[0].post, title: undefined }, media: { ...tracks[0].media, url: '/music-regression/expired.mp3', thumbnail_url: '/music-regression/missing.webp' }, artworkUrl: '/music-regression/missing.webp' };
   }
-  return { tracks, hasMore: offset + limit < MUSIC_TRACKS.length, nextOffset: offset + limit };
+  return { tracks, hasMore: offset + limit < catalog.length, nextOffset: offset + limit };
 }
-export async function readMusicTrack(postId: string) {
+export async function readMusicTrack(postId: string, tag: ListeningTag = 'music') {
   // Opt-in capture fixture (5.16.1): the panel's designed loading state — the
   // home read is in flight forever, so the skeleton + "Loading your track…"
   // stays on screen. Keyed on the harness screen param (?screen=…), not the
   // in-app route (MemoryRouter). Never the default.
   if (new URLSearchParams(window.location.search).get('screen') === 'music-track-pending') return new Promise<never>(() => {});
-  const track = MUSIC_TRACKS.find(track => track.post._id === postId) ?? null;
+  const track = (tag === 'podcast' ? EPISODES : MUSIC_TRACKS).find(track => track.post._id === postId) ?? null;
   if (track && new URLSearchParams(window.location.search).has('music-regression')) {
     return { ...track, post: { ...track.post, title: undefined }, media: { ...track.media, url: '/music-regression/fresh.mp3' } };
   }

@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { Bookmark, Check, ListMusic, ListPlus, MessageCircle, Share2, SkipForward, UserRound, X } from 'lucide-react';
 import type { MusicTrack } from '@/data';
 import { Button } from '@/components/ui/button';
-import { musicTitle, musicArtist } from '@/data/musicTrack';
+import { musicTitle, musicArtist, listeningTag, listeningPath } from '@/data/musicTrack';
 import MusicArtwork from './MusicArtwork';
 import MusicReactions from './MusicReactions';
 
@@ -24,7 +24,10 @@ interface Props {
 
 export default function MusicTrackMenu({ track, saved, signedIn, disabled, message, onClose, onNext, onQueue, onSave, onPlaylist, onShare }: Props) {
   const location = useLocation();
-  const comments = new URLSearchParams(location.pathname === '/music' ? location.search : '');
+  const tag = listeningTag(track.post);
+  const path = listeningPath(tag);
+  const savedLabel = tag === 'podcast' ? 'Saved Podcasts' : 'Saved Music';
+  const comments = new URLSearchParams(location.pathname === path ? location.search : '');
   comments.set('track', track.post._id || ''); comments.set('panel', 'comments'); comments.delete('menu');
   const panel = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
@@ -65,10 +68,10 @@ export default function MusicTrackMenu({ track, saved, signedIn, disabled, messa
         <Button variant="ghost" className={actionClass} onClick={onQueue}><ListPlus className="h-5 w-5 text-muted-foreground" />Add to queue</Button>
         {signedIn && <>
           <Button variant="ghost" className={actionClass} onClick={onPlaylist}><ListMusic className="h-5 w-5 text-muted-foreground" />Save to playlist</Button>
-          <Button variant="ghost" className={actionClass} disabled={disabled} onClick={onSave}>{saved ? <Check className="h-5 w-5 text-brand-300" /> : <Bookmark className="h-5 w-5 text-muted-foreground" />}{saved ? 'Remove from Saved Music' : 'Save to Saved Music'}</Button>
+          <Button variant="ghost" className={actionClass} disabled={disabled} onClick={onSave}>{saved ? <Check className="h-5 w-5 text-brand-300" /> : <Bookmark className="h-5 w-5 text-muted-foreground" />}{saved ? `Remove from ${savedLabel}` : `Save to ${savedLabel}`}</Button>
         </>}
         <Button variant="ghost" className={actionClass} onClick={onShare}><Share2 className="h-5 w-5 text-muted-foreground" />Share track</Button>
-        <Button variant="ghost" className={actionClass} asChild><Link to={`/music?${comments}`} onClick={onClose}><MessageCircle className="h-5 w-5 text-muted-foreground" />Comments</Link></Button>
+        <Button variant="ghost" className={actionClass} asChild><Link to={`${path}?${comments}`} onClick={onClose}><MessageCircle className="h-5 w-5 text-muted-foreground" />Comments</Link></Button>
         <Button variant="ghost" className={actionClass} asChild><Link to={artistLink} onClick={onClose}><UserRound className="h-5 w-5 text-muted-foreground" />Go to artist</Link></Button>
       </div>
     </div>
