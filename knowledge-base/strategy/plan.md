@@ -1,10 +1,15 @@
 # web10 v3 Plan
 
-- [✓ 6.37.19 setup stop; burst NOT RUN] **RD4-DAU-DIVERSE-900-BURST** — bank 900 response packets and the repaired scratch-table setup; the tally build did not fit the setup window or storage headroom. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-20261203/RESULTS.md).
-- [✓ 6.37.21 preparation complete; boot stop] **RD4-DAU-DIVERSE-900-REPLAY** — the peak-only replay completed scope preparation with disk headroom but stopped at missing fanout classification before offering traffic. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-peak-20261203/RESULTS.md).
+- [✓ 6.37.29 setup stop; burst NOT RUN] **RD4-DAU-DIVERSE-900-BURST** — bank 900 response packets and the repaired scratch-table setup; the tally build did not fit the setup window or storage headroom. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-20261203/RESULTS.md).
+- [✓ 6.37.26 sizing preflight stopped; burst NOT RUN] **RD4-DAU-DIVERSE-900-16X8** — 16×8 preserves total handler slots, but exceeded the matched 4 GiB API cap during delivery refresh. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-scale-20261206/RESULTS.md).
+- [~ 6.37.27 memory-rebalance replay; native pending] **RD4-DAU-DIVERSE-900-16X8-8GIB** — repeat the 16×8 peak-only burst with 8 GiB API, 18 GiB ClickHouse container and 14 GiB internal ClickHouse cap, retaining the host reserve and all exact gates. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [✓ 6.37.24 served; drain and receipt gates failed] **RD4-DAU-DIVERSE-900-FANOUT-PREFLIGHT** — certify all 14,194 serving groups and 900 exact responses; burst finished 83/900 in-window, 812 outstanding at +3 s. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
 - [ ] **RD4-DAU-DIVERSE-900-FIRST-USE-PROFILE** — measure first-use reader-worker CPU by request stage and make evidence custody lossless before a fresh peak retry. Keep exact response, delivery and native metadata gates.
-- [✓ 6.37.26 sizing preflight stopped; burst NOT RUN] **RD4-DAU-DIVERSE-900-16X8** — 16×8 preserves total handler slots, but exceeded the matched 4 GiB API cap during delivery refresh. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-scale-20261206/RESULTS.md).
+- [✓ 6.37.21 preparation complete; boot stop] **RD4-DAU-DIVERSE-900-REPLAY** — the peak-only replay completed scope preparation with disk headroom but stopped at missing fanout classification before offering traffic. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-peak-20261203/RESULTS.md).
+
+- [✓ 6.37.19 local] **SOCIAL-CROP-WORKER-RECOVERY** — terminate stalled or canceled edits; honor continuing progress and verify encoded metadata before allowing publication. Physical-phone memory and codec gates remain open.
+
+- [✓ 6.37.18 local] **SOCIAL-COMPOSER-DRAFT-OWNERSHIP** — abort the closing draft's storage request, stop unsent publication, and isolate late replies from the replacement draft. Local browser and seam controls; no reload-surviving receipt or phone/real-node claim.
 
 - [✓ 6.37.16 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
 

@@ -1,3 +1,9 @@
+6.37.29 || 03.12.2026
+research: bank the 900-reader Atlanta setup stop with 900 independent response packets and 542 partial tally finalizations. No timed traffic; verified private and native evidence and owned cleanup. Flag the average/burst reader overlap for the next first-use test.
+
+6.37.28 || 03.12.2026
+research: isolate the 900-reader tally oracle scratch tables and receipt labels from the sealed 150-reader tables. Resume scope preparation from the 900 saved response checks; timed verdict pending.
+
 6.37.27 || 07.12.2026
 research: admit the 16×8 peak-only memory rebalance with 8 GiB API, 18 GiB ClickHouse container, and 14 GiB internal ClickHouse cap. Retain the host reserve, verify caps and preflight memory events, and keep exact response and receipt gates. Native outcome pending.
 
@@ -23,10 +29,10 @@ research: bank the 900-reader peak replay's completed tally proof and pretraffic
 research: give Atlanta's 900-reader replay stage-specific launch reserves, a larger working volume, and a peak-only 900-feed offer with a fixed three-second drain and 3,600 native log receipts. Native outcome pending.
 
 6.37.19 || 03.12.2026
-research: bank the 900-reader Atlanta setup stop with 900 independent response packets and 542 partial tally finalizations. No timed traffic; verified private and native evidence and owned cleanup. Flag the average/burst reader overlap for the next first-use test.
+fix(social): make active video edits cancelable, recover a stalled FFmpeg worker without capping moving encodes, and verify readable output dimensions before applying a crop. Canceling preserves the parent draft and the original clip.
 
 6.37.18 || 03.12.2026
-research: isolate the 900-reader tally oracle scratch tables and receipt labels from the sealed 150-reader tables. Resume scope preparation from the 900 saved response checks; timed verdict pending.
+fix(social): closing or replacing New Post aborts the draft’s storage transfer, prevents unsent publication, and fences late replies from the next draft. Local Chromium tests close during transfer and after simulated commit; durable publication recovery and unsupported-codec playback remain separate gates.
 
 6.37.17 || 02.12.2026
 research: admit the 900 distinct-reader DAU burst on the 32-vCPU / 32-GB-capped Atlanta guest (12-hour budget window, $25 cap, closed predecessor 625731343). The 900 shell (selection, oracles, extended scope proof, re-derived writer pool, cell bundle) is derived untimed on the working copy with the sealed 150 shell byte-identical; the timed cell starts segment-free so no burst reader is personally warmed. Recapture the core-feed wire pins after #1777 — payloads byte-identical (v9), cursor re-pinned (v7). Native result pending.

@@ -55,8 +55,18 @@ foreign sources and full publication idempotence remain acceptance work.
 The signed-in and anonymous Shorts readers use the same variant-selection
 rules. Prepared foreign rows split the primary and Shorts variant before
 Video/Shorts classification; both URLs pass through the same source-owned
-normalization. Escape in the crop editor closes that editor first (or does
-nothing while encoding); it never discards the parent post draft.
+normalization. Escape in the crop editor cancels that edit and closes the
+editor first; it never discards the parent post draft.
+
+The crop editor can cancel active work independently of the parent draft. A
+worker that stops responding for two minutes is terminated and discarded;
+positive encoder progress resets the idle timer. There is no new cap on
+total crop duration. Retry uses a new worker after timeout or cancellation.
+The composer probes the encoded file before accepting the edit; empty,
+unreadable, or wrongly-sized output cannot be applied. Playback duration
+comes from the encoded file, not an estimate from the trim controls.
+After an edit the used worker is discarded even on success, releasing its
+WebAssembly heap instead of holding its largest allocation for the next edit.
 
 ## A short is a post, not a new thing
 
