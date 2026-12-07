@@ -1,6 +1,6 @@
 # web10 v3 Plan
 
-- [✓ 6.39.2 local] **SOCIAL-FEED-VIDEO-SESSION-ARTWORK** — carry the feed video's thumbnail into the phone's system media controls via the shared rack players' native `poster` attribute; the backdrop poster image stays the visible face.
+- [✓ 6.39.3 local] **SOCIAL-FEED-VIDEO-SESSION-ARTWORK** — carry the feed video's thumbnail into the phone's system media controls via the shared rack players' native `poster` attribute; the backdrop poster image stays the visible face.
 
 - [✓ 6.39.1 local] **Compact post placement controls** — one section for Music, Podcasts and Discover with a shared save note and the public-audience warning. [Contract](podcasts.md).
 
