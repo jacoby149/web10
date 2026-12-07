@@ -1,6 +1,14 @@
-6.37.20 || 07.12.2026
+6.39.2 || 07.12.2026
 fix(social): carry the feed video's thumbnail into the phone's system media controls. Operator (07.12.2026, the iOS media-controls screenshot of the feed video "Shady grove / samhanks" wearing the app icon instead of its thumbnail): "in the feed, videos, should have a thumbnail on their play pause too". Root: the no-gray idiom (3.165.1) dropped the native `poster` attribute from the shared rack players (the backdrop `<img>` replaced it), but the feed Media Session seam (6.2.0) reads `element.poster` for video artwork — always empty → no artwork entry → the OS falls back to the app icon. Fix: `HlsVideoPlayer` + `InlineVideo` set `poster` on the `<video>` (never the visible face — the element stays opacity-0 until it has played and the backdrop image is what the reader sees; `NativeVideo` already carried it). Gates: the poster attribute pinned on both players (RED pre-fix), the feed Media Session control asserting the session artwork comes from the element's poster (the audio side unchanged), and the real-Chromium feed-player receipt asserting the mounted video's poster + the session artwork on both video cards — two pre-existing rot points in that journey reproduced on the baseline first (the video sections now park the audible predecessor under the one-player budget + the 6.32.55 muted default, and the personal identity row is selected by its stable testid after the #1731 picker re-label); all 189 files / 2,748 social tests, 208 marketing tests, both tsc + production builds and the 20 native cases pass, desktop / 375px card captures inspected. No node surface (D60).
 
+6.39.1 || 07.12.2026
+fix(social): group Music, Podcasts and Discover in one compact Post placement section. Keep the public Discover warning and independent saves; successive tag edits preserve each other, and removing the final tag clears it explicitly.
+
+6.39.0 || 07.12.2026
+feat(social): mark an existing audio or video post as a podcast in edit mode, mirroring the "Mark as music" button. The tag saves separately from post content and adds to existing tags; the read side's podcast precedence keeps the post in one listening catalog. All 2,758 social tests and the production build pass.
+
+6.38.0 || 03.12.2026
+feat(social): add Podcasts under desktop and mobile More, directly after People on phones. Audio and video episodes reuse Music's browsing, playlists, queue and player, with their own catalog and Saved Podcasts. The composer can mark an upload as a podcast without changing audience rules or adding a dock slot. No node API or catalog import.
 6.37.19 || 03.12.2026
 fix(social): make active video edits cancelable, recover a stalled FFmpeg worker without capping moving encodes, and verify readable output dimensions before applying a crop. Canceling preserves the parent draft and the original clip.
 

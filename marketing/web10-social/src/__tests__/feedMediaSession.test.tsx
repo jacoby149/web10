@@ -138,7 +138,7 @@ describe('feed media and the one browser Media Session', () => {
     const clip = document.createElement(kind);
     Object.defineProperty(clip, 'duration', { configurable: true, value: 120 });
     // The feed video's resolved thumbnail rides the element's native poster
-    // attribute (the shared rack players set it — 6.37.20); that is the seam
+    // attribute (the shared rack players set it — 6.39.2); that is the seam
     // the phone's system media controls read for their artwork.
     if (kind === 'video') clip.setAttribute('poster', 'http://x/art.jpg');
     card.append(clip); document.body.append(card);

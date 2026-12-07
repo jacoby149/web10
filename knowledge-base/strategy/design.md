@@ -542,6 +542,10 @@ Phone navigation (operator correction, 14.11.2026): signed-in and signed-out
 readers share Posts, Video, Shorts, Music, More in that order. People and
 Appearance stay reachable in More for everyone; personal/account actions remain
 signed-in-only. Desktop navigation is unchanged.
+Podcasts is also in More on desktop and phone for both session states, not a
+primary item. It uses a microphone icon and reuses Music's layout and controls
+with episode-specific copy. On Podcasts, leave the primary navigation inactive
+and hide the badge on the phone More button; retain the Messages row count.
 Messages moves into More, retaining its unread count both on the More
 entry and its Messages row, direct routes and active destination indication.
 More begins with a distinct personal profile card: resolved profile photo (or
@@ -556,7 +560,7 @@ Profile navigation never changes the selected posting identity or grants authori
 Change identity opens the existing chooser beside the desktop account menu or
 as a sheet on phones. Closing it returns to the originating control without
 applying a draft choice.
-Below the profile card, More's action order is People, Messages, Appearance,
+Below the profile card, More's action order is People, Podcasts, Messages, Appearance,
 Settings, Monetization, then admin-only Node Settings. Keep the card premier;
 People is the first ordinary navigation row.
 Both phone and desktop More include public ecosystem links before Coming soon:

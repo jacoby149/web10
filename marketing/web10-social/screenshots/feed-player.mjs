@@ -197,7 +197,7 @@ try {
     // the post surface — no MUSIC card, no app-transport handoff. The inline
     // video owns the system controls while mounted and its audible playback
     // dismisses the Music transport, exactly like an ordinary video.
-    // 6.37.20: the mounted video's resolved thumbnail rides the element's
+    // 6.39.2: the mounted video's resolved thumbnail rides the element's
     // native poster attribute and reaches the phone's system controls as
     // session artwork (the backdrop <img> remains the visible face).
     const artworkOf = async (card) => (await card.locator('video').evaluateAll(videos => ({

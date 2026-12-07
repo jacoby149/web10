@@ -144,7 +144,7 @@ leaving the feed clears its metadata and stale actions cannot resume old Music.
 System-controls artwork (07.12.2026 operator report — the phone showed the app
 icon for a feed video: "in the feed, videos, should have a thumbnail on their
 play pause too"): the mounted video's resolved thumbnail rides the element's
-native `poster` attribute (the shared rack players set it — 6.37.20; the
+native `poster` attribute (the shared rack players set it — 6.39.2; the
 backdrop `<img>` remains the visible face, `video-player.md` no-gray idiom) and
 the session artwork reads `element.poster`; feed audio reads the card's artwork
 `<img>`. No thumbnail → no artwork entry → the OS app-icon fallback, never a

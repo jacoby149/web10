@@ -11,6 +11,7 @@ export interface MediaPostDraft {
   groups?: string[];
   pinnedAdId?: string;
   markAsMusic: boolean;
+  markAsPodcast?: boolean;
   media: {
     file: File;
     width: number;

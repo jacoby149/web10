@@ -304,6 +304,13 @@ const mp3File = () => new File(['mp3-bytes'], 'track.mp3', { type: 'audio/mpeg' 
 const mp4File = () => new File(['mp4-bytes'], 'clip.mp4', { type: 'video/mp4' });
 
 describe('composer album cover — paste/drag onto a solo audio track', () => {
+  it('offers podcast classification for one audio upload, but not a mixed tray', async () => {
+    await renderComposer();
+    attachViaPicker(mp3File());
+    expect(await screen.findByRole('checkbox', { name: 'Mark as podcast' })).toBeVisible();
+    attachViaPicker(mp4File());
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: 'Mark as podcast' })).not.toBeInTheDocument());
+  });
   it('the attach button is the general-media affordance (paperclip — photos, videos, MP3), not the photo icon', async () => {
     await renderComposer();
     const button = screen.getByTestId('attach-media-button');

@@ -333,7 +333,7 @@ describe('VideoPlayer — the shared video surface (video-player.md)', () => {
     expect(video.className).toMatch(/opacity-0/);
     fireEvent.playing(video);
     await waitFor(() => expect(video.className).toMatch(/opacity-100/));
-    // The element ALSO carries the native poster attribute (6.37.20): never the
+    // The element ALSO carries the native poster attribute (6.39.2): never the
     // visible face (the backdrop <img> is), but the feed Media Session reads
     // element.poster for the phone's system-controls artwork — without it a
     // feed video owns the controls with no thumbnail (OS app-icon fallback).
