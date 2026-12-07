@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Mic, Music } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { updatePost } from '@/data';
 import type { ListeningTag } from '@/data/musicTrack';
@@ -16,57 +17,62 @@ import type { ListeningTag } from '@/data/musicTrack';
  * be a podcast (opt-in), and an audio post's auto-set music tag can be
  * removed here (the choice, both directions).
  */
-export function ListeningTagToggle({ tag, docId, initialTags, authorAs, disabled, onBusyChange }: {
-  tag: ListeningTag;
+export function ListeningTagToggle({ docId, initialTags, authorAs, disabled, onBusyChange }: {
   docId: string;
   initialTags: string[];
   authorAs?: string;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
 }) {
-  const noun = tag === 'podcast' ? 'Podcast' : 'Music';
-  const [active, setActive] = useState(initialTags.includes(tag));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [tags, setTags] = useState(initialTags);
+  const [busy, setBusy] = useState<ListeningTag | null>(null);
+  const pending = useRef(false);
+  const [result, setResult] = useState<{ tag: ListeningTag; saved: boolean } | null>(null);
 
-  async function toggle() {
-    setBusy(true);
+  async function toggle(tag: ListeningTag) {
+    if (disabled || pending.current) return;
+    pending.current = true;
+    const active = tags.includes(tag);
+    setBusy(tag);
     onBusyChange(true);
-    setError(false);
-    setSaved(false);
-    console.info(`[social] ${tag} tag mutation: started`, { docId, authorAs, target: !active });
+    setResult(null);
+    console.info(`[social] ${tag} tag mutation: started`, { target: !active });
     try {
       const newTags = active
-        ? initialTags.filter((t) => t !== tag)
-        : [...new Set([...initialTags, tag])];
-      await updatePost(docId, { tags: newTags.length ? newTags : undefined }, undefined, authorAs);
-      setActive(!active);
-      setSaved(true);
+        ? tags.filter((t) => t !== tag)
+        : [...tags, tag];
+      await updatePost(docId, { tags: newTags }, undefined, authorAs);
+      setTags(newTags);
+      setResult({ tag, saved: true });
       window.dispatchEvent(new Event('post-created'));
       console.info(`[social] ${tag} tag mutation: completed`);
     } catch {
-      setError(true);
+      setResult({ tag, saved: false });
       console.error(`[social] ${tag} tag mutation: failed`);
     } finally {
-      setBusy(false);
+      pending.current = false;
+      setBusy(null);
       onBusyChange(false);
     }
   }
 
   return (
     <>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11"
-        disabled={disabled || busy}
-        onClick={toggle}
-      >
-        {busy ? 'Saving…' : active ? `Remove ${tag} tag` : `Mark as ${tag}`}
-      </Button>
-      {error && <div role="alert" className="text-xs text-danger">{noun} tag could not be saved. Your post content has not been saved by this action. Try again.</div>}
-      {saved && <p role="status" className="text-xs text-muted-foreground">{noun} tag saved. Post content is saved separately.</p>}
+      <div className="flex flex-wrap gap-2">
+        {(['music', 'podcast'] as const).map(tag => {
+          const active = tags.includes(tag);
+          const Icon = tag === 'music' ? Music : Mic;
+          return <Button key={tag} type="button" variant={active ? 'brand_subtle' : 'outline'}
+            data-testid={`edit-mark-as-${tag}`} className="min-h-11 gap-2 px-3" disabled={disabled || busy !== null}
+            onClick={() => void toggle(tag)}>
+            <Icon className="size-4" aria-hidden="true" />
+            {busy === tag ? 'Saving…' : active ? `Remove ${tag} tag` : `Mark as ${tag}`}
+          </Button>;
+        })}
+      </div>
+      {result && <p role={result.saved ? 'status' : 'alert'} className={result.saved ? 'text-xs text-muted-foreground' : 'text-xs text-danger'}>
+        {result.tag === 'music' ? 'Music' : 'Podcast'} {result.saved ? 'tag saved.' : 'tag could not be saved. Try again.'}
+      </p>}
     </>
   );
 }

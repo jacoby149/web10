@@ -194,7 +194,7 @@ describe('PostComposer edit mode — the "mark as music" choice (music.md: a vid
     await waitFor(() => expect(updatePost).toHaveBeenCalled());
     const call = updatePost.mock.calls[0];
     expect(call[0]).toBe('post-audio');
-    expect(call[1].tags).toBeUndefined(); // the last (only) tag removed → no tags written
+    expect(call[1].tags).toEqual([]); // clear the last tag rather than omitting the update
     expect(call[1].media_refs).toBeUndefined(); // the toggle never touches content
     expect(call[1].title).toBeUndefined();
   });
@@ -245,7 +245,7 @@ describe('PostComposer edit mode — the "mark as podcast" choice (podcasts.md: 
     await waitFor(() => expect(updatePost).toHaveBeenCalled());
     const call = updatePost.mock.calls[0];
     expect(call[0]).toBe('post-podcast');
-    expect(call[1].tags).toBeUndefined(); // the last (only) tag removed → no tags written
+    expect(call[1].tags).toEqual([]); // clear the last tag rather than omitting the update
     expect(call[1].media_refs).toBeUndefined(); // the toggle never touches content
     expect(call[1].title).toBeUndefined();
   });
@@ -265,5 +265,21 @@ describe('PostComposer edit mode — the "mark as podcast" choice (podcasts.md: 
     renderEdit();
     await screen.findByTestId('composer-edit-remove-media-0');
     expect(screen.queryByTestId('edit-mark-as-podcast')).not.toBeInTheDocument();
+  });
+
+  it('keeps successive tag changes together in one placement section', async () => {
+    render(<PostComposer editingPost={{ ...podcastAudioPost, tags: ['short'] }} />);
+    const placement = screen.getByRole('region', { name: 'Post placement' });
+    expect(placement).toContainElement(await screen.findByTestId('edit-mark-as-podcast'));
+    expect(placement).toContainElement(screen.getByTestId('edit-mark-as-music'));
+    expect(placement).toContainElement(screen.getByTestId('edit-discover-audience'));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as music' }));
+    await screen.findByRole('button', { name: 'Remove music tag' });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as podcast' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove music tag' }));
+    await screen.findByRole('button', { name: 'Remove podcast tag' });
+    expect(updatePost.mock.calls.map(call => call[1].tags)).toEqual([
+      ['short', 'music'], ['short', 'music', 'podcast'],
+    ]);
   });
 });

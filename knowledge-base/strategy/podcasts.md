@@ -25,6 +25,10 @@ Edit mode offers the same separate-save "Mark as podcast" button beside
 "Mark as music" for an existing audio/video post. Tags add: marking a music
 post keeps the music tag, and the read side's podcast precedence puts the
 post in Podcasts only; removing it returns the post to Music.
+Keep both buttons and the Discover audience action in one compact **Post
+placement** section, with one save note. Edits use the last successful tag list
+and send an explicit empty list when removing the final tag. Discover remains
+public; removing the Discover attachment does not make the post private.
 Discover uses existing group/read rules and the shared playable-media gate.
 At the Social app -> node API boundary, reuse generic posts, tag filtering,
 media resolution, collections and access grants; no podcast-specific API.

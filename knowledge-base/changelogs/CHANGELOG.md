@@ -1,3 +1,6 @@
+6.39.1 || 07.12.2026
+fix(social): group Music, Podcasts and Discover in one compact Post placement section. Keep the public Discover warning and independent saves; successive tag edits preserve each other, and removing the final tag clears it explicitly.
+
 6.39.0 || 07.12.2026
 feat(social): mark an existing audio or video post as a podcast in edit mode, mirroring the "Mark as music" button. The tag saves separately from post content and adds to existing tags; the read side's podcast precedence keeps the post in one listening catalog. All 2,758 social tests and the production build pass.
 

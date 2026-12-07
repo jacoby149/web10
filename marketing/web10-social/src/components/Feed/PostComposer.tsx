@@ -27,7 +27,7 @@ import {
   type VideoThumbnailSelection,
 } from '@/lib/mediaProcessing';
 import type { ProcessingError as MediaProcessingError } from '@/lib/mediaProcessing';
-import { Image, Paperclip, X, Send, Loader2, AlertTriangle, GripVertical, Globe, Lock, Megaphone, Scissors, Repeat2, Bold, Italic, Strikethrough, Heading2, List, Code, Link as LinkIcon, Film, Mic, Music, MapPin } from 'lucide-react';
+import { Image, Paperclip, X, Send, Loader2, AlertTriangle, GripVertical, Globe, Lock, Megaphone, Scissors, Repeat2, Bold, Italic, Strikethrough, Heading2, List, Code, Link as LinkIcon, Film, Music, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AdPicker } from './AdPicker';
 import { VideoEditorSheet } from './VideoEditorSheet';
@@ -1701,53 +1701,24 @@ export default function PostComposer({
                 </fieldset>
               )}
 
-              {/* The "mark as music" / "mark as podcast" toggles in edit mode
-                  (music.md + podcasts.md): shown when the post has video OR
-                  audio media — a video CAN be music or a podcast (opt-in),
-                  and an audio post's auto-set `music` tag can be REMOVED here
-                  (the choice, both directions). Saves separately from post
-                  content (like the Discover audience control) — toggling
-                  writes the tag via updatePost. Tags add; the read side's
-                  podcast precedence keeps the post in one catalog. */}
-              {isEditing && editMedia.some((m) => m.mime_type?.startsWith('video/') || m.mime_type?.startsWith('audio/')) && (
-                <div className="space-y-3">
-                  <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Mark as music" data-testid="edit-mark-as-music">
-                    <div className="flex items-center gap-2">
-                      <Music className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-                      <p className="text-sm font-medium">Mark as music</p>
-                    </div>
-                    <p className="text-xs text-muted-foreground">Appears in the Music tab and the author's profile Music section. This saves separately from post content.</p>
-                    <ListeningTagToggle
-                      tag="music"
-                      docId={editingPost._id || ''}
-                      initialTags={editingPost.tags || []}
-                      authorAs={authorAs || undefined}
-                      disabled={posting}
-                      onBusyChange={setAudienceBusy}
-                    />
-                  </section>
-                  <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Mark as podcast" data-testid="edit-mark-as-podcast">
-                    <div className="flex items-center gap-2">
-                      <Mic className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-                      <p className="text-sm font-medium">Mark as podcast</p>
-                    </div>
-                    <p className="text-xs text-muted-foreground">Appears in Podcasts under More. This saves separately from post content.</p>
-                    <ListeningTagToggle
-                      tag="podcast"
-                      docId={editingPost._id || ''}
-                      initialTags={editingPost.tags || []}
-                      authorAs={authorAs || undefined}
-                      disabled={posting}
-                      onBusyChange={setAudienceBusy}
-                    />
-                  </section>
-                </div>
+              {editingPost?._id && (
+                <section className="mt-3 space-y-2 rounded-lg border border-border bg-surface p-3" aria-label="Post placement">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <p className="text-sm font-medium">Post placement</p>
+                    <p className="text-xs text-muted-foreground">Changes here save separately from the post.</p>
+                  </div>
+                  {editMedia.some(m => /^(audio|video)\//.test(m.mime_type || '')) && (
+                    <ListeningTagToggle key={editingPost._id} docId={editingPost._id} initialTags={editingPost.tags || []}
+                      authorAs={authorAs || undefined} disabled={posting || audienceBusy} onBusyChange={setAudienceBusy} />
+                  )}
+                  <DiscoverAudience docId={editingPost._id} authorAs={authorAs || undefined}
+                    disabled={posting || audienceBusy} onBusyChange={setAudienceBusy} />
+                </section>
               )}
 
               {/* Edit mode: the post's current media, remove-only (you can't
                   attach new media to an existing post). Each item has a remove
                   button; the survivors are written back on save. */}
-              {editingPost?._id && <DiscoverAudience docId={editingPost._id} authorAs={authorAs || undefined} disabled={posting} onBusyChange={setAudienceBusy} />}
               {isEditing && editMedia.length > 0 && (
                 <div className="mt-3" data-testid="edit-media-grid">
                   <p className="mb-2 text-xs font-medium text-muted-foreground">Media — tap × to remove</p>
