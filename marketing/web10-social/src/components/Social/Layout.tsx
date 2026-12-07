@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Palette, Sparkles, Star, ExternalLink } from 'lucide-react';
+import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getWapi } from '@/data/wapi';
@@ -54,6 +54,7 @@ const feedItem = { path: '/feed', icon: Flame, label: 'Posts', testId: 'nav-feed
 const videoItem = { path: '/video', icon: Video, label: 'Video', testId: 'nav-video' };
 const shortsItem = { path: '/shorts', icon: Clapperboard, label: 'Shorts', testId: 'nav-shorts' };
 const musicItem = { path: '/music', icon: Music, label: 'Music', testId: 'nav-music' };
+const podcastsPath = '/podcasts';
 // One consumption dock for signed-in and signed-out readers; never fork its order.
 const bottomNavItems = [feedItem, videoItem, shortsItem, musicItem];
 const peopleItem = { path: '/people', icon: Users, label: 'People', testId: 'nav-people' };
@@ -137,6 +138,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // The Messages unread badge (the purple count on the Messages icon) — DMs
   // have their own badge, separate from the notifications bell.
   const { unread: messagesUnread } = useMessagesUnread();
+  const moreUnread = !isAnon && pathname !== podcastsPath ? messagesUnread : 0;
   const { isAdmin: isNodeAdmin } = useNodeAdmin();
   const isNotifications = pathname === '/notifications';
   // The notifications panel (the operator: notifications "just toggles open
@@ -414,6 +416,12 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     {nodeSettingsItem.label}
                   </button>
                 )}
+                <button type="button" role="menuitem" data-testid="nav-podcasts-desktop"
+                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                  onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
+                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                </button>
                 <MoreAboutLinks menu />
                 <p className="px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
                   Coming soon
@@ -718,14 +726,14 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               destinations and message counts remain signed-in-only. */}
           <button
             data-testid="nav-more-mobile"
-            aria-label={!isAnon && messagesUnread > 0 ? `More, ${messagesUnread > 99 ? '99+' : messagesUnread} unread messages` : 'More'}
+            aria-label={moreUnread > 0 ? `More, ${moreUnread > 99 ? '99+' : moreUnread} unread messages` : 'More'}
             aria-current={isActive(peopleItem.path) || (!isAnon && isActive(messagesItem.path)) ? 'page' : undefined}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
             className="chrome-nav-item relative min-w-0 flex-1 flex flex-col items-center justify-center gap-1 min-h-12 py-2 text-foreground"
           >
             <span className="relative"><MoreHorizontal className="w-5 h-5" strokeWidth={1.75} />
-               {!isAnon && messagesUnread > 0 && <span data-testid="nav-more-messages-badge" aria-hidden="true" className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[0.5625rem] font-bold text-brand-foreground">{messagesUnread > 99 ? '99+' : messagesUnread}</span>}
+               {moreUnread > 0 && <span data-testid="nav-more-messages-badge" aria-hidden="true" className="absolute -top-1.5 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[0.5625rem] font-bold text-brand-foreground">{moreUnread > 99 ? '99+' : moreUnread}</span>}
             </span>
             <span className="text-[0.625rem] font-medium">More</span>
           </button>
@@ -772,6 +780,11 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                 >
                   <Users className="w-5 h-5" strokeWidth={1.75} />
                   {peopleItem.label}
+                </button>
+                <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
+                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
                 </button>
                 {/* Messages keeps its route/unread indicator, outside the primary dock. */}
                 {!isAnon && <button

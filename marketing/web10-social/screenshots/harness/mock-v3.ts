@@ -21,6 +21,17 @@ function avatar(label: string, from: string, to: string): string {
 // A fresh object on every read creates an endless effect/reset loop in previews.
 const client = {
     readToken: () => getWapi().readToken(),
+    requestMediaUploadUrl: async ({ filename }: { filename: string }) => {
+      const origin = new URLSearchParams(location.search).get('storageFixture');
+      if (!origin || !/^http:\/\/127\.0\.0\.1:\d+$/.test(origin)) throw new Error('Expected loopback storage fixture');
+      const kind = filename.endsWith('-short.mp4') ? 'short' : filename.endsWith('-landscape.mp4') ? 'landscape'
+        : filename === 'portrait.mp4' ? 'portrait' : filename.endsWith('.mp4') ? 'video' : 'thumbnail';
+      return { upload_url: `${origin}/${kind}`, object_key: `me/${kind}`, fields: { key: `me/${kind}` } };
+    },
+    confirmMediaUpload: async (body: Record<string, unknown>) => ({
+      doc_id: String(body.object_key), author_key: 'me', service: 'media_metadata', body,
+      created_at: new Date().toISOString(),
+    }),
     trackContentEvent: async () => ({ recorded: true }),
     listPeopleDirectory: async () => ({ users: [
       { username: 'nova', profile: { display_name: 'Nova Lane' } },

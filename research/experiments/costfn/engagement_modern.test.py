@@ -30,6 +30,7 @@ class ModernTests(unittest.TestCase):
     def function(self, file, name, namespace):
         if (file, name) == ('engagement_api.py', 'checked_query'):
             self.function(file, 'use_uniform_copy', namespace)
+            self.function(file, 'uniform_sql', namespace)
         node = next(node for node in ast.parse(Path(__file__).with_name(file).read_text()).body
             if isinstance(node, ast.FunctionDef) and node.name == name)
         exec(compile(ast.Module(body=[node], type_ignores=[]), file, 'exec'), namespace)
@@ -216,6 +217,27 @@ class ModernTests(unittest.TestCase):
         self.assertEqual(plan['post_reactions'] + plan['comment_reactions'], plan['reactions'])
         self.assertGreater(plan['comment_reactions'], 0)
         self.assertLessEqual(plan['post_reactions'], plan['actors'])
+
+    def test_bundle_reuses_syntax_but_rechecks_current_tally_scope(self):
+        current = {'request_id': 'c' * 32, 'engagement_mode': 'uniform', 'engagement_tally_verified': True,
+                   'engagement_tally_scopes': ['allowed']}
+        observer = SimpleNamespace(current=SimpleNamespace(get=lambda: current))
+        statement = ("SELECT * FROM counting_numbers_tally WHERE scope_key IN ('allowed') "
+                     "AND doc_id IN ('post') AND counter_name IN ('like')")
+        seen = []
+        def execute(sql, **kwargs):
+            seen.append(sql)
+            return SimpleNamespace(query_id='one')
+        with (tempfile.TemporaryDirectory() as directory,
+              patch.dict('os.environ', {'DAU_BUNDLE_ACTIVE': '1'}),
+              patch.object(engagement_observe, 'parse_sql', wraps=engagement_observe.parse_sql) as parse):
+            send = engagement_observe.install(execute, observer, directory)
+            send(statement)
+            current['engagement_tally_scopes'] = ['different']
+            with self.assertRaisesRegex(ValueError, 'unbound tally scope'):
+                send(statement)
+            self.assertEqual(parse.call_count, 1)
+        self.assertEqual(seen, [statement])
 
     def test_query_observer_accepts_driver_settings_moved_to_positional_by_binding(self):
         current = {'request_id': 'd' * 32}

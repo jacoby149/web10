@@ -168,7 +168,9 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
       : screen === 'notifications-all' ? '/notifications?filter=all'
       : screen === 'discover' ? discoverUrl('/discover')
       : screen === 'video' ? '/video'
-      : screen === 'music' ? '/music'
+       : screen === 'music' ? '/music'
+       : screen === 'podcasts' ? '/podcasts'
+       : screen === 'podcasts-player' ? '/podcasts?track=episode-1&panel=player'
       : screen === 'music-saved' ? '/music?view=saved'
       : screen === 'music-playlists' ? '/music?view=playlists'
       : screen === 'music-player' ? '/music?track=music-1&panel=player'
@@ -240,11 +242,19 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
           <Route path="/feed" element={<PostsScreen onLogin={onHarnessLogin} />} />
           <Route path="/uploads" element={<UploadPreviewCenter />} />
           <Route path="/upload-compose" element={<UploadPreviewComposer />} />
-          <Route path="/composer" element={<PostComposer editingPost={params.get('edit') ? { _id: 'audience-example', author_key: 'web10/groups/users/me/studio', posted_by: 'another-operator', title: 'The next chapter', text: 'A new film night, with the same people who made it possible.', created_at: '2026-11-02' } : undefined} repostingTo={params.get('repost') ? { _id: 'original-example', author_username: 'nova', text: 'An original public post.', created_at: '2026-11-02', visibility: 'public' } : undefined} />} />
+          <Route path="/composer" element={<PostComposer editingPost={params.get('edit') === 'podcast'
+            // The edit-mode "mark as podcast" capture (podcasts.md): one's own
+            // video post with no listening tag yet — both the music and the
+            // podcast toggles render in their "Mark as …" state.
+            ? { _id: 'podcast-edit-example', author_username: 'me', author_provider: 'web10', title: 'Live from the studio', text: 'One take, long version.', visibility: 'public', media_refs: ['dm-landscape'], created_at: '2026-11-02' }
+            : params.get('edit')
+              ? { _id: 'audience-example', author_key: 'web10/groups/users/me/studio', posted_by: 'another-operator', title: 'The next chapter', text: 'A new film night, with the same people who made it possible.', created_at: '2026-11-02' }
+              : undefined} repostingTo={params.get('repost') ? { _id: 'original-example', author_username: 'nova', text: 'An original public post.', created_at: '2026-11-02', visibility: 'public' } : undefined} />} />
           <Route path="/notifications" element={<NotificationsScreen />} />
           <Route path="/discover" element={<DiscoverScreen />} />
           <Route path="/video" element={<DiscoverScreen />} />
           <Route path="/music" element={<MusicScreen />} />
+          <Route path="/podcasts" element={<MusicScreen key="podcast" tag="podcast" />} />
           <Route path="/hot-gossip" element={<DiscoverScreen />} />
           <Route path="/watch/:postId" element={<WatchScreen />} />
           <Route path="/shorts" element={<ShortsScreen />} />
@@ -267,7 +277,7 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
         </Route>
       </Routes>
       <MusicPlayer />
-       {params.get('signin-prompts') !== '1' && <UploadPreviewDock />}
+        {params.get('signin-prompts') !== '1' && !params.has('storageFixture') && <UploadPreviewDock />}
       {/* D72: the install surface — forced open by ?pwa-prompt=1 for the capture. */}
       <InstallPrompt />
       {/* The app-level New Post sheet (the FAB in the Layout opens it). */}

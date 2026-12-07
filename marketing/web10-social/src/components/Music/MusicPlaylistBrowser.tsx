@@ -8,7 +8,7 @@ import MusicArtwork from './MusicArtwork';
 
 const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 type Change = (values: Record<string, string | null>, replace?: boolean) => void;
-export default function MusicPlaylistBrowser({ tracks, session, signedIn, change }: { tracks: MusicTrack[]; session: string; signedIn: boolean; change: Change }) {
+export default function MusicPlaylistBrowser({ tracks, session, signedIn, change, brand = 'Music' }: { tracks: MusicTrack[]; session: string; signedIn: boolean; change: Change; brand?: string }) {
   const [params] = useSearchParams();
   const scope = params.get('scope') || 'own';
   const curator = params.get('curator') || '';
@@ -88,7 +88,7 @@ export default function MusicPlaylistBrowser({ tracks, session, signedIn, change
       <p className="text-xs text-muted-foreground">A live bookmark, not a copy. The curator keeps control.</p>
     </div> : scope === 'browse' ? <>
       <h2 className="font-display text-2xl">Find your next curator</h2>
-      <p className="mt-2 text-sm text-muted-foreground">Public collections from artists on this Music page, or an exact username.</p>
+      <p className="mt-2 text-sm text-muted-foreground">Public collections from {brand === 'Music' ? 'artists' : 'creators'} on this {brand} page, or an exact username.</p>
       <form className="my-4 flex max-w-md items-end gap-2" onSubmit={event => { event.preventDefault(); if (username.trim()) change({ curator: username.trim().replace(/^@/, ''), collection: null }); }}>
         <div className="min-w-0 flex-1"><label htmlFor="playlist-curator" className="mb-2 block text-xs text-muted-foreground">Curator username</label><input id="playlist-curator" maxLength={100} value={username} onChange={event => setUsername(event.target.value)} placeholder="@username" className={`h-11 w-full rounded border border-border bg-surface px-3 text-sm ${focus}`} /></div>
         <Button type="submit" variant="outline" className="h-11 gap-2" disabled={!username.trim()}><Search className="h-4 w-4" />Browse</Button>

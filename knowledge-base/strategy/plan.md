@@ -1,5 +1,64 @@
 # web10 v3 Plan
 
+- [✓ 6.39.3 local] **SOCIAL-FEED-VIDEO-SESSION-ARTWORK** — carry the feed video's thumbnail into the phone's system media controls via the shared rack players' native `poster` attribute; the backdrop poster image stays the visible face.
+
+- [✓ 6.39.1 local] **Compact post placement controls** — one section for Music, Podcasts and Discover with a shared save note and the public-audience warning. [Contract](podcasts.md).
+
+- [✓ 6.39.0 local] **Mark an existing post as a podcast** — the edit-mode separate-save toggle beside Mark as music for audio/video posts; tags add with the read side's podcast precedence. [Contract](podcasts.md).
+
+- [✓ 6.38.0 local] **Podcasts in Social More** — the Music listening screen and transport, branded for explicitly tagged audio/video episodes. Separate Saved Podcasts; no new primary dock slot or node API. [Contract](podcasts.md).
+
+- [✓ 6.37.19 local] **SOCIAL-CROP-WORKER-RECOVERY** — terminate stalled or canceled edits; honor continuing progress and verify encoded metadata before allowing publication. Physical-phone memory and codec gates remain open.
+
+- [✓ 6.37.18 local] **SOCIAL-COMPOSER-DRAFT-OWNERSHIP** — abort the closing draft's storage request, stop unsent publication, and isolate late replies from the replacement draft. Local browser and seam controls; no reload-surviving receipt or phone/real-node claim.
+
+- [~ 6.37.17 source admission; native pending] **RD4-DAU-DIVERSE-900-BURST** — measure the 15/s burst with 900 distinct readers (one feed load each, no repeats) instead of 150 readers ×6, on the same 32-vCPU / 32-GB-capped guest. The sealed 150 shell stays byte-identical; the 900 shell is derived untimed and receipted; the timed cell starts with a segment-free derived cache so no burst reader is personally warmed. Exact 900 oracles, 4,992 metadata join, drain and zero new delivery writes are the gates; no sustained window, no higher rate, no second paid attempt. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
+
+- [✓ 6.37.16 cache-on calibration pass; cache-off partial stop] **RD4-DAU-CAPPED-CACHE-PAIR** — same 32-vCPU guest, Linux capped at 32 GiB. Cache-on clears the fixed burst; cache-off reader CPU saturates in partial average calibration and the transport fails before peak. [Results](../../research/experiments/costfn/evidence/dau-cache-32-20261202/RESULTS.md).
+
+- [✓ 6.37.14 native portability proof; burst drain missed] **RD4-DAU-COMPACT-LOGGER** — run the same 15/s burst and verify exact responses/metadata on the 16-vCPU / 32-GB Atlanta guest. CPU saturates at the observed rate; peak 455/900, no sustained capacity verdict. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-16-20261202/RESULTS.md).
+
+- [✓ 6.37.12 B-only native calibration; sustained pending] **RD4-DAU-API-LOGGING-AB** — compare the authorized fresh B arm with banked A. Peak 884/900, zero outstanding at +3 s and 4,992 exact metadata writes; no same-guest or sustained-capacity claim. [Results](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md).
+
+- [✓ 6.37.9 local; native and rollout pending] **API request log writer** — keep standard metadata inserts off the ASGI loop with bounded queueing and a finite shutdown drain. No change to content deliveries, publication auditing or response contracts.
+
+- [✓ 6.37.8 archive profile and local control; native pending] **RD4-DAU-READER-LOOP-PROFILE** — isolate Uvicorn's main-thread stacks and verify the API metadata logger can block it independently of research stdout. Run a real HTTP and simulated-insert control that preserves every metadata row. [Results](../../research/experiments/costfn/evidence/dau-reader-loop-profile-20261202/RESULTS.md).
+
+- [✓ 6.37.7 native diagnostic; drain stop] **RD4-DAU-DEFER-STDOUT** — defer the synchronous request observation and reconcile all 4,992 records. Burst completion is 490/900; backlog and accept/loop lag persist, including a matched three-second drain comparison. [Results](../../research/experiments/costfn/evidence/dau-deferred-stdout-20261201/RESULTS.md).
+
+- [✓ 6.37.5 native diagnostic; drain stop] **RD4-DAU-DIRECT-INGRESS** — bypass published ports on the same Atlanta SKU: 485/900 in-window and 390 unfinished. Trace the dominant remaining wait to before Uvicorn's accept callback; sampled queues are below capacity and reader event loops are late. [Results](../../research/experiments/costfn/evidence/dau-direct-ingress-20261201/RESULTS.md).
+
+- [✓ 6.37.3 native diagnostic; drain stop] **RD4-DAU-INGRESS-LEDGER** — reconcile all 390 outstanding burst feeds. Of those, 286 were waiting only after client send and before server header parsing. Exact oracles and receipt reconciliation pass; no sustained capacity claim. [Results](../../research/experiments/costfn/evidence/dau-ingress-ledger-20261201/RESULTS.md).
+
+- [✓ 6.37.1 local] **SOCIAL-PAIRED-VIDEO-REVIEW-REPAIRS** — align signed-in/foreign variant selection, preserve the draft on nested Escape, and prevent an ambiguous final media-post reply from causing a second write in the open composer.
+
+- [✓ 6.37.0 local] **SOCIAL-PORTRAIT-VIDEO-ONLY** — add Video only for portrait uploads without changing the Short only default. The landscape crop is required and is the sole published video in Video only.
+
+- [✓ 6.36.0 local] **SOCIAL-RECIPROCAL-VIDEO-CROPS** — optional landscape crop for Original video; Video + Short preserves the source and requires the missing orientation. Portrait defaults to Short only without a Video-only choice.
+
+- [✓ 6.35.0 local] **SOCIAL-VIDEO-DESTINATIONS** — let a single nonportrait attachment post the original, both versions, or the 9:16 crop alone; a single portrait attachment has no Video option. No production rollout.
+
+- [✓ 6.33.9 local] **SOCIAL-VIDEO-TRANSFER-DEADLINES** — bound the silent poster transfer and best-effort transcode enqueue wait without capping the original video’s total transfer time. Leave API confirmation and publication reconciliation open.
+- [✓ 6.34.0 local] **SOCIAL-SHORTS-CUT** — optional 9:16 cut alongside the original with no Shorts-specific duration limit, existing portrait auto-placement and independent Music. Local browser crop/second-upload retry and read selection controls pass. [Contract and connected gates](../web10-v3/social/shorts.md#optional-shorts-cut).
+
+- [✓ 6.33.8 local] **SOCIAL-VIDEO-TRANSFER-RECOVERY** — classify and bound failures on the standard progress upload, preserve deliberate retry and prove no duplicate app submission from rapid taps. Chromium covers four cross-origin failure cases on the real composer; connected-node and physical-phone acceptance remain open. [Contract](../web10-v3/media/video-experience.md#standard-composer-transfer-recovery).
+
+- [✓ 6.33.7 local] **Open Social from the App Store in the current tab** — launch the canonical Social destination before sign-in and leave the listing in Back history. Other listings and review sign-in stay unchanged. Physical Android sign-in remains open.
+
+- [✓ 6.33.6 native diagnostic; drain stop] **RD4-DAU-NONBLOCKING-READ-RECEIPTS** — separate the timed feed drain from read-log durability; verify all 4,992 receipts and exact responses. Peak improves but fails drain. Locate the remaining backlog relative to client dispatch and first server trace before changing reader capacity again. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-async-20261201/RESULTS.md).
+
+- [✓ 6.33.5 Atlanta ledger; drain stop] **RD4-DAU-HANDLER-WAIT-LEDGER** — bank both slot-second probes with independent stacks, native receipts, exact oracles and draft v8 amendment. The read receipt batch frees handler slots but both arms miss peak drain. The operator-approved Atlanta fallback is not a c-32 run. [Results](../../research/experiments/costfn/evidence/dau-slot-ledger-atlanta-20261130/RESULTS.md).
+
+- [✓ 6.33.2 native comparison; peak drain stop] **RD4-DAU-READER-SLOTS-MEMORY** — compare two 8×32 memory envelopes on one Atlanta host. Both match all 150 reader oracles and eventually settle all offers; expanded memory does not clear drain. Retain exact cap readbacks, memory and volume diagnostics, and verified custody/cleanup. [Results](../../research/experiments/costfn/evidence/dau-reader-slots-memory-20261130/RESULTS.md).
+
+- [✓ 6.33.1 native restore; peak drain stop] **RD4-DAU-PORTABLE-STORE** — uncouple the prepared data from the boot disk; verify the Atlanta restore and 150 reader oracles without rebuilding. The unchanged 8×16 tier nearly doubles in-window peak completions but misses drain; sustained windows not run. Retain the sealed volume after custody and cleanup. [Runbook](../../research/experiments/costfn/DAU-PORTABLE-STORE.md) · [Results](../../research/experiments/costfn/evidence/dau-portable-64-20261130/RESULTS.md).
+
+- [✓ 6.32.88 native statement pass; peak drain stop] **RD4-DAU-CANDIDATE-BATCH** — 20 fewer database calls with unchanged candidate scans, exact matched response and 150 exact oracles. Eight workers still miss peak drain; four workers are below the modeled peak CPU demand. [Results](../../research/experiments/costfn/evidence/dau-candidate-batch-20261130/RESULTS.md).
+
+- [✓ 6.32.86 warmed CPU reduced; sustained NOT RUN] **RD4-DAU-SHARED-QUERY-FORMS** — share compiled forms and version-keyed derived lookups among eight readers while keeping canonical authority live. Exact parity passes and the warmed CPU forecast fits 15/s; the actual peak burst fills handler pools and fails drain. Both snapshots retained, SHA-verified evidence and cleanup banked; draft v8 amended. [Results](../../research/experiments/costfn/evidence/dau-shared-query-forms-20261130/RESULTS.md).
+
+- [✓ 6.32.85 CPU profile and calibration stop] **RD4-DAU-8X16-CPU-REPLAY** — sealed-store restore and reader CPU profile complete. Eight readers clear the average calibration offer but not the peak-burst drain; no sustained windows. Preserve both snapshots, the prediction and verified evidence; amend draft v8 without a capacity claim. [Results](../../research/experiments/costfn/evidence/dau-reader-8x16-20261129/RESULTS.md).
+
 - [✓ 6.32.66 local] **One neutral navbar entry button** — the "Open web10 social" navbar button keeps Home's outline treatment on App Store, Freedom, Docs, Appearance and their detail routes in both themes; the shared tabs no longer render a brand fill.
 
 - [✓ 6.32.65 local] **Charcoal Dark marketing tabs** — extend the Dark Home header palette to all shared marketing routes without changing the Light navbar or page canvases.
@@ -91,7 +150,8 @@
 - [✓ 6.32.4 native experiment complete; steady state measured] **RD4-HYBRID-K20-FULL-STORE** — the next experiment: fill the missing two-by-two cell. Build the skinny attachment-history satellite on the full frozen store from canonical history (RD4 write discipline, independent census and frozen parts before any read), run two frozen uniform K20 samples through the hybrid path at exact ordered oracle parity, and cite the indexed baseline from banked PR #1618. Replaces the ratio-arithmetic row (36.2 MB/read → ~0.54 GB/s at the contract peak) with a measured disk-demand figure; the measured ratio is reported, not assumed from the slice. No live-maintenance (six-case gate stays closed), supply or production claim. Contract: `research/experiments/costfn/FULL-STORE-HYBRID.md`. [Results](../../research/experiments/costfn/evidence/full-store-hybrid-20261126/RESULTS.md).
 - [✓ 6.32.39 source preflight only] **RD4-DAU-DIVERSE-READER-SPEC** — replace identical-reader authority, freeze the read-only census and selection on verified Parquet input, and bind c-32 guest exposure and unchanged ClickHouse limits. No native census or sizing finding.
 - [✓ 6.32.41 offline components only] **RD4-DAU-DIVERSE-READER-CONTROLS** — add non-serial dispatch, exact scheduled-reader comparison, reconciled publication checks, and separate host/API/engine/cache accounting. Timed entry remains closed.
-- [ ] **RD4-DAU-DIVERSE-READER-RUN** — finish the indexed mixed-load serving cell, independent per-reader oracle generation, and end-to-end runner before using the fresh $25 admission. Bank a contracted stop or sustained evidence on c-32; update draft v8 only if sustained evidence banks. [Task block](../../research/experiments/costfn/task-block-build-and-run-overnight.md).
+- [✓ 6.32.74 calibration resource stop; sustained NOT RUN] **RD4-DAU-DIVERSE-READER-RUN** — the same c-32 passed frozen intake, 20,000→150 census, retained fixture and indexed/oracle preparation. The single-worker API did not clear calibration; no measured windows, capacity finding or draft v8 update. Verified private custody and owned cleanup; snapshot retained. [Results](../../research/experiments/costfn/evidence/dau-sustain-diverse-20261127/RESULTS.md).
+- [ ] **RD4-DAU-CALIBRATION-UTILIZATION** — fresh admitted c-32 replay with the same frozen store and banked reader oracles, after one recorded serving bundle. Inventory effective ceilings and capture per-core/queue traces and one-read phase timings. If per-read work binds, bank the profile without a broader serving-path rewrite. Draft v8 reports only verified evidence. [Task block](../../research/experiments/costfn/task-block-calibration-utilization-diagnosis.md).
 - [✓ 6.28.8 native experiment complete; maximal rejected] **RD4-ROW-MODEL-POSTS-NATIVE** — all 4,000,675 identities built, independent verification and six exact assembly comparisons finish. Pre-committed D117 cost rule rejects maximal payload decomposition in all six; retain the refinement. State/native custody and owned cleanup verified. [Results](../../research/experiments/costfn/evidence/row-model-4096-20261123/RESULTS.md).
 - [✓ 6.28.7 source only; native continuation open] **RD4-ROW-BATCH-4096-HISTORY-LANES** — preserve 4,096-key ingest after the composed history parse stop; read each canonical source lane separately and publish only after combining complete histories. No change to measured assembly or native limits. [Run record](../../research/experiments/costfn/ROW-MODEL-RUN.md).
 - [✓ 6.28.6 source only] **RD4-ROW-BATCH-4096** — raise the typed loader batch to 4,096 full keys; preserve complete histories and verification before publication. Native loader proof and resume remain open.

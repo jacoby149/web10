@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { Pause, Play, SkipBack, SkipForward, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useMusic } from '@/context/MusicContext';
-import { musicTitle, musicArtist } from '@/data/musicTrack';
+import { musicTitle, musicArtist, listeningPath, listeningTag } from '@/data/musicTrack';
 import MusicArtwork from './MusicArtwork';
 
 function time(seconds: number) {
@@ -13,7 +13,7 @@ function time(seconds: number) {
 
 export default function MusicPlayer() {
   const music = useMusic();
-  const inMusic = useLocation().pathname === '/music';
+  const { pathname } = useLocation();
   const player = useRef<HTMLElement>(null);
   const hasTrack = !!music.current;
   useLayoutEffect(() => {
@@ -27,15 +27,18 @@ export default function MusicPlayer() {
   }, [hasTrack]);
   if (!music.current) return null;
   const track = music.current;
+  const tag = listeningTag(track.post);
+  const path = listeningPath(tag);
+  const inMusic = pathname === path;
   const source = track.post.source_origin ? `&source=${encodeURIComponent(track.post.source_origin)}` : '';
-  const link = (panel: string) => `/music?track=${encodeURIComponent(track.post._id || '')}&panel=${panel}${source}`;
+  const link = (panel: string) => `${path}?track=${encodeURIComponent(track.post._id || '')}&panel=${panel}${source}`;
   const focus = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface';
   const details = <>
     <MusicArtwork url={track.artworkUrl} className="h-11 w-11 rounded-sm" />
     <span className="min-w-0"><span className="block truncate text-sm font-medium text-foreground">{musicTitle(track)}</span><span className="block truncate text-xs text-muted-foreground">{musicArtist(track)}</span></span>
   </>;
   return (
-    <section ref={player} aria-label="Music player" data-testid="music-player" className="chrome-player-position chrome-player-glass chrome-glass chrome-floating fixed inset-x-3 z-30 rounded-lg border border-border bg-surface md:inset-x-0 md:bottom-0 md:left-64 md:rounded-none md:border-x-0 md:border-b-0">
+    <section ref={player} aria-label={tag === 'podcast' ? 'Podcast player' : 'Music player'} data-testid="music-player" className="chrome-player-position chrome-player-glass chrome-glass chrome-floating fixed inset-x-3 z-30 rounded-lg border border-border bg-surface md:inset-x-0 md:bottom-0 md:left-64 md:rounded-none md:border-x-0 md:border-b-0">
       <span aria-hidden="true" className="chrome-dock-bed" />
       <div className="relative z-2">
       {music.error && <div role="alert" className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 text-xs text-danger">

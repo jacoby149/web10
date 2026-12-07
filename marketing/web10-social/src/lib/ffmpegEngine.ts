@@ -11,8 +11,7 @@
 // COOP/COEP headers. Lazy-loaded on editor open (the intent signal) — the
 // no-op fast path (unedited videos) never touches it.
 
-import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { fetchFile } from '@ffmpeg/util';
+import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg';
 // Self-host the core: `?url` makes Vite emit each file as an asset served from
 // OUR origin (not unpkg). `@ffmpeg/core` → the JS loader, `@ffmpeg/core/wasm`
 // → the WASM binary (the package's two export subpaths).
@@ -21,26 +20,69 @@ import wasmURL from '@ffmpeg/core/wasm?url';
 
 let ffmpeg: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
+let editTail: Promise<unknown> = Promise.resolve();
+export const VIDEO_WORKER_IDLE_MS = 120_000;
+
+function canceledEdit() { return new DOMException('Video edit canceled.', 'AbortError'); }
+
+function retireWorker(ff: FFmpeg) {
+  if (ffmpeg === ff) ffmpeg = null;
+  ff.terminate();
+}
+
+function watchWorker<T>(ff: FFmpeg, work: (activity: () => void) => Promise<T>, signal?: AbortSignal, disposeOnFailure = false): Promise<T> {
+  if (signal?.aborted) return Promise.reject(canceledEdit());
+  return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout>;
+    let finished = false;
+    const cleanup = () => {
+      finished = true;
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', cancel);
+    };
+    const stop = (error: Error) => {
+      cleanup();
+      reject(error); // preserve the reason, not the worker's generic termination error
+      retireWorker(ff);
+    };
+    const cancel = () => stop(canceledEdit());
+    const activity = () => {
+      if (finished) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => stop(new Error('The video editor stopped responding. Try the edit again.')), VIDEO_WORKER_IDLE_MS);
+    };
+    signal?.addEventListener('abort', cancel, { once: true });
+    activity();
+    work(activity).then(result => {
+      if (!finished) { cleanup(); resolve(result); }
+    }, error => {
+      if (!finished) {
+        if (disposeOnFailure) stop(error);
+        else { cleanup(); reject(error); }
+      }
+    });
+  });
+}
 
 /**
- * Load the ffmpeg.wasm core (singleton). The core is fetched once and cached
- * by the browser; subsequent loads resolve instantly. Call this when the user
+ * Warm one ffmpeg.wasm worker for the next edit. The core assets may be cached
+ * by the browser, but a used worker is retired to release its heap. Call this when the user
  * opens the editor (the intent signal) so the download runs in the background
  * while they adjust trim/crop — NOT on app load (most users never edit).
  */
 export function loadFFmpeg(): Promise<FFmpeg> {
   if (ffmpeg) return Promise.resolve(ffmpeg);
   if (loading) return loading;
-  loading = (async () => {
+  const attempt = (async () => {
     const ff = new FFmpeg();
-    await ff.load({ coreURL, wasmURL });
+    await watchWorker(ff, async () => { await ff.load({ coreURL, wasmURL }); }, undefined, true);
     ffmpeg = ff;
     return ff;
   })();
-  loading.catch(() => {
-    loading = null; // allow a retry after a failed load
-  });
-  return loading;
+  loading = attempt;
+  const clear = () => { if (loading === attempt) loading = null; };
+  void attempt.then(clear, clear);
+  return attempt;
 }
 
 export interface TranscodeOptions {
@@ -58,24 +100,34 @@ export interface TranscodeOptions {
  * be valid + trimmed + cropped — the preset is `veryfast` (fast, good enough for
  * social; the node's ffmpeg is the final-quality path).
  */
-export async function transcodeWithFFmpeg(
+export function transcodeWithFFmpeg(
   file: File,
   opts: TranscodeOptions,
   onProgress?: (fraction: number) => void,
+  signal?: AbortSignal,
 ): Promise<Blob> {
-  const ff = await loadFFmpeg();
-  const inputName = 'input.mp4';
-  const outputName = 'output.mp4';
+  const edit = editTail.then(() => runEdit(file, opts, onProgress, signal));
+  editTail = edit.catch(() => {}); // a failed edit must not poison the next one
+  return edit;
+}
 
-  // The worker FS persists per-instance — clear any stale files from a prior run.
-  await ff.deleteFile(inputName).catch(() => {});
-  await ff.deleteFile(outputName).catch(() => {});
-  await ff.writeFile(inputName, await fetchFile(file));
+async function runEdit(file: File, opts: TranscodeOptions, onProgress?: (fraction: number) => void, signal?: AbortSignal): Promise<Blob> {
+  if (signal?.aborted) throw canceledEdit();
+  const ff = await loadFFmpeg();
+  const inputDir = '/edit-source';
+  const inputName = `${inputDir}/input`;
+  const outputName = 'output.mp4';
 
   // ffmpeg.wasm emits progress events as it processes the input — a good
   // spinner estimate for a trim (the output is shorter, so it's approximate).
-  const onFFProgress = ({ progress }: { progress: number }) => {
-    if (onProgress) onProgress(Math.max(0, Math.min(1, progress)));
+  let activity: (() => void) | undefined;
+  let encodedTime = 0;
+  const onFFProgress = ({ progress, time }: { progress: number; time: number }) => {
+    if (Number.isFinite(time) && time > encodedTime) {
+      encodedTime = time;
+      activity?.();
+    }
+    if (Number.isFinite(progress) && !signal?.aborted) onProgress?.(Math.max(0, Math.min(1, progress)));
   };
   ff.on('progress', onFFProgress);
 
@@ -106,13 +158,25 @@ export async function transcodeWithFFmpeg(
   ];
 
   try {
-    const code = await ff.exec(args);
-    if (code !== 0) throw new Error(`ffmpeg exited with code ${code}`);
-    const data = await ff.readFile(outputName);
-    return new Blob([data as Uint8Array], { type: 'video/mp4' });
+    return await watchWorker(ff, async beat => {
+      activity = beat;
+      // Mount rather than copying the entire source into worker memory.
+      await ff.createDir(inputDir);
+      beat();
+      const mounted = await ff.mount(FFFSType.WORKERFS, { blobs: [{ name: 'input', data: file }] }, inputDir);
+      if (!mounted) throw new Error('Could not open the video in the editor.');
+      beat();
+      const code = await ff.exec(args);
+      if (code !== 0) throw new Error(`ffmpeg exited with code ${code}`);
+      beat();
+      const data = await ff.readFile(outputName);
+      if (typeof data === 'string' || !data.byteLength) throw new Error('No video was produced. Your original is unchanged.');
+      return new Blob([data], { type: 'video/mp4' });
+    }, signal);
   } finally {
     ff.off('progress', onFFProgress);
-    await ff.deleteFile(inputName).catch(() => {});
-    await ff.deleteFile(outputName).catch(() => {});
+    // WebAssembly memory does not shrink after unlinking files. Release the
+    // whole used heap even after success; the result lives in its own Blob.
+    if (ffmpeg === ff) retireWorker(ff);
   }
 }

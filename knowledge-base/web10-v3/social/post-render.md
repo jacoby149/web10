@@ -140,6 +140,16 @@ summary density:
   video, the 9:16 frame for a short).
 - **The action bar** (the labeled Like / Comment / Share, the counts) closes
   the card.
+- **The card's kebab (⋯) is a reader affordance on mobile, not an owner-only
+  menu.** The reference `PostCard` (feed, Discover, profile feed, group
+  detail, hashtag boards — one renderer) offers **Save to…** + **Share** to
+  any signed-in reader on a phone (the engagement row is too narrow for
+  them), and the owner items (edit / pin / visibility / delete) only when
+  the reader has live mutation authority. Share is a link
+  (`navigator.share` / clipboard), never a data write. Every surface that
+  composes the reference card must forward its session (`signedIn`) — a
+  surface that drops the prop silently degrades the kebab to owner-only
+  (the "I can only share my own posts" defect, 07.12.2026).
 - **The "read more" seam.** The clamp is the invitation; the payoff is
   surface-specific. The feed's `PostCard` (a flat inline surface, 3.68.0 — no
   lightbox) pays it off **in the card**: the **"See more" toggle** expands the

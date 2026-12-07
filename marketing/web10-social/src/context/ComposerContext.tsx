@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -44,6 +45,7 @@ interface ComposerContextValue {
   /** The post the open composer is editing (undefined = creating a new post). */
   editingPost: PostRecord | undefined;
   draftText?: string;
+  draftSession?: { key: number; signal: AbortSignal };
   /** Open the sheet, optionally scoped to a group or to editing an existing post. */
   openComposer: (opts?: { groups?: string[]; editingPost?: PostRecord; draftText?: string }) => void;
   /** Close the sheet. */
@@ -57,8 +59,15 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   const [composerGroups, setComposerGroups] = useState<string[] | undefined>(undefined);
   const [editingPost, setEditingPost] = useState<PostRecord | undefined>(undefined);
   const [draftText, setDraftText] = useState<string | undefined>();
+  const [draftSession, setDraftSession] = useState<ComposerContextValue['draftSession']>();
+  const currentDraft = useRef<AbortController | null>(null);
+  const sessionNumber = useRef(0);
 
   const openComposer = useCallback((opts?: { groups?: string[]; editingPost?: PostRecord; draftText?: string }) => {
+    currentDraft.current?.abort();
+    const controller = new AbortController();
+    currentDraft.current = controller;
+    setDraftSession({ key: ++sessionNumber.current, signal: controller.signal });
     console.log('[social-composer] open sheet', {
       groups: opts?.groups,
       editing: opts?.editingPost?._id || null,
@@ -70,6 +79,9 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const closeComposer = useCallback(() => {
+    currentDraft.current?.abort();
+    currentDraft.current = null;
+    setDraftSession(undefined);
     console.log('[social-composer] close sheet');
     setComposerOpen(false);
     setComposerGroups(undefined);
@@ -78,8 +90,8 @@ export function ComposerProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ composerOpen, composerGroups, editingPost, draftText, openComposer, closeComposer }),
-    [composerOpen, composerGroups, editingPost, draftText, openComposer, closeComposer],
+    () => ({ composerOpen, composerGroups, editingPost, draftText, draftSession, openComposer, closeComposer }),
+    [composerOpen, composerGroups, editingPost, draftText, draftSession, openComposer, closeComposer],
   );
 
   return <ComposerContext.Provider value={value}>{children}</ComposerContext.Provider>;

@@ -72,7 +72,7 @@ function Location() {
 }
 
 function tree(url: string) {
-  return <MemoryRouter initialEntries={[url]}><MusicProvider sessionKey={mocks.username}><MusicScreen /><Location /></MusicProvider></MemoryRouter>;
+  return <MemoryRouter initialEntries={[url]}><MusicProvider sessionKey={mocks.username}><MusicScreen tag={url.startsWith('/podcasts') ? 'podcast' : 'music'} /><Location /></MusicProvider></MemoryRouter>;
 }
 
 function collection(groupId: string, name: string, slug = groupId): CollectionRecord {
@@ -100,6 +100,17 @@ function renderScreen(tracks: MusicTrack[] = [], url = '/music') {
 }
 
 describe('MusicScreen', () => {
+  it('uses the same listening screen and keeps episode comments on the Podcasts route', async () => {
+    const episode = track({ id: 'e1', author: 'host', title: 'Long conversation' });
+    episode.post.tags = ['podcast'];
+    vi.mocked(data.readMusicTrack).mockResolvedValue(episode);
+    renderScreen([episode], '/podcasts');
+    expect(screen.getByRole('heading', { name: 'Podcasts' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Saved Podcasts' })).toBeVisible();
+    const menu = await openMenu('Long conversation');
+    expect(menu.getByRole('link', { name: 'Comments' })).toHaveAttribute('href', '/podcasts?track=e1&panel=comments');
+    expect(data.readMusicPage).toHaveBeenCalledWith(30, 0, 'podcast');
+  });
   it.each(['private', 'public'] as const)('keeps %s track comments under the track replay boundary', async (visibility) => {
     const song = track({ id: 'song', author: 'artist', title: 'Replay track' });
     song.post.visibility = visibility;

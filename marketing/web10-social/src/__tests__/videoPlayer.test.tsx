@@ -333,6 +333,11 @@ describe('VideoPlayer — the shared video surface (video-player.md)', () => {
     expect(video.className).toMatch(/opacity-0/);
     fireEvent.playing(video);
     await waitFor(() => expect(video.className).toMatch(/opacity-100/));
+    // The element ALSO carries the native poster attribute (6.39.3): never the
+    // visible face (the backdrop <img> is), but the feed Media Session reads
+    // element.poster for the phone's system-controls artwork — without it a
+    // feed video owns the controls with no thumbnail (OS app-icon fallback).
+    expect(video.getAttribute('poster')).toBe('http://x/poster.jpg');
   });
 
   it('immersive hls shows the poster as a backdrop <img> and reveals the video only once it is playing (the no-gray idiom)', async () => {

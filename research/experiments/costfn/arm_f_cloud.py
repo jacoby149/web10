@@ -47,6 +47,57 @@ def save(path, value):
     temporary.replace(path)
 
 
+PREPARED_DAU = '257042090'
+PREPARED_DAU_TASK = 'dau-8x16-cpu-20261129'
+DAU_CACHE_TASK = 'dau-form-cache-20261130'
+DAU_SLOT_LEDGER_TASK = 'dau-slot-ledger-sfo3-20261130'
+DAU_ATL_LEDGER_TASK = 'dau-slot-ledger-atl1-20261130'
+DAU_ASYNC_LEDGER_TASK = 'dau-slot-ledger-async-atl1-20261130'
+DAU_INGRESS_TASK = 'dau-ingress-ledger-atl1-20261201'
+DAU_DIRECT_TASK = 'dau-direct-ingress-atl1-20261201'
+DAU_STDOUT_TASK = 'dau-deferred-stdout-atl1-20261201'
+DAU_LOG_WRITER_TASK = 'dau-api-log-writer-atl1-20261202'
+DAU_COMPACT_TASK = 'dau-api-log-writer-16-atl1-20261202'
+DAU_COMPACT_SKU = 'g5-16vcpu-32gb-80gb'
+DAU_COMPACT_HOURLY = 0.58828
+DAU_CAPPED_TASK = 'dau-cache-pair-32-atl1-20261202'
+DAU_CAPPED_SKU = 'g5-32vcpu-64gb-80gb'
+DAU_CAPPED_HOURLY = 1.16559
+DAU_DIVERSE_TASK = 'dau-diverse-900-atl1-20261203'
+DAU_LEDGER_TASKS = (DAU_SLOT_LEDGER_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK, DAU_DIRECT_TASK, DAU_STDOUT_TASK, DAU_LOG_WRITER_TASK, DAU_COMPACT_TASK, DAU_CAPPED_TASK, DAU_DIVERSE_TASK)
+DAU_EXPORT_TASK = 'dau-prepared-store-export'
+DAU_PORTABLE64_TASK = 'dau-portable-64-atl1'
+DAU_PORTABLE64_SKU = 'g5-64vcpu-128gb-80gb'
+DAU_PORTABLE64_HOURLY = 2.32022
+DAU_PORTABLE64_SECONDS = 6 * 3600
+# The distinct-reader task derives six times the shell work (900 oracles and
+# scope extensions) before any timed window; DAU-DIVERSE-900.md admits the
+# longer budget window for that task only.
+DAU_DIVERSE_SECONDS = 12 * 3600
+
+
+def prepared_dau(lease):
+    return lease.get('costfn_task_id') in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK, DAU_SLOT_LEDGER_TASK) and lease.get('snapshot_id') == PREPARED_DAU
+
+
+def portable64(lease):
+    return portable_replay(lease) and not memory_capped(lease)
+
+
+def memory_capped(lease):
+    return lease.get('costfn_task_id') in (DAU_COMPACT_TASK, DAU_CAPPED_TASK, DAU_DIVERSE_TASK)
+
+
+def ram_ceiling(lease):
+    """The 32-vCPU class: the provider pairs 64 GiB, the run verifies a
+    kernel `mem=32G` ceiling instead."""
+    return lease.get('costfn_task_id') in (DAU_CAPPED_TASK, DAU_DIVERSE_TASK)
+
+
+def portable_replay(lease):
+    return lease.get('costfn_task_id') in (DAU_PORTABLE64_TASK, *DAU_LEDGER_TASKS[1:]) and lease.get('portable_snapshot_id') == PREPARED_DAU
+
+
 def validate(lease):
     legacy = (lease.get('max_usd') == 2
         and lease.get('deadline', 0) - lease.get('created_epoch', 0) == 14400)
@@ -65,8 +116,20 @@ def validate(lease):
     region = 'nyc3'
     if lease.get('dau_overnight') is True:
         hardware = (lease.get('size') == 'c-32' and lease.get('hourly_usd') == 1
-            and lease.get('max_usd') == 25 and task(lease) and lease.get('snapshot_id') == '255003176')
-        region = 'nyc1'
+            and lease.get('max_usd') == 25 and task(lease)
+            and (lease.get('snapshot_id') == '255003176' or prepared_dau(lease)))
+        region = 'sfo3' if lease.get('costfn_task_id') == DAU_SLOT_LEDGER_TASK else 'nyc1'
+    if lease.get('costfn_task_id') == DAU_SLOT_LEDGER_TASK and not (lease.get('dau_overnight') is True and prepared_dau(lease)):
+        raise ValueError('slot ledger requires the exact SFO3 c-32 snapshot replay')
+    if portable_replay(lease):
+        sku, hourly = {DAU_COMPACT_TASK: (DAU_COMPACT_SKU, DAU_COMPACT_HOURLY),
+            DAU_CAPPED_TASK: (DAU_CAPPED_SKU, DAU_CAPPED_HOURLY),
+            DAU_DIVERSE_TASK: (DAU_CAPPED_SKU, DAU_CAPPED_HOURLY)}.get(lease['costfn_task_id'], (DAU_PORTABLE64_SKU, DAU_PORTABLE64_HOURLY))
+        budget = DAU_DIVERSE_SECONDS if lease['costfn_task_id'] == DAU_DIVERSE_TASK else DAU_PORTABLE64_SECONDS
+        hardware = (lease.get('size') == sku and lease.get('hourly_usd') == hourly
+            and lease.get('max_usd') == 25 and task(lease)
+            and lease.get('budget_deadline') == lease['created_epoch'] + budget)
+        region = 'atl1'
     if (not re.fullmatch(r'web10-fanout-f-[a-f0-9]{12}', lease.get('name', ''))
             or lease.get('tag') != lease['name'] or lease.get('configuration') != 'F'
             or lease.get('region') != region or not hardware
@@ -213,7 +276,7 @@ def initialize(*, state=Path('.context/fanout-run.json'), scope=None, ssh_source
     regions = shape.get('regions')
     if regions is None:
         regions = [r['slug'] for r in api('compute','region','list') if r.get('available') and sku in r.get('sizes',[])]
-    region = 'nyc1' if dau_overnight else 'nyc3'
+    region = ('sfo3' if task_id == DAU_SLOT_LEDGER_TASK else 'nyc1') if dau_overnight else 'nyc3'
     memory, vcpus, price = (65536, 32, 1) if dau_overnight else (32768, 8, .28571 if hardware_override else .25)
     if (shape['memory'] != memory or shape['vcpus'] != vcpus or shape['disk'] < 400
             or shape['price_hourly'] != price
@@ -231,7 +294,8 @@ def initialize(*, state=Path('.context/fanout-run.json'), scope=None, ssh_source
                     cleanup_model='agent-supervised-self-kill', guardian_required=False)
     if dau_overnight:
         from engagement_modern import DIRECTIVE, ENGINE
-        lease.update(dau_overnight=True, max_usd=25, snapshot_id='255003176',
+        snapshot_id = PREPARED_DAU if task_id in (PREPARED_DAU_TASK, DAU_CACHE_TASK, DAU_EXPORT_TASK, DAU_SLOT_LEDGER_TASK) else '255003176'
+        lease.update(dau_overnight=True, max_usd=25, snapshot_id=snapshot_id,
             engagement_engine=ENGINE, engagement_directive=DIRECTIVE)
     if hardware_override:
         lease.update(hardware_directive=hardware_override,tally_wiring_admitted=True)
@@ -268,13 +332,15 @@ def create(path, *, snapshot=None):
             raise ValueError('DAU must boot from the exact retained source image to export its fixture')
         if snapshot is not None:
             from engagement_modern import DIRECTIVE, ENGINE
-            if (str(snapshot) != '255003176' or lease.get('engagement_engine') != ENGINE
+            allowed = PREPARED_DAU if prepared_dau(lease) else '255003176'
+            source_host = '624558088' if prepared_dau(lease) else '620121703'
+            if (str(snapshot) != allowed or lease.get('engagement_engine') != ENGINE
                     or lease.get('engagement_directive') != DIRECTIVE):
                 raise ValueError('only the explicitly admitted retained engagement snapshot may be restored')
             saved = api('compute', 'snapshot', 'get', str(snapshot))
             saved = saved[0] if isinstance(saved, list) else saved
             if (str(saved.get('id')) != str(snapshot) or saved.get('resource_type') != 'droplet'
-                    or str(saved.get('resource_id')) != '620121703' or lease['region'] not in saved.get('regions', [])
+                    or str(saved.get('resource_id')) != source_host or lease['region'] not in saved.get('regions', [])
                     or saved.get('min_disk_size', 1000) > 400):
                 raise ValueError('retained snapshot identity/region/shape changed')
             image = str(snapshot)
@@ -320,6 +386,17 @@ def create(path, *, snapshot=None):
                          ['systemd-run', '--unit=fanout-hard-stop', '--on-calendar=' + halt, '/sbin/poweroff']]}
         if lease.get('dau_overnight') is True:
             cloud['packages'].append('fio')
+        if prepared_dau(lease):
+            # The prepared image already has the same persistent timer unit.
+            # Bind it to this lease instead of layering a second timer on top.
+            cloud['write_files'] = [dict(path='/etc/systemd/system/fanout-hard-stop.timer', permissions='0644',
+                content='[Timer]\nOnCalendar=' + halt + '\nPersistent=true\nRemainAfterElapse=no\n'
+                    '\n[Install]\nWantedBy=timers.target\n')]
+            cloud['runcmd'][-1:] = [
+                ['install', '-d', '-m', '0700', '/root/.ssh'],
+                ['bash', '-c', 'umask 077; printf "%s\\n" "$1" > /root/.ssh/authorized_keys', 'keys', public],
+                ['systemctl', 'daemon-reload'], ['systemctl', 'restart', 'fanout-hard-stop.timer'],
+                ['systemctl', 'restart', 'ssh']]
         cloud_path = root / 'cloud-init.yaml'
         cloud_path.write_text('#cloud-config\n' + json.dumps(cloud))
         os.chmod(cloud_path, 0o600)

@@ -63,16 +63,27 @@ def serving_state(parent, cell, profile_name):
 
 
 def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1', aggregate=False, projected=False,
-         hybrid=False, dau=False):
+         hybrid=False, dau=False, dau_preparation_path=None):
     parent = Path(parent)
     approval = json.loads((parent / 'admission.json').read_bytes())
+    import dau_serving_bundle as serving
+    bundle_active = dau and serving.enabled(approval)
     completion = approval.get('engagement_completion_admitted') is True
     if dau:
         from dau_sustain_cell_policy import validate
-        if (name, profile_name, mode, serving_mode, aggregate, projected, hybrid) != (
-                'dau-sustain', 'ordinary', 'uniform', 'F_DOCUMENT_STREAM_V1', True, False, False):
+        if ((profile_name, mode, serving_mode, aggregate, projected, hybrid) != (
+                'ordinary', 'uniform', 'F_DOCUMENT_STREAM_V1', True, False, False)
+                or (name != 'dau-sustain' and not (name == 'dau-prepare-baseline' and dau_preparation_path == 'baseline'))):
             raise ValueError('DAU overlay requires the admitted indexed uniform cell')
-        bundle_path = parent / 'dau-cell-bundle.json'
+        if dau_preparation_path is not None and (dau_preparation_path not in ('baseline', 'windowed')
+                or approval.get('dau_windowed_preparation') is not True or not bundle_active):
+            raise ValueError('explicit DAU preparation treatment and one bundled host required')
+        restored = approval.get('dau_prepared_snapshot_id') is not None
+        if approval.get('dau_diverse_readers'):
+            bundle_name = 'dau-diverse-900-cell-bundle.json'
+        else:
+            bundle_name = 'dau-replay-cell-bundle.json' if restored else 'dau-cell-bundle.json'
+        bundle_path = parent / bundle_name
         bundle = json.loads(bundle_path.read_bytes())
         validate(approval, bundle['scope_proof'], bundle['writers'])
     if projected:
@@ -110,18 +121,40 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
     if json.loads((parent / 'admission.json').read_bytes()).get('composition_admitted') is True:
         entry = 'hybrid_k20_attachment_api' if hybrid else 'engagement_composition_api'
         env['ENGAGEMENT_COMPOSITION_PROOF'] = '/composition-proof.json'
-        volumes.append(str(parent / 'composition-proof.json') + ':/composition-proof.json:ro')
+        proof = 'dau-replay-composition.json' if dau and restored else 'composition-proof.json'
+        volumes.append(str(parent / proof) + ':/composition-proof.json:ro')
     if dau:
         entry = 'dau_sustain_cell'
         env['DAU_CELL_BUNDLE'] = '/dau-cell-bundle.json'
+        if dau_preparation_path is not None:
+            env['DAU_PREPARATION_PATH'] = dau_preparation_path
         volumes.append(str(bundle_path) + ':/dau-cell-bundle.json:ro')
-    save(overlay, {'services': {'api': {'volumes': volumes, 'environment': env,
-        'command': ['uv', 'run', 'uvicorn', entry + ':application', '--host', '0.0.0.0', '--port', '80', '--no-access-log']}}})
+    settings = {'volumes': volumes, 'environment': env,
+        'command': ['uv', 'run', 'uvicorn', entry + ':application', '--host', '0.0.0.0', '--port', '80', '--no-access-log']}
+    if dau:
+        from dau_sustain_memory import DAU_API_NOFILE
+        settings['ulimits'] = {'nofile': {'soft': DAU_API_NOFILE, 'hard': DAU_API_NOFILE}}
+    if bundle_active:
+        headroom = serving.headroom_enabled(approval)
+        if approval.get('dau_slot_arm') or approval.get('dau_slot_ledger'):
+            settings['mem_limit'] = str(approval['dau_envelope']['api_bytes'])
+        if headroom:
+            env['DAU_SERVING_PROFILE'] = headroom
+        settings['command'] = ['uv', 'run', 'python', '/research/dau_serving_workers.py']
+        settings['ports'] = [f'127.0.0.1:{port}:{index}' for index, port in enumerate(serving.ports(headroom), 81)]
+        settings['stop_grace_period'] = '610s'
+    save(overlay, {'services': {'api': settings}})
     here = Path(__file__).parent
     compose = session.compose[:-2] + ['-f', str(here / 'arm_satellite_serve.compose.yml'), '-f', str(overlay), *session.compose[-2:]]
     environment = {**session.env, 'SATELLITE_SERVE_STATE': str(cell / 'serve-state')}
     restore.command(compose, environment, 'up', '-d', '--no-deps', 'api', timeout=180)
     arm_f_startup.ready(cell, compose, environment, boot_id)
+    if bundle_active:
+        from restore_dataset import wait_for
+        for index, port in enumerate(serving.ports(headroom), 1):
+            wait_for(lambda port=port: urllib.request.urlopen(f'http://127.0.0.1:{port}/docs', timeout=3).status == 200,
+                f'owned DAU read worker {index}')
+            arm_f_startup.verify_hooks(cell, boot_id, receipt_path=f'fanout-state/read-workers/{index}/hook-install.json')
     if completion:
         verify(parent)
     return cell

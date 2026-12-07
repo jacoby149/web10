@@ -1,6 +1,11 @@
 """Non-additive process/cgroup readings and a separate additive host snapshot."""
 
 from pathlib import Path
+import json
+
+from dau_serving_bundle import COMPACT_CAPS, GIB, SLOT_EXPANDED_CAPS
+
+DAU_API_NOFILE = 65536
 
 
 def meminfo(text):
@@ -15,6 +20,84 @@ def meminfo(text):
 
 def memory_stat(text):
     return {key: int(value) for key, value in (line.split() for line in text.splitlines())}
+
+
+def expanded_budget(usable_bytes):
+    reserved_caps = SLOT_EXPANDED_CAPS['api_bytes'] + SLOT_EXPANDED_CAPS['container_bytes']
+    reserve = usable_bytes - reserved_caps
+    if reserve < 55 * GIB // 4:
+        raise ValueError('expanded caps would leave less than 13.75 GiB on this guest')
+    return dict(**SLOT_EXPANDED_CAPS, guest_usable_bytes=usable_bytes, unassigned_bytes=reserve)
+
+
+def expanded_server_xml(text, server_bytes):
+    old_cap = f'<max_server_memory_usage>{22 * GIB}</max_server_memory_usage>'
+    new_cap = f'<max_server_memory_usage>{server_bytes}</max_server_memory_usage>'
+    end = '</clickhouse>'
+    if text.count(end) != 1 or text.count(old_cap) + text.count(new_cap) != 1:
+        raise ValueError('expected the exact owned server memory setting')
+    text = text.replace(old_cap, new_cap)
+    if '<max_server_memory_usage_to_ram_ratio>' not in text:
+        # The default 0.9 clips the explicit 74 GiB to 72 GiB in an 80 GiB
+        # cgroup. The ratio ceiling is 75 GiB; the explicit cap remains 74.
+        text = text.replace(end, '    <max_server_memory_usage_to_ram_ratio>0.9375</max_server_memory_usage_to_ram_ratio>\n' + end)
+    elif text.count('<max_server_memory_usage_to_ram_ratio>0.9375</max_server_memory_usage_to_ram_ratio>') != 1:
+        raise ValueError('unexpected ratio ceiling in the owned server config')
+    return text
+
+
+def expand_portable_overlay(root, *, proc=Path('/proc')):
+    root = Path(root).resolve()
+    budget = expanded_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'])
+    work = json.loads((root.parent / 'portable-work.json').read_bytes())
+    overlay_path = root / 'portable.overlay.json'
+    if (root.parent.name != 'dau-slots-expanded' or work.get('state_root') != str(root)
+            or work.get('status') != 'NATIVE_REVALIDATION_REQUIRED' or work.get('compose_overlay') != str(overlay_path)):
+        raise ValueError('memory expansion requires the separate verified writable copy')
+    overlay = json.loads(overlay_path.read_bytes())
+    service = overlay['services']['clickhouse']
+    config = root / 'dau-memory.xml'
+    bind = f'{config}:/etc/clickhouse-server/config.d/costfn-memory.xml:ro'
+    old_xml = config.read_text()
+    if int(service['mem_limit']) not in (28 * GIB, budget['container_bytes']) or service['volumes'].count(bind) != 1:
+        raise ValueError('expected original or preflight-stopped envelope on the separate copy')
+    if any(root.glob('dau-cache-stage-*.json')):
+        raise ValueError('refusing to change an expanded cell once the runner stages begin')
+    config.write_text(expanded_server_xml(old_xml, budget['server_bytes']))
+    service['mem_limit'] = str(budget['container_bytes'])
+    overlay_path.write_text(json.dumps(overlay))
+    return budget
+
+
+def compact_budget(usable_bytes, *, capped32=False):
+    reserved = sum(COMPACT_CAPS[key] for key in ('api_bytes', 'container_bytes', 'minio_bytes'))
+    minimum_reserve = 15 * GIB // 4 if capped32 else 4 * GIB
+    if usable_bytes - reserved < minimum_reserve:
+        raise ValueError('compact caps require the declared unassigned guest RAM')
+    return dict(**COMPACT_CAPS, guest_usable_bytes=usable_bytes, unassigned_bytes=usable_bytes - reserved)
+
+
+def compact_portable_overlay(root, *, proc=Path('/proc'), capped32=False):
+    root = Path(root).resolve()
+    budget = compact_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'], capped32=capped32)
+    work = json.loads((root.parent / 'portable-work.json').read_bytes())
+    overlay_path = root / 'portable.overlay.json'
+    if (root.parent.name != 'writer-arm' or work.get('state_root') != str(root)
+            or work.get('status') != 'NATIVE_REVALIDATION_REQUIRED' or work.get('compose_overlay') != str(overlay_path)
+            or any(root.glob('dau-cache-stage-*.json'))):
+        raise ValueError('compact envelope requires the unopened verified working copy')
+    overlay = json.loads(overlay_path.read_bytes())
+    service = overlay['services']['clickhouse']
+    config = root / 'dau-memory.xml'
+    bind = f'{config}:/etc/clickhouse-server/config.d/costfn-memory.xml:ro'
+    old = f'<max_server_memory_usage>{22 * GIB}</max_server_memory_usage>'
+    text = config.read_text()
+    if int(service['mem_limit']) != 28 * GIB or service['volumes'].count(bind) != 1 or text.count(old) != 1:
+        raise ValueError('expected untouched sealed ClickHouse envelope')
+    config.write_text(text.replace(old, f"<max_server_memory_usage>{budget['server_bytes']}</max_server_memory_usage>"))
+    service['mem_limit'] = str(budget['container_bytes'])
+    overlay_path.write_text(json.dumps(overlay))
+    return budget
 
 
 def account(host, engine, api, *, engine_current, api_current, api_rss, engine_cap, server_cap):
@@ -52,6 +135,19 @@ def cgroup(pid, proc, cgroups):
     return path
 
 
+def boundary(engine_pid, api_pid, *, proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):
+    result = {}
+    for name, pid in (('engine', engine_pid), ('api', api_pid)):
+        path = cgroup(pid, proc, cgroups)
+        stats = memory_stat((path / 'memory.stat').read_text())
+        result[name] = dict(current_bytes=int((path / 'memory.current').read_text()),
+            peak_bytes=int((path / 'memory.peak').read_text()), cap_bytes=int((path / 'memory.max').read_text()),
+            events=memory_stat((path / 'memory.events').read_text()),
+            vm={key: stats[key] for key in ('anon', 'file', 'pgfault', 'pgmajfault', 'pgscan', 'pgsteal',
+                'pgscan_direct', 'pgsteal_direct', 'workingset_refault_anon', 'workingset_refault_file') if key in stats})
+    return result
+
+
 def sample(engine_pid, api_pid, *, engine_cap, server_cap, proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):
     engine = cgroup(engine_pid, proc, cgroups)
     api = cgroup(api_pid, proc, cgroups)
@@ -68,3 +164,22 @@ def sample(engine_pid, api_pid, *, engine_cap, server_cap, proc=Path('/proc'), c
         engine_current=int((engine / 'memory.current').read_text()),
         api_current=int((api / 'memory.current').read_text()), api_rss=rss,
         engine_cap=engine_cap, server_cap=server_cap)
+
+
+def api_descriptors(api_pid, *, proc=Path('/proc'), cgroups=Path('/sys/fs/cgroup')):
+    group = cgroup(api_pid, proc, cgroups)
+    result = []
+    for pid in sorted({int(part) for part in (group / 'cgroup.procs').read_text().split()}):
+        directory = proc / str(pid)
+        try:
+            limit = next(line.split()[-3:-1] for line in (directory / 'limits').read_text().splitlines()
+                if line.startswith('Max open files'))
+            count = sum(1 for _ in (directory / 'fd').iterdir())
+        except FileNotFoundError:
+            # A short-lived child may exit between reading cgroup.procs and its
+            # proc directory. The actual API container PID must still be present.
+            continue
+        result.append(dict(pid=pid, open=count, soft=int(limit[0]), hard=int(limit[1])))
+    if api_pid not in {row['pid'] for row in result}:
+        raise ValueError('owned API process disappeared during descriptor sample')
+    return result

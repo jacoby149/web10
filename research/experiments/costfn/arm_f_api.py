@@ -34,7 +34,7 @@ import engagement_window as window
 from arm_f_journal import Journal
 from arm_f_store import Store
 from arm_f_runtime import admitted
-from arm_f_prepare import install as install_full_key_prepare
+from arm_f_prepare import inside_batched_prepare, install as install_full_key_prepare
 import arm_satellite_api as p
 from arm_satellite_sql import literal as q
 from app.v3.endpoints import documents, groups, query as query_endpoint
@@ -43,6 +43,17 @@ if os.environ.get('FANOUT_CONFIG_F') != '1':
     raise RuntimeError('explicit isolated F opt-in required')
 ROOT = Path(os.environ['FANOUT_STATE'])
 admission = json.loads((ROOT / 'admission.json').read_bytes())
+_windowed_prepare = os.environ.get('DAU_PREPARATION_PATH') == 'windowed'
+if _windowed_prepare and not (admission.get('dau_windowed_preparation') is True
+        and admission.get('purpose') == 'DAU_SUSTAINED_CONTRACT_RATE' and os.environ.get('DAU_CELL_BUNDLE')):
+    raise RuntimeError('windowed preparation requires the exact admitted DAU cell')
+if _windowed_prepare:
+    import dau_windowed_preparation as windowed_prepare
+_read_shard = os.environ.get('DAU_WORKER_ROLE') == 'read'
+if _read_shard and (os.environ.get('DAU_BUNDLE_ACTIVE') != '1' or
+        admission.get('purpose') != 'DAU_SUSTAINED_CONTRACT_RATE' or admission.get('dau_calibration_utilization') is not True):
+    raise RuntimeError('read shard is limited to the admitted DAU bundle')
+_observation_root = Path(os.environ['DAU_OBSERVATION_ROOT']) if _read_shard else ROOT
 start, deadline = (datetime.fromisoformat(admission[key]) for key in ('approved_utc', 'deadline_utc'))
 if (admission.get('configuration') != 'F' or admission.get('droplet_id') != p.host
         or admission.get('approved_by') != 'Jacob'
@@ -176,7 +187,7 @@ p.ch.client.query = query
 
 def active():
     admitted(admission, p.host)
-    if fatal.is_set() or (ROOT / 'F.stop').exists():
+    if fatal.is_set() or (_observation_root / 'F.stop').exists():
         raise HTTPException(503, 'research admission closed')
 
 
@@ -187,7 +198,7 @@ def fail(reason, error=None):
         operation=reason, request_id=(current or {}).get('request_id'),
         operation_id=(context.get() or {}).get('operation_id'))
     fatal.set()
-    (ROOT / 'F.stop').write_text(reason + '\n')
+    (_observation_root / 'F.stop').write_text(reason + '\n')
     if current is not None:
         current['arm_p_native_failure'] = reason
 
@@ -420,21 +431,46 @@ def candidate(compiled, group, after, limit):
     return p.serve.candidate_sql(tree.sql(dialect='clickhouse'), group, after, limit)
 
 
+early_scope_certificate = None
+initial_candidate_batch = None
+
+
 def compile_query(*args, **kwargs):
     active()
-    compiled = p._compile(*args, **kwargs)  # Existing caller has already resolved live service grants.
     current = p.observer.current.get()
+    early = None
+    if current is not None and early_scope_certificate is not None:
+        # The endpoint has already authenticated and resolved live readability.
+        # A version-keyed cache may only be consulted after canonical certification.
+        early = early_scope_certificate(kwargs.get('member_key', args[2] if len(args) > 2 else 'anon'))
+    compiled = p._compile(*args, **kwargs)
     if current is None:
         return compiled
     readable = args[1] if len(args) > 1 else kwargs['readable_groups_by_service']
     reader = kwargs.get('member_key', args[2] if len(args) > 2 else 'anon')
-    tree = sqlglot.parse_one(compiled, read='clickhouse')
-    is_main = 'profile_body' in {item.alias_or_name for item in tree.expressions} and bool(tree.args.get('joins'))
+    if inside_batched_prepare.get():
+        # The original prepare binder just issued its server-written canonical
+        # exact-key lookup. Keep live certification and compiled policy SQL;
+        # repeating the feed/ranking and tally recognizers cannot route this lookup.
+        if not (early if early is not None else read_certificate(reader))[0]:
+            raise ValueError('uncertified canonical DAU prepare lookup')
+        current.setdefault('fanout_scopes', []).append({'reader': reader, 'readable': readable,
+            'is_main': False, 'sql_sha256': hashlib.sha256(compiled.encode()).hexdigest()})
+        return compiled
+    if _windowed_prepare:
+        is_main, qualified, service, size = windowed_prepare.query_shape(compiled)
+    else:
+        tree = sqlglot.parse_one(compiled, read='clickhouse')
+        is_main = 'profile_body' in {item.alias_or_name for item in tree.expressions} and bool(tree.args.get('joins'))
+        qualified = tree.args.get('qualify') is not None
+        if is_main and qualified:
+            service = tree.args['from_'].this.name
+            size = int(tree.args['limit'].expression.this)
     current.setdefault('fanout_scopes', []).append({'reader': reader, 'readable': readable,
         'is_main': is_main, 'sql_sha256': hashlib.sha256(compiled.encode()).hexdigest()})
     # No global journal/reader lock across ClickHouse I/O. Immutable-receipt
     # generation is checked before/after; uncertified state takes canonical reads.
-    certified, reason = read_certificate(reader)
+    certified, reason = early if early is not None else read_certificate(reader)
     if not certified:
         if admission.get('engagement_completion_admitted') is True:
             raise ValueError('uncertified completion dispatch refused before canonical fallback execution')
@@ -442,11 +478,9 @@ def compile_query(*args, **kwargs):
         return compiled
     if not is_main:
         return p.compile_query(*args, **kwargs)
-    if tree.args.get('qualify') is None:
+    if not qualified:
         return compiled  # Never silently deduplicate an ordinary caller query.
-    service = tree.args['from_'].this.name
     scope = p.scope_for('main', reader, readable)
-    size = int(tree.args['limit'].expression.this)
     selected = readable[service]
     lanes = build['group_members']
     if set(selected) - set(lanes):
@@ -476,13 +510,33 @@ def compile_query(*args, **kwargs):
         for row in rows:
             row['created_ms'] = p.serve.created_ms(row['created_at'])
         return rows
-    rows = f.merge_page(sources, size, fetch, resolve)
+    if _windowed_prepare:
+        prefetch = None
+        if initial_candidate_batch is not None:
+            def prefetch(limit):
+                # Receiver-cache and deficit reads retain their original path.
+                # All other initial streams are independent and already scoped.
+                result, batches = initial_candidate_batch(p.run,
+                    lambda source, after, size: candidate(compiled, source, after, size),
+                    [source for source in sources if source != '__small__'], limit)
+                current['dau_initial_candidate_batches'] = batches
+                return result
+        winners = f.merge_page(sources, size, fetch, lambda pointers: windowed_prepare.page_proof(p.run, compiled, pointers),
+            window=size * 2, initial_fetch=prefetch)
+        rows = resolve(winners)
+        fields = ('author_key', 'doc_id', 'group_id', 'created_ms')
+        if [tuple(row[field] for field in fields) for row in rows] != [tuple(row[field] for field in fields) for row in winners]:
+            raise ValueError('canonical result changed after bounded authority selection')
+    else:
+        rows = f.merge_page(sources, size, fetch, resolve)
     if not read_certificate(reader)[0]:
         raise ValueError('canonical generation changed during bounded read')
     if not columns:
         raise ValueError('empty result schema not established')
     pending.set((current['request_id'], columns, [tuple(row[column] for column in columns) for row in rows]))
     current['fanout'] = {'path': MODE, 'canonical_body_reads': True, 'small_groups': len(small), 'seek_groups': len(large)}
+    if _windowed_prepare:
+        current['fanout']['prepare_path'] = 'windowed'
     return MARKER
 
 
@@ -525,7 +579,9 @@ if os.environ.get('HYBRID_K20_PROJECTED') == '1':
         raise ValueError('K20 projection requires separate admission')
     install_full_key_prepare(query_endpoint, project=k20.preparation)
 else:
-    install_full_key_prepare(query_endpoint)
+    install_full_key_prepare(query_endpoint, batch_unique_ids=bool(os.environ.get('DAU_CELL_BUNDLE'))
+        and admission.get('purpose') == 'DAU_SUSTAINED_CONTRACT_RATE' and admission.get('dau_overnight') is True,
+        restrict=windowed_prepare.prepare_lookup if _windowed_prepare else None)
 
 
 def inventory():
@@ -567,8 +623,9 @@ def trim_loop():
             failure.current.reset(diagnostic_token)
 
 
-threading.Thread(target=trim_loop, daemon=True).start()
-rebuild_stop = arm_f_online_rebuild.start(ROOT, p, journal, fence, admission, active, fail)
+if not _read_shard:
+    threading.Thread(target=trim_loop, daemon=True).start()
+    rebuild_stop = arm_f_online_rebuild.start(ROOT, p, journal, fence, admission, active, fail)
 
 
 async def application(scope, receive, send):
@@ -606,7 +663,7 @@ async def request_application(scope, receive, send):
             current = p.observer.current.get()
             if dict(message.get('headers', [])).get(b'x-arm-p-stop') == b'1':
                 fail('native_or_canonical_resolution_stop')
-            observation.request(ROOT, current)
+            observation.request(_observation_root, current)
             path = (current or {}).get('fanout', {}).get('path')
             if path in ('canonical_fallback', 'F_DOCUMENT_STREAM_V1', 'P_DOCUMENT_STREAM_V1'):
                 message = {**message, 'headers': [*message.get('headers', []), (b'x-fanout-path', path.encode())]}

@@ -823,21 +823,37 @@ def preload_expected(root, stored_steps, actions):
 
 def diverse_host_admission(approval):
     host, envelope = approval['dau_host'], approval['dau_envelope']
-    if host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:
+    portable = approval.get('dau_portable_64')
+    if portable:
+        import arm_f_cloud as cloud
+
+        compact = cloud.memory_capped(approval)
+        capped32 = cloud.ram_ceiling(approval)
+        if (not cloud.portable_replay(dict(approval, portable_snapshot_id=approval.get('dau_prepared_snapshot_id'))) or len(portable) != 64
+                or host['size'] != (cloud.DAU_CAPPED_SKU if capped32 else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU)
+                or host.get('expected_guest_logical_cpus') != (32 if capped32 else 16 if compact else 64)):
+            raise ValueError('exact verified portable guest admission required')
+    elif host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:
         raise ValueError('diverse-reader admission requires c-32 with 32 guest-visible logical CPUs')
-    if (envelope['container_bytes'], envelope['server_bytes']) != (28 * 1024**3, 22 * 1024**3):
+    from dau_serving_bundle import COMPACT_CAPS, expanded_slot_memory
+
+    if portable and compact:
+        if any(envelope.get(key) != value for key, value in COMPACT_CAPS.items()):
+            raise ValueError('compact guest requires its explicit memory envelope')
+    elif not expanded_slot_memory(approval) and (envelope['container_bytes'], envelope['server_bytes']) != (28 * 1024**3, 22 * 1024**3):
         raise ValueError('diverse-reader admission retains the 28/22 GiB ClickHouse envelope')
+
     if approval.get('dau_reader_criterion') != readers.CRITERION:
         raise ValueError('explicit diverse-reader criterion binding required')
 
 
-def verify_diverse_guest():
+def verify_diverse_guest(*, min_cpus=32, min_memory_gib=32):
     online = os.cpu_count()
     available = len(os.sched_getaffinity(0))
     memory_kib = int(next(line.split()[1] for line in Path('/proc/meminfo').read_text().splitlines()
         if line.startswith('MemTotal:')))
-    if min(online or 0, available) < 32 or memory_kib < 32 * 1024**2:
-        raise ValueError('guest exposes fewer than 32 logical CPUs or less than 32 GiB RAM')
+    if min(online or 0, available) < min_cpus or memory_kib < min_memory_gib * 1024**2:
+        raise ValueError(f'guest exposes fewer than {min_cpus} logical CPUs or less than {min_memory_gib} GiB RAM')
     return dict(guest_logical_cpus=online, process_available_logical_cpus=available,
         guest_memory_bytes=memory_kib * 1024, topology_claim='guest logical CPUs only')
 
@@ -959,11 +975,15 @@ def prepare_mixed_cell(root, session, settled_ledger):
         contract.gate(name, value)
     if approval.get('dau_overnight') is not True:
         raise ValueError('mixed-cell preparation requires the admitted overnight driver')
-    session.env['DAU_ORACLE_BATCH_UNTIMED'] = '1'
-    try:
-        index = references.prepare(root, session, settled_ledger)
-    finally:
-        session.env.pop('DAU_ORACLE_BATCH_UNTIMED', None)
+    if approval.get('dau_calibration_utilization') is True:
+        from dau_calibration_oracle_reuse import prepare as reuse_oracles
+        index = reuse_oracles(root, settled_ledger)
+    else:
+        session.env['DAU_ORACLE_BATCH_UNTIMED'] = '1'
+        try:
+            index = references.prepare(root, session, settled_ledger)
+        finally:
+            session.env.pop('DAU_ORACLE_BATCH_UNTIMED', None)
     proof = scope_proof.prepare(root, session, index)
     writers = writer_population(root, session, selection)
     validate_cell(approval, proof, writers)
@@ -980,7 +1000,7 @@ def prepare_mixed_cell(root, session, settled_ledger):
     return dict(bundle_sha256=digest(destination), readers=len(proof['routes']), writers=len(writers['actors']))
 
 
-def run(root, *, note=None):
+def run(root, *, note=None, snapshot_only=False):
     root = Path(root).resolve()
     if not (root / 'admission.json').is_file() or not (root / 'composition-proof.json').is_file():
         raise ValueError('sustained windows blocked: an owned admission and the certified setup chain are required')
@@ -996,18 +1016,32 @@ def run(root, *, note=None):
     if preflight['status'] == readers.REFUSED:
         return preflight
     task = measurement_task(root, approval, sha)
+    if snapshot_only:
+        from dau_serving_bundle import headroom_enabled
+        if not headroom_enabled(approval):
+            raise ValueError('prepared snapshot is limited to the owned reader sizing task')
+        task.path = root / 'costfn-task-snapshotprep.json'
     with task.attempt(note):
         modern.install_sessions()
         session = modern.Session(root)
         try:
             verify_envelope(root)
-            task.step('indexed-mixed-cell', lambda: prepare_mixed_cell(root, session, read(root / 'billboards/setup.json')),
-                validate=lambda stored: verify_cell_bundle(root, stored))
+            def preparation():
+                path = root / 'costfn-task-snapshotprep.json'
+                if not snapshot_only and (root / 'dau-prepared-snapshot-seal.json').is_file():
+                    snapshot = read(path)
+                    if snapshot['status'] != 'COMPLETE':
+                        raise ValueError('prepared snapshot has not sealed its indexed predecessor')
+                    stored = snapshot['steps']['indexed-mixed-cell']['evidence']
+                    verify_cell_bundle(root, stored)
+                    return stored
+                return prepare_mixed_cell(root, session, read(root / 'billboards/setup.json'))
+            task.step('indexed-mixed-cell', preparation, validate=lambda stored: verify_cell_bundle(root, stored))
             disk = live.engine_disk(session)
             result = task.step('diverse-http', lambda: asyncio.run(live.run(root,
                 sample_debt=lambda current, phase, pending: live.resource_debt(current, phase, pending, disk),
                 verify_storage=lambda path, output: live.storage_probe(path, output, disk),
-                verify_delivery_stability=live.append_only_audit)))
+                verify_delivery_stability=live.append_only_audit, snapshot_only=snapshot_only)))
             return result
         finally:
             cells.stop(root)
@@ -1037,6 +1071,16 @@ def measurement_task(root, approval, sha):
     else:
         save(handoff, value)
     task.next_phase('diverse', handoff)
+    repair = root / 'dau-oracle-clock-repair.json'
+    if approval.get('dau_windowed_preparation') is True and repair.is_file():
+        from dau_windowed_verify import repair_report
+        paths = sorted(root.glob('cells/dau-sustain-refused-calibration-*/live/preparation-comparison.json'))
+        comparison = root / 'cells/dau-sustain/live/preparation-comparison.json'
+        if paths:
+            comparison = paths[0]
+        repair_report(root, task.path, comparison)
+        task.identity['verification_clock_repair_sha256'] = digest(repair)
+        task.path = root / 'costfn-task-diverseviewsrepair.json'
     return task
 
 
@@ -1160,6 +1204,10 @@ if __name__ == '__main__':
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--reader-preflight-only', action='store_true')
     modes.add_argument('--prepare-only', action='store_true')
+    modes.add_argument('--snapshot-preflight-only', action='store_true')
     args = parser.parse_args()
     action = reader_preflight if args.reader_preflight_only else prepare_only if args.prepare_only else run
-    action(args.root, note=args.repair_note)
+    if args.snapshot_preflight_only:
+        run(args.root, note=args.repair_note, snapshot_only=True)
+    else:
+        action(args.root, note=args.repair_note)

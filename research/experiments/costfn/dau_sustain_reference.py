@@ -36,9 +36,11 @@ def profiles(selection, *, origin, permissions, readable):
     from app.v3.services import safe_query
 
     rows = selection['readers']
+    population = len(rows)
     if (selection['criterion'] != readers.CRITERION or selection['outcome'] != 'SELECTED'
-            or len(rows) != wl.READERS or len({row['reader'] for row in rows}) != wl.READERS
-            or [row['index'] for row in rows] != list(range(wl.READERS))):
+            or population != selection.get('readers_count', wl.READERS)
+            or len({row['reader'] for row in rows}) != population
+            or [row['index'] for row in rows] != list(range(population))):
         raise ValueError('complete frozen reader manifest required')
     capture = ordered_capture(core_feed.wire())
     placeholder = ['00000000-0000-0000-0000-000000000001']
@@ -73,7 +75,7 @@ def source_binding(selection_file, billboard_file):
 
 
 def build(root):
-    """Batch one process over 150 scopes, saving a source-bound receipt per page."""
+    """Batch one process over the frozen selection, saving a source-bound receipt per page."""
     from app.v3.services import clickhouse as ch
     from arm_f_reference import build as canonical_reference
 
@@ -109,14 +111,14 @@ def build(root):
             save(packet, evidence)
         result.append(dict(reader=profile['reader'], index=profile['index'], sha256=digest(packet)))
         print('[dau-oracle] banked reader index', profile['index'], flush=True)
-    save(root / 'oracle-index.json', dict(binding=binding, readers=result, load_windows='NOT_RUN'))
+    save(root / 'oracle-index.json', dict(binding=binding, population=len(result), readers=result, load_windows='NOT_RUN'))
 
 
-def prepare(root, session, settled_ledger):
+def prepare(root, session, settled_ledger, *, directory='dau-reader-oracles', selection_name='dau-diverse-reader-selection.json'):
     """Controller-side entry: launch the pinned canonical process, never HTTP."""
-    output = root / 'dau-reader-oracles'
+    output = root / directory
     output.mkdir(mode=0o700, exist_ok=True)
-    admitted_selection = root / 'dau-diverse-reader-selection.json'
+    admitted_selection = root / selection_name
     selection = output / 'selection.json'
     ledgers = output / 'settled-billboards.json'
     if selection.exists():
@@ -131,13 +133,14 @@ def prepare(root, session, settled_ledger):
         save(ledgers, settled_ledger)
     if not (output / 'oracle-index.json').exists():
         restore.command(session.compose, session.env, 'run', '--rm', '-T', '--no-deps',
-            '-v', str(output) + ':/dau-reader-oracles', 'api', 'uv', 'run', 'python',
-            '/research/dau_sustain_reference.py', '/dau-reader-oracles', timeout=7200)
+            '-v', str(output) + ':' + '/' + directory, 'api', 'uv', 'run', 'python',
+            '/research/dau_sustain_reference.py', '/' + directory, timeout=7200)
     index = read(output / 'oracle-index.json')
     if index['binding'] != source_binding(selection, ledgers):
         raise ValueError('oracle index does not match the frozen inputs and executing source')
     census = read(selection)['readers']
-    if len(index['readers']) != wl.READERS or len(census) != wl.READERS:
+    population = len(census)
+    if population != index.get('population', wl.READERS) or len(index['readers']) != population:
         raise ValueError('incomplete reader oracle index')
     for selected, expected in zip(census, index['readers'], strict=True):
         receipt = output / f"reader-{selected['index']:03d}" / 'oracle.json'

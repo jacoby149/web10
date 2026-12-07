@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import uuid
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -14,6 +15,10 @@ import sqlglot
 
 import costfn_task
 import arm_f_native
+import arm_f_prepare
+import arm_satellite_serve
+from dau_sustain_candidate import cached_candidate
+from dau_sustain_compiled_cache import memoize_sql
 import dau_sustain_admission as binding
 import dau_sustain_cell_policy as cell_policy
 import dau_sustain_fixture_transfer as transfer
@@ -26,6 +31,7 @@ import dau_sustain_readers as readers
 import dau_sustain_reference as reference
 import dau_sustain_run as run
 import dau_sustain_scope_proof as scope_proof
+from dau_sustain_scope_transport import ScopeTransport
 import dau_sustain_timed as timed
 import dau_sustain_workload as wl
 import engagement_window as window
@@ -585,6 +591,27 @@ class DiverseReaderPreflight(unittest.TestCase):
 
 
 class DiverseDispatch(unittest.IsolatedAsyncioTestCase):
+    async def test_calibration_drains_submitted_read_before_propagating_observer_failure(self):
+        began = asyncio.Event()
+        abort = asyncio.Event()
+        saved = []
+        driver = Mock()
+
+        async def read(entry, actor):
+            began.set()
+            await asyncio.sleep(0.03)
+
+        async def observe(phase, dispatch, origin, stop):
+            await began.wait()
+            abort.set()
+            raise ValueError('metric refused')
+
+        driver.read = read
+        with self.assertRaisesRegex(ValueError, 'metric refused'):
+            await live.calibration(driver, [{'reader': 'r', 'index': 0}], saved.append, observe, abort, 1)
+        self.assertEqual(len(saved), 1)
+        self.assertIsNone(saved[0]['error_class'])
+
     async def test_http_workload_uses_each_reader_token_and_banks_only_private_response(self):
         with tempfile.TemporaryDirectory() as folder:
             output = Path(folder)
@@ -725,11 +752,16 @@ class DiverseParityAndMemory(unittest.TestCase):
                 (proc / str(pid)).mkdir()
                 (proc / str(pid) / 'cgroup').write_text(f'0::/{name}\n')
                 (proc / str(pid) / 'status').write_text('VmRSS: 2 kB\n')
+                (proc / str(pid) / 'limits').write_text('Max open files 65536 65536 files\n')
+                (proc / str(pid) / 'fd').mkdir()
+                (proc / str(pid) / 'fd/1').touch()
             cap = 28 * 1024**3
             (cgroups / 'engine/memory.max').write_text(str(cap))
             sample = memory.sample(1, 2, engine_cap=cap, server_cap=22 * 1024**3, proc=proc, cgroups=cgroups)
             self.assertEqual(sample['engine']['cgroup_current_bytes'], 3000)
             self.assertEqual(sample['api']['process_rss_bytes'], 2048)
+            self.assertEqual(memory.api_descriptors(2, proc=proc, cgroups=cgroups),
+                [dict(pid=2, open=1, soft=65536, hard=65536)])
             with self.assertRaisesRegex(ValueError, 'cap differs'):
                 memory.sample(1, 2, engine_cap=cap - 1, server_cap=22 * 1024**3, proc=proc, cgroups=cgroups)
 
@@ -757,6 +789,30 @@ class DiverseReference(unittest.TestCase):
 
 
 class DiverseNativeAudit(unittest.TestCase):
+    def test_scope_transport_uses_true_native_identity_and_preserves_setup_caps(self):
+        session = Mock(host_id=10, operation={}, ledger='durable-ledger')
+        client = Mock()
+
+        def result(statement, settings):
+            self.assertEqual(settings['max_threads'], 4)
+            self.assertEqual(settings['max_memory_usage'], 22 * 1024**3)
+            self.assertEqual(settings['max_execution_time'], 600)
+            self.assertEqual(settings['join_algorithm'], 'full_sorting_merge')
+            return Mock(query_id=settings['query_id'], column_names=['n'], result_rows=[(1,)])
+
+        client.query.side_effect = result
+        direct = ScopeTransport(session, client)
+        with patch.object(run.modern, 'admitted'), patch.object(run.modern, 'remaining', return_value=600), \
+                patch.object(run.modern, 'setup_memory_cap', return_value=22 * 1024**3):
+            rows, identity = direct.rows('probe', 'SELECT 1 AS n')
+            self.assertEqual(rows, [{'n': 1}])
+            self.assertEqual(session.record.call_args_list[0].args[0]['query_id'], identity)
+            self.assertEqual(session.record.call_args_list[1].args[0]['query_id'], identity)
+            client.query.side_effect = lambda *args, **kwargs: Mock(query_id='wrong')
+            with self.assertRaisesRegex(ValueError, 'different native identity'):
+                direct.rows('probe', 'SELECT 1 AS n')
+            self.assertFalse(session.record.call_args.args[0]['success'])
+
     def test_native_read_receipts_share_one_flush_but_verify_each_identity(self):
         session = Mock()
         rows = [dict(query_id=key, type='QueryFinish', exception_code=0) for key in ('a', 'b')]
@@ -877,6 +933,124 @@ class DiverseNativeAudit(unittest.TestCase):
 
 
 class DiverseCellPolicy(unittest.TestCase):
+    def test_sql_memo_does_not_mix_live_readers_scopes_or_narrowed_ids(self):
+        renderer = Mock(side_effect=['reader-one', 'reader-two', 'different-groups', 'different-ids', ValueError('denied'), 'later'])
+        cached = memoize_sql(renderer)
+        def compile_for(reader, group, doc):
+            return cached('SELECT x', {'posts': [group]}, member_key=reader, allowed_services=frozenset({'posts'}),
+                document_ids_by_service={'posts': [doc]})
+        self.assertEqual(compile_for('one', 'a', 'doc'), 'reader-one')
+        self.assertEqual(compile_for('one', 'a', 'doc'), 'reader-one')
+        self.assertEqual(compile_for('two', 'a', 'doc'), 'reader-two')
+        self.assertEqual(compile_for('one', 'b', 'doc'), 'different-groups')
+        self.assertEqual(compile_for('one', 'a', 'other-doc'), 'different-ids')
+        with self.assertRaisesRegex(ValueError, 'denied'):
+            compile_for('unknown', 'a', 'doc')
+        self.assertEqual(compile_for('unknown', 'a', 'doc'), 'later')
+        self.assertEqual(renderer.call_count, 6)
+
+    def test_candidate_template_is_byte_identical_to_the_existing_renderer(self):
+        sql = "SELECT p.doc_id FROM posts p WHERE NOT has(p.tags,'ad') ORDER BY p.created_at DESC LIMIT 21"
+        original = Mock(side_effect=arm_satellite_serve.candidate_sql)
+        candidate = cached_candidate(original)
+        for group, after, limit in [('first', None, 22), ('second/quote\'', None, 29),
+                ('other', {'created_ms': 123, 'doc_id': 'docs', 'author_key': 'author'}, 3)]:
+            self.assertEqual(candidate(sql, group, after, limit), arm_satellite_serve.candidate_sql(sql, group, after, limit))
+        original.assert_called_once()
+
+    def test_page_window_bounds_physical_history_without_removing_authority(self):
+        with patch.object(sys, 'path', [str(Path(__file__).resolve().parents[3] / 'api'), *sys.path]):
+            from app.v3.services.safe_query import build_safe_query
+        from sqlglot import exp
+        import dau_windowed_preparation as windowed
+
+        compiled = build_safe_query('SELECT DISTINCT doc_id,author_key,posted_by,body,ad_mode,ad_target '
+            "FROM posts WHERE doc_id IN ('same')", {'posts': ['allowed']}, member_key='reader')
+        keys = (('one', 'same'), ('two', 'same'))
+        sql = windowed.prepare_lookup(compiled, keys)
+        tree = windowed.parse(sql)
+        tables = {node.name: node for node in tree.find_all(exp.Table)}
+        docs = tables['documents'].find_ancestor(exp.Select)
+        links = tables['doc_groups'].find_ancestor(exp.Select)
+        self.assertIn("(author_key, doc_id) IN ((UNHEX('6f6e65'), UNHEX('73616d65')), "
+            "(UNHEX('74776f'), UNHEX('73616d65')))", str(docs.args['where']))
+        self.assertIn("doc_id IN (UNHEX('73616d65'))", str(links.args['where']))
+        self.assertNotIn('deleted =', str(docs.args['where']))
+        self.assertNotIn('deleted =', str(links.args['where']))
+        self.assertTrue({'user_blacklist', 'group_blacklist', 'group_hidden_docs', 'banned_users'} <= tables.keys())
+        self.assertIs(sql, windowed.prepare_lookup(compiled, keys))
+        self.assertNotEqual(sql, windowed.prepare_lookup(compiled, keys[:1]))
+
+    def test_overfetch_authorizes_then_cuts_and_retains_alternative_routes(self):
+        from arm_f import merge_page, key
+
+        def pointer(author, doc, group, ms):
+            return dict(author_key=author, doc_id=doc, group_id=group, created_ms=ms)
+
+        denied, stale, valid, third = (pointer('a', 'd', 'first', 4), pointer('a', 'v', 'first', 3),
+            pointer('a', 'v', 'second', 3), pointer('b', 'w', 'first', 2))
+        fourth = pointer('c', 'z', 'second', 1)
+        routes = {'first': [denied, stale, third], 'second': [valid, fourth]}
+        def fetch(group, after, limit):
+            return [row for row in routes[group] if after is None or key(row) > key(after)][:limit]
+        received = []
+        def authority(window):
+            received.append(window)
+            return [row for row in window if row not in (denied, stale)]
+        self.assertEqual(merge_page(list(routes), 2, fetch, authority, window=4), [valid, third])
+        self.assertEqual(received, [[denied, stale, valid, third, fourth]])
+
+    def test_reader_views_are_checked_before_the_next_shared_delivery(self):
+        import dau_windowed_verify as verify
+
+        calls = []
+        hits = 0
+        packets = {i: dict(profile={'index': i, 'reader': str(i)}, rows=[{'doc_id': 'shared'}],
+            followups=[{}, {}]) for i in range(2)}
+        async def fetch(_http, token, actor):
+            nonlocal hits
+            hits += 1
+            calls.append(('http', actor['index']))
+            return dict(request_ids=[token], rows=[{'doc_id': 'shared'}], followups=[{}, {}, {'shared': hits}])
+        def raw(_session, packet, _label):
+            index, = packet.keys()
+            calls.append(('raw', index))
+            return {}, {index: {'shared': hits}}
+        http = SimpleNamespace(observation=lambda identity: {'fanout': {'prepare_path': 'windowed'}})
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)
+            index = path / 'dau-reader-oracles/oracle-index.json'
+            index.parent.mkdir()
+            index.write_text('{}')
+            with patch.object(verify, 'fetch', fetch), patch.object(verify, 'views', raw):
+                asyncio.run(verify.verify(path, None, http, packets, {'0': 'a', '1': 'b'}, {}, path,
+                    comparison={'exact_ordered_parity': 'PASS'}))
+            self.assertEqual(json.loads((path / 'preparation-oracle-parity.json').read_bytes())['readers'], 2)
+        self.assertEqual(calls, [('http', 0), ('raw', 0), ('http', 1), ('raw', 1)])
+
+    def test_unique_canonical_prepare_batches_full_keys_but_collision_still_partitions(self):
+        calls, inside = [], []
+        endpoint = SimpleNamespace(ch=SimpleNamespace(execute_query=lambda sql: calls.append(sql)))
+        def canonical(rows, reader, groups):
+            inside.append(arm_f_prepare.inside_batched_prepare.get())
+            endpoint.ch.execute_query('SELECT trusted')
+            return rows
+        bound = Mock(side_effect=canonical)
+        endpoint._canonical_prepare_docs = bound
+        arm_f_prepare.install(endpoint, batch_unique_ids=True)
+        first, second = dict(author_key='a', doc_id='one'), dict(author_key='b', doc_id='two')
+        scopes = {'posts': ['group']}
+        self.assertEqual(endpoint._canonical_prepare_docs([first, second], 'reader', scopes), [first, second])
+        bound.assert_called_once_with([first, second], 'reader', scopes)
+        self.assertEqual(len(calls), 1)
+        self.assertIn("WHERE (author_key,doc_id) IN (('a','one'),('b','two'))", calls[0])
+        endpoint._canonical_prepare_docs([first, dict(second, doc_id='one')], 'reader', scopes)
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(inside, [True, False, False])
+        self.assertFalse(arm_f_prepare.inside_batched_prepare.get())
+        self.assertTrue(calls[1].endswith("WHERE author_key='a'"))
+        self.assertTrue(calls[2].endswith("WHERE author_key='b'"))
+
     def test_batched_membership_counts_preserve_recipient_sets_and_required_readers(self):
         groups = ['a', 'b']
         expected = {'a': {'reader'}, 'b': {'other'}}
@@ -936,6 +1110,31 @@ class DiverseCellPolicy(unittest.TestCase):
 
 
 class DiverseLiveReceipt(unittest.TestCase):
+    def test_calibration_retry_preserves_old_cell_and_refuses_measured_arrivals(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            live_output = root / 'cells/dau-sustain/live'
+            live_output.mkdir(parents=True)
+            records = live_output / 'reads.jsonl'
+            records.write_text('{"phase":"A"}\n')
+            session = Mock()
+            with self.assertRaisesRegex(ValueError, 'measured or warm-up'):
+                live.preserve_precalibration_cell(root, session)
+            session.rows.assert_not_called()
+            records.write_text('{"phase":"CAL"}\n')
+            run.save(live_output / 'calibration.json', dict(counts={'failed': 0}, drained=True))
+            with self.assertRaisesRegex(ValueError, 'successful calibration'):
+                live.preserve_precalibration_cell(root, session)
+            run.save(live_output / 'calibration.json', dict(counts={'failed': 12}, drained=False))
+            session.rows.return_value = ([{'n': 0}], 'native')
+            session.native.return_value = dict(query_id='native', type='QueryFinish', exception_code=0)
+            with patch.object(live.transport, 'connect') as connect:
+                connect.return_value.__enter__.return_value = session
+                prior = live.preserve_precalibration_cell(root, session)
+            self.assertFalse(live_output.exists())
+            self.assertEqual((prior / 'live/reads.jsonl').read_text(), '{"phase":"CAL"}\n')
+            self.assertEqual(run.read(prior / 'live/calibration.json')['counts']['failed'], 12)
+
     def test_saturation_uses_successful_completions_after_a_full_sixty_seconds(self):
         rows = [dict(phase='A', finished_s=30, error_class=None)] * 449 + [
             dict(phase='W', finished_s=10, error_class=None), dict(phase='A', finished_s=45, error_class='http_429')]

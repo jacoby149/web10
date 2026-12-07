@@ -35,6 +35,40 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-11-30: Share canonical SQL syntax, not authorization
+
+The DAU-only form compiler matches exact captured SQL or server-owned binder
+forms and binds constrained principal, group and document literals after the
+live API gate. The shared store binds derived resolution to the full live
+inputs and an observed canonical policy version. A version change advances
+the namespace and refuses the stale certified path; contention only defers
+cache bookkeeping or uses the original computation. Byte-equivalence,
+version rollover and missing-service controls pass offline; 150 exact
+native responses passed with unchanged grants. No production cache or live
+revocation test follows. [Contract](../../research/experiments/costfn/DAU-SHARED-QUERY-FORMS.md).
+
+### 2026-11-27: Reuse compiled candidate syntax, not authorization
+
+The DAU-only candidate template is keyed by the full trusted compiled SQL
+after the live authorization gate. The original renderer still validates it,
+and cursor and group literals match the old output. Canonical prepare can
+batch unique document IDs only with an outer exact `(author_key, doc_id)`
+selector after the existing permission/history SQL; same-ID collisions keep
+the author partitions and missing authority is still refused. This is scoped
+research optimization, not a production permission or assurance change.
+
+The isolated compiler and copy-rewrite caches retain exact structural inputs
+including the current principal, readable groups, service set, and requested
+IDs. They cache neither permission decisions nor rows; a different input
+recompiles, rejection is not cached, and native history and policy SQL still
+execute on every served read.
+
+The internal batched-prepare context is set by the server binder, never by an
+HTTP input. Its exact-key lookup still runs live F certification and the
+canonical permission compiler; it only skips the feed and tally recognizers
+that cannot route that lookup. The page's tally SQL is reused after actual
+route and target verification, never before it.
+
 ### 2026-11-27: Isolated benchmark read certificates do not authorize writes
 
 The opt-in sustained DAU cell checks the live resolved reader scope against

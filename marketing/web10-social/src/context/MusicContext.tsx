@@ -4,7 +4,7 @@ import { sourceFromMedia, resolveManifestHref } from '@web10/discover/video-sour
 import type { MusicTrack } from '@/data/feed';
 import type { MediaRecord } from '@/data/types';
 import { readMusicTrack } from '@/data/music';
-import { musicTitle, musicArtist, musicTrackKey } from '@/data/musicTrack';
+import { musicTitle, musicArtist, musicTrackKey, listeningTag } from '@/data/musicTrack';
 import { feedMediaSession } from './feedMediaSession';
 
 export type { MusicTrack } from '@/data/feed';
@@ -236,7 +236,7 @@ export function MusicProvider({ children, sessionKey }: { children: ReactNode; s
     update({ error: null });
     log('refresh requested');
     try {
-      const track = await readMusicTrack(s.current.post._id);
+      const track = await (listeningTag(s.current.post) === 'podcast' ? readMusicTrack(s.current.post._id, 'podcast') : readMusicTrack(s.current.post._id));
       if (attempt.current !== generation || activeElement() !== element) return;
       if (!track?.media.url) throw new Error('Unavailable track');
       const queue = [...snapshot.current.queue];

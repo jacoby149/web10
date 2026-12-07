@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { ReliableImage } from '@web10/discover/image';
 import { ReliableVideo } from '@web10/discover/video';
 import { useEditor, EditorContent } from '@tiptap/react';
@@ -34,14 +34,27 @@ import { VideoEditorSheet } from './VideoEditorSheet';
 import type { VideoEditResult } from './VideoEditorSheet';
 import { VideoThumbnailSheet } from './VideoThumbnailSheet';
 import { editVideo, isNoopEdit } from '@/lib/videoEditing';
+import { isShortCrop, isVideoCrop } from '@/lib/shortCrop';
+import { ensureDraftActive, makePublishMarker, UncertainPostPublish } from '@/lib/publishRecovery';
 import { markdownToHtml } from '@/lib/markdownHtml';
 import { DiscoverAudience } from './DiscoverAudience';
-import { MusicTagToggle } from './MusicTagToggle';
+import { ListeningTagToggle } from './ListeningTagToggle';
 import { PostLocationField } from './PostLocationField';
 import type { MediaPostDraft } from '@/components/Uploads/uploadState';
 import { EditorMentions } from '@/components/shared/EditorMentions';
 import { AccessRecovery } from '@/components/shared/AccessRecovery';
 import { API_ORIGIN } from '@/lib/origins';
+
+const videoDestinations = [
+  { value: 'original', label: 'Original video', hint: 'Posts and Video' },
+  { value: 'both', label: 'Video + Short', hint: 'Original in Posts and Video; crop in Shorts' },
+  { value: 'short', label: 'Short only', hint: 'Only the 9:16 crop, in Posts and Shorts' },
+] as const;
+const portraitDestinations = [
+  { value: 'video', label: 'Video only', hint: 'Only the 16:9 crop, in Posts and Video' },
+  { value: 'both', label: 'Video + Short', hint: 'Landscape crop in Posts and Video; original in Shorts' },
+  { value: 'original', label: 'Short only', hint: 'Your original in Posts and Shorts' },
+] as const;
 
 let nextMediaId = 0;
 
@@ -122,7 +135,7 @@ interface AttachedMedia {
    *  raw original (video-experience.md: "the node never sees the original"). */
   edited?: boolean;
   /** The in-flight post phase for this item (encode → upload). */
-  postPhase?: 'encoding' | 'uploading';
+  postPhase?: 'encoding' | 'uploading' | 'uploadingShort';
   /** 0 → 1 progress for the current postPhase. */
   postProgress?: number;
   /** The album art file for an audio item (optional — the track's cover). */
@@ -267,7 +280,7 @@ function MediaTrayItem({
           <Loader2 className="w-5 h-5 animate-spin text-brand" />
           {item.postPhase && (
             <span className="font-mono text-[0.6875rem] tabular-nums text-foreground" data-testid="media-post-progress">
-              {item.postPhase === 'encoding' ? 'Encoding' : 'Uploading'} {Math.round((item.postProgress ?? 0) * 100)}%
+              {item.postPhase === 'encoding' ? 'Encoding' : item.postPhase === 'uploadingShort' ? 'Uploading Shorts crop' : 'Uploading'} {Math.round((item.postProgress ?? 0) * 100)}%
             </span>
           )}
         </div>
@@ -431,6 +444,7 @@ export default function PostComposer({
   groups,
   editingPost,
   draftText,
+  draftSignal,
   compact = false,
   chromeless = false,
   onQueueMediaPost,
@@ -464,6 +478,7 @@ export default function PostComposer({
    */
   editingPost?: PostRecord;
   draftText?: string;
+  draftSignal?: AbortSignal;
   /**
    * Compact (collapsed) mode: the composer rests as a single-line "What's on
    * your mind?" bar and expands to the full form on focus. The Discover
@@ -514,6 +529,8 @@ export default function PostComposer({
   const retainedEditRefs = (editingPost?.media_refs || []).filter((ref) => !removedEditMediaIds.has(mediaRefId(ref)));
   const [uploading, setUploading] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [pendingPublish, setPendingPublish] = useState<UncertainPostPublish | null>(null);
+  const submissionInFlight = useRef(false);
   const [audienceBusy, setAudienceBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [accessBlocked, setAccessBlocked] = useState(false);
@@ -525,6 +542,27 @@ export default function PostComposer({
     console.log('[social-composer] submission failed; retaining draft', { accessBlocked: blocked });
     setAccessBlocked(blocked);
     setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
+  }
+
+  async function submitDraft() {
+    // Claim synchronously: disabled state only updates after React renders.
+    if (submissionInFlight.current || draftSignal?.aborted) return;
+    submissionInFlight.current = true;
+    try {
+      if (pendingPublish) {
+        setPosting(true);
+        try {
+          const found = await pendingPublish.check();
+          if (draftSignal?.aborted) return;
+          if (found) completeSuccessfulPost();
+          else setError('This post still couldn’t be verified. You can check again; no second post was sent.');
+        } finally { setPosting(false); }
+        return;
+      }
+      await (editingPost ? handleSaveEdit() : handleSubmit());
+    } finally {
+      submissionInFlight.current = false;
+    }
   }
   const [dragOver, setDragOver] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -543,6 +581,31 @@ export default function PostComposer({
   const [albums, setAlbums] = useState<AdAlbum[]>([]);
   const [loadingAds, setLoadingAds] = useState(false);
   const [editingMediaId, setEditingMediaId] = useState<number | null>(null);
+  const [destinationEditorOpen, setDestinationEditorOpen] = useState(false);
+  const [videoDestination, setVideoDestination] = useState<(typeof videoDestinations | typeof portraitDestinations)[number]['value']>('original');
+  const destinationId = useId();
+  const [destinationCrop, setDestinationCrop] = useState<{ original: File; target: 'video' | 'shorts'; result: VideoEditResult } | null>(null);
+  const savedCrop = useRef<{ scope: string; file: File; altText: string; record: MediaRecord } | null>(null);
+  const videoSource = mediaItems.length === 1 && mediaItems[0].isVideo && !mediaItems[0].processing
+    && !mediaItems[0].error && mediaItems[0].height > 0 && mediaItems[0].width > 0
+    ? mediaItems[0] : undefined;
+  const portraitSource = !!videoSource && videoSource.width < videoSource.height;
+  const bothVersions = !!videoSource && videoDestination === 'both';
+  const cropRequired = !!videoSource && videoDestination !== 'original';
+  const cropTarget = portraitSource ? (cropRequired ? 'video' : undefined) : cropRequired ? 'shorts' : 'video';
+  const activeCrop = destinationCrop?.original === videoSource?.file && destinationCrop?.target === cropTarget
+    ? destinationCrop?.result : undefined;
+  const cropOnly = !!activeCrop && !bothVersions;
+  const previousVideoFile = useRef<File | undefined>(undefined);
+  const currentVideoFile = videoSource?.file;
+  useEffect(() => {
+    if (previousVideoFile.current === currentVideoFile) return;
+    previousVideoFile.current = currentVideoFile;
+    setDestinationCrop(null);
+    setDestinationEditorOpen(false);
+    setVideoDestination('original');
+    savedCrop.current = null;
+  }, [currentVideoFile]);
   // The video thumbnail picker (video-experience.md "Cover frame pick"):
   // which tray item's poster the sheet is choosing.
   const [thumbnailMediaId, setThumbnailMediaId] = useState<number | null>(null);
@@ -551,6 +614,8 @@ export default function PostComposer({
   // `music` tag the dedicated audio flow sets, so the post appears in the
   // Music tab and the author's profile Music section.
   const [markAsMusic, setMarkAsMusic] = useState(false);
+  const [markAsPodcast, setMarkAsPodcast] = useState(false);
+  const podcastEligible = mediaItems.length === 1 && (mediaItems[0].isAudio || mediaItems[0].isVideo);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragIdRef = useRef<number | null>(null);
 
@@ -1056,6 +1121,7 @@ export default function PostComposer({
       setPosting(true);
       try {
         await createRepost(repostingTo, markdown, authorAs, groups);
+        ensureDraftActive(draftSignal);
         // Group reposts never use the human's follower delivery path.
         if (!authorAs) {
           try {
@@ -1067,8 +1133,10 @@ export default function PostComposer({
         editor?.commands.clearContent();
         setHasText(false);
         setMediaItems([]);
-        onRepostCancel?.();
-        onPostCreated?.();
+        if (!draftSignal?.aborted) {
+          onRepostCancel?.();
+          onPostCreated?.();
+        }
       } catch (e) {
         console.error('Failed to create repost:', e);
         showSubmitError(e);
@@ -1084,14 +1152,23 @@ export default function PostComposer({
       setError('Fix the highlighted media issues before posting.');
       return;
     }
+    if (mediaItems.some(item => item.processing)) {
+      setError('Wait for your media to finish loading before posting.');
+      return;
+    }
+    if (cropRequired && !activeCrop) {
+      setError(portraitSource ? 'Apply a 16:9 crop for Video before posting.' : 'Apply a 9:16 crop for Shorts before posting.');
+      return;
+    }
 
     setUploading(true);
 
     try {
       const mediaRecords: MediaRecord[] = [];
+      const isPodcast = markAsPodcast && podcastEligible;
 
-      if (onQueueMediaPost && mediaItems.length) {
-        if (mediaItems.some(item => item.processing)) throw new Error('Wait for your media to finish loading before posting.');
+      if (onQueueMediaPost && mediaItems.length && !activeCrop) {
+        ensureDraftActive(draftSignal);
         const human = getWapi()?.readToken();
         if (!human || !draftHuman || human.provider !== draftHuman.provider || human.username !== draftHuman.username) {
           throw new Error('The account changed. Reopen the composer under the intended account before posting.');
@@ -1106,7 +1183,8 @@ export default function PostComposer({
           authorLabel: selectedGroup?.name || profile?.display_name || 'You',
           groups: groups ? [...groups] : undefined,
           pinnedAdId: pinnedAd?._id,
-          markAsMusic,
+          markAsMusic: markAsMusic && !isPodcast,
+          ...(isPodcast ? { markAsPodcast: true } : {}),
           media: mediaItems.map(item => ({
             file: item.file, width: item.width, height: item.height, duration: item.duration,
             altText: item.altText, edited: item.edited, albumArt: item.albumArt,
@@ -1122,12 +1200,23 @@ export default function PostComposer({
           return;
         }
       }
+      ensureDraftActive(draftSignal);
 
       const mediaService = visibility === 'public' ? 'public_media' : 'media';
       const uploader = getWapi()?.readToken();
       const uploadScope = uploader ? JSON.stringify([API_ORIGIN, uploader.provider, uploader.username, mediaService]) : null;
+      function ensureCropOwner() {
+        ensureDraftActive(draftSignal);
+        if (!activeCrop) return;
+        const current = getWapi()?.readToken();
+        if (!current || !draftHuman || current.provider !== draftHuman.provider || current.username !== draftHuman.username) {
+          throw new Error('The account changed. Reopen the composer under the intended account before posting.');
+        }
+      }
+      ensureCropOwner();
 
-      for (const item of mediaItems) {
+      for (const item of cropOnly ? [] : mediaItems) {
+        ensureDraftActive(draftSignal);
         const completed = completedUploads.current.get(item.id);
         if (uploadScope && completed?.scope === uploadScope && completed.file === item.file
           && completed.altText === item.altText && completed.albumArt === item.albumArt && completed.thumbnail === item.thumbnail) {
@@ -1148,6 +1237,7 @@ export default function PostComposer({
           }
 
           record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
             file: item.file,
             thumbnailFile: albumArtFile,
             durationSeconds: Math.round(item.duration * 100) / 100,
@@ -1181,6 +1271,7 @@ export default function PostComposer({
             patchItem(item.id, { postPhase: 'encoding', postProgress: 0 });
             const result = await editVideo(item.file, {
               onProgress: (f) => patchItem(item.id, { postProgress: f }),
+              signal: draftSignal,
             });
             fileToUpload = new File(
               [result.blob],
@@ -1219,6 +1310,7 @@ export default function PostComposer({
           }
 
           record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
             file: fileToUpload,
             thumbnailFile: posterFile,
             width: info.width,
@@ -1234,6 +1326,7 @@ export default function PostComposer({
           const thumbFile = new File([thumb.blob], `thumb-${Date.now()}.webp`, { type: thumb.mimeType });
 
           record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
             file: item.file,
             thumbnailFile: thumbFile,
             width: item.width,
@@ -1251,6 +1344,34 @@ export default function PostComposer({
           });
         }
       }
+
+      let cropMediaId: string | undefined;
+      if (activeCrop && videoSource) {
+        ensureCropOwner();
+        if (bothVersions && mediaRecords.length !== 1) throw new Error('The original video was not confirmed. Try posting again.');
+        const saved = savedCrop.current;
+        if (uploadScope && saved?.scope === uploadScope && saved.file === activeCrop.file && saved.altText === videoSource.altText) {
+          cropMediaId = saved.record._id;
+        } else {
+          const poster = await captureVideoPoster(activeCrop.file);
+          ensureCropOwner();
+          const record = await uploadMedia({
+            ...(draftSignal && { signal: draftSignal }),
+            file: activeCrop.file,
+            thumbnailFile: new File([poster.blob], `crop-poster-${Date.now()}.webp`, { type: poster.mimeType }),
+            width: activeCrop.width, height: activeCrop.height, durationSeconds: activeCrop.duration,
+            service: mediaService, altText: videoSource.altText || undefined,
+            onProgress: (p) => patchItem(videoSource.id, { postPhase: cropTarget === 'shorts' ? 'uploadingShort' : 'uploading', postProgress: p }),
+          });
+          ensureCropOwner();
+          cropMediaId = record._id;
+          if (uploadScope && cropMediaId) savedCrop.current = { scope: uploadScope, file: activeCrop.file, altText: videoSource.altText, record };
+        }
+        if (!cropMediaId || cropMediaId === mediaRecords[0]?._id) throw new Error('The crop was not confirmed. Try posting again.');
+      }
+      const originalRefs = mediaRecords.map(m => m._id!).filter(Boolean);
+      const publishedRefs = cropMediaId && (cropOnly || portraitSource) ? [cropMediaId] : originalRefs;
+      const linkedShort = bothVersions ? (portraitSource ? originalRefs[0] : cropMediaId) : undefined;
 
       setPosting(true);
       // A short (shorts.md): exactly one video, 9:16 (width < height). The
@@ -1278,8 +1399,9 @@ export default function PostComposer({
       // from vertical marked videos, so they never reached the Music tab (the
       // prod report: the Sam Hanks performance videos carry only ['short']).
       const composerTags: string[] = [];
-      if (isShort) composerTags.push('short');
-      if (isMusic || isMarkedMusic) composerTags.push('music');
+      if ((isShort && !cropOnly) || (cropMediaId && cropTarget === 'shorts')) composerTags.push('short');
+      if (isPodcast) composerTags.push('podcast');
+      else if (isMusic || isMarkedMusic) composerTags.push('music');
       // Keep explicit destinations; otherwise use the group's memberships.
       let targetGroups: string[] | undefined = groups;
       if (authorAs) {
@@ -1297,11 +1419,14 @@ export default function PostComposer({
         console.log('[social-composer] audience resolved', { public: visibility === 'public', destinations: targetGroups.length });
       }
 
+      ensureCropOwner();
       const postRecord = await createPost(
         {
           title: title.trim() || undefined,
           text: markdown,
-          media_refs: mediaRecords.map((m) => m._id!).filter(Boolean),
+          media_refs: publishedRefs,
+          ...(publishedRefs.length && { client_publish_id: makePublishMarker() }),
+          ...(linkedShort && { short_media_ref: linkedShort, ...(portraitSource && { short_media_original: true }) }),
           visibility,
           ...(location.trim() ? { location: { name: location.trim() } } : {}),
           created_at: new Date().toISOString(),
@@ -1310,7 +1435,9 @@ export default function PostComposer({
         targetGroups,
         pinnedAd ? { mode: 'pinned', target: pinnedAd._id } : undefined,
         authorAs || undefined,
+        ...(draftSignal ? [draftSignal] as const : []),
       );
+      ensureDraftActive(draftSignal);
 
       // Fan-out to followers' inboxes (public posts only)
       if (visibility === 'public' && !authorAs) {
@@ -1321,22 +1448,14 @@ export default function PostComposer({
         }
       }
 
-      mediaItems.forEach((item) => previewUrlsRef.current.delete(item.previewUrl));
-      previewUrlsRef.current.clear();
-      setTitle('');
-      setLocation('');
-      setLocationOpen(false);
-      editor?.commands.clearContent();
-      setHasText(false);
-      setMediaItems([]);
-      setPinnedAd(null);
-      completedUploads.current.clear();
-      onPostCreated?.();
+      completeSuccessfulPost();
     } catch (e) {
-      console.error('Failed to create post:', e);
+      if (draftSignal?.aborted) return;
+      console.warn('[social-composer] post attempt failed', { errorType: e instanceof Error ? e.name : 'unknown' });
       // Drop the in-flight phase so the tray returns to a retryable state
       // (a stuck "Uploading 45%" spinner would read as still working).
       setMediaItems((prev) => prev.map((item) => (item.postPhase ? { ...item, postPhase: undefined, postProgress: undefined } : item)));
+      if (e instanceof UncertainPostPublish) setPendingPublish(e);
       showSubmitError(e);
     } finally {
       setUploading(false);
@@ -1344,12 +1463,34 @@ export default function PostComposer({
     }
   }
 
+  function completeSuccessfulPost() {
+    if (draftSignal?.aborted) return;
+    mediaItems.forEach(item => previewUrlsRef.current.delete(item.previewUrl));
+    previewUrlsRef.current.clear();
+    setTitle('');
+    setLocation('');
+    setLocationOpen(false);
+    editor?.commands.clearContent();
+    setHasText(false);
+    setMediaItems([]);
+    setMarkAsPodcast(false);
+    setPinnedAd(null);
+    setError(null);
+    setPendingPublish(null);
+    completedUploads.current.clear();
+    savedCrop.current = null;
+    setDestinationCrop(null);
+    setVideoDestination('original');
+    onPostCreated?.();
+  }
+
   // A plain repost (no comment, no media) is valid — the repost itself is the
   // content. Otherwise the post needs text or media. In edit mode, a save is
   // valid as long as the post still has some content (text / title / media).
   const canPost = isEditing
     ? (hasText || title.trim() || retainedEditRefs.length) && !posting && !audienceBusy
-    : (hasText || title.trim() || mediaItems.length || !!repostingTo) && !uploading && !posting;
+    : (hasText || title.trim() || mediaItems.length || !!repostingTo) && !uploading && !posting
+      && !destinationEditorOpen && (!cropRequired || !!activeCrop) && !mediaItems.some(item => item.processing);
   const hasErroredMedia = mediaItems.some((item) => item.error);
   const initials = (profile?.display_name || '?').charAt(0).toUpperCase();
   // The account the post is being created AS (the identity row). Read from the
@@ -1507,7 +1648,7 @@ export default function PostComposer({
                   sets the same `music` tag the audio flow sets, so the post
                   appears in the Music tab and the author's profile Music
                   section. No audio file, album art, or metadata required. */}
-              {mediaItems.some((m) => m.isVideo) && !isEditing && (
+              {mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
                 <label className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface p-3 cursor-pointer select-none" data-testid="mark-as-music-toggle">
                   <input
                     type="checkbox"
@@ -1523,33 +1664,61 @@ export default function PostComposer({
                 </label>
               )}
 
-              {/* The "mark as music" toggle in edit mode (music.md): shown when
-                  the post has video OR audio media — a video CAN be music
-                  (opt-in), and an audio post's auto-set `music` tag can be
-                  REMOVED here (the choice, both directions). Saves separately
-                  from post content (like the Discover audience control) —
-                  toggling writes the tag via updatePost. */}
-              {isEditing && editMedia.some((m) => m.mime_type?.startsWith('video/') || m.mime_type?.startsWith('audio/')) && (
-                <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Mark as music" data-testid="edit-mark-as-music">
-                  <div className="flex items-center gap-2">
-                    <Music className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-                    <p className="text-sm font-medium">Mark as music</p>
+              {!isEditing && !repostingTo && podcastEligible && (
+                <label className="mt-3 flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface p-3">
+                  <input type="checkbox" aria-label="Mark as podcast" checked={markAsPodcast} disabled={posting || uploading} onChange={event => {
+                    setMarkAsPodcast(event.target.checked);
+                    if (event.target.checked) setMarkAsMusic(false);
+                  }} className="h-4 w-4 shrink-0 accent-brand focus-visible:ring-2 focus-visible:ring-ring" />
+                  <span className="text-sm text-foreground">Mark as podcast</span>
+                  <span className="ml-auto text-right text-xs text-muted-foreground">Public episodes appear in Podcasts</span>
+                </label>
+              )}
+
+              {videoSource && !isEditing && !repostingTo && (
+                <fieldset disabled={uploading || posting} className="mt-3 rounded-lg border border-border bg-surface px-3 pb-2">
+                  <legend className="px-1 text-sm font-medium">Post video as</legend>
+                  {(portraitSource ? portraitDestinations : videoDestinations).map(choice => (
+                    <label key={choice.value} className="flex min-h-11 cursor-pointer items-center gap-2 px-1 py-1">
+                      <input type="radio" name={destinationId} value={choice.value} checked={videoDestination === choice.value}
+                        onChange={() => setVideoDestination(choice.value)} className="accent-brand focus-visible:ring-2 focus-visible:ring-ring" />
+                      <span className="flex flex-col">
+                        <span className="text-sm font-medium">{choice.label}</span>
+                        <span className="text-xs text-muted-foreground">{choice.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                  {cropTarget && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
+                      {activeCrop && <span className="text-sm text-muted-foreground" role="status">Crop ready</span>}
+                      {!activeCrop && !cropRequired && <span className="text-xs text-muted-foreground">Optional</span>}
+                      <Button type="button" variant="outline" className="min-h-11" data-testid="composer-short-cut"
+                        onClick={() => setDestinationEditorOpen(true)}>{activeCrop ? (cropTarget === 'shorts' ? 'Edit Shorts crop' : 'Edit Video crop') : (cropTarget === 'shorts' ? 'Crop for Shorts' : 'Crop for Video')}</Button>
+                      {activeCrop && !cropRequired && <Button type="button" variant="ghost" className="min-h-11"
+                        onClick={() => { setDestinationCrop(null); savedCrop.current = null; }}>Use uncropped video</Button>}
+                    </div>
+                  )}
+                </fieldset>
+              )}
+
+              {editingPost?._id && (
+                <section className="mt-3 space-y-2 rounded-lg border border-border bg-surface p-3" aria-label="Post placement">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <p className="text-sm font-medium">Post placement</p>
+                    <p className="text-xs text-muted-foreground">Changes here save separately from the post.</p>
                   </div>
-                  <p className="text-xs text-muted-foreground">Appears in the Music tab and the author's profile Music section. This saves separately from post content.</p>
-                  <MusicTagToggle
-                    docId={editingPost._id || ''}
-                    initialTags={editingPost.tags || []}
-                    authorAs={authorAs || undefined}
-                    disabled={posting}
-                    onBusyChange={setAudienceBusy}
-                  />
+                  {editMedia.some(m => /^(audio|video)\//.test(m.mime_type || '')) && (
+                    <ListeningTagToggle key={editingPost._id} docId={editingPost._id} initialTags={editingPost.tags || []}
+                      authorAs={authorAs || undefined} disabled={posting || audienceBusy} onBusyChange={setAudienceBusy} />
+                  )}
+                  <DiscoverAudience docId={editingPost._id} authorAs={authorAs || undefined}
+                    disabled={posting || audienceBusy} onBusyChange={setAudienceBusy} />
                 </section>
               )}
 
               {/* Edit mode: the post's current media, remove-only (you can't
                   attach new media to an existing post). Each item has a remove
                   button; the survivors are written back on save. */}
-              {editingPost?._id && <DiscoverAudience docId={editingPost._id} authorAs={authorAs || undefined} disabled={posting} onBusyChange={setAudienceBusy} />}
               {isEditing && editMedia.length > 0 && (
                 <div className="mt-3" data-testid="edit-media-grid">
                   <p className="mb-2 text-xs font-medium text-muted-foreground">Media — tap × to remove</p>
@@ -1589,7 +1758,7 @@ export default function PostComposer({
                 </div>
               )}
 
-              {error && accessBlocked && <AccessRecovery error={error} onRetry={() => { void (isEditing ? handleSaveEdit() : handleSubmit()); }} />}
+              {error && accessBlocked && <AccessRecovery error={error} onRetry={() => { void submitDraft(); }} />}
               {error && !accessBlocked && (
                 <div className="mt-3 flex items-center gap-2 text-sm text-danger" role="alert" data-testid="composer-error">
                   <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -1748,19 +1917,19 @@ export default function PostComposer({
            <Button
              variant="brand"
              size="default"
-             disabled={!canPost || hasErroredMedia}
-             onClick={isEditing ? handleSaveEdit : handleSubmit}
+             disabled={pendingPublish ? posting : !canPost || hasErroredMedia}
+             onClick={submitDraft}
              data-testid="post-submit"
              className="mt-3 h-11 w-full font-semibold"
            >
-              {posting ? (
+               {posting || uploading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  {isEditing ? 'Saving…' : repostingTo ? 'Reposting…' : 'Posting…'}
+                   {pendingPublish ? 'Checking post status…' : posting ? (isEditing ? 'Saving…' : repostingTo ? 'Reposting…' : 'Posting…') : 'Preparing media…'}
                 </>
               ) : (
                 <>
-                  {isEditing
+                   {pendingPublish ? 'Check post status' : isEditing
                     ? 'Save'
                     : repostingTo
                       ? <><Repeat2 className="w-3.5 h-3.5" strokeWidth={2} /> Repost</>
@@ -1792,11 +1961,19 @@ export default function PostComposer({
       />
 
       <VideoEditorSheet
-        open={editingMediaId !== null}
-        file={mediaItems.find((m) => m.id === editingMediaId)?.file ?? null}
-        onClose={() => setEditingMediaId(null)}
+        open={editingMediaId !== null || destinationEditorOpen}
+        file={destinationEditorOpen ? videoSource?.file ?? null : mediaItems.find((m) => m.id === editingMediaId)?.file ?? null}
+        cropFor={destinationEditorOpen ? cropTarget : undefined}
+        onClose={() => { setEditingMediaId(null); setDestinationEditorOpen(false); }}
         onEdited={(result) => {
-          if (editingMediaId !== null) handleVideoEdited(editingMediaId, result);
+          if (destinationEditorOpen && videoSource && cropTarget) {
+            const invalid = validateMedia(result.file);
+            const matchesRatio = cropTarget === 'shorts' ? isShortCrop(result.width, result.height) : isVideoCrop(result.width, result.height);
+            if (invalid || !matchesRatio) throw new Error(invalid?.message || `The crop must be ${cropTarget === 'shorts' ? '9:16' : '16:9'}. Try again.`);
+            setDestinationCrop({ original: videoSource.file, target: cropTarget, result });
+            savedCrop.current = null;
+            setDestinationEditorOpen(false);
+          } else if (editingMediaId !== null) handleVideoEdited(editingMediaId, result);
         }}
       />
 

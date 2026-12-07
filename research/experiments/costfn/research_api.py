@@ -194,6 +194,10 @@ class TimingCapture(logging.Handler):
 logging.getLogger().addHandler(TimingCapture())
 
 
+def request_observer(observation):
+    print("COSTFN_REQUEST=" + json.dumps(observation), flush=True)
+
+
 async def application(scope, receive, send):
     if scope["type"] != "http":
         return await app(scope, receive, send)
@@ -223,5 +227,7 @@ async def application(scope, receive, send):
         # This includes queueing AND middleware/encoding/transport work. Not an exact queue timer.
         if "phases_ms" in observation:
             observation["outside_handler_ms"] = observation["asgi_ms"] - observation["phases_ms"]["total"]
-        print("COSTFN_REQUEST=" + json.dumps(observation), flush=True)
-        current.reset(token)
+        try:
+            request_observer(observation)
+        finally:
+            current.reset(token)

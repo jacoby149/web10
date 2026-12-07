@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { editVideo, formatTimecode } from '@/lib/videoEditing';
 import { loadFFmpeg } from '@/lib/ffmpegEngine';
+import { SHORT_CROP_RATIO, VIDEO_CROP_RATIO } from '@/lib/shortCrop';
 
 export interface VideoEditResult {
   file: File;
@@ -45,17 +46,21 @@ export function VideoEditorSheet({
   file,
   onClose,
   onEdited,
+  cropFor,
 }: {
   open: boolean;
   file: File | null;
   onClose: () => void;
   onEdited: (result: VideoEditResult) => void;
+  cropFor?: 'shorts' | 'video';
 }) {
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [startTime, setStartTime] = useState(0);
   const [endTime, setEndTime] = useState(0);
-  const [ratio, setRatio] = useState<number | null>(null);
+  const [selectedRatio, setRatio] = useState<number | null>(null);
+  const ratio = cropFor === 'shorts' ? SHORT_CROP_RATIO : cropFor === 'video' ? VIDEO_CROP_RATIO : selectedRatio;
+  const label = cropFor === 'shorts' ? 'Crop for Shorts' : cropFor === 'video' ? 'Crop for Video' : 'Edit video';
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // True while the ffmpeg.wasm core is still downloading (first open only —
@@ -66,6 +71,27 @@ export function VideoEditorSheet({
   const timelineRef = useRef<HTMLDivElement>(null);
   const playheadRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number>(0);
+  const activeEdit = useRef<AbortController | null>(null);
+
+  const closeEditor = useCallback(() => {
+    activeEdit.current?.abort();
+    activeEdit.current = null;
+    onClose();
+  }, [onClose]);
+
+  // This modal is nested within NewPostSheet. Consume Escape before the
+  // parent document listener can discard the whole draft.
+  useEffect(() => {
+    if (!open || !file) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeEditor();
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => document.removeEventListener('keydown', onKey, true);
+  }, [open, file, closeEditor]);
 
   // One object URL per file — a fresh URL per render would restart playback
   // on every timeupdate and leak.
@@ -86,7 +112,11 @@ export function VideoEditorSheet({
       setProcessing(false);
       setError(null);
     }
-  }, [open, file]);
+    return () => {
+      activeEdit.current?.abort();
+      activeEdit.current = null;
+    };
+  }, [open, file, cropFor]);
 
   // Pre-warm the ffmpeg.wasm core the moment the sheet opens (the intent
   // signal) — the ~32MB download runs in the background while the user adjusts
@@ -242,7 +272,9 @@ export function VideoEditorSheet({
   const hasEdits = trimmed || ratio !== null;
 
   const handleApply = useCallback(async () => {
-    if (!file || !duration || processing || preparing) return;
+    if (!file || !duration || processing || preparing || activeEdit.current) return;
+    const controller = new AbortController();
+    activeEdit.current = controller;
     setProcessing(true);
     setError(null);
     try {
@@ -250,19 +282,25 @@ export function VideoEditorSheet({
         startTime,
         endTime,
         cropRatio: ratio,
+        signal: controller.signal,
       });
+      if (controller.signal.aborted || activeEdit.current !== controller) return;
       const baseName = file.name.replace(/\.[^.]+$/, '') || 'video';
       // The engine outputs MP4 (H.264/AAC) — the node re-transcodes it to HLS.
-      const edited = new File([result.blob], `${baseName}-edited.mp4`, { type: result.mimeType });
+      const edited = new File([result.blob], `${baseName}-${cropFor === 'shorts' ? 'short' : cropFor === 'video' ? 'landscape' : 'edited'}.mp4`, { type: result.mimeType });
       console.log('[video-editor] apply — edited file ready:', edited.name, edited.size, 'bytes');
       onEdited({ file: edited, width: result.width, height: result.height, duration: result.duration });
     } catch (e) {
+      if (controller.signal.aborted || activeEdit.current !== controller) return;
       console.error('[video-editor] apply — edit failed:', e);
       setError(e instanceof Error ? e.message : 'Could not edit the video. Try again.');
     } finally {
-      setProcessing(false);
+      if (activeEdit.current === controller) {
+        activeEdit.current = null;
+        setProcessing(false);
+      }
     }
-  }, [file, duration, processing, preparing, startTime, endTime, ratio, onEdited]);
+  }, [file, duration, processing, preparing, startTime, endTime, ratio, onEdited, cropFor]);
 
   if (!open || !file) return null;
 
@@ -270,18 +308,17 @@ export function VideoEditorSheet({
   const endPct = duration ? (effEnd / duration) * 100 : 100;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label="Edit video">
-      <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={processing ? undefined : onClose} aria-hidden="true" />
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={label}>
+      <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={processing ? undefined : closeEditor} aria-hidden="true" />
       <div
-        className="relative w-full max-w-lg rounded-t-lg border-t border-border bg-card p-4 shadow-[0_-8px_30px_rgb(0,0,0,0.35)] sm:rounded-lg sm:border"
+        className="relative max-h-[100dvh] w-full max-w-lg overflow-y-auto rounded-t-lg border-t border-border bg-card p-4 shadow-[0_-8px_30px_rgb(0,0,0,0.35)] sm:rounded-lg sm:border"
         data-testid="video-editor"
       >
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-display text-base font-medium text-foreground">Edit video</h3>
+          <h3 className="font-display text-base font-medium text-foreground">{label}</h3>
           <button
             type="button"
-            onClick={onClose}
-            disabled={processing}
+            onClick={closeEditor}
             aria-label="Close"
             className="p-1.5 rounded-full text-muted-foreground hover:text-foreground hover:bg-elevated transition-colors disabled:opacity-50"
           >
@@ -295,6 +332,7 @@ export function VideoEditorSheet({
         <div
           className={cn(
             'relative w-full overflow-hidden rounded-lg bg-background ring-1 ring-border',
+            cropFor === 'shorts' && 'mx-auto max-w-[26dvh]',
             ratio === null && 'flex justify-center',
           )}
           style={ratio !== null ? { aspectRatio: String(ratio) } : undefined}
@@ -418,7 +456,7 @@ export function VideoEditorSheet({
         </div>
 
         {/* Crop */}
-        <div className="mt-4" data-testid="video-editor-crop">
+        {cropFor ? <p className="mt-4 text-sm text-muted-foreground">{cropFor === 'shorts' ? 'Shorts uses a 9:16 crop.' : 'Video uses a 16:9 crop.'} You can also trim this version.</p> : <div className="mt-4" data-testid="video-editor-crop">
           <span className="mb-2 block text-xs font-medium uppercase tracking-wide text-muted-foreground">Crop to ratio</span>
           <div className="flex flex-wrap gap-1.5">
             {RATIO_PRESETS.map((preset) => (
@@ -439,7 +477,7 @@ export function VideoEditorSheet({
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {error && (
           <div className="mt-3 flex items-center gap-2 text-sm text-danger" role="alert" data-testid="video-editor-error">
@@ -449,8 +487,8 @@ export function VideoEditorSheet({
         )}
 
         <div className="mt-4 flex items-center gap-2">
-          <Button variant="outline" className="flex-1" onClick={onClose} disabled={processing || preparing} data-testid="video-editor-cancel">
-            Cancel
+          <Button variant="outline" className="flex-1" onClick={closeEditor} data-testid="video-editor-cancel">
+            {processing ? 'Cancel edit' : 'Cancel'}
           </Button>
           <Button
             variant="brand"
@@ -470,7 +508,7 @@ export function VideoEditorSheet({
                 Preparing…
               </>
             ) : (
-              'Apply'
+              cropFor === 'shorts' ? 'Apply 9:16 crop' : cropFor === 'video' ? 'Apply 16:9 crop' : 'Apply'
             )}
           </Button>
         </div>

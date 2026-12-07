@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as v3 from '../../data/v3';
+import * as groups from '../../data/groups';
+import { UncertainPostPublish } from '@/lib/publishRecovery';
 import {
   readMyPosts,
   readUserPosts,
@@ -46,6 +48,59 @@ describe('posts v3 data layer', () => {
   });
 
   describe('createPost (v3: create in posts collection)', () => {
+    it('does not start the post write if the draft closes during audience preparation', async () => {
+      const controller = new AbortController();
+      vi.spyOn(groups, 'ensureFollowers').mockImplementationOnce(async () => {
+        controller.abort();
+        return 'web10.app/groups/users/alice/followers';
+      });
+      await expect(createPost({ created_at: '2026-12-02T00:00:00Z', media_refs: ['m'] }, undefined, undefined, undefined, controller.signal))
+        .rejects.toMatchObject({ name: 'AbortError' });
+      expect(mock.create).not.toHaveBeenCalled();
+    });
+    const recoveredRow = { doc_id: 'committed', author_key: 'alice', created_at: '2026-12-02T00:00:00Z',
+      body: { title: 'Uploaded', client_publish_id: 'receipt', media_refs: ['m'] } };
+    const receiptDraft = { title: 'Uploaded', client_publish_id: 'receipt', media_refs: ['m'], created_at: recoveredRow.created_at };
+    const receiptGroups = ['web10.app/groups/web10/discover'];
+
+    it('reads back a committed post after a lost write reply without resubmitting it', async () => {
+      mock.create.mockRejectedValueOnce(new TypeError('reply lost'));
+      mock.read.mockResolvedValueOnce([{ ...recoveredRow, author_key: 'bob' }, recoveredRow, recoveredRow]);
+      await expect(createPost(receiptDraft, receiptGroups)).resolves.toMatchObject({ _id: 'committed' });
+      expect(mock.create).toHaveBeenCalledTimes(1);
+      expect(mock.read).toHaveBeenCalledWith('posts', { groups: receiptGroups, limit: 50 });
+    });
+
+    it('keeps unknown status read-only and refuses read-back after an account switch', async () => {
+      mock.create.mockRejectedValueOnce(new v3.Web10Error('upstream timeout', 504));
+      mock.read.mockResolvedValueOnce([]).mockResolvedValueOnce([recoveredRow]);
+      const result = await createPost(receiptDraft, receiptGroups).catch(error => error);
+      expect(result).toBeInstanceOf(UncertainPostPublish);
+      const pending = result as UncertainPostPublish;
+      await expect(pending.check()).resolves.toMatchObject({ _id: 'committed' });
+      mock.readToken.mockReturnValue({ username: 'bob', provider: 'web10.app' });
+      await expect(pending.check()).resolves.toBeUndefined();
+      expect(mock.read).toHaveBeenCalledTimes(2);
+      expect(mock.create).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves definitive permission denials without a publish status read', async () => {
+      const denied = new v3.Web10Error('No app contract', 403);
+      mock.create.mockRejectedValueOnce(denied);
+      await expect(createPost(receiptDraft, receiptGroups)).rejects.toBe(denied);
+      expect(mock.read).not.toHaveBeenCalled();
+    });
+
+    it('writes both media references once under the post’s existing audience', async () => {
+      mock.create.mockImplementation(async (_service, body) => ({ doc_id: 'p', author_key: 'alice', body, created_at: '2026-12-02T00:00:00Z' }));
+      const groups = ['web10.app/groups/web10/discover'];
+      const post = await createPost({ media_refs: ['original'], short_media_ref: 'cut', tags: ['short', 'music'], created_at: '2026-12-02T00:00:00Z' }, groups);
+      expect(mock.create).toHaveBeenCalledExactlyOnceWith('posts', expect.objectContaining({
+        media_refs: ['original', 'cut'], short_media_ref: 'cut', tags: ['short', 'music'],
+      }), { groups });
+      expect(post).toMatchObject({ _id: 'p', media_refs: ['original'], short_media_ref: 'cut' });
+    });
+
     it('derives body hashtags on create and edit without reclassifying document tags', async () => {
       mock.create.mockResolvedValue({ doc_id: 'p', author_key: 'alice', body: {}, created_at: '2026-11-12T00:00:00Z' });
       mock.update.mockResolvedValue({ doc_id: 'p', author_key: 'alice', body: {}, created_at: '2026-11-12T00:00:00Z' });

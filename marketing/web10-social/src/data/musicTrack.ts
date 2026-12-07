@@ -18,8 +18,8 @@ export const musicTitle = (track: MusicTrack) => track.post.title || track.post.
 export const musicArtist = (track: MusicTrack) => track.post.group_identity?.name || track.post.profile?.display_name || `@${track.post.author_username || 'Unknown artist'}`;
 
 /** Shared attachment gate; audience authorization belongs to the read path. */
-export function musicTrackFromPost(post: PostRecord, media: MediaRecord[]): MusicTrack | null {
-  if (!post.tags?.includes('music') || !post.media_refs?.length) return null;
+export function musicTrackFromPost(post: PostRecord, media: MediaRecord[], tag: ListeningTag = 'music'): MusicTrack | null {
+  if (listeningTag(post) !== tag || !post.tags?.includes(tag) || !post.media_refs?.length) return null;
   const ids = new Set(post.media_refs.map(mediaRefId));
   if (ids.has('')) return null;
   const resolved = media.filter((m) => m._id && ids.has(m._id));
@@ -34,6 +34,10 @@ export function musicTrackFromPost(post: PostRecord, media: MediaRecord[]): Musi
   track.artworkUrl = audioArtwork(track.media, resolved);
   return track;
 }
+
+export type ListeningTag = 'music' | 'podcast';
+export const listeningTag = (post: PostRecord): ListeningTag => post.tags?.includes('podcast') ? 'podcast' : 'music';
+export const listeningPath = (tag: ListeningTag) => tag === 'podcast' ? '/podcasts' : '/music';
 
 /** Preserve the loaded board's order and source boundaries; no extra reads. */
 export function musicQueueFromPosts(posts: PostRecord[], mediaForPost: (post: PostRecord) => MediaRecord[], isForeign: (post: PostRecord) => boolean): MusicTrack[] {

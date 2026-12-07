@@ -205,7 +205,13 @@ export async function createPost(post: Record<string, unknown>): Promise<unknown
   if (new URLSearchParams(location.search).get('approval') === 'required' && sessionStorage.getItem('fixture:approved') !== 'yes') {
     throw new Web10Error('No app contract for https://social.example to create on posts', 403);
   }
-  mentionWrite({ kind: 'post', ...post }); return { _id: 'fixture-post', ...post };
+  mentionWrite({ kind: 'post', ...post });
+  if (new URLSearchParams(location.search).has('storageFixture') && sessionStorage.getItem('fixture:delayCreate') === 'yes') {
+    const fixture = window as Window & { __releaseStoragePublish?: () => void; __storagePublishReleased?: boolean };
+    await new Promise<void>(resolve => { fixture.__releaseStoragePublish = resolve; });
+    fixture.__storagePublishReleased = true;
+  }
+  return { _id: 'fixture-post', ...post };
 }
 export async function createRepost(post: { _id?: string }, text: string): Promise<unknown> { mentionWrite({ kind: 'repost', postId: post._id, text }); return {}; }
 // Repost-unify (#1003) surface reads — the harness has no repost data, so they
@@ -323,7 +329,12 @@ export async function readMyPosts(): Promise<unknown[]> { return PROFILE_POSTS; 
 export async function readFollowsByUser(): Promise<unknown[]> { return []; }
 export async function followUser(): Promise<unknown> { return {}; }
 export async function unfollowUser(): Promise<void> {}
-export async function uploadMedia(): Promise<{ url: string }> { return { url: '' }; }
+export async function uploadMedia(request: import('@/data/types').MediaUploadRequest) {
+  if (new URLSearchParams(location.search).has('storageFixture')) {
+    return (await import('@/data/posts')).uploadMedia(request);
+  }
+  return { url: '' };
+}
 export async function fanOutToFollowers(): Promise<void> {}
 export async function readMyAds(): Promise<{ ads: unknown[]; albums: unknown[] }> { return { ads: [], albums: [] }; }
  export async function refreshMediaUrls<T>(records: T[]): Promise<T[]> { return records; }
@@ -1507,7 +1518,7 @@ export async function readDiscoverFeed(): Promise<unknown[]> {
     const track = MUSIC_TRACKS[0];
     return [...[MUSIC_TRACKS[0], MUSIC_TRACKS[1], MUSIC_TRACKS[6]].map(item => ({ ...item.post, visibility: 'public', media_refs: [{ doc_id: item.media._id, read_url: item.media.url, mime_type: item.media.mime_type, thumbnail_url: item.artworkUrl }] })),
       { ...DISCOVER_POSTS[0], _id: 'ordinary-audio', title: 'A studio voice note', tags: [], ad: undefined, media_refs: [{ doc_id: 'note', read_url: track.media.url, mime_type: 'audio/wav' }] },
-      { ...DISCOVER_POSTS[0], _id: 'ordinary-video', title: 'A studio video', tags: [], ad: undefined, media_refs: [{ doc_id: 'video', read_url: MUSIC_TRACKS[6].media.url, mime_type: 'video/mp4', width: 160, height: 90 }] }];
+      { ...DISCOVER_POSTS[0], _id: 'ordinary-video', title: 'A studio video', tags: [], ad: undefined, media_refs: [{ doc_id: 'video', read_url: MUSIC_TRACKS[6].media.url, mime_type: 'video/mp4', width: 160, height: 90, thumbnail_url: MUSIC_TRACKS[6].media.thumbnail_url }] }];
   }
   if (new URLSearchParams(window.location.search).get('discover-inline-audio') === '1') {
     return [{ ...DISCOVER_POSTS[0], _id: 'inline-audio-fixture', title: 'Livery Stable Blues — audio renderer fixture',

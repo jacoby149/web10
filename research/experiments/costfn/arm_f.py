@@ -103,7 +103,7 @@ def key(row):
     return -row['created_ms'], descending(row['doc_id']), descending(row['author_key']), row['group_id']
 
 
-def merge_page(sources, size, fetch, resolve):
+def merge_page(sources, size, fetch, resolve, *, window=None, initial_fetch=None):
     """Bounded sorted sources; canonical resolution owns entitlement and refill.
 
     Sources may be recipient cache or seeks. Fully identical documents appearing
@@ -112,13 +112,19 @@ def merge_page(sources, size, fetch, resolve):
     """
     if type(size) is not int or size < 1 or len(sources) != len(set(sources)):
         raise ValueError('positive page size and distinct sources required')
+    if window is not None and (type(window) is not int or not size <= window <= size * 2):
+        raise ValueError('invalid bounded fanout overfetch')
+    slice_size = (window or size) + 1
+    initial = initial_fetch(slice_size) if initial_fetch is not None else {}
+    if not isinstance(initial, dict) or set(initial) - set(sources):
+        raise ValueError('initial candidates must bind to requested sources')
     cursors, buffers, exhausted, seen = {}, {s: [] for s in sources}, set(), set()
     heap, serial = [], 0
 
     def advance(source):
         nonlocal serial
         if not buffers[source] and source not in exhausted:
-            rows = fetch(source, cursors.get(source), size + 1)
+            rows = initial.pop(source) if source in initial else fetch(source, cursors.get(source), slice_size)
             previous = key(cursors[source]) if source in cursors else None
             for row in rows:
                 current = key(row)
@@ -127,9 +133,9 @@ def merge_page(sources, size, fetch, resolve):
                 previous = current
             if rows:
                 cursors[source] = rows[-1]
-            if len(rows) < size + 1:
+            if len(rows) < slice_size:
                 exhausted.add(source)
-            if len(rows) > size + 1:
+            if len(rows) > slice_size:
                 raise ValueError('candidate source exceeded bound')
             buffers[source] = list(reversed(rows))
         if buffers[source]:
@@ -142,7 +148,7 @@ def merge_page(sources, size, fetch, resolve):
     output = []
     while heap and len(output) < size:
         requested = {}
-        while heap and len(requested) < size - len(output):
+        while heap and len(requested) < (window or size - len(output)):
             _, _, source, first = heapq.heappop(heap)
             identity = first['author_key'], first['doc_id']
             routes = [first]
@@ -166,7 +172,7 @@ def merge_page(sources, size, fetch, resolve):
             returned.add(identity)
             seen.add(identity)
         output.extend(sorted(rows, key=key))
-    return output
+    return output[:size]
 
 
 def publication_time(value):

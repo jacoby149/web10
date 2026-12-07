@@ -1,0 +1,104 @@
+# DAU distinct-reader burst: 900 readers, one load each
+
+The [32-vCPU cache pair](evidence/dau-cache-32-20261202/RESULTS.md) passed the
+fixed burst with the application caches on, but its workload cycled the same
+150 sealed readers six times each. That measures repeat visits from a hot
+audience, not new readers arriving. This admission measures the other extreme
+at the same offered rate.
+
+## Treatment
+
+On one fresh Atlanta guest with the same 32-vCPU SKU, the boot-time `mem=32G`
+kernel ceiling and the compact 4/22–16 GiB API/engine caps as the cache-pair
+run, offer the same schedule:
+
+- average calibration: 348 feeds in 120 s at 2.9/s,
+- peak burst: 900 feeds in 60 s at 15/s,
+
+but the schedule's reader index is `i % 900` over **900 distinct readers,
+one feed load per reader, no repeats**. Each feed load still makes its four
+HTTP calls under that same reader's identity. The new API log writer, direct
+route, candidate batching, deferred stdout, read spool, slot ledger and 8×16
+reader shape are unchanged from the cache-pair admission.
+
+The 900 readers are the first 900 rows of the frozen 20,000-reader census in
+key order: the sealed 150 is a strict prefix, so readers 0–149 keep their
+sealed oracles' identities and pages. Their personalized cache entries are
+**not** warmed before the timed windows: the parity and refresh cells are
+discarded before the timed cell starts, and no bulk warm-up or profile offer
+runs in the timed cell. The generic compiled forms and the indexed tallies
+warm naturally from the first reads; the Linux page cache stays warm. This is
+a fixed single arm, not an order-randomized comparison; the cache-on 150
+result is the banked reference, and cross-guest differences are diagnostic.
+
+## Shell preparation (untimed, on the disposable working copy)
+
+The sealed store's 150-reader shell stays byte-identical and is re-verified
+against the seal first. The 900 shell is then derived on the working copy,
+each step receipted:
+
+1. the frozen census is re-executed natively and must match the sealed
+   census rows; the 900 selection is frozen from the live rows;
+2. all 900 reader oracles are built in the isolated API-container reference
+   process against the settled billboard ledger (per-reader checkpointed),
+   in a new oracle directory that leaves the sealed 150 directory untouched;
+3. the indexed scope proof extends the banked tally ledger: readers 0–149
+   reuse their certified scope keys, readers 150–899 get new page scopes,
+   every new scope verified against the bounded independent canonical tally;
+4. the writer pool is re-derived against the 900 exclusion set with native
+   receipts, and the 900 cell bundle is validated by the cell policy;
+5. a shell manifest binds all of the above (selection, oracle index, proof,
+   bundle, writer pool, census receipt, 150 seal digest, source revision and
+   host) and is what the timed admission requires.
+
+No oracle, scope or shell file may be re-derived after the manifest is
+banked; the manifest digest is carried in every later admission.
+
+## Delivery refresh and gates
+
+The restore stage refreshes the delivery dedupe domain for all 900 readers
+through the serving path before any timed window: the sealed 150 readers'
+aged deliveries are restamped and the 750 new readers' first deliveries are
+recorded, exactly on their frozen page domains, receipted with native
+finishes. The refresh domain must equal the 900 oracle pages exactly. All
+later stages (parity, candidate control, timed calibration) must add zero
+new reader-delivery writes.
+
+Gates, in order:
+
+- exact ordered oracle for all 900 readers in a fresh cell (cache on,
+  shared compiled form actually used);
+- the timed cell starts with an initialized but segment-free derived cache;
+- candidate batching still reduces native calls at the matched scan bound,
+  against this host's banked serial control;
+- CAL and CAL-BURST finish with `drained` and zero failed feeds;
+- all 1,248 responses and 4,992 request IDs reconcile through the read
+  spool with exact ordered parity against the 900 oracles and their
+  delivery-settled view bookends;
+- exactly 4,992 timed API metadata inserts reconcile in ClickHouse with zero
+  drops, failures and pending writer rows;
+- the slot ledger and ingress bank complete with no native-missing receipts;
+- append-only delivery history holds across the timed windows.
+
+## Host and budget
+
+One `g5-32vcpu-64gb-80gb` Atlanta guest (`$1.16559/h`), booted with `mem=32G`,
+Linux reporting no more than 32 GiB usable and at least 3.75 GiB unassigned
+after the compact caps. One 80 GiB temporary working volume beside the
+retained 400 GiB sealed source, which stays mounted read-only and detached
+afterward. The shell preparation multiplies the reader-facing setup work six
+fold, so this task admits a 12-hour budget window (`budget_deadline` 12 h
+after lease creation) inside the 24-hour hard stop; every other portable
+replay keeps its 6-hour pin. Fresh compute cap **$25**, separate from all
+banked attempts; no host upsizing after the run begins, no second paid
+attempt under this admission, no sustained window, no higher offered rate.
+The predecessor chain is the closed cache-pair guest `625731343`.
+
+## Boundaries
+
+This result is a distinct-reader burst at the modeled peak rate on one host
+class. It is not a sustained-load result, not a cold-storage result (page
+cache and indexed tallies are warm from preparation), not proof that 900
+simultaneous new readers are the real peak mix, and not a production
+capacity claim. A fail banks the stopped state with receipts; it does not
+authorize a retry, a rate change or a cache-off pairing.

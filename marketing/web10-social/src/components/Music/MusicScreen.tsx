@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUpRight, Bookmark, Disc3, Headphones, ListMusic, MessageCircle, MoreVertical, Music, Pause, Play, Plus, Repeat, Repeat1, Search, Share2, Shuffle, SkipBack, SkipForward, X } from 'lucide-react';
 import MusicTrackMenu from './MusicTrackMenu';
 import MusicArtwork from './MusicArtwork';
-import { musicTitle as title, musicArtist as artist, musicTrackKey, musicTrackFromPost } from '@/data/musicTrack';
+import { musicTitle as title, musicArtist as artist, musicTrackKey, musicTrackFromPost, listeningPath, listeningTag, type ListeningTag } from '@/data/musicTrack';
 import { useTunedSurface, preparedSurfaceMedia } from '@/components/Feed/useTunedSurface';
 import MusicReactions from './MusicReactions';
 import MusicPlaylistBrowser from './MusicPlaylistBrowser';
@@ -30,8 +30,16 @@ function Artwork({ track, className }: { track?: MusicTrack; className?: string 
   return <MusicArtwork url={track?.artworkUrl} alt={track ? title(track) : ''} className={className} />;
 }
 
-export default function MusicScreen() {
-  const tuned = useTunedSurface('music');
+export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
+  const podcasts = tag === 'podcast';
+  const brand = podcasts ? 'Podcasts' : 'Music';
+  const category = brand.toLowerCase();
+  const savedLabel = `Saved ${brand}`;
+  const path = listeningPath(tag);
+  const navigate = useNavigate();
+  const readTrack = (id: string) => podcasts ? readMusicTrack(id, tag) : readMusicTrack(id);
+  const readPage = (offset: number) => podcasts ? readMusicPage(30, offset, tag) : readMusicPage(30, offset);
+  const tuned = useTunedSurface(tag);
   const music = useMusic();
   const musicRef = useRef(music);
   musicRef.current = music;
@@ -57,9 +65,9 @@ export default function MusicScreen() {
   const mutationInFlight = useRef(false);
   const [legacyTracks, setTracks] = useState<MusicTrack[]>([]);
   const tunedTracks = useMemo(() => tuned.posts.flatMap(post => {
-    const track = musicTrackFromPost(post, preparedSurfaceMedia(post));
+    const track = musicTrackFromPost(post, preparedSurfaceMedia(post), tag);
     return track ? [{ ...track, readOnlySource: post.source_origin !== tuned.home }] : [];
-  }), [tuned.posts, tuned.home]);
+  }), [tuned.posts, tuned.home, tag]);
   const tracks = tuned.enabled ? tunedTracks : legacyTracks;
   const playbackOwner = useRef(tuned.owner);
   useEffect(() => {
@@ -91,7 +99,7 @@ export default function MusicScreen() {
   const [newName, setNewName] = useState('');
   const [menuResolved, setMenuResolved] = useState<MusicTrack | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
-  const savedCollection = findSavedMusicCollection(collections);
+  const savedCollection = findSavedMusicCollection(collections, tag);
   const activeCollection = view === 'saved' ? savedCollection?.groupId || '' : collectionId;
   // A video track (music.md: a video CAN be a track — a music video marked as
   // music) rides the session's video transport; the expanded panel lends it
@@ -101,13 +109,13 @@ export default function MusicScreen() {
   // mount effect creates the element AFTER this screen's first commit, so the
   // borrow must re-run once `music.videoElement` lands.
   const isVideoTrack = (track?: MusicTrack | null) => !!track?.media.mime_type?.startsWith('video/');
-  const menuTrack = menuId ? [...tracks, ...playlist.tracks, ...music.queue].find(track => track.post._id === menuId && matchesSource(track) && !track.readOnlySource) || (!sourceOrigin && menuResolved?.post._id === menuId ? menuResolved : null) : null;
+  const menuTrack = menuId ? [...tracks, ...playlist.tracks, ...music.queue].find(track => listeningTag(track.post) === tag && track.post._id === menuId && matchesSource(track) && !track.readOnlySource) || (!sourceOrigin && menuResolved?.post._id === menuId ? menuResolved : null) : null;
 
   useEffect(() => {
     let cancelled = false;
     setMenuResolved(null);
-    if (!sourceOrigin && menuId && ![...tracks, ...playlist.tracks, ...music.queue].some(track => track.post._id === menuId)) {
-      readMusicTrack(menuId).then(track => { if (!cancelled) { setMenuResolved(track); if (!track) setNotice('This track is unavailable.'); } })
+    if (!sourceOrigin && menuId && !menuTrack) {
+      readTrack(menuId).then(track => { if (!cancelled) { setMenuResolved(track); if (!track) setNotice('This track is unavailable.'); } })
         .catch(() => { if (!cancelled) setNotice('The track menu could not be loaded.'); });
     }
     return () => { cancelled = true; };
@@ -146,11 +154,11 @@ export default function MusicScreen() {
     let cancelled = false;
     setLoading(true); setError(''); setTracks([]);
     console.log('[music] explore read start');
-    readMusicPage(30, 0).then(page => {
+    readPage(0).then(page => {
       if (cancelled) return;
       setTracks(page.tracks); setHasMore(page.hasMore); setOffset(page.nextOffset ?? 30);
       console.log('[music] explore read complete', { tracks: page.tracks.length });
-    }).catch(() => { if (!cancelled) setError('Music could not be loaded. Please try again.'); })
+    }).catch(() => { if (!cancelled) setError(`${brand} could not be loaded. Please try again.`); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [session, refresh, tuned.enabled]);
@@ -164,12 +172,12 @@ export default function MusicScreen() {
     (async () => {
       const cols = await getMyCollections();
       if (cancelled || current !== generation.current) return;
-      const saved = findSavedMusicCollection(cols);
+      const saved = findSavedMusicCollection(cols, tag);
       const ids = saved ? await readSavedPostIds(saved.groupId) : new Set<string>();
       if (cancelled || current !== generation.current) return;
       setCollections(cols); setSavedIds(ids);
       console.log('[music] library read complete', { collections: cols.length });
-    })().catch(() => { if (!cancelled) setLibraryError('Your music library could not be loaded.'); })
+    })().catch(() => { if (!cancelled) setLibraryError(`Your ${category} library could not be loaded.`); })
       .finally(() => { if (!cancelled) setLibraryReady(true); });
     return () => { cancelled = true; };
   }, [session, signedIn, libraryVersion, saveOpen]);
@@ -184,7 +192,7 @@ export default function MusicScreen() {
     // 403s into the unavailable state. I3 is the access control, not this gate.
     if (!activeCollection || (!signedIn && view !== 'playlists')) return;
     setPlaylistLoading(true);
-    readMusicCollection(activeCollection).then(result => { if (!cancelled) setPlaylist(result); })
+    (podcasts ? readMusicCollection(activeCollection, tag) : readMusicCollection(activeCollection)).then(result => { if (!cancelled) setPlaylist(result); })
       .catch(() => { if (!cancelled) setPlaylistError('This playlist is private or no longer available.'); })
       .finally(() => { if (!cancelled) setPlaylistLoading(false); });
     return () => { cancelled = true; };
@@ -199,7 +207,7 @@ export default function MusicScreen() {
   const isHomeSource = !sourceNorm || sourceNorm === originOf(tuned.home);
   const targetCurrent = () => {
     const current = musicRef.current.current;
-    return current?.post._id === trackId && matchesSource(current);
+    return current && listeningTag(current.post) === tag && current.post._id === trackId && matchesSource(current);
   };
 
   // Board binder: a source-pinned link whose row is already on the board binds
@@ -238,7 +246,7 @@ export default function MusicScreen() {
     setLinkError('');
     setTrackPending(true);
     console.log('[music] track link read start', { track: trackId, source: sourceNorm || 'home' });
-    readMusicTrack(trackId).then(track => {
+    readTrack(trackId).then(track => {
       if (cancelled) return;
       setTrackPending(false);
       console.log('[music] track link read complete', { track: trackId, resolved: Boolean(track) });
@@ -246,7 +254,7 @@ export default function MusicScreen() {
       // the meantime — never reselect over it (one queue entry per track).
       if (targetCurrent()) return;
       if (track) musicRef.current.select(track);
-      else setLinkError('This track is unavailable or is no longer music.');
+      else setLinkError(podcasts ? 'This episode is unavailable or is no longer a podcast.' : 'This track is unavailable or is no longer music.');
     }).catch(() => { if (!cancelled) { setTrackPending(false); setLinkError('This track could not be opened.'); } });
     return () => { cancelled = true; };
   }, [trackId, session, isHomeSource, sourceNorm]);
@@ -255,10 +263,26 @@ export default function MusicScreen() {
   // The home origin and "no source" name the same home post — neither
   // rewrites the other (a shared link keeps its exact shape; the pinned
   // history-restoration controls rely on no mid-session entry rewrite).
+  const currentKey = music.current && musicTrackKey(music.current);
+  const previousKey = useRef(currentKey);
   useEffect(() => {
     const homeish = (value: string | null) => !value ? tuned.home : originOf(value) === originOf(tuned.home) ? tuned.home : value;
-    if (music.current && trackId && (music.current.post._id !== trackId || homeish(music.current.post.source_origin || null) !== homeish(sourceOrigin))) change({ track: music.current.post._id || null, source: music.current.post.source_origin || null }, true);
-  }, [music.current && musicTrackKey(music.current)]);
+    const previous = previousKey.current;
+    previousKey.current = currentKey;
+    if (!music.current || !trackId) return;
+    const nextTag = listeningTag(music.current.post);
+    if (nextTag !== tag) {
+      // A mixed queue can cross catalogs while the expanded player is open.
+      // Merely entering a different catalog must never hijack navigation.
+      if (previous && previous !== currentKey && panel) {
+        const next = new URLSearchParams({ track: music.current.post._id || '', panel: panel === 'queue' ? 'queue' : 'player' });
+        if (music.current.post.source_origin) next.set('source', music.current.post.source_origin);
+        navigate(`${listeningPath(nextTag)}?${next}`, { replace: true });
+      }
+      return;
+    }
+    if (music.current.post._id !== trackId || homeish(music.current.post.source_origin || null) !== homeish(sourceOrigin)) change({ track: music.current.post._id || null, source: music.current.post.source_origin || null }, true);
+  }, [currentKey]);
 
   async function loadMore() {
     if (tuned.enabled) { await tuned.next(); return; }
@@ -266,11 +290,11 @@ export default function MusicScreen() {
     const owner = session;
     setLoading(true); setError('');
     try {
-      const page = await readMusicPage(30, offset);
+      const page = await readPage(offset);
       if (sessionRef.current !== owner) return;
       setTracks(previous => [...new Map([...previous, ...page.tracks].map(track => [track.post._id, track])).values()]);
       setHasMore(page.hasMore); setOffset(page.nextOffset ?? offset + 30);
-    } catch { if (sessionRef.current === owner) setError('More music could not be loaded. Try again.'); }
+    } catch { if (sessionRef.current === owner) setError(`More ${category} could not be loaded. Try again.`); }
     finally { if (sessionRef.current === owner) setLoading(false); }
   }
 
@@ -285,11 +309,11 @@ export default function MusicScreen() {
     mutationInFlight.current = true;
     setBusy(id); setNotice('');
     try {
-      await toggleSavedMusic(id, wasSaved, assertCurrent);
+      await (podcasts ? toggleSavedMusic(id, wasSaved, assertCurrent, tag) : toggleSavedMusic(id, wasSaved, assertCurrent));
       assertCurrent();
-      setNotice(wasSaved ? 'Removed from Saved Music.' : 'Added to Saved Music.');
+      setNotice(wasSaved ? `Removed from ${savedLabel}.` : `Added to ${savedLabel}.`);
       setLibraryVersion(value => value + 1);
-    } catch { if (sessionRef.current === owner && lifecycle.current === ownerGeneration) setNotice('Could not update Saved Music. Try again.'); }
+    } catch { if (sessionRef.current === owner && lifecycle.current === ownerGeneration) setNotice(`Could not update ${savedLabel}. Try again.`); }
     finally { if (sessionRef.current === owner && lifecycle.current === ownerGeneration) { setBusy(''); mutationInFlight.current = false; } }
   }
 
@@ -317,7 +341,7 @@ export default function MusicScreen() {
   // collection screen (`/u/…/saved/…`) stays the MANAGE link (the owner's
   // "Manage collection & order"), not the sharing shape.
   const shareUrl = shareCollection && token
-    ? new URL(`/music?view=playlists&collection=${encodeURIComponent(shareCollection.groupId)}`, window.location.origin).href
+    ? new URL(`${path}?view=playlists&collection=${encodeURIComponent(shareCollection.groupId)}`, window.location.origin).href
     : '';
   // The open collection's D107 replay state: the library record when it's the
   // reader's own, else the face's visibility from the read (unknown stays
@@ -327,7 +351,7 @@ export default function MusicScreen() {
   const q = query.trim().toLowerCase();
   const filtered = source.filter(track => !q || [title(track), track.post.text, artist(track), track.post.author_username].some(value => value?.toLowerCase().includes(q)));
   const filteredCollections = collections.filter(col => !q || col.name.toLowerCase().includes(q));
-  const current = music.current;
+  const current = music.current && listeningTag(music.current.post) === tag ? music.current : null;
   const featured = view === 'explore' && !q && tracks[0];
 
   // The video stage borrow (music.md): while the expanded player is open on a
@@ -374,26 +398,26 @@ export default function MusicScreen() {
 
   async function share(track: MusicTrack) {
     try {
-       const url = new URL(`/music?track=${encodeURIComponent(track.post._id || '')}&panel=player${track.post.source_origin ? `&source=${encodeURIComponent(track.post.source_origin)}` : ''}`, window.location.origin).href;
+       const url = new URL(`${path}?track=${encodeURIComponent(track.post._id || '')}&panel=player${track.post.source_origin ? `&source=${encodeURIComponent(track.post.source_origin)}` : ''}`, window.location.origin).href;
       if (navigator.share) await navigator.share({ title: title(track), url });
       else { await navigator.clipboard.writeText(url); setNotice('Track link copied.'); }
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice('Could not share this track. Try again.'); }
   }
 
-  return <div data-testid="music-screen" className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-8 sm:py-8">
+  return <div data-testid={podcasts ? 'podcasts-screen' : 'music-screen'} className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-8 sm:py-8">
     {view === 'explore' && !panel && tuned.panel}
     {menuTrack && <MusicTrackMenu track={menuTrack} saved={savedIds.has(menuTrack.post._id!)} signedIn={signedIn} disabled={!!busy || !libraryReady || !!libraryError} message={notice || libraryError} onClose={() => change({ menu: null }, true)} onNext={() => { music.enqueue(menuTrack, true); setNotice('Added to play next.'); change({ menu: null }, true); }} onQueue={() => { music.enqueue(menuTrack); setNotice('Added to queue.'); change({ menu: null }, true); }} onSave={() => save(menuTrack)} onPlaylist={() => { change({ menu: null }, true); openSave(menuTrack.post); }} onShare={() => share(menuTrack)} />}
     {shareOpen && shareCollection && token && <ShareCollectionSheet name={shareCollection.name || 'Playlist'} url={shareUrl} visibility={shareCollection.visibility} canMakePublic onMakePublic={async () => { await setCollectionVisibility(shareCollection.groupId, 'public'); setLibraryVersion(value => value + 1); }} onShared={kind => setNotice(kind === 'copied' ? 'Playlist link copied.' : 'Playlist shared.')} onClose={() => setShareOpen(false)} testId="music-share-playlist" />}
     {!panel && <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="mb-2 hidden items-center gap-2 text-xs font-medium uppercase tracking-widest text-brand-300 sm:flex"><Headphones className="h-4 w-4" /> Your listening room</p><h1 className="font-display text-2xl font-bold tracking-tight sm:text-4xl">Music</h1><p className="mt-2 hidden text-sm text-muted-foreground sm:block">Find your next favorite. Make it yours.</p></div>
-      <div className="w-full sm:w-72"><label htmlFor="music-search" className="mb-2 block text-xs text-muted-foreground">Search music &amp; your playlists</label><div className="flex items-center gap-2 rounded border border-border bg-surface px-3"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><input id="music-search" value={query} onChange={event => change({ q: event.target.value || null }, true)} placeholder="Tracks, artists, playlists" className={cn('h-11 w-full min-w-0 rounded bg-transparent text-sm placeholder:text-muted-foreground', focus)} />{query && <button aria-label="Clear music search" className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-sm', focus)} onClick={() => change({ q: null })}><X className="h-4 w-4" /></button>}</div></div>
+      <div><p className="mb-2 hidden items-center gap-2 text-xs font-medium uppercase tracking-widest text-brand-300 sm:flex"><Headphones className="h-4 w-4" /> Your listening room</p><h1 className="font-display text-2xl font-bold tracking-tight sm:text-4xl">{brand}</h1><p className="mt-2 hidden text-sm text-muted-foreground sm:block">{podcasts ? 'Interviews, conversations, and stories worth listening to.' : 'Find your next favorite. Make it yours.'}</p></div>
+      <div className="w-full sm:w-72"><label htmlFor="music-search" className="mb-2 block text-xs text-muted-foreground">Search {category} &amp; your playlists</label><div className="flex items-center gap-2 rounded border border-border bg-surface px-3"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><input id="music-search" value={query} onChange={event => change({ q: event.target.value || null }, true)} placeholder={podcasts ? 'Episodes, creators, playlists' : 'Tracks, artists, playlists'} className={cn('h-11 w-full min-w-0 rounded bg-transparent text-sm placeholder:text-muted-foreground', focus)} />{query && <button aria-label={`Clear ${category} search`} className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-sm', focus)} onClick={() => change({ q: null })}><X className="h-4 w-4" /></button>}</div></div>
     </header>}
 
-    {!panel && <nav aria-label="Music views" className="my-4 flex gap-1 border-b border-border pb-3 sm:my-6 sm:gap-2 sm:pb-4">
-      {[['explore', 'Explore', Disc3], ['saved', 'Saved Music', Bookmark], ['playlists', 'Playlists', ListMusic]].map(([key, label, Icon]) => <Button key={key as string} variant={view === key && !panel ? 'brand_subtle' : 'ghost'} className="h-11 gap-2 px-3" onClick={() => change({ view: key === 'explore' ? null : key as string, collection: null, panel: null })} aria-current={view === key && !panel ? 'page' : undefined}>{typeof Icon !== 'string' && <Icon className="h-4 w-4" />}{label as string}</Button>)}
+    {!panel && <nav aria-label={`${brand} views`} className="my-4 flex flex-wrap gap-1 border-b border-border pb-3 sm:my-6 sm:gap-2 sm:pb-4">
+      {[['explore', 'Explore', Disc3], ['saved', savedLabel, Bookmark], ['playlists', 'Playlists', ListMusic]].map(([key, label, Icon]) => <Button key={key as string} variant={view === key && !panel ? 'brand_subtle' : 'ghost'} className={cn('h-11 gap-2 px-3', podcasts && 'max-sm:gap-1.5 max-sm:px-2')} onClick={() => change({ view: key === 'explore' ? null : key as string, collection: null, panel: null })} aria-current={view === key && !panel ? 'page' : undefined}>{typeof Icon !== 'string' && <Icon className="h-4 w-4" />}{label as string}</Button>)}
     </nav>}
     {notice && !menuTrack && <p role="status" className="mb-4 rounded border border-border bg-surface px-4 py-3 text-sm">{notice}</p>}
-    {linkError && <p role="alert" className="mb-4 text-sm text-danger">{linkError} <Button variant="ghost" onClick={() => change({ track: null, panel: null })}>Back to music</Button></p>}
+    {linkError && <p role="alert" className="mb-4 text-sm text-danger">{linkError} <Button variant="ghost" onClick={() => change({ track: null, panel: null })}>Back to {category}</Button></p>}
 
     {panel ? <section aria-label="Now playing" className="grid gap-8 lg:grid-cols-2">
       {(panel === 'queue' || panel === 'comments') && <Button variant="ghost" className="h-11 w-fit gap-2 lg:hidden" onClick={() => change({ panel: 'player' })}><ArrowLeft className="h-4 w-4" />Back to player</Button>}
@@ -416,16 +440,16 @@ export default function MusicScreen() {
               names that instead of faking the empty session. The skeleton
               reserves the artwork's footprint so nothing shifts on land. */}
           <div className="h-56 w-56 animate-pulse rounded bg-elevated sm:h-64 sm:w-64" />
-          <p className="mt-6 text-sm text-muted-foreground">Loading your track…</p>
-        </div> : <p className="rounded border border-border p-8 text-muted-foreground">Choose a track to start listening.</p>}
+          <p className="mt-6 text-sm text-muted-foreground">Loading your {podcasts ? 'episode' : 'track'}…</p>
+        </div> : <p className="rounded border border-border p-8 text-muted-foreground">Choose {podcasts ? 'an episode' : 'a track'} to start listening.</p>}
       </div>
       {panel === 'comments' ? current && <section data-testid="music-comments" data-replay-private={current.post.visibility !== 'public' ? '' : undefined} className="min-w-0 rounded-lg border border-border bg-surface py-4"><header className="px-4 pb-4"><p className="text-xs text-brand-300">The conversation</p><h2 className="mt-2 font-display text-xl">{title(current)}</h2>{current.post.text && <PostBody text={current.post.text} density="light" className="mt-2" />}</header><MusicComments key={`${session}:${current.post._id}`} track={current} signedIn={signedIn} highlightedCommentId={params.get('comment') || undefined} /></section> : <div className={cn('rounded-lg border border-border bg-surface p-4 sm:p-6', panel !== 'queue' && 'hidden lg:block')}><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-2xl">Your queue</h2><span className="text-xs text-muted-foreground">{music.queue.length} tracks</span></div><p className="mb-6 text-sm text-muted-foreground">Just this listening session. Your playlists stay unchanged.</p>
         {!music.queue.length && <p className="py-8 text-sm text-muted-foreground">Use Play next or Add to queue on any track.</p>}
         <ol className="space-y-2">{music.queue.map((track, index) => <li key={`${track.post._id}-${index}`} data-replay-private={track.post.visibility !== 'public' ? '' : undefined} className={cn('flex items-center gap-3 rounded p-2', index === music.currentIndex ? 'bg-brand-muted' : 'hover:bg-elevated')}><span className="w-5 shrink-0 text-xs tabular-nums text-muted-foreground">{index + 1}</span><button onClick={() => music.playQueue(index)} className={cn('min-w-0 flex-1 rounded text-left', focus)}><span className="block truncate text-sm">{title(track)}</span><span className="block truncate text-xs text-muted-foreground">{artist(track)}</span></button><Button size="icon" variant="ghost" className="h-11 w-11 shrink-0" aria-label={`Remove from queue: ${title(track)}`} onClick={() => music.remove(index)}><X className="h-4 w-4" /></Button></li>)}</ol>
       </div>}
     </section> : <>
-      {view === 'playlists' && <MusicPlaylistBrowser tracks={tracks.filter(track => !track.readOnlySource)} session={session} signedIn={signedIn} change={change} />}
-      {view !== 'explore' && !signedIn && !(view === 'playlists' && collectionId) ? <div className="rounded-lg border border-border bg-surface p-8"><h2 className="font-display text-2xl">A library of your own</h2><p className="mt-3 text-muted-foreground">Sign in to save music and build playlists with your web10 collections. You can explore and listen without an account.</p></div> : <>
+      {view === 'playlists' && <MusicPlaylistBrowser tracks={tracks.filter(track => !track.readOnlySource)} session={session} signedIn={signedIn} change={change} brand={brand} />}
+      {view !== 'explore' && !signedIn && !(view === 'playlists' && collectionId) ? <div className="rounded-lg border border-border bg-surface p-8"><h2 className="font-display text-2xl">A library of your own</h2><p className="mt-3 text-muted-foreground">Sign in to save {category} and build playlists with your web10 collections. You can explore and listen without an account.</p></div> : <>
         {view !== 'explore' && libraryError && <div role="alert" className="mb-4 text-sm text-danger">{libraryError}<Button variant="ghost" onClick={() => setLibraryVersion(v => v + 1)}>Retry library</Button></div>}
         {externalPlaylists && !collectionId ? null : view === 'playlists' && !collectionId ? <section>
           <div className="mb-6 flex flex-wrap items-end justify-between gap-4"><div><h2 className="font-display text-2xl">Your playlists</h2><p className="mt-2 text-sm text-muted-foreground">Your web10 collections, ready to listen.</p></div><form onSubmit={newPlaylist} className="flex w-full items-end gap-2 sm:w-auto"><div className="min-w-0 flex-1"><label htmlFor="playlist-name" className="mb-2 block text-xs text-muted-foreground">New private playlist</label><input id="playlist-name" value={newName} onChange={e => setNewName(e.target.value)} maxLength={100} placeholder="Give it a name" className={cn('h-11 w-full rounded border border-border bg-surface px-3 text-sm', focus)} /></div><Button type="submit" variant="brand_subtle" className="h-11" disabled={!newName.trim() || !!busy}><Plus className="mr-2 h-4 w-4" />Create</Button></form></div>
@@ -433,19 +457,23 @@ export default function MusicScreen() {
           {libraryReady && !filteredCollections.length && !libraryError && <p className="py-8 text-sm text-muted-foreground">{q ? 'No playlists match your search.' : 'Make a playlist for a mood, a late night, or the long way home.'}</p>}
         </section> : <>
           {featured && <section className="mb-8 hidden items-center justify-between gap-4 overflow-hidden rounded-lg border border-border bg-gradient-to-br from-brand-muted/60 via-surface to-background p-4 sm:flex sm:p-6">
-            <div className="min-w-0"><p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand-300">New in the mix</p><h2 className="font-display text-2xl sm:text-3xl">Set the tone.</h2><p className="mt-2 hidden text-sm text-muted-foreground sm:block">A few new tracks for your next listening session.</p><Button variant="brand" className="mt-4 h-11 gap-2" onClick={() => { music.play(tracks[0], tracks); change({ track: tracks[0].post._id || null, panel: 'player' }); }}><Play className="h-4 w-4" />Start listening</Button></div>
+            <div className="min-w-0"><p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand-300">{podcasts ? 'New episodes' : 'New in the mix'}</p><h2 className="font-display text-2xl sm:text-3xl">{podcasts ? 'Put on a conversation.' : 'Set the tone.'}</h2><p className="mt-2 hidden text-sm text-muted-foreground sm:block">{podcasts ? 'Start with the latest episodes.' : 'A few new tracks for your next listening session.'}</p><Button variant="brand" className="mt-4 h-11 gap-2" onClick={() => { music.play(tracks[0], tracks); change({ track: tracks[0].post._id || null, panel: 'player' }); }}><Play className="h-4 w-4" />Start listening</Button></div>
             <button className={cn('relative w-28 shrink-0 overflow-hidden rounded transition-transform hover:scale-105 motion-reduce:transform-none sm:w-40', focus)} aria-label={`Listen to ${title(featured)}`} onClick={() => start(featured)}><Artwork track={featured} /></button>
           </section>}
-          <section aria-label="Music tracks" data-replay-private={view !== 'explore' && collectionVisibility !== 'public' ? '' : undefined}><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-2xl">{view === 'saved' ? 'Saved Music' : view === 'playlists' ? playlist.name || 'Playlist' : q ? 'Search results' : 'Fresh in your headphones'}</h2><p className="mt-1 text-xs text-muted-foreground">{query ? <>Results for <span className="text-foreground">{query}</span>. </> : null}{view === 'explore' ? 'Search covers loaded tracks, titles and artists. Load more to explore further.' : 'Playable music from this web10 collection.'}</p></div><div className="flex flex-wrap items-center gap-2">{view !== 'explore' && shareCollection && token && <Button variant="outline" className="h-11 gap-2" data-testid="music-share-playlist" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" />Share playlist</Button>}{filtered.length > 0 && <Button variant="brand_subtle" className="h-11 gap-2" onClick={() => { music.play(filtered[0], filtered); change({ track: filtered[0].post._id || null, panel: 'player' }); }}><Play className="h-4 w-4" />Play all</Button>}</div></div>
+          <section aria-label={podcasts ? 'Podcast episodes' : 'Music tracks'} data-replay-private={view !== 'explore' && collectionVisibility !== 'public' ? '' : undefined}>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div><h2 className="font-display text-2xl">{view === 'saved' ? savedLabel : view === 'playlists' ? playlist.name || 'Playlist' : q ? 'Search results' : podcasts ? 'Latest episodes' : 'Fresh in your headphones'}</h2><p className="mt-1 text-xs text-muted-foreground">{query ? <>Results for <span className="text-foreground">{query}</span>. </> : null}{view === 'explore' ? `Search covers loaded ${podcasts ? 'episodes, titles and creators' : 'tracks, titles and artists'}. Load more to explore further.` : `Playable ${podcasts ? 'episodes' : 'music'} from this web10 collection.`}</p></div>
+              <div className="flex flex-wrap items-center gap-2">{view !== 'explore' && shareCollection && token && <Button variant="outline" className="h-11 gap-2" data-testid="music-share-playlist" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" />Share playlist</Button>}{filtered.length > 0 && <Button variant="brand_subtle" className="h-11 gap-2" onClick={() => { music.play(filtered[0], filtered); change({ track: filtered[0].post._id || null, panel: 'player' }); }}><Play className="h-4 w-4" />Play all</Button>}</div>
+            </div>
             {view === 'playlists' && !externalPlaylists && shareCollection && token && <Link className={cn('mb-4 inline-flex h-11 items-center gap-2 rounded text-sm text-brand-300', focus)} to={`/u/${encodeURIComponent(token.username)}/saved/${encodeURIComponent(shareCollection.groupId)}`}>Manage collection &amp; order<ArrowUpRight className="h-4 w-4" /></Link>}
-            {playlist.skipped > 0 && view !== 'explore' && <p className="mb-4 text-xs text-muted-foreground">{playlist.skipped} unavailable or nonmusic items aren't shown. Your collection is unchanged.</p>}
+            {playlist.skipped > 0 && view !== 'explore' && <p className="mb-4 text-xs text-muted-foreground">{playlist.skipped} {podcasts ? 'unavailable items or non-episodes' : 'unavailable or nonmusic items'} aren't shown. Your collection is unchanged.</p>}
             {(view === 'explore' ? error : playlistError) && <div role="alert" className="mb-4 rounded border border-danger/30 p-4 text-sm text-danger">{view === 'explore' ? error : playlistError}<Button variant="ghost" onClick={() => view === 'explore' ? setRefresh(v => v + 1) : setLibraryVersion(v => v + 1)}>Retry</Button></div>}
             {(view === 'explore' ? loading && !tracks.length : playlistLoading || !libraryReady) ? <div className="space-y-3" aria-label="Loading music">{[0, 1, 2, 3].map(n => <div key={n} className="h-20 animate-pulse rounded bg-elevated" />)}</div> : <div className="divide-y divide-border">{filtered.map((track, index) => <article key={musicTrackKey(track)} data-replay-private={track.post.visibility !== 'public' ? '' : undefined} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-3 sm:flex-nowrap sm:px-3', current && musicTrackKey(current) === musicTrackKey(track) ? 'bg-brand-muted/40' : 'hover:bg-surface')}>
               <button data-testid="music-track-card" aria-label={`Play ${title(track)}`} onClick={() => start(track)} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded text-left sm:gap-4', focus)}><span className="hidden w-5 text-center text-xs tabular-nums text-muted-foreground sm:block">{current && musicTrackKey(current) === musicTrackKey(track) && music.isPlaying ? <Pause className="h-4 w-4 text-brand-300" /> : index + 1}</span><Artwork track={track} className="w-12" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{title(track)}</span><span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><span className="truncate">{artist(track)}</span><span className="shrink-0 tabular-nums">· {time(track.media.duration_seconds || 0)}</span></span></span></button>{actions(track)}
             </article>)}</div>}
-            {!loading && !playlistLoading && (view === 'explore' || libraryReady) && !filtered.length && !(view === 'explore' ? error : playlistError || libraryError) && <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center"><Music className="mx-auto mb-3 h-8 w-8 text-brand-300" strokeWidth={1} /><p className="text-sm text-muted-foreground">{q ? 'No tracks match your search.' : view === 'saved' ? 'Your favorites start here. Save a track to add it to Saved Music.' : view === 'playlists' ? 'No playable music in this collection yet. Add a track from Explore.' : 'No music yet. Be the first to share a track.'}</p></div>}
-            {view === 'explore' && tuned.enabled && loading && tracks.length > 0 && !hasMore && <p role="status" className="mt-6 text-center text-sm text-muted-foreground">Loading more music…</p>}
-            {view === 'explore' && hasMore && <div className="mt-6 text-center"><Button variant="outline" className="h-11" disabled={loading} onClick={loadMore}>{loading ? 'Loading music...' : 'Explore more music'}</Button></div>}
+            {!loading && !playlistLoading && (view === 'explore' || libraryReady) && !filtered.length && !(view === 'explore' ? error : playlistError || libraryError) && <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center"><Music className="mx-auto mb-3 h-8 w-8 text-brand-300" strokeWidth={1} /><p className="text-sm text-muted-foreground">{q ? `No ${podcasts ? 'episodes' : 'tracks'} match your search.` : view === 'saved' ? `Your favorites start here. Save ${podcasts ? 'an episode' : 'a track'} to add it to ${savedLabel}.` : view === 'playlists' ? `No playable ${category} in this collection yet. Add ${podcasts ? 'an episode' : 'a track'} from Explore.` : `No ${category} yet. Be the first to share ${podcasts ? 'an episode' : 'a track'}.`}</p></div>}
+            {view === 'explore' && tuned.enabled && loading && tracks.length > 0 && !hasMore && <p role="status" className="mt-6 text-center text-sm text-muted-foreground">Loading more {category}…</p>}
+            {view === 'explore' && hasMore && <div className="mt-6 text-center"><Button variant="outline" className="h-11" disabled={loading} onClick={loadMore}>{loading ? `Loading ${category}...` : `Explore more ${category}`}</Button></div>}
           </section>
         </>}
       </>}

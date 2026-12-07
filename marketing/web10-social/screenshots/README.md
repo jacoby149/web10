@@ -1,5 +1,19 @@
 # Messages screenshots — how to capture them (read this before you try)
 
+## Composer storage failures
+
+`node screenshots/composer-storage-recovery.mjs` boots its own two loopback
+origins and generates a short H.264 fixture with FFmpeg. The real Chromium
+composer and storage transport exercise blocked preflight, visible 413,
+mid-transfer disconnect and unreadable response after a completed transfer;
+explicit retry publishes one fixture post retaining the video and Music tag.
+Screenshots and a traffic receipt go to `.context/composer-storage-recovery/`.
+Signing, confirmation and publication are fixtures, not live storage/node proof.
+The second part exercises actual Shorts crop encoding in Chromium, verifies
+the original is byte-for-byte unchanged, forces a cut-only upload failure, and
+checks independent Music tagging. Set `LONG_SHORT_FIXTURE=1` for the lightweight
+10:01 run at 375px (separate output directory).
+
 ## Profile work/school and post location
 
 `node screenshots/profile-catalogs.mjs` boots the screenshot harness and uses

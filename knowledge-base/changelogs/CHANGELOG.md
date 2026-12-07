@@ -1,3 +1,173 @@
+6.39.3 || 07.12.2026
+fix(social): carry the feed video's thumbnail into the phone's system media controls. Operator (07.12.2026, the iOS media-controls screenshot of the feed video "Shady grove / samhanks" wearing the app icon instead of its thumbnail): "in the feed, videos, should have a thumbnail on their play pause too". Root: the no-gray idiom (3.165.1) dropped the native `poster` attribute from the shared rack players (the backdrop `<img>` replaced it), but the feed Media Session seam (6.2.0) reads `element.poster` for video artwork — always empty → no artwork entry → the OS falls back to the app icon. Fix: `HlsVideoPlayer` + `InlineVideo` set `poster` on the `<video>` (never the visible face — the element stays opacity-0 until it has played and the backdrop image is what the reader sees; `NativeVideo` already carried it). Gates: the poster attribute pinned on both players (RED pre-fix), the feed Media Session control asserting the session artwork comes from the element's poster (the audio side unchanged), and the real-Chromium feed-player receipt asserting the mounted video's poster + the session artwork on both video cards — two pre-existing rot points in that journey reproduced on the baseline first (the video sections now park the audible predecessor under the one-player budget + the 6.32.55 muted default, and the personal identity row is selected by its stable testid after the #1731 picker re-label); all 189 files / 2,762 social tests (merged tree, two consecutive full runs), 208 marketing tests, both tsc + production builds and the 20 native cases pass, desktop / 375px card captures inspected. No node surface (D60).
+
+6.39.2 || 07.12.2026
+fix(social): a signed-in reader can share/save any post on their phone on every card surface. Operator (07.12.2026, Discover screenshot): "I wanted to share the link but it looks like I can only share my posts." Root: the reference `PostCard`'s phone kebab — the only mobile home for Share + Save (the row is too narrow) — is reader-gated on `signedIn && isMobile`, but the Discover board, the profile feed and the group detail never forwarded their session to the card, so on those surfaces the kebab (and its Share) appeared on own posts only. The feed and hashtag boards already passed it. Fix: forward `signedIn` on the three missing surfaces; the owner items (edit / pin / visibility / delete) stay authority-gated and unchanged, and the detail surfaces' share (the labeled action bar) is untouched. Contract pinned in `post-render.md` (the kebab is a reader affordance on mobile); red→green mobile controls on all three surfaces. No node surface (D60), no share-URL or write-path change.
+
+6.39.1 || 07.12.2026
+fix(social): group Music, Podcasts and Discover in one compact Post placement section. Keep the public Discover warning and independent saves; successive tag edits preserve each other, and removing the final tag clears it explicitly.
+
+6.39.0 || 07.12.2026
+feat(social): mark an existing audio or video post as a podcast in edit mode, mirroring the "Mark as music" button. The tag saves separately from post content and adds to existing tags; the read side's podcast precedence keeps the post in one listening catalog. All 2,758 social tests and the production build pass.
+
+6.38.0 || 03.12.2026
+feat(social): add Podcasts under desktop and mobile More, directly after People on phones. Audio and video episodes reuse Music's browsing, playlists, queue and player, with their own catalog and Saved Podcasts. The composer can mark an upload as a podcast without changing audience rules or adding a dock slot. No node API or catalog import.
+6.37.19 || 03.12.2026
+fix(social): make active video edits cancelable, recover a stalled FFmpeg worker without capping moving encodes, and verify readable output dimensions before applying a crop. Canceling preserves the parent draft and the original clip.
+
+6.37.18 || 03.12.2026
+fix(social): closing or replacing New Post aborts the draft’s storage transfer, prevents unsent publication, and fences late replies from the next draft. Local Chromium tests close during transfer and after simulated commit; durable publication recovery and unsupported-codec playback remain separate gates.
+
+6.37.17 || 02.12.2026
+research: admit the 900 distinct-reader DAU burst on the 32-vCPU / 32-GB-capped Atlanta guest (12-hour budget window, $25 cap, closed predecessor 625731343). The 900 shell (selection, oracles, extended scope proof, re-derived writer pool, cell bundle) is derived untimed on the working copy with the sealed 150 shell byte-identical; the timed cell starts segment-free so no burst reader is personally warmed. Recapture the core-feed wire pins after #1777 — payloads byte-identical (v9), cursor re-pinned (v7). Native result pending.
+
+6.37.16 || 02.12.2026
+research: bank the capped-RAM 32-vCPU cache pair. Cache-on clears 15 feeds/s with exact custody. Cache-off costs 9.8× the API CPU per light feed and stops on one HTTP read error during average calibration; no cache-off peak result.
+
+6.37.15 || 02.12.2026
+research: add the same-guest 32-vCPU cache pair with a kernel 32 GiB RAM ceiling. Preserve the portable store, candidate batching, exact response and log gates, and allow the explicit cache-off arm without purging OS cache. Native results pending.
+
+6.37.14 || 02.12.2026
+research: bank the 16-vCPU Atlanta portable calibration. Exact parity and metadata receipts pass; average 346/348, peak 455/900, and 428 unfinished at +3 s with sampled CPU 98.1%. No sustained-capacity claim.
+
+6.37.13 || 02.12.2026
+research: admit the Atlanta 16-vCPU / 32-GB portable logger replay with a 4/22–16 GiB API/engine envelope and a verified minimum OS reserve. Keep the frozen 8×16 reader shape, 15/s burst, exact native receipts, and calibration-only scope.
+
+6.37.12 || 02.12.2026
+research: bank the Atlanta API log writer B-only calibration. Peak finishes 884/900 within the offer and drains in 1.093 s; all 4,992 metadata inserts and exact responses reconcile. Same-class banked comparison, not same-host or sustained-capacity proof.
+
+6.37.11 || 02.12.2026
+research: wire the fresh Atlanta API log writer arm against the banked control, with timed ClickHouse log-insert reconciliation, direct ingress telemetry, fresh delivery admission and calibration-only scope. Native result pending.
+
+6.37.10 || 02.12.2026
+research: fix common-cutoff and zero-loss acceptance for the Atlanta logging A/B. Add queue counter readback and test the actual per-worker queue limit locally; native comparative results are not yet available.
+
+6.37.9 || 02.12.2026
+fix(api): move ordinary request metadata inserts off the ASGI loop with a bounded per-worker writer and explicit loss/shutdown diagnostics. Preserve metadata-only rows, HTTP responses and delivery accounting; bank the blocking, backpressure and loopback controls. Native load and rollout pending.
+
+6.37.8 || 02.12.2026
+research: bank the reader main-thread profile and loopback metadata-log control. Synchronous API log inserts dominate recognized Uvicorn stacks in both archived bursts; the bounded writer preserves all 48 metadata rows in the local controlled test. No production change or new native throughput verdict.
+
+6.37.7 || 01.12.2026
+research: bank the deferred stdout arm and the pretraffic restore refusal. All 4,992 deferred observations and exact responses reconcile; burst 490/900, with 388 treated versus 386 control feeds outstanding at the common three-second cutoff. Accept and event-loop lag persist; no sustained run.
+
+6.37.6 || 01.12.2026
+research: defer the timed direct-ingress reader's stdout observation through the existing spool, with exact post-drain custody. Preserve all ordinary logging and publication receipts; revalidate the prior delivery refresh without a new write or clock reset. Native result pending.
+
+6.37.5 || 01.12.2026
+research: bank the direct Atlanta ingress arm. Direct routing leaves the drain missed at 485/900 in-window and 390 unfinished; the new telemetry shows delayed Uvicorn accept with listener headroom and multi-second reader loop lag. Exact oracles and native receipt reconciliation pass; no sustained run.
+
+6.37.4 || 01.12.2026
+research: add the Atlanta direct-container ingress arm and record reader accept, socket-queue and event-loop timing without changing worker limits or ClickHouse settings. Native comparison pending.
+
+6.37.3 || 01.12.2026
+research: bank the Atlanta ingress probe and both pretraffic restore stops. Peak finishes 490/900 and still misses drain; all 576 calls in the dominant pre-parser interval had completed the client socket sends. Exact reader parity and native receipt reconciliation pass; no sustained run.
+
+6.37.2 || 01.12.2026
+research: add the isolated Atlanta ingress ledger. Join monotonic timing from client dispatch through HTTP transport, server header parsing and ASGI entry; reconcile the burst drain by exact request ID without adding timed-path trace writes. Native result pending.
+
+6.37.1 || 02.12.2026
+fix(social): keep paired videos visible in signed-in Shorts and on mixed sources, close the crop editor without discarding the parent draft, and make ambiguous final media-post publication read-only until verified. No server idempotency or physical-device acceptance claim.
+
+6.37.0 || 02.12.2026
+feat(social): offer Video only, Video + Short and Short only for a single portrait source. Short only stays the default and has no crop action. Video only publishes just the required 16:9 crop without a Shorts tag; Video + Short keeps the portrait original alongside it.
+
+6.36.0 || 02.12.2026
+feat(social): let Original video use an optional 16:9 crop and make Video + Short work in both directions. Portrait uploads still default to Short only with no Video-only choice; selecting both keeps the portrait original for Shorts and uses its 16:9 derivative for Video and Posts.
+
+6.35.0 || 02.12.2026
+feat(social): use an explicit video-destination choice for a single landscape or square upload. Short only publishes only the applied portrait crop; Original + Short keeps both versions. A single portrait video stays automatic with no Video selection. Music labeling is unchanged.
+
+6.34.0 || 02.12.2026
+feat(social): add an optional 9:16 Shorts cut beside the original video in one post. Keep Music independent and portrait-only posting automatic, with no new duration cap. Use file-backed FFmpeg input, reuse the original after the cut fails, and try exact same-account read-back of ambiguous media confirmations without another write. Local Chromium encodes and uploads both variants, including a lightweight 10:01 cut. Live-node, physical-device and full publication-idempotence gates stay open.
+
+6.33.9 || 02.12.2026
+fix(social): cap the wait for a stalled poster transfer and best-effort transcode enqueue without imposing a total deadline on the original video. Add focused abort/recovery controls and document the optional Shorts cut as planned, not shipped.
+
+6.33.8 || 02.12.2026
+fix(social): distinguish storage rejection, unreadable response, abort and stalled composer transfers; retain the draft for explicit retry and guard double taps. Add stage diagnostics without signed forms or object keys. All 2,719 Social tests and the production build pass. Two-origin Chromium tests cover blocked preflight, visible 413, mid-body reset and unreadable response after full transfer, with title/caption/Music preserved on explicit retry. No production diagnosis, deployment, size-limit change or multipart activation.
+
+6.33.7 || 02.12.2026
+fix(marketing): the web10 Social listing’s Open button now launches Social in the current tab, leaving the App Store in Back history rather than a separate tab during sign-in. Other listings and rating sign-in are unchanged. Desktop and 375px Chromium confirm the launch and Back behavior with a fixture destination; physical Android sign-in and rollout remain unverified.
+
+6.33.6 || 30.11.2026
+research: bank the nonblocking Atlanta receipt run. Peak improves to 489/900 but drain still fails; 246/393 outstanding feeds had a client call started without an active server handler trace. Exact parity and receipt custody pass, droplet cleaned up, draft v8 updated.
+
+6.33.5 || 30.11.2026
+research: bank Atlanta handler slot-seconds and independent stacks. The benchmark receipt writer dominates active burst stacks; batching frees 23.4% of occupied cohort time but lifts in-window throughput only from 438 to 457 of 900. Both exact-oracle arms miss drain; verified custody, cleanup and draft v8 update.
+
+6.33.4 || 30.11.2026
+research: add diagnostic-only handler occupancy instrumentation and a scoped delivery refresh for the approved SFO3 replay. Offline controls pass; regional snapshot transfer and exact c-32 availability block native execution. No measured ledger or v8 update.
+
+6.33.3 || 30.11.2026
+research: bank the c-32 handler-ledger admission refusal: the exact NYC1 SKU was unavailable, and the sealed delivery window aged out. No cloud spend, throughput or wait measurements, or draft change.
+
+6.33.2 || 30.11.2026
+research: bank matched Atlanta 8×32 calibrations at 4/28–22 and 32/80–74 GiB. Exact parity in both; peak completion 358/900 versus 345/900 and both miss drain. Record memory pressure, device writes and latency, startup/transport stops, verified archives and cleanup; retain the expanded research envelope.
+
+6.33.1 || 30.11.2026
+research: verify the portable million-account store and all 150 reader oracles on Atlanta's 64-vCPU host without rebuilding. The unchanged 8×16 readers finish 398/900 in the burst versus 205/900 on c-32 but still miss peak drain. Bank private state/native evidence, close all guests and retain the detached portable volume.
+
+6.33.0 || 30.11.2026
+research: add an explicit cold export of the sealed DAU Docker data, prepared state and pinned source to mounted portable storage. Verify copies before offering a separate writable Compose layout; native destination admission and revalidation are still required.
+
+6.32.88 || 30.11.2026
+research: bank the native DAU candidate batch: 73→53 calls for the exact matched feed with identical candidate rows and bytes and 150/150 reader oracle parity. Eight workers still missed peak drain; 4×16 and sustained windows were not run. Verified snapshots, evidence and cleanup.
+
+6.32.87 || 30.11.2026
+research: add an opt-in batch for the DAU adapter’s initial independent candidate seeks. Keep per-group caps, refill and live canonical checks, and require a matched per-statement native scan/call comparison and 150 exact oracles before calibration. Native result pending.
+
+6.32.86 || 30.11.2026
+research: share exact DAU query forms and version-keyed derived resolution without caching authority. Bank both cache-lock refusals and the repaired 150-reader parity pass: warmed CPU falls to 0.5132 core-seconds/feed, but the 8×16 burst still misses drain. Retain both snapshots, verify evidence custody and cleanup, and amend draft v8.
+
+6.32.85 || 29.11.2026
+research: bank the sealed-store 8×16 DAU CPU profile and calibration stop. Record the advance CPU prediction, same-reader warm-state comparison, verified guest settings, average completion and failed peak drain; no sustained traffic. Verify off-host custody and cleanup, retain both snapshots, and update draft v8.
+
+6.32.83 || 29.11.2026
+research: supersede the unrun reader-headroom proposal with four readers at 64 slots each, 128 retained connections each, and a 256-query engine ceiling. Add a pre-calibration snapshot seal and identity-only restore gate without changing the serving query, publication stream or workload.
+
+6.32.82 || 29.11.2026
+research: add the explicitly admitted DAU reader-headroom profile: eight readers with 16 slots each, 32 retained engine connections per reader, and 96 native concurrent queries. Keep the windowed serving path, publisher, frozen workload and prior profiles unchanged; native verdict pending.
+
+6.32.80 || 29.11.2026
+research: align each DAU oracle view check with the individual response before offering the next reader. Preserve the original mismatched-clock attempt and successful scan comparison; permit only an explicitly proven, archived, no-calibration successor on the same store. Neither the response nor the workload changes.
+
+6.32.79 || 28.11.2026
+research: add the isolated DAU windowed-preparation treatment. Resolve canonical history and visibility on over-fetched keys before materializing survivors; constrain the binder's physical history reads and retain exact-input SQL reuse. Require old/new native cost evidence and all 150 exact reader responses before calibration; native verdict pending.
+
+6.32.77 || 28.11.2026
+research: read the DAU serving pool counters from the pinned ClickHouse client's HTTP pool manager, not its backend wrapper. Keep the recorded configuration, frozen inputs, and acceptance gates unchanged.
+
+6.32.76 || 27.11.2026
+research: declare the DAU utilization replay's c-32 configuration bundle: four read processes and one publication owner, bounded thread/connection settings, a native merge allocation, and explicit descriptor limits. Keep the frozen workload and live permissions unchanged; effective calibration and resource results remain pending.
+
+6.32.75 || 27.11.2026
+research: add opt-in per-core and queue utilization observations for the DAU calibration replay, capture the existing request phase timings, and reuse the exact banked reader oracles only after a matching fresh native census. No serving-policy or concurrency configuration change.
+
+6.32.74 || 27.11.2026
+research: bank the diverse-reader DAU calibration resource stop on the single c-32. The restored input and retained fixture, 20,000-to-150 census, oracle packets and all 750 indexed checks verify; the single-worker API did not clear calibration. No measured windows, sustained capacity claim, or draft change. Private custody and owned cleanup verified; snapshot retained.
+
+6.32.73 || 27.11.2026
+research: avoid feed parser cascades for the server's precise batched DAU prepare lookups, retaining live certification and compiled native policy. Cache the tallied page SQL only after exact route and target checks. Follow-up calibration profiling, not timed capacity evidence.
+
+6.32.72 || 27.11.2026
+research: bound reuse of deterministic SQL generation within the isolated DAU cell. Key canonical compile on the complete live-authorized inputs and cache the read-copy rewrite only for exact bound SQL. Keep native authorization, query execution and response contents uncached.
+
+6.32.71 || 27.11.2026
+research: after a DAU calibration API CPU profile showed repeated SQL parsing, reuse an exact validated candidate SQL template and batch canonical prepare for unique page IDs. Keep live policy checks, full-key selectors and collision handling; historical F arms and the DAU offered workload are unchanged.
+
+6.32.70 || 27.11.2026
+research: preserve the DAU calibration that hit the inherited API file-descriptor limit. Pin and verify a larger finite descriptor limit for the isolated API cell and sample actual descriptor usage without changing host class, memory limits, or offered rates. A failed calibration can re-enter only if no warm-up or measured traffic was offered.
+
+6.32.69 || 27.11.2026
+research: use the synchronous private native connection for the DAU calibration retry's quiescence check. Do not mistake the CLI poller's own SYSTEM FLUSH LOGS for prior live traffic; retain an exact receipt and refuse real active native work.
+
+6.32.68 || 27.11.2026
+research: use the live ClickHouse compressed merge-size and progress fields in DAU calibration. Preserve the original refused calibration and drain submitted requests on an observer error before any same-host calibration-only retry; do not rerun measured windows.
+
+6.32.67 || 27.11.2026
+research: reuse one private host-to-ClickHouse connection for untimed DAU reader-scope setup. Keep exact native IDs, existing execution caps, durable write checkpoints, frozen inputs and independent query parity. Do not alter the measured HTTP transport.
+
 6.32.66 || 27.11.2026
 fix(marketing): keep one neutral outline "Open web10 social" button on every tab. The shared pages no longer render the pale-blue brand fill; border, ink and hover follow the navbar palette in Light and Dark, desktop and mobile.
 

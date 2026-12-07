@@ -89,9 +89,10 @@ describe('real queue orchestration with IndexedDB and HTTP adapter (byte engine 
     { width: 1080, height: 1920, markAsMusic: false, tags: ['short'] },
     { width: 640, height: 480, markAsMusic: true, tags: ['music'] },
     { width: 640, height: 480, markAsMusic: false, tags: undefined },
-  ])('a %sx%s draft with markAsMusic=%s ships tags %o in the deferred intent', async ({ width, height, markAsMusic, tags }) => {
+    { width: 1080, height: 1920, markAsMusic: true, markAsPodcast: true, tags: ['short', 'podcast'] },
+  ])('a $width x $height draft ships $tags in the deferred intent', async ({ width, height, markAsMusic, markAsPodcast, tags }) => {
     mount(); await waitFor(() => expect(queue.enabled).toBe(true));
-    const input = { ...draft(), markAsMusic, media: [{ ...draft().media[0], width, height }] };
+    const input = { ...draft(), markAsMusic, markAsPodcast, media: [{ ...draft().media[0], width, height }] };
     await act(async () => { await queue.queue(input); });
     await waitFor(() => expect(queue.tasks[0]?.phase).toBe('processing'));
     const intent = requests.find(item => item.path.endsWith('/deferred/create'))!.body.intent as { body: { tags?: string[] } };

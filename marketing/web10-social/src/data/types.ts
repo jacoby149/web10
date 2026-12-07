@@ -1,5 +1,6 @@
 import type { V3Document, V3FeedPost } from './v3';
 import type { KnobState } from '@/lib/powerMean';
+import { partitionShortMedia } from '@web10/discover/feed-query';
 
 // ── V3 document mapping ────────────────────────────────────────────────────
 // The v3 API returns V3Document (doc_id, author_key, collection_name, body,
@@ -41,6 +42,14 @@ export interface PostRecord {
   // mime_type, filename, size_bytes, read_url} with a fresh presigned
   // read_url on every read).
   media_refs?: (string | ResolvedMediaRef)[];
+  /** Optional 9:16 rendition, excluded from the ordinary post carousel. */
+  short_media_ref?: string | ResolvedMediaRef;
+  /** A paired post uses the existing portrait upload, not a 9:16 re-encode. */
+  short_media_original?: boolean;
+  /** A linked cut was declared but is absent from this authorized response. */
+  short_media_unavailable?: boolean;
+  /** Write-only random marker for read-back after an ambiguous publish response. */
+  client_publish_id?: string;
   created_at: string;
   updated_at?: string;
   origin?: Origin;
@@ -144,6 +153,8 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
   const body = doc.body as Record<string, unknown>;
   const username = extractUsername(doc.author_key);
   const provider = extractProvider(doc.author_key);
+  const refs = body.media_refs as PostRecord['media_refs'];
+  const tags = doc.tags || (body.tags as string[]) || undefined;
   return {
     _id: doc.doc_id,
     title: (body.title as string) || undefined,
@@ -153,14 +164,14 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
     // — preserve them. A surface that paints from the one read (the Video
     // wall) renders thumbnails straight from these without a second media
     // round-trip; a write-path doc still carries bare doc_id strings.
-    media_refs: (body.media_refs as (string | ResolvedMediaRef)[]) || undefined,
+    ...partitionShortMedia(Array.isArray(refs) ? refs : undefined, tags, body.short_media_ref, body.short_media_original),
     created_at: doc.created_at,
     updated_at: doc.updated_at,
     origin: (body.origin as Origin) || undefined,
     origin_id: (body.origin_id as string) || undefined,
     visibility: (body.visibility as Visibility) || undefined,
     location: (body.location as PostLocation) || undefined,
-    tags: doc.tags || (body.tags as string[]) || undefined,
+    tags,
     // The hashtag index (D110): app-derived body content (the write layer
     // parsed the markdown), opaque to the node — mapped exactly like the
     // body-carried fields (never from the doc `tags` column).
@@ -565,6 +576,7 @@ export function fromV3DocToMedia(doc: V3Document): MediaRecord {
 export interface MediaUploadRequest {
   file: File;
   onProgress?: (progress: number) => void;
+  signal?: AbortSignal;
   width?: number;
   height?: number;
   durationSeconds?: number;

@@ -1,4 +1,5 @@
 """Private query ledger for modern cells; no production or import-time I/O."""
+from functools import lru_cache
 import hashlib
 import inspect
 import os
@@ -10,12 +11,17 @@ from sqlglot import exp
 
 from arm_f_failure import details
 from arm_f_observe import append
+from dau_candidate_batch import MARKER as INITIAL_CANDIDATES
 
 
-def uniform_guard(sql, current):
+def parse_sql(sql):
+    return sqlglot.parse_one(sql, read='clickhouse')
+
+
+def uniform_guard(sql, current, *, parse=parse_sql):
     if current.get('engagement_mode') not in ('uniform', 'projection'):
         return
-    tree = sqlglot.parse_one(sql, read='clickhouse')
+    tree = parse(sql)
     if any(table.name.startswith('counting_numbers') for table in tree.find_all(exp.Table)):
         if not current.get('engagement_tally_verified'):
             raise ValueError('uniform treatment attempted an undeclared cached-counter fallback')
@@ -45,9 +51,15 @@ def uniform_guard(sql, current):
     return dict(candidate_doc_id_attachment_scope=True, deletion_wins_timestamp_ties=True)
 
 
-def classify(sql, callers, current):
+def classify(sql, callers, current, *, parse=parse_sql):
+    if sql.startswith(INITIAL_CANDIDATES):
+        return 'candidate_batch_initial'
+    if '/* DAU_PREPARE_EXACT_HISTORY */' in sql:
+        return 'bounded_preparation'
+    if '/* DAU_WINDOW_AUTHORITY */' in sql:
+        return 'window_authority'
     try:
-        tree = sqlglot.parse_one(sql, read='clickhouse')
+        tree = parse(sql)
     except Exception:
         return 'unclassified'
     tables = {table.name for table in tree.find_all(exp.Table)}
@@ -81,9 +93,31 @@ def classify(sql, callers, current):
 
 
 def install(original, observer, directory, *, operation=None):
+    from contextlib import nullcontext
+
+    roundtrip = None
+    async_retain = None
+    if operation and operation.get('dau_slot_ledger'):
+        from dau_slot_ledger import segment
+
+        roundtrip = segment
+    if operation and operation.get('dau_slot_async_read_receipts'):
+        from dau_slot_ledger import defer_event
+
+        async_retain = defer_event
+    def retain(path, row):
+        if operation and operation.get('dau_slot_batch_read_receipts'):
+            from dau_slot_ledger import defer_receipt
+
+            if defer_receipt(path, row):
+                return
+        append(path, row)
     directory = Path(directory)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     signature = inspect.signature(original)
+    # Both consumers only inspect the syntax tree. Scope and attachment checks
+    # are still executed against the current request on every native call.
+    parse = lru_cache(maxsize=128)(parse_sql) if os.environ.get('DAU_BUNDLE_ACTIVE') == '1' else parse_sql
     def query(sql=None, *args, **kwargs):
         if sql is None:
             sql = kwargs.pop('query')
@@ -124,7 +158,7 @@ def install(original, observer, directory, *, operation=None):
                 callers.append(frame.f_code.co_name)
         finally:
             del frame
-        stage = classify(rendered, callers, current)
+        stage = classify(rendered, callers, current, parse=parse)
         if os.environ.get('HYBRID_K20_PROJECTED') == '1':
             from hybrid_k20_projected import STAGES
             stage = next((name for name in STAGES if '/* ' + name + ' */' in rendered), stage)
@@ -132,23 +166,29 @@ def install(original, observer, directory, *, operation=None):
             stage=stage, success=False)
         started = time.perf_counter()
         try:
-            proof = uniform_guard(rendered, current)
+            proof = uniform_guard(rendered, current, parse=parse)
             if proof:
                 row['attachment_execution_guard'] = proof
-            result = original(**bound.arguments) if bound is not None else original(sql, *args, **kwargs)
-            row.update(query_id=result.query_id, success=True)
+            driver_started = time.perf_counter()
+            with roundtrip('engine_roundtrip', result_id=lambda: row.get('query_id')) if roundtrip else nullcontext():
+                result = original(**bound.arguments) if bound is not None else original(sql, *args, **kwargs)
+                row.update(query_id=result.query_id, success=True,
+                    driver_query_ms=(time.perf_counter() - driver_started) * 1000)
             return result
         except BaseException as error:
             row.update(details(error))
             raise
         finally:
             row['client_query_ms'] = (time.perf_counter() - started) * 1000
-            path = directory / (row['sql_sha256'] + '.sql')
-            try:
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-                with os.fdopen(fd, 'w') as stream:
-                    stream.write(rendered)
-            except FileExistsError:
-                pass  # Identical SQL from concurrent follow-ups shares one file.
-            append(directory / (request_id + '.jsonl'), row)
+            if async_retain and async_retain('stage', request_id, row):
+                async_retain('sql', row['sql_sha256'], rendered)
+            else:
+                path = directory / (row['sql_sha256'] + '.sql')
+                try:
+                    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                    with os.fdopen(fd, 'w') as stream:
+                        stream.write(rendered)
+                except FileExistsError:
+                    pass  # Identical SQL from concurrent follow-ups shares one file.
+                retain(directory / (request_id + '.jsonl'), row)
     return query
