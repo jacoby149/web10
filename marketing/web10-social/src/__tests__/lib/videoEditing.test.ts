@@ -160,13 +160,21 @@ if (!customElements.get('mock-video')) {
   customElements.define('mock-video', MockVideoElement);
 }
 
-function installVideoMock() {
+function installVideoMock(output?: Partial<Pick<MockVideoElement, 'duration' | 'videoWidth' | 'videoHeight'>>) {
   const realDocument = globalThis.document;
   vi.stubGlobal(
     'document',
     {
       createElement: (tag: string) => {
-        if (tag === 'video') return new MockVideoElement();
+        if (tag === 'video') {
+          const video = new MockVideoElement();
+          const opts = transcodeMock.mock.lastCall?.[1];
+          if (opts) {
+            const [width, height] = opts.filter.match(/^(?:crop|scale)=(\d+):(\d+)/).slice(1).map(Number);
+            Object.assign(video, { videoWidth: width, videoHeight: height, duration: opts.endTime - opts.startTime }, output);
+          }
+          return video;
+        }
         return realDocument.createElement(tag);
       },
     } as unknown as Document,
@@ -243,6 +251,16 @@ describe('editVideo', () => {
     await expect(editVideo(file, { startTime: 2, endTime: 5 })).rejects.toThrow(
       'ffmpeg exited with code 1',
     );
+  });
+
+  it('does not return an edit that has the wrong encoded dimensions', async () => {
+    installVideoMock({ videoWidth: 1920, videoHeight: 1080 });
+    await expect(editVideo(file, { cropRatio: 9 / 16 })).rejects.toThrow(/wrong dimensions/);
+  });
+
+  it('returns the measured encoded duration rather than the requested trim length', async () => {
+    installVideoMock({ duration: 3.04 });
+    await expect(editVideo(file, { startTime: 2, endTime: 5 })).resolves.toMatchObject({ duration: 3.04 });
   });
 });
 

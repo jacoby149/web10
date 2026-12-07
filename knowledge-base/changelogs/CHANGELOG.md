@@ -1,5 +1,10 @@
 6.38.0 || 03.12.2026
 feat(social): add Podcasts under desktop and mobile More, directly after People on phones. Audio and video episodes reuse Music's browsing, playlists, queue and player, with their own catalog and Saved Podcasts. The composer can mark an upload as a podcast without changing audience rules or adding a dock slot. No node API or catalog import.
+6.37.19 || 03.12.2026
+fix(social): make active video edits cancelable, recover a stalled FFmpeg worker without capping moving encodes, and verify readable output dimensions before applying a crop. Canceling preserves the parent draft and the original clip.
+
+6.37.18 || 03.12.2026
+fix(social): closing or replacing New Post aborts the draft’s storage transfer, prevents unsent publication, and fences late replies from the next draft. Local Chromium tests close during transfer and after simulated commit; durable publication recovery and unsupported-codec playback remain separate gates.
 
 6.37.17 || 02.12.2026
 research: admit the 900 distinct-reader DAU burst on the 32-vCPU / 32-GB-capped Atlanta guest (12-hour budget window, $25 cap, closed predecessor 625731343). The 900 shell (selection, oracles, extended scope proof, re-derived writer pool, cell bundle) is derived untimed on the working copy with the sealed 150 shell byte-identical; the timed cell starts segment-free so no burst reader is personally warmed. Recapture the core-feed wire pins after #1777 — payloads byte-identical (v9), cursor re-pinned (v7). Native result pending.

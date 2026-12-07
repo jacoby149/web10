@@ -161,4 +161,26 @@ post confirms it exists. If the result is unknown, the open draft offers
 **Check post status** instead of another write. This does not persist across
 reload, guarantee all delivery side effects, or provide node-level idempotence.
 
+The app-level New Post sheet owns a draft session. Closing or replacing it
+ends that session synchronously, aborts active browser storage transfer, and
+prevents an unsent create from starting. A create already sent to the node
+may still commit; its late reply must not clear or close the next draft.
+An accepted resumable-queue handoff is separately owned and stays durable.
+
+Follow-up source audit: the standard `create` generates a new document ID and
+inserts the document before separate group attachment/moderation steps. A
+bounded read-back cannot prove a retry is safe after a tab reload, nor certify
+that every intended group attachment or delivery side effect happened. Track
+durable retry separately from closing the in-memory draft; a server-owned
+receipt would need to distinguish document insertion from attachment completion.
+The existing default-off generic deferred-create operation already captures a
+stable result ID and waits for playable HLS dependencies; it is the candidate
+for this follow-up, not the path the standard two-video composer uses today.
+
+Codec control: isolated desktop Chromium played a synthetic H.264 MP4 but
+rejected an actual `hvc1` HEVC MP4 (`NotSupportedError`, media code 4). A
+best-effort transcode enqueue plus raw fallback is therefore not a playable
+publication guarantee. This is not live-node enqueue, mobile Safari, or
+physical Android evidence. A compatibility/transcode retry gate remains open.
+
 Open: same-node and reverse-proxy verification, HTTPS/presign expiry and near-cap files, physical Android/iOS lock and network handoff, stalled form/confirmation API steps, and fully idempotent confirmation/publication. The standard confirm endpoint generates a document ID each time it is called; a failed read-back leaves the outcome unknown. The isolated Chromium fixture does not identify which failure affected the reported phone upload.
