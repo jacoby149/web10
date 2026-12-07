@@ -188,18 +188,46 @@ try {
     assert.equal(await note.locator('audio').evaluate(el => el.paused), true);
     await page.evaluate(() => window.sessionHandlers.get('play')({ action: 'play' }));
     await page.waitForFunction(() => !document.querySelector('[data-media-session-title="A studio voice note"] audio').paused);
+    // Park the voice note: an AUDIBLE clip holds the one-player budget
+    // (mediaRecovery.claimMediaPlayback), and a fresh-load muted video can
+    // never claim it — each video section starts from a parked predecessor.
+    await page.evaluate(() => window.sessionHandlers.get('pause')({ action: 'pause' }));
+    await page.waitForFunction(() => document.querySelector('[data-media-session-title="A studio voice note"] audio').paused);
     // Operator ruling (22.11.2026): a music-tagged video renders as a VIDEO on
     // the post surface — no MUSIC card, no app-transport handoff. The inline
     // video owns the system controls while mounted and its audible playback
     // dismisses the Music transport, exactly like an ordinary video.
+    // 6.37.20: the mounted video's resolved thumbnail rides the element's
+    // native poster attribute and reaches the phone's system controls as
+    // session artwork (the backdrop <img> remains the visible face).
+    const artworkOf = async (card) => (await card.locator('video').evaluateAll(videos => ({
+      poster: videos[0]?.poster ?? null,
+      session: navigator.mediaSession.metadata?.artwork?.[0]?.src ?? null,
+    })));
     const musicVideo = page.locator('[data-media-session-title="Studio Session"]');
     await musicVideo.getByRole('button', { name: 'Play video', exact: true }).first().click();
+    await page.waitForFunction(() => !document.querySelector('[data-media-session-title="Studio Session"] video').paused);
+    // 6.32.55: a fresh load starts the video muted, and muted previews never
+    // acquire the system controls — the explicit unmute is the acquisition.
+    await musicVideo.hover();
+    await musicVideo.getByTestId('volume-toggle').click();
     await page.waitForFunction(() => navigator.mediaSession.metadata?.title === 'Studio Session');
     assert.equal(await player.count(), 0, 'a music-tagged video plays inline and dismisses the music transport');
+    const musicVideoArt = await artworkOf(musicVideo);
+    assert.ok(musicVideoArt.poster, 'the music video card carries its thumbnail into the system controls');
+    assert.equal(musicVideoArt.session, musicVideoArt.poster, 'the session artwork is the mounted video poster');
+    await page.evaluate(() => window.sessionHandlers.get('pause')({ action: 'pause' }));
+    await page.waitForFunction(() => document.querySelector('[data-media-session-title="Studio Session"] video').paused);
     const clip = page.locator('[data-media-session-title="A studio video"]');
     await clip.getByRole('button', { name: 'Play video', exact: true }).first().click();
+    await page.waitForFunction(() => !document.querySelector('[data-media-session-title="A studio video"] video').paused);
+    await clip.hover();
+    await clip.getByTestId('volume-toggle').click();
     await page.waitForFunction(() => navigator.mediaSession.metadata?.title === 'A studio video');
     assert.equal(await player.count(), 0, 'ordinary video dismisses the music transport');
+    const clipArt = await artworkOf(clip);
+    assert.ok(clipArt.poster, 'the ordinary feed video carries its thumbnail into the system controls');
+    assert.equal(clipArt.session, clipArt.poster, 'the session artwork is the mounted video poster');
     await page.evaluate(() => window.sessionHandlers.get('pause')({ action: 'pause' }));
     assert.equal(await clip.locator('video').evaluate(el => el.paused), true);
     await clip.getByRole('button', { name: 'Play video', exact: true }).first().waitFor();
@@ -243,7 +271,10 @@ try {
       await picker.waitFor({ state: 'hidden' });
       assert.equal(await activeName(), 'Current posting identity: Northstar Studio');
       await change.click();
-      await picker.getByRole('button', { name: /Personal identity/ }).click();
+      // The personal row is labelled "Switch to personal identity" while a
+      // group is selected (the #1731 picker polish) — select it by its stable
+      // testid, not the old label text.
+      await picker.getByTestId('personal-identity-option').click();
       await useIdentity.click();
       await picker.waitFor({ state: 'hidden' });
     } else {

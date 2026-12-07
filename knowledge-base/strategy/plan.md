@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.37.20 local] **SOCIAL-FEED-VIDEO-SESSION-ARTWORK** — carry the feed video's thumbnail into the phone's system media controls via the shared rack players' native `poster` attribute; the backdrop poster image stays the visible face.
+
 - [✓ 6.37.19 local] **SOCIAL-CROP-WORKER-RECOVERY** — terminate stalled or canceled edits; honor continuing progress and verify encoded metadata before allowing publication. Physical-phone memory and codec gates remain open.
 
 - [✓ 6.37.18 local] **SOCIAL-COMPOSER-DRAFT-OWNERSHIP** — abort the closing draft's storage request, stop unsent publication, and isolate late replies from the replacement draft. Local browser and seam controls; no reload-surviving receipt or phone/real-node claim.

@@ -141,6 +141,17 @@ acquires Media Session ownership while mounted, including a playing clip unmuted
 after a muted start. Play/pause and bounded seeking target that actual element,
 never a previously paused Music queue. Muted previews do not acquire ownership;
 leaving the feed clears its metadata and stale actions cannot resume old Music.
+System-controls artwork (07.12.2026 operator report — the phone showed the app
+icon for a feed video: "in the feed, videos, should have a thumbnail on their
+play pause too"): the mounted video's resolved thumbnail rides the element's
+native `poster` attribute (the shared rack players set it — 6.37.20; the
+backdrop `<img>` remains the visible face, `video-player.md` no-gray idiom) and
+the session artwork reads `element.poster`; feed audio reads the card's artwork
+`<img>`. No thumbnail → no artwork entry → the OS app-icon fallback, never a
+broken URL. The native receipt parks an audible predecessor before each video
+section (the one-player budget — a fresh-load muted video can never claim it
+from an audible clip) and unmutes the video explicitly, which is what acquires
+the controls.
 Operator correction (13.11.2026): an audible ordinary video dismisses and clears
 the Music transport/queue, rather than leaving its paused mini-player visible.
 Music-tagged videos use Music's own transport and retain the player. X explicitly

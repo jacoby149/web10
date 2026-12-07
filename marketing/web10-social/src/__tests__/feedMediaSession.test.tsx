@@ -137,6 +137,10 @@ describe('feed media and the one browser Media Session', () => {
     card.dataset.mediaSessionTitle = 'Feed clip'; card.dataset.mediaSessionArtist = 'Clip artist';
     const clip = document.createElement(kind);
     Object.defineProperty(clip, 'duration', { configurable: true, value: 120 });
+    // The feed video's resolved thumbnail rides the element's native poster
+    // attribute (the shared rack players set it — 6.37.20); that is the seam
+    // the phone's system media controls read for their artwork.
+    if (kind === 'video') clip.setAttribute('poster', 'http://x/art.jpg');
     card.append(clip); document.body.append(card);
     await act(async () => clip.play());
     expect(music.isPlaying).toBe(false);
@@ -149,6 +153,11 @@ describe('feed media and the one browser Media Session', () => {
     }
     expect(session.metadata?.title).toBe('Feed clip');
     expect(session.playbackState).toBe('playing');
+    // The system controls' artwork: the video's thumbnail from element.poster
+    // (the operator's lost image — the phone showed the app icon for a feed
+    // video, 07.12.2026). Audio reads the card's artwork <img>; this bare
+    // card has none, so the entry is omitted rather than a broken URL.
+    expect(session.metadata?.artwork?.[0]?.src).toBe(kind === 'video' ? 'http://x/art.jpg' : undefined);
     await action('pause'); expect(clip.paused).toBe(true);
     await action('play'); expect(clip.paused).toBe(false);
     expect(music.isPlaying).toBe(false);
