@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as v3 from '../../data/v3';
+import * as groups from '../../data/groups';
 import { UncertainPostPublish } from '@/lib/publishRecovery';
 import {
   readMyPosts,
@@ -47,6 +48,16 @@ describe('posts v3 data layer', () => {
   });
 
   describe('createPost (v3: create in posts collection)', () => {
+    it('does not start the post write if the draft closes during audience preparation', async () => {
+      const controller = new AbortController();
+      vi.spyOn(groups, 'ensureFollowers').mockImplementationOnce(async () => {
+        controller.abort();
+        return 'web10.app/groups/users/alice/followers';
+      });
+      await expect(createPost({ created_at: '2026-12-02T00:00:00Z', media_refs: ['m'] }, undefined, undefined, undefined, controller.signal))
+        .rejects.toMatchObject({ name: 'AbortError' });
+      expect(mock.create).not.toHaveBeenCalled();
+    });
     const recoveredRow = { doc_id: 'committed', author_key: 'alice', created_at: '2026-12-02T00:00:00Z',
       body: { title: 'Uploaded', client_publish_id: 'receipt', media_refs: ['m'] } };
     const receiptDraft = { title: 'Uploaded', client_publish_id: 'receipt', media_refs: ['m'], created_at: recoveredRow.created_at };

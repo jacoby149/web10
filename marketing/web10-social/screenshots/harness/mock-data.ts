@@ -205,7 +205,13 @@ export async function createPost(post: Record<string, unknown>): Promise<unknown
   if (new URLSearchParams(location.search).get('approval') === 'required' && sessionStorage.getItem('fixture:approved') !== 'yes') {
     throw new Web10Error('No app contract for https://social.example to create on posts', 403);
   }
-  mentionWrite({ kind: 'post', ...post }); return { _id: 'fixture-post', ...post };
+  mentionWrite({ kind: 'post', ...post });
+  if (new URLSearchParams(location.search).has('storageFixture') && sessionStorage.getItem('fixture:delayCreate') === 'yes') {
+    const fixture = window as Window & { __releaseStoragePublish?: () => void; __storagePublishReleased?: boolean };
+    await new Promise<void>(resolve => { fixture.__releaseStoragePublish = resolve; });
+    fixture.__storagePublishReleased = true;
+  }
+  return { _id: 'fixture-post', ...post };
 }
 export async function createRepost(post: { _id?: string }, text: string): Promise<unknown> { mentionWrite({ kind: 'repost', postId: post._id, text }); return {}; }
 // Repost-unify (#1003) surface reads — the harness has no repost data, so they

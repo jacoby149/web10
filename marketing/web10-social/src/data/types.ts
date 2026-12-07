@@ -576,6 +576,7 @@ export function fromV3DocToMedia(doc: V3Document): MediaRecord {
 export interface MediaUploadRequest {
   file: File;
   onProgress?: (progress: number) => void;
+  signal?: AbortSignal;
   width?: number;
   height?: number;
   durationSeconds?: number;

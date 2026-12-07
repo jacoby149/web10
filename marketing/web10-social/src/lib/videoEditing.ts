@@ -8,6 +8,7 @@
 import { transcodeWithFFmpeg } from '@/lib/ffmpegEngine';
 
 export interface VideoEditOptions {
+  signal?: AbortSignal;
   /** In-point in seconds. Default 0. */
   startTime?: number;
   /** Out-point in seconds. Default = full duration. */
@@ -125,28 +126,33 @@ export class VideoMetadataError extends Error {
 
 const METADATA_TIMEOUT_MS = 15000;
 
-async function readVideoMetadata(file: File): Promise<{ width: number; height: number; duration: number }> {
+async function readVideoMetadata(file: Blob, signal?: AbortSignal): Promise<{ width: number; height: number; duration: number }> {
+  const canceled = () => new DOMException('Video edit canceled.', 'AbortError');
+  if (signal?.aborted) throw canceled();
   const url = URL.createObjectURL(file);
   const video = document.createElement('video');
   video.preload = 'metadata';
   video.muted = true;
-  video.src = url;
   try {
     await new Promise<void>((res, rej) => {
-      const timer = setTimeout(() => {
+      function finish(error?: Error) {
+        clearTimeout(timer);
         video.onerror = null;
         video.onloadedmetadata = null;
-        rej(new VideoMetadataError('timeout'));
-      }, METADATA_TIMEOUT_MS);
-      video.onloadedmetadata = () => {
-        clearTimeout(timer);
-        res();
-      };
-      video.onerror = () => {
-        clearTimeout(timer);
-        rej(new VideoMetadataError('codec'));
-      };
+        signal?.removeEventListener('abort', cancel);
+        if (error) rej(error);
+        else res();
+      }
+      const cancel = () => finish(canceled());
+      const timer = setTimeout(() => finish(new VideoMetadataError('timeout')), METADATA_TIMEOUT_MS);
+      video.onloadedmetadata = () => finish();
+      video.onerror = () => finish(new VideoMetadataError('codec'));
+      signal?.addEventListener('abort', cancel, { once: true });
+      video.src = url;
     });
+    if (![video.videoWidth, video.videoHeight, video.duration].every(value => Number.isFinite(value) && value > 0)) {
+      throw new VideoMetadataError('codec');
+    }
     return { width: video.videoWidth, height: video.videoHeight, duration: video.duration };
   } finally {
     URL.revokeObjectURL(url);
@@ -166,6 +172,7 @@ async function readVideoMetadata(file: File): Promise<{ width: number; height: n
  * Throws on a failed transcode.
  */
 export async function editVideo(file: File, opts: VideoEditOptions = {}): Promise<VideoEditResult> {
+  if (opts.signal?.aborted) throw new DOMException('Video edit canceled.', 'AbortError');
   console.log(
     '[video-editor] editVideo — start (ffmpeg.wasm), file:',
     file.name,
@@ -177,7 +184,7 @@ export async function editVideo(file: File, opts: VideoEditOptions = {}): Promis
     }),
   );
 
-  const { width: vw, height: vh, duration } = await readVideoMetadata(file);
+  const { width: vw, height: vh, duration } = await readVideoMetadata(file, opts.signal);
   console.log('[video-editor] editVideo — source:', `${vw}x${vh}`, 'duration:', duration.toFixed(2));
 
   const start = Math.max(0, Math.min(opts.startTime ?? 0, Math.max(0, duration - 0.1)));
@@ -208,7 +215,17 @@ export async function editVideo(file: File, opts: VideoEditOptions = {}): Promis
     file,
     { startTime: start, endTime: end, filter },
     opts.onProgress,
+    ...(opts.signal ? [opts.signal] as const : []),
   );
+  // A successful worker exit is not proof the output has a readable video
+  // stream or the requested geometry. Never label/upload it from estimates.
+  const output = await readVideoMetadata(blob, opts.signal).catch(error => {
+    if (opts.signal?.aborted) throw error;
+    throw new Error('The edited video couldn’t be opened. Your original is unchanged.');
+  });
+  if (output.width !== geo.outW || output.height !== geo.outH) {
+    throw new Error('The edited video has the wrong dimensions. Your original is unchanged.');
+  }
   console.log(
     '[video-editor] editVideo — done in',
     Date.now() - t0,
@@ -217,7 +234,7 @@ export async function editVideo(file: File, opts: VideoEditOptions = {}): Promis
     blob.size,
     'bytes',
   );
-  return { blob, mimeType: blob.type, width: geo.outW, height: geo.outH, duration: outDuration };
+  return { blob, mimeType: blob.type, ...output };
 }
 
 /** Format seconds as m:ss (for the editor UI). */

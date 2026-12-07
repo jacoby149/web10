@@ -127,6 +127,17 @@ describe('media data layer (v3) — the real functions', () => {
       expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
     });
 
+    it('does not send bytes from a form that arrives after the draft closes', async () => {
+      const controller = new AbortController();
+      mock.requestMediaUploadUrl.mockImplementationOnce(async () => {
+        controller.abort();
+        return { upload_url: 'https://minio.example.com/bucket', object_key: 'alice/a.png', fields: {} };
+      });
+      await expect(uploadMedia({ file: pngFile(), signal: controller.signal })).rejects.toMatchObject({ name: 'AbortError' });
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
+    });
+
     it('stops at a failed thumbnail and never requests the original form', async () => {
       fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
       await expect(uploadMedia({ file: pngFile(), thumbnailFile: pngFile('poster.png') }))
@@ -147,6 +158,24 @@ describe('media data layer (v3) — the real functions', () => {
       expect(mock.requestMediaUploadUrl).toHaveBeenCalledTimes(1);
       expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
       expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('aborts the thumbnail transfer if the composer closes rather than waiting for its deadline', async () => {
+      const controller = new AbortController();
+      let started!: () => void;
+      const startedTransfer = new Promise<void>(resolve => { started = resolve; });
+      fetchMock.mockImplementationOnce((url, init) => {
+        const transfer = waitForFetchAbort(url, init);
+        started();
+        return transfer;
+      });
+      const result = uploadMedia({ file: pngFile(), thumbnailFile: pngFile('poster.png'), signal: controller.signal });
+      const verdict = expect(result).rejects.toMatchObject({ kind: 'aborted' });
+      await startedTransfer;
+      controller.abort();
+      await verdict;
+      expect(mock.requestMediaUploadUrl).toHaveBeenCalledTimes(1);
+      expect(mock.confirmMediaUpload).not.toHaveBeenCalled();
     });
 
     it('does not replay bytes or queue a transcode if metadata confirmation fails', async () => {
