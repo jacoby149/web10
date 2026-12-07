@@ -1,3 +1,6 @@
+6.39.0 || 07.12.2026
+feat(social): mark an existing audio or video post as a podcast in edit mode, mirroring the "Mark as music" button. The tag saves separately from post content and adds to existing tags; the read side's podcast precedence keeps the post in one listening catalog. All 2,758 social tests and the production build pass.
+
 6.38.0 || 03.12.2026
 feat(social): add Podcasts under desktop and mobile More, directly after People on phones. Audio and video episodes reuse Music's browsing, playlists, queue and player, with their own catalog and Saved Podcasts. The composer can mark an upload as a podcast without changing audience rules or adding a dock slot. No node API or catalog import.
 6.37.19 || 03.12.2026

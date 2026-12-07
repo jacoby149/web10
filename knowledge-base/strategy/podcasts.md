@@ -21,6 +21,10 @@ contain both music and episodes and each screen shows its eligible items.
 Authors can mark one audio or video upload as a podcast on creation. Use an
 explicit `podcast` document tag, not length, file format or hashtags to infer
 intent. It takes precedence over `music`, but can coexist with `short`.
+Edit mode offers the same separate-save "Mark as podcast" button beside
+"Mark as music" for an existing audio/video post. Tags add: marking a music
+post keeps the music tag, and the read side's podcast precedence puts the
+post in Podcasts only; removing it returns the post to Music.
 Discover uses existing group/read rules and the shared playable-media gate.
 At the Social app -> node API boundary, reuse generic posts, tag filtering,
 media resolution, collections and access grants; no podcast-specific API.

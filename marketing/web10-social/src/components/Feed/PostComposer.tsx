@@ -27,7 +27,7 @@ import {
   type VideoThumbnailSelection,
 } from '@/lib/mediaProcessing';
 import type { ProcessingError as MediaProcessingError } from '@/lib/mediaProcessing';
-import { Image, Paperclip, X, Send, Loader2, AlertTriangle, GripVertical, Globe, Lock, Megaphone, Scissors, Repeat2, Bold, Italic, Strikethrough, Heading2, List, Code, Link as LinkIcon, Film, Music, MapPin } from 'lucide-react';
+import { Image, Paperclip, X, Send, Loader2, AlertTriangle, GripVertical, Globe, Lock, Megaphone, Scissors, Repeat2, Bold, Italic, Strikethrough, Heading2, List, Code, Link as LinkIcon, Film, Mic, Music, MapPin } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { AdPicker } from './AdPicker';
 import { VideoEditorSheet } from './VideoEditorSheet';
@@ -38,7 +38,7 @@ import { isShortCrop, isVideoCrop } from '@/lib/shortCrop';
 import { ensureDraftActive, makePublishMarker, UncertainPostPublish } from '@/lib/publishRecovery';
 import { markdownToHtml } from '@/lib/markdownHtml';
 import { DiscoverAudience } from './DiscoverAudience';
-import { MusicTagToggle } from './MusicTagToggle';
+import { ListeningTagToggle } from './ListeningTagToggle';
 import { PostLocationField } from './PostLocationField';
 import type { MediaPostDraft } from '@/components/Uploads/uploadState';
 import { EditorMentions } from '@/components/shared/EditorMentions';
@@ -1701,27 +1701,47 @@ export default function PostComposer({
                 </fieldset>
               )}
 
-              {/* The "mark as music" toggle in edit mode (music.md): shown when
-                  the post has video OR audio media — a video CAN be music
-                  (opt-in), and an audio post's auto-set `music` tag can be
-                  REMOVED here (the choice, both directions). Saves separately
-                  from post content (like the Discover audience control) —
-                  toggling writes the tag via updatePost. */}
+              {/* The "mark as music" / "mark as podcast" toggles in edit mode
+                  (music.md + podcasts.md): shown when the post has video OR
+                  audio media — a video CAN be music or a podcast (opt-in),
+                  and an audio post's auto-set `music` tag can be REMOVED here
+                  (the choice, both directions). Saves separately from post
+                  content (like the Discover audience control) — toggling
+                  writes the tag via updatePost. Tags add; the read side's
+                  podcast precedence keeps the post in one catalog. */}
               {isEditing && editMedia.some((m) => m.mime_type?.startsWith('video/') || m.mime_type?.startsWith('audio/')) && (
-                <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Mark as music" data-testid="edit-mark-as-music">
-                  <div className="flex items-center gap-2">
-                    <Music className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-                    <p className="text-sm font-medium">Mark as music</p>
-                  </div>
-                  <p className="text-xs text-muted-foreground">Appears in the Music tab and the author's profile Music section. This saves separately from post content.</p>
-                  <MusicTagToggle
-                    docId={editingPost._id || ''}
-                    initialTags={editingPost.tags || []}
-                    authorAs={authorAs || undefined}
-                    disabled={posting}
-                    onBusyChange={setAudienceBusy}
-                  />
-                </section>
+                <div className="space-y-3">
+                  <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Mark as music" data-testid="edit-mark-as-music">
+                    <div className="flex items-center gap-2">
+                      <Music className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
+                      <p className="text-sm font-medium">Mark as music</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Appears in the Music tab and the author's profile Music section. This saves separately from post content.</p>
+                    <ListeningTagToggle
+                      tag="music"
+                      docId={editingPost._id || ''}
+                      initialTags={editingPost.tags || []}
+                      authorAs={authorAs || undefined}
+                      disabled={posting}
+                      onBusyChange={setAudienceBusy}
+                    />
+                  </section>
+                  <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Mark as podcast" data-testid="edit-mark-as-podcast">
+                    <div className="flex items-center gap-2">
+                      <Mic className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
+                      <p className="text-sm font-medium">Mark as podcast</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Appears in Podcasts under More. This saves separately from post content.</p>
+                    <ListeningTagToggle
+                      tag="podcast"
+                      docId={editingPost._id || ''}
+                      initialTags={editingPost.tags || []}
+                      authorAs={authorAs || undefined}
+                      disabled={posting}
+                      onBusyChange={setAudienceBusy}
+                    />
+                  </section>
+                </div>
               )}
 
               {/* Edit mode: the post's current media, remove-only (you can't

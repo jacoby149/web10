@@ -2,6 +2,7 @@
 
 ### Lane: social-podcasts
 **Owns:** Social listening screen, More navigation, composer/queued publish tagging, focused tests and browser fixtures. No API/SDK, deployment or catalog-import work.
+- [✓ 6.39.0 local] **Edit-mode "Mark as podcast"** — separate-save control beside Mark as music for existing audio/video posts; additive tags, podcast precedence on the read side. [Contract](podcasts.md).
 - [✓ 6.38.0 local] **Podcasts in Social More** — share the Music experience, keep the episode catalog and Saved Podcasts separate, and preserve player deep links and the five-item phone dock. [Contract](podcasts.md).
 - [ ] **Podcasts connected acceptance** — on an isolated node, publish an audio and a video episode through the existing composer, open public links signed out, verify audio/video playback and Music separation, and exercise first/return Saved Podcasts and mixed playlists. Owns Social listening/composer and focused e2e fixtures; no production writes. Acceptance: dated real-node, desktop/375px receipts, with physical-phone and rollout limits called out separately.
 

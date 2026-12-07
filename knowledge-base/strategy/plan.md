@@ -1,5 +1,7 @@
 # web10 v3 Plan
 
+- [✓ 6.39.0 local] **Mark an existing post as a podcast** — the edit-mode separate-save toggle beside Mark as music for audio/video posts; tags add with the read side's podcast precedence. [Contract](podcasts.md).
+
 - [✓ 6.38.0 local] **Podcasts in Social More** — the Music listening screen and transport, branded for explicitly tagged audio/video episodes. Separate Saved Podcasts; no new primary dock slot or node API. [Contract](podcasts.md).
 
 - [✓ 6.37.19 local] **SOCIAL-CROP-WORKER-RECOVERY** — terminate stalled or canceled edits; honor continuing progress and verify encoded metadata before allowing publication. Physical-phone memory and codec gates remain open.
