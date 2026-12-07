@@ -380,11 +380,53 @@ describe('Profile posts view lens (grid | feed)', () => {
     });
     const card = screen.getByTestId('post-card');
     expect(card).toHaveTextContent('their post');
-    // Not the owner's profile → no kebab menu on the card.
+    // Desktop: not the owner's profile → no owner kebab (the visitor's
+    // share/save lives in the engagement row; the phone kebab control is the
+    // mobile test below).
     expect(card.querySelector('[data-testid="post-options-button"]')).toBeNull();
     // Flush the per-post engagement reads (they land async).
     await waitFor(() => {
       expect(screen.getByTestId('profile-feed-engagement-ready')).toBeVisible();
     });
+  });
+
+  it('a signed-in mobile visitor gets the share/save kebab on their profile\'s feed cards (not just owner posts)', async () => {
+    const { readUserPublicProfile } = await import('@/data');
+    vi.mocked(readUserPublicProfile).mockResolvedValue({
+      posts: [
+        { _id: 'vp-mob', text: 'their post', author_username: 'nova', author_provider: 'test.localhost', created_at: new Date().toISOString() },
+      ],
+      avatarUrl: undefined,
+      bannerUrl: undefined,
+    });
+    // Phone viewport: on the card the kebab is the ONLY mobile home for
+    // share + save (the row is too narrow) — a signed-in visitor must get it
+    // on other people's posts too (the operator's "I can only share my own
+    // posts"). Owner items stay hidden.
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      ({ matches: query === '(max-width: 767px)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList),
+    );
+    const { default: UserProfileScreen } = await import('@/components/Bio/UserProfileScreen');
+    const view = render(
+      <MemoryRouter initialEntries={['/u/nova?view=feed']}>
+        <UserProfileScreen username="nova" provider="test.localhost" />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('profile-feed')).toBeInTheDocument();
+    });
+    const card = screen.getByTestId('post-card');
+    // The kebab is present for the signed-in visitor (RED pre-fix: absent —
+    // the profile feed never forwarded `signedIn` to the reference card).
+    const kebab = card.querySelector('[data-testid="post-options-button"]');
+    expect(kebab).not.toBeNull();
+    fireEvent.click(kebab!);
+    expect(await screen.findByTestId('post-option-share')).toBeInTheDocument();
+    expect(screen.getByTestId('post-option-save')).toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-edit')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-visibility')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-delete')).not.toBeInTheDocument();
+    view.unmount();
+    vi.restoreAllMocks();
   });
 });

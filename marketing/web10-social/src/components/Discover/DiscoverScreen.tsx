@@ -1296,6 +1296,11 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
                           onCommentCountChange={() => {}}
                           onAuthorClick={(username, provider) => navigateToUserProfile(username, provider)}
                            isOwnPost={isOwnPost}
+                           // The reference card's phone kebab (share + save) is
+                           // signed-in-reader-only, not owner-only — without
+                           // this the board only offered Share on own posts
+                           // (the "I can only share my own posts" repro).
+                           signedIn={!!getWapi()?.readToken()}
                            onPostUpdated={() => loadDiscover(sortConfig)}
                            testId="discover-card"
                            id={isHighlighted ? 'hot-gossip-highlight' : undefined}

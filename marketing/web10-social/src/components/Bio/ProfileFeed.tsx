@@ -277,6 +277,7 @@ export function ProfileFeed({
               postAuthor={authorUsername}
               postService="public_posts"
               isOwnPost={isOwnProfile}
+              signedIn={!!token}
               onPostUpdated={onPostUpdated}
               surface="profile"
               pinned={isPinned}
