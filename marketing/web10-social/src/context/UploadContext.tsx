@@ -34,7 +34,8 @@ function createIntent(row: SavedUpload): DeferredIntent {
   // standard path (PostComposer's composerTags).
   const tags: string[] = [];
   if (draft.width < draft.height) tags.push('short');
-  if (draft.markAsMusic) tags.push('music');
+  if (draft.markAsPodcast) tags.push('podcast');
+  else if (draft.markAsMusic) tags.push('music');
   return { service: 'posts', groups: [...draft.groups], author_as: draft.authorAs,
     body: { title: draft.title || undefined, text: draft.text, mention_usernames: mentionedUsernames(draft.text), visibility: draft.visibility,
       ...(draft.locationName ? { location: { name: draft.locationName } } : {}),

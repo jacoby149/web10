@@ -46,11 +46,12 @@ export function DiscoverAudience({ docId, authorAs, disabled, onBusyChange }: { 
     }
   }
 
-  return <section className="rounded-lg border border-border bg-surface p-3 space-y-2" aria-label="Discover audience" data-testid="edit-discover-audience">
-    <p className="text-sm font-medium">Discover audience</p>
-    <p className="text-xs text-muted-foreground">Discover is public. Removing it does not make this post private. Other group audiences stay unchanged. This action saves separately from post content.</p>
-    {attached === null && !error && <div className="h-11 rounded bg-muted animate-pulse" aria-label="Loading Discover audience" />}
-    {attached !== null && <Button type="button" variant="outline" className="min-h-11" disabled={disabled || busy} onClick={change}>{busy ? 'Saving audience...' : attached ? 'Remove from Discover' : 'Add to Discover'}</Button>}
+  return <section className="space-y-2" aria-label="Discover audience" data-testid="edit-discover-audience">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {attached === null && !error && <div className="h-11 w-40 rounded bg-muted animate-pulse" aria-label="Loading Discover audience" />}
+      {attached !== null && <Button type="button" variant="outline" className="min-h-11" disabled={disabled || busy} onClick={change}>{busy ? 'Saving audience...' : attached ? 'Remove from Discover' : 'Add to Discover'}</Button>}
+      <p className="text-xs text-muted-foreground">Discover is public. Removing it doesn’t make the post private.</p>
+    </div>
     {error && <div role="alert" className="text-xs text-danger">Audience could not be {attached === null ? 'loaded' : 'saved'}. {attached === null ? <Button type="button" variant="ghost" onClick={() => setAttempt((n) => n + 1)}>Retry audience</Button> : 'Your post content has not been saved by this action. Try again.'}</div>}
     {saved && <p role="status" className="text-xs text-muted-foreground">Audience saved. Post content is saved separately.</p>}
   </section>;

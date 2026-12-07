@@ -28,6 +28,17 @@ beforeEach(() => {
 });
 
 describe('music composition', () => {
+  it('uses a separate catalog and reserved save collection for podcast episodes', async () => {
+    const episode = { ...post('episode'), tags: ['podcast', 'music'] };
+    expect(musicTrackFromPost(episode, media)).toBeNull();
+    expect(musicTrackFromPost(episode, media, 'podcast')?.post).toBe(episode);
+    expect(musicTrackFromPost(post(), media, 'podcast')).toBeNull();
+    await readMusicPage(30, 0, 'podcast');
+    expect(client.read).toHaveBeenCalledWith('posts', expect.objectContaining({ tags: ['podcast'], limit: 30, offset: 0 }));
+    vi.mocked(saved.getMyCollections).mockResolvedValue([collection]);
+    await toggleSavedMusic('episode', false, undefined, 'podcast');
+    expect(saved.createCollection).toHaveBeenCalledWith('Saved Podcasts', { slug: 'saved-podcasts', assertCurrent: expect.any(Function) });
+  });
   it('matches reserved slug, not a display name, after the existing prefix strip', () => {
     expect(SAVED_MUSIC_SLUG).toBe('saved-saved-music');
     expect(findSavedMusicCollection([{ ...collection, slug: 'other', name: 'Saved Music' }, collection])).toBe(collection);
