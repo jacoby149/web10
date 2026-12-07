@@ -372,13 +372,66 @@ describe('DiscoverScreen', () => {
     await waitFor(() => {
       expect(screen.getByTestId('discover-grid')).toBeInTheDocument();
     });
-    // Exactly one owner kebab — on the reader's own post, not the other's.
+    // Desktop: exactly one owner kebab — on the reader's own post (the visitor's
+    // share/save lives in the engagement row there, so the kebab stays
+    // owner-only on a phone-width desktop). On MOBILE the kebab also appears
+    // for signed-in visitors on any post — the repro control below.
     // (The board renders the feed's PostCard — the owner menu is its kebab.)
     const kebabs = await screen.findAllByTestId('post-options-button');
     expect(kebabs).toHaveLength(1);
     // Opening it reveals the "Edit post" action (the ONE edit path).
     fireEvent.click(kebabs[0]);
     expect(await screen.findByTestId('post-option-edit')).toBeInTheDocument();
+  });
+
+  it('a signed-in mobile reader gets the share/save kebab on ANY discover post (not just their own)', async () => {
+    // The phone repro (the operator's "I can only share my own posts"): on a
+    // card the kebab is the ONLY mobile home for share + save (the row is too
+    // narrow). It must appear for signed-in visitors on other people's posts —
+    // owner items (edit / visibility / delete) stay hidden there.
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      ({ matches: query === '(max-width: 767px)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList),
+    );
+    (data.readDiscoverFeed as ReturnType<typeof vi.fn>).mockResolvedValue([
+      {
+        author: 'someone-else',
+        author_username: 'someone-else',
+        provider: 'api.web10.app',
+        author_provider: 'api.web10.app',
+        post_id: 'other-1',
+        _id: 'other-1',
+        text: 'not my post',
+        tags: ['theirs'],
+        created_at: new Date().toISOString(),
+        likes: 9,
+        comments: 2,
+        reposts: 1,
+        score: 60,
+      },
+    ]);
+    const { default: DiscoverScreen } = await import('@/components/Discover/DiscoverScreen');
+    const view = render(
+      <MemoryRouter initialEntries={['/hot-gossip']}>
+        <DiscoverScreen />
+      </MemoryRouter>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('discover-grid')).toBeInTheDocument();
+    });
+    const card = screen.getByTestId('discover-card');
+    // The kebab is present for the signed-in visitor (RED pre-fix: absent —
+    // the surface never forwarded `signedIn` to the reference card).
+    const kebab = card.querySelector('[data-testid="post-options-button"]');
+    expect(kebab).not.toBeNull();
+    fireEvent.click(kebab!);
+    expect(await screen.findByTestId('post-option-share')).toBeInTheDocument();
+    expect(screen.getByTestId('post-option-save')).toBeInTheDocument();
+    // Not their post — no owner items.
+    expect(screen.queryByTestId('post-option-edit')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-visibility')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-delete')).not.toBeInTheDocument();
+    view.unmount();
+    vi.restoreAllMocks();
   });
 
   it('the Top 10 rail ranks the board (rank lives in the rail, not on the card)', async () => {

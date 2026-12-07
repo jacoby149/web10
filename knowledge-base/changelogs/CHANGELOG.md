@@ -1,3 +1,6 @@
+6.39.2 || 07.12.2026
+fix(social): a signed-in reader can share/save any post on their phone on every card surface. Operator (07.12.2026, Discover screenshot): "I wanted to share the link but it looks like I can only share my posts." Root: the reference `PostCard`'s phone kebab — the only mobile home for Share + Save (the row is too narrow) — is reader-gated on `signedIn && isMobile`, but the Discover board, the profile feed and the group detail never forwarded their session to the card, so on those surfaces the kebab (and its Share) appeared on own posts only. The feed and hashtag boards already passed it. Fix: forward `signedIn` on the three missing surfaces; the owner items (edit / pin / visibility / delete) stay authority-gated and unchanged, and the detail surfaces' share (the labeled action bar) is untouched. Contract pinned in `post-render.md` (the kebab is a reader affordance on mobile); red→green mobile controls on all three surfaces. No node surface (D60), no share-URL or write-path change.
+
 6.39.1 || 07.12.2026
 fix(social): group Music, Podcasts and Discover in one compact Post placement section. Keep the public Discover warning and independent saves; successive tag edits preserve each other, and removing the final tag clears it explicitly.
 

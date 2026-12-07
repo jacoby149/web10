@@ -252,6 +252,10 @@ function GroupFeedPost({ post, media, groupId }: { post: PostRecord; media: Medi
       postAuthor={post.author_username}
       groups={commentGroups}
       isOwnPost={token ? matchesActingAuthor(post.author_key || post.author_username, token.username, actingIdentity || null) : false}
+      // The reference card's phone kebab (share + save) is signed-in-reader-only,
+      // not owner-only — without this the group feed only offered Share on own
+      // posts (the "I can only share my own posts" repro).
+      signedIn={!!token}
       onPostUpdated={() => {}}
       testId="group-post-card"
       surface="group"
