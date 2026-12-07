@@ -710,6 +710,32 @@ describe('GroupDetailScreen', () => {
     expect(screen.queryByTestId('group-post-button')).not.toBeInTheDocument();
   });
 
+  it('a signed-in mobile member gets the share/save kebab on a group post (not just their own)', async () => {
+    // Phone viewport: on the card the kebab is the ONLY mobile home for
+    // share + save — a signed-in member must get it on other members' posts
+    // too (the operator's "I can only share my own posts"). Owner items stay
+    // hidden (the post is carol's, the reader is "me").
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+      ({ matches: query === '(max-width: 767px)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as MediaQueryList),
+    );
+    await loadDetail();
+    await waitFor(() => {
+      expect(screen.getByTestId('group-post-card')).toBeInTheDocument();
+    });
+    const card = screen.getByTestId('group-post-card');
+    // The kebab is present for the signed-in visitor (RED pre-fix: absent —
+    // the group surface never forwarded `signedIn` to the reference card).
+    const kebab = card.querySelector('[data-testid="post-options-button"]');
+    expect(kebab).not.toBeNull();
+    fireEvent.click(kebab!);
+    expect(await screen.findByTestId('post-option-share')).toBeInTheDocument();
+    expect(screen.getByTestId('post-option-save')).toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-edit')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-visibility')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('post-option-delete')).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
   it('renders post media (image) when the group feed carries media', async () => {
     vi.mocked(readGroupDetail).mockResolvedValue({
       ...mockDetailMember,
