@@ -24,6 +24,7 @@ SLOT_API_BYTES = 4 * GIB
 SLOT_EXPANDED = 'atlas-32-80-74-v1'
 SLOT_EXPANDED_CAPS = dict(api_bytes=32 * GIB, container_bytes=80 * GIB, server_bytes=74 * GIB)
 COMPACT_CAPS = dict(api_bytes=4 * GIB, container_bytes=22 * GIB, server_bytes=16 * GIB, minio_bytes=GIB // 2)
+REBALANCED_CAPS = dict(api_bytes=8 * GIB, container_bytes=18 * GIB, server_bytes=14 * GIB, minio_bytes=GIB // 2)
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1
@@ -57,6 +58,10 @@ def expanded_slot_memory(approval):
     return True
 
 
+def compact_caps(value):
+    return REBALANCED_CAPS if value.get('dau_memory_rebalance') is True else COMPACT_CAPS
+
+
 def headroom_enabled(approval):
     selected = approval.get('dau_serving_profile')
     if selected is None:
@@ -68,7 +73,7 @@ def headroom_enabled(approval):
     arm = approval.get('dau_slot_arm')
     if selected == SIXTEEN and (approval.get('dau_peak_only') is not True
             or not approval.get('dau_portable_64') or approval.get('dau_envelope') is None
-            or any(approval['dau_envelope'].get(k) != v for k, v in COMPACT_CAPS.items()) or arm is not None):
+            or any(approval['dau_envelope'].get(k) != v for k, v in compact_caps(approval).items()) or arm is not None):
         raise ValueError('16x8 requires the exact peak-only compact replay')
     expanded = expanded_slot_memory(approval)
     if arm is not None or selected == EIGHT32:

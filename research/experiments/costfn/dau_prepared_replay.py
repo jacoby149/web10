@@ -96,7 +96,8 @@ def deadline_guard(lease, root, *, stage=None):
                 or work['source_snapshot'] != cloud.PREPARED_DAU or Path(work['state_root']) != root):
             raise ValueError('admitted guest size or verified portable working copy mismatch')
     if compact:
-        guest['compact_memory_budget'] = memory.compact_budget(guest['guest_memory_bytes'], capped32=capped32)
+        guest['compact_memory_budget'] = memory.compact_budget(guest['guest_memory_bytes'], capped32=capped32,
+            rebalance=lease.get('dau_memory_rebalance') is True)
     if capped32 and ('mem=32G' not in Path('/proc/cmdline').read_text().split() or guest['guest_memory_bytes'] > 32 * serving.GIB):
         raise ValueError('32-vCPU guest requires the verified kernel RAM ceiling')
     if lease.get('slot_arm') == 'expanded':
@@ -171,7 +172,9 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         value.update(dau_api_log_writer=True, dau_direct_ingress=True, dau_ingress_ledger=True,
             dau_defer_stdout=True, dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
     if compact:
-        value['dau_envelope'] = dict(value['dau_envelope'], **serving.COMPACT_CAPS)
+        if lease.get('dau_memory_rebalance') is True:
+            value['dau_memory_rebalance'] = True
+        value['dau_envelope'] = dict(value['dau_envelope'], **serving.compact_caps(lease))
     if lease['costfn_task_id'] == cloud.DAU_CAPPED_TASK:
         if lease.get('cache_arm') not in ('on', 'off'):
             raise ValueError('explicit cache treatment required')

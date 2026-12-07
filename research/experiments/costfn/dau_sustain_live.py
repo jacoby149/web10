@@ -535,7 +535,16 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'profiling', read_only_start)
             return result
         if pretraffic is not None:
+            if approval.get('dau_memory_rebalance') is True:
+                before_memory = await asyncio.to_thread(memory.boundary, *pids)
+                save(output / 'memory-before-pretraffic.json', before_memory)
             proceed = await pretraffic(root, output, driver, selected, worker_processes, session, packets)
+            if approval.get('dau_memory_rebalance') is True:
+                after_memory = await asyncio.to_thread(memory.boundary, *pids)
+                save(output / 'memory-after-pretraffic.json', after_memory)
+                if any(after_memory[role]['events'][key] != before_memory[role]['events'][key]
+                        for role in ('api', 'engine') for key in ('oom', 'oom_kill')):
+                    raise ValueError('rebalanced preflight refused after service memory exhaustion')
             if refresh_delivery:
                 if proceed:
                     raise ValueError('delivery refresh cannot enter timed traffic')

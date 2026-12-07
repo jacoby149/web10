@@ -74,9 +74,10 @@ class Session(arm_f_runtime.Session):
         from arm_f_cloud import memory_capped
 
         if memory_capped(self.operation):
-            from dau_serving_bundle import COMPACT_CAPS
+            from dau_serving_bundle import compact_caps
 
-            expected = COMPACT_CAPS['container_bytes'], COMPACT_CAPS['server_bytes']
+            caps = compact_caps(self.operation)
+            expected = caps['container_bytes'], caps['server_bytes']
         if self.operation.get('dau_slot_memory') is not None:
             from dau_serving_bundle import expanded_slot_memory, SLOT_EXPANDED_CAPS
 

@@ -99,6 +99,9 @@ def portable_replay(lease):
 
 
 def validate(lease):
+    if lease.get('dau_memory_rebalance') is not None and (
+            lease.get('dau_memory_rebalance') is not True or lease.get('dau_reader_scale') is not True):
+        raise ValueError('memory rebalance requires the exact scaled reader replay')
     if lease.get('dau_reader_scale') is not None and (
             lease.get('dau_reader_scale') is not True or lease.get('dau_peak_only') is not True
             or lease.get('costfn_task_id') != DAU_DIVERSE_TASK or not portable_replay(lease)):

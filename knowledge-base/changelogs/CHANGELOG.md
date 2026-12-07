@@ -1,3 +1,9 @@
+6.37.27 || 07.12.2026
+research: admit the 16×8 peak-only memory rebalance with 8 GiB API, 18 GiB ClickHouse container, and 14 GiB internal ClickHouse cap. Retain the host reserve, verify caps and preflight memory events, and keep exact response and receipt gates. Native outcome pending.
+
+6.37.26 || 07.12.2026
+research: bank the 16×8 Atlanta replay's pre-burst API-cgroup OOM at the matched 4 GiB API memory cap. Preparation and real boot complete; 783 refresh checks saved, zero timed offers, no capacity or timed receipt verdict.
+
 6.37.25 || 06.12.2026
 research: prepare a 16×8 reader-process replay with unchanged total handler slots and per-tier memory caps, complete sixteen-shard trace receipts, and an independent API metadata drain even when research trace collection refuses. Native result pending.
 

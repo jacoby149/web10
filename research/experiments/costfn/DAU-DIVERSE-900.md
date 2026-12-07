@@ -3,6 +3,15 @@
 **Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
 **Peak-only replay:** [setup complete; API boot refused](evidence/dau-diverse-900-peak-20261203/RESULTS.md).
 **Fanout-preflight replay:** [900 offered; drain and receipt gates failed](evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
+**16-reader-process replay:** [API container memory stop before the burst](evidence/dau-diverse-900-scale-20261206/RESULTS.md).
+
+**8 GiB API treatment:** repeat exactly the 16×8 peak-only experiment on a
+fresh capped guest. Allocate 8 GiB API, 18 GiB ClickHouse container with a
+14 GiB internal server limit, and 512 MiB MinIO; require at least 3.75 GiB
+unassigned. Verify each cap, preserve native refusals and preflight cgroup
+memory events, and require full 900-reader preflight and the same timed
+response, drain and receipt gates. No change to CPU, total handler slots, or
+offer schedule. This compares memory allocations, not production capacity.
 
 **6 December reader-process replay:** one fresh capped Atlanta guest with
 16×8 reader handlers, rather than 8×16, still exactly 128 total slots and

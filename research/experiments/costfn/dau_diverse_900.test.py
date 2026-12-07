@@ -13,6 +13,7 @@ from dau_prepared_replay import stage_reserve
 import dau_serving_bundle as serving
 import dau_sustain_cell_policy as policy
 import dau_sustain_readers as readers
+from dau_sustain_memory import compact_budget
 import dau_sustain_scope_proof as scope
 import dau_sustain_workload as wl
 from dau_sustain_timed import assign_readers
@@ -23,6 +24,14 @@ BURST = dict(name='CAL-BURST', duration_s=60, rate=15.0)
 
 
 class ReaderScale(unittest.TestCase):
+    def test_rebalance_keeps_host_reserve(self):
+        g = serving.GIB
+        budget = compact_budget(31824452 * 1024, capped32=True, rebalance=True)
+        self.assertEqual((budget['api_bytes'], budget['container_bytes'], budget['server_bytes']), (8*g, 18*g, 14*g))
+        self.assertGreaterEqual(budget['unassigned_bytes'], 3.75*g)
+        with self.assertRaisesRegex(ValueError, 'unassigned'):
+            compact_budget(30*g, capped32=True, rebalance=True)
+
     def test_sixteen_workers_keep_one_hundred_twenty_eight_slots(self):
         approval = dict(purpose='DAU_SUSTAINED_CONTRACT_RATE', dau_overnight=True,
             dau_calibration_utilization=True, dau_windowed_preparation=True, dau_peak_only=True,
