@@ -1,3 +1,6 @@
+6.39.4 || 07.12.2026
+research: refresh the offline feed and pagination source pins after merging Social changes. All four request payloads and the cursor SQL are unchanged.
+
 6.37.29 || 03.12.2026
 research: bank the 900-reader Atlanta setup stop with 900 independent response packets and 542 partial tally finalizations. No timed traffic; verified private and native evidence and owned cleanup. Flag the average/burst reader overlap for the next first-use test.
 
