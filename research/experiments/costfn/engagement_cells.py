@@ -123,7 +123,7 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
                 or not approval.get('dau_memory_rebalance') or not bundle_active):
             raise ValueError('private Valkey is limited to the admitted 900-reader memory-rebalance diagnostic')
         volumes.append('/opt/dau-valkey:' + str(Path(SOCKET).parent) + ':ro')
-    if approval.get('dau_rust_tally') is not None:
+    if approval.get('dau_rust_tally') is not None or approval.get('dau_forms_only'):
         from dau_rust_tally import GUEST_MODULE, HOST_DIR, enabled
 
         enabled(approval)

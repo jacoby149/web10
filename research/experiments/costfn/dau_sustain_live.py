@@ -4,6 +4,7 @@ import asyncio
 from contextlib import ExitStack
 from datetime import UTC, datetime
 import json
+import os
 from pathlib import Path
 import shutil
 import statistics
@@ -433,6 +434,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     utilization = approval.get('dau_calibration_utilization') is True
     ledger = approval.get('dau_slot_ledger') is True
     async_receipts = approval.get('dau_slot_async_read_receipts') is True
+    protect_offer_loop = approval.get('dau_forms_only') is True
     stack_tasks = []
     probe_stack = ExitStack()
     direct = None
@@ -451,7 +453,10 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             resources(dict(phase=phase, elapsed_s=elapsed, debt=values, memory=host, api_descriptors=descriptors,
                 guest_cpu=Path('/proc/stat').read_text().splitlines()[0]))
             if utilization and (bundle_active or phase in ('CAL', 'CAL-BURST')):
-                point = diagnostics.host_probe(*pids, workers=worker_processes)
+                if protect_offer_loop and phase == 'CAL-BURST':
+                    point = await asyncio.to_thread(diagnostics.host_probe, *pids, workers=worker_processes)
+                else:
+                    point = diagnostics.host_probe(*pids, workers=worker_processes)
                 point['engine_queue'] = await asyncio.to_thread(diagnostics.engine_queue, direct)
                 if io_disk is not None:
                     point['container_device_io'] = await asyncio.to_thread(diagnostics.container_io, *pids, io_disk)
@@ -471,8 +476,6 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
     async def observe(phase, dispatch, origin, stop):
         try:
             if ledger and phase == 'CAL-BURST':
-                import os
-
                 sampler = os.environ.get('DAU_SLOT_STACK_BINARY', '/opt/dau-venv/bin/py-spy')
                 for port, pid in worker_processes.items():
                     if port == 80:
@@ -487,6 +490,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         except Exception:
             abort.set()
             raise
+
+    async def bank_stack_status():
+        while stack_tasks:
+            port, process = stack_tasks.pop(0)
+            _, error = await process.communicate()
+            save(output / f'burst-stack-{port}-status.json', dict(exit=process.returncode, diagnostic=error.decode(errors='replace')))
 
     try:
         if utilization:
@@ -608,6 +617,18 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         if io_disk is not None:
             save(output / 'memory-after-calibration.json', memory.boundary(*pids))
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
+        complete_peak_offer = not peak_only or (cal.counts['offered'] == wl.DIVERSE_READERS
+            and {row['reader_index'] for row in completed} == set(range(wl.DIVERSE_READERS)))
+        if protect_offer_loop and peak_only:
+            lateness = sorted((row['offered_s'] - row['offset_s']) * 1000 for row in observed_reads
+                if row['offered_s'] is not None)
+            save(output / 'burst-offer-schedule.json', dict(complete=complete_peak_offer,
+                scheduled=cal.counts['scheduled'], offered=cal.counts['offered'], nice=os.getpriority(os.PRIO_PROCESS, 0),
+                p95_offer_lag_ms=lateness[(95 * len(lateness) + 99) // 100 - 1] if lateness else None,
+                max_offer_lag_ms=max(lateness, default=None),
+                missed=[{k: row[k] for k in ('slot', 'offset_s', 'finished_s')} for row in observed_reads
+                    if row['error_class'] == 'missed_phase_deadline']))
+            await bank_stack_status()
         if headroom:
             await asyncio.to_thread(verify_no_reader_delivery_writes, session, output, 'calibration', read_only_start)
         if async_receipts:
@@ -615,8 +636,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
             if cal.counts.get('failed') or cal.counts['finished'] != cal.counts['completed']:
                 raise ValueError('failed feeds prevent complete async receipt acceptance')
-            if peak_only and (cal.counts['offered'] != wl.DIVERSE_READERS or
-                    {row['reader_index'] for row in completed} != set(range(wl.DIVERSE_READERS))):
+            if not complete_peak_offer and (not protect_offer_loop or not cal.counts['completed']):
                 raise ValueError('exactly one successful burst feed per admitted reader is required')
             phases = ('CAL-BURST',) if peak_only else ('CAL', 'CAL-BURST')
             responses, _ = timed_responses(output, phases, cal.counts['completed'])
@@ -628,7 +648,7 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 # Wait for exact metadata inserts while the API is still running,
                 # even if research trace custody fails independently.
                 tasks.append(asyncio.to_thread(native_logs, session, output, responses,
-                    expected=4 * wl.DIVERSE_READERS if peak_only else 4992))
+                    expected=4 * cal.counts['completed'] if peak_only else 4992))
             settled = await asyncio.gather(*tasks, return_exceptions=True)
             for item in settled:
                 if isinstance(item, BaseException):
@@ -644,7 +664,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             for response in responses:
                 index = response['reader_index']
                 windowed.exact(response, packets[index], expected[index])
-            save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS'))
+            save(output / 'read-spool-calibration.json', dict(**custody, exact_ordered_parity='PASS',
+                **({'coverage': 'PARTIAL_OFFER'} if not complete_peak_offer else {})))
         if ledger:
             if ingress and 'CAL-BURST' in clocks:
                 from dau_ingress import bank
@@ -654,12 +675,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
                 await asyncio.to_thread(bank, output, http.ingress_records,
                     dau_slot_ledger.request_rows(cell / 'fanout-state'), clocks['CAL-BURST'])
             save(output / 'slot-ledger-clocks.json', clocks)
-            for port, process in stack_tasks:
-                _, error = await process.communicate()
-                save(output / f'burst-stack-{port}-status.json', dict(exit=process.returncode, diagnostic=error.decode(errors='replace')))
+            await bank_stack_status()
             await asyncio.to_thread(dau_slot_ledger.bank, cell, output, session, clocks)
             if async_receipts and any(value['native_missing'] for value in read(output / 'slot-ledger-summary.json').values()):
                 raise ValueError('async calibration is missing native terminal receipts')
+        if not complete_peak_offer:
+            raise ValueError('exactly one successful burst feed per admitted reader is required')
         if abort.is_set() or not drained:
             raise ValueError('calibration gate failed; measured windows were not admitted')
         if approval.get('dau_slot_arm') == 'control' or approval.get('dau_api_log_writer') is True:

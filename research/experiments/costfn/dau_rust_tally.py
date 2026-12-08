@@ -14,6 +14,8 @@ MODES = ('shadow', 'rust')
 
 def enabled(admission):
     mode = admission.get('dau_rust_tally')
+    if admission.get('dau_forms_only') and mode != 'rust':
+        raise ValueError('generic-only cache requires the admitted Rust follow-up')
     if mode is None:
         return None
     if (mode not in MODES or admission.get('dau_valkey_cache') is not True

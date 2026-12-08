@@ -1,3 +1,6 @@
+6.39.10 || 08.12.2026
+research: preserve the Rust 898-offer diagnostic and admit a Rust-only generic-form cache retest. Bypass zero-hit reader-specific Valkey work, keep the strict 900-offer gate, and move avoidable load-generator work off the offer loop. Native verdict pending.
+
 6.39.9 || 08.12.2026
 research: wire the Rust main tally rewrite into an opt-in matched Valkey-only diagnostic. Require 900 same-scope Python/Rust AST matches and real HTTP parity in a discarded cell before the burst. Native verdict pending; no node query-compiler change.
 

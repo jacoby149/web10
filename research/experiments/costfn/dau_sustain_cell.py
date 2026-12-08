@@ -217,6 +217,11 @@ if cache is not None:
     f.early_scope_certificate = certify
 
     def shared(label, fn):
+        if f.admission.get('dau_forms_only') is True:
+            def uncached(*args, **kwargs):
+                cache_event('resolution:' + label, 'bypassed')
+                return fn(*args, **kwargs)
+            return uncached
         return resolution(cache, scope_version, cache_event, label, fn)
 
     f.observation.FIELDS += ('dau_derived_cache',)

@@ -15,6 +15,18 @@ cell before the same peak. Report actual native calls and their thread CPU
 separately from aggregate worker CPU, exact receipts, and the drain verdict.
 No production extension, sustained phase, or smaller API cap.
 
+**Rust generic-only follow-up:** preserve the 898-offer Rust result as a
+diagnostic, not a matched 900-reader verdict. Keep only generic reusable
+forms in Valkey; bypass reader-keyed resolution gets and writes. Retain
+the same Rust binary, Valkey server, workload, memory limits and 900 exact
+HTTP preflight responses. The prior Python/Rust shadow proof is retained,
+not replayed. During the burst, the load-generator process gets nice −5,
+decodes JSON and reads host probes off its event loop, and flushes timed
+client metadata after the window. Report scheduling lag and preserve
+partial receipts separately; never admit a missed offer or extend the
+60-second clock. This is a combined harness/cache follow-up, not an
+isolated effect size for either change.
+
 **Valkey diagnostic:** one same-guest peak-only successor to the archived
 16×8 SQLite profiling arm. Keep the sealed store, reader set, offer schedule,
 exact response and native gates, and the 8/18–14 GiB API/engine split. A private
