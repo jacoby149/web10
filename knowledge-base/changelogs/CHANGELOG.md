@@ -1,3 +1,6 @@
+6.39.12 || 08.12.2026
+research: send the app-authored tally joins from the opt-in workload driver and bind only authorized source CTEs, without a separate page-selection query. Keep the exact oracle and require the direct-tally serving marker. Live parity and sizing remain pending.
+
 6.39.11 || 08.12.2026
 research: record the separate half-million and million-account sizing targets, preserving old refusals and requiring exact native offer, response, receipt, and drain evidence before either paper claim.
 

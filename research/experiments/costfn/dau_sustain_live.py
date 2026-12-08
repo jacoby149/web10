@@ -583,8 +583,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         if io_disk is not None:
             save(output / 'memory-before-calibration.json', memory.boundary(*pids))
         shape = __import__('dau_sizing').for_record(approval)
-        if shape is not None and (not peak_only or not protect_offer_loop):
-            raise ValueError('sizing needs the exact fresh Rust peak-only cell')
+        if shape is not None and (not peak_only or not protect_offer_loop or approval.get('dau_direct_tallies') is not True):
+            raise ValueError('sizing needs the exact fresh direct-tally peak-only cell')
         burst_readers = selected[:shape.feeds] if shape else selected
         burst_phases = (shape.burst(CALIBRATION[-1]),) if shape else CALIBRATION[-1:]
         burst_expected = len(burst_readers)

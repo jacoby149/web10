@@ -50,6 +50,7 @@ def authority_parts():
 authority = authority_parts()
 composition.tally.receipt['parts_sha256'] = proof['parts_sha256']
 ordinary_compile = p.compile_query
+stock_documents = p._compile
 ordinary_publish = f.documents.create_as
 inside_publication = ContextVar('dau_authorized_publication', default=False)
 no_app_cache = f.admission.get('dau_no_app_cache') is True
@@ -237,6 +238,57 @@ p.scope_for = scope_for
 p.serve.main_sql = main
 p.compile_query = compile_query
 f.documents.create_as = publish
+
+if f.admission.get('dau_direct_tallies') is True:
+    import app.settings as node_settings
+    from dau_direct_tallies import DIRECT_PATH, PAGE_SQL
+    from dau_direct_tally_engine import check_result, compile_page, needed
+
+    if (node_settings.QUERY_EVAL_NO_POLICY or node_settings.QUERY_EVAL_STUB_EXECUTE
+            or f.admission.get('dau_rust_tally') is not None):
+        raise RuntimeError('direct tallies require live policy and no legacy renderer')
+
+    sq = p.observer.safe_query
+    stock_services, stock_execute = sq.query_services, p.ch.execute_query
+    direct_pending = ContextVar('dau_direct_tally_pending', default=None)
+
+    def direct_services(sql, allowed_services=None, *, group_meta=False):
+        if sql != PAGE_SQL:
+            return stock_services(sql, allowed_services, group_meta=group_meta)
+        if group_meta:
+            raise sq.UnsafeQueryError('the direct-tally fixture does not include group metadata')
+        return needed(allowed_services)
+
+    def direct_compile(sql, readable, *args, **kwargs):
+        if sql != PAGE_SQL:
+            return stock_documents(sql, readable, *args, **kwargs)
+        reader = kwargs.get('member_key')
+        result, ids = compile_page(sql, reader=reader, allowed=kwargs.get('allowed_services'),
+            readable=readable, proof=proof, certify=lambda key: certify(key)[0],
+            compile_documents=stock_documents)
+        direct_pending.set((result, reader, ids))
+        return result
+
+    def direct_execute(sql, settings=None):
+        pending = direct_pending.get()
+        if pending is None or pending[0] != sql:
+            return stock_execute(sql, settings=settings)
+        direct_pending.set(None)
+        columns, rows = stock_execute(sql, settings=settings)
+        try:
+            check_result(columns, rows, pending[2])
+            if not certify(pending[1])[0]:
+                raise sq.UnsafeQueryError('direct-tally authority changed during the read')
+        except sq.UnsafeQueryError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        current = p.observer.current.get()
+        if current is not None:
+            current['fanout'] = {'path': DIRECT_PATH, 'canonical_body_reads': True}
+        return columns, rows
+
+    sq.query_services = direct_services
+    p.observer.original_compile = direct_compile
+    p.ch.execute_query = direct_execute
 
 observe_utilization = None
 slot_ledger = None

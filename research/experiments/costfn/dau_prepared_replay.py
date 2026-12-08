@@ -184,10 +184,10 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
             value['dau_memory_rebalance'] = True
         value['dau_envelope'] = dict(value['dau_envelope'], **serving.compact_caps(lease))
     if shape is not None:
-        value.update(dau_sizing_arm=lease['dau_sizing_arm'], dau_memory_rebalance=True,
-            dau_envelope=dict(value['dau_envelope'], **shape.caps))
+        value.update(dau_sizing_arm=lease['dau_sizing_arm'], dau_memory_rebalance=True, dau_direct_tallies=True,
+             dau_envelope=dict(value['dau_envelope'], **shape.caps))
         if query_cache is not None:
-            value.update(dau_valkey_cache=True, dau_rust_tally='rust', dau_forms_only=True)
+            value.update(dau_valkey_cache=True, dau_forms_only=True)
     if lease['costfn_task_id'] == cloud.DAU_CAPPED_TASK:
         if lease.get('cache_arm') not in ('on', 'off'):
             raise ValueError('explicit cache treatment required')

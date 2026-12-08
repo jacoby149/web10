@@ -6,6 +6,7 @@ TASK = 'dau-sizing-pair-atl1-20261208'
 SECONDS = 6 * 3600
 GIB = 1024**3
 VALKEY = 96 * 1024**2
+PAUSED = 'sizing paused: direct-tally HTTP/native parity is pending; see DAU-SIZING-PAIR.md'
 
 
 @dataclass(frozen=True)

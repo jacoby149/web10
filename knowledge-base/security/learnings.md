@@ -35,6 +35,15 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-08: A logical tally source is not a grant to read the satellite
+
+The opt-in DAU compiler admits one exact app-authored query. At the API ->
+ClickHouse boundary, the API supplies bound document sources and a CTE pairing
+verified tally scopes with their counter names and document IDs. Local controls
+verify that the authored query is preserved outside those CTEs and that an
+unverified result is refused. Live HTTP/native parity stays open.
+[Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
+
 ### 2026-11-30: Share canonical SQL syntax, not authorization
 
 The DAU-only form compiler matches exact captured SQL or server-owned binder

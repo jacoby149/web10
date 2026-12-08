@@ -19,6 +19,7 @@ import dau_sustain_live as live
 import dau_sustain_native_audit as native
 import dau_sustain_workload as wl
 import dau_windowed_verify as windowed
+from dau_direct_tallies import enabled as direct_tallies
 import engagement_cells as cells
 import engagement_modern as modern
 
@@ -90,24 +91,24 @@ async def parity_gate(root, output, driver, _readers, _workers, session, packets
     gate = read(path)
     state = cache_state(output)
     population = len(packets)
+    direct = direct_tallies(session.operation)
     if (gate['readers'] != population or gate['exact_ordered_parity'] != 'PASS'
-            or not (state['segments'] or state.get('disabled'))
+            or not (direct or state['segments'] or state.get('disabled'))
             or population not in (wl.READERS, wl.DIVERSE_READERS)):
         raise ValueError('all-reader parity and admitted cache configuration are required')
     observations = metrics(driver.http, gate['verified'])
-    if session.operation.get('dau_sizing_arm') and (observations.get('rust_tally:rendered') != population
-            or any(key.startswith('resolution:') and not key.endswith(':bypassed') for key in observations)):
-        raise ValueError('sizing parity must exercise the Rust renderer and bypass all reader cache entries')
+    if session.operation.get('dau_sizing_arm') and not direct:
+        raise ValueError('sizing parity requires explicit direct-tally reads')
     if state.get('disabled') and observations:
         raise ValueError('cache-off reader reported cache events')
-    if not state.get('disabled') and not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
+    if not direct and not state.get('disabled') and not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
         raise ValueError('parity did not use a shared compiled form')
     # The distinct-reader timed cell must start segment-free, so its candidate
     # proof is banked in this discardable parity cell; the sealed 150 flow
     # keeps comparing inside its workload cell.
-    comparison = await candidate_comparison(root, driver, session, packets) if population == wl.DIVERSE_READERS else None
+    comparison = await candidate_comparison(root, driver, session, packets) if population == wl.DIVERSE_READERS and not direct else None
     save(root / 'dau-cached-reader-gate.json', dict(status='PASS', parity_sha256=digest(path),
-        oracle_index=gate['oracle_index'], gate=gate, counters=observations, cache=cache_state(output),
+        oracle_index=gate['oracle_index'], gate=gate, counters=observations, cache=cache_state(output), direct_tallies=direct,
         candidate_comparison=digest(root / 'dau-candidate-comparison.json') if comparison else None))
     return False
 
@@ -222,7 +223,8 @@ async def diverse_gate(root, output, driver, readers, workers, session, packets)
         source = value['original_source']
     population = len(packets)
     if (gate['status'] != 'PASS' or gate['gate']['readers'] != population
-            or stage['source'] != source or gate['oracle_index'] != expected_index):
+            or stage['source'] != source or gate['oracle_index'] != expected_index
+            or gate.get('direct_tallies', False) != direct_tallies(session.operation)):
         raise ValueError('exact all-reader distinct treatment proof is required before the timed window')
     if session.operation.get('dau_candidate_batch'):
         if (gate.get('candidate_comparison') is None
@@ -384,6 +386,10 @@ def repair_distinct_oracle_binding(root, lease, source):
 
 
 def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_binding=False):
+    from dau_sizing import PAUSED, for_record
+
+    if for_record(lease) is not None:
+        raise ValueError(PAUSED)
     if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')

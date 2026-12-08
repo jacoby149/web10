@@ -665,7 +665,7 @@ async def request_application(scope, receive, send):
                 fail('native_or_canonical_resolution_stop')
             observation.request(_observation_root, current)
             path = (current or {}).get('fanout', {}).get('path')
-            if path in ('canonical_fallback', 'F_DOCUMENT_STREAM_V1', 'P_DOCUMENT_STREAM_V1'):
+            if path in ('canonical_fallback', 'F_DOCUMENT_STREAM_V1', 'P_DOCUMENT_STREAM_V1', 'DAU_DIRECT_TALLIES'):
                 message = {**message, 'headers': [*message.get('headers', []), (b'x-fanout-path', path.encode())]}
         await send(message)
     try:

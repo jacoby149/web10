@@ -12,6 +12,7 @@ import arm_f
 from arm_f_native import save
 from arm_satellite_sql import literal as q
 import core_feed
+from dau_direct_tallies import page_payload
 import engagement_window as window
 
 
@@ -128,7 +129,9 @@ class HTTP:
     async def sequence(self, token, groups, *, phase='measured'):
         started = time.perf_counter()
         first = self.capture['requests'][0]
-        main, record = await self.post(first['path'], core_feed.payload(first['payload'], token, groups),
+        operation = getattr(self.session, 'operation', {})
+        main_payload = page_payload(core_feed.payload(first['payload'], token, groups), operation)
+        main, record = await self.post(first['path'], main_payload,
                                        origin=self.manifest['origin'])
         rows = main.get('rows', [])
         if not rows:

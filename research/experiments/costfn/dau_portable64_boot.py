@@ -184,6 +184,10 @@ def main():
     parser.add_argument('--memory-rebalance', action='store_true')
     parser.add_argument('--sizing-arm', choices=tuple(ARMS))
     args = parser.parse_args()
+    if args.sizing_arm:
+        from dau_sizing import PAUSED
+
+        parser.error(PAUSED)
     if args.memory_rebalance:
         args.reader_scale = True
     if args.reader_scale:

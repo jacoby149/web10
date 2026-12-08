@@ -5,6 +5,7 @@ import math
 import uuid
 
 from arm_f_native import save
+from dau_direct_tallies import expected_path
 from dau_serving_bundle import read_port
 from dau_sustain_dispatch import Dispatch
 from dau_sustain_reference import ordered_capture
@@ -42,8 +43,9 @@ class HTTPWorkload:
                 page = await self.http.sequence(self.reader_tokens[actor['reader']], actor['groups'], phase=entry['phase'])
         finally:
             read_port.reset(token)
-        if page['path_mode'] != 'F_DOCUMENT_STREAM_V1':
-            raise ValueError('timed read did not exercise the declared indexed path')
+        operation = getattr(getattr(self.http, 'session', None), 'operation', {})
+        if page['path_mode'] != expected_path(operation):
+            raise ValueError('timed read did not exercise the declared serving path')
         path = self.output / 'responses' / f"{entry['phase']}-{entry['slot']:06d}.json"
         # Private synthetic responses. Transfer privately and never publish
         # these records as content-free timing rows.

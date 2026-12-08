@@ -8,6 +8,7 @@ from pathlib import Path
 from arm_f_http import HTTP
 from arm_f_native import save
 from costfn_task import ParityDivergence, digest, read
+from dau_direct_tallies import DIRECT_PATH, enabled
 import dau_serving_bundle as serving
 import dau_sustain_native_audit as native
 from dau_sustain_reference import ordered_capture
@@ -111,10 +112,16 @@ async def verify(root, session, http, packets, tokens, old, output, *, compariso
 
 async def verify_pages(root, session, http, packets, tokens, old, output, *, comparison, view_session):
     verified = []
+    direct = enabled(getattr(session, 'operation', {}))
+    if direct and (old is not None or comparison is not None):
+        raise ValueError('direct tallies do not use the historical preparation comparison')
     for index, packet in sorted(packets.items()):
         actor = packet['profile']
         sample = await fetch(http, tokens[actor['reader']], actor)
-        if http.observation(sample['request_ids'][0]).get('fanout', {}).get('prepare_path') != 'windowed':
+        path = http.observation(sample['request_ids'][0]).get('fanout', {})
+        if direct and (path.get('path') != DIRECT_PATH or sample['path_mode'] != DIRECT_PATH):
+            raise ValueError('reader parity did not exercise the explicit tally path')
+        if not direct and path.get('prepare_path') != 'windowed':
             raise ValueError('reader parity took the wrong preparation path')
         if index == 0 and (old is not None or comparison is not None):
             if comparison is None:
