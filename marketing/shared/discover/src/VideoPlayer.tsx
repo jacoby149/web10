@@ -669,7 +669,12 @@ export function InlineVideo({ url, poster, width, height, durationSeconds, fit =
           while the source loads, then the video fades in over it once frames
           are on screen (the no-gray idiom, 3.165.1). Both are `absolute inset-0`
           so they occupy the SAME box (stacked) — the video overlays the poster,
-          never flows below it. */}
+          never flows below it. The <video> ALSO carries the native `poster`
+          attribute (6.39.3): never the visible face (the element stays
+          opacity-0 until it has played, and this <img> is what the reader
+          sees), but the phone's system media controls read `element.poster`
+          for their artwork — without it a feed video owns the controls with
+          no thumbnail (the OS falls back to the app icon). */}
       {poster && (
         <ReliableImage
           src={poster}
@@ -683,6 +688,7 @@ export function InlineVideo({ url, poster, width, height, durationSeconds, fit =
       <ReliableVideo
         ref={videoRef}
         src={url}
+        poster={poster}
         className={cn(
           'absolute inset-0 w-full h-full transition-opacity duration-200',
           cover ? 'object-cover' : 'object-contain',

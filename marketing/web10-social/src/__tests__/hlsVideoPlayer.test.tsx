@@ -594,6 +594,12 @@ describe('HlsVideoPlayer', () => {
     // `playing` fires (frames on screen) → the video fades in over the poster.
     fireEvent.playing(video);
     await waitFor(() => expect(video.className).toMatch(/opacity-100/));
+    // The element ALSO carries the native poster attribute (6.39.3): never the
+    // visible face (the backdrop <img> above is, and the element stayed
+    // opacity-0 until it played), but the phone's system media controls read
+    // element.poster for their artwork — without it a feed video owns the
+    // controls with no thumbnail (the OS falls back to the app icon).
+    expect(video.getAttribute('poster')).toBe('http://x/poster.jpg');
   });
 
   it('a maxHeight cap is a no-op for a landscape clip (already shorter than full-width)', async () => {

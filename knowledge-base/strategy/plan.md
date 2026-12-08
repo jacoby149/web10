@@ -7,6 +7,8 @@
 - [ ] **RD4-DAU-DIVERSE-900-FIRST-USE-PROFILE** — measure first-use reader-worker CPU by request stage and make evidence custody lossless before a fresh peak retry. Keep exact response, delivery and native metadata gates.
 - [✓ 6.37.21 preparation complete; boot stop] **RD4-DAU-DIVERSE-900-REPLAY** — the peak-only replay completed scope preparation with disk headroom but stopped at missing fanout classification before offering traffic. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-peak-20261203/RESULTS.md).
 
+- [✓ 6.39.3 local] **SOCIAL-FEED-VIDEO-SESSION-ARTWORK** — carry the feed video's thumbnail into the phone's system media controls via the shared rack players' native `poster` attribute; the backdrop poster image stays the visible face.
+
 - [✓ 6.39.1 local] **Compact post placement controls** — one section for Music, Podcasts and Discover with a shared save note and the public-audience warning. [Contract](podcasts.md).
 
 - [✓ 6.39.0 local] **Mark an existing post as a podcast** — the edit-mode separate-save toggle beside Mark as music for audio/video posts; tags add with the read side's podcast precedence. [Contract](podcasts.md).

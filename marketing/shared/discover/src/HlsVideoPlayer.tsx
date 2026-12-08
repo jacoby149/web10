@@ -585,7 +585,13 @@ export function HlsVideoPlayer({ manifestUrl, refreshManifest, poster, width, he
             shows while the manifest + first segment load, then the video fades
             in over it once frames are on screen (the no-gray idiom, 3.165.1).
             Both are `absolute inset-0` so they occupy the SAME box (stacked) —
-            the video overlays the poster, never flows below it. */}
+            the video overlays the poster, never flows below it. The <video>
+            ALSO carries the native `poster` attribute (6.39.3): it is never
+            the visible face (the element stays opacity-0 until it has played,
+            and this <img> is what the reader sees), but the phone's system
+            media controls read `element.poster` for their artwork — without
+            it a feed video owns the controls with no thumbnail (the OS falls
+            back to the app icon). */}
         {poster && (
           <ReliableImage
             src={poster}
@@ -596,6 +602,7 @@ export function HlsVideoPlayer({ manifestUrl, refreshManifest, poster, width, he
         <video
           ref={videoRef}
           data-testid="hls-video"
+          poster={poster}
           className={cn(
             'absolute inset-0 w-full h-full object-contain transition-opacity duration-200',
             revealed ? 'opacity-100' : 'opacity-0',
