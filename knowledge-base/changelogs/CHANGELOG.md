@@ -1,3 +1,12 @@
+6.39.8 || 08.12.2026
+research: call the uncached Rust tally rewrite from Python in-process. Five structural parity cases and two input refusals pass; a 21-post page takes 2.88 ms versus 135.39 ms in Python. No serving or native execution.
+
+6.39.7 || 08.12.2026
+research: port the captured main tally rewrite to uncached Rust for one local fixture. Structural parity and changed-filter refusal pass; median 107.53 ms Python versus 1.48 ms Rust. No API wiring or native benchmark.
+
+6.39.6 || 08.12.2026
+research: benchmark the existing feed table-rewrite stage against an offline Rust port on one captured query. Structural parity passes; median 17.40 ms Python versus 0.803 ms Rust. No production or end-to-end speed claim.
+
 6.39.5 || 08.12.2026
 research: add a private, bounded Valkey treatment for the 900-reader DAU rerun. Keep exact query keys and response checks, preserve the SQLite control, and require full HTTP parity before a cold timed cache. Native verdict pending.
 

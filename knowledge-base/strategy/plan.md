@@ -1,5 +1,8 @@
 # web10 v3 Plan
 
+- [✓ 6.39.8 local] **RD4-DAU-RUST-PYTHON-BOUNDARY** — test the optional direct Python call on five fixtures and time one-post and full-page inputs with no shared cache; native response parity remains open. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
+- [✓ 6.39.7 local] **RD4-DAU-RUST-UNCACHED-TALLY** — port the main tally rewrite for the captured fixture; compare both implementations without caches and require structural parity and changed-filter refusal. No API wiring or production result. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
+- [✓ 6.39.6 local] **RD4-DAU-RUST-AST-SPIKE** — compare the existing Python uniform-copy AST rewrite with Rust on a captured, precompiled main feed query. Structural output parity passes; no native or full-request result. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
 - [~ 6.39.5 native pending] **RD4-DAU-DIVERSE-900-VALKEY** — replace the research SQLite cache with private, bounded Valkey and retest the same 900-reader burst without changing the API memory cap. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [✓ 6.37.29 setup stop; burst NOT RUN] **RD4-DAU-DIVERSE-900-BURST** — bank 900 response packets and the repaired scratch-table setup; the tally build did not fit the setup window or storage headroom. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-20261203/RESULTS.md).
 - [✓ 6.37.26 sizing preflight stopped; burst NOT RUN] **RD4-DAU-DIVERSE-900-16X8** — 16×8 preserves total handler slots, but exceeded the matched 4 GiB API cap during delivery refresh. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-scale-20261206/RESULTS.md).

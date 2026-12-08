@@ -9,6 +9,9 @@
 
 ### Lane: api-request-logging
 **Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
+- [✓ 6.39.8 local] **RD4-DAU-RUST-PYTHON-BOUNDARY** — cross the actual Python-to-Rust call boundary and compare exact normalized outputs for five fixtures. No serving or native run. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
+- [✓ 6.39.7 local] **RD4-DAU-RUST-UNCACHED-TALLY** — exact fixture output and changed-filter refusal gate the local uncached comparison. Research-only; no cache-hit, full burst, or native result. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
+- [✓ 6.39.6 local] **RD4-DAU-RUST-AST-SPIKE** — compare Python and Rust parse/walk/rewrite/render on one frozen main-feed input; require structural output parity before timing. Research-only, no runtime wiring. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
 - [✓ 6.37.29 setup stop; burst NOT RUN] **RD4-DAU-DIVERSE-900-BURST** — 900 canonical response packets and native scratch-table repair banked; independent tally setup remained partial before the clock and volume gates. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-20261203/RESULTS.md).
 - [✓ 6.37.21 preparation complete; boot stop] **RD4-DAU-DIVERSE-900-REPLAY** — exact tally preparation completed, but 11,537 selected groups lacked fanout classification at boot. No peak traffic. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-peak-20261203/RESULTS.md).
 - [✓ 6.37.24 served; drain and receipt gates failed] **RD4-DAU-DIVERSE-900-FANOUT-PREFLIGHT** — certify the expanded group domain and verify the indexed API path. At 15/s, 83/900 complete in-window, all 900 eventually complete exactly; native custody is incomplete. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
