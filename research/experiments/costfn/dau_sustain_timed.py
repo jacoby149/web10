@@ -44,8 +44,9 @@ class HTTPWorkload:
         finally:
             read_port.reset(token)
         operation = getattr(getattr(self.http, 'session', None), 'operation', {})
-        if page['path_mode'] != expected_path(operation):
-            raise ValueError('timed read did not exercise the declared serving path')
+        path = expected_path(operation)
+        if page['path_mode'] != path:
+            raise ValueError(f'timed read did not exercise the declared indexed path ({path})')
         path = self.output / 'responses' / f"{entry['phase']}-{entry['slot']:06d}.json"
         # Private synthetic responses. Transfer privately and never publish
         # these records as content-free timing rows.

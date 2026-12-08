@@ -60,10 +60,12 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
     sku = ARMS[sizing_arm].slug if sizing_arm else cloud.DAU_CAPPED_SKU if (capped32 or diverse) else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU
     spec = {cloud.DAU_CAPPED_SKU: (32, 65536, 80, cloud.DAU_CAPPED_HOURLY),
         cloud.DAU_COMPACT_SKU: (16, 32768, 80, cloud.DAU_COMPACT_HOURLY)}.get(sku, (64, 131072, 80, cloud.DAU_PORTABLE64_HOURLY))
+    if sizing_arm:
+        spec = ARMS[sizing_arm].provider_spec
     shape, = [item for item in sizes if item['slug'] == sku]
     if (shape['vcpus'], shape['memory'], shape['disk'], shape['price_hourly']) != spec or (
             not shape['available'] or 'atl1' not in shape['regions']):
-        raise ValueError('admitted Atlanta 64-vCPU SKU differs from provider offer')
+        raise ValueError('admitted Atlanta SKU differs from the provider offer')
     name = 'web10-fanout-f-' + uuid.uuid4().hex[:12]
     private = Path.home() / '.local/state/web10-research' / name
     private.mkdir(mode=0o700)

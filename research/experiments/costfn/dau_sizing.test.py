@@ -30,6 +30,8 @@ class Sizing(unittest.TestCase):
                 self.assertAlmostEqual(offers[1]['offset_s'], 60 / shape.feeds)
 
     def test_exact_hardware_envelope_and_reader_layout(self):
+        self.assertEqual(ARMS['500k'].provider_spec, (16, 32768, 80, .58828))
+        self.assertEqual(ARMS['1m'].provider_spec, (32, 65536, 80, 1.16559))
         for key, shape in ARMS.items():
             with self.subTest(key=key):
                 item = lease(key)

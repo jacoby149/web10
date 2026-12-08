@@ -1,3 +1,6 @@
+6.39.13 || 08.12.2026
+research: use each named sizing arm's exact provider specification during launch checks and preserve the timed-path refusal contract. No live sizing result.
+
 6.39.12 || 08.12.2026
 research: send the app-authored tally joins from the opt-in workload driver and bind only authorized source CTEs, without a separate page-selection query. Keep the exact oracle and require the direct-tally serving marker. Live parity and sizing remain pending.
 

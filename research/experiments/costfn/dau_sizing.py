@@ -23,6 +23,10 @@ class Sizing:
     server: int
 
     @property
+    def provider_spec(self):
+        return self.cpus, self.ram_gib * 1024, 80, self.hourly
+
+    @property
     def caps(self):
         return dict(api_bytes=self.api * GIB, container_bytes=self.engine * GIB,
             server_bytes=self.server * GIB, minio_bytes=GIB // 2)
