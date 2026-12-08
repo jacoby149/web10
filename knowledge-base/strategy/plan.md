@@ -1,5 +1,6 @@
 # web10 v3 Plan
 
+- [~ 6.39.5 native pending] **RD4-DAU-DIVERSE-900-VALKEY** — replace the research SQLite cache with private, bounded Valkey and retest the same 900-reader burst without changing the API memory cap. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [✓ 6.37.29 setup stop; burst NOT RUN] **RD4-DAU-DIVERSE-900-BURST** — bank 900 response packets and the repaired scratch-table setup; the tally build did not fit the setup window or storage headroom. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-20261203/RESULTS.md).
 - [✓ 6.37.26 sizing preflight stopped; burst NOT RUN] **RD4-DAU-DIVERSE-900-16X8** — 16×8 preserves total handler slots, but exceeded the matched 4 GiB API cap during delivery refresh. [Results](../../research/experiments/costfn/evidence/dau-diverse-900-scale-20261206/RESULTS.md).
 - [~ 6.37.27 memory-rebalance replay; native pending] **RD4-DAU-DIVERSE-900-16X8-8GIB** — repeat the 16×8 peak-only burst with 8 GiB API, 18 GiB ClickHouse container and 14 GiB internal ClickHouse cap, retaining the host reserve and all exact gates. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).

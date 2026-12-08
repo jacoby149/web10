@@ -46,7 +46,18 @@ def summarize(rows):
 
 def cache_state(output):
     path = output.parent / 'fanout-state/dau-derived-cache.sqlite3'
-    if read(output.parent / 'admission.json').get('dau_no_app_cache') is True:
+    approval = read(output.parent / 'admission.json')
+    if approval.get('dau_valkey_cache') is True:
+        from dau_valkey_cache import ValkeyCache
+
+        if path.exists():
+            raise ValueError('unexpected SQLite cache in the Valkey cell')
+        cache = ValkeyCache('/opt/dau-valkey/cache.sock')
+        try:
+            return cache.state()
+        finally:
+            cache.client.close()
+    if approval.get('dau_no_app_cache') is True:
         if path.exists():
             raise ValueError('cache-off cell unexpectedly initialized shared SQLite')
         return dict(segments=[], disabled=True)

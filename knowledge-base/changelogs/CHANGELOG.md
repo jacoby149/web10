@@ -1,3 +1,6 @@
+6.39.5 || 08.12.2026
+research: add a private, bounded Valkey treatment for the 900-reader DAU rerun. Keep exact query keys and response checks, preserve the SQLite control, and require full HTTP parity before a cold timed cache. Native verdict pending.
+
 6.39.4 || 07.12.2026
 research: refresh the offline feed and pagination source pins after merging Social changes. All four request payloads and the cursor SQL are unchanged.
 

@@ -116,6 +116,13 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
     if projected:
         env['HYBRID_K20_PROJECTED'] = '1'
     volumes = [str(cell / 'fanout-state') + ':/fanout-state', str(stages) + ':/fanout-stages']
+    if approval.get('dau_valkey_cache') is True:
+        from dau_valkey_cache import SOCKET
+
+        if (not dau or not approval.get('dau_peak_only') or approval.get('dau_diverse_readers') != 900
+                or not approval.get('dau_memory_rebalance') or not bundle_active):
+            raise ValueError('private Valkey is limited to the admitted 900-reader memory-rebalance diagnostic')
+        volumes.append('/opt/dau-valkey:' + str(Path(SOCKET).parent) + ':ro')
     if hybrid:
         env['HYBRID_K20_ATTACHMENT_PROOF'] = '/hybrid-attachment-proof.json'
         volumes.append(str(parent / 'hybrid-attachment-proof.json') + ':/hybrid-attachment-proof.json:ro')

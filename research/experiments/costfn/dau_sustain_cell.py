@@ -64,7 +64,12 @@ if f.admission.get('dau_query_cache') is not None:
 
     if f.admission['dau_query_cache'] != TAG or f.admission.get('dau_prepared_snapshot_id') != '257042090':
         raise ValueError('shared forms require their explicit sealed research admission')
-    cache = SharedCache(f._observation_root / 'dau-derived-cache.sqlite3', initialize=False)
+    if f.admission.get('dau_valkey_cache') is True:
+        from dau_valkey_cache import ValkeyCache
+
+        cache = ValkeyCache()
+    else:
+        cache = SharedCache(f._observation_root / 'dau-derived-cache.sqlite3', initialize=False)
 
 
 def cache_event(kind, status):
@@ -111,6 +116,8 @@ def certify(reader):
         current['dau_authority_parts_match'] = fresh
         if cache is not None:
             epoch = cache.observe_version(live)
+            if epoch is None and f.admission.get('dau_valkey_cache') is True:
+                cache_event('valkey', 'version_unavailable')
             current['dau_scope_version'] = (epoch, live, reader) if fresh and epoch is not None else None
     return fresh, 'uncertified_authority'
 

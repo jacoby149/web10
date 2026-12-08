@@ -5,6 +5,19 @@
 **Fanout-preflight replay:** [900 offered; drain and receipt gates failed](evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
 **16-reader-process replay:** [API container memory stop before the burst](evidence/dau-diverse-900-scale-20261206/RESULTS.md).
 
+**Valkey diagnostic:** one same-guest peak-only successor to the archived
+16×8 SQLite profiling arm. Keep the sealed store, reader set, offer schedule,
+exact response and native gates, and the 8/18–14 GiB API/engine split. A private
+Unix-socket Valkey sidecar receives a 96 MiB cgroup cap and a 64 MiB
+`volatile-lru` `maxmemory` setting; the measured host reserve must remain at
+least 3.75 GiB. Retain the versioned exact keys and 128 KiB raw-value bound.
+Valkey accounts overhead and approximates LRU in one pool with one-hour
+entry TTLs; this deliberately differs from SQLite's two-tier exact payload
+budget, so this is a cache-backend-and-policy comparison, not an isolated
+lock-wait measurement. Verify all 900 responses in a discarded Valkey cell
+and flush the private cache before any timed offers. No production change or
+simultaneous 4 GiB API treatment.
+
 **8 GiB API treatment:** repeat exactly the 16×8 peak-only experiment on a
 fresh capped guest. Allocate 8 GiB API, 18 GiB ClickHouse container with a
 14 GiB internal server limit, and 512 MiB MinIO; require at least 3.75 GiB
