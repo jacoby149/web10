@@ -582,6 +582,12 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
         bound = 3.0 if peak_only else wl.DRAIN_MULTIPLIER * statistics.median(idle) / 1000
         if io_disk is not None:
             save(output / 'memory-before-calibration.json', memory.boundary(*pids))
+        shape = __import__('dau_sizing').for_record(approval)
+        if shape is not None and (not peak_only or not protect_offer_loop):
+            raise ValueError('sizing needs the exact fresh Rust peak-only cell')
+        burst_readers = selected[:shape.feeds] if shape else selected
+        burst_phases = (shape.burst(CALIBRATION[-1]),) if shape else CALIBRATION[-1:]
+        burst_expected = len(burst_readers)
         clocks = {} if ledger else None
         ingress = approval.get('dau_ingress_ledger') is True
         if ledger:
@@ -589,8 +595,8 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
 
             token = dau_slot_ledger.calibrating.set(True)
             try:
-                cal, drained = await calibration(driver, selected, record_read, observe, abort, bound, clocks=clocks,
-                    phases=CALIBRATION[-1:] if peak_only else CALIBRATION)
+                cal, drained = await calibration(driver, burst_readers, record_read, observe, abort, bound, clocks=clocks,
+                    phases=burst_phases if peak_only else CALIBRATION)
             finally:
                 dau_slot_ledger.calibrating.reset(token)
         else:
@@ -612,13 +618,13 @@ async def run(root, *, sample_debt, verify_storage, verify_delivery_stability, s
             # Score the common cutoff against actual completion timestamps,
             # not when the controller got back from its final observer sample.
             completed = [row for row in observed_reads if row['error_class'] is None]
-            drained = (len(completed) == wl.DIVERSE_READERS and all(
+            drained = (len(completed) == burst_expected and all(
                 row['finished_s'] <= CALIBRATION[-1]['duration_s'] + bound for row in completed))
         if io_disk is not None:
             save(output / 'memory-after-calibration.json', memory.boundary(*pids))
         save(output / 'calibration.json', dict(counts=dict(cal.counts), drained=drained, idle_ms=idle, bound_s=bound))
-        complete_peak_offer = not peak_only or (cal.counts['offered'] == wl.DIVERSE_READERS
-            and {row['reader_index'] for row in completed} == set(range(wl.DIVERSE_READERS)))
+        complete_peak_offer = not peak_only or (cal.counts['offered'] == burst_expected
+            and {row['reader_index'] for row in completed} == set(range(burst_expected)))
         if protect_offer_loop and peak_only:
             lateness = sorted((row['offered_s'] - row['offset_s']) * 1000 for row in observed_reads
                 if row['offered_s'] is not None)

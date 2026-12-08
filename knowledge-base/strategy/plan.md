@@ -1,5 +1,6 @@
 # web10 v3 Plan
 
+- [~ 6.39.11 source preparation] **RD4-DAU-SIZING-PAIR** — measure 16 vCPU / 32 GiB at 7.5 feeds/sec and 32 vCPU / 64 GiB at 15 feeds/sec, with Rust and generic-only caching. Report measured peak separately from sustained capacity. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
 - [~ 6.39.10 native pending] **RD4-DAU-RUST-FORMS-ONLY** — keep only reusable query forms in Valkey, recheck 900 Rust HTTP responses, and repair load-generator timing without weakening the offer or drain gates. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [~ 6.39.9 native pending] **RD4-DAU-RUST-TALLY-BURST** — compare the Rust main tally stage against the banked Python/Valkey 900-reader run. Preserve cache and memory, require separate shadow parity and complete native receipts. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [✓ 6.39.8 local] **RD4-DAU-RUST-PYTHON-BOUNDARY** — test the optional direct Python call on five fixtures and time one-post and full-page inputs with no shared cache; native response parity remains open. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).

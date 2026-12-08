@@ -9,6 +9,7 @@
 
 ### Lane: api-request-logging
 **Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
+- [~ 6.39.11 source preparation] **RD4-DAU-SIZING-PAIR** — qualify the two exact offer rates on sequential fresh guests. Require distinct first-use readers, exact response and native receipts, +3-second drain, and verified cleanup. Owns research only. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
 - [~ 6.39.10 native pending] **RD4-DAU-RUST-FORMS-ONLY** — retain the 898-offer receipt, bypass reader-specific Valkey lookups, and recheck all 900 Rust responses under a strict 60-second offer window. Preserve scheduling and partial-receipt evidence. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [~ 6.39.9 native pending] **RD4-DAU-RUST-TALLY-BURST** — on the same owned guest, keep Valkey, 16×8 workers, memory and offers fixed; change only main tally render. Retain exact SQL and response gates and time native calls. No production integration. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [✓ 6.39.8 local] **RD4-DAU-RUST-PYTHON-BOUNDARY** — cross the actual Python-to-Rust call boundary and compare exact normalized outputs for five fixtures. No serving or native run. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).

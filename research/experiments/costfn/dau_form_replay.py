@@ -95,6 +95,9 @@ async def parity_gate(root, output, driver, _readers, _workers, session, packets
             or population not in (wl.READERS, wl.DIVERSE_READERS)):
         raise ValueError('all-reader parity and admitted cache configuration are required')
     observations = metrics(driver.http, gate['verified'])
+    if session.operation.get('dau_sizing_arm') and (observations.get('rust_tally:rendered') != population
+            or any(key.startswith('resolution:') and not key.endswith(':bypassed') for key in observations)):
+        raise ValueError('sizing parity must exercise the Rust renderer and bypass all reader cache entries')
     if state.get('disabled') and observations:
         raise ValueError('cache-off reader reported cache events')
     if not state.get('disabled') and not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
@@ -384,8 +387,9 @@ def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_bindin
     if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
-    diverse = lease.get('costfn_task_id') == cloud.DAU_DIVERSE_TASK
-    profile = serving.SIXTEEN if lease.get('dau_reader_scale') is True else serving.EIGHT
+    diverse = lease.get('costfn_task_id') in cloud.DAU_DIVERSE_TASKS
+    shape = cloud.sizing(lease)
+    profile = shape.profile if shape else serving.SIXTEEN if lease.get('dau_reader_scale') is True else serving.EIGHT
     if lease.get('slot_comparison') is not None:
         profile = {'control': serving.EIGHT, 'treatment': serving.EIGHT32, 'expanded': serving.EIGHT32}.get(lease.get('slot_arm'))
         if profile is None or not batch_candidates:
@@ -437,6 +441,16 @@ def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_bindin
             raise ValueError('timed work requires native exact delivery refresh evidence')
         approval = restore.admission(root, lease, original, profile, query_cache=None if no_cache or (name == 'restore' and not ledger) else TAG,
             candidate_batch=batch_candidates and (name in ('parity', 'workload') or (ledger and name == 'restore')))
+        if shape:
+            from dau_valkey_cache import Connection
+
+            client = Connection('/opt/dau-valkey/cache.sock')
+            try:
+                if (client.command('FLUSHDB', 'SYNC') != b'OK' or client.command('CONFIG', 'RESETSTAT') != b'OK'
+                        or client.command('DBSIZE') != 0):
+                    raise ValueError('fresh private Valkey required for sizing stage')
+            finally:
+                client.close()
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
             restore.bind(root, lease, guest, original, cert, approval)
         refreshing = ledger and name == 'restore' and not (root / 'dau-delivery-refresh.json').exists()

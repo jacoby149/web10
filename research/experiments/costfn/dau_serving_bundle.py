@@ -6,6 +6,8 @@ from pathlib import Path
 import resource
 from contextvars import ContextVar
 
+from dau_sizing import ARMS, for_record as sizing
+
 
 READ_PORTS = (6101, 6102, 6103, 6104)
 HEADROOM_PORTS = tuple(range(6101, 6109))
@@ -17,7 +19,8 @@ EIGHT = 'reader-8x16-v3'
 EIGHT32 = 'reader-8x32-v1'
 EIGHT_PROFILES = (EIGHT, EIGHT32)
 SIXTEEN = 'reader-16x8-v1'
-REPLAY_PROFILES = (*EIGHT_PROFILES, SIXTEEN)
+SIZING_PROFILES = {arm.profile: arm for arm in ARMS.values()}
+REPLAY_PROFILES = (*EIGHT_PROFILES, SIXTEEN, *SIZING_PROFILES)
 SLOT_COMPARISON = 'atlas-8x16-vs-8x32-v1'
 GIB = 1024**3
 SLOT_API_BYTES = 4 * GIB
@@ -70,6 +73,12 @@ def headroom_enabled(approval):
         raise ValueError('reader headroom requires the admitted windowed DAU cell')
     if selected in REPLAY_PROFILES and approval.get('dau_prepared_snapshot_id') != '257042090':
         raise ValueError('the eight-worker profiles require the admitted prepared snapshot')
+    shape = sizing(approval)
+    if shape is not None or selected in SIZING_PROFILES:
+        if (shape is None or shape.profile != selected or not approval.get('dau_portable_64')
+                or any(approval.get('dau_envelope', {}).get(k) != v for k, v in shape.caps.items())):
+            raise ValueError('sizing read workers require their exact peak envelope and portable replay')
+        return selected
     arm = approval.get('dau_slot_arm')
     if selected == SIXTEEN and (approval.get('dau_peak_only') is not True
             or not approval.get('dau_portable_64') or approval.get('dau_envelope') is None
@@ -85,6 +94,8 @@ def headroom_enabled(approval):
 
 
 def ports(headroom=False):
+    if headroom in SIZING_PROFILES:
+        return tuple(range(6101, 6101 + SIZING_PROFILES[headroom].workers))
     if headroom == SIXTEEN:
         return tuple(range(6101, 6117))
     return HEADROOM_PORTS if headroom in EIGHT_PROFILES else READ_PORTS
@@ -100,7 +111,7 @@ def selected_worker_profile():
 
 
 def pool_size(headroom, role):
-    if role == 'read' and headroom == SIXTEEN:
+    if role == 'read' and (headroom == SIXTEEN or headroom in SIZING_PROFILES):
         return 16
     if role == 'read' and headroom:
         return 32 if headroom in EIGHT_PROFILES else 128
@@ -135,7 +146,7 @@ def engine_xml(headroom=False):
 
 
 def worker_layout(headroom=False):
-    slots = {EIGHT: 16, EIGHT32: 32, SIXTEEN: 8}.get(headroom, 64 if headroom else READ_TOKENS)
+    slots = 8 if headroom in SIZING_PROFILES else {EIGHT: 16, EIGHT32: 32, SIXTEEN: 8}.get(headroom, 64 if headroom else READ_TOKENS)
     return [(80, 'write', WRITE_TOKENS), *[(number, 'read', slots) for number in range(81, 81 + len(ports(headroom)))]]
 
 

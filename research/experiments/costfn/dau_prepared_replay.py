@@ -65,6 +65,7 @@ def deadline_guard(lease, root, *, stage=None):
     portable = cloud.portable_replay(lease)
     compact = cloud.memory_capped(lease)
     capped32 = cloud.ram_ceiling(lease)
+    shape = cloud.sizing(lease)
     expected = datetime.fromtimestamp(lease['budget_deadline'] if portable else lease['deadline'], UTC)
     actual = subprocess.check_output(['systemctl', 'show', 'fanout-hard-stop.timer',
         '-p', 'NextElapseUSecRealtime', '--value'], text=True).strip()
@@ -87,10 +88,16 @@ def deadline_guard(lease, root, *, stage=None):
             raise ValueError('fresh delivery proof does not match this sealed copy')
     if not (ledger and not refresh.is_file()) and now >= datetime.fromisoformat(prepared['started_utc']) + timedelta(hours=22):
         raise ValueError('prepared reader delivery window too old to run writer-only experiment')
-    guest = run.verify_diverse_guest(min_cpus=32 if capped32 else 16, min_memory_gib=30) if compact else run.verify_diverse_guest()
+    if shape is not None:
+        guest = run.verify_diverse_guest(min_cpus=shape.cpus, min_memory_gib=shape.ram_gib - 2)
+        if any(option.startswith('mem=') for option in Path('/proc/cmdline').read_text().split()):
+            raise ValueError('sizing requires the full provider RAM without a kernel override')
+        guest['sizing_budget'] = shape.budget(guest['guest_memory_bytes'])
+    else:
+        guest = run.verify_diverse_guest(min_cpus=32 if capped32 else 16, min_memory_gib=30) if compact else run.verify_diverse_guest()
     if portable:
         work = read(root.parent / 'portable-work.json')
-        cpus = 32 if capped32 else 16 if compact else 64
+        cpus = shape.cpus if shape else 32 if capped32 else 16 if compact else 64
         if (guest['guest_logical_cpus'] != cpus or guest['process_available_logical_cpus'] != cpus
                 or work['export_sha256'] != lease.get('export_sha256') or work['status'] != 'NATIVE_REVALIDATION_REQUIRED'
                 or work['source_snapshot'] != cloud.PREPARED_DAU or Path(work['state_root']) != root):
@@ -151,10 +158,11 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
         value['dau_candidate_batch'] = 'initial-union-v1'
     compact = cloud.memory_capped(lease)
     capped32 = cloud.ram_ceiling(lease)
+    shape = cloud.sizing(lease)
     if cloud.portable_replay(lease):
         value['dau_portable_64'] = lease['export_sha256']
         value['dau_host'] = dict(value['dau_host'], size=lease['size'], region='atl1',
-            expected_guest_logical_cpus=32 if capped32 else 16 if compact else 64, price_hourly=lease['hourly_usd'],
+            expected_guest_logical_cpus=shape.cpus if shape else 32 if capped32 else 16 if compact else 64, price_hourly=lease['hourly_usd'],
             storage_class='400 GiB network block volume', backstop_h=24)
     if lease['costfn_task_id'] in cloud.DAU_LEDGER_TASKS:
         value.update(dau_slot_ledger=True, dau_envelope=dict(value['dau_envelope'], api_bytes=serving.SLOT_API_BYTES),
@@ -168,13 +176,18 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
     if lease['costfn_task_id'] == cloud.DAU_STDOUT_TASK:
         value['dau_defer_stdout'] = True
     if lease['costfn_task_id'] in (cloud.DAU_LOG_WRITER_TASK, cloud.DAU_COMPACT_TASK, cloud.DAU_CAPPED_TASK,
-            cloud.DAU_DIVERSE_TASK):
+            *cloud.DAU_DIVERSE_TASKS):
         value.update(dau_api_log_writer=True, dau_direct_ingress=True, dau_ingress_ledger=True,
             dau_defer_stdout=True, dau_slot_async_read_receipts=True, dau_slot_parity_direct=True)
     if compact:
         if lease.get('dau_memory_rebalance') is True:
             value['dau_memory_rebalance'] = True
         value['dau_envelope'] = dict(value['dau_envelope'], **serving.compact_caps(lease))
+    if shape is not None:
+        value.update(dau_sizing_arm=lease['dau_sizing_arm'], dau_memory_rebalance=True,
+            dau_envelope=dict(value['dau_envelope'], **shape.caps))
+        if query_cache is not None:
+            value.update(dau_valkey_cache=True, dau_rust_tally='rust', dau_forms_only=True)
     if lease['costfn_task_id'] == cloud.DAU_CAPPED_TASK:
         if lease.get('cache_arm') not in ('on', 'off'):
             raise ValueError('explicit cache treatment required')
@@ -198,7 +211,7 @@ def admission(root, lease, original, profile, *, query_cache=None, candidate_bat
             dau_envelope=dict(value['dau_envelope'], **caps))
         if expanded:
             value['dau_slot_memory'] = serving.SLOT_EXPANDED
-    if lease['costfn_task_id'] == cloud.DAU_DIVERSE_TASK:
+    if lease['costfn_task_id'] in cloud.DAU_DIVERSE_TASKS:
         import dau_sustain_workload as wl
         value['dau_diverse_readers'] = wl.DIVERSE_READERS
         if lease.get('dau_peak_only') is True:
@@ -309,7 +322,7 @@ def diverse_prepare(root, lease):
     The sealed 150 shell is re-proven first and stays byte-identical; every
     900 artifact is receipted against it (DAU-DIVERSE-900.md). Untimed.
     """
-    if lease.get('costfn_task_id') != cloud.DAU_DIVERSE_TASK:
+    if lease.get('costfn_task_id') not in cloud.DAU_DIVERSE_TASKS:
         raise ValueError('distinct-reader shell preparation requires its exact lease')
     marker = root / DIVERSE_PREPARE_MARKER
     src = Path(__file__).resolve().parents[3]
@@ -324,7 +337,9 @@ def diverse_prepare(root, lease):
     guest = deadline_guard(lease, root, stage='scope')
     modern.install_sessions()
     original, cert = initial_receipts(root)
-    approval = admission(root, lease, original, serving.EIGHT, require_shell=False)
+    shape = cloud.sizing(lease)
+    profile = shape.profile if shape else serving.EIGHT
+    approval = admission(root, lease, original, profile, require_shell=False)
     if not (root / 'dau-prepared-snapshot-restore.json').exists():
         bind(root, lease, guest, original, cert, approval)
     session = modern.Session(root)
@@ -380,7 +395,7 @@ def diverse_prepare(root, lease):
         shell = previous
     else:
         save(shell_path, shell)
-    admission(root, lease, original, serving.EIGHT, require_shell=True)
+    admission(root, lease, original, profile, require_shell=True)
     stored = dict(status='COMPLETED', source=sha, shell_sha256=digest(root / DIVERSE_SHELL),
         finished_utc=datetime.now(UTC).isoformat())
     save(marker, stored)

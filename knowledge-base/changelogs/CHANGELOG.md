@@ -1,3 +1,6 @@
+6.39.11 || 08.12.2026
+research: record the separate half-million and million-account sizing targets, preserving old refusals and requiring exact native offer, response, receipt, and drain evidence before either paper claim.
+
 6.39.10 || 08.12.2026
 research: preserve the Rust 898-offer diagnostic and admit a Rust-only generic-form cache retest. Bypass zero-hit reader-specific Valkey work, keep the strict 900-offer gate, and move avoidable load-generator work off the offer loop. Native verdict pending.
 
