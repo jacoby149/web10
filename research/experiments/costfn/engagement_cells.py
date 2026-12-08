@@ -123,6 +123,13 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
                 or not approval.get('dau_memory_rebalance') or not bundle_active):
             raise ValueError('private Valkey is limited to the admitted 900-reader memory-rebalance diagnostic')
         volumes.append('/opt/dau-valkey:' + str(Path(SOCKET).parent) + ':ro')
+    if approval.get('dau_rust_tally') is not None:
+        from dau_rust_tally import GUEST_MODULE, HOST_DIR, enabled
+
+        enabled(approval)
+        if not dau or not bundle_active:
+            raise ValueError('Rust tally is limited to the admitted DAU cell')
+        volumes.append(HOST_DIR + ':' + str(Path(GUEST_MODULE).parent) + ':ro')
     if hybrid:
         env['HYBRID_K20_ATTACHMENT_PROOF'] = '/hybrid-attachment-proof.json'
         volumes.append(str(parent / 'hybrid-attachment-proof.json') + ':/hybrid-attachment-proof.json:ro')

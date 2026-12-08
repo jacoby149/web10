@@ -5,6 +5,16 @@
 **Fanout-preflight replay:** [900 offered; drain and receipt gates failed](evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
 **16-reader-process replay:** [API container memory stop before the burst](evidence/dau-diverse-900-scale-20261206/RESULTS.md).
 
+**Rust tally diagnostic:** compare the uncached internal Rust implementation
+to the same-guest Python tally renderer, with both inside the unchanged
+Valkey/cache configuration. Only the research main tally rewrite changes;
+the web10 query validator, live scope gate, follow-ups and ClickHouse stay
+unchanged. A discarded cell requires Python/Rust output AST parity and
+exact real HTTP responses on all 900 readers. Reset Valkey and boot a fresh
+cell before the same peak. Report actual native calls and their thread CPU
+separately from aggregate worker CPU, exact receipts, and the drain verdict.
+No production extension, sustained phase, or smaller API cap.
+
 **Valkey diagnostic:** one same-guest peak-only successor to the archived
 16×8 SQLite profiling arm. Keep the sealed store, reader set, offer schedule,
 exact response and native gates, and the 8/18–14 GiB API/engine split. A private

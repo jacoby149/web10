@@ -1,3 +1,6 @@
+6.39.9 || 08.12.2026
+research: wire the Rust main tally rewrite into an opt-in matched Valkey-only diagnostic. Require 900 same-scope Python/Rust AST matches and real HTTP parity in a discarded cell before the burst. Native verdict pending; no node query-compiler change.
+
 6.39.8 || 08.12.2026
 research: call the uncached Rust tally rewrite from Python in-process. Five structural parity cases and two input refusals pass; a 21-post page takes 2.88 ms versus 135.39 ms in Python. No serving or native execution.
 

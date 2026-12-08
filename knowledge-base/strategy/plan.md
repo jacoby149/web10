@@ -1,5 +1,6 @@
 # web10 v3 Plan
 
+- [~ 6.39.9 native pending] **RD4-DAU-RUST-TALLY-BURST** — compare the Rust main tally stage against the banked Python/Valkey 900-reader run. Preserve cache and memory, require separate shadow parity and complete native receipts. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [✓ 6.39.8 local] **RD4-DAU-RUST-PYTHON-BOUNDARY** — test the optional direct Python call on five fixtures and time one-post and full-page inputs with no shared cache; native response parity remains open. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
 - [✓ 6.39.7 local] **RD4-DAU-RUST-UNCACHED-TALLY** — port the main tally rewrite for the captured fixture; compare both implementations without caches and require structural parity and changed-filter refusal. No API wiring or production result. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
 - [✓ 6.39.6 local] **RD4-DAU-RUST-AST-SPIKE** — compare the existing Python uniform-copy AST rewrite with Rust on a captured, precompiled main feed query. Structural output parity passes; no native or full-request result. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).

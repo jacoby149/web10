@@ -13,4 +13,4 @@ python = ["dep:pyo3"]
 
 [dependencies]
 sqlparser = { version = "=0.55.0", features = ["visitor"] }
-pyo3 = { version = "=0.24.2", features = ["extension-module"], optional = true }
+pyo3 = { version = "=0.24.2", features = ["extension-module", "abi3-py310"], optional = true }

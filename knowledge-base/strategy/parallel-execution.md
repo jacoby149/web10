@@ -9,6 +9,7 @@
 
 ### Lane: api-request-logging
 **Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
+- [~ 6.39.9 native pending] **RD4-DAU-RUST-TALLY-BURST** — on the same owned guest, keep Valkey, 16×8 workers, memory and offers fixed; change only main tally render. Retain exact SQL and response gates and time native calls. No production integration. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [✓ 6.39.8 local] **RD4-DAU-RUST-PYTHON-BOUNDARY** — cross the actual Python-to-Rust call boundary and compare exact normalized outputs for five fixtures. No serving or native run. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
 - [✓ 6.39.7 local] **RD4-DAU-RUST-UNCACHED-TALLY** — exact fixture output and changed-filter refusal gate the local uncached comparison. Research-only; no cache-hit, full burst, or native result. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).
 - [✓ 6.39.6 local] **RD4-DAU-RUST-AST-SPIKE** — compare Python and Rust parse/walk/rewrite/render on one frozen main-feed input; require structural output parity before timing. Research-only, no runtime wiring. [Results](../../research/experiments/costfn/rust-ast-spike/README.md).

@@ -53,7 +53,24 @@ ordinary_compile = p.compile_query
 ordinary_publish = f.documents.create_as
 inside_publication = ContextVar('dau_authorized_publication', default=False)
 no_app_cache = f.admission.get('dau_no_app_cache') is True
-render_tallied_main = tallies.main if no_app_cache else memoize_sql(tallies.main)
+
+
+def cache_event(kind, status, amount=1):
+    current = p.observer.current.get()
+    if current is not None:
+        counters = current.setdefault('dau_derived_cache', {})
+        name = kind + ':' + status
+        counters[name] = counters.get(name, 0) + amount
+
+
+tally_renderer = tallies.main
+if f.admission.get('dau_rust_tally') is not None:
+    from dau_rust_tally import enabled, renderer
+
+    rust_mode = enabled(f.admission)
+    if os.environ.get('DAU_WORKER_ROLE') == 'read':
+        tally_renderer = renderer(tallies.main, cache_event, rust_mode)
+render_tallied_main = tally_renderer if no_app_cache else memoize_sql(tally_renderer)
 
 
 cache = None
@@ -70,14 +87,6 @@ if f.admission.get('dau_query_cache') is not None:
         cache = ValkeyCache()
     else:
         cache = SharedCache(f._observation_root / 'dau-derived-cache.sqlite3', initialize=False)
-
-
-def cache_event(kind, status):
-    current = p.observer.current.get()
-    if current is not None:
-        counters = current.setdefault('dau_derived_cache', {})
-        name = kind + ':' + status
-        counters[name] = counters.get(name, 0) + 1
 
 
 def scope_version(reader=None):
