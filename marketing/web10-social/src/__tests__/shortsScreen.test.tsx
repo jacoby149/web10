@@ -354,8 +354,11 @@ describe('ShortsScreen — the vertical short-form feed (shorts.md)', () => {
     const slide1 = screen.getByTestId('short-slide-1');
     type SlideObserver = IntersectionObserver & { observed: Element; callback: IntersectionObserverCallback };
     const { instances } = IntersectionObserver as typeof IntersectionObserver & { instances: SlideObserver[] };
-    const observer = instances.filter(o => o.observed === slide1).at(-1);
-    if (!observer) throw new Error('No observer registered for the next Shorts slide');
+    const observer = await waitFor(() => {
+      const registered = instances.filter(o => o.observed === slide1).at(-1);
+      if (!registered) throw new Error('No observer registered for the next Shorts slide');
+      return registered;
+    });
     const bounds = slide1.getBoundingClientRect();
     await act(async () => observer.callback([
       { isIntersecting: true, target: slide1, intersectionRatio: 1, boundingClientRect: bounds,
