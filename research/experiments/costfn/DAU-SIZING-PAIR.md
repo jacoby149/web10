@@ -36,6 +36,11 @@ independently verified exact feed values and document order. Require real HTTP
 parity and native statement receipts showing no raw-count substitution before
 admitting timed offers.
 
+The sizing boot and replay commands accept `--sizing-preflight-only` for a
+named arm. The same flag must be bound in that lease. Replay runs restore and
+exact-response/native-receipt checks and has no workload stage in this mode;
+the lease cannot enter timed traffic by omitting the flag.
+
 Keep generic-only Valkey where applicable, current authorization, no
 personalized warm-up and the fixed three-second drain criterion. The compact schedule is the first 450
 readers of the same prepared 900-reader pool; the full schedule uses them all.

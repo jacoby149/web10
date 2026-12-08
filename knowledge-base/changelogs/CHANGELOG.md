@@ -1,3 +1,6 @@
+6.39.14 || 08.12.2026
+research: admit an explicit parity-only sizing mode, requiring every reader's HTTP and native receipts without admitting timed offers.
+
 6.39.13 || 08.12.2026
 research: use each named sizing arm's exact provider specification during launch checks and preserve the timed-path refusal contract. No live sizing result.
 

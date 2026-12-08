@@ -445,12 +445,15 @@ if __name__ == '__main__':
     parser.add_argument('lease', type=Path)
     parser.add_argument('--batch-candidates', action='store_true')
     parser.add_argument('--repair-oracle-binding', action='store_true')
+    parser.add_argument('--sizing-preflight-only', action='store_true')
     args = parser.parse_args()
+    if args.sizing_preflight_only and args.mode != 'form-cache':
+        parser.error('--sizing-preflight-only requires form-cache mode')
     if args.mode == 'form-cache':
         from dau_form_replay import run_form_replay
 
         run_form_replay(args.root.resolve(), read(args.lease), batch_candidates=args.batch_candidates,
-            repair_oracle_binding=args.repair_oracle_binding)
+            repair_oracle_binding=args.repair_oracle_binding, sizing_preflight_only=args.sizing_preflight_only)
     elif args.mode == 'diverse-prepare':
         if args.batch_candidates:
             parser.error('--batch-candidates requires form-cache mode')

@@ -99,6 +99,15 @@ async def parity_gate(root, output, driver, _readers, _workers, session, packets
     observations = metrics(driver.http, gate['verified'])
     if session.operation.get('dau_sizing_arm') and not direct:
         raise ValueError('sizing parity requires explicit direct-tally reads')
+    receipts = []
+    if direct:
+        request_ids = [identity for item in gate['verified'] for identity in item['request_ids']]
+        if len(request_ids) != population * 4 or len(set(request_ids)) != len(request_ids):
+            raise ValueError('direct tally needs four distinct HTTP receipts per reader')
+        for offset in range(0, len(request_ids), 64):
+            label = f'direct-tally-parity-{offset:04d}'
+            await asyncio.to_thread(driver.http.native, request_ids[offset:offset + 64], label)
+            receipts.append(digest(driver.http.output / (label + '-native.json')))
     if state.get('disabled') and observations:
         raise ValueError('cache-off reader reported cache events')
     if not direct and not state.get('disabled') and not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
@@ -108,7 +117,8 @@ async def parity_gate(root, output, driver, _readers, _workers, session, packets
     # keeps comparing inside its workload cell.
     comparison = await candidate_comparison(root, driver, session, packets) if population == wl.DIVERSE_READERS and not direct else None
     save(root / 'dau-cached-reader-gate.json', dict(status='PASS', parity_sha256=digest(path),
-        oracle_index=gate['oracle_index'], gate=gate, counters=observations, cache=cache_state(output), direct_tallies=direct,
+        oracle_index=gate['oracle_index'], gate=gate, counters=observations, cache=cache_state(output),
+        direct_tallies=direct, direct_native_receipts=receipts,
         candidate_comparison=digest(root / 'dau-candidate-comparison.json') if comparison else None))
     return False
 
@@ -385,11 +395,12 @@ def repair_distinct_oracle_binding(root, lease, source):
         native_replay=False, previous_timed_offers=0))
 
 
-def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_binding=False):
-    from dau_sizing import PAUSED, for_record
+def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_binding=False, sizing_preflight_only=False):
+    from dau_sizing import require_preflight_only
 
-    if for_record(lease) is not None:
-        raise ValueError(PAUSED)
+    preflight = require_preflight_only(lease, sizing_preflight_only)
+    if preflight and (batch_candidates or repair_oracle_binding):
+        raise ValueError('direct-tally preflight does not use candidate batching or receipt replay')
     if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
@@ -426,7 +437,9 @@ def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_bindin
     stages = [('restore', identity_only), *([('candidate-control', candidate_control)] if batch_candidates else []),
         ('parity', parity_gate), ('workload', diverse_gate if diverse else workload_gate)]
     ledger = lease.get('costfn_task_id') in cloud.DAU_LEDGER_TASKS
-    if ledger:
+    if preflight:
+        stages = [('restore', refresh_gate), ('parity', parity_gate)]
+    elif ledger:
         if not batch_candidates:
             raise ValueError('the ledger requires the banked candidate batch')
         stages[0] = ('restore', refresh_gate)

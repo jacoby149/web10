@@ -3,7 +3,7 @@ import unittest
 
 import arm_f_cloud as cloud
 from dau_serving_bundle import headroom_enabled, worker_layout
-from dau_sizing import ARMS, GIB, SECONDS, TASK, for_record
+from dau_sizing import ARMS, GIB, SECONDS, TASK, for_record, require_preflight_only
 from dau_sustain_workload import read_schedule
 from engagement_window import SECONDS as BACKSTOP, TASK_RULES
 
@@ -19,6 +19,19 @@ def lease(key):
 
 
 class Sizing(unittest.TestCase):
+    def test_named_sizing_admission_is_explicitly_parity_only(self):
+        for key in ARMS:
+            with self.subTest(key=key):
+                record = lease(key)
+                with self.assertRaises(ValueError):
+                    require_preflight_only(record, True)
+                record['dau_sizing_preflight_only'] = True
+                self.assertTrue(require_preflight_only(record, True))
+                with self.assertRaises(ValueError):
+                    require_preflight_only(record, False)
+        with self.assertRaises(ValueError):
+            require_preflight_only({}, True)
+
     def test_exact_half_and_full_open_loop_schedule(self):
         template = dict(name='CAL-BURST', rate=15.0, duration_s=60)
         for key, shape in ARMS.items():

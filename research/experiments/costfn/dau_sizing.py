@@ -59,3 +59,15 @@ def for_record(record):
     if record.get('costfn_task_id') != TASK or key not in ARMS or record.get('dau_peak_only') is not True:
         raise ValueError('exact named sizing peak admission required')
     return ARMS[key]
+
+
+def require_preflight_only(record, requested):
+    """No named sizing lease can reach a timed stage through this path."""
+    shape = for_record(record)
+    if shape is None:
+        if requested or record.get('dau_sizing_preflight_only'):
+            raise ValueError('sizing preflight requires an exact named sizing arm')
+        return False
+    if requested is not True or record.get('dau_sizing_preflight_only') is not True:
+        raise ValueError(PAUSED)
+    return True

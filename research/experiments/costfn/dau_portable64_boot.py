@@ -25,7 +25,9 @@ def one(*args):
 
 def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, async_ledger=False, ingress_ledger=False,
             direct_ingress=False, defer_stdout=False, log_writer=False, compact=False, capped32=False, diverse=False,
-            diverse_replay=False, reader_scale=False, memory_rebalance=False, sizing_arm=None):
+            diverse_replay=False, reader_scale=False, memory_rebalance=False, sizing_arm=None, sizing_preflight_only=False):
+    if bool(sizing_arm) != sizing_preflight_only:
+        raise ValueError('a fresh sizing lease is limited to HTTP/native preflight')
     source = json.loads(source_file.read_bytes())
     cloud.validate(source)
     cloud.account(source)
@@ -114,6 +116,7 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
         address = subprocess.check_output(['curl', '-4fsS', '--max-time', '10',
             'https://checkip.amazonaws.com'], text=True).strip()
         lease.update(costfn_task_id=cloud.DAU_SIZING_TASK, dau_sizing_arm=sizing_arm,
+            dau_sizing_preflight_only=True,
             dau_peak_only=True, dau_reader_scale=True, dau_memory_rebalance=True, export_sha256=MANIFEST,
             ssh_source_cidr=str(ipaddress.IPv4Address(address)) + '/32')
     cloud.validate(lease)
@@ -185,8 +188,9 @@ def main():
     parser.add_argument('--reader-scale', action='store_true')
     parser.add_argument('--memory-rebalance', action='store_true')
     parser.add_argument('--sizing-arm', choices=tuple(ARMS))
+    parser.add_argument('--sizing-preflight-only', action='store_true')
     args = parser.parse_args()
-    if args.sizing_arm:
+    if bool(args.sizing_arm) != args.sizing_preflight_only:
         from dau_sizing import PAUSED
 
         parser.error(PAUSED)
@@ -207,7 +211,11 @@ def main():
             handler_ledger=args.handler_ledger, async_ledger=args.async_ledger, ingress_ledger=args.ingress_ledger,
             direct_ingress=args.direct_ingress, defer_stdout=args.defer_stdout, log_writer=args.log_writer, compact=args.compact,
             capped32=args.capped32, diverse=args.diverse, diverse_replay=args.diverse_replay,
-            reader_scale=args.reader_scale, memory_rebalance=args.memory_rebalance, sizing_arm=args.sizing_arm)
+            reader_scale=args.reader_scale, memory_rebalance=args.memory_rebalance, sizing_arm=args.sizing_arm,
+            sizing_preflight_only=args.sizing_preflight_only)
+    from dau_sizing import require_preflight_only
+
+    require_preflight_only(lease, args.sizing_preflight_only)
     cloud.validate(lease)
     cloud.account(lease)
     if not cloud.portable_replay(lease) or lease.get('cancelled'):
