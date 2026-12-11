@@ -2,11 +2,13 @@
 
 **One line:** make the web10 platform fast at social-media scale — absorb the
 measured research gains into the product, and rework the read surfaces the
-research never touched (Discover, People, Profile,
-Groups, Feed) until the platform holds up
-as the network grows.
+research never touched (Discover, People, Profile, Groups,
+Feed) until the platform holds up as the network grows. And because the app's
+surfaces are lenses over two shared read families + the people graph
+([cross-surface map](cross-surface.md)), fixing the shared paths scores on
+every screen at once.
 
-**The plan lives in the knowledge base:** [`knowledge-base/strategy/scalability-gains.md`](../knowledge-base/strategy/scalability-gains.md)
+**The plan lives next door:** [`strategy/scalability-gains.md`](../strategy/scalability-gains.md)
 owns the *why* and the task queue (G01–G19) and the fences. **This directory
 owns the execution:** the baselines, the receipts, the harness, and the
 per-surface contracts. If a number or a decision is in doubt, the strategy
@@ -17,12 +19,13 @@ work is proved.
 
 The December research campaign ran in `research/experiments/costfn/` because it
 was *research*: a frozen synthetic store, a harness, a paper, paid droplets.
-That campaign is closed ([closeout](../knowledge-base/strategy/research-closeout-2026-12-11.md))
+That campaign is closed ([closeout](../strategy/research-closeout-2026-12-11.md))
 and its machinery does not run again. What remains is **product work on the
 real platform**: the gains go in as ordinary changes with ordinary reviews,
 measured against the real system on the operator's rack. Product work does not
-belong in `research/`, and it deserves more than a strategy note — it gets a
-program directory with receipts.
+belong in `research/` — and it belongs in the knowledge base, not at the top
+level: next to the other written systems (see `../security/`, the same
+discipline), where the root of trust can check the claims.
 
 ## The surfaces in scope
 
@@ -35,14 +38,23 @@ program directory with receipts.
 | **Feed (Following)** | Pays engagement aggregation twice per page; prepare-path N+1s; the research receipts' home turf | G03, G04, G05, G06 |
 | **Serving (cross-cutting)** | Wins already merged but unverified on the target build: off-loop metadata writer, batched readable resolution, exact-ID prepare pruning | G02 |
 | **The system itself** | The one claim the campaign never banked: sustained load. Measured early next year, on the rack, against the absorbing system | G10 (separately admitted) |
+| **Every other lens** (Watch, Shorts, Music, global search, group feeds, profile base posts, hashtag boards, the mixed feed) | Not separate work: they are the two shared read families above with a tag/group/sort parameter — the verified map and the task→paying-surface theorem are in [`cross-surface.md`](cross-surface.md) | — (covered by G02–G09) |
 
 Full source-verified cost audit: the strategy doc, "The surfaces today".
+
+Adjacent effort: the gauntlets (`strategy/gauntlets/`) prove truth under
+races and cross-user conditions — the count work here (G03, G13) carries that
+doctrine (UI == backend truth at every step) into its acceptance bars; the
+two programs don't share fixtures or receipts.
 
 ## Program layout
 
 ```
-scale/
+knowledge-base/scale/
   README.md        — this charter
+  cross-surface.md — why this program is the whole app: the verified
+                     surface → read-family map and the "one task, many
+                     receipts" theorem
   surfaces/        — per-surface contracts: what the surface reads today
                      (source anchors), its cost structure, its treatments,
                      its acceptance bar. One file per surface.

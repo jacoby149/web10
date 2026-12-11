@@ -153,5 +153,5 @@ surface (the decision belongs to G15's receipt, not to each consumer).
   face (G16), URLs identical.
 - **Feed lens:** engagement counts independent of N except chunking (G03/C08),
   exact beyond read limits, stale-switch fences preserved.
-- Receipt: `scale/receipts/g15-<YYYYMMDD>/RECEIPT.md` etc., each compared
+- Receipt: `knowledge-base/knowledge-base/scale/receipts/g15-<YYYYMMDD>/RECEIPT.md` etc., each compared
   against the G01 baseline profile load.

@@ -116,5 +116,5 @@ face fields) and pays N times more.
   page turn** (step a); the maintained count exact and drift-gated (step b).
 - **Detail page unchanged:** the existing `/v3/groups/detail` composition keeps
   its current behavior byte-for-byte (it is the baseline, not the treatment).
-- Receipt: `scale/receipts/g18-<YYYYMMDD>/RECEIPT.md`, `scale/receipts/g19-<YYYYMMDD>/RECEIPT.md`,
+- Receipt: `knowledge-base/knowledge-base/scale/receipts/g18-<YYYYMMDD>/RECEIPT.md`, `knowledge-base/knowledge-base/scale/receipts/g19-<YYYYMMDD>/RECEIPT.md`,
   each compared against the G01 baseline group loads.

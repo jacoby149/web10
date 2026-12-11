@@ -6,9 +6,9 @@ do future research **directly on the system** — early next year, on the rack.
 This document is the queue for that. Every task below is product work: one
 change and one comparison each, local tests first, research adapters kept out
 of the measured product hot path. The program's **execution home is the
-top-level [`scale/`](../../scale/README.md) directory** — baselines,
+knowledge-base [`scale/`](../scale/README.md) directory** — baselines,
 receipts, the harness spec, and per-surface contracts live there; this doc
-is the plan, `scale/` is where the work gets proved.
+is the plan, `knowledge-base/scale/` is where the work gets proved.
 
 The [closeout](research-closeout-2026-12-11.md) is the last word on the
 campaign: no paid cloud runs, no reopened leases, no recovery hosts. The rack
@@ -110,7 +110,7 @@ reactions and comment counts **per post** (C08). The count semantics are split:
 the directory's `follower_count` is the raw member aggregate (owner + `anyone`
 rows included) while the profile's client count excludes them — the same
 person shows different numbers on two surfaces. Source-verified contract:
-[`scale/surfaces/profiles.md`](../../scale/surfaces/profiles.md).
+[`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
 
 **Groups (detail, media tab, lists).** The detail composition is the
 well-built half: `GET /v3/groups/detail` returns the batched member count,
@@ -124,7 +124,7 @@ group card lists (My Groups + the Discover directory) resolve faces per card**
 face-prepare reads, `Promise.all`'d across the page (40 D73 queries for a
 20-card page), where the People path already batches a whole page into two
 queries. Source-verified contract:
-[`scale/surfaces/groups.md`](../../scale/surfaces/groups.md).
+[`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
 
 **Node serving.** Off-loop `RequestLogWriter` merged (6.37.9,
 `api/app/services/request_log_writer.py`); batched readable resolution is the
@@ -133,10 +133,30 @@ merged (#1448, actual-host acceptance OPEN). The prepare pass
 (`api/app/v3/endpoints/query.py` `_prepare_rows` / `_prepare_face`) resolves
 face metadata per row (B03) and media metadata per document (B02).
 
+`log_content_deliveries`), a write per read.
+
 **Write path.** Delivery dedupe on read is already one SELECT + at most one
 multi-row INSERT — do not rewrite it. Multi-destination write-authorization
 fan-out (B09), the group-creation member loops (B05), and import writes
 (B07) remain open in the batching queue.
+
+## Why this is the whole app (the cross-surface theorem)
+
+Operator, 11 December 2026: "the videos, music, discover, all are actually
+discover and feed queries under the hood — if we address the inefficiencies
+in discover, feed, people and groups tab, then we are golden." Verified: the
+app's surfaces are **lenses over two shared read families + the people
+graph** — the D73 feed query (following, the mixed feed's home read,
+Discover's home read, the tuned surface, hashtag boards) and the node board
+read (Discover chronological/ranked, Watch, Shorts, Music, global search,
+group feeds, profile base posts) — and every family rides the same prepare
+pass, readable resolution, compiler and delivery logging. The full verified
+map (rider-by-rider, with source anchors) and the task → paying-surface
+theorem live in [`scale/cross-surface.md`](../scale/cross-surface.md).
+Consequences for the program: the baseline samples the **families**, not the
+lenses (G01's request set already covers every rider); receipts score per
+family, not per screen; and lens semantics (shorts' render gate, music's tag
+model) stay the lens's problem — the program optimizes the shared paths only.
 
 ## The plan
 
@@ -154,12 +174,12 @@ cut, not just the fan-out fix: the write path already knows every edge
 change, so the graph's maintained values (G13) and intersections (G14) are
 the same digging the campaign did on the feed — writer fanout, seek-not-scan,
 forms shared across people. The surface contract owns the mapping:
-[`scale/surfaces/people.md`](../../scale/surfaces/people.md).
+[`knowledge-base/scale/surfaces/people.md`](../scale/surfaces/people.md).
 Profile and Groups join the same stage: their costs are source-proven (the
 per-load count fan-out, the per-card face fan-out, the per-turn full-scan
 count) and their shallow fixes ride seams that already exist —
-[`scale/surfaces/profiles.md`](../../scale/surfaces/profiles.md) and
-[`scale/surfaces/groups.md`](../../scale/surfaces/groups.md).
+[`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md)
+and [`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
 
 ### Stage 0 — Baseline (set the altitude)
 
@@ -242,9 +262,11 @@ count) and their shallow fixes ride seams that already exist —
   surfaces. Fix: **one `GET /v3/groups/detail` on the followers group**
   answers the follower count (`member_count`, from the batched aggregate)
   **and the follow state (`is_member`)** and join policy in a single round
-  trip; the following count comes from one bounded by-user read (exact while
-  the memberships fit the page bound; G13's maintained value takes over once
-  they don't); the owner path drops its own traversal in the same change.
+  trip; the following count remains a paginated by-user read until its exact scalable
+  replacement is designed. Do not claim a single bounded page is an exact
+  count for an arbitrarily large following list; G13 must explicitly cover a
+  generic per-principal membership tally if G01 shows this count is material.
+  The owner path drops its follower-count traversal in the same change.
   **Unify the count semantics**: define the follower count once (the server
   aggregate, with the reserved-principal exclusion) and have the directory,
   the profile and the group detail serve the same number. Gates: the header's
@@ -254,7 +276,7 @@ count) and their shallow fixes ride seams that already exist —
   incl. private/denied/changed-mid-count and zero-follower (a real 0 renders,
   never hidden); no new node surface (the seams exist — a Social-specific
   profile endpoint is a D60 rejection). Contract:
-  [`scale/surfaces/profiles.md`](../../scale/surfaces/profiles.md).
+  [`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
 - [ ] **G09 — Discover: a better way to read the board.** The ranked board
   query (`api/app/v3/services/clickhouse.py:2989`) re-aggregates the **entire
   reactions and comments collections** (with a whole-collection dedup window)
@@ -291,7 +313,7 @@ count) and their shallow fixes ride seams that already exist —
   satellite value: the **latest-followers window** — the creator's "latest
   followers" hot case turns from a read-time scan+sort into a seek. Same
   maintenance machinery as G03; the surface contract owns the gates
-  (`scale/surfaces/people.md`).
+  (`knowledge-base/scale/surfaces/people.md`).
 - [ ] **G14 — Mutuals as an intersection, not an enumeration (the deep G08).**
   The Facebook/Twitter "N mutual friends" primitive in generic form: *shared
   membership of groups I can read, against a principal I control*. One
@@ -316,14 +338,15 @@ count) and their shallow fixes ride seams that already exist —
   40 D73 queries for a 20-card page, where the People path already batches a
   whole page of cards into two queries. Fix: batch the page's group ids into
   one `resolveFaceMedia` call (the identity SQL selects the latest doc per
-  `group_id` in scope; two face reads for the whole page, one after G16's
-  multi-field face-prepare lands). Keep the per-group degradation (a face the
+  `group_id` in scope; two face reads for the whole page, independent of G16.
+  If G16 later lands, this falls to one read per page as a separate measured
+  gain). Keep the per-group degradation (a face the
   reader cannot read leaves that card the gradient, the rest paint), the
   in-flight sharing for overlapping pages, and the shared card's contract
   with the marketing Discover. Gates: request budget pinned per page,
   independent of card count, at 1/10/100 groups; faces exact vs the per-group
   path incl. private/draft/unreadable identities. Contract:
-  [`scale/surfaces/groups.md`](../../scale/surfaces/groups.md).
+  [`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
 - [ ] **G19 — Groups: the media grid without the full-scan count.**
   Source-proven: `readGroupMediaPage` runs a full-scan `count()` over the
   group's **entire posts collection on every media-tab page turn**, alongside
@@ -343,7 +366,7 @@ count) and their shallow fixes ride seams that already exist —
   raw at 1/10/100 groups, denied/hidden posts never counted, drift detected
   and reconciled before serving. Keyset on the media tab stays a fence (the
   G09(3) treatment) until the G01 baseline shows the offset cost is real.
-  Contract: [`scale/surfaces/groups.md`](../../scale/surfaces/groups.md).
+  Contract: [`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
 
 ### Stage 3 — Feed read path (the research receipts' home turf; after the surfaces)
 
@@ -378,7 +401,7 @@ count) and their shallow fixes ride seams that already exist —
   concept). Gates: minted URLs exact vs the two-query path at 1/10/100
   incl. missing/ambiguous authority (a face with no authority mints nothing,
   as today); the urlField-collision refusal unchanged; ≤500 code/test lines.
-  Contract: [`scale/surfaces/profiles.md`](../../scale/surfaces/profiles.md).
+  Contract: [`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
 - [ ] **G17 — Pre-prepare row dedupe (node, generic engine capability).**
   Source-proven: the query engine's boundary CTE returns one row per
   (doc, group); a public post attached to both the followers group and
@@ -391,7 +414,7 @@ count) and their shallow fixes ride seams that already exist —
   responses; the two-group fixture (a follower reading a creator's profile)
   shows the prepared row count halved with identical URLs; negative controls
   on the I3 anti-joins (moderated/blocked/hidden posts still excluded).
-  Contract: [`scale/surfaces/profiles.md`](../../scale/surfaces/profiles.md).
+  Contract: [`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
 
 ### Stage 4 — Scalability on the system (early next year, separately admitted)
 
