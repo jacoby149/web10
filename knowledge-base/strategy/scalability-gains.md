@@ -6,9 +6,9 @@ do future research **directly on the system** — early next year, on the rack.
 This document is the queue for that. Every task below is product work: one
 change and one comparison each, local tests first, research adapters kept out
 of the measured product hot path. The program's **execution home is the
-top-level [`scale/`](../../scale/README.md) directory** — baselines,
+knowledge-base [`scale/`](../scale/README.md) directory** — baselines,
 receipts, the harness spec, and per-surface contracts live there; this doc
-is the plan, `scale/` is where the work gets proved.
+is the plan, `knowledge-base/scale/` is where the work gets proved.
 
 The [closeout](research-closeout-2026-12-11.md) is the last word on the
 campaign: no paid cloud runs, no reopened leases, no recovery hosts. The rack
@@ -120,7 +120,7 @@ cut, not just the fan-out fix: the write path already knows every edge
 change, so the graph's maintained values (G13) and intersections (G14) are
 the same digging the campaign did on the feed — writer fanout, seek-not-scan,
 forms shared across people. The surface contract owns the mapping:
-[`scale/surfaces/people.md`](../../scale/surfaces/people.md).
+[`knowledge-base/scale/surfaces/people.md`](../scale/surfaces/people.md).
 
 ### Stage 0 — Baseline (set the altitude)
 
@@ -218,7 +218,7 @@ forms shared across people. The surface contract owns the mapping:
   satellite value: the **latest-followers window** — the creator's "latest
   followers" hot case turns from a read-time scan+sort into a seek. Same
   maintenance machinery as G03; the surface contract owns the gates
-  (`scale/surfaces/people.md`).
+  (`knowledge-base/scale/surfaces/people.md`).
 - [ ] **G14 — Mutuals as an intersection, not an enumeration (the deep G08).**
   The Facebook/Twitter "N mutual friends" primitive in generic form: *shared
   membership of groups I can read, against a principal I control*. One

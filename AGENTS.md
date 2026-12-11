@@ -82,9 +82,6 @@ The tour, in this order:
     the "how we do it"),
     `knowledge-base/` (the web10 brain — below),
     `ai-pack/` (the AI method cartridge — below),
-    `scale/` (the speed program: baselines, receipts, harness, surface
-     contracts; the plan lives at
-     `knowledge-base/strategy/scalability-gains.md`),
      `ubuntu-deployment/` (server deploy), `e2e/` + `scripts/` (tests +
      helpers).
 2. **The knowledge base (the brain)** — `knowledge-base/`. Everything you
@@ -97,6 +94,9 @@ The tour, in this order:
     - `changelogs/` — what shipped and why, newest first.
     - `security/` — written security (WS): the invariants (I1–I6), the security
       record, the big-picture backlog, and the scan records.
+    - `scale/` — the speed program: baselines, receipts, the baseline
+      harness spec, and per-surface contracts (Discover/People/Feed); the plan it
+      executes lives at `strategy/scalability-gains.md`.
  3. **The AI method (the cartridge)** — `ai-pack/`. The portable operating
     method that travels to any repo:
      - `ai-use-theory/` — KB is the root of trust; the pyramid (KB → logs →

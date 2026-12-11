@@ -5,7 +5,7 @@ measured research gains into the product, and rework the read surfaces the
 research never touched (Discover, People, Feed) until the platform holds up
 as the network grows.
 
-**The plan lives in the knowledge base:** [`knowledge-base/strategy/scalability-gains.md`](../knowledge-base/strategy/scalability-gains.md)
+**The plan lives next door:** [`strategy/scalability-gains.md`](../strategy/scalability-gains.md)
 owns the *why* and the task queue (G01–G12) and the fences. **This directory
 owns the execution:** the baselines, the receipts, the harness, and the
 per-surface contracts. If a number or a decision is in doubt, the strategy
@@ -16,12 +16,13 @@ work is proved.
 
 The December research campaign ran in `research/experiments/costfn/` because it
 was *research*: a frozen synthetic store, a harness, a paper, paid droplets.
-That campaign is closed ([closeout](../knowledge-base/strategy/research-closeout-2026-12-11.md))
+That campaign is closed ([closeout](../strategy/research-closeout-2026-12-11.md))
 and its machinery does not run again. What remains is **product work on the
 real platform**: the gains go in as ordinary changes with ordinary reviews,
 measured against the real system on the operator's rack. Product work does not
-belong in `research/`, and it deserves more than a strategy note — it gets a
-program directory with receipts.
+belong in `research/` — and it belongs in the knowledge base, not at the top
+level: next to the other written systems (see `../security/`, the same
+discipline), where the root of trust can check the claims.
 
 ## The surfaces in scope
 
@@ -35,10 +36,15 @@ program directory with receipts.
 
 Full source-verified cost audit: the strategy doc, "The surfaces today".
 
+Adjacent effort: the gauntlets (`strategy/gauntlets/`) prove truth under
+races and cross-user conditions — the count work here (G03, G13) carries that
+doctrine (UI == backend truth at every step) into its acceptance bars; the
+two programs don't share fixtures or receipts.
+
 ## Program layout
 
 ```
-scale/
+knowledge-base/scale/
   README.md        — this charter
   surfaces/        — per-surface contracts: what the surface reads today
                      (source anchors), its cost structure, its treatments,

@@ -224,11 +224,12 @@ says what can happen **at the same time**.
 research gains as product work, rack baseline first. The
 [closeout](research-closeout-2026-12-11.md) is the last word on the campaign:
 no paid cloud runs, no reopened leases; the rack is a test environment, not a
-run authorization. **Execution home: the top-level [`scale/`](../../scale/README.md)
-program directory** — `scale/baselines/` (G01 receipts), `scale/receipts/`
-(one per completed task), `scale/harness/` (baseline tool spec),
-`scale/surfaces/` (Discover/People/Feed contracts). Every tick in this queue
-names its `scale/` receipt directory; a task is not done without it.
+run authorization. **Execution home: the knowledge-base [`scale/`](../scale/README.md)
+program directory** — `knowledge-base/scale/baselines/` (G01 receipts),
+`knowledge-base/scale/receipts/` (one per completed task),
+`knowledge-base/scale/harness/` (baseline tool spec),
+`knowledge-base/scale/surfaces/` (Discover/People/Feed contracts). Every tick
+in this queue names its receipt directory; a task is not done without it.
 **Ordering (operator, 11 December 2026):** the receipts
 were feed-shaped, but Discover is the biggest product surface and People is
 known-sluggish — the queue leads with those (Stage 2), on the two Stage-1
@@ -237,7 +238,7 @@ Discover ranked join and the feed's counts both collapse onto). Feed
 read-path work (G04–G06) runs after. People gets the deep cut too: the write
 path already knows every edge change, so maintained graph values (G13) and
 intersections-not-enumerations (G14) follow the same digging the campaign did
-on the feed — the tool mapping lives in `scale/surfaces/people.md`. **Ownership:** planning record plus the
+on the feed — the tool mapping lives in `knowledge-base/scale/surfaces/people.md`. **Ownership:** planning record plus the
 new seams G01–G12 name; the existing bites it sequences (B01a–c, B02a/b,
 B03a/b, C05, C08, C09, C10b/c, Q01-VERIFY, IX-DATE) keep their home lanes —
 this queue orders them, it does not re-own them. Reserve exact functions with
@@ -252,7 +253,7 @@ local tests first.
 - [ ] **G09 — Discover: a better way to read the board** — three bounded changes, one at a time, each vs the G01 baseline with exact ordered parity: (1) rank from the tally (G03) instead of the two whole-collection scans in `clickhouse.py:2989`; (2) a bounded candidate window — computed once, dial settings re-sorting the window at read instead of re-ranking the whole board; D60-constrained (app-level materialization via ordinary primitives or a genuinely generic query-engine capability), IX-DATE the first storage investigation in the shared-typed-indexes lane; (3) keyset pagination instead of `LIMIT/OFFSET` on the board read. Design doc + local prototype before integration.
 - [ ] **G12 — Discover: one board pool, not two** — promote batching C05: GlobalSearch's two identical `readDiscoverFeed(null, 50)` reads share the one in-flight pool; independent category state/filtering/errors; fenced on credential/account change.
 - [ ] **G07 — C10b: batch the list enrichment** (from the batching queue) — bounded-chunk latest profile text + reused list counts for followers and following lists; missing/denied fallbacks and human follow state; budgets at 1/10/100.
-- [ ] **G13 — Maintained membership counters (the deep G11)** — `group_members` carries the edge sequence (`joined_at`) but every read pays a `QUALIFY` dedup window until background merge; the write path already knows every edge change. Platform-maintained active-member values per group (D113/D114 fanout family; the platform maintaining its own structures — D60-clean), served only while matching the raw deduplicated count, drift reconciliation + freshness gate, then G11's batched scan becomes a lookup. Second satellite value: the latest-followers window (creator "latest followers" hot case: scan+sort → seek). Gates in `scale/surfaces/people.md`.
+- [ ] **G13 — Maintained membership counters (the deep G11)** — `group_members` carries the edge sequence (`joined_at`) but every read pays a `QUALIFY` dedup window until background merge; the write path already knows every edge change. Platform-maintained active-member values per group (D113/D114 fanout family; the platform maintaining its own structures — D60-clean), served only while matching the raw deduplicated count, drift reconciliation + freshness gate, then G11's batched scan becomes a lookup. Second satellite value: the latest-followers window (creator "latest followers" hot case: scan+sort → seek). Gates in `knowledge-base/scale/surfaces/people.md`.
 - [ ] **G14 — Mutuals as an intersection, not an enumeration (the deep G08)** — the "N mutual friends" primitive in generic form: *shared membership of groups I can read, against a principal I control*. One statement per page: `count(DISTINCT members ∩ my own memberships)` — I3-clean by construction (my memberships are my scope; no other reader's state revealed). Replaces the per-card `getGroupMembers` fan-out; a dedicated intersection layout (vs the join) is the shared-typed-indexes lane's next investigation after IX-DATE. Gate: equal to the per-card enumeration at 1/10/100, one statement, hidden/denied/edge cases included.
 - [ ] **G08 — Bound the mutuals enumeration (fallback track)** (from the batching queue) — bounded/backgrounded per-card reads while G14's gates pass; exactness across membership pagination and hidden-member denial. G14 supersedes it when it lands.
 - [ ] **G04 — Prepare-path batching** — promote B02a/B02b (owner-scoped media metadata) + B03a/B03b (face-prepare dedupe) + C09 (Following-aggregate consolidation) from the [batching queue](#lane-batching-performance-coordination-queue); source-verified N+1s on every feed page; each keeps its own claim, gates and one-comparison rule.

@@ -10,7 +10,7 @@ The measured gains become **product work** (one change, one comparison each,
 local first); future research runs **directly on the system**, early next
 year, on the rack — separately admitted. [Plan](scalability-gains.md) ·
 [queue](parallel-execution.md#lane-research-gains-coordination-queue) ·
-**program home: top-level [`scale/`](../../scale/README.md)** (baselines,
+**program home: [`knowledge-base/scale/`](../scale/README.md)** (baselines,
 receipts, harness spec, per-surface contracts).
 
 **Ordering (operator, 11 December 2026):** the receipts were feed-shaped, but
