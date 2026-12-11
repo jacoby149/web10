@@ -55,19 +55,39 @@ reason the second read exists). The feed pays engagement aggregation
 not with the page. This is exactly the read pathology the tallying finding
 collapses.
 
-**Following list.** `fetchMyFollowingCards` (`data/people.ts`): one
-`getMyGroups`, then **per person** a `resolveFollowerCount` read and a
-`w.read('profile', groups=[…/followers])` read, then the batched face pass.
-N people ≈ 2N node reads plus faces.
+**People tab (operator, 11 December 2026: "just sluggish") — the cost is
+source-proven.** The directory ("all") is the well-built one:
+`listPeopleDirectory` is one server-side composition returning
+`follower_count` from a **single batched** member-count query
+(`_get_group_member_counts`, `api/app/v3/services/clickhouse.py:1866`), faces
+are two batched queries, follow state is one `getMyGroups`. But **mutuals
+cost a full `getGroupMembers` read per card — on every directory page, even
+the plain "all" tab** (`fetchPeoplePage`, people.ts:269). The **following and
+followers filters** (`fetchMyFollowingCards` / `fetchMyFollowersCards`) are
+worse: per person, `getFollowersCount` (follows.ts:64) **pages through that
+person's entire followers group in 100-row chunks** — a person with 5,000
+followers costs 50 round trips for a single number, and it throws
+"Membership changed while counting" on active accounts, degrading the count
+to 0 — plus a per-person `w.read('profile')` for the face text. A 50-person
+page over moderately popular people is hundreds of node reads, for numbers
+the node already computes in one batched query for the directory.
 
-**Followers list.** `fetchMyFollowersCards`: the same shape —
-`listFollowers(me)` plus per-person count read plus per-person profile read.
-
-**Discover.** `readDiscoverFeed`: a generic `w.read('posts', { groups:
-[discover], limit, offset })` — no engagement join, so cheaper than the feed
-by construction — but `resolvePostAuthors` fans out per author (C07), the
-screen's counts fan out per post (C08), and every returned post logs a
-delivery impression (D86; `log_content_deliveries`), a write per read.
+**Discover — the biggest product surface.** The board read
+(`readDiscoverFeed`) is a generic `w.read('posts', { groups: [discover],
+limit, offset })`. Chronological (the default preset) is a plain board read,
+but **ranked dial reads are the expensive path**: the node's board query
+(`clickhouse.py:2989`) joins **two whole-collection GROUP BY scans** of
+`reactions` and `comments` — each with a whole-collection `QUALIFY` dedup
+window — ranks the entire board, then applies `LIMIT/OFFSET`. Its docstring
+records the explicit choice: "no per-row subquery, **no maintained counter
+table** (option B)" — exactly the read pathology the tallying finding (D114)
+replaces. On top of the board read, `enrichBoard` (DiscoverScreen.tsx:616)
+pulls, **per page**, `w.read('reactions', { limit: 500 })` and
+`w.read('comments', { limit: 500 })` — 1,000 full engagement documents
+transferred and counted **client-side**, capped (counts approximate beyond
+500) — plus repost counts, own-repost fill, view counts (D86), the batched
+face query, and a delivery-impression write per returned post. GlobalSearch
+reads the same board pool twice (C05).
 
 **Node serving.** Off-loop `RequestLogWriter` merged (6.37.9,
 `api/app/services/request_log_writer.py`); batched readable resolution is the
@@ -87,18 +107,26 @@ Stages run in order; a stage starts only when the previous stage's gates are
 banked. The baseline (G01) sets the altitude — every "if G01 shows X" gate
 below is decided by that receipt, not by taste.
 
+**Ordering (operator, 11 December 2026):** the receipts were feed-shaped, but
+**Discover is the biggest product surface and People is known-sluggish**, so
+the queue leads with those. The tally seam (G03) is Stage 1 because both the
+Discover ranked join and the feed's counts collapse onto it — it is shared
+substrate, not a feed task. The feed's remaining read-path work (G04–G06)
+runs after the two surfaces it was benchmarked against.
+
 ### Stage 0 — Baseline (set the altitude)
 
 - [ ] **G01 — Baseline real web10 on the rack.** A pinned production
   revision, a disposable node, ordinary Social requests — not the research
-  harness. One Following feed page plus a short repeatable burst, **and one
-  page of each of the three never-measured surfaces** (followers list,
-  following list, Discover). Record per request: end-to-end wall time, worker
-  CPU, database call count, rows and logical bytes per statement, exact
-  responses. Deliverable: a baseline receipt with the stage-level cost
-  breakdown — which stage owns the wall time on each surface. This receipt
-  decides the priority of G03/G05/G09 and the shape of G10. A verified
-  short-burst result, never a capacity claim.
+  harness. Primary subjects, in order: **the Discover board** (one
+  chronological page and one ranked dial read at deep offsets), **the People
+  tab** (the directory page with mutuals, plus the following and followers
+  filters), then one Following feed page, plus a short repeatable burst.
+  Record per request: end-to-end wall time, worker CPU, database call count,
+  rows and logical bytes per statement, exact responses. Deliverable: a
+  baseline receipt with the stage-level cost breakdown — which stage owns the
+  wall time on each surface. This receipt decides the priority of G03/G09/G11
+  and the shape of G10. A verified short-burst result, never a capacity claim.
 - [ ] **G02 — Verify the merged serving wins on the target build.** (a)
   `RequestLogWriter` queue saturation and shutdown drain on the rack — the
   fix is already on the branch (6.37.9); verify it, do not reimplement it.
@@ -107,20 +135,80 @@ below is decided by that receipt, not by taste.
   (c) Q01-VERIFY actual-host acceptance. One verification PR per item, each
   with its receipt.
 
-### Stage 1 — Feed read path (the biggest lever; gated by G01)
+### Stage 1 — The two substrates (parallel tracks, gated by G01)
 
-- [ ] **G03 — Tally read seam (D114 as product work).** Only if G01 shows
-  engagement counting owns meaningful wall time or bytes. The generic
-  maintained tally satellite `(doc_id, counter_name, scope_key, value
-  UInt64)` in the fanout family, maintained at write time; **the app names
-  the counters as recipe data and the node enforces reader access** plus
-  scope completeness before serving (I3 — never cached authority). The feed
-  query joins the tally instead of the whole-table GROUP BY,
-  `readFeedEngagementCounts` becomes a page lookup, and the profile-feed
-  counts (C08) use the same seam. Gates **before** any timing: exact values
-  against raw counts, denied reads, write→visible freshness. No
-  Social-specific table at the node (D60). ≤500 code/test lines per
-  API→ClickHouse authorization PR.
+- [ ] **G11 — People: stop re-counting followers per person.** Source-proven
+  without the baseline: `getFollowersCount`
+  (`marketing/web10-social/src/data/follows.ts`) pages through a person's
+  **entire followers group** in 100-row chunks (and throws
+  "Membership changed while counting" on active accounts, degrading to 0);
+  the following/followers lists call it **per person**; the directory's
+  mutuals do a full `getGroupMembers` read **per card**. The node already
+  computes the same number batched — `_get_group_member_counts`
+  (`api/app/v3/services/clickhouse.py:1866`, one deduplicated query; the D0
+  directory returns `follower_count` from it at :4277). Fix: the lists and
+  directory fetch per-page follower counts through one batched aggregate
+  (reusing the D0 directory's server-side count where the list is a subset of
+  it), with the per-person loop only as a fallback for keys the aggregate
+  can't see. Gates: counts exact vs the per-person read at 1/10/100, including
+  private/denied/changed-mid-count cases; request budgets pinned; no new node
+  surface (the aggregate already exists — if a new seam is genuinely needed
+  for cross-node or foreign providers, that is a separate design with D60
+  review).
+- [ ] **G03 — Tally read seam (D114 as product work; shared substrate).**
+  Only if G01 shows engagement counting owns meaningful wall time or bytes —
+  the ranked Discover query's two whole-collection GROUP BY scans and the
+  feed's are the same pathology. The generic maintained tally satellite
+  `(doc_id, counter_name, scope_key, value UInt64)` in the fanout family,
+  maintained at write time; **the app names the counters as recipe data and
+  the node enforces reader access** plus scope completeness before serving
+  (I3 — never cached authority). Consumers: the Discover ranked board's
+  engagement join, **the Discover screen's per-page `enrichBoard` reads**
+   (the capped 500-reaction + 500-comment document reads counted client-side,
+   repost counts, own-repost fill, and view counts all become exact
+   I3-scoped lookups), `readFeedEngagementCounts`, and the profile-feed counts
+   (C08) all become lookups. Gates **before** any timing: exact values against
+  raw counts, denied reads, write→visible freshness. No Social-specific table
+  at the node (D60). ≤500 code/test lines per API→ClickHouse authorization
+  PR.
+
+### Stage 2 — The two surfaces
+
+- [ ] **G09 — Discover: a better way to read the board.** The ranked board
+  query (`api/app/v3/services/clickhouse.py:2989`) re-aggregates the **entire
+  reactions and comments collections** (with a whole-collection dedup window)
+  on every dial change, ranks the whole board, then applies `LIMIT/OFFSET` —
+  its docstring records the explicit choice of "no maintained counter table"
+  (option B), which G03 replaces. Three bounded changes, one at a time, each
+  measured against the G01 baseline: (1) rank from the tally (G03) instead of
+  the two whole-collection scans; (2) a **bounded candidate window** — the
+  shared window computed once, dial settings re-sorting the window at read
+  instead of re-ranking the whole board; D60-constrained: app-level
+  materialization through ordinary primitives or a genuinely generic
+  query-engine capability, IX-DATE (recent-Discover feasibility) the first
+  storage investigation in the shared-typed-indexes lane; (3) **keyset
+  pagination** instead of `OFFSET` on the board read, so page cost stops
+  growing with offset. One design document + local prototype measured against
+  G01 before any integration; exact ordered parity per change.
+- [ ] **G12 — Discover: one board pool, not two.** GlobalSearch (Video and
+  Posts) issues two identical `readDiscoverFeed(null, 50)` reads
+  (batching C05): share the one in-flight board pool, keep independent
+  category state/filtering/errors; one pool read instead of two, fenced on
+  credential/account change.
+- [ ] **G07 — C10b: batch the list enrichment.** Latest profile text in
+  bounded chunks plus reused list counts for both the followers and following
+  lists; missing/denied fallbacks and the human follow state preserved;
+  request budgets pinned at 1/10/100.
+- [ ] **G08 — C10c: bound the mutuals enumeration.** The directory's per-card
+  `getGroupMembers` full read (which also runs on the plain "all" tab)
+  becomes bounded/backgrounded; a generic membership batch/intersection seam
+  only after its privacy design; exactness across membership pagination and
+  hidden-member denial required.
+- (Follower counts as maintained tallies: a candidate once G03 is working —
+  noted, not admitted.)
+
+### Stage 3 — Feed read path (the research receipts' home turf; after the surfaces)
+
 - [ ] **G04 — Prepare-path batching (existing bites, promoted).** B02a/B02b
   owner-scoped media-metadata batching; B03a/B03b face-prepare dedupe; C09
   Following-aggregate consolidation. These are source-verified N+1s on every
@@ -139,31 +227,6 @@ below is decided by that receipt, not by taste.
   slots constrained and rebound per request, live policy checks, no cached
   hit authorizing a request. **No Valkey, no Rust, until this measurement
   says so.**
-
-### Stage 2 — Following / followers (the never-measured surfaces)
-
-- [ ] **G07 — C10b: batch the list enrichment.** Latest profile text in
-  bounded chunks plus reused list counts for both the followers and following
-  lists; missing/denied fallbacks and the human follow state preserved;
-  request budgets pinned at 1/10/100.
-- [ ] **G08 — C10c: bound the mutuals enumeration.** Bounded/backgrounded
-  mutuals; a generic membership batch/intersection seam only after its
-  privacy design; exactness across membership pagination and hidden-member
-  denial required.
-- (Follower counts as maintained tallies: a candidate once G03 is working —
-  noted, not admitted.)
-
-### Stage 3 — Discover
-
-- [ ] **G09 — Candidate-window design after the baseline.** G01's numbers
-  first. The design intent — a shared bounded candidate window computed once,
-  dial settings re-sorting it at read — is constrained by D60: the node stays
-  generic, so the window lives either as app-level materialization through
-  ordinary primitives or as a genuinely generic query-engine capability.
-  IX-DATE (recent-Discover feasibility) remains the first storage
-  investigation in the shared-typed-indexes lane. Deliverable: one
-  design document plus a local prototype, measured against the G01 baseline
-  before any integration.
 
 ### Stage 4 — Scalability on the system (early next year, separately admitted)
 

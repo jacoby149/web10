@@ -11,15 +11,23 @@ local first); future research runs **directly on the system**, early next
 year, on the rack — separately admitted. [Plan](scalability-gains.md) ·
 [queue](parallel-execution.md#lane-research-gains-coordination-queue).
 
-- [ ] **G01 — Baseline real web10 on the rack** — pinned production revision, disposable node, ordinary Social requests: one Following feed + short repeatable burst, plus one page of each never-measured surface (followers, following, Discover). Wall time, worker CPU, db calls, rows/bytes per statement, exact responses, stage-level breakdown. Decides G03/G05/G09 priority; not a capacity claim.
+**Ordering (operator, 11 December 2026):** the receipts were feed-shaped, but
+**Discover is the biggest product surface and People is known-sluggish** —
+the queue leads with those, on two Stage-1 substrates: batched follower
+counts (G11) and the tally seam (G03), which the Discover ranked join and the
+feed's counts both collapse onto. Feed read-path work runs after.
+
+- [ ] **G01 — Baseline real web10 on the rack** — pinned production revision, disposable node, ordinary Social requests. Primary subjects in order: the Discover board (chronological + one ranked dial read at deep offsets), the People tab (directory with mutuals + following/followers filters), one Following feed, plus a short repeatable burst. Wall time, worker CPU, db calls, rows/bytes per statement, exact responses, stage-level breakdown. Decides G03/G09/G11 priority; not a capacity claim.
 - [ ] **G02 — Verify the merged serving wins on the target build** — `RequestLogWriter` saturation/shutdown on the rack (verify 6.37.9, don't reimplement); batched-readable rollout gates B01a/b/c; Q01-VERIFY actual-host acceptance.
-- [ ] **G03 — Tally read seam (D114 as product)** — gated by G01. Generic `(doc_id, counter_name, scope_key, value)` satellite maintained at write; app names the counters, node enforces reader access; feed/profile counts become lookups. Exact values, denied reads, freshness before timing; no Social-specific node table (D60).
+- [ ] **G11 — People: stop re-counting followers per person** — source-proven: `getFollowersCount` pages a person's entire followers group in 100-row chunks (throws on mid-count change, degrades to 0); the lists call it per person; directory mutuals do a full `getGroupMembers` read per card. Fix: per-page counts through the node's existing single-query `_get_group_member_counts` aggregate; per-person loop only as fallback.
+- [ ] **G03 — Tally read seam (D114 as product; shared substrate)** — gated by G01. Generic `(doc_id, counter_name, scope_key, value)` satellite maintained at write; app names the counters, node enforces reader access. Consumers: the Discover ranked board's two whole-collection GROUP BY scans, the Discover screen's capped 500+500 `enrichBoard` document reads, `readFeedEngagementCounts`, profile-feed counts (C08). Exact values, denied reads, freshness before timing; no Social-specific node table (D60).
+- [ ] **G09 — Discover: a better way to read the board** — one at a time, each vs the G01 baseline: (1) rank from the tally (G03); (2) bounded candidate window — dial settings re-sort the window at read instead of re-ranking the whole board (D60-constrained; IX-DATE the first storage investigation); (3) keyset pagination instead of `LIMIT/OFFSET`. Design doc + local prototype before integration.
+- [ ] **G12 — Discover: one board pool, not two** — promote batching C05: GlobalSearch's two identical board reads share the one in-flight pool, fenced on credential/account change.
+- [ ] **G07 — C10b: batch the followers/following list enrichment** — bounded-chunk latest profile text + reused list counts.
+- [ ] **G08 — C10c: bound the mutuals enumeration** — bounded/backgrounded; privacy design first for any generic seam.
 - [ ] **G04 — Prepare-path batching** — B02a/b + B03a/b + C09 from the batching queue; source-verified N+1s on every feed page.
 - [ ] **G05 — Windowed preparation on the node prepare pass** — gated by G01; identities first, rules second; exact ordered parity.
 - [ ] **G06 — Shared query forms: measure reuse before infrastructure** — generic-form vs reader-specific hits/misses on real first-use and repeat traffic; compiler CPU; no Valkey/Rust until measured.
-- [ ] **G07 — C10b: batch the followers/following list enrichment** — bounded-chunk latest profile text + reused list counts.
-- [ ] **G08 — C10c: bound the mutuals enumeration** — bounded/backgrounded; privacy design first for any generic seam.
-- [ ] **G09 — Discover candidate-window design after the baseline** — D60-constrained; IX-DATE first storage investigation; design doc + local prototype vs the G01 baseline.
 - [ ] **G10 — Research on the system itself (early next year, separately admitted)** — sustained windows at the realism-contract rates on the rack after the gains are absorbed; drain gate; the machine measured is the machine web10 lives on.
 
 - [~ 6.39.12 driver wired; live parity pending] **RD4-DAU-SIZING-PAIR** — measure 16 vCPU / 32 GiB at 7.5 feeds/sec and 32 vCPU / 64 GiB at 15 feeds/sec only after the app-authored tally joins execute with scoped source CTEs and exact HTTP/native parity passes. Report measured peak separately from sustained capacity. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
