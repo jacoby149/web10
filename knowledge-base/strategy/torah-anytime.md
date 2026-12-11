@@ -211,6 +211,29 @@ service. Do not require the earlier 16-core/32GB estimate as a purchase or minim
 specification, or treat confidence in their server as verified capacity. No
 provisioning, credentials request or server changes are executed by this record.
 
+## Demo host — new colocation rack (11.12.2026)
+
+Operator direction, 11.12.2026: the operator is installing a new rack at a
+colocation center in person, combining RAM and storage, to host the org demo
+workload — a demo farm, not a demo box. The demo host is this rack: not the
+existing web10 box and not the partner's server. Isolated org demo stacks
+(TorahAnytime first, future org demos after) run there as separate compose
+projects with their own ClickHouse/MinIO/API/credentials, reusing the existing
+compose overlay, proxy, DNS-zone and TLS machinery. The partner's offered
+server remains the end-state pilot hosting path, verified in TA0 — not the demo
+host. DEMO-DNS's target is the rack's public address, confirmed after install.
+
+**Deployment shape (settled the same session):** org demos are fresh isolated
+stacks, never partitions of the existing node. A shared runtime cannot carry
+org-level demos: branding is node-level (one node, one brand), the content
+surfaces (Discover/search/People/groups) are node-level, and a gate is
+per-host, so a shared API has no per-org seam. The cheap variant — a
+TorahAnytime-branded frontend build pointed at the shared public API — is
+explicitly rejected: it demos a partition of the public node (public search
+would find the partner's speakers; "Torah-only" would rest on grants, not on
+the node itself), and the pilot would then require migrating their documents
+onto their own node. Isolation also keeps the demo frozen while mainline churns.
+
 ## Partner-facing offer: immediate value-adds, reliable, free lifetime license
 
 Operator follow-up, 11.11.2026:
@@ -283,8 +306,9 @@ its own agreed scope, access and proven integration. Queue ID: DEMO-PART2
 Operator-selected demo URLs: **https://torah.web10.app** (social) and
 **https://api.torah.web10.app** (API). The operating kit lives in
 [`whitelabel-demo/`](../../whitelabel-demo/README.md): DNS/TLS, isolation,
-password gate, sample seeding and dated receipts. Hostnames are chosen; DNS,
-server target and live deployment are not yet verified. Supporting auth/media/
+password gate, sample seeding and dated receipts. Hostnames are chosen; DNS and live
+deployment are not yet verified (server target: the new colocation rack,
+11.12.2026 host decision; public address pending install). Supporting auth/media/
 RTC routes still need a decision. Do not borrow production endpoints by default.
 
 Operator narrows the demo to light/dark logo settings, password protection and

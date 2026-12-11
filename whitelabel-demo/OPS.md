@@ -4,6 +4,15 @@ Goal: unlock `torah.web10.app`, see TorahAnytime branding and browse/play real
 Torah content backed by `api.torah.web10.app`. Keep the public web10 deployment
 and TorahAnytime's existing services untouched.
 
+## Host decision (11.12.2026)
+
+Target host: the operator's new colocation rack (installed in person; combined
+RAM and storage), sized to run multiple isolated org demo stacks. Not the
+existing web10 box, not the partner's server (that remains the end-state pilot
+hosting path, verified in TA0). The `web10-torah-demo` stack is the rack's first
+tenant; preflight below now confirms the rack's public address, private access
+and per-stack headroom.
+
 ## 1. Preflight — record before changing anything
 
 - [ ] Confirm server owner, approved public address, private access and
