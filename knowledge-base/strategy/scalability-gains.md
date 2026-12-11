@@ -99,10 +99,30 @@ merged (#1448, actual-host acceptance OPEN). The prepare pass
 (`api/app/v3/endpoints/query.py` `_prepare_rows` / `_prepare_face`) resolves
 face metadata per row (B03) and media metadata per document (B02).
 
+`log_content_deliveries`), a write per read.
+
 **Write path.** Delivery dedupe on read is already one SELECT + at most one
 multi-row INSERT — do not rewrite it. Multi-destination write-authorization
 fan-out (B09), the group-creation member loops (B05), and import writes
 (B07) remain open in the batching queue.
+
+## Why this is the whole app (the cross-surface theorem)
+
+Operator, 11 December 2026: "the videos, music, discover, all are actually
+discover and feed queries under the hood — if we address the inefficiencies
+in discover, feed, people and groups tab, then we are golden." Verified: the
+app's surfaces are **lenses over two shared read families + the people
+graph** — the D73 feed query (following, the mixed feed's home read,
+Discover's home read, the tuned surface, hashtag boards) and the node board
+read (Discover chronological/ranked, Watch, Shorts, Music, global search,
+group feeds, profile base posts) — and every family rides the same prepare
+pass, readable resolution, compiler and delivery logging. The full verified
+map (rider-by-rider, with source anchors) and the task → paying-surface
+theorem live in [`scale/cross-surface.md`](../scale/cross-surface.md).
+Consequences for the program: the baseline samples the **families**, not the
+lenses (G01's request set already covers every rider); receipts score per
+family, not per screen; and lens semantics (shorts' render gate, music's tag
+model) stay the lens's problem — the program optimizes the shared paths only.
 
 ## The plan
 

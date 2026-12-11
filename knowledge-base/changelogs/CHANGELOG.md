@@ -1,3 +1,6 @@
+6.39.18 || 11.12.2026
+docs(scale): the cross-surface theorem — verified against the source that the app's surfaces are lenses over two shared read families + the people graph: the D73 feed query (following, mixed home read, Discover home read, tuned surface, hashtag boards) and the node board read (Discover chronological/ranked, Watch, Shorts, Music, global search, group feeds, profile base posts), all riding the shared prepare pass, readable resolution, compiler and delivery logging. Consequences: G01 samples the families, not the lenses; receipts score per family; lens semantics stay the lens's problem. Map + task→paying-surface table: `knowledge-base/scale/cross-surface.md`.
+
 6.39.17 || 11.12.2026
 docs(scale): move the scale program home into the knowledge base — `scale/` → `knowledge-base/scale/` (charter, surface contracts, harness spec, baselines/receipts), next to the other written systems so the root of trust can check its claims; the KB README index, the AGENTS.md tour and all strategy references follow. No content change.
 
