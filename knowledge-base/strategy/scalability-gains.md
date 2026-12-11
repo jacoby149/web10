@@ -6,9 +6,9 @@ do future research **directly on the system** — early next year, on the rack.
 This document is the queue for that. Every task below is product work: one
 change and one comparison each, local tests first, research adapters kept out
 of the measured product hot path. The program's **execution home is the
-top-level [`scale/`](../../scale/README.md) directory** — baselines,
+knowledge-base [`scale/`](../scale/README.md) directory** — baselines,
 receipts, the harness spec, and per-surface contracts live there; this doc
-is the plan, `scale/` is where the work gets proved.
+is the plan, `knowledge-base/scale/` is where the work gets proved.
 
 The [closeout](research-closeout-2026-12-11.md) is the last word on the
 campaign: no paid cloud runs, no reopened leases, no recovery hosts. The rack
@@ -99,10 +99,30 @@ merged (#1448, actual-host acceptance OPEN). The prepare pass
 (`api/app/v3/endpoints/query.py` `_prepare_rows` / `_prepare_face`) resolves
 face metadata per row (B03) and media metadata per document (B02).
 
+`log_content_deliveries`), a write per read.
+
 **Write path.** Delivery dedupe on read is already one SELECT + at most one
 multi-row INSERT — do not rewrite it. Multi-destination write-authorization
 fan-out (B09), the group-creation member loops (B05), and import writes
 (B07) remain open in the batching queue.
+
+## Why this is the whole app (the cross-surface theorem)
+
+Operator, 11 December 2026: "the videos, music, discover, all are actually
+discover and feed queries under the hood — if we address the inefficiencies
+in discover, feed, people and groups tab, then we are golden." Verified: the
+app's surfaces are **lenses over two shared read families + the people
+graph** — the D73 feed query (following, the mixed feed's home read,
+Discover's home read, the tuned surface, hashtag boards) and the node board
+read (Discover chronological/ranked, Watch, Shorts, Music, global search,
+group feeds, profile base posts) — and every family rides the same prepare
+pass, readable resolution, compiler and delivery logging. The full verified
+map (rider-by-rider, with source anchors) and the task → paying-surface
+theorem live in [`scale/cross-surface.md`](../scale/cross-surface.md).
+Consequences for the program: the baseline samples the **families**, not the
+lenses (G01's request set already covers every rider); receipts score per
+family, not per screen; and lens semantics (shorts' render gate, music's tag
+model) stay the lens's problem — the program optimizes the shared paths only.
 
 ## The plan
 
@@ -120,7 +140,7 @@ cut, not just the fan-out fix: the write path already knows every edge
 change, so the graph's maintained values (G13) and intersections (G14) are
 the same digging the campaign did on the feed — writer fanout, seek-not-scan,
 forms shared across people. The surface contract owns the mapping:
-[`scale/surfaces/people.md`](../../scale/surfaces/people.md).
+[`knowledge-base/scale/surfaces/people.md`](../scale/surfaces/people.md).
 
 ### Stage 0 — Baseline (set the altitude)
 
@@ -218,7 +238,7 @@ forms shared across people. The surface contract owns the mapping:
   satellite value: the **latest-followers window** — the creator's "latest
   followers" hot case turns from a read-time scan+sort into a seek. Same
   maintenance machinery as G03; the surface contract owns the gates
-  (`scale/surfaces/people.md`).
+  (`knowledge-base/scale/surfaces/people.md`).
 - [ ] **G14 — Mutuals as an intersection, not an enumeration (the deep G08).**
   The Facebook/Twitter "N mutual friends" primitive in generic form: *shared
   membership of groups I can read, against a principal I control*. One

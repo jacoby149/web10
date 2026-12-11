@@ -10,8 +10,13 @@ The measured gains become **product work** (one change, one comparison each,
 local first); future research runs **directly on the system**, early next
 year, on the rack — separately admitted. [Plan](scalability-gains.md) ·
 [queue](parallel-execution.md#lane-research-gains-coordination-queue) ·
-**program home: top-level [`scale/`](../../scale/README.md)** (baselines,
-receipts, harness spec, per-surface contracts).
+**program home: [`knowledge-base/scale/`](../scale/README.md)** (baselines,
+receipts, harness spec, per-surface contracts). **The cross-surface
+theorem:** the app's surfaces are lenses over two shared read families + the
+people graph — video/music/shorts/watch/search/groups/profile all ride the
+discover board read or the D73 feed query, so fixing the shared paths scores
+on every screen; the verified map is
+[`knowledge-base/scale/cross-surface.md`](../scale/cross-surface.md).
 
 **Ordering (operator, 11 December 2026):** the receipts were feed-shaped, but
 **Discover is the biggest product surface and People is known-sluggish** —
