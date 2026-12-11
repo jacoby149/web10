@@ -1,3 +1,68 @@
+6.39.15 || 11.12.2026
+research: shelve the paper and paid cloud experiments; preserve the measured findings, the 569-reader preparation stop, and a handoff for benchmarking real web10 on the operator's rack. Verify deletion of the two cloud research volumes and two snapshots.
+
+6.39.14 || 08.12.2026
+research: admit an explicit parity-only sizing mode, requiring every reader's HTTP and native receipts without admitting timed offers.
+
+6.39.13 || 08.12.2026
+research: use each named sizing arm's exact provider specification during launch checks and preserve the timed-path refusal contract. No live sizing result.
+
+6.39.12 || 08.12.2026
+research: send the app-authored tally joins from the opt-in workload driver and bind only authorized source CTEs, without a separate page-selection query. Keep the exact oracle and require the direct-tally serving marker. Live parity and sizing remain pending.
+
+6.39.11 || 08.12.2026
+research: record the separate half-million and million-account sizing targets, preserving old refusals and requiring exact native offer, response, receipt, and drain evidence before either paper claim.
+
+6.39.10 || 08.12.2026
+research: preserve the Rust 898-offer diagnostic and admit a Rust-only generic-form cache retest. Bypass zero-hit reader-specific Valkey work, keep the strict 900-offer gate, and move avoidable load-generator work off the offer loop. Native verdict pending.
+
+6.39.9 || 08.12.2026
+research: wire the Rust main tally rewrite into an opt-in matched Valkey-only diagnostic. Require 900 same-scope Python/Rust AST matches and real HTTP parity in a discarded cell before the burst. Native verdict pending; no node query-compiler change.
+
+6.39.8 || 08.12.2026
+research: call the uncached Rust tally rewrite from Python in-process. Five structural parity cases and two input refusals pass; a 21-post page takes 2.88 ms versus 135.39 ms in Python. No serving or native execution.
+
+6.39.7 || 08.12.2026
+research: port the captured main tally rewrite to uncached Rust for one local fixture. Structural parity and changed-filter refusal pass; median 107.53 ms Python versus 1.48 ms Rust. No API wiring or native benchmark.
+
+6.39.6 || 08.12.2026
+research: benchmark the existing feed table-rewrite stage against an offline Rust port on one captured query. Structural parity passes; median 17.40 ms Python versus 0.803 ms Rust. No production or end-to-end speed claim.
+
+6.39.5 || 08.12.2026
+research: add a private, bounded Valkey treatment for the 900-reader DAU rerun. Keep exact query keys and response checks, preserve the SQLite control, and require full HTTP parity before a cold timed cache. Native verdict pending.
+
+6.39.4 || 07.12.2026
+research: refresh the offline feed and pagination source pins after merging Social changes. All four request payloads and the cursor SQL are unchanged.
+
+6.37.29 || 03.12.2026
+research: bank the 900-reader Atlanta setup stop with 900 independent response packets and 542 partial tally finalizations. No timed traffic; verified private and native evidence and owned cleanup. Flag the average/burst reader overlap for the next first-use test.
+
+6.37.28 || 03.12.2026
+research: isolate the 900-reader tally oracle scratch tables and receipt labels from the sealed 150-reader tables. Resume scope preparation from the 900 saved response checks; timed verdict pending.
+
+6.37.27 || 07.12.2026
+research: admit the 16×8 peak-only memory rebalance with 8 GiB API, 18 GiB ClickHouse container, and 14 GiB internal ClickHouse cap. Retain the host reserve, verify caps and preflight memory events, and keep exact response and receipt gates. Native outcome pending.
+
+6.37.26 || 07.12.2026
+research: bank the 16×8 Atlanta replay's pre-burst API-cgroup OOM at the matched 4 GiB API memory cap. Preparation and real boot complete; 783 refresh checks saved, zero timed offers, no capacity or timed receipt verdict.
+
+6.37.25 || 06.12.2026
+research: prepare a 16×8 reader-process replay with unchanged total handler slots and per-tier memory caps, complete sixteen-shard trace receipts, and an independent API metadata drain even when research trace collection refuses. Native result pending.
+
+6.37.24 || 04.12.2026
+research: bank the first 900-distinct-reader Atlanta burst: 83 in-window, 812 outstanding at +3 s, all 900 eventually complete and match saved oracles. Native trace spool overflow and API metadata shortfall prevent full receipt acceptance; no sustained claim.
+
+6.37.23 || 04.12.2026
+research: bind the 900-reader parity receipt to the actual expanded oracle index. Preserve the original pretraffic refusal and allow its exact same-host receipt-only continuation without rerunning preflight or repeating any timed offers.
+
+6.37.22 || 04.12.2026
+research: prepare the 900-reader serving group classification from native membership before tally setup, bind it to the worker bundle without editing the sealed fanout template, and keep the original API guards. Native replay pending.
+
+6.37.21 || 04.12.2026
+research: bank the 900-reader peak replay's completed tally proof and pretraffic API boot refusal: the sealed fanout build lacked classification for 11,537 selected groups. No peak result. Verify stopped evidence and cleanup.
+
+6.37.20 || 03.12.2026
+research: give Atlanta's 900-reader replay stage-specific launch reserves, a larger working volume, and a peak-only 900-feed offer with a fixed three-second drain and 3,600 native log receipts. Native outcome pending.
 6.39.3 || 07.12.2026
 fix(social): carry the feed video's thumbnail into the phone's system media controls. Operator (07.12.2026, the iOS media-controls screenshot of the feed video "Shady grove / samhanks" wearing the app icon instead of its thumbnail): "in the feed, videos, should have a thumbnail on their play pause too". Root: the no-gray idiom (3.165.1) dropped the native `poster` attribute from the shared rack players (the backdrop `<img>` replaced it), but the feed Media Session seam (6.2.0) reads `element.poster` for video artwork — always empty → no artwork entry → the OS falls back to the app icon. Fix: `HlsVideoPlayer` + `InlineVideo` set `poster` on the `<video>` (never the visible face — the element stays opacity-0 until it has played and the backdrop image is what the reader sees; `NativeVideo` already carried it). Gates: the poster attribute pinned on both players (RED pre-fix), the feed Media Session control asserting the session artwork comes from the element's poster (the audio side unchanged), and the real-Chromium feed-player receipt asserting the mounted video's poster + the session artwork on both video cards — two pre-existing rot points in that journey reproduced on the baseline first (the video sections now park the audible predecessor under the one-player budget + the 6.32.55 muted default, and the personal identity row is selected by its stable testid after the #1731 picker re-label); all 189 files / 2,762 social tests (merged tree, two consecutive full runs), 208 marketing tests, both tsc + production builds and the 20 native cases pass, desktop / 375px card captures inspected. No node surface (D60).
 
@@ -12,6 +77,7 @@ feat(social): mark an existing audio or video post as a podcast in edit mode, mi
 
 6.38.0 || 03.12.2026
 feat(social): add Podcasts under desktop and mobile More, directly after People on phones. Audio and video episodes reuse Music's browsing, playlists, queue and player, with their own catalog and Saved Podcasts. The composer can mark an upload as a podcast without changing audience rules or adding a dock slot. No node API or catalog import.
+
 6.37.19 || 03.12.2026
 fix(social): make active video edits cancelable, recover a stalled FFmpeg worker without capping moving encodes, and verify readable output dimensions before applying a crop. Canceling preserves the parent draft and the original clip.
 

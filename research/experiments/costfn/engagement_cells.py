@@ -86,6 +86,10 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         bundle_path = parent / bundle_name
         bundle = json.loads(bundle_path.read_bytes())
         validate(approval, bundle['scope_proof'], bundle['writers'])
+        if approval.get('dau_peak_only'):
+            from dau_diverse_fanout import overlay
+
+            extended_build = overlay(parent, approval, bundle)
     if projected:
         from hybrid_k20_projected import enabled
         pattern = r'hybrid-K20-r[12]-attempt-[1-9][0-9]*' if hybrid else r'projected-K20(?:-attempt-[1-9][0-9]*)?'
@@ -100,6 +104,8 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
         verify(parent)
     cell = root(parent, name)
     serving_state(parent, cell, profile_name)
+    if dau and approval.get('dau_peak_only'):
+        save(cell / 'fanout-state/build.json', extended_build)
     session = modern.Session(cell)
     stages = cell / 'F-stages'
     stages.mkdir(mode=0o700)
@@ -110,6 +116,20 @@ def boot(parent, name, profile_name, mode, *, serving_mode='F_DOCUMENT_STREAM_V1
     if projected:
         env['HYBRID_K20_PROJECTED'] = '1'
     volumes = [str(cell / 'fanout-state') + ':/fanout-state', str(stages) + ':/fanout-stages']
+    if approval.get('dau_valkey_cache') is True:
+        from dau_valkey_cache import SOCKET
+
+        if (not dau or not approval.get('dau_peak_only') or approval.get('dau_diverse_readers') != 900
+                or not approval.get('dau_memory_rebalance') or not bundle_active):
+            raise ValueError('private Valkey is limited to the admitted 900-reader memory-rebalance diagnostic')
+        volumes.append('/opt/dau-valkey:' + str(Path(SOCKET).parent) + ':ro')
+    if approval.get('dau_rust_tally') is not None or (approval.get('dau_forms_only') and not approval.get('dau_direct_tallies')):
+        from dau_rust_tally import GUEST_MODULE, HOST_DIR, enabled
+
+        enabled(approval)
+        if not dau or not bundle_active:
+            raise ValueError('Rust tally is limited to the admitted DAU cell')
+        volumes.append(HOST_DIR + ':' + str(Path(GUEST_MODULE).parent) + ':ro')
     if hybrid:
         env['HYBRID_K20_ATTACHMENT_PROOF'] = '/hybrid-attachment-proof.json'
         volumes.append(str(parent / 'hybrid-attachment-proof.json') + ':/hybrid-attachment-proof.json:ro')

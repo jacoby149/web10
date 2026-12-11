@@ -50,10 +50,28 @@ def authority_parts():
 authority = authority_parts()
 composition.tally.receipt['parts_sha256'] = proof['parts_sha256']
 ordinary_compile = p.compile_query
+stock_documents = p._compile
 ordinary_publish = f.documents.create_as
 inside_publication = ContextVar('dau_authorized_publication', default=False)
 no_app_cache = f.admission.get('dau_no_app_cache') is True
-render_tallied_main = tallies.main if no_app_cache else memoize_sql(tallies.main)
+
+
+def cache_event(kind, status, amount=1):
+    current = p.observer.current.get()
+    if current is not None:
+        counters = current.setdefault('dau_derived_cache', {})
+        name = kind + ':' + status
+        counters[name] = counters.get(name, 0) + amount
+
+
+tally_renderer = tallies.main
+if f.admission.get('dau_rust_tally') is not None:
+    from dau_rust_tally import enabled, renderer
+
+    rust_mode = enabled(f.admission)
+    if os.environ.get('DAU_WORKER_ROLE') == 'read':
+        tally_renderer = renderer(tallies.main, cache_event, rust_mode)
+render_tallied_main = tally_renderer if no_app_cache else memoize_sql(tally_renderer)
 
 
 cache = None
@@ -64,15 +82,12 @@ if f.admission.get('dau_query_cache') is not None:
 
     if f.admission['dau_query_cache'] != TAG or f.admission.get('dau_prepared_snapshot_id') != '257042090':
         raise ValueError('shared forms require their explicit sealed research admission')
-    cache = SharedCache(f._observation_root / 'dau-derived-cache.sqlite3', initialize=False)
+    if f.admission.get('dau_valkey_cache') is True:
+        from dau_valkey_cache import ValkeyCache
 
-
-def cache_event(kind, status):
-    current = p.observer.current.get()
-    if current is not None:
-        counters = current.setdefault('dau_derived_cache', {})
-        name = kind + ':' + status
-        counters[name] = counters.get(name, 0) + 1
+        cache = ValkeyCache()
+    else:
+        cache = SharedCache(f._observation_root / 'dau-derived-cache.sqlite3', initialize=False)
 
 
 def scope_version(reader=None):
@@ -111,6 +126,8 @@ def certify(reader):
         current['dau_authority_parts_match'] = fresh
         if cache is not None:
             epoch = cache.observe_version(live)
+            if epoch is None and f.admission.get('dau_valkey_cache') is True:
+                cache_event('valkey', 'version_unavailable')
             current['dau_scope_version'] = (epoch, live, reader) if fresh and epoch is not None else None
     return fresh, 'uncertified_authority'
 
@@ -173,10 +190,10 @@ def publish(request, data, real_author, client_id, **kwargs):
 f.read_certificate = certify
 if f.admission.get('dau_candidate_batch') is not None:
     from dau_candidate_batch import initial
-    from dau_serving_bundle import EIGHT_PROFILES, headroom_enabled
+    from dau_serving_bundle import REPLAY_PROFILES, headroom_enabled
 
     if (f.admission['dau_candidate_batch'] != 'initial-union-v1' or (cache is None and not no_app_cache) or not f._windowed_prepare
-            or headroom_enabled(f.admission) not in EIGHT_PROFILES):
+            or headroom_enabled(f.admission) not in REPLAY_PROFILES):
         raise ValueError('initial candidate batching requires a sealed eight-worker shared-cache cell')
     f.initial_candidate_batch = initial
     f.observation.FIELDS += ('dau_initial_candidate_batches',)
@@ -201,6 +218,11 @@ if cache is not None:
     f.early_scope_certificate = certify
 
     def shared(label, fn):
+        if f.admission.get('dau_forms_only') is True:
+            def uncached(*args, **kwargs):
+                cache_event('resolution:' + label, 'bypassed')
+                return fn(*args, **kwargs)
+            return uncached
         return resolution(cache, scope_version, cache_event, label, fn)
 
     f.observation.FIELDS += ('dau_derived_cache',)
@@ -216,6 +238,57 @@ p.scope_for = scope_for
 p.serve.main_sql = main
 p.compile_query = compile_query
 f.documents.create_as = publish
+
+if f.admission.get('dau_direct_tallies') is True:
+    import app.settings as node_settings
+    from dau_direct_tallies import DIRECT_PATH, PAGE_SQL
+    from dau_direct_tally_engine import check_result, compile_page, needed
+
+    if (node_settings.QUERY_EVAL_NO_POLICY or node_settings.QUERY_EVAL_STUB_EXECUTE
+            or f.admission.get('dau_rust_tally') is not None):
+        raise RuntimeError('direct tallies require live policy and no legacy renderer')
+
+    sq = p.observer.safe_query
+    stock_services, stock_execute = sq.query_services, p.ch.execute_query
+    direct_pending = ContextVar('dau_direct_tally_pending', default=None)
+
+    def direct_services(sql, allowed_services=None, *, group_meta=False):
+        if sql != PAGE_SQL:
+            return stock_services(sql, allowed_services, group_meta=group_meta)
+        if group_meta:
+            raise sq.UnsafeQueryError('the direct-tally fixture does not include group metadata')
+        return needed(allowed_services)
+
+    def direct_compile(sql, readable, *args, **kwargs):
+        if sql != PAGE_SQL:
+            return stock_documents(sql, readable, *args, **kwargs)
+        reader = kwargs.get('member_key')
+        result, ids = compile_page(sql, reader=reader, allowed=kwargs.get('allowed_services'),
+            readable=readable, proof=proof, certify=lambda key: certify(key)[0],
+            compile_documents=stock_documents)
+        direct_pending.set((result, reader, ids))
+        return result
+
+    def direct_execute(sql, settings=None):
+        pending = direct_pending.get()
+        if pending is None or pending[0] != sql:
+            return stock_execute(sql, settings=settings)
+        direct_pending.set(None)
+        columns, rows = stock_execute(sql, settings=settings)
+        try:
+            check_result(columns, rows, pending[2])
+            if not certify(pending[1])[0]:
+                raise sq.UnsafeQueryError('direct-tally authority changed during the read')
+        except sq.UnsafeQueryError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        current = p.observer.current.get()
+        if current is not None:
+            current['fanout'] = {'path': DIRECT_PATH, 'canonical_body_reads': True}
+        return columns, rows
+
+    sq.query_services = direct_services
+    p.observer.original_compile = direct_compile
+    p.ch.execute_query = direct_execute
 
 observe_utilization = None
 slot_ledger = None

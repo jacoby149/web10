@@ -19,6 +19,7 @@ import dau_sustain_live as live
 import dau_sustain_native_audit as native
 import dau_sustain_workload as wl
 import dau_windowed_verify as windowed
+from dau_direct_tallies import enabled as direct_tallies
 import engagement_cells as cells
 import engagement_modern as modern
 
@@ -46,7 +47,18 @@ def summarize(rows):
 
 def cache_state(output):
     path = output.parent / 'fanout-state/dau-derived-cache.sqlite3'
-    if read(output.parent / 'admission.json').get('dau_no_app_cache') is True:
+    approval = read(output.parent / 'admission.json')
+    if approval.get('dau_valkey_cache') is True:
+        from dau_valkey_cache import ValkeyCache
+
+        if path.exists():
+            raise ValueError('unexpected SQLite cache in the Valkey cell')
+        cache = ValkeyCache('/opt/dau-valkey/cache.sock')
+        try:
+            return cache.state()
+        finally:
+            cache.client.close()
+    if approval.get('dau_no_app_cache') is True:
         if path.exists():
             raise ValueError('cache-off cell unexpectedly initialized shared SQLite')
         return dict(segments=[], disabled=True)
@@ -79,21 +91,34 @@ async def parity_gate(root, output, driver, _readers, _workers, session, packets
     gate = read(path)
     state = cache_state(output)
     population = len(packets)
+    direct = direct_tallies(session.operation)
     if (gate['readers'] != population or gate['exact_ordered_parity'] != 'PASS'
-            or not (state['segments'] or state.get('disabled'))
+            or not (direct or state['segments'] or state.get('disabled'))
             or population not in (wl.READERS, wl.DIVERSE_READERS)):
         raise ValueError('all-reader parity and admitted cache configuration are required')
     observations = metrics(driver.http, gate['verified'])
+    if session.operation.get('dau_sizing_arm') and not direct:
+        raise ValueError('sizing parity requires explicit direct-tally reads')
+    receipts = []
+    if direct:
+        request_ids = [identity for item in gate['verified'] for identity in item['request_ids']]
+        if len(request_ids) != population * 4 or len(set(request_ids)) != len(request_ids):
+            raise ValueError('direct tally needs four distinct HTTP receipts per reader')
+        for offset in range(0, len(request_ids), 64):
+            label = f'direct-tally-parity-{offset:04d}'
+            await asyncio.to_thread(driver.http.native, request_ids[offset:offset + 64], label)
+            receipts.append(digest(driver.http.output / (label + '-native.json')))
     if state.get('disabled') and observations:
         raise ValueError('cache-off reader reported cache events')
-    if not state.get('disabled') and not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
+    if not direct and not state.get('disabled') and not any(key.startswith('form:') and key.endswith(':hit') for key in observations):
         raise ValueError('parity did not use a shared compiled form')
     # The distinct-reader timed cell must start segment-free, so its candidate
     # proof is banked in this discardable parity cell; the sealed 150 flow
     # keeps comparing inside its workload cell.
-    comparison = await candidate_comparison(root, driver, session, packets) if population == wl.DIVERSE_READERS else None
+    comparison = await candidate_comparison(root, driver, session, packets) if population == wl.DIVERSE_READERS and not direct else None
     save(root / 'dau-cached-reader-gate.json', dict(status='PASS', parity_sha256=digest(path),
         oracle_index=gate['oracle_index'], gate=gate, counters=observations, cache=cache_state(output),
+        direct_tallies=direct, direct_native_receipts=receipts,
         candidate_comparison=digest(root / 'dau-candidate-comparison.json') if comparison else None))
     return False
 
@@ -193,11 +218,23 @@ async def diverse_gate(root, output, driver, readers, workers, session, packets)
     """The distinct-reader timed gate: prove parity, keep the cache fresh,
     then let the first burst reads warm the shared forms naturally. No bulk
     per-reader warm-up and no profile offers in this cell."""
-    gate = read(root / 'dau-cached-reader-gate.json')
+    path = root / 'dau-cached-reader-gate.json'
+    gate = read(path)
+    stage = read(root / 'dau-cache-stage-parity.json')
+    repair = root / restore.DIVERSE_RECEIPT_REPAIR
+    expected_index = digest(root / restore.DIVERSE_ORACLES / 'oracle-index.json')
+    source = session.operation['hybrid_k20_source_commit']
+    if repair.is_file():
+        value = read(repair)
+        if (value['executing_source'], value['original_source'], value['original_gate_sha256'],
+                value['correct_oracle_index']) != (source, stage['source'], digest(path), expected_index):
+            raise ValueError('bound original parity evidence changed')
+        gate = dict(gate, oracle_index=value['correct_oracle_index'])
+        source = value['original_source']
     population = len(packets)
     if (gate['status'] != 'PASS' or gate['gate']['readers'] != population
-            or read(root / 'dau-cache-stage-parity.json')['source'] != session.operation['hybrid_k20_source_commit']
-            or gate['oracle_index'] != digest(root / restore.DIVERSE_ORACLES / 'oracle-index.json')):
+            or stage['source'] != source or gate['oracle_index'] != expected_index
+            or gate.get('direct_tallies', False) != direct_tallies(session.operation)):
         raise ValueError('exact all-reader distinct treatment proof is required before the timed window')
     if session.operation.get('dau_candidate_batch'):
         if (gate.get('candidate_comparison') is None
@@ -215,6 +252,7 @@ async def diverse_gate(root, output, driver, readers, workers, session, packets)
         raise ValueError('delivery bookends disallow the distinct timed window after source mutation')
     save(output / 'dau-diverse-gate.json', dict(status='PASS', population=population,
         parity_sha256=digest(root / 'dau-cached-reader-gate.json'),
+        oracle_receipt_repair_sha256=digest(repair) if repair.is_file() else None,
         candidate_comparison=gate.get('candidate_comparison'), cache=state,
         warmed_unique_readers=0))
     print('[dau-diverse-900] timed gate PASS: fresh cache, zero warmed burst readers', flush=True)
@@ -324,24 +362,65 @@ def recover_slot_receipts(root, source):
     save(used, dict(**permit, archived_cell=archived.name, applied_utc=at().isoformat()))
 
 
-def run_form_replay(root, lease, *, batch_candidates=False):
+def repair_distinct_oracle_binding(root, lease, source):
+    """Adopt only the stopped 4 December pretraffic receipt-label repair."""
+    original = '153ecabf5024f3ca36c26523de6c9f5cef04b310'
+    path = root / restore.DIVERSE_RECEIPT_REPAIR
+    active = root / 'cells/dau-sustain/live'
+    shell = read(root / restore.DIVERSE_SHELL)
+    gate_path = root / 'dau-cached-reader-gate.json'
+    gate = read(gate_path)
+    parity = read(root / 'dau-cache-stage-parity.json')
+    stopped = read(root / 'dau-cache-stage-workload.json')
+    index = digest(root / restore.DIVERSE_ORACLES / 'oracle-index.json')
+    if (path.exists() or lease.get('droplet_id') != 626237680 or lease.get('dau_peak_only') is not True
+            or shell['source'] != original or parity['source'] != original or stopped['source'] != original
+            or parity['status'] != 'COMPLETED' or stopped['status'] != 'REFUSED'
+            or stopped['failure_class'] != 'ValueError' or (active / 'reads.jsonl').exists()
+            or any((active / 'responses').glob('*.json')) or gate['status'] != 'PASS'
+            or gate['gate']['exact_ordered_parity'] != 'PASS' or gate['gate']['readers'] != wl.DIVERSE_READERS
+            or [row['reader_index'] for row in gate['gate']['verified']] != list(range(wl.DIVERSE_READERS))
+            or gate['oracle_index'] != digest(root / 'dau-reader-oracles/oracle-index.json')
+            or gate['gate']['oracle_index'] != gate['oracle_index'] or shell['oracle_index_sha256'] != index):
+        raise ValueError('only the original pretraffic 900-reader oracle receipt-label stop is repairable')
+    # The archived PASS file must be the exact backing record, not a claim
+    # assembled from an incomplete progress file.
+    matches = [p for p in root.glob('cells/dau-sustain-refused-calibration-*/live/preparation-oracle-parity.json')
+        if digest(p) == gate['parity_sha256']]
+    if len(matches) != 1 or read(matches[0]) != gate['gate']:
+        raise ValueError('original 900-reader parity evidence has no matching archived file')
+    save(path, dict(original_source=original, executing_source=source,
+        shell_sha256=digest(root / restore.DIVERSE_SHELL), original_gate_sha256=digest(gate_path),
+        original_stop_sha256=digest(root / 'dau-cache-stage-workload.json'), correct_oracle_index=index,
+        native_replay=False, previous_timed_offers=0))
+
+
+def run_form_replay(root, lease, *, batch_candidates=False, repair_oracle_binding=False, sizing_preflight_only=False):
+    from dau_sizing import require_preflight_only
+
+    preflight = require_preflight_only(lease, sizing_preflight_only)
+    if preflight and (batch_candidates or repair_oracle_binding):
+        raise ValueError('direct-tally preflight does not use candidate batching or receipt replay')
     if (lease.get('costfn_task_id') not in (cloud.DAU_CACHE_TASK, cloud.DAU_PORTABLE64_TASK, *cloud.DAU_LEDGER_TASKS)
             or lease.get('cancelled') or lease.get('cleanup_verified')):
         raise ValueError('current shared-form experiment admission required')
-    diverse = lease.get('costfn_task_id') == cloud.DAU_DIVERSE_TASK
-    profile = serving.EIGHT
+    diverse = lease.get('costfn_task_id') in cloud.DAU_DIVERSE_TASKS
+    shape = cloud.sizing(lease)
+    profile = shape.profile if shape else serving.SIXTEEN if lease.get('dau_reader_scale') is True else serving.EIGHT
     if lease.get('slot_comparison') is not None:
         profile = {'control': serving.EIGHT, 'treatment': serving.EIGHT32, 'expanded': serving.EIGHT32}.get(lease.get('slot_arm'))
         if profile is None or not batch_candidates:
             raise ValueError('slot comparison requires a named arm and the banked candidate treatment')
-    guest = restore.deadline_guard(lease, root)
+    guest = restore.deadline_guard(lease, root, stage='workload')
     modern.install_sessions()
     original, cert = restore.initial_receipts(root)
     source = subprocess.check_output(['git', '-C', str(Path(__file__).resolve().parents[3]), 'rev-parse', 'HEAD'],
         text=True).strip()
+    if repair_oracle_binding:
+        repair_distinct_oracle_binding(root, lease, source)
     if diverse:
         prepared = read(root / restore.DIVERSE_PREPARE_MARKER)
-        if (prepared['status'] != 'COMPLETED' or prepared['source'] != source
+        if (prepared['status'] != 'COMPLETED' or prepared['source'] != restore.diverse_shell_source(root, source)
                 or prepared['shell_sha256'] != digest(root / restore.DIVERSE_SHELL)):
             raise ValueError('the banked 900-reader shell must match this source before timed stages')
     batch_repair = lease.get('slot_receipt_batch') is True
@@ -358,7 +437,9 @@ def run_form_replay(root, lease, *, batch_candidates=False):
     stages = [('restore', identity_only), *([('candidate-control', candidate_control)] if batch_candidates else []),
         ('parity', parity_gate), ('workload', diverse_gate if diverse else workload_gate)]
     ledger = lease.get('costfn_task_id') in cloud.DAU_LEDGER_TASKS
-    if ledger:
+    if preflight:
+        stages = [('restore', refresh_gate), ('parity', parity_gate)]
+    elif ledger:
         if not batch_candidates:
             raise ValueError('the ledger requires the banked candidate batch')
         stages[0] = ('restore', refresh_gate)
@@ -367,16 +448,28 @@ def run_form_replay(root, lease, *, batch_candidates=False):
                 raise ValueError('verified per-statement receipt stop must be archived before changing it')
             stages = stages[1:]
     for name, callback in stages:
+        if repair_oracle_binding and name != 'workload':
+            continue
         marker = root / ('dau-cache-stage-' + name + '.json')
         previous = read(marker) if marker.exists() else None
         if (previous and previous['status'] == 'COMPLETED' and previous['source'] == source
                 and previous.get('batch_candidates', False) == batch_candidates):
             continue
-        restore.deadline_guard(lease, root)
+        restore.deadline_guard(lease, root, stage=name)
         if ledger and name != 'restore' and not (root / 'dau-delivery-refresh.json').is_file():
             raise ValueError('timed work requires native exact delivery refresh evidence')
         approval = restore.admission(root, lease, original, profile, query_cache=None if no_cache or (name == 'restore' and not ledger) else TAG,
             candidate_batch=batch_candidates and (name in ('parity', 'workload') or (ledger and name == 'restore')))
+        if shape:
+            from dau_valkey_cache import Connection
+
+            client = Connection('/opt/dau-valkey/cache.sock')
+            try:
+                if (client.command('FLUSHDB', 'SYNC') != b'OK' or client.command('CONFIG', 'RESETSTAT') != b'OK'
+                        or client.command('DBSIZE') != 0):
+                    raise ValueError('fresh private Valkey required for sizing stage')
+            finally:
+                client.close()
         if not (root / 'dau-prepared-snapshot-restore.json').exists():
             restore.bind(root, lease, guest, original, cert, approval)
         refreshing = ledger and name == 'restore' and not (root / 'dau-delivery-refresh.json').exists()

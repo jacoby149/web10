@@ -6,6 +6,8 @@ from pathlib import Path
 import resource
 from contextvars import ContextVar
 
+from dau_sizing import ARMS, for_record as sizing
+
 
 READ_PORTS = (6101, 6102, 6103, 6104)
 HEADROOM_PORTS = tuple(range(6101, 6109))
@@ -16,12 +18,16 @@ HEADROOM = 'reader-4x64-v2'
 EIGHT = 'reader-8x16-v3'
 EIGHT32 = 'reader-8x32-v1'
 EIGHT_PROFILES = (EIGHT, EIGHT32)
+SIXTEEN = 'reader-16x8-v1'
+SIZING_PROFILES = {arm.profile: arm for arm in ARMS.values()}
+REPLAY_PROFILES = (*EIGHT_PROFILES, SIXTEEN, *SIZING_PROFILES)
 SLOT_COMPARISON = 'atlas-8x16-vs-8x32-v1'
 GIB = 1024**3
 SLOT_API_BYTES = 4 * GIB
 SLOT_EXPANDED = 'atlas-32-80-74-v1'
 SLOT_EXPANDED_CAPS = dict(api_bytes=32 * GIB, container_bytes=80 * GIB, server_bytes=74 * GIB)
 COMPACT_CAPS = dict(api_bytes=4 * GIB, container_bytes=22 * GIB, server_bytes=16 * GIB, minio_bytes=GIB // 2)
+REBALANCED_CAPS = dict(api_bytes=8 * GIB, container_bytes=18 * GIB, server_bytes=14 * GIB, minio_bytes=GIB // 2)
 READ_TOKENS = 5
 WRITE_TOKENS = 4
 ENGINE_THREADS = 1
@@ -55,25 +61,43 @@ def expanded_slot_memory(approval):
     return True
 
 
+def compact_caps(value):
+    return REBALANCED_CAPS if value.get('dau_memory_rebalance') is True else COMPACT_CAPS
+
+
 def headroom_enabled(approval):
     selected = approval.get('dau_serving_profile')
     if selected is None:
         return False
-    if selected not in (HEADROOM_ADMISSION, HEADROOM, *EIGHT_PROFILES) or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
+    if selected not in (HEADROOM_ADMISSION, HEADROOM, *REPLAY_PROFILES) or not enabled(approval) or approval.get('dau_windowed_preparation') is not True:
         raise ValueError('reader headroom requires the admitted windowed DAU cell')
-    if selected in EIGHT_PROFILES and approval.get('dau_prepared_snapshot_id') != '257042090':
+    if selected in REPLAY_PROFILES and approval.get('dau_prepared_snapshot_id') != '257042090':
         raise ValueError('the eight-worker profiles require the admitted prepared snapshot')
+    shape = sizing(approval)
+    if shape is not None or selected in SIZING_PROFILES:
+        if (shape is None or shape.profile != selected or not approval.get('dau_portable_64')
+                or any(approval.get('dau_envelope', {}).get(k) != v for k, v in shape.caps.items())):
+            raise ValueError('sizing read workers require their exact peak envelope and portable replay')
+        return selected
     arm = approval.get('dau_slot_arm')
+    if selected == SIXTEEN and (approval.get('dau_peak_only') is not True
+            or not approval.get('dau_portable_64') or approval.get('dau_envelope') is None
+            or any(approval['dau_envelope'].get(k) != v for k, v in compact_caps(approval).items()) or arm is not None):
+        raise ValueError('16x8 requires the exact peak-only compact replay')
     expanded = expanded_slot_memory(approval)
     if arm is not None or selected == EIGHT32:
         if (not approval.get('dau_portable_64') or approval.get('dau_slot_comparison') != SLOT_COMPARISON
                 or approval.get('dau_envelope', {}).get('api_bytes') != (SLOT_EXPANDED_CAPS['api_bytes'] if expanded else SLOT_API_BYTES)
                 or {'control': EIGHT, 'treatment': EIGHT32}.get(arm) != selected):
             raise ValueError('slot comparison requires exact portable arm and shared API memory cap')
-    return selected if selected in EIGHT_PROFILES else HEADROOM
+    return selected if selected in REPLAY_PROFILES else HEADROOM
 
 
 def ports(headroom=False):
+    if headroom in SIZING_PROFILES:
+        return tuple(range(6101, 6101 + SIZING_PROFILES[headroom].workers))
+    if headroom == SIXTEEN:
+        return tuple(range(6101, 6117))
     return HEADROOM_PORTS if headroom in EIGHT_PROFILES else READ_PORTS
 
 
@@ -81,12 +105,14 @@ def selected_worker_profile():
     selected = os.environ.get('DAU_SERVING_PROFILE')
     if selected is None:
         return False
-    if selected not in (HEADROOM, *EIGHT_PROFILES):
+    if selected not in (HEADROOM, *REPLAY_PROFILES):
         raise ValueError('unknown DAU worker profile')
     return selected
 
 
 def pool_size(headroom, role):
+    if role == 'read' and (headroom == SIXTEEN or headroom in SIZING_PROFILES):
+        return 16
     if role == 'read' and headroom:
         return 32 if headroom in EIGHT_PROFILES else 128
     return POOL_KEEPALIVE
@@ -120,7 +146,7 @@ def engine_xml(headroom=False):
 
 
 def worker_layout(headroom=False):
-    slots = {EIGHT: 16, EIGHT32: 32}.get(headroom, 64 if headroom else READ_TOKENS)
+    slots = 8 if headroom in SIZING_PROFILES else {EIGHT: 16, EIGHT32: 32, SIXTEEN: 8}.get(headroom, 64 if headroom else READ_TOKENS)
     return [(80, 'write', WRITE_TOKENS), *[(number, 'read', slots) for number in range(81, 81 + len(ports(headroom)))]]
 
 

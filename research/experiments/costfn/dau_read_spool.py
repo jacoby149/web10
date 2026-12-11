@@ -60,7 +60,7 @@ class Spool:
             self.status()
 
 
-def collect(cell, expected, *, timeout=300):
+def collect(cell, expected, *, timeout=300, workers=8):
     """Do not reuse/drop duplicates; verify complete IDs before materializing."""
     from arm_f_native import save
 
@@ -71,13 +71,15 @@ def collect(cell, expected, *, timeout=300):
     committed = set(json.loads(old.read_bytes())) if old.exists() else set()
     expected = set(expected) | committed
     deadline = time.monotonic() + timeout
-    paths = [state / 'read-workers' / str(i) for i in range(1, 9)]
+    if workers not in (4, 8, 16):
+        raise ValueError('unknown DAU read-worker count')
+    paths = [state / 'read-workers' / str(i) for i in range(1, workers + 1)]
     while time.monotonic() < deadline:
         receipts = [p / 'read-spool-status.json' for p in paths]
         rows = [json.loads(p.read_bytes()) for p in receipts if p.is_file()]
         if any(row['lost'] or row['error'] for row in rows):
             raise ValueError('nonblocking read evidence overflowed or its writer failed')
-        if (len(rows) == 8 and all(row['accepted'] == row['written'] for row in rows)
+        if (len(rows) == workers and all(row['accepted'] == row['written'] for row in rows)
                 and sum(row['written'] for row in rows) >= len(expected)):
             break
         time.sleep(0.25)

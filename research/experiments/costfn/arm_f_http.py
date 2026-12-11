@@ -12,6 +12,7 @@ import arm_f
 from arm_f_native import save
 from arm_satellite_sql import literal as q
 import core_feed
+from dau_direct_tallies import page_payload
 import engagement_window as window
 
 
@@ -24,13 +25,24 @@ class HTTP:
         self.client = httpx.AsyncClient(base_url='http://127.0.0.1:6098', timeout=None if policy else 65, trust_env=False,
             limits=httpx.Limits(max_connections=2048, max_keepalive_connections=256))
         self.records = []
+        self.pending_timed_records = []
         self.ingress_records = []
         self.direct_readers = {}
         self.capture = core_feed.wire()
         self.capture['requests'][0]['payload']['sql'] = arm_f.document_contract(self.capture['requests'][0]['payload']['sql'])
 
     async def close(self):
-        await self.client.aclose()
+        try:
+            await self.client.aclose()
+        finally:
+            if self.pending_timed_records:
+                await asyncio.to_thread(self.append_records, self.pending_timed_records)
+                self.pending_timed_records.clear()
+
+    def append_records(self, rows):
+        with (self.output / 'requests.jsonl').open('a') as stream:
+            for row in rows:
+                stream.write(json.dumps(row) + '\n')
 
     async def post(self, path, body, *, origin=None, operation=None, allow=(), setup_group=False):
         options = {}
@@ -44,11 +56,14 @@ class HTTP:
             options['timeout'] = min(600, remaining)
         request_id = uuid.uuid4().hex
         headers = {'X-Research-ID': request_id}
+        protect_offer_loop = False
         if getattr(self.session, 'operation', {}).get('dau_slot_ledger'):
             from dau_slot_ledger import TIMED_PHASES, traffic_phase
 
             if traffic_phase.get() in TIMED_PHASES:
                 headers['X-Research-DAU-Phase'] = traffic_phase.get()
+                protect_offer_loop = (traffic_phase.get() == 'CAL-BURST'
+                    and self.session.operation.get('dau_forms_only') is True)
         if origin:
             headers['Origin'] = origin
         if operation:
@@ -83,7 +98,8 @@ class HTTP:
                 raise ValueError('HTTP native/correlation stop')
             if response.status_code not in allow:
                 response.raise_for_status()
-            return response.json(), row
+            body_json = await asyncio.to_thread(response.json) if protect_offer_loop else response.json()
+            return body_json, row
         except BaseException as error:
             identifiers = {key: body[key] for key in ('group_id', 'doc_id', 'groups', 'username') if key in body}
             __import__('arm_f_failure').persist(self.output, error, operation=path,
@@ -95,8 +111,10 @@ class HTTP:
             row['ended_utc'] = datetime.now(UTC).isoformat()
             self.records.append(row)
             # No HTTP body, JWT, response or frame locals; private sanitized diagnostics only.
-            with (self.output / 'requests.jsonl').open('a') as stream:
-                stream.write(json.dumps(row) + '\n')
+            if protect_offer_loop:
+                self.pending_timed_records.append(row)
+            else:
+                self.append_records((row,))
 
     async def login(self, username, password=None):
         response, _ = await self.post('/v3/login', {'username': username,
@@ -111,7 +129,9 @@ class HTTP:
     async def sequence(self, token, groups, *, phase='measured'):
         started = time.perf_counter()
         first = self.capture['requests'][0]
-        main, record = await self.post(first['path'], core_feed.payload(first['payload'], token, groups),
+        operation = getattr(self.session, 'operation', {})
+        main_payload = page_payload(core_feed.payload(first['payload'], token, groups), operation)
+        main, record = await self.post(first['path'], main_payload,
                                        origin=self.manifest['origin'])
         rows = main.get('rows', [])
         if not rows:

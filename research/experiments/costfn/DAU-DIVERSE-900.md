@@ -1,5 +1,81 @@
 # DAU distinct-reader burst: 900 readers, one load each
 
+**Executed attempt:** [setup stopped before load](evidence/dau-diverse-900-20261203/RESULTS.md).
+**Peak-only replay:** [setup complete; API boot refused](evidence/dau-diverse-900-peak-20261203/RESULTS.md).
+**Fanout-preflight replay:** [900 offered; drain and receipt gates failed](evidence/dau-diverse-900-fanout-20261204/RESULTS.md).
+**16-reader-process replay:** [API container memory stop before the burst](evidence/dau-diverse-900-scale-20261206/RESULTS.md).
+
+**Rust tally diagnostic:** compare the uncached internal Rust implementation
+to the same-guest Python tally renderer, with both inside the unchanged
+Valkey/cache configuration. Only the research main tally rewrite changes;
+the web10 query validator, live scope gate, follow-ups and ClickHouse stay
+unchanged. A discarded cell requires Python/Rust output AST parity and
+exact real HTTP responses on all 900 readers. Reset Valkey and boot a fresh
+cell before the same peak. Report actual native calls and their thread CPU
+separately from aggregate worker CPU, exact receipts, and the drain verdict.
+No production extension, sustained phase, or smaller API cap.
+
+**Rust generic-only follow-up:** preserve the 898-offer Rust result as a
+diagnostic, not a matched 900-reader verdict. Keep only generic reusable
+forms in Valkey; bypass reader-keyed resolution gets and writes. Retain
+the same Rust binary, Valkey server, workload, memory limits and 900 exact
+HTTP preflight responses. The prior Python/Rust shadow proof is retained,
+not replayed. During the burst, the load-generator process gets nice −5,
+decodes JSON and reads host probes off its event loop, and flushes timed
+client metadata after the window. Report scheduling lag and preserve
+partial receipts separately; never admit a missed offer or extend the
+60-second clock. This is a combined harness/cache follow-up, not an
+isolated effect size for either change.
+
+**Valkey diagnostic:** one same-guest peak-only successor to the archived
+16×8 SQLite profiling arm. Keep the sealed store, reader set, offer schedule,
+exact response and native gates, and the 8/18–14 GiB API/engine split. A private
+Unix-socket Valkey sidecar receives a 96 MiB cgroup cap and a 64 MiB
+`volatile-lru` `maxmemory` setting; the measured host reserve must remain at
+least 3.75 GiB. Retain the versioned exact keys and 128 KiB raw-value bound.
+Valkey accounts overhead and approximates LRU in one pool with one-hour
+entry TTLs; this deliberately differs from SQLite's two-tier exact payload
+budget, so this is a cache-backend-and-policy comparison, not an isolated
+lock-wait measurement. Verify all 900 responses in a discarded Valkey cell
+and flush the private cache before any timed offers. No production change or
+simultaneous 4 GiB API treatment.
+
+**8 GiB API treatment:** repeat exactly the 16×8 peak-only experiment on a
+fresh capped guest. Allocate 8 GiB API, 18 GiB ClickHouse container with a
+14 GiB internal server limit, and 512 MiB MinIO; require at least 3.75 GiB
+unassigned. Verify each cap, preserve native refusals and preflight cgroup
+memory events, and require full 900-reader preflight and the same timed
+response, drain and receipt gates. No change to CPU, total handler slots, or
+offer schedule. This compares memory allocations, not production capacity.
+
+**6 December reader-process replay:** one fresh capped Atlanta guest with
+16×8 reader handlers, rather than 8×16, still exactly 128 total slots and
+the same host, engine and API memory caps. Halve per-worker retained
+ClickHouse connections to hold the aggregate at 256. Keep bounded per-shard
+trace collection and require all sixteen shards to reconcile. Keep the API
+alive for the independent native log drain even when research traces fail.
+No changes to production middleware. Compare to the banked eight-reader
+burst as a cross-guest diagnostic, with the same 900 first-use readers and
+rates, not a randomized same-host comparison. No repeat if the burst fails.
+
+**4 December fanout-preflight replay:** on a fresh owned copy, classify the
+complete 900-reader group domain using bounded native current-membership
+queries before extending tallies. Every selected reader must be present in
+its groups, the retained counts must agree, and the canonical generation
+must stay fixed. Apply the resulting counts only to the disposable workers'
+copies of the fanout build. Keep the sealed template, pointer rows, serving
+algorithm, delivery refresh, real HTTP parity, and peak-only schedule intact.
+
+**3 December replay amendment:** one fresh identical capped guest with a
+120 GiB disposable volume and the existing 12-hour hard stop. Reuse only
+the off-host verified 900 reference packets on a revalidated sealed restore;
+rebuild the incomplete tallies. Stage entry reserves are 150 minutes for
+scope preparation, 30 each for delivery refresh and parity, 10 for the
+candidate control, and 15 for timed work. The replay is peak-only: no
+average or idle feed traffic in the timed cell, 900 feeds at 15/s for 60 s,
+fixed +3 s drain scored by completion timestamps, and 3,600 exact metadata
+inserts. Other parity, delivery, cleanup, and custody gates remain unchanged.
+
 The [32-vCPU cache pair](evidence/dau-cache-32-20261202/RESULTS.md) passed the
 fixed burst with the application caches on, but its workload cycled the same
 150 sealed readers six times each. That measures repeat visits from a hot
@@ -23,11 +99,13 @@ reader shape are unchanged from the cache-pair admission.
 
 The 900 readers are the first 900 rows of the frozen 20,000-reader census in
 key order: the sealed 150 is a strict prefix, so readers 0–149 keep their
-sealed oracles' identities and pages. Their personalized cache entries are
-**not** warmed before the timed windows: the parity and refresh cells are
-discarded before the timed cell starts, and no bulk warm-up or profile offer
-runs in the timed cell. The generic compiled forms and the indexed tallies
-warm naturally from the first reads; the Linux page cache stays warm. This is
+sealed oracles' identities and pages. The parity and refresh cells are
+discarded before calibration, and no bulk warm-up or profile offer runs in
+the timed cell. However, the implemented average calibration and burst share
+that cell and the first 348 readers, so even a complete burst would not prove
+900 first-use cache accesses. A first-use successor must isolate those readers
+or their personalized cache state while retaining generic form reuse. The
+Linux page cache stays warm. This is
 a fixed single arm, not an order-randomized comparison; the cache-on 150
 result is the banked reference, and cross-guest differences are diagnostic.
 
