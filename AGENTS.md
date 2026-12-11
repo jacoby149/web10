@@ -82,6 +82,9 @@ The tour, in this order:
     the "how we do it"),
     `knowledge-base/` (the web10 brain — below),
     `ai-pack/` (the AI method cartridge — below),
+    `scale/` (the speed program: baselines, receipts, harness, surface
+     contracts; the plan lives at
+     `knowledge-base/strategy/scalability-gains.md`),
      `ubuntu-deployment/` (server deploy), `e2e/` + `scripts/` (tests +
      helpers).
 2. **The knowledge base (the brain)** — `knowledge-base/`. Everything you
