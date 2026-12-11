@@ -294,6 +294,20 @@ sample; do not assume scraping, database access or full-library sync is needed.
 Confirm the selected material can be rehosted for this partner demo; an available
 download button alone does not settle redistribution rights.
 
+Operator direction, 11.12.2026: the first showcase also carries the partner's
+**color theme** — the demo should look like *their* platform, branded with their
+logos and their colors, "inspiring it". This is the explicit scope/order decision
+the THEME section below reserved: the partner's color theme is in the first demo's
+scope, not deferred to the THEME2 rollout. **THEME0's verified brand values are the
+source of truth** — exact where verified, an approved adaptation where the
+partner's own value is unknown (e.g. a missing dark palette); no guessed palette.
+Apply the theme through the existing token/CSS-variable override seam for this
+deployment (`design.md` white-label note; the D127 per-surface accent
+precedent): a node-configured brand for the demo, not hardcoded partner hex in
+components, and not the full hex-picking Appearance editor (THEME1/THEME2 remain
+later-stage product work, and THEME0 becomes a prerequisite for the demo's theme
+values; queue item DEMO-THEME).
+
 - **DEMO1 — light/dark logo settings.** Add editable “Logo for light mode” and
   “Logo for dark mode” to Node Settings, using existing `logo_light`/`logo_dark`
   configuration rather than a second branding model. Save/reload must retain
@@ -324,8 +338,9 @@ download button alone does not settle redistribution rights.
   media, feed/profile/share journeys and desktop/375px presentation before
   showing it; do not leave it as placeholders or publicly publish the sample.
 
-Demo acceptance is simple: unlock the demo, see TorahAnytime branding in either
-theme, browse a populated Torah feed/speaker pages and play the selected shiurim
+Demo acceptance is simple: unlock the demo, see TorahAnytime branding — logos and
+the partner's color theme (operator direction, 11.12.2026) — in either theme,
+browse a populated Torah feed/speaker pages and play the selected shiurim
 using existing web10-social participation/moderation behavior. Use existing
 capabilities and controlled demo content. Expanded role presets,
 production Torah-only enforcement, full catalog sync and scale-up remain later
@@ -500,11 +515,15 @@ color/contrast/font checks across representative feed/profile/login/consent
 surfaces. Normal tests/builds/all CI checks and partner visual approval precede
 rollout; screenshots alone do not prove persistence or font loading.
 
-This extends the larger white-label roadmap beyond DEMO1's light/dark logos;
-it does not silently make a full theme editor a prerequisite for the first
-existing-policy demo. Any requirement to show the exact partner palette in that
-first showcase needs an explicit scope/order decision. THEME0–THEME2 remain open;
-no brand audit, editor implementation or live theme change is claimed here.
+This extends the larger white-label roadmap beyond DEMO1's light/dark logos. The
+reserved explicit scope/order decision was made on 11.12.2026 (operator direction
+in the "Immediate demo" section): the first showcase shows the partner's color
+theme as well, applied through the existing token/CSS-variable override seam for
+the demo deployment (queue item DEMO-THEME). The full hex-picking Appearance
+editor (THEME1/THEME2) remains later-stage product work and is **not** a
+prerequisite for the demo; **THEME0 (verified brand values) is now a prerequisite
+for the demo's theme values**. THEME1–THEME2 remain open; no brand audit, editor
+implementation or live theme change is claimed here.
 
 ### Restricted permissions and additional role presets
 
