@@ -224,7 +224,12 @@ says what can happen **at the same time**.
 research gains as product work, rack baseline first. The
 [closeout](research-closeout-2026-12-11.md) is the last word on the campaign:
 no paid cloud runs, no reopened leases; the rack is a test environment, not a
-run authorization. **Ordering (operator, 11 December 2026):** the receipts
+run authorization. **Execution home: the top-level [`scale/`](../../scale/README.md)
+program directory** — `scale/baselines/` (G01 receipts), `scale/receipts/`
+(one per completed task), `scale/harness/` (baseline tool spec),
+`scale/surfaces/` (Discover/People/Feed contracts). Every tick in this queue
+names its `scale/` receipt directory; a task is not done without it.
+**Ordering (operator, 11 December 2026):** the receipts
 were feed-shaped, but Discover is the biggest product surface and People is
 known-sluggish — the queue leads with those (Stage 2), on the two Stage-1
 substrates: batched follower counts (G11) and the tally seam (G03, which the

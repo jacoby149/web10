@@ -5,7 +5,10 @@ measured research gains into the web10 architecture as **product work**, and
 do future research **directly on the system** — early next year, on the rack.
 This document is the queue for that. Every task below is product work: one
 change and one comparison each, local tests first, research adapters kept out
-of the measured product hot path.
+of the measured product hot path. The program's **execution home is the
+top-level [`scale/`](../../scale/README.md) directory** — baselines,
+receipts, the harness spec, and per-surface contracts live there; this doc
+is the plan, `scale/` is where the work gets proved.
 
 The [closeout](research-closeout-2026-12-11.md) is the last word on the
 campaign: no paid cloud runs, no reopened leases, no recovery hosts. The rack
