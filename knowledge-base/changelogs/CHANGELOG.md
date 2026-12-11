@@ -1,3 +1,6 @@
+6.39.15 || 11.12.2026
+research: shelve the paper and paid cloud experiments; preserve the measured findings, the 569-reader preparation stop, and a handoff for benchmarking real web10 on the operator's rack. Verify deletion of the two cloud research volumes and two snapshots.
+
 6.39.14 || 08.12.2026
 research: admit an explicit parity-only sizing mode, requiring every reader's HTTP and native receipts without admitting timed offers.
 

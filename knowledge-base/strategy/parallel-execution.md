@@ -1,5 +1,9 @@
 # Parallel Execution
 
+**11 December 2026 — no paid research continuation.** Park the DAU sizing
+items below and use the [closeout](research-closeout-2026-12-11.md) to propose
+small product tasks; no rack run or implementation is admitted by this note.
+
 ### Lane: social-podcasts
 **Owns:** Social listening screen, More navigation, composer/queued publish tagging, focused tests and browser fixtures. No API/SDK, deployment or catalog-import work.
 - [✓ 6.39.1 local] **Compact post placement controls** — combine the separate-save controls without changing audience rules; keep tag edits serialized and preserve other tags. [Contract](podcasts.md).

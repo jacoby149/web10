@@ -1,5 +1,10 @@
 # Access-Control Cost Function Experiment
 
+**11 December 2026 — cloud research stopped; paper shelved.** Historical
+admissions below do not authorize new spend, resumed experiments, or recovery
+hosts. Preserve evidence and use the [product handoff](../../../knowledge-base/strategy/research-closeout-2026-12-11.md)
+for future, separately admitted testing on the web10 rack.
+
 ## Governing scheduling and handoff — 24 November 2026
 
 Jacob's task directive replaces the older scheduling and handoff rules for
