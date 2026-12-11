@@ -1,3 +1,6 @@
+6.39.16 || 11.12.2026
+docs(strategy): plan the scalability-gains queue — absorb the measured research gains (tallying, skinny reads, windowed preparation, shared forms, prepare batching, list-surface batching) into web10 as product work, rack baseline first; followers/following get their first baseline; Discover gets a candidate-window design after the baseline; sustained-load research returns directly on the system early next year, separately admitted. One change and one comparison per task; no paid cloud runs, no reopened leases.
+
 6.39.15 || 11.12.2026
 research: shelve the paper and paid cloud experiments; preserve the measured findings, the 569-reader preparation stop, and a handoff for benchmarking real web10 on the operator's rack. Verify deletion of the two cloud research volumes and two snapshots.
 

@@ -218,6 +218,31 @@ says what can happen **at the same time**.
 
 ## Lanes
 
+### Lane: research-gains (coordination queue)
+
+**Plan:** [`scalability-gains.md`](scalability-gains.md) — absorb the measured
+research gains as product work, rack baseline first. The
+[closeout](research-closeout-2026-12-11.md) is the last word on the campaign:
+no paid cloud runs, no reopened leases; the rack is a test environment, not a
+run authorization. **Ownership:** planning record plus the new seams G01–G10
+name; the existing bites it sequences (B01a–c, B02a/b, B03a/b, C08, C09,
+C10b/c, Q01-VERIFY, IX-DATE) keep their home lanes — this queue orders them,
+it does not re-own them. Reserve exact functions with the existing
+API/media/security, acting-identity, social and marketing lanes. No runtime
+work before G01 banks; one change and one comparison per task; local tests
+first.
+
+- [ ] **G01 — Baseline real web10 on the rack** — pinned production revision, disposable node, ordinary Social requests: one Following feed page + short repeatable burst, plus one page of each never-measured surface (followers list, following list, Discover). End-to-end time, worker CPU, db call count, rows/bytes per statement, exact responses; stage-level cost breakdown per surface. This receipt decides G03/G05/G09 priority and the G10 shape. A verified short-burst result, not a capacity claim.
+- [ ] **G02 — Verify the merged serving wins on the target build** — (a) `RequestLogWriter` queue saturation + shutdown drain on the rack (6.37.9 is already merged; verify, don't reimplement); (b) batched-readable rollout gates B01a/B01b/B01c; (c) Q01-VERIFY actual-host acceptance. One verification PR per item, each with its receipt.
+- [ ] **G03 — Tally read seam (D114 as product work)** — gated by G01 (engagement counting owns meaningful wall time/bytes). Generic `(doc_id, counter_name, scope_key, value UInt64)` satellite maintained at write; the app names the counters as recipe data; the node enforces reader access + scope completeness (I3, never cached authority). Feed query joins the tally instead of whole-table GROUP BY; `readFeedEngagementCounts` and the profile-feed counts (C08) become lookups. Gates before timing: exact values vs raw counts, denied reads, write→visible freshness. No Social-specific node table (D60); ≤500 code/test lines per API→ClickHouse authorization PR.
+- [ ] **G04 — Prepare-path batching** — promote B02a/B02b (owner-scoped media metadata) + B03a/B03b (face-prepare dedupe) + C09 (Following-aggregate consolidation) from the [batching queue](#lane-batching-performance-coordination-queue); source-verified N+1s on every feed page; each keeps its own claim, gates and one-comparison rule.
+- [ ] **G05 — Windowed preparation on the node prepare pass** — gated by G01 (prepare pass scanning a broad candidate universe). Identities first, canonical rules second per the [research contract](../../research/experiments/costfn/DAU-WINDOWED-PREPARATION.md); one change, one comparison, exact ordered parity.
+- [ ] **G06 — Shared query forms: measure reuse before infrastructure** — hits/misses for generic forms separately from reader-specific values on real first-use and repeat traffic; compiler CPU before any Rust proposal. Bounded product implementation only if the data justifies it (immutable checksummed SQL, per-request constrained/rebound slots, live policy checks, no cached authorization). No Valkey, no Rust, until measured.
+- [ ] **G07 — C10b: batch the list enrichment** (from the batching queue) — bounded-chunk latest profile text + reused list counts for followers and following lists; missing/denied fallbacks and human follow state; budgets at 1/10/100.
+- [ ] **G08 — C10c: bound the mutuals enumeration** (from the batching queue) — bounded/backgrounded mutuals; generic membership batch/intersection only after its privacy design; exactness across membership pagination and hidden-member denial.
+- [ ] **G09 — Discover candidate-window design after the baseline** — G01 numbers first. D60-constrained: app-level materialization through ordinary primitives or a genuinely generic query-engine capability. IX-DATE remains the first storage investigation in the shared-typed-indexes lane. One design document + local prototype measured against the G01 baseline before any integration.
+- [ ] **G10 — Research on the system itself (early next year, separately admitted)** — after the gains are absorbed: sustained windows at the realism-contract rates (1M-account day: 2.9 average / 15 peak reads/s; 73 MB/read disk line) on the rack (64 threads / 128 GiB / 1.09 GB/s disk) with the drain gate. The machine measured is the machine web10 lives on. Separate operator directive; no automatic continuation.
+
 ### Lane: social-join-entry
 
 - [✓ 5.32.1 local; CI pending] **Compact mobile Discover invitation** — operator likes the desktop violet card and Following state; mobile Discover now has a visible people icon, “Make yourself at home”, concrete benefits and a compact Sign in / learn-more row above public posts. Owns only shared SignInPrompt, focused browser assertions and this lane's records. Desktop/Following and existing auth actions unchanged. Retained failing-before mobile-heading receipt; eight both-theme 375/768/1280/1440 geometry/keyboard/44px/public-content/signed-in parity cases, all 2,602 tests and build pass. Desktop/375px captures inspected in `.context/sign-in-prompts/`. All PR checks remain the merge gate; no auth or rollout change.

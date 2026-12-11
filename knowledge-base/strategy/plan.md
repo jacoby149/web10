@@ -4,6 +4,24 @@
 shelved, not an active execution queue. See the
 [closeout and real-web10 handoff](research-closeout-2026-12-11.md).
 
+## Scalability Gains — absorb the research, scale the surfaces (rack-first)
+
+The measured gains become **product work** (one change, one comparison each,
+local first); future research runs **directly on the system**, early next
+year, on the rack — separately admitted. [Plan](scalability-gains.md) ·
+[queue](parallel-execution.md#lane-research-gains-coordination-queue).
+
+- [ ] **G01 — Baseline real web10 on the rack** — pinned production revision, disposable node, ordinary Social requests: one Following feed + short repeatable burst, plus one page of each never-measured surface (followers, following, Discover). Wall time, worker CPU, db calls, rows/bytes per statement, exact responses, stage-level breakdown. Decides G03/G05/G09 priority; not a capacity claim.
+- [ ] **G02 — Verify the merged serving wins on the target build** — `RequestLogWriter` saturation/shutdown on the rack (verify 6.37.9, don't reimplement); batched-readable rollout gates B01a/b/c; Q01-VERIFY actual-host acceptance.
+- [ ] **G03 — Tally read seam (D114 as product)** — gated by G01. Generic `(doc_id, counter_name, scope_key, value)` satellite maintained at write; app names the counters, node enforces reader access; feed/profile counts become lookups. Exact values, denied reads, freshness before timing; no Social-specific node table (D60).
+- [ ] **G04 — Prepare-path batching** — B02a/b + B03a/b + C09 from the batching queue; source-verified N+1s on every feed page.
+- [ ] **G05 — Windowed preparation on the node prepare pass** — gated by G01; identities first, rules second; exact ordered parity.
+- [ ] **G06 — Shared query forms: measure reuse before infrastructure** — generic-form vs reader-specific hits/misses on real first-use and repeat traffic; compiler CPU; no Valkey/Rust until measured.
+- [ ] **G07 — C10b: batch the followers/following list enrichment** — bounded-chunk latest profile text + reused list counts.
+- [ ] **G08 — C10c: bound the mutuals enumeration** — bounded/backgrounded; privacy design first for any generic seam.
+- [ ] **G09 — Discover candidate-window design after the baseline** — D60-constrained; IX-DATE first storage investigation; design doc + local prototype vs the G01 baseline.
+- [ ] **G10 — Research on the system itself (early next year, separately admitted)** — sustained windows at the realism-contract rates on the rack after the gains are absorbed; drain gate; the machine measured is the machine web10 lives on.
+
 - [~ 6.39.12 driver wired; live parity pending] **RD4-DAU-SIZING-PAIR** — measure 16 vCPU / 32 GiB at 7.5 feeds/sec and 32 vCPU / 64 GiB at 15 feeds/sec only after the app-authored tally joins execute with scoped source CTEs and exact HTTP/native parity passes. Report measured peak separately from sustained capacity. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
 - [~ 6.39.10 native pending] **RD4-DAU-RUST-FORMS-ONLY** — keep only reusable query forms in Valkey, recheck 900 Rust HTTP responses, and repair load-generator timing without weakening the offer or drain gates. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [~ 6.39.9 native pending] **RD4-DAU-RUST-TALLY-BURST** — compare the Rust main tally stage against the banked Python/Valkey 900-reader run. Preserve cache and memory, require separate shadow parity and complete native receipts. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
