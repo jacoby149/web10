@@ -92,6 +92,40 @@ transferred and counted **client-side**, capped (counts approximate beyond
 face query, and a delivery-impression write per returned post. GlobalSearch
 reads the same board pool twice (C05).
 
+**Profile (owner + visitor).** The visitor's header pays the People tab's
+count pathology *again, per load*: `countFollowers` → `getFollowersCount`
+(`marketing/web10-social/src/data/follows.ts:64`) pages the target's **entire
+followers group in 100-row chunks** (50,000 followers ≈ 500 round trips for
+one header number, and it throws on mid-count membership change, degrading the
+count), and `countUserFollowingReal` (`follows.ts:159`) does the same over
+`byUserGroups`; `readFollow` answers a yes/no with a full `getMyGroups()`.
+The owner's own profile traverses their own followers group the same way — a
+creator's profile costs round trips proportional to their popularity. The face
+is the same `faceSql` run **twice** over the one profile row (the face-prepare
+resolves one media field per query, `query.py:106`), and a follower — the most
+common creator-profile viewer — gets every public post **twice** from the
+boundary CTE (followers + discover attachments) and pays prepare work for both
+copies before the client dedupes. The feed lens (`ProfileFeed.tsx`) reads
+reactions and comment counts **per post** (C08). The count semantics are split:
+the directory's `follower_count` is the raw member aggregate (owner + `anyone`
+rows included) while the profile's client count excludes them — the same
+person shows different numbers on two surfaces. Source-verified contract:
+[`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
+
+**Groups (detail, media tab, lists).** The detail composition is the
+well-built half: `GET /v3/groups/detail` returns the batched member count,
+I3-scoped posts and server-side media resolution in one call — do not churn
+it. The laggards: the **media tab re-runs a full-scan `count()` over the
+group's entire posts collection on every page turn** (`readGroupMediaPage`,
+`data/groups.ts:679`) alongside its `LIMIT/OFFSET` page — the same
+OFFSET-and-recount anti-pattern G09 fences on the Discover board; and **both
+group card lists (My Groups + the Discover directory) resolve faces per card**
+— `resolveGroupFace` is one group per call, each call running two batched
+face-prepare reads, `Promise.all`'d across the page (40 D73 queries for a
+20-card page), where the People path already batches a whole page into two
+queries. Source-verified contract:
+[`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
+
 **Node serving.** Off-loop `RequestLogWriter` merged (6.37.9,
 `api/app/services/request_log_writer.py`); batched readable resolution is the
 production default (4.16.3, rollout OPEN); Q01 exact-ID prepare pruning
@@ -141,6 +175,11 @@ change, so the graph's maintained values (G13) and intersections (G14) are
 the same digging the campaign did on the feed — writer fanout, seek-not-scan,
 forms shared across people. The surface contract owns the mapping:
 [`knowledge-base/scale/surfaces/people.md`](../scale/surfaces/people.md).
+Profile and Groups join the same stage: their costs are source-proven (the
+per-load count fan-out, the per-card face fan-out, the per-turn full-scan
+count) and their shallow fixes ride seams that already exist —
+[`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md)
+and [`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
 
 ### Stage 0 — Baseline (set the altitude)
 
@@ -149,11 +188,16 @@ forms shared across people. The surface contract owns the mapping:
   harness. Primary subjects, in order: **the Discover board** (one
   chronological page and one ranked dial read at deep offsets), **the People
   tab** (the directory page with mutuals, plus the following and followers
-  filters), then one Following feed page, plus a short repeatable burst.
+  filters), **a popular creator's profile** (the visitor path — its count
+  fan-out is proportional to the target's popularity, so pick the node's
+  largest-following creator — and the owner's own profile), **a group detail
+  page** (the feed read plus a second media-tab page turn, to expose the
+  full-scan count), then one Following feed page, plus a short repeatable
+  burst.
   Record per request: end-to-end wall time, worker CPU, database call count,
   rows and logical bytes per statement, exact responses. Deliverable: a
   baseline receipt with the stage-level cost breakdown — which stage owns the
-  wall time on each surface. This receipt decides the priority of G03/G09/G11
+  wall time on each surface. This receipt decides the priority of G03/G09/G11/G15/G18/G19
   and the shape of G10. A verified short-burst result, never a capacity claim.
 - [ ] **G02 — Verify the merged serving wins on the target build.** (a)
   `RequestLogWriter` queue saturation and shutdown drain on the rack — the
@@ -200,8 +244,39 @@ forms shared across people. The surface contract owns the mapping:
   at the node (D60). ≤500 code/test lines per API→ClickHouse authorization
   PR.
 
-### Stage 2 — The two surfaces
+### Stage 2 — The four surfaces
 
+- [ ] **G15 — Profile: header as one composition (existing generic seams).**
+  Source-proven without the baseline: the visitor's header runs
+  `countFollowers` → `getFollowersCount` (pages the target's **entire
+  followers group** in 100-row chunks — a 50,000-follower creator costs ~500
+  round trips for one header number, and it throws "Membership changed while
+  counting" on active accounts, degrading the count) and
+  `countUserFollowingReal` (the same traversal over `byUserGroups`);
+  `readFollow` answers a yes/no with a full `getMyGroups()`; and the owner's
+  own profile traverses their own followers group the same way — a creator's
+  profile costs round trips proportional to their popularity. The count
+  semantics are split: the directory's `follower_count` is the raw member
+  aggregate (owner + `anyone` grant rows included) while the profile's client
+  count excludes them — the same person shows different numbers on two
+  surfaces. Fix: **one `GET /v3/groups/detail` on the followers group**
+  answers the follower count (`member_count`, from the batched aggregate)
+  **and the follow state (`is_member`)** and join policy in a single round
+  trip; the following count remains a paginated by-user read until its exact scalable
+  replacement is designed. Do not claim a single bounded page is an exact
+  count for an arbitrarily large following list; G13 must explicitly cover a
+  generic per-principal membership tally if G01 shows this count is material.
+  The owner path drops its follower-count traversal in the same change.
+  **Unify the count semantics**: define the follower count once (the server
+  aggregate, with the reserved-principal exclusion) and have the directory,
+  the profile and the group detail serve the same number. Gates: the header's
+  both counts + follow state land in a bounded number of round trips — pinned,
+  independent of the target's popularity — at 1/10/100 and at a 50,000-
+  follower synthetic creator; counts exact vs the current per-person read
+  incl. private/denied/changed-mid-count and zero-follower (a real 0 renders,
+  never hidden); no new node surface (the seams exist — a Social-specific
+  profile endpoint is a D60 rejection). Contract:
+  [`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
 - [ ] **G09 — Discover: a better way to read the board.** The ranked board
   query (`api/app/v3/services/clickhouse.py:2989`) re-aggregates the **entire
   reactions and comments collections** (with a whole-collection dedup window)
@@ -256,6 +331,42 @@ forms shared across people. The surface contract owns the mapping:
   when it lands.
 - (Follower counts as maintained tallies: a candidate once G03 is working —
   noted, not admitted.)
+- [ ] **G18 — Groups: faces in one batch, not one per card.** Source-proven:
+  `resolveGroupFace` resolves **one group per call** — two batched
+  face-prepare reads per group (avatar field, banner field) — and both the
+  My Groups list and the Discover directory `Promise.all` it across the page:
+  40 D73 queries for a 20-card page, where the People path already batches a
+  whole page of cards into two queries. Fix: batch the page's group ids into
+  one `resolveFaceMedia` call (the identity SQL selects the latest doc per
+  `group_id` in scope; two face reads for the whole page, independent of G16.
+  If G16 later lands, this falls to one read per page as a separate measured
+  gain). Keep the per-group degradation (a face the
+  reader cannot read leaves that card the gradient, the rest paint), the
+  in-flight sharing for overlapping pages, and the shared card's contract
+  with the marketing Discover. Gates: request budget pinned per page,
+  independent of card count, at 1/10/100 groups; faces exact vs the per-group
+  path incl. private/draft/unreadable identities. Contract:
+  [`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
+- [ ] **G19 — Groups: the media grid without the full-scan count.**
+  Source-proven: `readGroupMediaPage` runs a full-scan `count()` over the
+  group's **entire posts collection on every media-tab page turn**, alongside
+  its `LIMIT/OFFSET` page — the same OFFSET-and-recount anti-pattern G09
+  fences on the Discover board, and the scan grows with the group's total
+  history, not the page. Two steps, one comparison each: (a) **now,
+  client-side** — drop the per-turn count; `hasMore = posts.length ===
+  limit`; the "N photos" label becomes first-page-only (computed once, or
+  hidden until it lands in the background) — the endless-grid pattern the big
+  platforms use for media walls; (b) **after G13's machinery, node,
+  generic** — a maintained media count per group (the group-scoped counter
+  updated at write time when a post with media enters/leaves the group; the
+  same satellite family and drift-reconciliation gate; the node maintains its
+  own structure — D60-clean, no app concept named). Gates (a): grid content +
+  order exact vs the current read, `hasMore` correct on the final partial
+  page, zero `count()` queries after the first page turn. Gates (b): exact vs
+  raw at 1/10/100 groups, denied/hidden posts never counted, drift detected
+  and reconciled before serving. Keyset on the media tab stays a fence (the
+  G09(3) treatment) until the G01 baseline shows the offset cost is real.
+  Contract: [`knowledge-base/scale/surfaces/groups.md`](../scale/surfaces/groups.md).
 
 ### Stage 3 — Feed read path (the research receipts' home turf; after the surfaces)
 
@@ -280,6 +391,30 @@ forms shared across people. The surface contract owns the mapping:
   immutable checksummed SQL shapes, principal/group/UUID slots constrained
   and rebound per request, live policy checks, no cached hit authorizing a
   request. **No Valkey, no Rust, until this measurement says so.**
+- [ ] **G16 — Multi-field face-prepare (node, generic engine capability).**
+  The face-prepare resolves one media field per query
+  (`api/app/v3/endpoints/query.py` `_prepare_face`), so the profile face
+  costs **two full D73 calls** (auth + canonical face read) over a single
+  profile row, and every face list (people, groups) pays two batched reads
+  per page. Capability: resolve two named media fields in one face-prepare —
+  one canonical read, two `urlField`s. D60-clean (an engine feature, no app
+  concept). Gates: minted URLs exact vs the two-query path at 1/10/100
+  incl. missing/ambiguous authority (a face with no authority mints nothing,
+  as today); the urlField-collision refusal unchanged; ≤500 code/test lines.
+  Contract: [`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
+- [ ] **G17 — Pre-prepare row dedupe (node, generic engine capability).**
+  Source-proven: the query engine's boundary CTE returns one row per
+  (doc, group); a public post attached to both the followers group and
+  discover reaches a signed-in **follower** — the most common creator-profile
+  viewer — twice, and the prepare pass mints media for **both copies** before
+  the client dedupes by `doc_id`. Fix: dedupe by `doc_id` across the scope
+  groups **before** the prepare pass. Post-authorization (the boundary CTE
+  has already run its I3 checks) — no authority change: the same docs are
+  allowed and the same docs denied. Gates: exact ordered parity vs current
+  responses; the two-group fixture (a follower reading a creator's profile)
+  shows the prepared row count halved with identical URLs; negative controls
+  on the I3 anti-joins (moderated/blocked/hidden posts still excluded).
+  Contract: [`knowledge-base/scale/surfaces/profiles.md`](../scale/surfaces/profiles.md).
 
 ### Stage 4 — Scalability on the system (early next year, separately admitted)
 

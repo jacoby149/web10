@@ -95,7 +95,7 @@ The tour, in this order:
     - `security/` — written security (WS): the invariants (I1–I6), the security
       record, the big-picture backlog, and the scan records.
     - `scale/` — the speed program: baselines, receipts, the baseline
-      harness spec, and per-surface contracts (Discover/People/Feed); the plan it
+      harness spec, and per-surface contracts (Discover/People/Profile/Groups/Feed); the plan it
       executes lives at `strategy/scalability-gains.md`.
  3. **The AI method (the cartridge)** — `ai-pack/`. The portable operating
     method that travels to any repo:

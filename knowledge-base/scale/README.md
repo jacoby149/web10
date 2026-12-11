@@ -2,13 +2,14 @@
 
 **One line:** make the web10 platform fast at social-media scale — absorb the
 measured research gains into the product, and rework the read surfaces the
-research never touched (Discover, People, Feed) until the platform holds up
-as the network grows. And because the app's surfaces are lenses over two
-shared read families + the people graph ([cross-surface map](cross-surface.md)),
-fixing the shared paths scores on every screen at once.
+research never touched (Discover, People, Profile, Groups,
+Feed) until the platform holds up as the network grows. And because the app's
+surfaces are lenses over two shared read families + the people graph
+([cross-surface map](cross-surface.md)), fixing the shared paths scores on
+every screen at once.
 
 **The plan lives next door:** [`strategy/scalability-gains.md`](../strategy/scalability-gains.md)
-owns the *why* and the task queue (G01–G12) and the fences. **This directory
+owns the *why* and the task queue (G01–G19) and the fences. **This directory
 owns the execution:** the baselines, the receipts, the harness, and the
 per-surface contracts. If a number or a decision is in doubt, the strategy
 doc and its linked receipts are the root of trust; this folder is where the
@@ -32,6 +33,8 @@ discipline), where the root of trust can check the claims.
 |---|---|---|
 | **Discover** | The biggest product surface; the ranked board re-aggregates the entire engagement collections on every dial change; the screen re-reads 1,000 engagement docs per page, capped | G03 (tally seam), G09 (better board read), G12 (one board pool) |
 | **People** | Known-sluggish: per-person whole-group follower-count fan-out, per-person profile reads, per-card mutuals reads — for numbers the node already computes in one batched query; and the graph's deep structure (edge sequence, write-time knowledge of every change) is unused | G11 (batched counts), G13 (maintained membership counters + latest-followers window), G14 (mutuals as an intersection primitive), G07/G08 (list enrichment, bounded mutuals) |
+| **Profile (owner + visitor)** | The visitor's header pages the target's entire followers group for two numbers (~500 round trips for a 50,000-follower creator); the face is the same query run twice; a follower gets every public post twice from the boundary CTE and pays prepare work for both copies; the feed lens reads reactions + comment counts per post | G15 (header as one composition, existing generic seams + the count-semantics split), G16 (multi-field face-prepare), G17 (pre-prepare row dedupe), G03 (the feed lens's counts) |
+| **Groups (detail, media tab, lists)** | The detail composition is well-built (batched count, one call) — don't churn it; the media tab re-runs a full-scan `count()` on every page turn; both group card lists resolve faces per card (40 D73 queries for a 20-card page) where the People path batches a page into two | G18 (batched group faces), G19 (the media grid without the full-scan count; maintained count after G13) |
 | **Feed (Following)** | Pays engagement aggregation twice per page; prepare-path N+1s; the research receipts' home turf | G03, G04, G05, G06 |
 | **Serving (cross-cutting)** | Wins already merged but unverified on the target build: off-loop metadata writer, batched readable resolution, exact-ID prepare pruning | G02 |
 | **The system itself** | The one claim the campaign never banked: sustained load. Measured early next year, on the rack, against the absorbing system | G10 (separately admitted) |
