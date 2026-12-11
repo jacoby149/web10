@@ -115,7 +115,12 @@ below is decided by that receipt, not by taste.
 the queue leads with those. The tally seam (G03) is Stage 1 because both the
 Discover ranked join and the feed's counts collapse onto it — it is shared
 substrate, not a feed task. The feed's remaining read-path work (G04–G06)
-runs after the two surfaces it was benchmarked against.
+runs after the two surfaces it was benchmarked against. People gets the deep
+cut, not just the fan-out fix: the write path already knows every edge
+change, so the graph's maintained values (G13) and intersections (G14) are
+the same digging the campaign did on the feed — writer fanout, seek-not-scan,
+forms shared across people. The surface contract owns the mapping:
+[`scale/surfaces/people.md`](../../scale/surfaces/people.md).
 
 ### Stage 0 — Baseline (set the altitude)
 
@@ -202,11 +207,33 @@ runs after the two surfaces it was benchmarked against.
   bounded chunks plus reused list counts for both the followers and following
   lists; missing/denied fallbacks and the human follow state preserved;
   request budgets pinned at 1/10/100.
-- [ ] **G08 — C10c: bound the mutuals enumeration.** The directory's per-card
-  `getGroupMembers` full read (which also runs on the plain "all" tab)
-  becomes bounded/backgrounded; a generic membership batch/intersection seam
-  only after its privacy design; exactness across membership pagination and
-  hidden-member denial required.
+- [ ] **G13 — Maintained membership counters (the deep G11).** The graph is
+  write-mostly, read-forever: `group_members` carries the edge sequence
+  (`joined_at`) but every read pays a `QUALIFY` dedup window until the
+  background merge. Platform-maintained active-member values per group,
+  updated by the write path on follow/unfollow (the D113/D114 fanout family —
+  the platform maintaining its own structures, D60-clean), served only while
+  they match the raw deduplicated count, with drift reconciliation and a
+  freshness gate **before** G11's batched scan becomes a lookup. Second
+  satellite value: the **latest-followers window** — the creator's "latest
+  followers" hot case turns from a read-time scan+sort into a seek. Same
+  maintenance machinery as G03; the surface contract owns the gates
+  (`scale/surfaces/people.md`).
+- [ ] **G14 — Mutuals as an intersection, not an enumeration (the deep G08).**
+  The Facebook/Twitter "N mutual friends" primitive in generic form: *shared
+  membership of groups I can read, against a principal I control*. One
+  statement per page of readable groups computes `count(DISTINCT members ∩
+  my own memberships)` — I3-clean by construction (my memberships are my
+  scope; no other reader's state is revealed; a card's group is readable
+  because the card is on the page). Replaces the per-card `getGroupMembers`
+  fan-out; whether a dedicated intersection layout is ever warranted (vs the
+  join) is the shared-typed-indexes lane's next investigation after IX-DATE.
+  Gate: equal to the per-card enumeration at 1/10/100 people, one statement,
+  hidden/denied/edge cases included.
+- [ ] **G08 — Bound the mutuals enumeration (fallback track).** Bounded/
+  backgrounded per-card reads while G14's gates pass; exactness across
+  membership pagination and hidden-member denial required. G14 supersedes it
+  when it lands.
 - (Follower counts as maintained tallies: a candidate once G03 is working —
   noted, not admitted.)
 
@@ -225,11 +252,14 @@ runs after the two surfaces it was benchmarked against.
 - [ ] **G06 — Shared query forms: measure reuse before infrastructure.**
   Count hits and misses for generic forms **separately** from reader-specific
   values on real first-use and repeat traffic; measure compiler CPU before
-  anyone proposes a Rust port. A bounded product implementation only if the
-  data justifies it: immutable checksummed SQL shapes, principal/group/UUID
-  slots constrained and rebound per request, live policy checks, no cached
-  hit authorizing a request. **No Valkey, no Rust, until this measurement
-  says so.**
+  anyone proposes a Rust port. **Run the graph surfaces first** — the
+  following/followers list reads are form-identical across people ("paged
+  deduped members of `X/followers`", X bound per person), so the graph has
+  the program's highest expected hit rate (the distinct-reader feed control
+  had zero). A bounded product implementation only if the data justifies it:
+  immutable checksummed SQL shapes, principal/group/UUID slots constrained
+  and rebound per request, live policy checks, no cached hit authorizing a
+  request. **No Valkey, no Rust, until this measurement says so.**
 
 ### Stage 4 — Scalability on the system (early next year, separately admitted)
 

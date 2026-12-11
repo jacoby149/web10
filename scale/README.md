@@ -28,7 +28,7 @@ program directory with receipts.
 | Surface | Why it is here | Program tasks |
 |---|---|---|
 | **Discover** | The biggest product surface; the ranked board re-aggregates the entire engagement collections on every dial change; the screen re-reads 1,000 engagement docs per page, capped | G03 (tally seam), G09 (better board read), G12 (one board pool) |
-| **People** | Known-sluggish: per-person whole-group follower-count fan-out, per-person profile reads, per-card mutuals reads — for numbers the node already computes in one batched query | G11 (batched counts), G07/G08 (list enrichment, bounded mutuals) |
+| **People** | Known-sluggish: per-person whole-group follower-count fan-out, per-person profile reads, per-card mutuals reads — for numbers the node already computes in one batched query; and the graph's deep structure (edge sequence, write-time knowledge of every change) is unused | G11 (batched counts), G13 (maintained membership counters + latest-followers window), G14 (mutuals as an intersection primitive), G07/G08 (list enrichment, bounded mutuals) |
 | **Feed (Following)** | Pays engagement aggregation twice per page; prepare-path N+1s; the research receipts' home turf | G03, G04, G05, G06 |
 | **Serving (cross-cutting)** | Wins already merged but unverified on the target build: off-loop metadata writer, batched readable resolution, exact-ID prepare pruning | G02 |
 | **The system itself** | The one claim the campaign never banked: sustained load. Measured early next year, on the rack, against the absorbing system | G10 (separately admitted) |
@@ -87,7 +87,8 @@ scale/
 - **Stage 1** — the two substrates, parallel: G11 batched follower counts ·
   G03 the tally read seam.
 - **Stage 2** — the two surfaces: G09 better Discover board read · G12 one
-  board pool · G07/G08 People list enrichment and bounded mutuals.
+  board pool · G13 maintained membership counters · G14 mutuals as an
+  intersection · G07/G08 People list enrichment and bounded mutuals.
 - **Stage 3** — the feed read path: G04 prepare batching · G05 windowed
   preparation · G06 shared forms (measure before infrastructure).
 - **Stage 4** — G10: research on the system itself, early next year,
