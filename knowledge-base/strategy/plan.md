@@ -4,6 +4,12 @@
 shelved, not an active execution queue. See the
 [closeout and real-web10 handoff](research-closeout-2026-12-11.md).
 
+## Exploratory concept capture (not execution authorization)
+
+- [✓ 6.41.0 local prototypes] **APPATHON-STATIC-DEMOS** — add the `appathon!/` static lab with ChessHub, MusicHub, StreamHub, and GamesHub, plus illustrative assistant capability contracts. Fixtures only: no provider or web10 authentication/API, data writes, or Social publishing. StreamHub defaults private and previews exact disclosure. [Appathon](../../appathon!/README.md).
+- [✓ 6.40.2 local docs] **AI-FRIENDLY-WEB10-APPS** — reframe the thesis from Muse-generated apps to AI assistants acting as users of apps designed for them. ChessHub is the worked use case; MusicHub remains a later generality candidate. Keep identity, permission, interface, provenance, and confirmation boundaries explicit. This is not an implementation or access grant. [Exploration](ai-friendly-web10-apps.md).
+- [ ] **AI-FRIENDLY-WEB10-APPS-PROMOTION-REVIEW** — choose to park, revise, or promote the exploration to a bounded proof. Resolve the first user, app authorship/maintenance, assistant interface, acting identity, permission model, source route, Social data/embed seam, and whether the music, streaming, and gaming cases prove distinct value; no live connector, provider, repository, hosting, or deployment access is implied.
+
 - [✓ 6.40.0 local docs] **AI-USE-THEORY-LUNA-PCOT** — create a standalone, progressive Luna-only PCOT guide: compare viable approaches before coding; append meaningful interpretation changes; keep stated facts, inference, decision and authorization distinct; preserve explicit holds. Keep the core AI Use Theory model-agnostic; rely on harness/session identity and fail closed if unavailable. No runtime behavior change.
 
 ## Scalability Gains — absorb the research, scale the surfaces (rack-first)

@@ -1,3 +1,12 @@
+6.41.0 || 12.12.2026
+feat(appathon): add a static Appathon! lab with ChessHub, MusicHub, StreamHub, and GamesHub demos plus illustrative assistant-capability contracts. Keep all provider/web10 account integrations and Social writes disabled; clearly label fixtures and external homepage links. StreamHub is private by default, requires review before its simulated confirmation, and does not infer watch history. GamesHub uses explicitly curated game/streamer fixtures only. No live APIs, auth, provider/user-data persistence, or deployment; appearance preference alone is stored locally.
+
+6.40.2 || 12.12.2026
+docs(strategy): reframe and rename the App Factory exploration as AI-Friendly Web10 Apps: Muse need not generate apps; apps should expose documented, supported capabilities for assistants to use as delegated users. Recenter the ChessHub flow on capability discovery, user authority, provenance, and confirmation; retain MusicHub as a later generality candidate and code generation as an optional developer tool. Update the bounded proof and open product decisions. No implementation, source-account access, or deployment authorized.
+
+6.40.1 || 12.12.2026
+docs(strategy): capture the exploratory Web10 App Factory hypothesis and app-maker ambition: Muse builds ChessHub as a bridge from chess-provider identities/data to the user's web10 Social profile and selected posts, with MusicHub as a later generality candidate. Distinguish existing web10 Music listening/provider unfurls from external music-account linking. Record OAuth/App Store/AI-migration foundations, source ownership/provenance limits, safe-embed gap, maintainability/review needs, bounded ChessHub proof, and open product decisions. “Multiple Chess.com apps” remains an unconfirmed multiple-accounts interpretation. Exploration only; no new D-number, implementation, Muse app-repository/source access, hosting, or deployment authorized.
+
 6.40.0 || 12.12.2026
 docs(ai-use-theory): scope the standalone progressive PCOT trace to Luna-only file-modifying sessions, using explicit harness/session identity and failing closed when unavailable. Expose real alternatives and tradeoffs, append meaningful interpretation changes, and keep stated facts, inference, decisions and authorization distinct; preserve explicit holds. Core AI Use Theory remains model-agnostic; no hidden-reasoning request or runtime change.
 

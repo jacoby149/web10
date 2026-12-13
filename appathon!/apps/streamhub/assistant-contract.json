@@ -1,0 +1,38 @@
+{
+  "contract_version": "appathon-static-preview-0.1",
+  "app": "StreamHub",
+  "status": "static-prototype-only",
+  "purpose": "Explore tactful, user-controlled sharing of selected viewing interests.",
+  "available_data": "Clearly labeled local fixtures only; no viewing history is read.",
+  "provider_connections": "not implemented",
+  "web10_api_calls": false,
+  "external_side_effects": false,
+  "default_audience": "private",
+  "capabilities": [
+    {
+      "id": "list_demo_titles",
+      "effect": "read",
+      "status": "fixture-only",
+      "confirmation_required": false
+    },
+    {
+      "id": "prepare_share_draft",
+      "effect": "draft-only",
+      "status": "local-preview-only",
+      "confirmation_required": true
+    },
+    {
+      "id": "publish_social_post",
+      "effect": "public-write",
+      "status": "not-implemented",
+      "confirmation_required": true
+    }
+  ],
+  "assistant_rules": [
+    "Do not infer viewing history, personal traits, or reasons for watching.",
+    "Do not suggest publishing a title unless the user asked to share it.",
+    "Keep the audience private by default.",
+    "Show exactly which title, provider, date, and note would be visible.",
+    "Never publish without the user's explicit confirmation of content and audience."
+  ]
+}
