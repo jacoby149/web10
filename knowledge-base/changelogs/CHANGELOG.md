@@ -1,3 +1,6 @@
+6.40.3 || 12.12.2026
+docs(scale): split the Social dataflow diagrams into focused one-chart files—canonical tables, post/feed, engagement, follow/profile, and groups/media. Keep `dataflow-map.md` as a Mermaid-free index and full-surface rationale matrix so each diagram can be read beside its exact cost mechanism without repeating or drifting the whole plan. No runtime/schema change.
+
 6.40.2 || 12.12.2026
 docs(scale): add a surface-by-surface cause/effect rationale beside the Social read/write diagrams. For G02–G19 and their Discover, Following/feed, People, Profile, Groups, Watch/Shorts/Music/search riders, name the current scaling variable (total engagement E, offset O, page P, follower count F, group cards G), the exact work removed, what remains proportional to data, and whether the treatment adds persistent state. Call out the candidate-window parity/recall condition, G19(a)'s exact-total tradeoff, G14's remaining set-size work, and the unresolved scalable following total. These are mechanism explanations, not production speed claims. Update the artifact with the same concise rationale. No runtime/schema change.
 
