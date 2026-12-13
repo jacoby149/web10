@@ -1,3 +1,6 @@
+6.40.2 || 12.12.2026
+docs(strategy): reframe and rename the App Factory exploration as AI-Friendly Web10 Apps: Muse need not generate apps; apps should expose documented, supported capabilities for assistants to use as delegated users. Recenter the ChessHub flow on capability discovery, user authority, provenance, and confirmation; retain MusicHub as a later generality candidate and code generation as an optional developer tool. Update the bounded proof and open product decisions. No implementation, source-account access, or deployment authorized.
+
 6.40.1 || 12.12.2026
 docs(strategy): capture the exploratory Web10 App Factory hypothesis and app-maker ambition: Muse builds ChessHub as a bridge from chess-provider identities/data to the user's web10 Social profile and selected posts, with MusicHub as a later generality candidate. Distinguish existing web10 Music listening/provider unfurls from external music-account linking. Record OAuth/App Store/AI-migration foundations, source ownership/provenance limits, safe-embed gap, maintainability/review needs, bounded ChessHub proof, and open product decisions. “Multiple Chess.com apps” remains an unconfirmed multiple-accounts interpretation. Exploration only; no new D-number, implementation, Muse app-repository/source access, hosting, or deployment authorized.
 
