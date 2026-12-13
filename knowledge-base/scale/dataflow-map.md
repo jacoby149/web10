@@ -34,6 +34,63 @@ must never replace live authorization.
 “No schema change expected” is not “no work”: generic query changes still need
 exact response parity, denial controls, observability, and rollback discipline.
 
+## Why each planned optimization helps
+
+These are **cost-mechanism explanations**, not production speedup claims. G01
+must show whether each mechanism owns meaningful wall time/bytes on the real
+system. Use these symbols: `E` = total readable engagement rows; `P` = cards or
+posts on one page; `F` = one target's follower count; `G` = group cards in a
+page; `O` = requested page offset; `B` = a bounded batch size. “One query” means
+one application/database request, not constant CPU regardless of data size.
+
+### Shared substrate — gains that ride several surfaces
+
+| Planned work | Current work | Exact reason it can help | State / qualification |
+|---|---|---|---|
+| **G02 — serving wins** | Request-log inserts can run on the ASGI request loop; high-K readable-group checks can cause many authorization round trips; Q01 prepare may consider rows later rejected by exact-ID selection. | Moving metadata inserts off the event loop lets request handling continue while ClickHouse writes logs. Batched readable resolution turns per-group checks into chunked checks. Exact-ID pruning avoids preparing media/faces for non-winning candidates. These reduce blocked loop time, network turns, or prepared candidates—not authorization itself. | Request-log writer and batched readable resolution are already merged locally; G02 verifies their gates. No new schema expected. |
+| **G03 — engagement tallies** | Several reads aggregate/deduplicate whole engagement collections (`E`) per page or dial; Discover also transfers 500 reactions + 500 comments and counts them client-side, so values cap/approximate beyond those limits. | A completed, authorized tally scope makes the read ask for the values of the page's target IDs rather than rescan/transfer all `E` events. Read work shifts from collection-size-dependent aggregation to target lookups; values can become exact past the old 500-document cap. | **High complexity:** likely persistent state, write hooks, migration/backfill, freshness, rebuild and drift repair. The canonical rows and live authorization must remain authoritative. Research did not ship production tally maintenance. |
+| **G04 — prepare batching** | For `P` posts, media metadata can issue up to about `3P` SELECTs and face preparation about `P` SELECTs on the feed path. | Resolve distinct refs/owners in bounded chunks: many per-document lookups become a small number of page/chunk queries. This removes round-trip overhead and duplicate fetches; it does not make the media bytes or the unique refs disappear. | Query/prepare code, no new stored counters. Preserve uploader ownership and exact URL authority. |
+| **G05 — windowed preparation** | If the measured prepare pass examines a broad candidate universe before applying the final page rules, it prepares candidates that never appear in the page. | Select page identities first, then run canonical filtering/prepare on those identities: media/face work follows page size rather than candidate-universe size. | Only if G01 confirms broad candidate work. Ordering/parity must match exactly; otherwise it changes results. |
+| **G06 — shared query forms** | Identical SQL shapes may be recompiled for many readers even when only bound group/principal values differ. | Reusing a verified immutable form can reduce repeated parse/compile CPU while rebinding per-request values. It cannot reuse reader-specific authority or skip policy checks. | Only if real traffic shows useful hits. No Valkey/Rust assumption; no schema change. |
+
+### Discover and its board-family riders
+
+| Planned work | Current work | Exact reason it can help | State / qualification |
+|---|---|---|---|
+| **G09(1) — tally-driven rank** | Each ranked page/dial aggregates all readable reactions/comments, then ranks the whole board. | G03 lets ranking fetch count values for candidate post IDs instead of scanning `E` engagement rows for every dial/page. | Depends on G03 exact scopes; compare ranking order before timing. |
+| **G09(2) — bounded candidate window** | Dial changes rank the entire Discover board. | Ranking `C` preselected candidates costs work with `C`, not total board size. This only preserves the intended experience if window selection keeps relevant candidates; if it omits posts that should rank, it changes recall/order. | A persisted window adds write/rebuild state; a query-only window still needs an explicit coverage rule. Design is open, not an automatic optimization. |
+| **G09(3) — keyset pagination** | `LIMIT/OFFSET` must walk past the first `O` rows before returning the next `P`. | A cursor anchored to the last row seeks after that key, so later-page work need not grow with `O`, given an ordering/access path that supports the seek. | Keyset itself need not add a table; cursor stability and exact ordered parity are required. |
+| **G12 — one GlobalSearch board pool** | Video and Posts categories issue the same `readDiscoverFeed(null, 50)` concurrently. | Share that identical in-flight response: two equivalent board reads become one, while category filtering/state stays separate. This halves the duplicate request for that search load; it does not create a durable cache. | Client-only promise sharing, fenced by account/credentials/options. |
+| **Watch / Shorts / Music / hashtag / mixed Discover** | These are lenses over the shared board or D73 feed query, with different tags, sort or rendering. | A shared query/prepare/tally fix benefits each rider without adding one custom optimization per screen. | Do not alter lens semantics (tag/render rules) as a side effect. |
+
+### People graph and lists
+
+| Planned work | Current work | Exact reason it can help | State / qualification |
+|---|---|---|---|
+| **G11 — batched follower counts** | For `P` people, a count can make about `P × ceil(F/100)` client calls; one 5,000-follower target is 50 calls. Mutuals also fetch each card's whole follower group. | Reuse the node's existing batched aggregate: count requests become one page-level aggregate (plus fallback only for missing keys), independent of each target's follower count. The server still performs aggregation work across the requested groups, but avoids serial client round trips. | Reconcile count semantics and private/denied/racing cases. No new endpoint/table if the existing aggregate is sufficient. |
+| **G07 — list text/count enrichment** | Followers/following cards each read profile text; counts can be recomputed per person. | Fetch latest profile rows in bounded chunks and reuse known counts. Approximate request count changes from `P` reads to roughly `ceil(P/B)` chunk reads, plus existing face chunks. | Missing/private faces still degrade; keep human follow authority. No schema. |
+| **G08 — bounded mutuals fallback** | One member enumeration per card can create `P` concurrent requests and a large latency/memory spike. | Bounded/background concurrency limits simultaneous work and lets the page paint progressively. It can reduce peak pressure and tail blocking. | It does **not** reduce total membership rows or total calls; G14 is the actual query-count reduction. No schema. |
+| **G14 — mutuals intersection** | For each card, enumerate that person's followers and compare with the viewer's follows. | One page-level set intersection computes the overlap for all `P` visible groups in one statement, instead of `P` separate member-list requests and transferring those lists to the client. Database work still depends on set sizes. | Use only readable groups and the viewer's own membership set; no disclosure of other readers' graph. A dedicated layout is optional and unproven. |
+| **G13 — maintained graph values** | `group_members` reads deduplicate event-history rows with a window; follower totals enumerate members; “latest followers” scans and sorts the group. | A maintained active count turns a repeat full membership dedup/count into a lookup; a maintained recent window turns scan+sort into a seek over the newest `K`. Rare edge writes pay maintenance so frequent reads do less work. | **High complexity:** likely migration/backfill, join/leave/delete hooks, exact count definition, freshness, reconciliation and rollback. The following-total side is still an explicit design gap; one by-user page is not an exact unbounded count. |
+
+### Profile and group surfaces
+
+| Planned work | Current work | Exact reason it can help | State / qualification |
+|---|---|---|---|
+| **G15 — profile header composition** | Follower count pages the target's full group in 100-row chunks; follow state reads all of `getMyGroups()`; own-profile count repeats the same count loop. | `/v3/groups/detail` already returns a batched group member count and whether the reader is a member. On a target's followers group, that can replace the serial follower-count pages and full-list yes/no check with one server composition. | No new table if existing seam suffices. Unify directory/profile count semantics. Exact scalable following total is **not** solved here; G13 design gate. |
+| **G16 — multi-field face prepare** | Avatar and banner use the same profile-row SQL twice because face-prepare resolves one media field each time; lists pay two face requests per batch. | Resolve both media refs in one canonical face read: two profile-face D73 calls become one. For pages of faces, two batch calls become one. | Generic query-engine behavior; no schema, but authorization, collision refusal and URL parity need tests. |
+| **G17 — dedupe before prepare** | A public post attached to both followers and Discover can produce two authorized `(doc, group)` rows for a follower. Client dedupes after prepare, so media work may run twice. | After access checks, dedupe identical `doc_id`s before prepare. The prepared-row count can fall from roughly `2P` to `P` for that overlap; the response still contains one post. | No schema. Only safe where output is document-centric; prove exact ordered output and denied/hidden controls. |
+| **G18 — group faces per page** | Each of `G` My Groups/Discover cards runs two face queries: about `2G` D73 calls for the page (40 for 20 cards). | Batch all group IDs: two face queries for the page regardless of `G`; after G16, potentially one. | Client/query batching, no schema. Per-group unreadable-face fallback remains. |
+| **G19(a) — stop per-page media recount** | Every group-media page fetches the page **and** counts the group's full media-post history. | Removing the full `count()` avoids rescanning history on each turn; `hasMore` can use `posts.length === limit`. | No schema, but no exact total label unless counted separately. A full final page may cause one extra empty request. |
+| **G19(b) — maintained media count** | Exact total still requires scanning the group's media posts. | A maintained count makes the displayed total a lookup instead of a history scan. | **Persistent-state proposal:** migration/backfill and updates for create, edit, delete, hide/restore and attachment changes; not part of G19(a). |
+
+### G10 is the proof step, not another optimization
+
+G10 measures sustained behavior after absorption. It exists because none of the
+mechanism-level explanations above proves whole-system capacity. The comparison
+must include the actual writes, maintenance overhead, read work, and drain—not
+just a fast isolated lookup.
+
 ## Current table map
 
 ```mermaid
@@ -114,6 +171,12 @@ candidate window is a separate design: if it is persisted, it creates another
 derived structure and write/rebuild lifecycle. Do not treat the two as the same
 change.
 
+**Why keyset helps:** with offset `O`, the database must traverse or discard the
+preceding rows before returning page size `P`; with a matching cursor/order key,
+it can resume after the last item. The desired change is page work tied to `P`,
+not to how many earlier rows the reader has paged through. This is a query-path
+claim to verify, not an assumed ClickHouse guarantee for every sort.
+
 ## Scenario 2 — Like or comment on a post
 
 ### Current write path and expensive read shape
@@ -137,6 +200,13 @@ The current response is assembled from canonical post rows plus readable
 engagement documents. Some paths aggregate broad reaction/comment collections;
 the profile feed also has per-post reads. A service name like `reactions` is a
 `collection_name` inside `documents`, not a separate ClickHouse table.
+
+**Why G03 helps here:** today, a request for `P` post counts can cause a scan
+over `E` engagement rows even though only `P` answers are displayed. The
+candidate tally changes the read shape to authorized lookups for those `P`
+targets. It trades repeated read aggregation for extra work on every relevant
+engagement write and an explicit repair lifecycle. That trade is worthwhile
+only if baseline wall time/bytes show the scan is material.
 
 ### G03 candidate — same canonical writes, optional derived tally
 
@@ -191,6 +261,13 @@ already has a batched member count and `is_member` seam that may replace some
 calls. The directory and profile currently count reserved/owner rows
 differently; G15 must settle one user-visible meaning before sharing the number.
 
+**Why G15 helps without a counter table:** one authenticated group-detail
+request can return the target followers group's current aggregate count and
+whether this viewer is a member. That replaces a client loop over 100-member
+pages for follower count plus a separate whole-`getMyGroups()` follow check.
+It does **not** make the target's following total constant-cost; that remains
+paginated until a generic exact design is chosen.
+
 ### G13 candidate — add maintained graph values only if justified
 
 ```mermaid
@@ -244,6 +321,13 @@ G03. The separate D113 `fanout` design is **not** part of these current group
 read optimizations: its own contract says research design, not production schema
 or rollout. If it is ever reconsidered, diagram and gate it separately; it adds
 recipient pointers and a write-maintenance path.
+
+**Why G18/G19(a) help:** group cards currently pay two D73 face reads each, so
+the call count follows card count. Page batching pays two for the whole page.
+The media grid's exact `count()` reads the entire group history on every page
+turn; removing it makes later turns page-only, at the visible cost of dropping
+or delaying the exact total. A maintained total restores that UI value but
+reintroduces write/schema/reconciliation complexity as G19(b).
 
 ## What would make this Frankenstein—and what keeps it coherent
 

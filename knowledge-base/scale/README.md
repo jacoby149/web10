@@ -18,7 +18,8 @@ work is proved.
 For a picture of **what happens today versus what the proposed optimizations
 would change**, see the [Social dataflow map](dataflow-map.md). It separates
 canonical writes/reads from proposed derived state and identifies which ideas
-would likely need a database migration.
+would likely need a database migration. The map also explains the cost driver
+each planned surface treatment removes, its scaling variable, and the tradeoff.
 
 ## Why a dedicated home
 
