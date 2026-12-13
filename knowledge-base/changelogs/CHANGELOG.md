@@ -1,3 +1,6 @@
+6.40.0 || 12.12.2026
+docs(ai-use-theory): scope the standalone progressive PCOT trace to Luna-only file-modifying sessions, using explicit harness/session identity and failing closed when unavailable. Expose real alternatives and tradeoffs, append meaningful interpretation changes, and keep stated facts, inference, decisions and authorization distinct; preserve explicit holds. Core AI Use Theory remains model-agnostic; no hidden-reasoning request or runtime change.
+
 6.39.18 || 11.12.2026
 docs(scale): the cross-surface theorem — verified against the source that the app's surfaces are lenses over two shared read families + the people graph: the D73 feed query (following, mixed home read, Discover home read, tuned surface, hashtag boards) and the node board read (Discover chronological/ranked, Watch, Shorts, Music, global search, group feeds, profile base posts), all riding the shared prepare pass, readable resolution, compiler and delivery logging. Consequences: G01 samples the families, not the lenses; receipts score per family; lens semantics stay the lens's problem. Map + task→paying-surface table: `knowledge-base/scale/cross-surface.md`.
 
