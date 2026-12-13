@@ -152,7 +152,9 @@ read (Discover chronological/ranked, Watch, Shorts, Music, global search,
 group feeds, profile base posts) — and every family rides the same prepare
 pass, readable resolution, compiler and delivery logging. The full verified
 map (rider-by-rider, with source anchors) and the task → paying-surface
-theorem live in [`scale/cross-surface.md`](../scale/cross-surface.md).
+theorem live in [`scale/cross-surface.md`](../scale/cross-surface.md). The
+current table/write/read paths and proposed storage deltas are drawn in the
+[`scale/dataflow-map.md`](../scale/dataflow-map.md).
 Consequences for the program: the baseline samples the **families**, not the
 lenses (G01's request set already covers every rider); receipts score per
 family, not per screen; and lens semantics (shorts' render gate, music's tag

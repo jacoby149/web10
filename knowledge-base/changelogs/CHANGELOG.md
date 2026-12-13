@@ -1,3 +1,6 @@
+6.40.1 || 12.12.2026
+docs(scale): add current-vs-proposed Social dataflow diagrams to show how post, engagement, follow and group writes/read queries use the canonical `documents` / `doc_groups` / `group_members` / `group_contracts` tables, and which optimizations do (or do not) imply persistent state. Explicitly mark tallies, maintained graph/media values and a persisted Discover window as proposals with migration/backfill, freshness, reconciliation and rollback obligations—not implemented schema. Keep D113 group-delivery fanout separate and research-only. Link from the scale program and G-plan; no runtime change or architecture approval.
+
 6.40.0 || 12.12.2026
 docs(ai-use-theory): scope the standalone progressive PCOT trace to Luna-only file-modifying sessions, using explicit harness/session identity and failing closed when unavailable. Expose real alternatives and tradeoffs, append meaningful interpretation changes, and keep stated facts, inference, decisions and authorization distinct; preserve explicit holds. Core AI Use Theory remains model-agnostic; no hidden-reasoning request or runtime change.
 

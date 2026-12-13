@@ -15,6 +15,11 @@ per-surface contracts. If a number or a decision is in doubt, the strategy
 doc and its linked receipts are the root of trust; this folder is where the
 work is proved.
 
+For a picture of **what happens today versus what the proposed optimizations
+would change**, see the [Social dataflow map](dataflow-map.md). It separates
+canonical writes/reads from proposed derived state and identifies which ideas
+would likely need a database migration.
+
 ## Why a dedicated home
 
 The December research campaign ran in `research/experiments/costfn/` because it
