@@ -2,15 +2,16 @@
 
 [← back to README](./README.md) · [← AI Use Theory](./ai-use-theory.md)
 
-The theory is built but not wired in. This doc lays out the options for
-integrating it into the agent flow — for a ~260k-context workhorse model (the
-Qwen-class agents that do most of the work) — and where each option makes sense.
-It is a decision doc, not a writing-framework doc (unlike Why/How/What).
+The core theory is written and its primary trigger is wired into `AGENTS.md`.
+This doc records the integration decision and the options for reinforcing it in
+the agent flow — originally framed for a ~260k-context workhorse model (the
+Qwen-class agents that did most of the work). It is a decision doc, not a
+writing-framework doc (unlike Why/How/What).
 
 ## The Problem
 
-The theory + refutations live in `ai-pack/ai-use-theory/`.
-Nothing in the agent flow points at them:
+The theory + refutations live in `ai-pack/ai-use-theory/`. When this integration
+note was first drafted, no agent flow pointed at them:
 
 - Not referenced in `AGENTS.md` or `plan.md`.
 - The four-phase task flow (orient → generate → compare → repair) and the
@@ -18,9 +19,15 @@ Nothing in the agent flow points at them:
 - The closest operational echo is `AGENTS.md`'s "Debugging: log everything"
   section — a partial (logs-only) version of the pyramid's Step 2, unlinked.
 
-So an agent working on a task follows "log everything" but has no idea the
-four-phase flow or the pyramid exist. The theory needs a **trigger** — a place in
-the flow that says "do this."
+That gap was closed by the selected Option 1 below: `AGENTS.md` points file-
+modifying work at the model-agnostic four-phase flow and pyramid. The separate
+[Luna-only PCOT working-idea trace](./luna-pcot-decision-trace.md) is a model-gated
+companion: it compares genuinely viable approaches and tradeoffs before
+implementation, then appends concise updates as Luna sessions encounter
+new evidence or revise an interpretation. It keeps stated facts, inferences,
+decisions, and authorization separate without printing private step-by-step
+reasoning. The theory needs a
+**trigger** — a place in the flow that says "do this."
 
 ## The Constraint: a 260k Window
 
@@ -65,16 +72,27 @@ theory in sessions that don't use it.
 
 ### Option 1 — Pointer + on-demand (always-on trigger, reference detail) — ✅ SELECTED
 
-**This is the selected way right now** — it is implemented in `AGENTS.md`'s
-Debugging section (the always-on trigger + the load-bearing one-liners + the
-link), with the full detail staying in the doc, read on demand.
+**This is the selected way right now** — the model-agnostic four-phase flow and
+pyramid are implemented in `AGENTS.md`'s wake-up section (the always-on trigger
++ the load-bearing one-liners + the link), with full detail staying in the doc,
+read on demand. The working-idea trace is linked separately and has its own
+Luna-only trigger that uses harness/session identity and fails closed if
+identity is unavailable.
 
-`AGENTS.md`'s Debugging section gets a short always-on rule + a link: *"When
-modifying files, run the AI Use Theory's four-phase flow (orient → generate → compare
-→ repair) — `ai-pack/ai-use-theory/ai-use-theory.md`. When starting new work, build the
-pyramid bottom-up (knowledge base → logs → tests → features)."* Plus the 2–3 load-bearing
-one-liners inline (knowledge base = root of trust; parallelize breadth not depth; tasks
-= convergence). The full detail stays in the doc, read when relevant.
+`AGENTS.md`'s wake-up section gets a short always-on rule + a link for the
+model-agnostic core: *"When modifying files, run the AI Use Theory's four-phase
+flow (orient → generate → compare → repair) —
+`ai-pack/ai-use-theory/ai-use-theory.md`. When starting new work, build the
+pyramid bottom-up (knowledge base → logs → tests → features)."* A separate
+conditional rule points Luna sessions to
+`ai-pack/ai-use-theory/luna-pcot-decision-trace.md` to capture intent and rationale
+for debugging, including meaningful “on one hand / on the other hand” tradeoffs
+before code and append-only interpretation updates; it does not apply to other
+model identities or request private reasoning. Keep inferred implications
+separate from explicit authorization. If the harness/session does not expose
+model identity, the procedure stays off. Plus the 2–3 load-bearing one-liners inline
+(knowledge base = root of trust; parallelize breadth not depth; tasks =
+convergence). The full detail stays in the docs, read when relevant.
 
 - **Pro:** lean `AGENTS.md`; always-on enforcement; the 260k window makes the
   on-demand read cheap and reliable.
@@ -150,10 +168,11 @@ prompt template; the `[llm-debug]` log level as an actual convention; a
 
 Layered, so each layer covers the gap the others leave:
 
-1. **Primary — Option 1** (pointer + on-demand) in `AGENTS.md`'s Debugging
-   section. Always-on trigger + 2–3 load-bearing one-liners inline + link to the
-   doc. This is the enforcement. **Implemented — this is the selected way right
-   now**; layers 2–5 are the follow-on plan.
+1. **Primary — Option 1** (pointer + on-demand) in `AGENTS.md`'s wake-up
+   section for the model-agnostic four-phase flow and pyramid. Its trigger is
+   always on; the additional working-idea trace has a distinct Luna-identity
+   gate in `AGENTS.md`. **Implemented — this is the selected way right now**;
+   layers 2–5 are the follow-on plan.
 2. **Reinforce — Option 5** (kickoff-block line) in `AGENTS-RITUALS.md`. Every Qwen
    workspace is explicitly told to read the theory. Closes the new-workspace gap.
 3. **Weave — Option 4.** The load-bearing one-liners (knowledge base = root of trust;

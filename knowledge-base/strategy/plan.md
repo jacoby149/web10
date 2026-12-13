@@ -4,6 +4,8 @@
 shelved, not an active execution queue. See the
 [closeout and real-web10 handoff](research-closeout-2026-12-11.md).
 
+- [✓ 6.40.0 local docs] **AI-USE-THEORY-LUNA-PCOT** — create a standalone, progressive Luna-only PCOT guide: compare viable approaches before coding; append meaningful interpretation changes; keep stated facts, inference, decision and authorization distinct; preserve explicit holds. Keep the core AI Use Theory model-agnostic; rely on harness/session identity and fail closed if unavailable. No runtime behavior change.
+
 ## Scalability Gains — absorb the research, scale the surfaces (rack-first)
 
 The measured gains become **product work** (one change, one comparison each,
