@@ -1,3 +1,6 @@
+6.41.0 || 12.12.2026
+feat(appathon): add a static Appathon! lab with ChessHub, MusicHub, and StreamHub demos plus illustrative assistant-capability contracts. Keep all provider/web10 account integrations and Social writes disabled; clearly label fixtures and external homepage links. StreamHub is private by default, requires review before its simulated confirmation, and does not infer watch history. No live APIs, auth, provider/user-data persistence, or deployment; appearance preference alone is stored locally.
+
 6.40.2 || 12.12.2026
 docs(strategy): reframe and rename the App Factory exploration as AI-Friendly Web10 Apps: Muse need not generate apps; apps should expose documented, supported capabilities for assistants to use as delegated users. Recenter the ChessHub flow on capability discovery, user authority, provenance, and confirmation; retain MusicHub as a later generality candidate and code generation as an optional developer tool. Update the bounded proof and open product decisions. No implementation, source-account access, or deployment authorized.
 

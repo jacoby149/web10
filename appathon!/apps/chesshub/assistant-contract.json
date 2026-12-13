@@ -1,0 +1,43 @@
+{
+  "contract_version": "appathon-static-preview-0.1",
+  "app": "ChessHub",
+  "status": "static-prototype-only",
+  "purpose": "Explore a person-authorized chess home spanning provider identities and web10 Social.",
+  "available_data": "Clearly labeled local fixtures only.",
+  "provider_connections": "not implemented",
+  "web10_api_calls": false,
+  "external_side_effects": false,
+  "capabilities": [
+    {
+      "id": "list_demo_accounts",
+      "effect": "read",
+      "status": "fixture-only",
+      "confirmation_required": false
+    },
+    {
+      "id": "list_demo_games",
+      "effect": "read",
+      "status": "fixture-only",
+      "confirmation_required": false,
+      "provenance_required": true
+    },
+    {
+      "id": "prepare_social_share",
+      "effect": "draft-only",
+      "status": "local-preview-only",
+      "confirmation_required": true
+    },
+    {
+      "id": "publish_social_post",
+      "effect": "public-write",
+      "status": "not-implemented",
+      "confirmation_required": true
+    }
+  ],
+  "boundaries": [
+    "A public handle is not proof of account ownership.",
+    "Provider identities stay separately attributed.",
+    "Imported does not mean independently verified.",
+    "No game or post is published by this prototype."
+  ]
+}

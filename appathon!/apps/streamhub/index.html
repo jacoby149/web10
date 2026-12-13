@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <title>StreamHub — Appathon!</title>
+    <link rel="stylesheet" href="../../appathon.css" />
+    <script src="../../appathon.js" defer></script>
+  </head>
+  <body data-app="streamhub">
+    <header class="site-header">
+      <a class="wordmark" href="../../">appathon<span>!</span></a>
+      <div class="header-tools"><span class="status-pill"><span class="status-dot"></span> Static demo · no history connected</span><label class="theme-control" for="theme-select">Appearance <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label></div>
+    </header>
+    <main class="page-shell">
+      <header class="app-header">
+        <div class="app-heading"><span class="app-mark-small" aria-hidden="true">SH</span><h1>StreamHub</h1></div>
+        <div class="app-header-tools"><a class="button button-quiet button-small" href="assistant-contract.json">Assistant contract</a><a class="back-link" href="../../">Back to Appathon</a></div>
+      </header>
+      <section class="app-hero">
+        <div><p class="eyebrow">YOUR WATCHLIST · YOUR CHOICE</p><h1>Share only what feels right.</h1><p class="lede">Keep a private list across streaming services. If you choose to share, review every detail and the audience first.</p></div>
+        <div class="identity-card"><div class="avatar" aria-hidden="true">Y</div><div class="identity-meta"><strong>Your web10 Social profile</strong><span>Demo identity · not connected</span></div></div>
+      </section>
+      <div class="notice notice-privacy" role="note"><strong>Private by default.</strong> Muse must not infer your viewing history or decide a title is safe to share. Nothing is shared unless you ask and confirm it.</div>
+      <nav class="view-tabs" aria-label="StreamHub sections"><a data-view-link href="?view=collection">My list</a><a data-view-link href="?view=share">Share choices</a><a data-view-link href="?view=assistant">For assistants</a></nav>
+
+      <section data-view-panel="collection">
+        <div class="panel"><div class="panel-header"><div><h2>Your private list</h2><p>These sample titles are fixtures, not viewing history.</p></div><span class="tag tag-private">Private in concept</span></div>
+          <div class="data-list">
+            <article class="movie-card"><div class="item-main"><span class="item-mark">01</span><div class="item-copy"><strong>Sample film 01</strong><span>Fixture title · provider not connected</span></div></div><span class="tag">Not a real record</span></article>
+            <article class="movie-card"><div class="item-main"><span class="item-mark">02</span><div class="item-copy"><strong>Sample series 02</strong><span>Fixture title · provider not connected</span></div></div><span class="tag">Not a real record</span></article>
+          </div>
+          <div class="provider-links" aria-label="Streaming service homepages"><a class="provider-link" href="https://www.netflix.com/" target="_blank" rel="noopener noreferrer">Open Netflix</a><a class="provider-link" href="https://www.primevideo.com/" target="_blank" rel="noopener noreferrer">Open Prime Video</a><a class="provider-link" href="https://tv.apple.com/" target="_blank" rel="noopener noreferrer">Open Apple TV</a><a class="provider-link" href="https://www.disneyplus.com/" target="_blank" rel="noopener noreferrer">Open Disney+</a></div>
+          <p class="fine-print">These links go to service homepages; title-level deep links and account access are not implemented. Availability varies by region.</p>
+        </div>
+      </section>
+
+      <section data-view-panel="share" hidden>
+        <div class="share-layout">
+          <article class="panel"><p class="eyebrow">A QUIET, EXPLICIT CHOICE</p><h2>What would you like to share?</h2><p class="lede">You do not have to share a title, provider, date, or reason. Keeping it private is a complete choice.</p>
+            <div class="field"><label for="stream-audience">Audience</label><select id="stream-audience"><option value="private" selected>Only me · private</option><option value="group">A group I choose</option><option value="public">Public on web10 Social</option></select><span class="field-help">Only me is the default. Nothing is posted by this static prototype.</span></div>
+            <div class="field group-chooser" id="stream-group-chooser" hidden><label for="stream-group">Choose a group</label><select id="stream-group"><option>Close friends · demo fixture</option><option>Chess club · demo fixture</option></select><span class="field-help">Group membership is not checked in this prototype.</span></div>
+            <div class="stack stack-spaced"><label class="check-row"><input id="stream-include-title" type="checkbox" /> Include the sample title</label><label class="check-row"><input id="stream-include-provider" type="checkbox" /> Include the streaming service</label><p class="field-help">Viewing date and personal notes stay private in this preview.</p><button class="button button-secondary" id="stream-preview-button" type="button">Review exactly what would be shared</button></div>
+          </article>
+          <aside class="panel share-preview"><p class="eyebrow">SHARE PREVIEW</p><h2>Nothing leaves this page.</h2><div class="preview-lines"><div class="preview-line"><span>Audience</span><strong id="stream-audience-summary">Only you</strong></div><div class="preview-line"><span>Details</span><strong id="stream-summary">Preview shares only that you liked something—no title or provider.</strong></div></div><p class="notice notice-neutral">Muse may prepare a draft only when asked. The user confirms both content and audience before a real post.</p><p class="field-help">Review above to unlock the demo confirmation. Nothing will be sent.</p><div class="action-row"><button class="button button-primary" id="stream-confirm-button" type="button" disabled>Confirm demo share</button></div></aside>
+        </div>
+      </section>
+
+      <section data-view-panel="assistant" hidden>
+        <div class="content-grid"><article class="panel"><p class="eyebrow">HIGH-TACT ASSISTANT CONTRACT</p><h2>Use restraint as a feature.</h2><ul class="capability-list"><li>Never infer what someone watches or why</li><li>Keep records private unless the user chooses otherwise</li><li>Show title, provider, date, and note individually in the preview</li><li>Require a fresh confirmation for every public share</li><li>“Keep private” is a successful outcome, not an error</li></ul></article><aside class="panel"><h2>Machine-readable draft</h2><p class="lede">The rules are illustrative. There is no history access, API, or posting integration.</p><a class="button button-secondary" href="assistant-contract.json">Open assistant-contract.json</a></aside></div>
+      </section>
+      <footer class="site-footer"><span>StreamHub · private-by-default fixture</span><a class="back-link" href="../../">Back to Appathon</a></footer>
+    </main>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

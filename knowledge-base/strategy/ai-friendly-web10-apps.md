@@ -118,6 +118,12 @@ contract itself is not defined:
   discovers an app's capabilities. See
   [`app-store/overview.md`](../web10-v3/app-store/overview.md) and
   [`sdk/api.md`](../web10-v3/sdk/api.md).
+- **Appathon! now has static UI prototypes.** [`appathon!/`](../../appathon!/README.md)
+  contains ChessHub, MusicHub, and StreamHub pages plus illustrative
+  `assistant-contract.json` files. They use fixtures only: no provider/web10
+  API, authentication, persistent user data, or Social post is implemented.
+  They test the human/assistant affordances and boundaries, not a live agent
+  integration or the standard app contract.
 - **Browser apps and delegated OAuth are distinct paths.** A user-opened web10
   app can use the normal browser sign-in/SDK flow. D92 and
   [`auth/oauth.md`](../web10-v3/auth/oauth.md) describe Muse as an external
