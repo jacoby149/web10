@@ -12,7 +12,7 @@ approved migrations or runtime changes.
 | [Canonical tables](dataflow-tables.md) | `documents`, `doc_groups`, `group_contracts`, `group_members`, moderation exclusions | Which table is canonical for content, placement, policy and membership? |
 | [Post and feed](dataflow-post-feed.md) | Post/media write → authorized feed read → prepare | Why batching, windowed preparation, keyset and candidate windows change read work |
 | [Engagement](dataflow-engagement.md) | Reaction/comment write → count assembly → proposed tally lookup | Why whole-collection engagement scans are expensive and what G03 adds |
-| [Follow and profile](dataflow-follow-profile.md) | Join/leave → People/profile reads → proposed graph values | Why counts/mutuals fan out, what G15 can reuse, and where G13 adds write-side state |
+| [Follow and profile](dataflow-follow-profile.md) | Index to six focused charts: current load, G15, G13, G14, G16, G17 | Each chart answers one read/write question; avoids combining current behavior with five unrelated treatments |
 | [Groups and media](dataflow-groups.md) | Join/publish → group card/detail/media read | Why group-face batching and removing per-turn recounts help; what G19(b) adds |
 
 The [cross-surface map](cross-surface.md) explains which other screens ride the

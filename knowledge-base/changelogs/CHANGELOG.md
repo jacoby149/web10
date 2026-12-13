@@ -1,3 +1,6 @@
+6.40.4 || 12.12.2026
+docs(scale): split the Follow/Profile flow from one crowded diagram into six single-question charts: current profile load, G15 header, G13 maintained graph values, G14 mutuals, G16 multi-field face preparation, and G17 pre-prepare dedupe. Keep the rationale immediately beside each chart and make the Follow/Profile file a small index. This separates current behavior from five distinct treatments and makes the persistent-state proposal visible without mixing it with no-schema query changes. No runtime/schema change.
+
 6.40.3 || 12.12.2026
 docs(scale): split the Social dataflow diagrams into focused one-chart files—canonical tables, post/feed, engagement, follow/profile, and groups/media. Keep `dataflow-map.md` as a Mermaid-free index and full-surface rationale matrix so each diagram can be read beside its exact cost mechanism without repeating or drifting the whole plan. No runtime/schema change.
 
