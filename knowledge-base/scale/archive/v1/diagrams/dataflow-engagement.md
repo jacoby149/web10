@@ -45,4 +45,4 @@ substrate rather than a separate counter per screen.
 **Source anchors:** `marketing/web10-social/src/data/reactions.ts`,
 `data/comments.ts`, `data/feed.ts` (`readFeedPage` and
 `readFeedEngagementCounts`), and
-[`../web10-v3/db/tallies.md`](../web10-v3/db/tallies.md).
+[`../web10-v3/db/tallies.md`](../../../../web10-v3/db/tallies.md).

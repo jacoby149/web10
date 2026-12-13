@@ -1,131 +1,70 @@
-# `scale/` — the web10 speed program
+# Scale V2: shared-path wins first
 
-**One line:** make the web10 platform fast at social-media scale — absorb the
-measured research gains into the product, and rework the read surfaces the
-research never touched (Discover, People, Profile, Groups,
-Feed) until the platform holds up as the network grows. And because the app's
-surfaces are lenses over two shared read families + the people graph
-([cross-surface map](cross-surface.md)), fixing the shared paths scores on
-every screen at once.
+**V2 aim:** make Social cheaper to serve without starting with a new storage
+architecture. The first focus is two shared request paths already in the code;
+then, only if a real-system baseline justifies it, take one contained
+surface-read cleanup at a time.
 
-**The plan lives next door:** [`strategy/scalability-gains.md`](../strategy/scalability-gains.md)
-owns the *why* and the task queue (G01–G19) and the fences. **This directory
-owns the execution:** the baselines, the receipts, the harness, and the
-per-surface contracts. If a number or a decision is in doubt, the strategy
-doc and its linked receipts are the root of trust; this folder is where the
-work is proved.
+## The two cross-cutting wins
 
-For a picture of **what happens today versus what the proposed optimizations
-would change**, see the [Social dataflow map](dataflow-map.md). It separates
-canonical writes/reads from proposed derived state and identifies which ideas
-would likely need a database migration. Each Mermaid chart now has a focused
-file per scenario; the index explains the cost driver each planned surface
-treatment removes, its scaling variable, and the tradeoff.
+| Change | What it changes | Where it helps | Status / limit |
+|---|---|---|---|
+| **Off-loop request metadata writer** | Enqueues ordinary request-log metadata for a bounded background writer instead of inserting it on the ASGI request loop. | All API surfaces sharing that request path, **when the logging insert is blocking the loop**. | Already merged (6.37.9); verify queue saturation, shutdown drain and target-build rollout. It does not defer content writes, delivery writes, or user-facing view-count writes. |
+| **Batched readable-group resolution** | Checks a candidate set of groups in byte-bounded batches rather than doing membership/contract point reads per group. Membership and `anyone`/`authenticated` service grants still decide access on each request. | Multi-group/high-K reads: Following, People lists, and any query assembling many readable groups. | Batched is the local default; real-schema/deployment gates remain open. It is not uniformly faster at K=1: the measured Discover K=1 case had higher resolver/handler medians. Keep `per-group` rollback. |
 
-## Why a dedicated home
+These mechanisms can help **across surfaces because the node paths are shared**;
+that does not mean every screen gets the same speedup. The logging result was a
+feed-shaped burst, and the resolver's largest gain was a K=1000 membership
+workload. Neither is a blanket production-capacity result.
 
-The December research campaign ran in `research/experiments/costfn/` because it
-was *research*: a frozen synthetic store, a harness, a paper, paid droplets.
-That campaign is closed ([closeout](../strategy/research-closeout-2026-12-11.md))
-and its machinery does not run again. What remains is **product work on the
-real platform**: the gains go in as ordinary changes with ordinary reviews,
-measured against the real system on the operator's rack. Product work does not
-belong in `research/` — and it belongs in the knowledge base, not at the top
-level: next to the other written systems (see `../security/`, the same
-discipline), where the root of trust can check the claims.
+Receipts: [request-log writer](../../research/experiments/costfn/evidence/dau-api-log-writer-20261202/RESULTS.md),
+[K1000 readable resolution](../../research/experiments/costfn/K1000-RESULTS.md),
+[resolver rollout and limits](../security/scans/2026-11/readable-resolution-default.md).
 
-## The surfaces in scope
+## Surface cleanups: small, measured, no new tables by default
 
-| Surface | Why it is here | Program tasks |
-|---|---|---|
-| **Discover** | The biggest product surface; the ranked board re-aggregates the entire engagement collections on every dial change; the screen re-reads 1,000 engagement docs per page, capped | G03 (tally seam), G09 (better board read), G12 (one board pool) |
-| **People** | Known-sluggish: per-person whole-group follower-count fan-out, per-person profile reads, per-card mutuals reads — for numbers the node already computes in one batched query; and the graph's deep structure (edge sequence, write-time knowledge of every change) is unused | G11 (batched counts), G13 (maintained membership counters + latest-followers window), G14 (mutuals as an intersection primitive), G07/G08 (list enrichment, bounded mutuals) |
-| **Profile (owner + visitor)** | The visitor's header pages the target's entire followers group for two numbers (~500 round trips for a 50,000-follower creator); the face is the same query run twice; a follower gets every public post twice from the boundary CTE and pays prepare work for both copies; the feed lens reads reactions + comment counts per post | G15 (header as one composition, existing generic seams + the count-semantics split), G16 (multi-field face-prepare), G17 (pre-prepare row dedupe), G03 (the feed lens's counts) |
-| **Groups (detail, media tab, lists)** | The detail composition is well-built (batched count, one call) — don't churn it; the media tab re-runs a full-scan `count()` on every page turn; both group card lists resolve faces per card (40 D73 queries for a 20-card page) where the People path batches a page into two | G18 (batched group faces), G19 (the media grid without the full-scan count; maintained count after G13) |
-| **Feed (Following)** | Pays engagement aggregation twice per page; prepare-path N+1s; the research receipts' home turf | G03, G04, G05, G06 |
-| **Serving (cross-cutting)** | Wins already merged but unverified on the target build: off-loop metadata writer, batched readable resolution, exact-ID prepare pruning | G02 |
-| **The system itself** | The one claim the campaign never banked: sustained load. Measured early next year, on the rack, against the absorbing system | G10 (separately admitted) |
-| **Every other lens** (Watch, Shorts, Music, global search, group feeds, profile base posts, hashtag boards, the mixed feed) | Not separate work: they are the two shared read families above with a tag/group/sort parameter — the verified map and the task→paying-surface theorem are in [`cross-surface.md`](cross-surface.md) | — (covered by G02–G09) |
+These are source-observed candidates, not a commitment to redesign every
+screen. G01 chooses the first one by real wall time/rows/bytes:
 
-Full source-verified cost audit: the strategy doc, "The surfaces today".
+- **People/Profile:** follower-count helpers page through follower groups per
+  person; reuse the node's existing batched member-count/detail seams. The
+  exact scalable “following total” is still unresolved.
+- **Groups:** resolving faces per group makes call count grow with cards; batch
+  the page. The media grid recounts full group history on each turn; removing
+  that count is simpler, but trades away the immediate exact total.
+- **Feed/Discover:** prepare has per-row metadata reads and some reads aggregate
+  engagement broadly. Batch prepare if the baseline says it matters. Do not
+  add counters merely because they look elegant on a diagram.
+- **Watch/Shorts/Music/search:** these often ride the same board/feed queries;
+  first prove which shared read they use. Do not create lens-specific copies of
+  an optimization.
 
-Adjacent effort: the gauntlets (`strategy/gauntlets/`) prove truth under
-races and cross-user conditions — the count work here (G03, G13) carries that
-doctrine (UI == backend truth at every step) into its acceptance bars; the
-two programs don't share fixtures or receipts.
+The findings are source-specific: some People/Profile/Groups/Feed subpaths do
+have avoidable fan-out. That is not evidence that each whole surface is badly
+designed, or that every path needs new machinery.
 
-## Program layout
+## V2 order and fences
 
-```
-knowledge-base/scale/
-  README.md        — this charter
-  cross-surface.md — why this program is the whole app: the verified
-                     surface → read-family map and the "one task, many
-                     receipts" theorem
-  surfaces/        — per-surface contracts: what the surface reads today
-                     (source anchors), its cost structure, its treatments,
-                     its acceptance bar. One file per surface.
-  harness/         — the baseline/burst tool spec (and later, the tool).
-                     Speaks ordinary Social requests against a disposable
-                     node. NOT a research harness: no oracle, no native
-                     receipt plumbing, no fixture store, no research flags
-                     in the measured build.
-  baselines/       — G01 receipts. `baselines/<YYYYMMDD>-<shortsha>/` with
-                     RECEIPT.md + the raw measurements.
-  receipts/        — one directory per completed task:
-                     `receipts/<task-id>-<YYYYMMDD>/` with RECEIPT.md.
-                     A task is not done without its receipt.
-```
+1. **Baseline the real app** with a pinned build, representative Discover,
+   People, Profile, Groups and Following requests, exact responses, DB calls,
+   rows/bytes and worker CPU. A rack run requires separate authorization; this
+   is a short baseline, not the closed paid research campaign.
+2. **Verify the two shared wins** on the target build; do not reimplement them
+   if already present.
+3. **Choose one no-schema surface cleanup**, compare before/after, retain exact
+   behavior and record the receipt. Repeat only where measured data justifies.
 
-## Program rules (the fences, as operating rules)
+**Not V2 by default:** production tally tables, maintained graph/media counters,
+persisted Discover candidate windows, D113 fanout, new caches or a Rust rewrite.
+Those ideas remain in the [V1 archive](archive/v1/README.md); reopening one needs
+a demonstrated bottleneck and a separate design covering migration/backfill,
+write maintenance, freshness, repair and rollback. No paid experiment, schema
+migration, rollout or 100k/1M capacity claim is authorized by this V2 plan.
 
-1. **One change, one comparison.** Every task lands as its own PR with its
-   own receipt comparing exactly the one thing that changed, against the
-   pinned baseline.
-2. **The baseline sets the altitude.** No task claims a speedup until G01's
-   receipt exists for that surface; "if G01 shows X" gates in the strategy
-   doc are decided by that receipt, not by taste.
-3. **A short burst is not a capacity claim.** Every receipt states what it
-   does NOT prove. Sustained-load conclusions come only from G10, and G10
-   starts on a separate operator directive.
-4. **No paid cloud, ever, in this program.** The rack is the test
-   environment; the disposable node for baselines is the operator's
-   infrastructure. Local compose is for pre-receipt sanity, not for
-   numbers that will be claimed.
-5. **D60 and I3 hold.** No app-specific surface in `api/`; no cached
-   authority anywhere in this program. The tally is a generic satellite;
-   the app names the counters as data.
-6. **API→ClickHouse authorization PRs stay ≤500 code/test lines** and carry
-   the security-method review with negative controls.
-7. **The harness stays out of the product hot path.** Anything in `harness/`
-   is a client of the node, never code the node ships.
-8. **Receipts are append-only.** A re-baseline or re-measurement gets a new
-   directory; old receipts are preserved, never rewritten.
+## Records
 
-## The stages (from the strategy doc)
-
-- **Stage 0** — G01 baseline (Discover + People first, then feed + burst) ·
-  G02 verify the merged serving wins on the target build.
-- **Stage 1** — the two substrates, parallel: G11 batched follower counts ·
-  G03 the tally read seam.
-- **Stage 2** — the two surfaces: G09 better Discover board read · G12 one
-  board pool · G13 maintained membership counters · G14 mutuals as an
-  intersection · G07/G08 People list enrichment and bounded mutuals.
-- **Stage 3** — the feed read path: G04 prepare batching · G05 windowed
-  preparation · G06 shared forms (measure before infrastructure).
-- **Stage 4** — G10: research on the system itself, early next year,
-  separately admitted.
-
-Stage N+1 starts only when Stage N's gates are banked, except G11 and G03,
-which run in parallel in Stage 1 (independent files, independent receipts).
-
-## What this program is NOT
-
-- Not a revival of the costfn campaign. No frozen store, no DAU contract, no
-  paper, no droplets, no reopened leases. The campaign's receipts stay in
-  `research/experiments/costfn/evidence/`, cited, not rerun.
-- Not a general "performance" bucket. Batching sub-bites (B/C items) keep
-  their home in the `batching-performance` lane; this program *sequences*
-  the ones the surfaces need and takes their receipts here.
-- Not a reason to skip the usual review. Every PR here is a normal PR:
-  base `dev`, all checks green, changelog line, lane tick.
+- The active queue and gates: [`../strategy/scalability-gains.md`](../strategy/scalability-gains.md).
+- Baselines: [`baselines/`](baselines/).
+- Receipts: [`receipts/`](receipts/).
+- Measurement harness contract: [`harness/README.md`](harness/README.md).
+- V1 detailed proposals/contracts/diagrams: [`archive/v1/`](archive/v1/README.md).

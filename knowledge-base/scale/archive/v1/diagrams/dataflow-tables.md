@@ -61,4 +61,4 @@ unless an explicitly reviewed migration changes them.
 
 `Array_tags` is a Mermaid-friendly label, not literal ClickHouse DDL. The full
 current schema and tombstone/dedup rules live in
-[`../web10-v3/db/clickhouse.md`](../web10-v3/db/clickhouse.md).
+[`../web10-v3/db/clickhouse.md`](../../../../web10-v3/db/clickhouse.md).

@@ -52,4 +52,4 @@ read optimization.
 **Source anchors:** `marketing/web10-social/src/components/Discover/DiscoverGroupsTab.tsx`
 (`resolveGroupFace`), `src/data/groups.ts` (`readGroupDetail` /
 `readGroupMediaPage`), and
-[`../web10-v3/db/group-delivery.md`](../web10-v3/db/group-delivery.md).
+[`../web10-v3/db/group-delivery.md`](../../../../web10-v3/db/group-delivery.md).
