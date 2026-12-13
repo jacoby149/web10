@@ -4,6 +4,10 @@
 items below and use the [closeout](research-closeout-2026-12-11.md) to propose
 small product tasks; no rack run or implementation is admitted by this note.
 
+### Lane: ai-use-theory
+**Owns:** `ai-pack/ai-use-theory/`, its index, and serialized `AGENTS.md`/plan/lane/changelog documentation. No runtime or model-serving changes.
+- [✓ 6.40.0 local docs] **AI-USE-THEORY-LUNA-PCOT** — create a standalone progressive Luna-only PCOT page that exposes genuine alternatives/tradeoffs before edits and appends meaningful interpretation changes. Separate stated facts, inference, decision, and authorization; preserve explicit holds. Keep the core flow model-agnostic; trigger only on explicit Luna harness/session identity, failing closed otherwise. Gates: `AGENTS.md` scope matches the page; README/integration align; diff check clean. Acceptance: operators can steer before coding and debug against the evolving decision without over-reading approval or extending the directive to Sol/Astra.
+
 ### Lane: social-podcasts
 **Owns:** Social listening screen, More navigation, composer/queued publish tagging, focused tests and browser fixtures. No API/SDK, deployment or catalog-import work.
 - [✓ 6.39.1 local] **Compact post placement controls** — combine the separate-save controls without changing audience rules; keep tag edits serialized and preserve other tags. [Contract](podcasts.md).

@@ -30,6 +30,23 @@ you from reimplementation due to misalignment. The KB is the root of trust — k
  (answering questions, explaining code, searching), this protocol does not
  apply.
 
+**Luna-only PCOT decision brief:** when the active model identity supplied by
+the harness/session explicitly identifies Luna, and the task modifies files,
+follow `ai-pack/ai-use-theory/luna-pcot-decision-trace.md`: capture the diagnosis
+or hypothesis, compare genuinely viable approaches and their tradeoffs before
+editing, state the choice and expected behavior, and compare actual behavior
+with the original expectation at closeout. This rule does not trigger for Sol,
+Astra, any other model identity, or an unclear/unavailable identity; being a
+GPT/OpenAI model alone is not sufficient. It asks for a concise, user-visible
+PCOT decision summary in an italicized blockquote with a short PCOT activity
+label (for example, “PCOT · comparing approaches”), then put the answer in
+ordinary text with no “Answer” heading; never private step-by-step reasoning or
+routine tool-call narration. For complex decisions, append brief updates as the
+interpretation changes. Keep operator-stated facts, your inferences, decisions,
+and granted authorization distinct; a new related remark does not cancel an
+explicit hold. `AGENTS.md` is declarative, not a runtime model detector: if the
+harness/session does not expose model identity, leave this procedure off.
+
 **Load `ai-pack/ai-security-theory/README.md` before doing security work**
 (hardening, scanning, or a PR changing app -> API credentials or API -> ClickHouse authority — auth, tokens,
 the DB read gate, federation, the SDK's credential surface). Security is
