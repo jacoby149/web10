@@ -10,6 +10,8 @@ generate on demand.
   in a person's web10 Social identity.
 - **MusicHub** — a later generality test for connecting music services to the
   existing web10 Social experience.
+- **GamesHub** — a Steam-style game library and the games and streamers the
+  person explicitly chooses to follow or share.
 - **StreamHub** — a privacy-first way to keep or share selected viewing
   interests, with tact and explicit audience review.
 

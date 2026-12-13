@@ -2,8 +2,8 @@
 
 **Status — 12 December 2026:** The working hypothesis has shifted from Muse
 generating apps to web10 apps being designed for AI assistants to use on a
-person's behalf. ChessHub and MusicHub remain examples. This is not a settled
-product decision, implementation plan, authorization for an assistant to access
+person's behalf. ChessHub, MusicHub, StreamHub, and GamesHub are Appathon
+examples. This is not a settled product decision, implementation plan, authorization for an assistant to access
 provider accounts or act as a user, or approval to host, deploy, or publish apps.
 
 ## The human goal
@@ -47,9 +47,9 @@ selected chess data can meet in one replaceable app.
 The exciting claim is not that every user must learn software engineering or
 have an AI generate a new codebase. It is that the apps on a social platform
 can be intentionally understandable and operable by both humans and AI
-assistants. A person asks Muse to do something useful inside ChessHub or
-MusicHub; the app provides a reliable path for the assistant to act as that
-person.
+assistants. A person asks Muse to do something useful inside ChessHub,
+MusicHub, StreamHub, or GamesHub; the app provides a reliable path for the
+assistant to act as that person.
 
 That would make web10 more than a social platform with a fixed menu of
 features. People and organizations could choose apps that fit their data and
@@ -119,7 +119,7 @@ contract itself is not defined:
   [`app-store/overview.md`](../web10-v3/app-store/overview.md) and
   [`sdk/api.md`](../web10-v3/sdk/api.md).
 - **Appathon! now has static UI prototypes.** [`appathon!/`](../../appathon!/README.md)
-  contains ChessHub, MusicHub, and StreamHub pages plus illustrative
+  contains ChessHub, MusicHub, StreamHub, and GamesHub pages plus illustrative
   `assistant-contract.json` files. They use fixtures only: no provider/web10
   API, authentication, persistent user data, or Social post is implemented.
   They test the human/assistant affordances and boundaries, not a live agent
@@ -238,6 +238,20 @@ MusicHub is a candidate for a later generality test, not an expansion of the
 first ChessHub proof or an authorized implementation task. Its value should be
 tested against the existing Music experience before adding it to the roadmap.
 
+## GamesHub: game libraries and people you follow
+
+GamesHub explores a Steam-style library joined with games and streamers the
+person explicitly chooses to follow. The social object is a curated profile or
+share, not a game launcher or an inferred dossier built from playtime and
+watching activity. The static Appathon demo uses only labeled fixtures and
+links back to Steam, Twitch, and YouTube homepages; it does not read libraries,
+launch games, or collect viewing history.
+
+This is another possible assistant-friendly app, not proof that a provider has
+a suitable API or that users want a unified gaming profile. Verify provider
+terms, available data, and explicit account-linking paths before treating it as
+anything more than a prototype.
+
 ## Decisions still open
 
 1. **Who is the first customer?** A person making a one-off personal tool is a
@@ -278,9 +292,12 @@ tested against the existing Music experience before adding it to the roadmap.
    the user's web10 Social identity, and a useful Social share—without quietly
    expanding into a full vertical chess platform.
 10. **Does MusicHub prove generality?** After the ChessHub proof is understood,
-   decide whether cross-provider music identity/library data solves a distinct
-   problem beyond web10 Social's existing Music surface and provider unfurls.
-11. **Who can authorize app actions?** Define private, group, or public app
+    decide whether cross-provider music identity/library data solves a distinct
+    problem beyond web10 Social's existing Music surface and provider unfurls.
+11. **Does GamesHub prove a distinct need?** Test whether a user-curated game
+    library and streamer list are valuable independent of Steam launchers,
+    platform profile pages, and existing Social link sharing.
+12. **Who can authorize app actions?** Define private, group, or public app
     access; how the person sees and revokes assistant authority; and which
     writes, account links, or public posts require explicit confirmation.
 

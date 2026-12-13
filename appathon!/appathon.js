@@ -58,7 +58,8 @@
   const chessAudience = document.querySelector("#chess-audience");
   const musicAudience = document.querySelector("#music-audience");
   const audienceLabel = { private: "Only me", group: "A group I choose", public: "Public on web10 Social" };
-  [[chessAudience, "#chess-audience-summary"], [musicAudience, "#music-audience-summary"]].forEach(([control, summarySelector]) => {
+  const gamesAudience = document.querySelector("#games-audience");
+  [[chessAudience, "#chess-audience-summary"], [musicAudience, "#music-audience-summary"], [gamesAudience, "#games-audience-summary"]].forEach(([control, summarySelector]) => {
     if (!control) return;
     const summary = document.querySelector(summarySelector);
     const update = () => { if (summary) summary.textContent = audienceLabel[control.value] || "Only me"; };

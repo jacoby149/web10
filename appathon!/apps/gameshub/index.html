@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <title>GamesHub — Appathon!</title>
+    <link rel="stylesheet" href="../../appathon.css" />
+    <script src="../../appathon.js" defer></script>
+  </head>
+  <body data-app="gameshub">
+    <header class="site-header">
+      <a class="wordmark" href="../../">appathon<span>!</span></a>
+      <div class="header-tools"><span class="status-pill"><span class="status-dot"></span> Static demo · no accounts connected</span><label class="theme-control" for="theme-select">Appearance <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label></div>
+    </header>
+    <main class="page-shell">
+      <header class="app-header">
+        <div class="app-heading"><span class="app-mark-small" aria-hidden="true">GH</span><h1>GamesHub</h1></div>
+        <div class="app-header-tools"><a class="button button-quiet button-small" href="assistant-contract.json">Assistant contract</a><a class="back-link" href="../../">Back to Appathon</a></div>
+      </header>
+      <section class="app-hero">
+        <div><p class="eyebrow">GAMES · PEOPLE YOU FOLLOW</p><h1>Your games. Your people. Your call.</h1><p class="lede">A small profile hub for the game library you choose to show and the streamers you explicitly follow.</p></div>
+        <div class="identity-card"><div class="avatar" aria-hidden="true">Y</div><div class="identity-meta"><strong>Your web10 Social profile</strong><span>Demo identity · not connected</span></div></div>
+      </section>
+      <div class="notice notice-neutral" role="note"><strong>Curated, not inferred.</strong> Game titles and streamer cards are fixtures. This prototype does not read playtime, viewing history, or an external account.</div>
+      <nav class="view-tabs" aria-label="GamesHub sections"><a data-view-link href="?view=overview">Overview</a><a data-view-link href="?view=games">Games</a><a data-view-link href="?view=streamers">Streamers</a><a data-view-link href="?view=share">Share</a><a data-view-link href="?view=assistant">For assistants</a></nav>
+
+      <section data-view-panel="overview">
+        <div class="content-grid">
+          <article class="panel"><div class="panel-header"><div><h2>Games you chose</h2><p>Sample library entries · not linked to Steam.</p></div><span class="tag">Fixture</span></div>
+            <div class="data-list">
+              <div class="game-card"><div class="item-main"><span class="item-mark">01</span><div class="item-copy"><strong>Sample game 01</strong><span>Steam-style library entry · user-curated fixture</span></div></div><a class="button button-quiet button-small" href="https://store.steampowered.com/" target="_blank" rel="noopener noreferrer">Open Steam</a></div>
+              <div class="game-card"><div class="item-main"><span class="item-mark">02</span><div class="item-copy"><strong>Sample game 02</strong><span>Personal favorite · source link not attached</span></div></div><span class="tag">Private by default</span></div>
+            </div>
+          </article>
+          <article class="panel assistant-card"><p class="eyebrow">A CURATED SOCIAL GRAPH</p><h2>Streamers you like</h2><p>These are explicit favorites, not inferred from watch time.</p>
+            <div class="source-list"><div class="account-card"><div class="item-main"><span class="item-mark">TW</span><div class="item-copy"><strong>Streamer sample 01</strong><span>Twitch · demo fixture</span></div></div><a class="button button-quiet button-small" href="https://www.twitch.tv/" target="_blank" rel="noopener noreferrer">Open Twitch</a></div><div class="account-card"><div class="item-main"><span class="item-mark">YT</span><div class="item-copy"><strong>Streamer sample 02</strong><span>YouTube · demo fixture</span></div></div><a class="button button-quiet button-small" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Open YouTube</a></div></div>
+          </article>
+        </div>
+      </section>
+
+      <section data-view-panel="games" hidden>
+        <div class="panel"><div class="panel-header"><div><h2>Game library</h2><p>Only explicit selections belong in a shareable profile.</p></div><span class="tag">No account connection</span></div><div class="data-list"><div class="game-card"><div class="item-main"><span class="item-mark">01</span><div class="item-copy"><strong>Sample game 01</strong><span>Fixture entry · no launch or play action</span></div></div><button class="button button-secondary button-small" data-demo-message="Static demo only. No game was launched or shared." type="button">Prepare share</button></div><div class="game-card"><div class="item-main"><span class="item-mark">02</span><div class="item-copy"><strong>Sample game 02</strong><span>Fixture entry · no account data read</span></div></div><button class="button button-secondary button-small" data-demo-message="Static demo only. No game was launched or shared." type="button">Prepare share</button></div></div></div>
+      </section>
+
+      <section data-view-panel="streamers" hidden>
+        <div class="panel"><div class="panel-header"><div><h2>Streamer list</h2><p>Follow links back to their platforms; no view history is collected.</p></div><span class="tag">User-curated</span></div><div class="source-list"><div class="account-card"><div class="item-main"><span class="item-mark">TW</span><div class="item-copy"><strong>Streamer sample 01</strong><span>Twitch · explicit favorite fixture</span></div></div><a class="button button-secondary button-small" href="https://www.twitch.tv/" target="_blank" rel="noopener noreferrer">Visit Twitch</a></div><div class="account-card"><div class="item-main"><span class="item-mark">YT</span><div class="item-copy"><strong>Streamer sample 02</strong><span>YouTube · explicit favorite fixture</span></div></div><a class="button button-secondary button-small" href="https://www.youtube.com/" target="_blank" rel="noopener noreferrer">Visit YouTube</a></div></div></div>
+      </section>
+
+      <section data-view-panel="share" hidden>
+        <div class="share-layout"><article class="panel"><p class="eyebrow">SOCIAL SHARE · DRAFT ONLY</p><h2>Share a game or a streamer</h2><p class="lede">Choose only what you want to make part of your profile.</p><div class="field"><label for="games-audience">Audience</label><select id="games-audience"><option value="private">Only me</option><option value="group">A group I choose</option><option value="public">Public on web10 Social</option></select><span class="field-help">Nothing is shared automatically from your Steam or viewing activity.</span></div><div class="action-row"><button class="button button-primary" data-demo-message="Static demo only. Nothing was posted to Social." type="button">Prepare share draft</button></div></article>
+          <aside class="panel share-preview"><p class="eyebrow">PREVIEW</p><h2>Sample game 01</h2><div class="preview-lines"><div class="preview-line"><span>Source</span><strong>Steam-style fixture</strong></div><div class="preview-line"><span>Social identity</span><strong>Your web10 profile</strong></div><div class="preview-line"><span>Audience</span><strong id="games-audience-summary">Only me</strong></div></div><p class="fine-print">A real app should show exactly which game or streamer is included before you confirm.</p></aside></div>
+      </section>
+
+      <section data-view-panel="assistant" hidden>
+        <div class="content-grid"><article class="panel"><p class="eyebrow">CAPABILITY CONTRACT · EXAMPLE</p><h2>Curate, don't infer.</h2><ul class="capability-list"><li>List games explicitly selected by the user</li><li>List streamers the user chose to follow</li><li>Prepare a share draft with source and audience visible</li><li>Never infer a profile from playtime or watch history</li></ul><p class="fine-print">No Steam, Twitch, or YouTube API and no Social write is implemented.</p></article><aside class="panel"><h2>Machine-readable draft</h2><p class="lede">This JSON describes fixture capabilities; it is not a live API or standard.</p><a class="button button-secondary" href="assistant-contract.json">Open assistant-contract.json</a></aside></div>
+      </section>
+      <footer class="site-footer"><span>GamesHub · Appathon! fixture</span><a class="back-link" href="../../">Back to Appathon</a></footer>
+    </main>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>
