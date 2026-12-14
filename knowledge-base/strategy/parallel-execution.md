@@ -222,48 +222,39 @@ says what can happen **at the same time**.
 
 ## Lanes
 
-### Lane: research-gains (coordination queue)
+### Lane: research-gains (V2 coordination queue)
 
-**Plan:** [`scalability-gains.md`](scalability-gains.md) — absorb the measured
-research gains as product work, rack baseline first. The
-[closeout](research-closeout-2026-12-11.md) is the last word on the campaign:
-no paid cloud runs, no reopened leases; the rack is a test environment, not a
-run authorization. **Execution home: the knowledge-base [`scale/`](../scale/README.md)
-program directory** — `knowledge-base/scale/baselines/` (G01 receipts),
-`knowledge-base/scale/receipts/` (one per completed task),
-`knowledge-base/scale/harness/` (baseline tool spec),
-`knowledge-base/scale/surfaces/` (Discover/People/Feed contracts). Every tick
-in this queue names its receipt directory; a task is not done without it.
-**Ordering (operator, 11 December 2026):** the receipts
-were feed-shaped, but Discover is the biggest product surface and People is
-known-sluggish — the queue leads with those (Stage 2), on the two Stage-1
-substrates: batched follower counts (G11) and the tally seam (G03, which the
-Discover ranked join and the feed's counts both collapse onto). Feed
-read-path work (G04–G06) runs after. People gets the deep cut too: the write
-path already knows every edge change, so maintained graph values (G13) and
-intersections-not-enumerations (G14) follow the same digging the campaign did
-on the feed — the tool mapping lives in `knowledge-base/scale/surfaces/people.md`. **Ownership:** planning record plus the
-new seams G01–G12 name; the existing bites it sequences (B01a–c, B02a/b,
-B03a/b, C05, C08, C09, C10b/c, Q01-VERIFY, IX-DATE) keep their home lanes —
-this queue orders them, it does not re-own them. Reserve exact functions with
-the existing API/media/security, acting-identity, social and marketing lanes.
-No runtime work before G01 banks; one change and one comparison per task;
-local tests first.
+**Plan:** [`scalability-gains.md`](scalability-gains.md) — V2 starts with two
+shared paths already implemented locally, verifies them, then selects one
+source-proven no-schema cleanup from the real baseline. The cloud campaign is
+closed: [closeout](research-closeout-2026-12-11.md). No paid runs or reopened
+leases. **Execution home:** [`knowledge-base/scale/`](../scale/README.md) for
+baselines and receipts; detailed V1 contracts and architectural proposals are
+preserved in [`scale/archive/v1/`](../scale/archive/v1/README.md).
 
-- [ ] **G01 — Baseline real web10 on the rack** — pinned production revision, disposable node, ordinary Social requests. Primary subjects in order: the Discover board (chronological page + one ranked dial read at deep offsets), the People tab (directory with mutuals + following/followers filters), one Following feed page, plus a short repeatable burst. Wall time, worker CPU, db call count, rows/bytes per statement, exact responses; stage-level cost breakdown per surface. Samples the read families, not the lenses (Watch/Shorts/Music/search/groups are family riders — `knowledge-base/scale/cross-surface.md`), so one baseline covers the app. Decides G03/G09/G11 priority and the G10 shape. A verified short-burst result, not a capacity claim.
-- [ ] **G02 — Verify the merged serving wins on the target build** — (a) `RequestLogWriter` queue saturation + shutdown drain on the rack (6.37.9 is already merged; verify, don't reimplement); (b) batched-readable rollout gates B01a/B01b/B01c; (c) Q01-VERIFY actual-host acceptance. One verification PR per item, each with its receipt.
-- [ ] **G11 — People: stop re-counting followers per person** — source-proven fan-out: `getFollowersCount` (social `data/follows.ts`) pages a person's entire followers group in 100-row chunks (and throws on mid-count membership change, degrading to 0); the following/followers lists call it per person; directory mutuals do a full `getGroupMembers` read per card (even on the "all" tab). Fix: per-page follower counts through the node's existing single-query `_get_group_member_counts` aggregate (the D0 directory already serves `follower_count` from it), per-person loop only as fallback. Gates: counts exact vs the per-person read at 1/10/100 incl. private/denied/changed-mid-count; budgets pinned; no new node surface without a separate D60 design review.
-- [ ] **G03 — Tally read seam (D114 as product work; shared substrate)** — gated by G01. Generic `(doc_id, counter_name, scope_key, value UInt64)` satellite maintained at write; the app names the counters as recipe data; the node enforces reader access + scope completeness (I3, never cached authority). Consumers: the Discover ranked board's engagement join (replacing its two whole-collection GROUP BY scans — the docstring's explicit "no maintained counter table" choice), the Discover screen's capped 500+500 `enrichBoard` document reads (reactions/comments/reposts/views become exact I3-scoped lookups), `readFeedEngagementCounts`, and the profile-feed counts (C08). Gates before timing: exact values vs raw counts, denied reads, write→visible freshness. No Social-specific node table (D60); ≤500 code/test lines per API→ClickHouse authorization PR.
-- [ ] **G09 — Discover: a better way to read the board** — three bounded changes, one at a time, each vs the G01 baseline with exact ordered parity: (1) rank from the tally (G03) instead of the two whole-collection scans in `clickhouse.py:2989`; (2) a bounded candidate window — computed once, dial settings re-sorting the window at read instead of re-ranking the whole board; D60-constrained (app-level materialization via ordinary primitives or a genuinely generic query-engine capability), IX-DATE the first storage investigation in the shared-typed-indexes lane; (3) keyset pagination instead of `LIMIT/OFFSET` on the board read. Design doc + local prototype before integration.
-- [ ] **G12 — Discover: one board pool, not two** — promote batching C05: GlobalSearch's two identical `readDiscoverFeed(null, 50)` reads share the one in-flight pool; independent category state/filtering/errors; fenced on credential/account change.
-- [ ] **G07 — C10b: batch the list enrichment** (from the batching queue) — bounded-chunk latest profile text + reused list counts for followers and following lists; missing/denied fallbacks and human follow state; budgets at 1/10/100.
-- [ ] **G13 — Maintained membership counters (the deep G11)** — `group_members` carries the edge sequence (`joined_at`) but every read pays a `QUALIFY` dedup window until background merge; the write path already knows every edge change. Platform-maintained active-member values per group (D113/D114 fanout family; the platform maintaining its own structures — D60-clean), served only while matching the raw deduplicated count, drift reconciliation + freshness gate, then G11's batched scan becomes a lookup. Second satellite value: the latest-followers window (creator "latest followers" hot case: scan+sort → seek). Gates in `knowledge-base/scale/surfaces/people.md`.
-- [ ] **G14 — Mutuals as an intersection, not an enumeration (the deep G08)** — the "N mutual friends" primitive in generic form: *shared membership of groups I can read, against a principal I control*. One statement per page: `count(DISTINCT members ∩ my own memberships)` — I3-clean by construction (my memberships are my scope; no other reader's state revealed). Replaces the per-card `getGroupMembers` fan-out; a dedicated intersection layout (vs the join) is the shared-typed-indexes lane's next investigation after IX-DATE. Gate: equal to the per-card enumeration at 1/10/100, one statement, hidden/denied/edge cases included.
-- [ ] **G08 — Bound the mutuals enumeration (fallback track)** (from the batching queue) — bounded/backgrounded per-card reads while G14's gates pass; exactness across membership pagination and hidden-member denial. G14 supersedes it when it lands.
-- [ ] **G04 — Prepare-path batching** — promote B02a/B02b (owner-scoped media metadata) + B03a/B03b (face-prepare dedupe) + C09 (Following-aggregate consolidation) from the [batching queue](#lane-batching-performance-coordination-queue); source-verified N+1s on every feed page; each keeps its own claim, gates and one-comparison rule.
-- [ ] **G05 — Windowed preparation on the node prepare pass** — gated by G01 (prepare pass scanning a broad candidate universe). Identities first, canonical rules second per the [research contract](../../research/experiments/costfn/DAU-WINDOWED-PREPARATION.md); one change, one comparison, exact ordered parity.
-- [ ] **G06 — Shared query forms: measure reuse before infrastructure** — hits/misses for generic forms separately from reader-specific values on real first-use and repeat traffic; compiler CPU before any Rust proposal. Bounded product implementation only if the data justifies it (immutable checksummed SQL, per-request constrained/rebound slots, live policy checks, no cached authorization). No Valkey, no Rust, until measured.
-- [ ] **G10 — Research on the system itself (early next year, separately admitted)** — after the gains are absorbed: sustained windows at the realism-contract rates (1M-account day: 2.9 average / 15 peak reads/s; 73 MB/read disk line) on the rack (64 threads / 128 GiB / 1.09 GB/s disk) with the drain gate. The machine measured is the machine web10 lives on. Separate operator directive; no automatic continuation.
+This lane owns the plan and receipt coordination; runtime files stay with the
+existing API/social/marketing lanes. One change and one comparison per task;
+local tests first. No new persistent tables, cache infrastructure, or write
+projections in V2 by default. Rack work requires separate authorization.
+
+- [ ] **G01 — Simple real-app baseline** — pinned build; serially open one representative Discover, People, Profile, Groups and Following path under ordinary conditions. Record exact responses, end-to-end latency, worker CPU, DB calls/rows/bytes, and stage ownership. No concurrency, burst, ramp or stress phase. Receipt under `knowledge-base/scale/baselines/`; not capacity proof. Separate rack authorization required.
+- [ ] **G02 — Verify the shared wins on the target build** — request-log writer queue saturation/shutdown drain; batched-readable B01 rollout gates. Verify the merged code; do not reimplement it. Receipt under `knowledge-base/scale/receipts/`.
+- [ ] **V2-W1 — Bounded write-contention smoke** — one small fixed overlap of ordinary post writes on disposable data; reconcile documents, attachments and request-log writer counters after drain. No ramp, sustained offer or capacity claim.
+- [ ] **V2-01 — People list count reuse**
+- [ ] **V2-02 — Profile follower count/follow-state seam** (exact following total remains unresolved)
+- [ ] **V2-03 — Batch group-card faces**
+- [ ] **V2-04 — Group media count tradeoff** (only if removing/delaying the exact total is acceptable)
+- [ ] **V2-05 — Batch feed prepare** (only if baseline shows material per-row work)
+- [ ] **V2-06 — Share GlobalSearch's identical board request**
+- [ ] **V2-07 — Keyset deep pages** (only if baseline shows offset cost)
+- [ ] **V2-08 — Measure query-form reuse; no cache/port without evidence**
+
+The rationale, acceptance gates and exact scope for every item live only in
+[`scalability-gains.md`](scalability-gains.md); this lane mirrors status.
+
+**Deferred, not active lane items:** V1 G03/G09(2)/G13/G19(b), D113 fanout,
+production tallies, graph/media projections, new caches and language rewrites.
+Reopen only after evidence and a separate migration/lifecycle design.
 
 ### Lane: social-join-entry
 
