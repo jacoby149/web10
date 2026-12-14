@@ -1,3 +1,6 @@
+6.40.8 || 13.12.2026
+docs(scale): add one bounded write-contention smoke beside the serial G01 baseline: a single small overlap of ordinary post writes on disposable data, checking exact documents/attachments and the request-log writer's pending/dropped/failed/written counters after drain. Explicitly exclude ramps, repeated offers, saturation hunts, sustained load and capacity claims. No runtime/schema change.
+
 6.40.7 || 13.12.2026
 docs(scale): narrow G01 to a simple serial real-app baseline of ordinary Discover, People, Profile, Groups and Following paths. Remove the inherited short-burst language; explicitly exclude concurrency, ramps and stress phases. Keep exact responses, request/DB measurements and separate rack authorization. No load-test or capacity claim.
 

@@ -38,7 +38,10 @@ redesign.
    is a short baseline, not the closed paid research campaign.
 2. **Verify the two shared wins** on the target build; do not reimplement them
    if already present.
-3. **Choose one no-schema surface cleanup from the checklist**, compare
+3. **Run one bounded write-contention smoke** on a disposable node to check
+   ordinary inserts and request metadata logging overlap without loss. No ramp,
+   sustained phase or capacity claim.
+4. **Choose one no-schema surface cleanup from the checklist**, compare
    before/after, retain exact behavior and record the receipt. Repeat only where
    measured data justifies.
 

@@ -11,7 +11,8 @@ shelved, not an active execution queue. See the
 The **single detailed checklist** is
 [`scalability-gains.md`](scalability-gains.md). Scale V2 prioritizes verifying
 the request-log writer and batched-readable resolver already in code, then
-choosing one no-schema surface cleanup from a short real-app baseline. The V1
+running one bounded write-contention smoke and choosing one no-schema surface
+cleanup from a short real-app baseline. The V1
 G03–G19 architecture queue is archived; tallies, counters, candidate windows
 and fanout are not default work.
 

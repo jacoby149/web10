@@ -18,6 +18,13 @@ chooses which candidates are worth doing. This is not a 100k/1M capacity claim.
   request-log writer's saturation/shutdown drain and batched-readable rollout
   gates. If already present, verify; do not reimplement. Receipt under
   `knowledge-base/scale/receipts/`.
+- [ ] **V2-W1 — One bounded write-contention smoke.** On the disposable baseline
+  node, submit one small fixed overlap (suggested: four concurrent ordinary post
+  creates to the same test group). Record completion times and event-loop lag;
+  verify each canonical document and attachment exists exactly once; compare
+  `RequestLogWriter.snapshot()` before/after and after drain for pending, dropped,
+  failed and written rows. No ramp, repeated offer, saturation hunt or sustained
+  phase; this detects obvious serialization/loss, not scale capacity.
 
 ## V2 candidate gains — no new tables by default
 

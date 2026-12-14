@@ -239,6 +239,7 @@ projections in V2 by default. Rack work requires separate authorization.
 
 - [ ] **G01 — Simple real-app baseline** — pinned build; serially open one representative Discover, People, Profile, Groups and Following path under ordinary conditions. Record exact responses, end-to-end latency, worker CPU, DB calls/rows/bytes, and stage ownership. No concurrency, burst, ramp or stress phase. Receipt under `knowledge-base/scale/baselines/`; not capacity proof. Separate rack authorization required.
 - [ ] **G02 — Verify the shared wins on the target build** — request-log writer queue saturation/shutdown drain; batched-readable B01 rollout gates. Verify the merged code; do not reimplement it. Receipt under `knowledge-base/scale/receipts/`.
+- [ ] **V2-W1 — Bounded write-contention smoke** — one small fixed overlap of ordinary post writes on disposable data; reconcile documents, attachments and request-log writer counters after drain. No ramp, sustained offer or capacity claim.
 - [ ] **V2-01 — People list count reuse**
 - [ ] **V2-02 — Profile follower count/follow-state seam** (exact following total remains unresolved)
 - [ ] **V2-03 — Batch group-card faces**

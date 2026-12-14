@@ -27,4 +27,6 @@ Any Social request
 “Cross-cutting” means these are shared code paths, **not** that every surface
 gets an equal or measurable gain. The research receipts establish the specific
 workloads they ran; the V2 baseline determines which remaining surface cleanup
-is worth doing.
+is worth doing. V2 also has one separate, bounded overlap smoke for ordinary
+write contention: a few simultaneous writes and their metadata-log drain, not a
+rate ramp or load/capacity claim.
