@@ -1,3 +1,6 @@
+6.40.7 || 13.12.2026
+docs(scale): narrow G01 to a simple serial real-app baseline of ordinary Discover, People, Profile, Groups and Following paths. Remove the inherited short-burst language; explicitly exclude concurrency, ramps and stress phases. Keep exact responses, request/DB measurements and separate rack authorization. No load-test or capacity claim.
+
 6.40.6 || 13.12.2026
 docs(scale): make `knowledge-base/strategy/scalability-gains.md` the one canonical V2 checklist, with G01/G02 and eight explicit no-schema candidates, each gated by baseline/evidence and exact before/after. Remove the duplicated candidate menu from the scale README; keep the parallel lane as a status mirror. Keep stateful tally/counter/candidate-window/fanout work explicitly deferred and retain V1 in the archive. No runtime/schema change.
 

@@ -237,7 +237,7 @@ existing API/social/marketing lanes. One change and one comparison per task;
 local tests first. No new persistent tables, cache infrastructure, or write
 projections in V2 by default. Rack work requires separate authorization.
 
-- [ ] **G01 — Short real-app baseline** — pinned build, one representative Discover, People, Profile, Groups and Following request, plus a short repeatable burst. Record exact responses, end-to-end latency, worker CPU, DB calls/rows/bytes, and stage ownership. Receipt under `knowledge-base/scale/baselines/`; short baseline, not capacity proof. Separate rack authorization required.
+- [ ] **G01 — Simple real-app baseline** — pinned build; serially open one representative Discover, People, Profile, Groups and Following path under ordinary conditions. Record exact responses, end-to-end latency, worker CPU, DB calls/rows/bytes, and stage ownership. No concurrency, burst, ramp or stress phase. Receipt under `knowledge-base/scale/baselines/`; not capacity proof. Separate rack authorization required.
 - [ ] **G02 — Verify the shared wins on the target build** — request-log writer queue saturation/shutdown drain; batched-readable B01 rollout gates. Verify the merged code; do not reimplement it. Receipt under `knowledge-base/scale/receipts/`.
 - [ ] **V2-01 — People list count reuse**
 - [ ] **V2-02 — Profile follower count/follow-state seam** (exact following total remains unresolved)

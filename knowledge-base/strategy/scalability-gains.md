@@ -8,12 +8,12 @@ chooses which candidates are worth doing. This is not a 100k/1M capacity claim.
 
 ## Gate the work
 
-- [ ] **G01 — Short real-app baseline.** On a pinned build, capture one
-  representative Discover, People, Profile, Groups and Following request,
-  plus a short repeatable burst. Record exact responses, end-to-end latency,
-  worker CPU, database calls, rows/bytes and stage ownership. Receipt under
-  `knowledge-base/scale/baselines/`. This is not a capacity test; a rack run
-  needs separate authorization.
+- [ ] **G01 — Simple real-app baseline.** On a pinned build, serially open one
+  representative Discover, People, Profile, Groups and Following path under
+  ordinary conditions. Record exact responses, end-to-end latency, worker CPU,
+  database calls, rows/bytes and stage ownership. No concurrency, burst, ramp
+  or stress phase. Receipt under `knowledge-base/scale/baselines/`; this is not
+  a capacity test, and a rack run needs separate authorization.
 - [ ] **G02 — Verify the two shared wins on the target build.** Check the
   request-log writer's saturation/shutdown drain and batched-readable rollout
   gates. If already present, verify; do not reimplement. Receipt under
