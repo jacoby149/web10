@@ -239,8 +239,17 @@ projections in V2 by default. Rack work requires separate authorization.
 
 - [ ] **G01 — Short real-app baseline** — pinned build, one representative Discover, People, Profile, Groups and Following request, plus a short repeatable burst. Record exact responses, end-to-end latency, worker CPU, DB calls/rows/bytes, and stage ownership. Receipt under `knowledge-base/scale/baselines/`; short baseline, not capacity proof. Separate rack authorization required.
 - [ ] **G02 — Verify the shared wins on the target build** — request-log writer queue saturation/shutdown drain; batched-readable B01 rollout gates. Verify the merged code; do not reimplement it. Receipt under `knowledge-base/scale/receipts/`.
-- [ ] **V2-01 — First contained surface cleanup** — after G01, choose one measured no-schema read fan-out (People/Profile existing count seams, group-face batching, or Feed prepare batching). Preserve exact outputs/permissions; one fix and one before/after receipt.
-- [ ] **V2-02 — Group media count tradeoff** — only if G01 shows the repeated history scan matters and the product accepts removing/delaying the exact “N photos” total. No maintained counter in V2.
+- [ ] **V2-01 — People list count reuse**
+- [ ] **V2-02 — Profile follower count/follow-state seam** (exact following total remains unresolved)
+- [ ] **V2-03 — Batch group-card faces**
+- [ ] **V2-04 — Group media count tradeoff** (only if removing/delaying the exact total is acceptable)
+- [ ] **V2-05 — Batch feed prepare** (only if baseline shows material per-row work)
+- [ ] **V2-06 — Share GlobalSearch's identical board request**
+- [ ] **V2-07 — Keyset deep pages** (only if baseline shows offset cost)
+- [ ] **V2-08 — Measure query-form reuse; no cache/port without evidence**
+
+The rationale, acceptance gates and exact scope for every item live only in
+[`scalability-gains.md`](scalability-gains.md); this lane mirrors status.
 
 **Deferred, not active lane items:** V1 G03/G09(2)/G13/G19(b), D113 fanout,
 production tallies, graph/media projections, new caches and language rewrites.

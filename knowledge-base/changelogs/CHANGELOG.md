@@ -1,3 +1,6 @@
+6.40.6 || 13.12.2026
+docs(scale): make `knowledge-base/strategy/scalability-gains.md` the one canonical V2 checklist, with G01/G02 and eight explicit no-schema candidates, each gated by baseline/evidence and exact before/after. Remove the duplicated candidate menu from the scale README; keep the parallel lane as a status mirror. Keep stateful tally/counter/candidate-window/fanout work explicitly deferred and retain V1 in the archive. No runtime/schema change.
+
 6.40.5 || 12.12.2026
 docs(scale): replace the overbuilt V1 active queue with Scale V2: verify the two cross-cutting wins already in code (off-loop request metadata logging and batched readable resolution), then pick one measured no-schema surface cleanup. Clarify that the wins are shared but workload-dependent, not uniform speedups; distinguish request metadata logging from content/delivery/view writes; hold tallies, graph/media counters, candidate windows, D113 fanout and cache/language projects pending evidence plus separate migration/lifecycle design. Archive V1 plans/contracts/diagrams while retaining baselines, receipts and harness; keep compatibility pointers for historical links. Update strategy, lane, plan and repo orientation docs. No runtime/schema change.
 

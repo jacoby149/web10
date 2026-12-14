@@ -1,65 +1,89 @@
-# Scalability Gains V2: shared-path first
+# Scale V2 checklist: shared wins, then small measured cleanups
 
-**Status: V2 scope, 12 December 2026.** V1's detailed G03–G19 architecture
-queue and per-surface contracts are preserved in the
-[V1 archive](../scale/archive/v1/README.md). V2 is deliberately smaller: start
-with shared request-path changes already present in code, verify them, then make
-one source-proven, no-schema surface cleanup at a time.
+**This is the one active checklist.** V1's G03–G19 architecture queue is
+archived at [`knowledge-base/scale/archive/v1/`](../scale/archive/v1/README.md).
+V2 prefers existing generic paths and no new persistent state. Each checked
+candidate requires its own exact before/after comparison; baseline evidence
+chooses which candidates are worth doing. This is not a 100k/1M capacity claim.
 
-## What is already supported by research
-
-1. **Request metadata off the ASGI loop.** A bounded background writer moved
-   ordinary request-log inserts out of request handling. One 15-feed/s
-   calibration completed 884/900 in-window, had zero outstanding at +3s and
-   reconciled all 4,992 metadata inserts. It was not a same-guest randomized
-   A/B, a distinct-reader capacity pass, or proof of rollout. The writer is
-   already merged; verify it, don't rebuild it.
-2. **Batched readable-group resolution.** At K=1000, the measured read resolver
-   was 7,535.7ms per-group vs 214.0ms batched. It batches membership/grant
-   metadata while preserving live per-request authorization; it does not add a
-   permission cache or schema. The batched default is local; real-schema and
-   rollout gates remain open. At K=1, fixed batch overhead can be slower.
-
-These are genuinely shared node paths, so they can benefit multiple app
-surfaces. They are **not** a promise that every screen improves equally: the
-writer only helps when request logging blocks the event loop, and readable
-batching mainly helps high-K reads. The research workload was feed-shaped; it
-did not establish production latency on every screen or whole-system capacity.
-
-## Order of work
+## Gate the work
 
 - [ ] **G01 — Short real-app baseline.** On a pinned build, capture one
   representative Discover, People, Profile, Groups and Following request,
   plus a short repeatable burst. Record exact responses, end-to-end latency,
-  worker CPU, database calls, rows and bytes, and stage ownership. This is a
-  baseline, not a capacity test. A rack run needs separate authorization.
-- [ ] **G02 — Verify the two shared wins on the target build.** Check request-log
-  queue saturation/shutdown drain and the batched-readable B01 rollout gates.
-  If the target already has the change, verify it; do not reimplement it.
-- [ ] **V2-01 — Choose one contained surface cleanup from G01.** Start with a
-  source-proven read fan-out that can reuse existing generic seams: People/Profile
-  counts, group-face batching, or a feed prepare batch. One change, one exact
-  before/after comparison, one receipt. Do not bundle unrelated surfaces into a
-  single PR.
-- [ ] **V2-02 — Consider UI-cost tradeoffs separately.** Removing the group
-  media-page full-history count is no-schema work, but loses/delays the exact
-  “N photos” total. Only take it if the baseline shows the scan matters and the
-  product accepts that behavior.
+  worker CPU, database calls, rows/bytes and stage ownership. Receipt under
+  `knowledge-base/scale/baselines/`. This is not a capacity test; a rack run
+  needs separate authorization.
+- [ ] **G02 — Verify the two shared wins on the target build.** Check the
+  request-log writer's saturation/shutdown drain and batched-readable rollout
+  gates. If already present, verify; do not reimplement. Receipt under
+  `knowledge-base/scale/receipts/`.
 
-Receipts live under [`../scale/receipts/`](../scale/receipts/); the baseline
-format is in [`../scale/baselines/`](../scale/baselines/) and
-[`../scale/harness/README.md`](../scale/harness/README.md). Report command
-counts/rows/bytes separately from latency. Exact response and permission
-semantics remain gates.
+## V2 candidate gains — no new tables by default
 
-## Explicitly outside V2 by default
+Only take a candidate if G01 shows its path matters. Keep each as one change,
+one comparison and one receipt.
 
-No production tally tables, maintained membership/media counters, persisted
-Discover candidate window, D113 fanout, new cache infrastructure, or Rust port
-is part of this pass. Those are stateful or semantics-heavy changes. Reopen one
-only if the real baseline proves the cost is material and a separate design
-covers schema/backfill, write maintenance, freshness, reconciliation and
-rollback. A measured research result is not automatic production approval.
+- [ ] **V2-01 — People list counts:** reuse the node's existing batched
+  `_get_group_member_counts` result instead of paging each target's followers
+  group. Preserve exact counts, private/denied behavior and the fallback for
+  keys the aggregate cannot see.
+- [ ] **V2-02 — Profile follower count + follow state:** use the existing
+  `groups/detail` count and `is_member` seam in place of serial follower pages
+  and a full `getMyGroups()` yes/no check. Unify directory/profile count
+  semantics. The exact unbounded following total remains unresolved; do not
+  call one `by-user` page a total.
+- [ ] **V2-03 — Group-card faces:** resolve page group identities in batches
+  instead of two D73 calls per card. Keep unreadable/missing faces as local
+  fallbacks and retain the shared Social/marketing card behavior.
+- [ ] **V2-04 — Group media page:** consider removing the full-history `count()`
+  on every page turn and use page-length `hasMore`. Gate on whether the product
+  accepts dropping/delaying the exact photo total; a full last page may cause
+  one extra empty request. No maintained media counter in V2.
+- [ ] **V2-05 — Feed prepare:** batch distinct media/face metadata reads only
+  where G01 confirms per-row preparation is material. Keep uploader authority,
+  exact media URLs, and ordered response parity.
+- [ ] **V2-06 — GlobalSearch board pool:** share the identical in-flight board
+  read for Video and Posts categories; preserve independent filtering/state and
+  fence by account/credentials.
+- [ ] **V2-07 — Deep-page cursor:** consider keyset pagination only if G01 shows
+  deep-offset cost is material. Prove stable ordering and exact pages; do not
+  persist a candidate window as part of this change.
+- [ ] **V2-08 — Query-form measurement:** measure generic-form reuse and compiler
+  CPU before proposing caches, Valkey or a Rust rewrite. Measurement first;
+  no infrastructure is implied.
 
-**V2 success is less repeated work with the same canonical data and access
-rules—not an architecture rewrite or an unsupported 100k/1M claim.**
+## Why the two shared wins are first
+
+- **Off-loop request metadata writer:** ordinary log inserts no longer occupy
+  the ASGI event loop. The research calibration reconciled all 4,992 metadata
+  writes and improved its 15-feed/s completion result. This affects any API
+  surface only when that log insert was blocking. It does **not** move content,
+  delivery-impression or view-event writes into the background.
+- **Batched readable-group resolution:** the node checks a candidate set in
+  byte-bounded chunks while preserving live membership and group-grant rules.
+  K=1000 measured 7,535.7 ms per-group vs 214.0 ms batched; at K=1 the batch
+  fixed cost can be slower. It is a high-K shared-path win, not “every screen is
+  35× faster.”
+
+The experiments were feed-shaped. These mechanisms are shared by other
+surfaces, but their exact latency benefit on Discover, People, Profile and
+Groups needs the G01 baseline. The source audits do show specific costly
+subpaths—not that those entire surfaces are badly designed.
+
+## Deferred from V2
+
+- Production engagement tallies, maintained membership counts/windows, and
+  group-media counters: persistent state and write maintenance require a
+  measured need plus migration/backfill, freshness, reconciliation and rollback.
+- Persisted Discover candidate windows and D113 fanout: separate data-placement,
+  ranking/recall and lifecycle decisions; not a quick read cleanup.
+- View-count aggregate: research cut rows/bytes, but the measured cell was
+  132 ms raw vs 168 ms aggregated with essentially flat HTTP wall time; not an
+  easy latency win or production rollout.
+- New caches, Valkey and Rust: not justified by the available production
+  traffic evidence.
+
+No paid cloud experiments, reopened leases, schema migration, deployment or
+capacity claim is authorized here. The historical V1 contracts/diagrams remain
+available in the [archive](../scale/archive/v1/README.md).

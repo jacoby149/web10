@@ -21,27 +21,14 @@ Receipts: [request-log writer](../../research/experiments/costfn/evidence/dau-ap
 [K1000 readable resolution](../../research/experiments/costfn/K1000-RESULTS.md),
 [resolver rollout and limits](../security/scans/2026-11/readable-resolution-default.md).
 
-## Surface cleanups: small, measured, no new tables by default
+## One active checklist
 
-These are source-observed candidates, not a commitment to redesign every
-screen. G01 chooses the first one by real wall time/rows/bytes:
-
-- **People/Profile:** follower-count helpers page through follower groups per
-  person; reuse the node's existing batched member-count/detail seams. The
-  exact scalable “following total” is still unresolved.
-- **Groups:** resolving faces per group makes call count grow with cards; batch
-  the page. The media grid recounts full group history on each turn; removing
-  that count is simpler, but trades away the immediate exact total.
-- **Feed/Discover:** prepare has per-row metadata reads and some reads aggregate
-  engagement broadly. Batch prepare if the baseline says it matters. Do not
-  add counters merely because they look elegant on a diagram.
-- **Watch/Shorts/Music/search:** these often ride the same board/feed queries;
-  first prove which shared read they use. Do not create lens-specific copies of
-  an optimization.
-
-The findings are source-specific: some People/Profile/Groups/Feed subpaths do
-have avoidable fan-out. That is not evidence that each whole surface is badly
-designed, or that every path needs new machinery.
+The only detailed task checklist is
+[`strategy/scalability-gains.md`](../strategy/scalability-gains.md). This
+folder is its evidence home (baselines, receipts and harness), not a second
+surface-by-surface queue. The source audit found some costly People/Profile/
+Groups/Feed subpaths; it did not establish that every whole surface needs
+redesign.
 
 ## V2 order and fences
 
@@ -51,8 +38,9 @@ designed, or that every path needs new machinery.
    is a short baseline, not the closed paid research campaign.
 2. **Verify the two shared wins** on the target build; do not reimplement them
    if already present.
-3. **Choose one no-schema surface cleanup**, compare before/after, retain exact
-   behavior and record the receipt. Repeat only where measured data justifies.
+3. **Choose one no-schema surface cleanup from the checklist**, compare
+   before/after, retain exact behavior and record the receipt. Repeat only where
+   measured data justifies.
 
 **Not V2 by default:** production tally tables, maintained graph/media counters,
 persisted Discover candidate windows, D113 fanout, new caches or a Rust rewrite.

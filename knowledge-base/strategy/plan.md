@@ -6,31 +6,18 @@ shelved, not an active execution queue. See the
 
 - [✓ 6.40.0 local docs] **AI-USE-THEORY-LUNA-PCOT** — create a standalone, progressive Luna-only PCOT guide: compare viable approaches before coding; append meaningful interpretation changes; keep stated facts, inference, decision and authorization distinct; preserve explicit holds. Keep the core AI Use Theory model-agnostic; rely on harness/session identity and fail closed if unavailable. No runtime behavior change.
 
-## Scalability Gains V2 — shared-path first
+## Scalability Gains V2 — one active checklist
 
-V2 keeps the user/data model simple. First verify two cross-cutting changes
-already in code: **request metadata writes off the ASGI loop** and
-**batched readable-group resolution**. Then use one short real-app baseline to
-choose one contained, no-schema surface cleanup. The V1 G03–G19 architecture
-queue is archived; production tallies, counters, candidate windows and fanout
-are not V2 defaults.
+The **single detailed checklist** is
+[`scalability-gains.md`](scalability-gains.md). Scale V2 prioritizes verifying
+the request-log writer and batched-readable resolver already in code, then
+choosing one no-schema surface cleanup from a short real-app baseline. The V1
+G03–G19 architecture queue is archived; tallies, counters, candidate windows
+and fanout are not default work.
 
-[Active V2 plan](scalability-gains.md) · [Scale program](../scale/README.md) ·
+[Scale evidence home](../scale/README.md) ·
 [V1 archive](../scale/archive/v1/README.md) ·
 [Research closeout](research-closeout-2026-12-11.md).
-
-- [ ] **G01 — Real-app baseline** — pinned build; representative Discover,
-  People, Profile, Groups and Following requests; exact outputs, latency, worker
-  CPU, DB calls/rows/bytes and stage breakdown. Short baseline, not capacity
-  proof; rack use needs separate authorization.
-- [ ] **G02 — Verify shared wins** — request-log writer queue/drain and
-  batched-readable rollout gates. Verify, don't reimplement.
-- [ ] **V2-01 — One contained cleanup** — choose from measured People/Profile
-  count reuse, group-face batching, or feed prepare batching; one change and one
-  before/after receipt.
-- [ ] **V2-02 — Group media UI tradeoff** — only if baseline shows the full
-  recount matters and the exact-total label can be removed/delayed. No maintained
-  media counter in V2.
 
 ### Closed research records (historical; not a live run queue)
 
