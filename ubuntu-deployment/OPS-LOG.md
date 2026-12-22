@@ -3,6 +3,20 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 22.12.2026 02:34 HST — OpenCode (djibouti) — restore VM 100 to original Ubuntu SSD
+did: After explicit approval, stopped VM 100 on the clone, changed `scsi0`
+to `/dev/disk/by-id/ata-SanDisk_SSD_PLUS_2000GB_23306R800099`, and started
+the guest. Verified the target serial and that the host had not mounted the
+original disk before the switch. Saved a copy of the resulting VM config in
+the workspace's gitignored `.context/proxmox-host/` directory. No host reboot,
+disk format, router change, or DNS change.
+state: `all-spark` answered SSH at its original LAN address. During Docker
+startup HTTPS was initially unavailable; subsequent checks returned HTTP 200
+from the guest directly and from the public apex and API docs URLs. This does
+not verify the health of every container.
+next: Keep the clone out of VM 100. Retain the serial-based disk path so
+Linux device renumbering cannot silently attach the clone again.
+
 ## 22.12.2026 02:32 HST — OpenCode (djibouti) — VM 100 disk switch blocked by guest shutdown
 did: Traced the public outage to an unreachable Ubuntu guest and found VM 100
 still attached to the backup clone via `/dev/sda`. Verified the original
