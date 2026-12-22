@@ -3,6 +3,17 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 22.12.2026 02:32 HST — OpenCode (djibouti) — VM 100 disk switch blocked by guest shutdown
+did: Traced the public outage to an unreachable Ubuntu guest and found VM 100
+still attached to the backup clone via `/dev/sda`. Verified the original
+Ubuntu SSD by serial and checked that the host had not mounted it. Backed up
+the VM config to `/root/vm100-pre-disk-switch.tQSoe0m9` and off-host. Requested
+a graceful shutdown with `qm shutdown 100 --timeout 35 --forceStop 0`.
+state: Shutdown timed out; VM 100 remains running on the clone. No disk
+attachment, guest disk, or host network change was made by this operation.
+next: Shut down from inside the guest if possible; otherwise get approval to
+force-stop VM 100 before switching it to the original SSD's stable path.
+
 ## 22.12.2026 02:26 HST — OpenCode (djibouti) — persist R630 Proxmox uplink
 did: Confirmed the host was the R630 and `eno4` was the forwarding physical
 uplink on `vmbr0`. Backed up `/etc/network/interfaces` to
