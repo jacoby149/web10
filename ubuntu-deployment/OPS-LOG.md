@@ -3,6 +3,19 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 22.12.2026 02:26 HST — OpenCode (djibouti) — persist R630 Proxmox uplink
+did: Confirmed the host was the R630 and `eno4` was the forwarding physical
+uplink on `vmbr0`. Backed up `/etc/network/interfaces` to
+`/etc/network/interfaces.pre-eno4.fHKvuVIy`. Changed the manual interface and
+bridge port from `nic0` to `eno4` after validating the candidate with `ifquery`.
+Left the management address and gateway unchanged. Saved a checksum-matched
+off-host copy in the workspace's gitignored `.context/proxmox-host/` directory.
+state: Fresh SSH succeeded after the write; `eno4` had carrier, `vmbr0` kept its
+management address, and Proxmox reported VM 100 running. No network reload or
+reboot was performed.
+next: Verify host and VM connectivity at the next planned reboot; do not reboot
+solely for this check while the host is serving.
+
 ## 22.11.2026 22:55 — OpenCode (paris-v1 / jacoby149/whitelabel-details) — host audit, key provisioning, and insurance clone for the R630 move
 did:
   - Operator approved the R630 serving-machine purchase and move
