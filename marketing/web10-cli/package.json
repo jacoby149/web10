@@ -23,6 +23,6 @@
   },
   "homepage": "https://github.com/jacoby149/web10#readme",
   "dependencies": {
-    "inquirer": "^14.2.0"
+    "inquirer": "^16.0.1"
   }
 }
