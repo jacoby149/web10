@@ -12,7 +12,7 @@
     "peer": "^1.0.2"
   },
   "devDependencies": {
-    "typescript": "~7.0.2",
+    "typescript": "~7.1.2",
     "@types/jsonwebtoken": "^9.0.0",
     "@types/node": "^26.4.0"
   }
