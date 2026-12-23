@@ -3,6 +3,23 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — checkpointed research archive transfer
+did:
+  - Identified all three outstanding media keys as files from the archived
+    synthetic 1M benchmark (19,733,122,061 bytes), not customer media. Native
+    source reads sampled each object's start, middle, and end successfully.
+  - Started an allowlisted, single-worker copy from Debian, using the old TLS
+    origin's LAN address rather than relaying via the laptop. Bounded ranges
+    are bound to the source ETag with durable checkpoints and adaptive range
+    retries. The first file checkpointed 503,316,480 bytes. The runner requires
+    the original manifest SHA-256 before upload, conditional multipart
+    completion on Debian, and a full destination SHA-256 readback.
+  - Separately copied the five upload-state objects; both sides report five
+    objects and 80 bytes. Final key-and-size census is queued behind the archive
+    worker, not yet a pass.
+state: Archive worker running at this checkpoint. No ACLs, routing, or old VM
+  data changed. The private replica is not admitted as the live writer.
+
 ## 23.12.2026 — OpenCode (ashgabat) — direct MinIO repair attempt
 did:
   - The old HTTPS proxy path twice returned a short stream for a 16 MiB
