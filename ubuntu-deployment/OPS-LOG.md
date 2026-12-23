@@ -3,6 +3,18 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — confirmed production with Ubuntu powered off
+did:
+  - Gracefully shut down Ubuntu VM 100 at operator request. Proxmox reported
+    VM 100 stopped and Debian VM 102 running. No VM, disk, or snapshot deleted.
+  - With Ubuntu stopped, public production storefront and API readiness
+    returned HTTP 200. Fresh API-issued CDN avatar, thumbnail and HLS segment
+    ranges returned 206; HLS master/variant returned 200 and unsigned CDN and
+    private-origin media returns stayed 403.
+state: Production works without the Ubuntu guest running. Dev API is
+  unreachable as expected; its traffic and GitHub SSH deployment target have
+  not moved. This verifies live serving, not a hosted deployment to Debian.
+
 ## 23.12.2026 — OpenCode (ashgabat) — restored production CDN origin identity
 did:
   - Reproduced the Social media failure from the public query API. Fresh

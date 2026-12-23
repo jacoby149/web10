@@ -1,6 +1,6 @@
 # Debian rack cutover plan
 
-**Checkpoint: 23 December 2026. Production is live on Debian VM 102.** The router's web forwards moved after the final write sync. Ubuntu VM **100** stays intact and running for dev; its production API is stopped and production MinIO is off the old edge. Nothing was erased. The hosted `dev` proof and GitHub deployment target handoff are still open.
+**Checkpoint: 23 December 2026. Production is live on Debian VM 102.** The router's web forwards moved after the final write sync. Ubuntu VM **100** was then gracefully powered off and remains intact. Production and CDN media passed again with Ubuntu stopped; dev is currently unreachable because its route still points there. Nothing was erased. The hosted `dev` proof and GitHub deployment target handoff are still open.
 
 The goal is to move only web10 onto a clean guest and keep unrelated business data off the new serving machine. Keep Ubuntu intact during and after this cutover. This plan does not authorize a wipe.
 
@@ -17,6 +17,7 @@ The goal is to move only web10 onto a clean guest and keep unrelated business da
 | Deployment source fixes | Local commit `3aa372a6d` preserves MinIO credentials, supports separate SSH targets, selects the exact branch-tip event commit, and checks the commit served by the selected hostname. `actionlint` and 10 isolated deploy/smoke tests passed; both live Ubuntu stacks passed the read-only configuration and credential comparison. | A merged change, GitHub enrollment, or a hosted deploy to Debian. |
 | Production cutover | Fresh ClickHouse restore matched source counts. Both MinIO inventories and the scoped policy matched under the barrier. Both web forwards now point to Debian. All seven public production hostnames returned HTTP 200, the status manifest reports `4f835f28` / `6.39.3`, and a public signed video range returned HTTP 206. | A hosted Debian deploy, certificate renewal, connected browser/federation checks, or a shutdown test for Ubuntu-hosted dev. |
 | CDN origin recovery | Restored the existing read-only CDN identity missing from the object migration. Fresh public avatar and thumbnail requests returned 206, the HLS master and variant returned 200, and a signed segment returned 206. Unsigned CDN/private-origin reads remained 403. | Full browser playback, later-segment renewal, or all integration routes. |
+| Ubuntu shutdown | Proxmox reported Ubuntu stopped and Debian running. The storefront, API readiness, and fresh CDN avatar, thumbnail and HLS requests still passed. The old dev API was unreachable. | A dev migration, a hosted GitHub deploy, or permission to retire the old disk. |
 
 Counts and branch revisions above are receipts, not values to hard-code in the cutover. See [the ops log](OPS-LOG.md) for the receipts and [the rack lane](../knowledge-base/strategy/parallel-execution.md#lane-rack-deployment) for the work queue.
 
@@ -51,6 +52,6 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 
 ### 4. Retain Ubuntu; handle any retirement separately
 
-- [ ] Keep VM 100 and its data intact for the agreed verification window. Decide whether to leave it powered off or LAN-only based on the unrelated services it still supports. Do not leave it reachable from public web ingress.
+- [x] Power off VM 100 to verify production independence; leave it and its data intact. If it is started again for dev, keep its production writer fenced and do not restore public web ingress to it.
 - [ ] Account for the old guest disk by live inventory and serial, any insurance clone, snapshots, and backups. Confirm any retention or incident-handling obligations with the authorized data owner. Keep unrelated business records out of web10 exports and this repository.
 - [ ] **Later, only with explicit approval:** retire or sanitize the authorized devices and copies under the agreed procedure. Deleting a Proxmox VM definition is not proof that a disk or backup was sanitized.

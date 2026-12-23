@@ -12,6 +12,10 @@ Read it fully before your first SSH — connection procedure, diagnosis
 sequence, current known breakage, and the rules. Log every session in
 `OPS-LOG.md`.
 
+**Required for every rack app VM:** pass the [network isolation gate](AGENT-OPS.md#rack-vm-network-isolation-required)
+before starting the real workload, loading real data or credentials, or
+opening public ingress. This includes demo VMs and clones/restores.
+
 For the rack migration status and go/no-go checklist, see the
 [Debian cutover plan](DEBIAN-CUTOVER.md). Production now serves from Debian;
 dev and the hosted deployment handoff remain separate follow-up work.

@@ -30,6 +30,31 @@ agents.
    parallel agents avoid stepping on each other.
 5. One change at a time. Change → verify → log. Never batch three
    fixes and then check.
+6. **Rack app VMs must pass the [network isolation gate](#rack-vm-network-isolation-required).**
+   This applies to production, dev, demos, and new, cloned, or restored
+   guests. If you cannot apply or verify it, stop the deployment.
+
+### Rack VM network isolation (required)
+
+**Do not start the real workload, load real data or credentials, or enable
+public ingress until the preflight below passes.** Use a disposable probe
+container to verify the container path before bringing up the app.
+
+- Enable the Proxmox firewall on the VM **and every workload NIC**. Verify
+  the host firewall service is running and the guest's rules are active, not
+  merely saved. Do not change unrelated VM, router, or host-wide policy.
+- Deny new workload connections to the management network, including router
+  administration, Proxmox and iDRAC, over IPv4 and IPv6. Put only required
+  exceptions, such as router DNS and DHCP, ahead of the deny rules. Keep MAC
+  filtering on and pin the guest source IP once its stable lease is in place.
+- From both the guest and the probe container, verify that **fresh**
+  connections to the actual management listeners fail, while DNS and required
+  outbound HTTPS work. Verify the app's internal health from the real stack
+  before enabling ingress. If an endpoint or network path cannot be checked,
+  stop and record the blocker; do not count an untested path as isolated.
+- Record the result in `OPS-LOG.md` and recheck after an address, NIC, rule,
+  restore, or network change. A template or security group is not proof that
+  the firewall is active. See the [rack receipt](../knowledge-base/security/scans/2026-12/rack-network-isolation.md).
 
 ## 1. Getting in
 
