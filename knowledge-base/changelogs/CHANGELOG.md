@@ -1,3 +1,6 @@
+6.40.4 || 23.12.2026
+ops(torah-anytime): provision a fresh private Debian rack guest and record the remaining demo deployment gates. No demo application, public routes or production data moved.
+
 6.40.3 || 23.12.2026
 docs(deploy): record the guarded Debian production listener and operator decision to defer hosted dev proof from the production switch. No route change, write freeze, or deletion.
 

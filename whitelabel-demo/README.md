@@ -12,9 +12,10 @@ a petabyte migration wearing a nice hat.
 | Node API | `https://api.torah.web10.app` |
 
 These are operator-selected names, **not a claim that DNS or deployment exists**.
-The server/IP, private access and additional auth/media/RTC routing are still
-to be settled. TorahAnytime has offered a server; do not assume these names
-already point there or reuse the public web10 node.
+The first showcase has a dedicated Debian rack guest (VM 103); the stable LAN
+reservation, partner access and auth/media/RTC routes are still open. See the
+[ops log](OPS-LOG.md). Do not reuse the public web10 node. Partner-provided
+hosting remains a separate discussion for a later pilot.
 
 ## Files
 

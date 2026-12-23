@@ -3,6 +3,16 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — provisioned a separate TorahAnytime guest
+did:
+  - Created VM 103 (`torah-anytime`) on the Proxmox rack from the Debian
+    cloud image, with its own 128 GiB disk, 4 vCPUs and 8 GiB RAM. Verified
+    Debian 13.8 and key-only SSH over its private network connection.
+state: VM 103 is running on DHCP. No changes to either existing VM, the
+  router, DNS or public routing; no data copied or demo application started.
+next: Reserve the demo guest's stable LAN address and finish the separated
+  runtime and gate outlined in `whitelabel-demo/OPS-LOG.md`.
+
 ## 23.12.2026 — OpenCode (ashgabat) — reserved the Debian address; located web forwards
 did:
   - Used the router's LAN address-reservation UI for Debian VM 102's exact
