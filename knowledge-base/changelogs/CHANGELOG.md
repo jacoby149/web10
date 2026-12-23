@@ -1,3 +1,6 @@
+6.40.2 || 23.12.2026
+docs(deploy): collect verified Debian migration receipts and remaining hosted-dev, ingress, final sync, rollback, and Ubuntu retention gates in one cutover plan. No runtime, route, secret, or retirement changes.
+
 6.40.1 || 23.12.2026
 fix(deploy): preserve MinIO credentials, select the exact branch-tip event SHA, support separately pinned dev/prod SSH targets, and verify the selected hostname's deployed commit. Unset dedicated settings preserve the legacy target; partial settings refuse. Local workflow checks only, no secret retarget or live cutover.
 

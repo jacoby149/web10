@@ -6,7 +6,7 @@ shelved, not an active execution queue. See the
 
 - [✓ 6.40.0 local docs] **AI-USE-THEORY-LUNA-PCOT** — create a standalone, progressive Luna-only PCOT guide: compare viable approaches before coding; append meaningful interpretation changes; keep stated facts, inference, decision and authorization distinct; preserve explicit holds. Keep the core AI Use Theory model-agnostic; rely on harness/session identity and fail closed if unavailable. No runtime behavior change.
 
-- [✓ 6.40.1 local] **DEBIAN-DEPLOY-SOURCE** — preserve storage credentials, isolate dev/prod SSH enrollment, and check exact event and served commit with per-environment smoke. Hosted Debian dev acceptance and production cutover remain open.
+- [✓ 6.40.1 local] **DEBIAN-DEPLOY-SOURCE** — preserve storage credentials, isolate dev/prod SSH enrollment, and check exact event and served commit with per-environment smoke. Hosted Debian dev acceptance and production cutover remain open; see the [Debian cutover plan](../../ubuntu-deployment/DEBIAN-CUTOVER.md).
 
 ## Scalability Gains — absorb the research, scale the surfaces (rack-first)
 

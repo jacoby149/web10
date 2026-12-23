@@ -12,6 +12,9 @@ Read it fully before your first SSH — connection procedure, diagnosis
 sequence, current known breakage, and the rules. Log every session in
 `OPS-LOG.md`.
 
+For the rack migration status and go/no-go checklist, see the
+[Debian cutover plan](DEBIAN-CUTOVER.md).
+
 ## Files
 
 | File | Purpose |
