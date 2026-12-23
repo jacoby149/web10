@@ -35,6 +35,15 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-23: WAN forwarding is not guest isolation
+
+At the guest -> rack management boundary, a router with WAN administration
+disabled still accepted the web10 guest's LAN connections. The VM-specific
+hypervisor firewall denied the same guest and container connections while
+preserving port-specific DNS/DHCP and verifying normal web traffic. This
+blocks the tested private path, not arbitrary Internet egress. See the
+[rack receipt](scans/2026-12/rack-network-isolation.md).
+
 ### 2026-12-23: Deploy configuration is not a credential rotation mechanism
 
 At the GitHub Actions -> deployment host boundary, source deploys now bind a

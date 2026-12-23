@@ -15,6 +15,14 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Rack network isolation (23.12.2026) — bounded operational coverage, OPEN
+
+Measured router settings and live VM 102 egress before and after hardening.
+The guest and production API container lost access to the three checked
+management sockets; required DNS, HTTPS and web smoke passed. Public-egress
+allowlisting and independent WAN/IPv6 and UPnP coverage remain open. See the
+[rack receipt](scans/2026-12/rack-network-isolation.md); no L1–L4 pass is claimed.
+
 ## Hub navigation and appearance (26.11.2026) — bounded change review, OPEN
 
 The Hub shell removes the sidebar and exposes the existing role-filtered dock

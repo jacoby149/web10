@@ -3,6 +3,24 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — restricted the live web10 VM's LAN access
+did:
+  - Verified production VM 102 and its API container could both reach the
+    router, Proxmox and iDRAC management sockets. Enabled the cluster
+    firewall gate with the host firewall and other guests unchanged, then
+    applied the firewall only to VM 102/net0. It denies new private IPv4,
+    local IPv6 and multicast traffic, preserves router DNS/DHCP, pins the
+    guest source address and MAC, and leaves public outbound policy ACCEPT.
+  - Disabled the unused Ubuntu TURN forwards (3478, 35000–35200, 5349)
+    without deleting them. Changed WAN 80/443 to TCP only, retaining their
+    Debian destination. Router WAN admin and DMZ were off; the old public
+    SSH forward was already disabled. No VPN setting changed.
+state: New guest and API-container attempts to all three management sockets
+  were blocked. DNS, public HTTPS egress, admin SSH, and all seven public
+  production endpoints still worked. Dev and prod API readiness were
+  confirmed from the rack. Other VMs stayed running. See the bounded
+  [network isolation receipt](../knowledge-base/security/scans/2026-12/rack-network-isolation.md).
+
 ## 23.12.2026 — OpenCode (ashgabat) — public production cut over to Debian
 did:
   - Paused the Ubuntu production API and disconnected production MinIO

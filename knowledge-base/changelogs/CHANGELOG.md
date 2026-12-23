@@ -1,3 +1,6 @@
+6.40.6 || 23.12.2026
+ops(security): block web10 VM egress to private management networks at Proxmox, retain verified DNS and HTTPS, and narrow the router to required TCP web forwards by disabling unused TURN entries. Public egress allowlisting and independent WAN inventory remain open.
+
 6.40.5 || 23.12.2026
 ops(torah-anytime): match the web10 guest's CPU, RAM and 1 TiB thin disk, and stage the private base stack without publishing app ports. Record the physical pool limit.
 
