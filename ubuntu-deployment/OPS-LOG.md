@@ -3,6 +3,17 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — direct MinIO repair attempt
+did:
+  - The old HTTPS proxy path twice returned a short stream for a 16 MiB
+    multipart request. Changed the transfer path for the allowlisted media
+    only: loopback SSH forwards to the source MinIO container, with two copy
+    workers, object retry, and no overwrite or removal of existing objects.
+  - Scheduled a fresh source/target key-and-size census after the direct copy.
+state: Direct-copy and census results pending at this checkpoint. Ubuntu
+  production readiness still returns HTTP 200. No public routing, deletion,
+  or cutover change.
+
 ## 23.12.2026 — OpenCode (ashgabat) — replica smoke passed; live cutover held on media
 did:
   - Built all five app images from the serving revision. The private API
