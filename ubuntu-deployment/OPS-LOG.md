@@ -3,6 +3,23 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — production TLS edge rehearsal; route unchanged
+did:
+  - Built a loopback-bound TLS rehearsal edge on Debian for the seven active
+    production hostnames. Transferred only the serving web10 certificate chain
+    and key with restricted permissions; did not copy the old proxy volumes,
+    credentials database, renewal account, or unrelated proxy hosts.
+  - Verified HTTP 200 using each real hostname against Debian with certificate
+    validation enabled. The configured API passed `/ready` and an authenticated
+    request for a 64 KiB range of a copied video returned HTTP 206 through the
+    Debian TLS edge. No browser playback, federation or worker result implied.
+state: Edge remains a private rehearsal, not the live origin. Ubuntu still
+  serves public traffic; Debian is not the production writer. No routing rule
+  or old guest changed and nothing was deleted.
+next: Establish the router handoff and stable Debian address, reconcile required
+  ingress/media policy and renewal, and prepare the final single-writer sync.
+  Do not retarget the router to the loopback-only edge.
+
 ## 23.12.2026 — OpenCode (ashgabat) — checkpointed research archive transfer
 did:
   - Identified all three outstanding media keys as files from the archived
