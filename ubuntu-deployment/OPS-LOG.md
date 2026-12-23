@@ -3,6 +3,23 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — replica smoke passed; live cutover held on media
+did:
+  - Built all five app images from the serving revision. The private API
+    `/ready`, marketing, Social, auth UI, RTC HTTP, and MinIO health endpoints
+    returned HTTP 200. The rehearsal API skipped startup workers and the
+    containers had no published ports. No browser login or federation result.
+  - Compared current non-deleted counts on both nodes: 602 users, 186 posts,
+    and 972 documents. Both media copy attempts stopped on short multipart
+    reads. Read-only census matched sizes for 8,684 copied media objects, with
+    3 source media objects missing on the target and no target-only objects.
+    The source upload-state bucket contained 5 objects and had not been copied.
+state: No public switch. Existing Ubuntu VM and public services remain up.
+  Nothing was deleted. Debian is a private point-in-time copy, not an
+  eligible live writer. Restricted media transfer logs stay on Debian.
+next: Diagnose and finish the missing object transfer, verify playback and
+  production edge readiness, then do a final sync and a single-writer switch.
+
 ## 23.12.2026 — OpenCode (ashgabat) — private production-web10 rehearsal on Debian
 did:
   - Booted VM 102 from a new 1 TiB thin-provisioned Debian 13 cloud disk
