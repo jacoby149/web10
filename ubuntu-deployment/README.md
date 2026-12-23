@@ -52,6 +52,32 @@ The current SSH-deploy workflow uses private `env.dev` / `env.prod` with
 `docker compose --env-file`; required `${VAR:?}` values fail loudly.
 Optional protected-media settings below default to disabled delivery.
 
+### GitHub Actions target handoff
+
+The `dev` push deploys only `web10-dev`; the `main` push deploys only
+`web10-prod`. Each deploy requires the exact event commit still to be the
+branch tip, checks the selected stack without printing its configuration,
+and verifies the selected hostname serves that commit. If the resolved
+MinIO password differs from the existing MinIO container's password, the
+job stops before changing containers. Reconcile the private file to the
+effective credential out of band; deployment must not rotate it.
+
+To enroll Debian for dev first, provision the dedicated clone at
+`/opt/web10-dev`, its private `env.dev` (or `~/web10-ops/env.dev`), Docker
+access for the deployment account, the `proxy` network, and private dev
+ingress. Then configure the four `DEV_` Actions secrets together:
+`DEV_VM_IP`, `DEV_SSH_USER`, `DEV_DEPLOY_SSH_KEY`, and `DEV_SSH_FINGERPRINT`
+(the verified `SHA256:` SSH host fingerprint). `DEV_DEPLOY_PORT` is an optional
+Actions variable; the default is `42422`. Production has the corresponding
+`PROD_` settings and uses `/opt/web10-prod`. Partial dedicated settings fail;
+with none set that branch retains the existing target and `/opt/web10`.
+Do not point both branches at the new host just to test dev.
+
+The first hosted dev deployment must show the exact new commit on the Debian
+dev hostname and pass the private smoke checks. A LAN-only preview or a green
+run against the previous host is not that acceptance. Production route,
+runtime startup, and final write sync remain separate gates.
+
 ### Protected media deployment wiring (off by default)
 
 The canonical Compose passes `MEDIA_DELIVERY_ENABLED`, `MEDIA_DELIVERY_BASE`,

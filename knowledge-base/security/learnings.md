@@ -35,6 +35,16 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-23: Deploy configuration is not a credential rotation mechanism
+
+At the GitHub Actions -> deployment host boundary, source deploys now bind a
+branch-tip commit and require a pinned SSH host key for a dedicated target.
+At the deploy script -> MinIO container boundary, it compares resolved
+credentials with the existing container without printing them. A wrong stack,
+missing private config, or mismatch refuses rather than rotating storage
+credentials or using example settings. Isolated controls ran on Debian; no
+hosted deployment to Debian, route change, or credential rotation is claimed.
+
 ### 2026-12-08: A logical tally source is not a grant to read the satellite
 
 The opt-in DAU compiler admits one exact app-authored query. At the API ->

@@ -1,3 +1,6 @@
+6.40.1 || 23.12.2026
+fix(deploy): preserve MinIO credentials, select the exact branch-tip event SHA, support separately pinned dev/prod SSH targets, and verify the selected hostname's deployed commit. Unset dedicated settings preserve the legacy target; partial settings refuse. Local workflow checks only, no secret retarget or live cutover.
+
 6.40.0 || 12.12.2026
 docs(ai-use-theory): scope the standalone progressive PCOT trace to Luna-only file-modifying sessions, using explicit harness/session identity and failing closed when unavailable. Expose real alternatives and tradeoffs, append meaningful interpretation changes, and keep stated facts, inference, decisions and authorization distinct; preserve explicit holds. Core AI Use Theory remains model-agnostic; no hidden-reasoning request or runtime change.
 

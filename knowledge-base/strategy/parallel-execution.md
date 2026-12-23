@@ -8,6 +8,11 @@ small product tasks; no rack run or implementation is admitted by this note.
 **Owns:** `ai-pack/ai-use-theory/`, its index, and serialized `AGENTS.md`/plan/lane/changelog documentation. No runtime or model-serving changes.
 - [✓ 6.40.0 local docs] **AI-USE-THEORY-LUNA-PCOT** — create a standalone progressive Luna-only PCOT page that exposes genuine alternatives/tradeoffs before edits and appends meaningful interpretation changes. Separate stated facts, inference, decision, and authorization; preserve explicit holds. Keep the core flow model-agnostic; trigger only on explicit Luna harness/session identity, failing closed otherwise. Gates: `AGENTS.md` scope matches the page; README/integration align; diff check clean. Acceptance: operators can steer before coding and debug against the evolving decision without over-reading approval or extending the directive to Sol/Astra.
 
+### Lane: rack-deployment
+**Owns:** deployment workflow, rack deploy/smoke scripts, and deployment runbook. Live ingress and SSH enrollment are separate operational changes.
+- [✓ 6.40.1 local] **DEBIAN-DEPLOY-SOURCE** — retain the effective MinIO password, verify exact branch-tip and served commit, and support separate pinned SSH targets without retargeting the legacy jobs. Gates: workflow lint and isolated deployment controls. No live route or secret change.
+- [ ] **DEBIAN-HOSTED-DEV** — provision the dedicated Debian dev checkout and private ingress, enroll the dev SSH settings only, then verify a real `dev` push lands on Debian and reports the pushed commit. Owns deployment workflow and private dev runtime only. Acceptance: hosted Actions run succeeds, smoke reaches Debian, and Ubuntu production remains serving with its original credentials and route.
+
 ### Lane: social-podcasts
 **Owns:** Social listening screen, More navigation, composer/queued publish tagging, focused tests and browser fixtures. No API/SDK, deployment or catalog-import work.
 - [✓ 6.39.1 local] **Compact post placement controls** — combine the separate-save controls without changing audience rules; keep tag edits serialized and preserve other tags. [Contract](podcasts.md).
