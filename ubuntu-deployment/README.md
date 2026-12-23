@@ -13,7 +13,8 @@ sequence, current known breakage, and the rules. Log every session in
 `OPS-LOG.md`.
 
 For the rack migration status and go/no-go checklist, see the
-[Debian cutover plan](DEBIAN-CUTOVER.md).
+[Debian cutover plan](DEBIAN-CUTOVER.md). Production now serves from Debian;
+dev and the hosted deployment handoff remain separate follow-up work.
 
 ## Files
 

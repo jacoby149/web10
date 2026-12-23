@@ -3,6 +3,29 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — public production cut over to Debian
+did:
+  - Paused the Ubuntu production API and disconnected production MinIO
+    from the external proxy, preserving its internal data path and the VM.
+    Verified and restored a fresh native ClickHouse backup. The new live
+    volume held 602 active users, 186 active posts, and 972 active documents.
+  - Reconciled 8,687 media objects and five upload-state objects under the
+    barrier. No object delta was needed. Verified the copied bucket policy
+    by exact membership, not by MinIO's serialization order.
+  - Ran normal production startup on Debian. Moved only the destinations of
+    the router's web forwards on ports 80 and 443, verified both point to
+    Debian, and lifted its maintenance gate. Enabled VM 102 at Proxmox boot.
+state: All seven public production hostnames returned HTTP 200; the status
+  manifest reports `main` `4f835f28` / `6.39.3`, and a public signed video
+  range returned HTTP 206 with 65,536 bytes. The original production API is
+  stopped and its MinIO is off the external proxy. Ubuntu VM 100 remains
+  running for dev; its dev API returned HTTP 200. No VM, disk, or original
+  backup was erased. No GitHub deployment target changed.
+next: Monitor live production and finish hosted Debian dev deploy and private
+  dev routing before powering off Ubuntu. Complete certificate renewal and
+  connected federation/browser acceptance. Do not resume the old production
+  writer or flip back without reconciling new Debian writes.
+
 ## 23.12.2026 — OpenCode (ashgabat) — matched TorahAnytime VM resources
 did: Resized VM 103 to 8 vCPUs, 16 GiB RAM and a 1 TiB thin disk, grew
   its Debian root filesystem and power-cycled only that guest.

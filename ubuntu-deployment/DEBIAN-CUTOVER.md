@@ -1,6 +1,6 @@
 # Debian rack cutover plan
 
-**Checkpoint: 23 December 2026.** Ubuntu VM **100** still serves production and dev. Debian VM **102** has verified private copies of both and a LAN production listener held in maintenance. **No traffic, DNS, or GitHub deployment target has moved. Nothing was erased.** The operator permits deferring the hosted `dev` proof; the production switch still needs the router handoff and final write sync.
+**Checkpoint: 23 December 2026. Production is live on Debian VM 102.** The router's web forwards moved after the final write sync. Ubuntu VM **100** stays intact and running for dev; its production API is stopped and production MinIO is off the old edge. Nothing was erased. The hosted `dev` proof and GitHub deployment target handoff are still open.
 
 The goal is to move only web10 onto a clean guest and keep unrelated business data off the new serving machine. Keep Ubuntu intact during and after this cutover. This plan does not authorize a wipe.
 
@@ -15,6 +15,7 @@ The goal is to move only web10 onto a clean guest and keep unrelated business da
 | Branch parity | Debian rebuilt production from `main` **`4f835f28` / `6.39.3`** and dev from `dev` **`0ee68a8d` / `6.40.0`**, matching Ubuntu's deployed status manifests at the checkpoint. The shared Ubuntu checkout was not proof of the production revision. | That a later GitHub push lands on Debian. |
 | Private HTTPS | All seven production and all seven dev hostnames returned HTTP 200 through Debian's loopback TLS previews. A signed video range returned **206** with 64 KiB. The dev API ran its normal startup and passed isolated signup, login, stats, profile, document reads, groups, apps, contracts, and media listing. | Browser playback, connected federation or RTC, public ingress, certificate renewal, or production worker behavior. Production preview workers are still off. |
 | Deployment source fixes | Local commit `3aa372a6d` preserves MinIO credentials, supports separate SSH targets, selects the exact branch-tip event commit, and checks the commit served by the selected hostname. `actionlint` and 10 isolated deploy/smoke tests passed; both live Ubuntu stacks passed the read-only configuration and credential comparison. | A merged change, GitHub enrollment, or a hosted deploy to Debian. |
+| Production cutover | Fresh ClickHouse restore matched source counts. Both MinIO inventories and the scoped policy matched under the barrier. Both web forwards now point to Debian. All seven public production hostnames returned HTTP 200, the status manifest reports `4f835f28` / `6.39.3`, and a public signed video range returned HTTP 206. | A hosted Debian deploy, certificate renewal, connected browser/federation checks, or a shutdown test for Ubuntu-hosted dev. |
 
 Counts and branch revisions above are receipts, not values to hard-code in the cutover. See [the ops log](OPS-LOG.md) for the receipts and [the rack lane](../knowledge-base/strategy/parallel-execution.md#lane-rack-deployment) for the work queue.
 
@@ -31,19 +32,19 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 
 ### 2. Make production ingress and runtime ready
 
-- [ ] Agree on the router handoff: verified management access or an operator who can switch the existing web ingress rules on cue. Record the current targets and rollback; use Debian's stable address. Do not redirect traffic to the loopback preview. Keep Proxmox, SSH administration, and storage/admin consoles off public web ingress.
-- [ ] Provision durable production listeners for the storefront/apex and `www`, API, auth, Social, RTC, and MinIO. Verify the production TLS chain, HTTP redirect, renewal, signed-media headers and range handling, and WebSocket behavior against Debian without changing public routing. Reconcile required MinIO bucket policy by exact resource scope; do not turn on broad anonymous reads. Check any necessary CDN/Worker routing separately. Do not import the entire NPM database or unrelated proxy configuration.
-- [ ] Rehearse normal production API/worker startup on an isolated copy with controlled outbound access. Verify browser login and playback, existing content reads, and federation with a controlled peer without advertising two live nodes with one identity. Check required integration paths such as backups, monitoring, deploy status, and enabled contact/billing/analytics services without triggering duplicate live work.
-- [ ] Prepare the dedicated `/opt/web10-prod` checkout and pinned deployment settings separately from dev. Verify service health and enough storage for the final restore, media growth, and backups. Freeze or coordinate deployments for the cutover window.
+- [x] Reserve Debian's LAN address and verify the two existing router web forwards before changing them. Keep Proxmox and storage/admin consoles off public web ingress.
+- [x] Start production listeners with the serving certificate, normal API startup, and the exact scoped media policy. Verify public hostnames and a signed media range after the switch.
+- [ ] Finish certificate renewal, connected browser login/playback, WebSocket/RTC and federation checks. Verify backup/restore, monitoring, CDN/Worker routing where enabled, and third-party integrations as applicable.
+- [ ] Prepare the dedicated `/opt/web10-prod` checkout and pinned deployment settings separately from dev. Run a hosted deploy against Debian and verify the exact served commit. Production deploy automation has not been handed off.
 
 **Gate:** private HTTP 200 and a signed range test are evidence, not production readiness by themselves.
 
 ### 3. Final sync and single-writer switch
 
-- [ ] Establish a reversible maintenance/write barrier on Ubuntu for the production node, including API writes, scheduled jobs, and direct/presigned object writes. Keep rollback available and leave unrelated LAN services alone. Record the barrier time and check for in-flight writes.
-- [ ] Take a fresh ClickHouse snapshot after the barrier, verify and restore it to the designated Debian live data set, then reconcile MinIO media, upload state, and required metadata and policy. Compare current node identity/configuration, canonical user/post/document counts, and exact object inventory at that boundary. If Ubuntu changed since rehearsal, reconcile the delta rather than requiring the historical counts above. Do not silently resurrect objects removed upstream or delete data to force parity.
-- [ ] Bring up the approved Debian production runtime. Verify the real listeners directly and confirm Ubuntu stays fenced before Debian accepts writes. Switch the router/origin rule and any necessary web ingress settings. Check `web10.app` externally, all production hostnames, the expected commit, login/read, playback/range, and one controlled write on Debian. Confirm requests are landing on Debian, not an old origin or cache.
-- [ ] Watch errors, queue progress, and media and auth behavior. Retain Ubuntu intact and off public web ingress; keep the old production writer fenced. Keep dev and production deployment receipts distinct.
+- [x] Fence Ubuntu production API writes and detach production MinIO from the old edge without stopping unrelated LAN services.
+- [x] Verify and restore the final ClickHouse snapshot on Debian; compare user, post and document counts. Reconcile the MinIO object inventory and scoped policy under the barrier. No source media delta was needed.
+- [x] Confirm Debian readiness on the final data volume, switch both public web forwards, then let Debian accept traffic. Verify the public hostnames, exact commit, and a signed media range while the old production writer is fenced.
+- [ ] Watch errors, queue progress, and media and auth behavior. Complete post-switch application acceptance, including a controlled write if approved. Keep the old production writer fenced and keep dev and production deployment receipts distinct.
 
 **Rollback:** before Debian accepts writes, the recorded route and Ubuntu write path can be restored. After Debian accepts writes, do not simply flip the route back: preserve Debian writes and reconcile them before restoring Ubuntu as writer. If a gate fails, stop the switch rather than running both writers.
 
