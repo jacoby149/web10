@@ -3,6 +3,21 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — guarded production listener staged
+did:
+  - Staged Debian's production HTTP/HTTPS ports on its LAN address. The
+    HTTPS listener has the web10 certificate and returns maintenance HTTP
+    503 before any app request while its serving flag is absent. Verified
+    this directly on Debian for storefront, API, and MinIO hostnames.
+  - Rechecked active user/post/document totals and latest update timestamps
+    against Ubuntu; they still matched the rehearsal. This is not a final
+    write sync. Ubuntu still returns public storefront HTTP 200 and API ready.
+state: No router change, write freeze, cutover, or deletion. The operator
+  permits deferring hosted dev proof rather than making it a production gate.
+next: Coordinate the two web forwards; in that window fence old production
+  writes, sync and verify the delta, enable Debian, switch traffic, and smoke
+  test. Do not route public traffic to the guarded listener prematurely.
+
 ## 23.12.2026 — OpenCode (ashgabat) — branch and runtime parity on Debian
 did:
   - Compared live `/status.json` and GitHub branch heads. Production is `main`

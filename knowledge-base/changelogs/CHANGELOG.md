@@ -1,3 +1,6 @@
+6.40.3 || 23.12.2026
+docs(deploy): record the guarded Debian production listener and operator decision to defer hosted dev proof from the production switch. No route change, write freeze, or deletion.
+
 6.40.2 || 23.12.2026
 docs(deploy): collect verified Debian migration receipts and remaining hosted-dev, ingress, final sync, rollback, and Ubuntu retention gates in one cutover plan. No runtime, route, secret, or retirement changes.
 

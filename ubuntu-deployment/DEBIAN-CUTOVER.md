@@ -1,6 +1,6 @@
 # Debian rack cutover plan
 
-**Checkpoint: 23 December 2026.** Ubuntu VM **100** still serves production and dev. Debian VM **102** has verified private copies of both. **No traffic, DNS, or GitHub deployment target has moved. Nothing was erased.** The next gate is a real GitHub `dev` deployment to Debian, not another copy of production or a router change.
+**Checkpoint: 23 December 2026.** Ubuntu VM **100** still serves production and dev. Debian VM **102** has verified private copies of both and a LAN production listener held in maintenance. **No traffic, DNS, or GitHub deployment target has moved. Nothing was erased.** The operator permits deferring the hosted `dev` proof; the production switch still needs the router handoff and final write sync.
 
 The goal is to move only web10 onto a clean guest and keep unrelated business data off the new serving machine. Keep Ubuntu intact during and after this cutover. This plan does not authorize a wipe.
 
@@ -20,7 +20,7 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 
 ## Still to do, in order
 
-### 1. Prove hosted dev on Debian
+### 1. Prove hosted dev on Debian (may follow the production switch)
 
 - [ ] Review and land the deployment fix through `dev`. Decide how to sequence the merge and dedicated dev enrollment: merging with no dedicated settings still targets Ubuntu. Do not leave partial GitHub secrets in service or retarget the shared legacy secret to test dev.
 - [ ] Provision the dedicated `/opt/web10-dev` checkout, deployment identity and approved SSH path, verified SSH fingerprint, private env and `proxy` network. Follow [GitHub Actions target handoff](README.md#github-actions-target-handoff). Keep credentials out of chat, git, and command output; do not reuse the old OS accounts or SSH keys.
