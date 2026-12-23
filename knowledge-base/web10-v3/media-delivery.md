@@ -65,6 +65,15 @@ cache. Origin endpoints and credentials are trusted configuration, never supplie
 by a capability. Storage must deny anonymous reads; no alternate public host may
 bypass the gate. Read-only origin credentials stay at the edge.
 
+Storage cutovers must verify the CDN's dedicated origin identity and its policy
+mapping separately from the object and bucket-policy census. On the Debian
+cutover the object copy and direct signed reads passed, but the CDN returned 502
+because the read-only IAM account was absent. A scoped import of only the
+existing user, GetObject policy, and mapping restored API-issued avatar,
+thumbnail, and HLS segment requests. Require live CDN reads and unsigned-denial
+controls before treating media as cutover-ready; see the
+[operations receipt](../../ubuntu-deployment/OPS-LOG.md).
+
 ## Integration and Bounds
 
 Direct GET signing switches at existing owner-authorized sinks. Uploads are

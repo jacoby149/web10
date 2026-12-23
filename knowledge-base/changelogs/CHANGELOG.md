@@ -1,3 +1,9 @@
+6.40.9 || 23.12.2026
+ops(media): restore the existing GetObject-only CDN origin identity on Debian. Verify public avatar, thumbnail and HLS requests plus unsigned CDN/origin denials. No credential rotation, firewall change or public-bucket fallback.
+
+6.40.8 || 23.12.2026
+docs(deploy): require and verify Proxmox management-network isolation before rack app VM deployment, including dev, demos, clones and restores. No firewall or routing changes.
+
 6.40.7 || 23.12.2026
 ops(security): apply the web10 outbound firewall rules to TorahAnytime VM 103, verify router and Proxmox management denials while retaining DNS, HTTPS and app health, and record the limits of per-VM defaults.
 

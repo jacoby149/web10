@@ -3,6 +3,22 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — restored production CDN origin identity
+did:
+  - Reproduced the Social media failure from the public query API. Fresh
+    avatar URLs for two public profiles were issued, but the CDN returned
+    HTTP 502. The object census and direct MinIO checks had missed the CDN's
+    separate storage identity: it existed on Ubuntu and was absent on Debian.
+  - Streamed an IAM archive containing only that enabled user, its existing
+    media-bucket GetObject-only policy and their mapping. Debian MinIO imported
+    those three records with no removals or failures. No credential rotation,
+    signing change, firewall change, public storage access or restart.
+state: Fresh public avatar and post-thumbnail requests returned HTTP 206.
+  The API-issued HLS master and variant returned 200 and a CDN segment returned
+  206. The same avatar was denied without a capability at the CDN and denied
+  unsigned at the private origin (both 403). This is request-path evidence,
+  not a full browser/player or cache-expiry test.
+
 ## 23.12.2026 — OpenCode (ashgabat) — isolated TorahAnytime egress
 did: Enabled the firewall on VM 103 and net0, copied the VM 102 outbound
   rules, and checked the running rule order after correcting insertion order.
