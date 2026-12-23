@@ -1,3 +1,6 @@
+6.40.7 || 23.12.2026
+ops(security): apply the web10 outbound firewall rules to TorahAnytime VM 103, verify router and Proxmox management denials while retaining DNS, HTTPS and app health, and record the limits of per-VM defaults.
+
 6.40.6 || 23.12.2026
 ops(security): block web10 VM egress to private management networks at Proxmox, retain verified DNS and HTTPS, and narrow the router to required TCP web forwards by disabling unused TURN entries. Public egress allowlisting and independent WAN inventory remain open.
 

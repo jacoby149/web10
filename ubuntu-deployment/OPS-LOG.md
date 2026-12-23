@@ -3,6 +3,13 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — isolated TorahAnytime egress
+did: Enabled the firewall on VM 103 and net0, copied the VM 102 outbound
+  rules, and checked the running rule order after correcting insertion order.
+state: Fresh router/Proxmox management connections denied from guest and API
+  container; DNS, public HTTPS and app health passed. No router or other VM
+  changes. Source-IP pin and direct iDRAC/IPv6 probes remain open.
+
 ## 23.12.2026 — OpenCode (ashgabat) — restricted the live web10 VM's LAN access
 did:
   - Verified production VM 102 and its API container could both reach the

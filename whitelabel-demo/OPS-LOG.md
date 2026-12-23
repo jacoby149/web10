@@ -6,6 +6,16 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 23.12.2026 — enabled demo VM network isolation
+
+- Enabled the firewall on VM 103 and its NIC, with the same ordered outbound
+  policy as VM 102 and MAC filtering. Source-IP pinning awaits the stable lease.
+- Guest and API container checks deny fresh router and Proxmox management
+  connections while preserving DNS and public HTTPS. Local application health
+  checks still pass; no public demo endpoint is open. See the
+  [rack receipt](../knowledge-base/security/scans/2026-12/rack-network-isolation.md)
+  for the test scope and remaining limits.
+
 ## 23.12.2026 — matched the web10 guest's resources
 
 - Resized VM 103 to 8 vCPUs, 16 GiB RAM and a 1 TiB thin disk. Expanded

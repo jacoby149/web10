@@ -22,6 +22,9 @@ The guest and production API container lost access to the three checked
 management sockets; required DNS, HTTPS and web smoke passed. Public-egress
 allowlisting and independent WAN/IPv6 and UPnP coverage remain open. See the
 [rack receipt](scans/2026-12/rack-network-isolation.md); no L1–L4 pass is claimed.
+The same outbound rules were applied to demo VM 103 and tested from its guest
+and API container. Its source-IP pin, direct iDRAC/IPv6 probes, and defaults for
+future guests remain open.
 
 ## Hub navigation and appearance (26.11.2026) — bounded change review, OPEN
 

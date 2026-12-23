@@ -35,6 +35,15 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-23: A VM firewall policy is not a rack default
+
+At the guest → management LAN boundary, the Proxmox firewall must be enabled
+on both the guest and its NIC. Check live rule order as well as rule contents:
+an allowance for router DNS must come before the LAN deny. Test both denials
+and required outbound traffic from guest and container; clone templates reduce
+operator error but are not a network boundary. See the
+[rack receipt](scans/2026-12/rack-network-isolation.md).
+
 ### 2026-12-23: WAN forwarding is not guest isolation
 
 At the guest -> rack management boundary, a router with WAN administration

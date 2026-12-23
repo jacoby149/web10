@@ -13,6 +13,24 @@ campaign security pass, or evidence that a guest was compromised.
 | WAN → router and old Ubuntu | Router WAN HTTPS/SSH and DMZ off; public SSH forward disabled. Three legacy TURN forwards were enabled but neither the old Ubuntu host nor its running dev stack had a TURN listener configured. | Disabled the existing 3478, 35000–35200 and 5349 rules without deleting them. Did not change VPN configuration. |
 | WAN → web10 production | Ports 80 and 443 forwarded TCP and UDP to Debian, whose web listener uses TCP. | Narrowed both to TCP, keeping the same destination. All seven public production HTTPS checks returned 200. Production and dev API readiness also passed directly from the rack. |
 
+## VM 103 follow-up
+
+At the TorahAnytime guest → management LAN boundary, VM 103 now uses the
+same ordered outbound rules and firewall options as VM 102. Its NIC has
+firewall enforcement and MAC filtering. Unlike VM 102, it still uses a
+temporary DHCP lease; no source-IP allowlist was pinned. Pin it after the
+stable reservation is confirmed, and retest new management connections.
+
+The router web UI answered from the guest before the change. After application,
+an initial ordering error also blocked router TCP DNS; moving the DNS and DHCP
+exceptions before the private-network drops restored the intended policy.
+The guest and its API container then both timed out on fresh router HTTP/HTTPS
+and Proxmox SSH/HTTPS connections. Both retained router TCP DNS, public DNS and
+verified public HTTPS. The running IPv4 and local IPv6 drop rules were checked;
+neither iDRAC nor a live IPv6 management destination was separately probed
+from VM 103. Demo internal smoke and public web10 readiness passed. No router,
+host-wide policy, or other VM changed in this follow-up.
+
 ## Remaining limits
 
 - The guest's default public egress policy is **ACCEPT**. A public destination
@@ -23,7 +41,13 @@ campaign security pass, or evidence that a guest was compromised.
   compromised hypervisor. Processes on the same VM are not isolated by this rule.
 - Router UI inspection and save confirmations are not a remote IPv4/IPv6 port
   inventory. UPnP state and upstream/NAT reachability were not independently
-  verified. No firewall policy was changed for Ubuntu or the demo guest.
+  verified. No Ubuntu firewall policy was changed.
 - Recheck the address allowlist if the reservation or NIC changes. Rerun the
   management-socket denial and public/administrator smoke checks after rack or
   firewall changes.
+- Future VMs do not inherit these per-VM/NIC settings. A security group and
+  template reduce omission but are not automatic enforcement. The stronger
+  default is a workload bridge/VLAN without management interfaces, a default
+  deny from workload to management at the gateway (IPv4 and IPv6), and a
+  provisioning check that rejects normal guests on management networks. This
+  topology is a recommendation, not implemented here.
