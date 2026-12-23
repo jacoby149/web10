@@ -1,3 +1,6 @@
+6.40.5 || 23.12.2026
+ops(torah-anytime): match the web10 guest's CPU, RAM and 1 TiB thin disk, and stage the private base stack without publishing app ports. Record the physical pool limit.
+
 6.40.4 || 23.12.2026
 ops(torah-anytime): provision a fresh private Debian rack guest and record the remaining demo deployment gates. No demo application, public routes or production data moved.
 

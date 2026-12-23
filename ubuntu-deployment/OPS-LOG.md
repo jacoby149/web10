@@ -3,6 +3,13 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — matched TorahAnytime VM resources
+did: Resized VM 103 to 8 vCPUs, 16 GiB RAM and a 1 TiB thin disk, grew
+  its Debian root filesystem and power-cycled only that guest.
+state: The four 2 TB SSDs are raw capacity; `local-lvm` is about 1.67 TiB
+  total on one drive and is thin-overcommitted. No storage topology, routes
+  or other guest changes. See `whitelabel-demo/OPS-LOG.md`.
+
 ## 23.12.2026 — OpenCode (ashgabat) — provisioned a separate TorahAnytime guest
 did:
   - Created VM 103 (`torah-anytime`) on the Proxmox rack from the Debian

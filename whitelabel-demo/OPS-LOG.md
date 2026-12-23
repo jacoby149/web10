@@ -6,6 +6,22 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 23.12.2026 — matched the web10 guest's resources
+
+- Resized VM 103 to 8 vCPUs, 16 GiB RAM and a 1 TiB thin disk. Expanded
+  its Debian root filesystem online, then gracefully power-cycled only VM 103
+  to apply CPU and RAM. No storage layout, router, or existing guest changes.
+- Proxmox sees four 2 TB SSDs, but `local-lvm` lives on one drive and is
+  about 1.67 TiB total. Provisioned thin volumes exceed the pool's physical
+  capacity; the two 1 TiB guest disks cannot both fill on this pool as-is.
+  Other drives were not reassigned or touched.
+- Built and started the six-service demo stack from `0ee68a8db84d` with
+  fresh demo-only signing and storage credentials and no published app ports.
+  After the power cycle, the guest reported 8 CPUs and a 1008 GiB root
+  filesystem. Internal readiness, Social, authenticator and MinIO health
+  all returned HTTP 200 after API startup. This is the unbranded base stack,
+  not partner/browser acceptance.
+
 ## 23.12.2026 — dedicated rack guest provisioned
 
 - Created and started `torah-anytime` (Proxmox VM 103): fresh Debian 13
