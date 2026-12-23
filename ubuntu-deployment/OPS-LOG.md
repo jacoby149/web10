@@ -3,6 +3,21 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 16:31 UTC — OpenCode (ashgabat) — provisioned the isolated web10 Debian guest
+did:
+  - Confirmed VM 100 was running and `local-lvm` had room. Left VM ID 101 free.
+  - Downloaded the official Debian 13.8 amd64 netinst ISO and placed it in
+    `local` after checking it against Debian's published SHA-512 checksum.
+  - Created VM 102 (`web10-debian`) with 8 vCPUs, 16 GiB RAM, a fresh 256 GiB
+    thin-provisioned virtual disk on `local-lvm`, installer media first in
+    the boot order, no NIC, no passthrough, and autostart disabled. Started it.
+state: Proxmox reports both VMs running. Debian installation is not complete.
+  No old guest disks were attached or read, no data was copied, and no network,
+  routing, or production configuration changed.
+next: Install minimal Debian via the Proxmox console. Before data transfer,
+  approve the web10-only allowlist, size storage against the selected web10
+  data, and choose a private test network. No cutover or wipe in this step.
+
 ## 22.11.2026 22:55 — OpenCode (paris-v1 / jacoby149/whitelabel-details) — host audit, key provisioning, and insurance clone for the R630 move
 did:
   - Operator approved the R630 serving-machine purchase and move
