@@ -3,6 +3,29 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — branch and runtime parity on Debian
+did:
+  - Compared live `/status.json` and GitHub branch heads. Production is `main`
+    `4f835f28` (6.39.3); dev is `dev` `0ee68a8d` (6.40.0). A shared Ubuntu
+    checkout at the dev commit was not evidence of the running prod revision.
+  - Built each branch independently on Debian. The prod preview now serves the
+    actual `main` revision; both Debian status manifests match their respective
+    live versions. The dev replica restored 1,075 active users and eight active
+    posts; its 84 media objects and 83,830,331 bytes matched the source before
+    smoke writes. Dev and prod use separate database and object storage volumes.
+  - All seven TLS hostnames in each preview returned HTTP 200. Normal dev
+    API startup passed the isolated signup/login, stats, profile, document read,
+    groups, apps, contracts and media list steps. Prod startup workers remain
+    off in the preview; no production write or federation test implied.
+state: Public and dev routes and GitHub deployment secrets are unchanged.
+  The latest successful hosted dev deploy was against the existing target,
+  not Debian. Current Actions use one SSH target, port 42422, and `/opt/web10`
+  for both branches. A synthetic check showed the basic-regex password guard
+  rejects a normal nonempty value; address that before enrolling Debian.
+next: Prove separated, credential-preserving hosted deploys to Debian, starting
+  with dev and its private DNS. Establish the router handoff and final sync
+  before promoting the prod candidate to live writes.
+
 ## 23.12.2026 — OpenCode (ashgabat) — production TLS edge rehearsal; route unchanged
 did:
   - Built a loopback-bound TLS rehearsal edge on Debian for the seven active
