@@ -3,6 +3,36 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — private production-web10 rehearsal on Debian
+did:
+  - Booted VM 102 from a new 1 TiB thin-provisioned Debian 13 cloud disk
+    checked against Debian's published SHA-512 checksum. Retained the original
+    256 GiB virtual disk untouched. Used DHCP on the existing LAN, key-only SSH,
+    and verified the SSH host key against the Proxmox guest agent. Installed
+    Docker and Compose. Changed only VM 102 to host CPU after the default
+    virtual CPU failed container instruction-set requirements.
+  - Checked out serving revision `0ee68a8db84d` from Git. Transferred only the
+    production stack's private env file and a ClickHouse native backup of the
+    `web10` database over SSH. Checked the transferred backup digest before
+    restore. Version-matched ClickHouse restored 27 tables; user (611), app
+    (217), and document (1,177) row counts agreed with the source, and the
+    current node configuration matched exactly without printing it. The
+    configured application user verified the user count. The original backup
+    remains in ClickHouse's backup directory on VM 100.
+  - Started digest-matched ClickHouse and MinIO on the replica with internal
+    Docker networks and no published web ports. The media allowlist is
+    `web10-media` and `web10-upload-state`; the old CDN smoke bucket and
+    unrelated files, volumes, accounts, and services are excluded.
+state: Public routing and VM 100 remain in service. Nothing was cut over,
+  shut down on VM 100, or erased. The private auth UI, RTC HTTP entry point,
+  and MinIO health endpoint returned HTTP 200. This is not a login,
+  authenticated RTC, or playback test. Media transfer and remaining app
+  builds were started; this checkpoint is not cutover-ready.
+next: Finish media verification and private app smoke checks, then test
+  the edge, login, playback, and federation before a separate final sync
+  and cutover. The source media bucket has an anonymous GetObject policy
+  that was not applied to the replica; review the intended object scope separately.
+
 ## 23.12.2026 16:31 UTC — OpenCode (ashgabat) — provisioned the isolated web10 Debian guest
 did:
   - Confirmed VM 100 was running and `local-lvm` had room. Left VM ID 101 free.
