@@ -3,6 +3,20 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 23.12.2026 — OpenCode (ashgabat) — reserved the Debian address; located web forwards
+did:
+  - Used the router's LAN address-reservation UI for Debian VM 102's exact
+    MAC, reconnected only that guest's NIC, and verified the assigned address
+    in Proxmox. Verified the same SSH host key at the new address.
+  - Rebound the guarded Debian listener on 80/443. Storefront, API and MinIO
+    continued to return the expected maintenance HTTP 503. Stopped only the
+    superseded Debian listener; no volumes or VMs were removed.
+  - Read the router's two existing web forwards. Both still target Ubuntu.
+state: Public storefront HTTP 200 and API ready on Ubuntu. Router access and
+  the Debian reservation are verified. No forwarding rule has been changed.
+next: Fence production writes, reconcile the final delta, enable Debian and
+  change only the two web-rule destinations, then verify public traffic.
+
 ## 23.12.2026 — OpenCode (ashgabat) — guarded production listener staged
 did:
   - Staged Debian's production HTTP/HTTPS ports on its LAN address. The
