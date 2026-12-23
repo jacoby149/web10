@@ -15,10 +15,13 @@ did:
     the original manifest SHA-256 before upload, conditional multipart
     completion on Debian, and a full destination SHA-256 readback.
   - Separately copied the five upload-state objects; both sides report five
-    objects and 80 bytes. Final key-and-size census is queued behind the archive
-    worker, not yet a pass.
-state: Archive worker running at this checkpoint. No ACLs, routing, or old VM
-  data changed. The private replica is not admitted as the live writer.
+    objects and 80 bytes.
+state: By 17:37 UTC the archive worker and census both exited zero. All three
+  destination SHA-256 readbacks matched the original manifest. The media census
+  matched all 8,687 keys and 34,108,606,623 bytes, and upload-state matched all
+  5 keys and 80 bytes. Both buckets had zero missing, extra, or size-mismatched
+  objects at census time. No ACLs, routing, or old VM data changed. This is
+  transfer acceptance, not a final write sync or admission as the live writer.
 
 ## 23.12.2026 — OpenCode (ashgabat) — direct MinIO repair attempt
 did:
