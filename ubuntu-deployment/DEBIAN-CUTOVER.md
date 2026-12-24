@@ -54,6 +54,8 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 
 ### 4. Retain Ubuntu; handle any retirement separately
 
+This cutover is step 4 of the nine-step [hardening program](HARDENING-2026-12.md) (the 23.12.2026 rack review); the wipe below is its gated half, and the host/edge/CI steps around it live in the `rack-hardening` lane.
+
 - [x] Power off VM 100 to verify production independence; leave it and its data intact. If it is started again for dev, keep its production writer fenced and do not restore public web ingress to it.
 - [ ] Account for the old guest disk by live inventory and serial, any insurance clone, snapshots, and backups. Confirm any retention or incident-handling obligations with the authorized data owner. Keep unrelated business records out of web10 exports and this repository.
 - [ ] **Later, only with explicit approval:** retire or sanitize the authorized devices and copies under the agreed procedure. Deleting a Proxmox VM definition is not proof that a disk or backup was sanitized.

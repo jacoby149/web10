@@ -8,6 +8,25 @@ shelved, not an active execution queue. See the
 
 - [✓ 6.40.1 local] **DEBIAN-DEPLOY-SOURCE** — preserve storage credentials, isolate dev/prod SSH enrollment, and check exact event and served commit with per-environment smoke. Public production has since moved to Debian; hosted deploy handoff remains open. See the [Debian cutover plan](../../ubuntu-deployment/DEBIAN-CUTOVER.md).
 
+## Rack hardening — the December 2026 advisory response
+
+The 23.12.2026 rack review (nine steps, written against the November/December
+2026 advisories) is a tracked program, not a one-off: host patched before the
+guest is trusted, guest before the serving stack is standardized; an
+internet-facing system should be patched within about a day of a fix being
+published. [Contract](../../ubuntu-deployment/HARDENING-2026-12.md) ·
+[queue](parallel-execution.md#lane-rack-hardening)
+
+- [ ] **HARDEN-01 — Proxmox host package update** — spiceterm/vncterm/libpve-network-api-perl/qemu-server/pve-container at the Dec 21–22 PSA fixed versions; Proxmox (8006) + iDRAC stay LAN/VPN-only; close the iDRAC default-password check.
+- [~] **HARDEN-02 — Verify the Proxmox firewall rules** — management-LAN denials verified 23.12 (VM 102 + 103); open: public egress default-deny with named exceptions (still default-ACCEPT).
+- [ ] **HARDEN-03 — Dirty Wrap guest kernel check** — `uname -r` + `lsmod | grep -w tls` on the live guests; the tls module absent or a fixed Debian kernel; record in the baseline table (CVE-2026-145930, working PoC).
+- [~] **HARDEN-04 — Debian migration + Ubuntu retirement** — cross-ref the cutover plan: production live on Debian, dev + GitHub handoff open, the wipe gated on explicit approval + the data owner's sign-off.
+- [ ] **HARDEN-05 — Edge proxy version + HTTP/2** — record the OpenResty version behind the four public hostnames (done if ≥1.30.7/1.31.9) or disable HTTP/2 at the edge; the most urgent open step — two CVSS 9.2 unauthenticated RCEs (CVE-2026-123633 / CVE-2026-123007).
+- [ ] **HARDEN-06 — One nginx for every static frontend** — `ui` + `sdk` onto the mirrored nginx, one shared config template (security headers, cache split, per-app CSP), the social link-preview split kept as a config block, and the nginx mirror pinned by digest in `e2e/mirror-images.json`.
+- [ ] **HARDEN-07 — ClickHouse password out of compose** — the literal `web10`/`web10` in `docker-compose.ecosystem.yml` moves to the `${CLICKHOUSE_PASSWORD:?…}` stack-env pattern; generated password; engine already past the CVE-2026-116366 fix.
+- [ ] **HARDEN-08 — Reduce what CI can reach** — Actions secret inventory, production secrets out of non-deploy workflows, third-party actions pinned to commit SHAs, PR-required workflow-file changes on `dev` + `main`.
+- [ ] **HARDEN-09 — Recovery material + version baseline** — router config export stored with the credentials (re-export after changes), Proxmox backups outside the R630 + one tested restore, and the version baseline table filled as the start of the next advisory check.
+
 ## Scalability Gains — absorb the research, scale the surfaces (rack-first)
 
 The measured gains become **product work** (one change, one comparison each,

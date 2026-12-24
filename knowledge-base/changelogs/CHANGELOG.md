@@ -1,6 +1,9 @@
 6.40.11 || 24.12.2026
 ops(deploy): move private dev traffic to Debian after final database and media verification, retain no WAN ingress for dev, and confirm both environments with Ubuntu stopped. GitHub deployment enrollment is unchanged.
 
+6.40.11 || 24.12.2026
+docs(hardening): track the 23.12.2026 rack hardening review as a program — `ubuntu-deployment/HARDENING-2026-12.md` (nine steps: Proxmox host packages, Proxmox firewall verification, Dirty Wrap guest kernel check, Debian migration + Ubuntu wipe, edge proxy version + HTTP/2, one nginx for every static frontend, ClickHouse password out of compose, CI surface reduction, recovery material + version baseline), a new `rack-hardening` lane and plan section, and a cross-ref from the cutover plan. Step state at checkpoint is recorded per step; no runtime, route, secret or package change.
+
 6.40.10 || 23.12.2026
 ops(deploy): move public production to Debian after verified final database and media reconciliation, then confirm storefront, API and CDN media with Ubuntu powered off. Nothing erased; dev and the GitHub deployment target have not moved.
 
