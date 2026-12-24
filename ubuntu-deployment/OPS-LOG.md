@@ -3,6 +3,21 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 24.12.2026 — OpenCode (ashgabat) — retired Ubuntu VM 100 and sanitized both SSDs
+did:
+  - After the operator confirmed data-owner clearance and both disk targets,
+    checked current serials, WWNs, VM references, mount/holder state, and the
+    separate live Proxmox physical volume. Ran ATA SANITIZE BLOCK ERASE only
+    on the Ubuntu SSD ending in 800099 and the insurance clone ending in 800021.
+  - Both drives reported completion without error. Re-read both partition
+    tables, checked for no signatures, and verified zero readback at the
+    beginning, middle and end of each disk. Then removed only VM 100 and its
+    owned EFI volume with ordinary Proxmox destroy.
+state: VM 102 (web10 Debian) and VM 103 (TorahAnytime) still running; public
+  prod, private dev and the TorahAnytime internal API returned HTTP 200.
+  Both erased disks are unallocated; the live Proxmox pool was not expanded
+  or altered. This receipt does not cover any off-host copies.
+
 ## 24.12.2026 — OpenCode (ashgabat) — disabled Ubuntu autostart, inventoried retirement scope
 did:
   - Confirmed Ubuntu VM 100 was stopped and disabled its Proxmox autostart.

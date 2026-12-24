@@ -1,3 +1,6 @@
+6.40.13 || 24.12.2026
+ops(deploy): retire Ubuntu VM 100 after verified ATA block sanitization of its original SSD and local insurance clone. Confirm web10 production, private dev and TorahAnytime remain healthy. No Proxmox pool expansion or change to either Debian guest.
+
 6.40.11 || 24.12.2026
 ops(deploy): move private dev traffic to Debian after final database and media verification, retain no WAN ingress for dev, and confirm both environments with Ubuntu stopped. GitHub deployment enrollment is unchanged.
 

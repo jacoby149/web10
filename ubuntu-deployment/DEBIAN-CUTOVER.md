@@ -1,8 +1,8 @@
 # Debian rack cutover plan
 
-**Checkpoint: 24 December 2026. Production and dev are live on Debian VM 102.** Production serves through the public router forwards; dev uses its own private listener and DNS-only records. Ubuntu VM **100** is stopped and remains intact. Both environments passed with Ubuntu stopped. Nothing was erased. Hosted GitHub deployment to Debian still needs to be enrolled and verified.
+**Checkpoint: 24 December 2026. Production and dev are live on Debian VM 102.** Production serves through the public router forwards; dev uses its own private listener and DNS-only records. After the shutdown proof and explicit clearance, Ubuntu VM **100** was removed and its original SSD and local insurance clone were sanitized. Hosted GitHub deployment to Debian still needs to be enrolled and verified.
 
-The goal is to move only web10 onto a clean guest and keep unrelated business data off the new serving machine. Keep Ubuntu intact during and after this cutover. This plan does not authorize a wipe.
+The goal was to move only web10 onto a clean guest and keep unrelated business data off the new serving machine. The operator authorized retirement separately, after verifying both live environments independently of Ubuntu. This receipt does not authorize any further erase.
 
 ## Done and verified
 
@@ -19,6 +19,7 @@ The goal is to move only web10 onto a clean guest and keep unrelated business da
 | CDN origin recovery | Restored the existing read-only CDN identity missing from the object migration. Fresh public avatar and thumbnail requests returned 206, the HLS master and variant returned 200, and a signed segment returned 206. Unsigned CDN/private-origin reads remained 403. | Full browser playback, later-segment renewal, or all integration routes. |
 | Ubuntu shutdown | The production storefront, API readiness, and fresh CDN avatar, thumbnail and HLS requests passed during the initial shutdown proof. | A hosted GitHub deploy or permission to retire the old disk. |
 | Private dev cutover | A final restore matched 1,075 active users, 4 active posts, 24 documents and 84 media objects at the barrier. All seven dev A records and TLS routes moved to a separate LAN listener; signup, login and read smoke passed. Production rejected the dev hostname; both environments passed after Ubuntu was stopped again. | Hosted deployment or ongoing certificate renewal. |
+| Ubuntu retirement | ATA block sanitize completed successfully on the original and its local insurance clone. Both SSDs had no visible signatures and passed zero-readback spot checks before removing VM 100 and its EFI volume. Debian web10 and TorahAnytime remained healthy. | Erasure of any copies outside the two identified SSDs or expansion of `local-lvm`. |
 
 Counts and branch revisions above are receipts, not values to hard-code in the cutover. See [the ops log](OPS-LOG.md) for the receipts and [the rack lane](../knowledge-base/strategy/parallel-execution.md#lane-rack-deployment) for the work queue.
 
@@ -50,12 +51,12 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 - [x] Confirm Debian readiness on the final data volume, switch both public web forwards, then let Debian accept traffic. Verify the public hostnames, exact commit, and a signed media range while the old production writer is fenced.
 - [ ] Watch errors, queue progress, and media and auth behavior. Complete post-switch application acceptance, including a controlled write if approved. Keep the old production writer fenced and keep dev and production deployment receipts distinct.
 
-**Rollback:** before Debian accepts writes, the recorded route and Ubuntu write path can be restored. After Debian accepts writes, do not simply flip the route back: preserve Debian writes and reconcile them before restoring Ubuntu as writer. If a gate fails, stop the switch rather than running both writers.
+**Recovery now:** Ubuntu was retired after the cutover proof. Do not point ingress back at its old address; recovery must use the current Debian data and a verified backup/restore path.
 
-### 4. Retain Ubuntu; handle any retirement separately
+### 4. Ubuntu retirement (complete for the identified local copies)
 
-This cutover is step 4 of the nine-step [hardening program](HARDENING-2026-12.md) (the 23.12.2026 rack review); the wipe below is its gated half, and the host/edge/CI steps around it live in the `rack-hardening` lane.
+This cutover is step 4 of the nine-step [hardening program](HARDENING-2026-12.md) (the 23.12.2026 rack review). Host, edge and CI follow-ups remain separate.
 
-- [x] Power off VM 100 to verify production independence; leave it and its data intact. If it is started again for dev, keep its production writer fenced and do not restore public web ingress to it.
-- [ ] Account for the old guest disk by live inventory and serial, any insurance clone, snapshots, and backups. Confirm any retention or incident-handling obligations with the authorized data owner. Keep unrelated business records out of web10 exports and this repository.
-- [ ] **Later, only with explicit approval:** retire or sanitize the authorized devices and copies under the agreed procedure. Deleting a Proxmox VM definition is not proof that a disk or backup was sanitized.
+- [x] Power off VM 100 and verify both serving environments independently of Ubuntu.
+- [x] Confirm the operator's data-owner clearance and the two-device scope. Match both devices by live identity; no local VM backup or snapshot was listed.
+- [x] Sanitize the original and insurance clone, verify both, and then remove VM 100. Off-host copies are outside this receipt. Adding the blank SSDs to Proxmox storage requires a separate storage decision.
