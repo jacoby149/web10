@@ -1,3 +1,7 @@
+6.40.15 || 24.12.2026
+
+docs(cloudflare): the Cloudflare standard — the rack persists no control-plane credentials; zone work runs from the operator workstation via SSO and session-scoped "Edit zone DNS" tokens. Recorded after the 24.12.2026 rack wipe lost the last rack-stored `CF_API_TOKEN`; `.env.example`, AGENT-OPS and the README now point at `ubuntu-deployment/CLOUDFLARE.md`, which also tracks the legacy-script and live-certificate re-issuance open items. No live DNS, routing or credential change.
+
 6.40.14 || 24.12.2026
 fix(marketing): the homepage "images don't render" — Vite copied `public/` modes from a private build umask, so nginx's non-root worker got 403 on the fractal hero, portrait, pledge, stats and header logo. Dockerfile now normalizes dist modes; smoke checks each asset's status and content type (an SPA fallback no longer reads green); isolated deploy tests pin it. Live prod and dev containers replaced with the corrected images on their current revisions (`4f835f28` / `0ee68a8d`); desktop + 375px verified on both.
 

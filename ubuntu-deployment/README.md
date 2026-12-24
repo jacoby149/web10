@@ -32,6 +32,7 @@ from Debian; the hosted deployment handoff remains separate follow-up work.
 | `docker-compose.ecosystem.yml` | THE stack file — one parameterized compose, deployed as two Portainer stacks (dev / prod) |
 | `env.dev.example` / `env.prod.example` | Per-stack env vars to paste into Portainer (one file per environment) |
 | `.env.example` | Template for the box secrets. The real file lives at `~/web10-ops/.env` ON the box (outside the repo — survives re-clones); `ubuntu-deployment/.env` is a symlink to it. See §Secrets |
+| `CLOUDFLARE.md` | **The Cloudflare standard** — rack holds no Cloudflare control-plane credentials; DNS and DNS-01 use a session-scoped zone token from the operator workstation |
 | `DEPLOYMENT-PLAN.md` | Architecture rationale (why Portainer + NPM + Cloudflare) |
 
 ## The two environments
@@ -204,8 +205,14 @@ sudo bash prep-vm.sh     # Docker + Portainer + "proxy" network
 All records are **DNS only** (proxy off — WebRTC and auth need direct
 connections; the CDN is not useful for backend services).
 
+**How to get `CF_API_TOKEN`:** see [`CLOUDFLARE.md`](CLOUDFLARE.md). It is a
+session-scoped, zone-only "Edit zone DNS" token held on the operator's
+workstation — **never persisted on the rack**. For a one-off run you may export
+it into the shell for the duration of the command; do not write it into the box
+`.env`.
+
 ```bash
-export CF_API_TOKEN="your-token"   # from ubuntu-deployment/.env
+export CF_API_TOKEN="from-the-session"   # see CLOUDFLARE.md — not from .env
 ZONE="your-zone"
 PUBLIC_IP="the box's public IP"    # VM_PUBLIC_IP in .env
 LAN_IP="the box's LAN IP"          # VM_IP in .env — dev records only
@@ -534,7 +541,10 @@ GitOps conversion re-cloned `/opt/web10` and wiped the gitignored
 - **Minio credentials**: `minioadmin` / `MINIO_PASSWORD` stack env var
   (required at deploy; fresh value per environment)
 - **Stripe/Twilio**: Mocked or test keys only outside prod
-- **Cloudflare API token**: Stored in NPM settings (DNS edit scope only)
+- **Cloudflare**: see `CLOUDFLARE.md`. The rack holds no Cloudflare
+  control-plane credential. NPM's DNS-01 provider historically took the token
+  in its settings; going forward a session-scoped, zone-only token is supplied
+  from the operator's workstation per issuance and never left on the box.
 - No secrets in git
 
 ## Architecture

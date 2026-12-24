@@ -72,8 +72,12 @@ VM_IP=...          # the box's LAN IP (VPN/LAN reachable)
 VM_PUBLIC_IP=...   # public IP (prod DNS target)
 SSH_USER=...       # login user (NOT root on this box)
 CF_ZONE=web10.app
-CF_API_TOKEN=...   # Cloudflare DNS edits
 ```
+
+Cloudflare access is governed by `CLOUDFLARE.md`: the rack does not persist
+`CF_API_TOKEN`. DNS work uses a session-scoped, zone-only "Edit zone DNS"
+token held on the operator's workstation (exported to a legacy script only for
+that invocation).
 
 THE BOX IS THE OPERATOR'S EVERYTHING BOX — a personal machine
 (hostname `all-spark`) that also runs unrelated services and
@@ -184,7 +188,7 @@ Symptom → likely cause (check in this order, stop at first hit):
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Could not resolve host` | Cloudflare DNS record missing | add A record (DNS only, not proxied) via CF dashboard or API with `CF_API_TOKEN` |
+| `Could not resolve host` | Cloudflare DNS record missing | add A record (DNS only, not proxied) via the CF dashboard or API with the session-scoped zone token — see `CLOUDFLARE.md`; the rack does not hold a `CF_API_TOKEN` |
 | 502 from NPM | container down, or NPM forwards to wrong name/port | step A/B; check NPM proxy host target matches §2 table |
 | 521/timeout | box or NPM down, or router 80/443 forward broken | `docker ps` for NPM; check router |
 | Container `Restarting` | app crash — env var missing is the usual | `docker logs`; compare stack env against `env.{env}.example` (all `docker-compose.ecosystem.yml` `${VAR:?}` vars are required) |
