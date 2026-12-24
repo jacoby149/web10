@@ -130,7 +130,7 @@ class DeployRemoteTest(unittest.TestCase):
 
 
 class SmokeTest(unittest.TestCase):
-    def run_smoke(self, served_commit, env='prod'):
+    def run_smoke(self, served_commit, env='prod', fractal_type='image/jpeg'):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             curl = root / 'curl'
@@ -138,6 +138,9 @@ class SmokeTest(unittest.TestCase):
 printf '%s\\n' "$*" >> "$CALLS"
 case "$*" in
   *status.json*) printf '{"commit":"%s"}\\n' "$SERVED_COMMIT" ;;
+  *hero-fractal.jpg*) printf '200 %s' "$FRACTAL_TYPE" ;;
+  *founder-2022.jpg*) printf '200 image/jpeg' ;;
+  *logo-lockup-dark.png*) printf '200 image/png' ;;
   *) printf '200' ;;
 esac
 ''')
@@ -149,7 +152,8 @@ esac
             result = subprocess.run(['bash', SCRIPT.with_name('smoke.sh'), env], text=True,
                                     capture_output=True, env={**os.environ,
                                     'PATH': f'{root}:{os.environ["PATH"]}', 'CALLS': str(calls),
-                                    'GIT_COMMIT': 'deadbee', 'SERVED_COMMIT': served_commit})
+                                    'GIT_COMMIT': 'deadbee', 'SERVED_COMMIT': served_commit,
+                                    'FRACTAL_TYPE': fractal_type})
             text = calls.read_text()
             if env == 'prod':
                 self.assertNotIn('.dev.web10.app', text)
@@ -171,6 +175,11 @@ esac
         result = self.run_smoke('badbeef', env='dev')
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('dev did not serve the expected commit', result.stdout)
+
+    def test_homepage_fallback_html_is_not_an_image(self):
+        result = self.run_smoke('deadbee', fractal_type='text/html')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('FAIL homepage fractal', result.stdout)
 
 
 if __name__ == '__main__':

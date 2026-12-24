@@ -3,6 +3,28 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 24.12.2026 — OpenCode (ashgabat) — marketing homepage assets 403: build umask, fixed
+did:
+  - Reproduced the operator's "spiral and images missing" report: every
+    marketing static asset (hero-fractal, founder photo, pledge sky, stats,
+    header logo) returned HTTP 403 while the page and /status.json were 200.
+    Root cause: the Vite build copied `public/` file modes from the private
+    build umask; nginx (non-root worker) could not read owner-only files.
+    Social media was unaffected — it goes through MinIO/CDN, not nginx.
+  - `marketing/marketing-ui/Dockerfile` now normalizes `dist` to 0755 dirs /
+    0644 files before the nginx stage, so a future private-umask build cannot
+    regress. `smoke.sh` gained `check_asset` (200 + exact content-type) for
+    the fractal, portrait and header logo; the isolated deploy tests pin that
+    an SPA HTML fallback no longer masquerades as a green image check.
+  - Live fix: verified a patched image of the SAME revision 4f835f28
+    byte-for-byte on all five assets, then replaced only the production
+    marketing-ui container with it. Dev and prod smoke now fully green
+    including the asset checks and the served-commit check.
+state: Desktop and 375px browser verification confirmed the fractal hero,
+  portrait, pledge sky and logo render on web10.app. No data, routing,
+  database or other container changed. The Dockerfile/smoke source fix is
+  not in the running production image until the next normal build lands.
+
 ## 24.12.2026 — OpenCode (ashgabat) — retired Ubuntu VM 100 and sanitized both SSDs
 did:
   - After the operator confirmed data-owner clearance and both disk targets,

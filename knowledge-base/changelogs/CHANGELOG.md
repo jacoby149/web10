@@ -1,3 +1,6 @@
+6.40.14 || 24.12.2026
+fix(marketing): the homepage "images don't render" — Vite copied `public/` modes from a private build umask, so nginx's non-root worker got 403 on the fractal hero, portrait, pledge, stats and header logo. Dockerfile now normalizes dist modes; smoke checks each asset's status and content type (an SPA fallback no longer reads green); isolated deploy tests pin it. Live prod container replaced with the corrected image on the same `4f835f28` revision; desktop + 375px verified.
+
 6.40.13 || 24.12.2026
 ops(deploy): retire Ubuntu VM 100 after verified ATA block sanitization of its original SSD and local insurance clone. Confirm web10 production, private dev and TorahAnytime remain healthy. No Proxmox pool expansion or change to either Debian guest.
 

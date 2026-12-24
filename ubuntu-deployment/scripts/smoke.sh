@@ -25,6 +25,19 @@ check() {  # check <label> <expected-code> <url> — retries while services boot
   echo "  FAIL $1 (got $code, want $2) $3"; fail=1
 }
 
+# A successful SPA fallback is not a successful static-asset response.
+check_asset() { # check_asset <label> <mime> <url>
+  local i result
+  for ((i = 1; i <= 6; i++)); do
+    result=$(curl -sL -o /dev/null -w '%{http_code} %{content_type}' --max-time 12 "$3") || result='unreachable'
+    if [[ "$result" == "200 $2" || "$result" == "200 $2;"* ]]; then
+      echo "  ok   $1 ($result)"; return
+    fi
+    (( i < 6 )) && sleep 5
+  done
+  echo "  FAIL $1 (got $result, want 200 $2) $3"; fail=1
+}
+
 # v3 POST check — all v3 endpoints are POST-only
 check_post() {  # check_post <label> <expected-code> <url> <json-body>
   local tries=6 code
@@ -48,6 +61,9 @@ for env in "${environments[@]}"; do
   check "minio"        200 "https://minio.${pre}web10.app/minio/health/live"
   check "marketing"    200 "https://www.${pre}web10.app/"
   check "apex marketing" 200 "https://$apex/"
+  check_asset "homepage fractal" image/jpeg "https://$apex/hero-fractal.jpg"
+  check_asset "homepage portrait" image/jpeg "https://$apex/founder-2022.jpg"
+  check_asset "header logo" image/png "https://$apex/brand/logo-lockup-dark.png"
   if [[ -n ${1:-} && -n ${GIT_COMMIT:-} ]]; then
     deployed=""
     for ((i = 1; i <= 6; i++)); do

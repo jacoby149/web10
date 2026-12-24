@@ -71,6 +71,11 @@ RUN --mount=type=bind,source=.,target=/repo \
     git config --global --add safe.directory '*' && \
     STATUS_REPO_ROOT=/repo /usr/local/bin/build-status.sh
 
+# Vite copies public asset modes from the build checkout. A private umask
+# can leave those files readable only by root after COPY into nginx.
+RUN find dist -type d -exec chmod 0755 {} + && \
+    find dist -type f -exec chmod 0644 {} +
+
 FROM ghcr.io/jacoby149/base-nginx:alpine
 COPY --from=build /app/marketing/marketing-ui/dist /usr/share/nginx/html
 COPY marketing/marketing-ui/nginx.conf /etc/nginx/conf.d/default.conf
