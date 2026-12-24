@@ -24,6 +24,10 @@ state: Desktop and 375px browser verification confirmed the fractal hero,
   portrait, pledge sky and logo render on web10.app. No data, routing,
   database or other container changed. The Dockerfile/smoke source fix is
   not in the running production image until the next normal build lands.
+  The same 403 was present on dev (`dev.web10.app`); the dev marketing
+  container was swapped to the asset-modes image (byte-identical assets,
+  revision 0ee68a8d) and all five dev assets verified 200 at desktop and
+  375px.
 
 ## 24.12.2026 — OpenCode (ashgabat) — retired Ubuntu VM 100 and sanitized both SSDs
 did:
