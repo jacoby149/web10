@@ -3,6 +3,20 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 24.12.2026 — OpenCode (ashgabat) — disabled Ubuntu autostart, inventoried retirement scope
+did:
+  - Confirmed Ubuntu VM 100 was stopped and disabled its Proxmox autostart.
+    Production and private dev readiness both returned HTTP 200 on Debian.
+  - Verified the raw Ubuntu disk by its current ATA serial and confirmed a
+    second physical disk has matching GPT and partition identifiers, consistent
+    with the recorded insurance clone. The older original-disk WWN in the
+    rack notes does not match today's serial binding and resolves to the live
+    Proxmox storage drive; do not use that historical WWN for retirement.
+  - No VM snapshots or VM 100 backups were listed on the configured local
+    backup storage. This does not account for off-host copies.
+state: VM, drives and data remain intact. Retirement is held for the authorized
+  data owner's disposition/retention confirmation and explicit device scope.
+
 ## 24.12.2026 — OpenCode (ashgabat) — moved private dev traffic to Debian
 did:
   - Added a separate stable LAN address and HTTP/TLS listener for dev on
