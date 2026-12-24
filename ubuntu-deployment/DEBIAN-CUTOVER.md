@@ -1,6 +1,6 @@
 # Debian rack cutover plan
 
-**Checkpoint: 23 December 2026. Production is live on Debian VM 102.** The router's web forwards moved after the final write sync. Ubuntu VM **100** was then gracefully powered off and remains intact. Production and CDN media passed again with Ubuntu stopped; dev is currently unreachable because its route still points there. Nothing was erased. The hosted `dev` proof and GitHub deployment target handoff are still open.
+**Checkpoint: 24 December 2026. Production and dev are live on Debian VM 102.** Production serves through the public router forwards; dev uses its own private listener and DNS-only records. Ubuntu VM **100** is stopped and remains intact. Both environments passed with Ubuntu stopped. Nothing was erased. Hosted GitHub deployment to Debian still needs to be enrolled and verified.
 
 The goal is to move only web10 onto a clean guest and keep unrelated business data off the new serving machine. Keep Ubuntu intact during and after this cutover. This plan does not authorize a wipe.
 
@@ -17,7 +17,8 @@ The goal is to move only web10 onto a clean guest and keep unrelated business da
 | Deployment source fixes | Local commit `3aa372a6d` preserves MinIO credentials, supports separate SSH targets, selects the exact branch-tip event commit, and checks the commit served by the selected hostname. `actionlint` and 10 isolated deploy/smoke tests passed; both live Ubuntu stacks passed the read-only configuration and credential comparison. | A merged change, GitHub enrollment, or a hosted deploy to Debian. |
 | Production cutover | Fresh ClickHouse restore matched source counts. Both MinIO inventories and the scoped policy matched under the barrier. Both web forwards now point to Debian. All seven public production hostnames returned HTTP 200, the status manifest reports `4f835f28` / `6.39.3`, and a public signed video range returned HTTP 206. | A hosted Debian deploy, certificate renewal, connected browser/federation checks, or a shutdown test for Ubuntu-hosted dev. |
 | CDN origin recovery | Restored the existing read-only CDN identity missing from the object migration. Fresh public avatar and thumbnail requests returned 206, the HLS master and variant returned 200, and a signed segment returned 206. Unsigned CDN/private-origin reads remained 403. | Full browser playback, later-segment renewal, or all integration routes. |
-| Ubuntu shutdown | Proxmox reported Ubuntu stopped and Debian running. The storefront, API readiness, and fresh CDN avatar, thumbnail and HLS requests still passed. The old dev API was unreachable. | A dev migration, a hosted GitHub deploy, or permission to retire the old disk. |
+| Ubuntu shutdown | The production storefront, API readiness, and fresh CDN avatar, thumbnail and HLS requests passed during the initial shutdown proof. | A hosted GitHub deploy or permission to retire the old disk. |
+| Private dev cutover | A final restore matched 1,075 active users, 4 active posts, 24 documents and 84 media objects at the barrier. All seven dev A records and TLS routes moved to a separate LAN listener; signup, login and read smoke passed. Production rejected the dev hostname; both environments passed after Ubuntu was stopped again. | Hosted deployment or ongoing certificate renewal. |
 
 Counts and branch revisions above are receipts, not values to hard-code in the cutover. See [the ops log](OPS-LOG.md) for the receipts and [the rack lane](../knowledge-base/strategy/parallel-execution.md#lane-rack-deployment) for the work queue.
 
@@ -27,7 +28,8 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 
 - [ ] Review and land the deployment fix through `dev`. Decide how to sequence the merge and dedicated dev enrollment: merging with no dedicated settings still targets Ubuntu. Do not leave partial GitHub secrets in service or retarget the shared legacy secret to test dev.
 - [ ] Provision the dedicated `/opt/web10-dev` checkout, deployment identity and approved SSH path, verified SSH fingerprint, private env and `proxy` network. Follow [GitHub Actions target handoff](README.md#github-actions-target-handoff). Keep credentials out of chat, git, and command output; do not reuse the old OS accounts or SSH keys.
-- [ ] Set a stable Debian LAN address and prepare persistent dev ingress and certificate renewal. Keep `*.dev.web10.app` LAN/VPN-only. Reconcile the dev-only data delta before handing over dev writes; do not treat the synthetic smoke account in the rehearsal as source data.
+- [x] Set a separate stable LAN address and persistent dev ingress, reconcile the old dev data under a write fence, and switch the DNS-only dev records. Keep `*.dev.web10.app` LAN/VPN-only.
+- [ ] Set up and verify automatic TLS renewal for the dev hostnames.
 - [ ] Enroll **only** the dev target. Verify a real GitHub `dev` push runs on Debian, its smoke tests hit Debian's dev node, and `/status.json` reports the exact event SHA and version. Capture the run URL, revision, and serving origin. Ubuntu production must remain unchanged throughout.
 
 **Gate:** a green run on Ubuntu, a manual build, or a green response with the wrong commit does not count.

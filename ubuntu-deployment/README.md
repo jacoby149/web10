@@ -17,8 +17,8 @@ before starting the real workload, loading real data or credentials, or
 opening public ingress. This includes demo VMs and clones/restores.
 
 For the rack migration status and go/no-go checklist, see the
-[Debian cutover plan](DEBIAN-CUTOVER.md). Production now serves from Debian;
-dev and the hosted deployment handoff remain separate follow-up work.
+[Debian cutover plan](DEBIAN-CUTOVER.md). Production and private dev now serve
+from Debian; the hosted deployment handoff remains separate follow-up work.
 
 ## Files
 

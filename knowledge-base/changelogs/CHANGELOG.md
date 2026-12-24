@@ -1,3 +1,6 @@
+6.40.11 || 24.12.2026
+ops(deploy): move private dev traffic to Debian after final database and media verification, retain no WAN ingress for dev, and confirm both environments with Ubuntu stopped. GitHub deployment enrollment is unchanged.
+
 6.40.10 || 23.12.2026
 ops(deploy): move public production to Debian after verified final database and media reconciliation, then confirm storefront, API and CDN media with Ubuntu powered off. Nothing erased; dev and the GitHub deployment target have not moved.
 

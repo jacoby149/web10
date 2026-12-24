@@ -3,6 +3,26 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 24.12.2026 — OpenCode (ashgabat) — moved private dev traffic to Debian
+did:
+  - Added a separate stable LAN address and HTTP/TLS listener for dev on
+    VM 102; allowed exactly that guest address in its Proxmox anti-spoof set.
+    No WAN rule changed. The production listener rejects a dev hostname
+    with HTTP 421.
+  - Started Ubuntu temporarily as a dev migration source with its old
+    production writer still fenced. Fenced old dev writes, verified and
+    restored a fresh ClickHouse snapshot: 1,075 active users, four active
+    posts and 24 active documents before the smoke account. Compared all
+    84 media objects and empty upload-state inventory; no data copy delta.
+  - Moved and verified exactly seven DNS-only dev A records, retaining TTL.
+    All seven private TLS reads and the branch status (`0ee68a8d`) passed.
+    Signup, login, stats, profile, document read, groups, apps, contracts and
+    media listing passed through the new private listener.
+state: Ubuntu VM 100 is stopped again, untouched for retention. Both dev and
+  production readiness and storefronts returned HTTP 200 afterward. Dev
+  remains private. No VM, volume, or old backup erased; no GitHub target or
+  PR change in this step. Hosted deployment enrollment still open.
+
 ## 23.12.2026 — OpenCode (ashgabat) — confirmed production with Ubuntu powered off
 did:
   - Gracefully shut down Ubuntu VM 100 at operator request. Proxmox reported
