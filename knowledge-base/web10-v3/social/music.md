@@ -23,7 +23,7 @@ for a 9:16 video. The album art (optional) is an image the user picks in the
 composer tray; it becomes the track's thumbnail (the media doc's
 `thumbnail_object_key`), which the Music wall renders as the cover.
 
-- `validateMedia` accepts `audio/mpeg` / `audio/mp3`, 50 MB cap.
+- `validateMedia` accepts `audio/mpeg` / `audio/mp3`, 500 MB cap.
 - `getAudioInfo` probes the duration in the browser (`new Audio()` +
   `onloadedmetadata`) — stored on the media doc as `duration_seconds`.
 - The upload path skips the video transcode (the node's ffmpeg is for HLS
