@@ -7,6 +7,7 @@ import { installTelemetry, trackPageview } from './lib/analytics'
 // Self-hosted variable fonts (design.md §5) — never a font CDN.
 import '@fontsource-variable/inter'
 import '@fontsource-variable/space-grotesk'
+import '@fontsource-variable/manrope'
 import '@fontsource-variable/jetbrains-mono'
 import './index.css'
 import { getThemeStore } from './lib/theme'

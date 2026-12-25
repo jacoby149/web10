@@ -87,6 +87,8 @@ def test_custom_theme_renders_safe_css_custom_properties(client):
         assert ':root[data-theme="light"]' in css
         assert "--color-brand: #1873E7;" in css
         assert "--color-brand-secondary: #F48204;" in css
+        assert "--color-brand-secondary-muted:" in css
+        assert "--color-brand-secondary-text:" in css
         assert "--color-background: #FCFDFD;" in css
         assert "--color-brand-300:" in css
         assert "--color-brand-muted:" in css

@@ -28,7 +28,7 @@
     "muted_foreground": "#A5B4C7"
   },
   "theme_fonts": {
-    "sans": "inter",
-    "display": "space-grotesk"
+    "sans": "manrope",
+    "display": "manrope"
   }
 }
