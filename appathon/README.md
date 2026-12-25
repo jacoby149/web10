@@ -51,14 +51,26 @@ Every game and art tool ships `manifest.json`, `icon.svg`, `icon-192.png`, and
 anonymous `POST /v3/apps/register` with public metadata only so each app lands
 in Hub's **App Store Approvals** queue. Approve each one in Hub to list it.
 
+## Social leaderboard (all 12 games)
+
+Every game includes a Trophy button (`shared/leaderboard.ts`) backed by URL
+state (`?scores=following` / `?scores=everyone`). It loads `sdk/dist/wapi.js`
+lazily only when opened, queries `web10_game_scores` on the node's public
+`discover` board joined with latest `profile` names/avatars (`prepare.face`),
+and filters **Following** by the `/followers` groups the signed-in reader
+belongs to. Saving is explicit, opt-in, and requests only `web10_game_scores`
+(`create`, `readAll`) plus `profile` (`readAll`).
+
 ## Prototype boundaries
 
 - Hub surfaces and the Social-context picker use fixtures. Games and art tools
   are locally playable; on public `*.web10.app` hosts they send an anonymous
-  App Store registration ping (`POST /v3/apps/register`), with no account,
-  profile, cookie, or score writes. The shared Social-context module defines a
-  typed selective-data interface with a demo source; it is not yet wired to
-  live web10 auth or provider APIs.
+  App Store registration ping (`POST /v3/apps/register`), and opening the
+  leaderboard queries/saves `web10_game_scores` on your node (explicit opt-in
+  for writes; Discover scores are public and client-side games aren't
+  cheat-resistant). The shared Social-context module defines a typed
+  selective-data interface with a demo source; it is not yet wired to live
+  web10 auth or provider APIs.
 - Each hub's `assistant-contract.json` is illustrative, not a live API, MCP
   server, or agreed web10 standard.
 - StreamHub is private by default, never infers watch history, and requires
