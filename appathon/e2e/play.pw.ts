@@ -273,7 +273,7 @@ test('web10 paintball: map, locker and online screens live in the URL', async ({
   await page.goto(PAINTBALL)
   await page.getByRole('button', { name: 'Next map' }).click()
   await expect(page).toHaveURL(/map=treehouse/)
-  await page.getByRole('button', { name: 'Your shape' }).click()
+  await page.getByRole('button', { name: 'Your avatar' }).click()
   await expect(page).toHaveURL(/screen=locker/)
   await page.getByRole('button', { name: 'Hat' }).click()
   await page.getByRole('button', { name: 'crown' }).click()

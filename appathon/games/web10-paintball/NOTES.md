@@ -25,7 +25,7 @@
 
 ## Multiplayer & web10 boundaries
 
-- Solo play and the avatar locker never contact web10. Your shape is saved in this browser only (`web10-paintball:look`).
+- Solo play and the avatar locker never contact web10. Your avatar is saved in this browser only (`web10-paintball:look`).
 - Playing online asks for one app permission (`web10_paintball_lobbies`: `create`, `readAll`, `updateOwn`, `deleteOwn`). It reads no profile, follows, groups, or messages.
 - Open lobby notices live on `{provider}/groups/web10/discover` and carry only `open`, `map`, `people`, `left`, and `site`. The host deletes its notice on leave; `findLobbies()` ignores notices older than 65 seconds.
 - Peers connect directly via `web10-npm/rtc` (PeerJS) with the `web10-paintball` label. Networks with symmetric NAT or blocked UDP may not connect; solo play always works.
