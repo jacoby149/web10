@@ -149,7 +149,7 @@ swallowing it.
 ## Known constraints
 
 - IG public grid: heavy use gets rate-limited; chunk and retry, don't hammer.
-- Node media limits: video ≤ 500 MB / 3 h, image ≤ 20 MB, audio ≤ 50 MB.
+- Node media limits: video ≤ 500 MB / 3 h, image ≤ 20 MB, audio ≤ 500 MB.
 - Video posts are playable on the node after its server-side HLS transcode
   (seconds–minutes after posting). Poster shows immediately.
 - A just-uploaded PFP can 403 for a few minutes (the protected media
