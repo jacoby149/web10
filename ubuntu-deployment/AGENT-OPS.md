@@ -30,6 +30,31 @@ agents.
    parallel agents avoid stepping on each other.
 5. One change at a time. Change → verify → log. Never batch three
    fixes and then check.
+6. **Rack app VMs must pass the [network isolation gate](#rack-vm-network-isolation-required).**
+   This applies to production, dev, demos, and new, cloned, or restored
+   guests. If you cannot apply or verify it, stop the deployment.
+
+### Rack VM network isolation (required)
+
+**Do not start the real workload, load real data or credentials, or enable
+public ingress until the preflight below passes.** Use a disposable probe
+container to verify the container path before bringing up the app.
+
+- Enable the Proxmox firewall on the VM **and every workload NIC**. Verify
+  the host firewall service is running and the guest's rules are active, not
+  merely saved. Do not change unrelated VM, router, or host-wide policy.
+- Deny new workload connections to the management network, including router
+  administration, Proxmox and iDRAC, over IPv4 and IPv6. Put only required
+  exceptions, such as router DNS and DHCP, ahead of the deny rules. Keep MAC
+  filtering on and pin the guest source IP once its stable lease is in place.
+- From both the guest and the probe container, verify that **fresh**
+  connections to the actual management listeners fail, while DNS and required
+  outbound HTTPS work. Verify the app's internal health from the real stack
+  before enabling ingress. If an endpoint or network path cannot be checked,
+  stop and record the blocker; do not count an untested path as isolated.
+- Record the result in `OPS-LOG.md` and recheck after an address, NIC, rule,
+  restore, or network change. A template or security group is not proof that
+  the firewall is active. See the [rack receipt](../knowledge-base/security/scans/2026-12/rack-network-isolation.md).
 
 ## 1. Getting in
 
@@ -47,8 +72,12 @@ VM_IP=...          # the box's LAN IP (VPN/LAN reachable)
 VM_PUBLIC_IP=...   # public IP (prod DNS target)
 SSH_USER=...       # login user (NOT root on this box)
 CF_ZONE=web10.app
-CF_API_TOKEN=...   # Cloudflare DNS edits
 ```
+
+Cloudflare access is governed by `CLOUDFLARE.md`: the rack does not persist
+`CF_API_TOKEN`. DNS work uses a session-scoped, zone-only "Edit zone DNS"
+token held on the operator's workstation (exported to a legacy script only for
+that invocation).
 
 THE BOX IS THE OPERATOR'S EVERYTHING BOX — a personal machine
 (hostname `all-spark`) that also runs unrelated services and
@@ -159,7 +188,7 @@ Symptom → likely cause (check in this order, stop at first hit):
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Could not resolve host` | Cloudflare DNS record missing | add A record (DNS only, not proxied) via CF dashboard or API with `CF_API_TOKEN` |
+| `Could not resolve host` | Cloudflare DNS record missing | add A record (DNS only, not proxied) via the CF dashboard or API with the session-scoped zone token — see `CLOUDFLARE.md`; the rack does not hold a `CF_API_TOKEN` |
 | 502 from NPM | container down, or NPM forwards to wrong name/port | step A/B; check NPM proxy host target matches §2 table |
 | 521/timeout | box or NPM down, or router 80/443 forward broken | `docker ps` for NPM; check router |
 | Container `Restarting` | app crash — env var missing is the usual | `docker logs`; compare stack env against `env.{env}.example` (all `docker-compose.ecosystem.yml` `${VAR:?}` vars are required) |

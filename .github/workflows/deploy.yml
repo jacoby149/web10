@@ -4,212 +4,60 @@ on:
   push:
     branches: [dev, main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  deploy-dev:
-    if: github.ref == 'refs/heads/dev'
-    name: deploy web10-dev
+  deploy:
+    name: deploy web10-${{ github.ref_name == 'dev' && 'dev' || 'prod' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      DEPLOY_ENV: ${{ github.ref_name == 'dev' && 'dev' || 'prod' }}
+      TARGET: ${{ github.ref_name == 'dev' && 'DEV' || 'PROD' }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Test deployment controls
+        run: |
+          command -v flock >/dev/null
+          bash -n ubuntu-deployment/scripts/deploy-remote.sh
+          bash -n ubuntu-deployment/scripts/smoke.sh
+          python3 ubuntu-deployment/scripts/deploy-remote.test.py -q
+
+      - name: Validate separate target settings
+        env:
+          HOST: ${{ secrets[format('{0}_VM_IP', env.TARGET)] }}
+          USER: ${{ secrets[format('{0}_SSH_USER', env.TARGET)] }}
+          KEY: ${{ secrets[format('{0}_DEPLOY_SSH_KEY', env.TARGET)] }}
+          HOST_FINGERPRINT: ${{ secrets[format('{0}_SSH_FINGERPRINT', env.TARGET)] }}
+          PORT: ${{ vars[format('{0}_DEPLOY_PORT', env.TARGET)] }}
+        run: |
+          if [[ -n "$HOST$USER$KEY$HOST_FINGERPRINT$PORT" ]]; then
+            if [[ -z "$HOST" || -z "$USER" || -z "$KEY" || "$HOST_FINGERPRINT" != SHA256:* ]]; then
+              echo "Dedicated $DEPLOY_ENV target requires a host, user, key and SHA256 host fingerprint." >&2
+              exit 1
+            fi
+            if [[ -n "$PORT" ]] && { [[ ! "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( PORT > 65535 )); }; then
+              echo "Invalid dedicated $DEPLOY_ENV SSH port." >&2
+              exit 1
+            fi
+          fi
 
       - name: Deploy to box
         uses: appleboy/ssh-action@v1
         env:
-          STACK: web10-dev
-          ENV: dev
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_REF: ${{ github.ref }}
+          DEPLOY_SHA: ${{ github.sha }}
+          DEPLOY_ROOT: ${{ secrets[format('{0}_VM_IP', env.TARGET)] != '' && format('/opt/web10-{0}', env.DEPLOY_ENV) || '/opt/web10' }}
         with:
-          host: ${{ secrets.VM_IP }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: 42422
-          envs: STACK,ENV,GITHUB_SHA,GITHUB_REF
-          script: |
-            set -e
-            echo "=== Deploying $STACK ==="
-            echo "Commit: $GITHUB_SHA"
-            echo "Ref: $GITHUB_REF"
-
-            # Pull latest code (robust even for single-branch clones:
-            # fetch the branch explicitly, then force the local branch to it)
-            cd /opt/web10
-            git fetch origin dev
-            git reset --hard FETCH_HEAD
-
-            # Restore .env symlink if broken (GitOps re-clone can wipe it)
-            if [[ ! -L ubuntu-deployment/.env ]] || [[ ! -f ubuntu-deployment/.env ]]; then
-              ln -sfn ~/web10-ops/.env ubuntu-deployment/.env
-            fi
-            # Restore env files if missing (git clean or manual ops can wipe them)
-            # Try ~/web10-ops/ first (has real secrets), fall back to .example files
-            if [[ ! -f ubuntu-deployment/env.dev ]]; then
-              if [[ -f ~/web10-ops/env.dev ]]; then
-                cp ~/web10-ops/env.dev ubuntu-deployment/env.dev
-              else
-                cp ubuntu-deployment/env.dev.example ubuntu-deployment/env.dev
-              fi
-            fi
-            # Ensure MINIO_PASSWORD is set (the only real secret needed)
-            if ! grep -q '^MINIO_PASSWORD=.+' ubuntu-deployment/env.dev 2>/dev/null; then
-              sed -i "s|^MINIO_PASSWORD=.*|MINIO_PASSWORD=$(openssl rand -base64 32)|" ubuntu-deployment/env.dev
-            fi
-            if [[ ! -f ubuntu-deployment/env.prod ]]; then
-              if [[ -f ~/web10-ops/env.prod ]]; then
-                cp ~/web10-ops/env.prod ubuntu-deployment/env.prod
-              else
-                cp ubuntu-deployment/env.prod.example ubuntu-deployment/env.prod
-              fi
-            fi
-            if ! grep -q '^MINIO_PASSWORD=.+' ubuntu-deployment/env.prod 2>/dev/null; then
-              sed -i "s|^MINIO_PASSWORD=.*|MINIO_PASSWORD=$(openssl rand -base64 32)|" ubuntu-deployment/env.prod
-            fi
-
-            # Source env for per-stack vars
-            set -a
-            source ubuntu-deployment/.env
-            set +a
-
-            # Compute status vars for the baked status.json (E9)
-            export GIT_COMMIT=$(git rev-parse --short HEAD)
-            export STATUS_VERSION=$(head -1 knowledge-base/changelogs/CHANGELOG.md | sed 's/[| ].*//' | tr -d '[:space:]')
-
-            # Build and deploy the stack.
-            cd ubuntu-deployment
-            docker compose -p $STACK \
-              --env-file env.$ENV \
-              -f docker-compose.ecosystem.yml \
-              up -d --build --remove-orphans
-
-            # Wait for containers to stabilize
-            echo "=== Waiting for containers to stabilize ==="
-            for i in $(seq 1 30); do
-              unhealthy=$(docker ps --filter "name=$STACK" --format '{{.ID}}' | xargs -r docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' | grep -c unhealthy || true)
-              restarting=$(docker ps --filter "name=$STACK" --filter "status=restarting" --format '{{.Names}}' | wc -l)
-              if [[ "$unhealthy" -eq 0 ]] && [[ "$restarting" -eq 0 ]]; then
-                echo "All containers stable"
-                break
-              fi
-              if [[ "$i" -eq 30 ]]; then
-                echo "FAIL: containers still unstable after 30s"
-                docker ps --filter "name=$STACK" --format 'table {{.Names}}\t{{.Status}}'
-                exit 1
-              fi
-              echo "Waiting... ($i/30)"
-              sleep 2
-            done
-
-            # Show container status
-            echo "=== Container status ==="
-            docker ps --filter "name=$STACK" --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
-
-            # Run smoke test
-            echo "=== Running smoke test ==="
-            bash scripts/smoke.sh
-
-  deploy-prod:
-    if: github.ref == 'refs/heads/main'
-    name: deploy web10-prod
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Deploy to box
-        uses: appleboy/ssh-action@v1
-        env:
-          STACK: web10-prod
-          ENV: prod
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_REF: ${{ github.ref }}
-        with:
-          host: ${{ secrets.VM_IP }}
-          username: ${{ secrets.SSH_USER }}
-          key: ${{ secrets.DEPLOY_SSH_KEY }}
-          port: 42422
-          envs: STACK,ENV,GITHUB_SHA,GITHUB_REF
-          script: |
-            set -e
-            echo "=== Deploying $STACK ==="
-            echo "Commit: $GITHUB_SHA"
-            echo "Ref: $GITHUB_REF"
-
-            # Pull latest code (robust even for single-branch clones:
-            # fetch the branch explicitly, then force the local branch to it)
-            cd /opt/web10
-            git fetch origin main
-            git reset --hard FETCH_HEAD
-
-            # Restore .env symlink if broken
-            if [[ ! -L ubuntu-deployment/.env ]] || [[ ! -f ubuntu-deployment/.env ]]; then
-              ln -sfn ~/web10-ops/.env ubuntu-deployment/.env
-            fi
-            # Restore env files if missing
-            if [[ ! -f ubuntu-deployment/env.dev ]]; then
-              if [[ -f ~/web10-ops/env.dev ]]; then
-                cp ~/web10-ops/env.dev ubuntu-deployment/env.dev
-              else
-                cp ubuntu-deployment/env.dev.example ubuntu-deployment/env.dev
-              fi
-            fi
-            # Ensure MINIO_PASSWORD is set
-            if ! grep -q '^MINIO_PASSWORD=.+' ubuntu-deployment/env.dev 2>/dev/null; then
-              sed -i "s|^MINIO_PASSWORD=.*|MINIO_PASSWORD=$(openssl rand -base64 32)|" ubuntu-deployment/env.dev
-            fi
-            if [[ ! -f ubuntu-deployment/env.prod ]]; then
-              if [[ -f ~/web10-ops/env.prod ]]; then
-                cp ~/web10-ops/env.prod ubuntu-deployment/env.prod
-              else
-                cp ubuntu-deployment/env.prod.example ubuntu-deployment/env.prod
-              fi
-            fi
-            if ! grep -q '^MINIO_PASSWORD=.+' ubuntu-deployment/env.prod 2>/dev/null; then
-              sed -i "s|^MINIO_PASSWORD=.*|MINIO_PASSWORD=$(openssl rand -base64 32)|" ubuntu-deployment/env.prod
-            fi
-
-            # Source env for per-stack vars
-            set -a
-            source ubuntu-deployment/.env
-            set +a
-
-            # Compute status vars for the baked status.json (E9)
-            export GIT_COMMIT=$(git rev-parse --short HEAD)
-            export STATUS_VERSION=$(head -1 knowledge-base/changelogs/CHANGELOG.md | sed 's/[| ].*//' | tr -d '[:space:]')
-
-            # Build and deploy the stack.
-            cd ubuntu-deployment
-            docker compose -p $STACK \
-              --env-file env.$ENV \
-              -f docker-compose.ecosystem.yml \
-              up -d --build --remove-orphans
-
-            # Wait for containers to stabilize
-            echo "=== Waiting for containers to stabilize ==="
-            for i in $(seq 1 30); do
-              unhealthy=$(docker ps --filter "name=$STACK" --format '{{.ID}}' | xargs -r docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' | grep -c unhealthy || true)
-              restarting=$(docker ps --filter "name=$STACK" --filter "status=restarting" --format '{{.Names}}' | wc -l)
-              if [[ "$unhealthy" -eq 0 ]] && [[ "$restarting" -eq 0 ]]; then
-                echo "All containers stable"
-                break
-              fi
-              if [[ "$i" -eq 30 ]]; then
-                echo "FAIL: containers still unstable after 30s"
-                docker ps --filter "name=$STACK" --format 'table {{.Names}}\t{{.Status}}'
-                exit 1
-              fi
-              echo "Waiting... ($i/30)"
-              sleep 2
-            done
-
-            # Show container status
-            echo "=== Container status ==="
-            docker ps --filter "name=$STACK" --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'
-
-            # Run smoke test
-            echo "=== Running smoke test ==="
-            bash scripts/smoke.sh
+          host: ${{ secrets[format('{0}_VM_IP', env.TARGET)] || secrets.VM_IP }}
+          username: ${{ secrets[format('{0}_SSH_USER', env.TARGET)] || secrets.SSH_USER }}
+          key: ${{ secrets[format('{0}_DEPLOY_SSH_KEY', env.TARGET)] || secrets.DEPLOY_SSH_KEY }}
+          fingerprint: ${{ secrets[format('{0}_SSH_FINGERPRINT', env.TARGET)] || secrets.SSH_FINGERPRINT }}
+          port: ${{ vars[format('{0}_DEPLOY_PORT', env.TARGET)] || '42422' }}
+          envs: DEPLOY_ENV,DEPLOY_SHA,DEPLOY_ROOT
+          script_path: ubuntu-deployment/scripts/deploy-remote.sh

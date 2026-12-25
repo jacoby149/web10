@@ -1,29 +1,80 @@
 6.41.0 || 25.12.2026
 feat(social): ship the three simple, no-schema Scale V2 client wins in the same branch as the V2 plan — V2-03 `resolveGroupFaces` batches group identity face-prepare reads across all 5 call sites in `DiscoverGroupsTab` and `DiscoverExploreTab` (2 D73 queries per page instead of 2N, avoiding the 60/min per-user `/v3/query` rate-limit cliff; missing/unreadable faces still degrade cleanly and base rows still paint first; `resolveGroupFace` retained as a wrapper); V2-04 `readGroupMediaPage` keeps the exact `count()` on `offset === 0` and skips the full-history `count()` scan on `offset > 0` (`hasMore = posts.length === limit`, `GroupDetailScreen` preserves page 0's `total`); V2-06 `searchPosts` + `searchVideo` coalesce the identical in-flight `readDiscoverFeed(null, 50)` request fenced by API origin + client token + cookie and cleared on settle/rejection (no stale cache). Added focused unit tests for `resolveGroupFaces`, `readGroupMediaPage`, and search pool coalescing/fencing. Local `api/` checks for `test_request_log_writer.py` + `test_readable_resolution.py` pass (15 passed); rack/rollout gates for G01/G02/V2-W1 remain open. V2-01/V2-02 stay unticked pending count-semantics unification (do not silently shift follower counts by owner/`anyone` grant rows). No schema change, no new node endpoint (D60).
 
-6.40.8 || 13.12.2026
+6.40.24 || 13.12.2026
 docs(scale): add one bounded write-contention smoke beside the serial G01 baseline: a single small overlap of ordinary post writes on disposable data, checking exact documents/attachments and the request-log writer's pending/dropped/failed/written counters after drain. Explicitly exclude ramps, repeated offers, saturation hunts, sustained load and capacity claims. No runtime/schema change.
 
-6.40.7 || 13.12.2026
+6.40.23 || 13.12.2026
 docs(scale): narrow G01 to a simple serial real-app baseline of ordinary Discover, People, Profile, Groups and Following paths. Remove the inherited short-burst language; explicitly exclude concurrency, ramps and stress phases. Keep exact responses, request/DB measurements and separate rack authorization. No load-test or capacity claim.
 
-6.40.6 || 13.12.2026
+6.40.22 || 13.12.2026
 docs(scale): make `knowledge-base/strategy/scalability-gains.md` the one canonical V2 checklist, with G01/G02 and eight explicit no-schema candidates, each gated by baseline/evidence and exact before/after. Remove the duplicated candidate menu from the scale README; keep the parallel lane as a status mirror. Keep stateful tally/counter/candidate-window/fanout work explicitly deferred and retain V1 in the archive. No runtime/schema change.
 
-6.40.5 || 12.12.2026
+6.40.21 || 12.12.2026
 docs(scale): replace the overbuilt V1 active queue with Scale V2: verify the two cross-cutting wins already in code (off-loop request metadata logging and batched readable resolution), then pick one measured no-schema surface cleanup. Clarify that the wins are shared but workload-dependent, not uniform speedups; distinguish request metadata logging from content/delivery/view writes; hold tallies, graph/media counters, candidate windows, D113 fanout and cache/language projects pending evidence plus separate migration/lifecycle design. Archive V1 plans/contracts/diagrams while retaining baselines, receipts and harness; keep compatibility pointers for historical links. Update strategy, lane, plan and repo orientation docs. No runtime/schema change.
 
-6.40.4 || 12.12.2026
+6.40.20 || 12.12.2026
 docs(scale): split the Follow/Profile flow from one crowded diagram into six single-question charts: current profile load, G15 header, G13 maintained graph values, G14 mutuals, G16 multi-field face preparation, and G17 pre-prepare dedupe. Keep the rationale immediately beside each chart and make the Follow/Profile file a small index. This separates current behavior from five distinct treatments and makes the persistent-state proposal visible without mixing it with no-schema query changes. No runtime/schema change.
 
-6.40.3 || 12.12.2026
+6.40.19 || 12.12.2026
 docs(scale): split the Social dataflow diagrams into focused one-chart files—canonical tables, post/feed, engagement, follow/profile, and groups/media. Keep `dataflow-map.md` as a Mermaid-free index and full-surface rationale matrix so each diagram can be read beside its exact cost mechanism without repeating or drifting the whole plan. No runtime/schema change.
 
-6.40.2 || 12.12.2026
+6.40.18 || 12.12.2026
 docs(scale): add a surface-by-surface cause/effect rationale beside the Social read/write diagrams. For G02–G19 and their Discover, Following/feed, People, Profile, Groups, Watch/Shorts/Music/search riders, name the current scaling variable (total engagement E, offset O, page P, follower count F, group cards G), the exact work removed, what remains proportional to data, and whether the treatment adds persistent state. Call out the candidate-window parity/recall condition, G19(a)'s exact-total tradeoff, G14's remaining set-size work, and the unresolved scalable following total. These are mechanism explanations, not production speed claims. Update the artifact with the same concise rationale. No runtime/schema change.
 
-6.40.1 || 12.12.2026
+6.40.17 || 12.12.2026
 docs(scale): add current-vs-proposed Social dataflow diagrams to show how post, engagement, follow and group writes/read queries use the canonical `documents` / `doc_groups` / `group_members` / `group_contracts` tables, and which optimizations do (or do not) imply persistent state. Explicitly mark tallies, maintained graph/media values and a persisted Discover window as proposals with migration/backfill, freshness, reconciliation and rollback obligations—not implemented schema. Keep D113 group-delivery fanout separate and research-only. Link from the scale program and G-plan; no runtime change or architecture approval.
+
+6.40.16 || 25.12.2026
+ops(demo): TorahAnytime demo is public on its five `*.torah.web10.app` hostnames. Seven DNS-only A records added via a session-scoped zone token (no rack-persisted CF credential), public TLS on the web10 node edge via Let's Encrypt HTTP-01 with auto-renewal, and a LAN-only demo front on VM 103 rejecting unknown hosts. Fixed the owner-only static-file mode bug in the demo social/auth images (byte-identical, normalized modes) and added build-stage mode normalization to the social + ui Dockerfiles so a private build umask can't 403 static assets. Rotated the demo's three secrets after a transcript exposure. Still open: DEMO2 password gate (demo is publicly reachable and open to signup), DEMO1 branding, content seeding, connected playback.
+
+6.40.15 || 24.12.2026
+docs(cloudflare): the Cloudflare standard — the rack persists no control-plane credentials; zone work runs from the operator workstation via SSO and session-scoped "Edit zone DNS" tokens. Recorded after the 24.12.2026 rack wipe lost the last rack-stored `CF_API_TOKEN`; `.env.example`, AGENT-OPS and the README now point at `ubuntu-deployment/CLOUDFLARE.md`, which also tracks the legacy-script and live-certificate re-issuance open items. No live DNS, routing or credential change.
+
+6.40.14 || 24.12.2026
+fix(marketing): the homepage "images don't render" — Vite copied `public/` modes from a private build umask, so nginx's non-root worker got 403 on the fractal hero, portrait, pledge, stats and header logo. Dockerfile now normalizes dist modes; smoke checks each asset's status and content type (an SPA fallback no longer reads green); isolated deploy tests pin it. Live prod and dev containers replaced with the corrected images on their current revisions (`4f835f28` / `0ee68a8d`); desktop + 375px verified on both.
+
+6.40.13 || 24.12.2026
+ops(deploy): retire Ubuntu VM 100 after verified ATA block sanitization of its original SSD and local insurance clone. Confirm web10 production, private dev and TorahAnytime remain healthy. No Proxmox pool expansion or change to either Debian guest.
+
+6.40.11 || 24.12.2026
+ops(deploy): move private dev traffic to Debian after final database and media verification, retain no WAN ingress for dev, and confirm both environments with Ubuntu stopped. GitHub deployment enrollment is unchanged.
+
+6.40.12 || 24.12.2026
+docs(security): clarify HARDEN-02's accepted boundary: block sensitive private rack/LAN access from web10 guests while allowing required router DNS/DHCP, ordinary public egress, and web10 node-to-node certification/federation (explicit private peers before the management deny). The PDF's proposed arbitrary-public-destination deny is not adopted; mark the verified firewall item complete and remove the false open public-egress allowlist gate. No firewall or routing change.
+
+6.40.11 || 24.12.2026
+docs(hardening): track the 23.12.2026 rack hardening review as a program — `ubuntu-deployment/HARDENING-2026-12.md` (nine steps: Proxmox host packages, Proxmox firewall verification, Dirty Wrap guest kernel check, Debian migration + Ubuntu wipe, edge proxy version + HTTP/2, one nginx for every static frontend, ClickHouse password out of compose, CI surface reduction, recovery material + version baseline), a new `rack-hardening` lane and plan section, and a cross-ref from the cutover plan. Step state at checkpoint is recorded per step; no runtime, route, secret or package change.
+
+6.40.10 || 23.12.2026
+ops(deploy): move public production to Debian after verified final database and media reconciliation, then confirm storefront, API and CDN media with Ubuntu powered off. Nothing erased; dev and the GitHub deployment target have not moved.
+
+6.40.9 || 23.12.2026
+ops(media): restore the existing GetObject-only CDN origin identity on Debian. Verify public avatar, thumbnail and HLS requests plus unsigned CDN/origin denials. No credential rotation, firewall change or public-bucket fallback.
+
+6.40.8 || 23.12.2026
+docs(deploy): require and verify Proxmox management-network isolation before rack app VM deployment, including dev, demos, clones and restores. No firewall or routing changes.
+
+6.40.7 || 23.12.2026
+ops(security): apply the web10 outbound firewall rules to TorahAnytime VM 103, verify router and Proxmox management denials while retaining DNS, HTTPS and app health, and record the limits of per-VM defaults.
+
+6.40.6 || 23.12.2026
+ops(security): block web10 VM egress to private management networks at Proxmox, retain verified DNS and HTTPS, and narrow the router to required TCP web forwards by disabling unused TURN entries. Public egress allowlisting and independent WAN inventory remain open.
+
+6.40.5 || 23.12.2026
+ops(torah-anytime): match the web10 guest's CPU, RAM and 1 TiB thin disk, and stage the private base stack without publishing app ports. Record the physical pool limit.
+
+6.40.4 || 23.12.2026
+ops(torah-anytime): provision a fresh private Debian rack guest and record the remaining demo deployment gates. No demo application, public routes or production data moved.
+
+6.40.3 || 23.12.2026
+docs(deploy): record the guarded Debian production listener and operator decision to defer hosted dev proof from the production switch. No route change, write freeze, or deletion.
+
+6.40.2 || 23.12.2026
+docs(deploy): collect verified Debian migration receipts and remaining hosted-dev, ingress, final sync, rollback, and Ubuntu retention gates in one cutover plan. No runtime, route, secret, or retirement changes.
+
+6.40.1 || 23.12.2026
+fix(deploy): preserve MinIO credentials, select the exact branch-tip event SHA, support separately pinned dev/prod SSH targets, and verify the selected hostname's deployed commit. Unset dedicated settings preserve the legacy target; partial settings refuse. Local workflow checks only, no secret retarget or live cutover.
 
 6.40.0 || 12.12.2026
 docs(ai-use-theory): scope the standalone progressive PCOT trace to Luna-only file-modifying sessions, using explicit harness/session identity and failing closed when unavailable. Expose real alternatives and tradeoffs, append meaningful interpretation changes, and keep stated facts, inference, decisions and authorization distinct; preserve explicit holds. Core AI Use Theory remains model-agnostic; no hidden-reasoning request or runtime change.

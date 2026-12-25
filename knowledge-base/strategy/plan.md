@@ -6,6 +6,27 @@ shelved, not an active execution queue. See the
 
 - [✓ 6.40.0 local docs] **AI-USE-THEORY-LUNA-PCOT** — create a standalone, progressive Luna-only PCOT guide: compare viable approaches before coding; append meaningful interpretation changes; keep stated facts, inference, decision and authorization distinct; preserve explicit holds. Keep the core AI Use Theory model-agnostic; rely on harness/session identity and fail closed if unavailable. No runtime behavior change.
 
+- [✓ 6.40.1 local] **DEBIAN-DEPLOY-SOURCE** — preserve storage credentials, isolate dev/prod SSH enrollment, and check exact event and served commit with per-environment smoke. Public production has since moved to Debian; hosted deploy handoff remains open. See the [Debian cutover plan](../../ubuntu-deployment/DEBIAN-CUTOVER.md).
+
+## Rack hardening — the December 2026 advisory response
+
+The 23.12.2026 rack review (nine steps, written against the November/December
+2026 advisories) is a tracked program, not a one-off: host patched before the
+guest is trusted, guest before the serving stack is standardized; an
+internet-facing system should be patched within about a day of a fix being
+published. [Contract](../../ubuntu-deployment/HARDENING-2026-12.md) ·
+[queue](parallel-execution.md#lane-rack-hardening)
+
+- [ ] **HARDEN-01 — Proxmox host package update** — spiceterm/vncterm/libpve-network-api-perl/qemu-server/pve-container at the Dec 21–22 PSA fixed versions; Proxmox (8006) + iDRAC stay LAN/VPN-only; close the iDRAC default-password check.
+- [✓ 6.40.6/6.40.7] **HARDEN-02 — Verify the Proxmox firewall rules** — unrelated sensitive private-network access is blocked on VM 102 + 103; DNS/DHCP, ordinary public egress, and web10 node-to-node certification/federation remain allowed. Explicit private peers must be allowed before management-network denies. The PDF's broader public default-deny proposal is not adopted. [Receipt](../security/scans/2026-12/rack-network-isolation.md).
+- [ ] **HARDEN-03 — Dirty Wrap guest kernel check** — `uname -r` + `lsmod | grep -w tls` on the live guests; the tls module absent or a fixed Debian kernel; record in the baseline table (CVE-2026-145930, working PoC).
+- [~] **HARDEN-04 — Debian migration + Ubuntu retirement** — cross-ref the cutover plan: production live on Debian, dev + GitHub handoff open, the wipe gated on explicit approval + the data owner's sign-off.
+- [ ] **HARDEN-05 — Edge proxy version + HTTP/2** — record the OpenResty version behind the four public hostnames (done if ≥1.30.7/1.31.9) or disable HTTP/2 at the edge; the most urgent open step — two CVSS 9.2 unauthenticated RCEs (CVE-2026-123633 / CVE-2026-123007).
+- [ ] **HARDEN-06 — One nginx for every static frontend** — `ui` + `sdk` onto the mirrored nginx, one shared config template (security headers, cache split, per-app CSP), the social link-preview split kept as a config block, and the nginx mirror pinned by digest in `e2e/mirror-images.json`.
+- [ ] **HARDEN-07 — ClickHouse password out of compose** — the literal `web10`/`web10` in `docker-compose.ecosystem.yml` moves to the `${CLICKHOUSE_PASSWORD:?…}` stack-env pattern; generated password; engine already past the CVE-2026-116366 fix.
+- [ ] **HARDEN-08 — Reduce what CI can reach** — Actions secret inventory, production secrets out of non-deploy workflows, third-party actions pinned to commit SHAs, PR-required workflow-file changes on `dev` + `main`.
+- [ ] **HARDEN-09 — Recovery material + version baseline** — router config export stored with the credentials (re-export after changes), Proxmox backups outside the R630 + one tested restore, and the version baseline table filled as the start of the next advisory check.
+
 ## Scalability Gains V2 — one active checklist
 
 The **single detailed checklist** is
@@ -564,6 +585,8 @@ no events, control everywhere); null flag always renders control.
 - [ ] **DEMO-DNS — provision the approved demo routes** — after target server/public address and access are confirmed, reconcile only `torah.web10.app` and `api.torah.web10.app` plus separately approved supporting routes. Follow `whitelabel-demo/OPS.md`: snapshot existing records, verified TLS (apex wildcard does not cover nested API), gate-before-content, isolated stack and exact-origin browser checks. Deployment/security owner, no broad dev/prod sync or existing-service disruption.
 - [✓ 5.27.1 local docs only] **Narrow TorahAnytime's immediate demo** — only light/dark logo settings as the white-label feature, a real password gate and a small stocked Torah sample. Operator confirms TorahAnytime supports downloads. Demo queue below precedes the full TA0–TA4 rollout; no bulk sync/new role framework required for the isolated showcase.
 - [ ] **DEMO1 — light/dark logo settings** — expose existing `logo_light`/`logo_dark` in Node Settings and wire saved values to the demo's theme-aware branding. Save/reload, missing/broken assets and theme switching need focused tests plus both-theme desktop/375px captures/build/CI; no larger branding redesign. See `torah-anytime.md`.
+- [✓ 6.40.4 host only] **DEMO-HOST — provision a separate rack guest** — fresh Debian VM 103, separate disk, no production copy or public route. The stable LAN lease and gated app remain open; see [ops receipt](../../whitelabel-demo/OPS-LOG.md).
+- [✓ 6.40.7 bounded ops] **DEMO-ISOLATION — apply rack management egress rules to VM 103** — guest and API container deny checked management connections while preserving DNS, HTTPS and health. Source-IP pin and default isolation for future guests remain separate; see [rack receipt](../security/scans/2026-12/rack-network-isolation.md).
 - [ ] **DEMO2 — password-gated demo** — isolated deployment with server/edge protection covering app/deep links and demo-owned API/media/previews, not a frontend password screen. Requires approved host/access and out-of-band secret setup; prove unauthenticated/wrong-password denial and successful entry/session termination, retain normal account auth, no production-policy change.
 - [ ] **DEMO3 — download and stock a small Torah sample** — select rabbis/shiurim and count/byte bounds, use TorahAnytime's supported downloads, preserve attribution and idempotently seed demo pages/posts. Requires rehosting permission and approved gated target; real media/feed/profile/share checks plus desktop/375px captures. No public sample publication, impersonated speaker accounts, bulk import or full sync.
 - [✓ 5.27.1 local docs only] **Record partner-provided hosting direction** — operator reports TorahAnytime offered use of its existing server. Target their approved infrastructure, not an assumed new purchase or catalog duplication; TA0 checks available resources, isolated deployment/access and backup/rollback without disrupting existing services. Hardware/headroom and database authorization remain unverified; prior 16-core/32GB quote is not a required minimum.
