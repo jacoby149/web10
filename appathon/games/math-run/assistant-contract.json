@@ -1,0 +1,20 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Math Run",
+  "status": "local-playable-game",
+  "purpose": "Learn and drill multiplication visually by running across grid-tiled rectangles whose dimensions equal each product, in Flow or Sprint mode.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_progress", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "select_mode_and_table", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "jump_or_pick_lane", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "restart_run", "effect": "replace-local-round", "confirmation_required": true },
+    { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Scores, streaks, accuracy, and practiced facts exist only in the current page session.",
+    "No web10 profile, friend, group, provider, or API is accessed.",
+    "Restart discards an active run only after confirmation."
+  ]
+}
