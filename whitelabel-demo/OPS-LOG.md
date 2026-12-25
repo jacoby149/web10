@@ -44,10 +44,22 @@ ops logs must also be updated when required.
   live desktop + 375px Light/Dark screenshots on both `torah.web10.app` and
   `auth.torah.web10.app`. (If `social` is recreated, re-copy from
   `/opt/torah-anytime/brand/logo.svg` or mount it in `compose.private.yml`.)
-- Still open: content seeding (`DEMO3`), a brighter dark-mode logo variant if
-  desired, and passing opt-in credentials in `@web10/telemetry/runtime` if
-  PostHog is later enabled behind the gate (`GET /telemetry` currently returns
-  `401` harmlessly).
+- **25.12.2026 — TorahAnytime full visual match (`6.49.2`, `68b0252d6`):**
+  rebuilt `api`, `ui`, and `social` on VM 103 with generic
+  `--color-brand-secondary`/`--color-brand-secondary-muted`/`--color-brand-secondary-text`
+  accents, self-hosted `@fontsource-variable/manrope`, and proportional custom
+  logo sizing. Restarted `web10-torah-demo-front` so nginx refreshed container
+  IPs after rebuild. Added bright dark-mode SVG logo variant (`logo-dark.svg`,
+  `#5D9DEE` outline + `#FF9B26` hands) out-of-git behind the gate; updated
+  `logo_dark` and `theme_fonts` (`manrope`/`manrope`) via `/config/update`.
+  Verified live `Manrope Variable` loaded, `55×32` logo box, `#F48204` /
+  `#FEF2E6` light and `#F48204` / `#3A2816` dark secondary accents, and
+  inspected desktop + 375px Light/Dark screenshots on both `torah.web10.app` and
+  `auth.torah.web10.app`.
+- Still open: content seeding (`DEMO3`), adding Docker DNS `resolver` +
+  variable upstreams to `nginx-demo-front.conf.template` so container rebuilds
+  never require restarting the front proxy, and passing opt-in credentials in
+  `@web10/telemetry/runtime` if PostHog is later enabled behind the gate.
 - **25.12.2026 — live theme applied (`DEMO1`):** created admin `jacoby149`
   (password not recorded here; avoided `/setup/configure`'s dummy MinIO config
   write so container env credentials remain authoritative) and applied
