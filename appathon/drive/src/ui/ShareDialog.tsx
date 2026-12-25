@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Check, Copy, Link2, UserPlus } from 'lucide-react'
+import { Check, Copy, Link2, Send, UserPlus } from 'lucide-react'
+import { SOCIAL_ORIGIN } from '../config.ts'
 import { errorText, type DriveStore } from '../store.ts'
 import type { DriveFile, Person } from '../types.ts'
 import { Dialog } from './bits.tsx'
@@ -21,6 +22,19 @@ export function ShareDialog({ store, file, onChange, onClose }: {
     setProblem('')
     try { await work() } catch (error) { console.error('[drive] share failed:', error); setProblem(errorText(error)) }
     setBusy(false)
+  }
+
+  // The tab opens before any waiting, or the browser would block it.
+  const post = () => {
+    const tab = window.open('about:blank')
+    void run(async () => {
+      try {
+        if (!tab) throw new Error('Your browser blocked the new tab. Allow pop-ups and try again.')
+        tab.opener = null
+        if (!file.link) onChange(await store.setLink(file, true))
+        tab.location.replace(`${SOCIAL_ORIGIN}/feed?compose=1&url=${encodeURIComponent(link)}`)
+      } catch (error) { tab?.close(); throw error }
+    })
   }
 
   return (
@@ -58,7 +72,9 @@ export function ShareDialog({ store, file, onChange, onClose }: {
         <input type="checkbox" role="switch" checked={file.link} disabled={busy}
           onChange={(e) => { const on = e.target.checked; void run(async () => onChange(await store.setLink(file, on))) }} />
       </label>
+      {!file.link && <p className="hint">Posting to Social turns the link on, so anyone who sees the post can view the file.</p>}
       <footer>
+        <button className="btn" disabled={busy} onClick={post}><Send size={16} />Post to Social</button>
         <button className="btn" onClick={() => void navigator.clipboard.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }, () => setProblem(link))}>
           {copied ? <Check size={16} /> : <Copy size={16} />}{copied ? 'Copied' : 'Copy link'}</button>
         <button className="btn primary" onClick={onClose}>Done</button>

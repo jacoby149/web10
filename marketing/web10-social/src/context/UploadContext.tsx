@@ -44,6 +44,14 @@ function createIntent(row: SavedUpload): DeferredIntent {
 }
 function service(row: SavedUpload) { return row.draft.visibility === 'public' ? 'public_media' : 'media'; }
 
+/** `/feed?compose=1&url=…` lets another web10 app start a post. The person still reviews and posts it. */
+export function sharedLink(value: string | null): string | undefined {
+  try {
+    const url = new URL(value ?? '');
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && url.href.length <= 2000 ? url.href : undefined;
+  } catch { return undefined; }
+}
+
 export function UploadProvider({ children, sessionKey }: { children: ReactNode; sessionKey: string }) {
   const navigate = useNavigate();
   const location = useLocation();
@@ -251,7 +259,8 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
     if (key !== lastOwner.current) { lastOwner.current = key; if (available.current) void hydrate(true); }
   }, [sessionKey]);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('compose') === '1' && currentUploadIdentity()) openComposer();
+    const params = new URLSearchParams(location.search);
+    if (params.get('compose') === '1' && currentUploadIdentity()) openComposer({ draftText: sharedLink(params.get('url')) });
   }, [location.search, sessionKey]);
   useEffect(() => {
     const changed = () => {

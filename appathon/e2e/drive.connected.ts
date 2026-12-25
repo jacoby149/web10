@@ -325,3 +325,58 @@ test('PDF uploads, opens and saves', async ({ browser, request }) => {
   await expect(page.getByRole('complementary').getByRole('listitem')).toHaveCount(2)
   await page.screenshot({ path: '../.context/drive/PDF.png' })
 })
+
+test('a file posted to Social opens inside the post', async ({ browser, request }) => {
+  test.setTimeout(240_000)
+  const social = process.env.DRIVE_SOCIAL
+  test.skip(!social, 'Set DRIVE_SOCIAL to a running web10 Social')
+  const ada = await account(request, 'soc')
+  const page = await visit(browser, ada)
+  await make(page, 'Notes')
+  const body = page.getByLabel('Note', { exact: true })
+  await body.click()
+  await page.keyboard.type('# Picnic plan')
+  await page.keyboard.press('Enter')
+  await page.keyboard.type('Bring lemonade and a blanket.')
+  await save(page)
+  await rename(page, 'Picnic plan')
+  await page.getByRole('button', { name: 'Share' }).click()
+  await expect(page.getByText('Posting to Social turns the link on')).toBeVisible()
+  const opened = page.context().waitForEvent('page')
+  await page.getByRole('button', { name: 'Post to Social' }).click()
+  const post = await opened
+  await post.waitForURL(/compose=1/)
+  await expect(page.getByRole('switch')).toBeChecked()
+  // Sign in to Social the way a person does; the draft waits.
+  const popup = page.context().waitForEvent('page')
+  await post.getByRole('button', { name: /^(Log|Sign) in/ }).first().click()
+  const auth = await popup
+  for (let i = 0; !auth.isClosed() && i < 8; i++) {
+    await auth.locator('[data-testid^=consent-approve]').first().click({ timeout: 8000 }).catch(() => undefined)
+  }
+  const sheet = post.getByTestId('new-post-sheet')
+  await expect(sheet.getByTestId('composer-textarea')).toContainText('/drive/?file=', { timeout: 30_000 })
+  await post.screenshot({ path: '../.context/drive/social-compose.png' })
+  await sheet.getByRole('button', { name: 'Post', exact: true }).click()
+  await expect(sheet).toHaveCount(0, { timeout: 30_000 })
+
+  const link = page.url().replace(/&panel=.*/, '')
+  const guest = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage()
+  await guest.goto(`${social}/u/${ada.username}`)
+  await guest.getByRole('button', { name: 'Feed', exact: true }).or(guest.getByRole('tab', { name: 'Feed', exact: true })).first().click({ timeout: 30_000 })
+  const embed = guest.getByTestId('drive-embed').first()
+  await embed.scrollIntoViewIfNeeded({ timeout: 30_000 })
+  const inner = guest.frameLocator('iframe[title="web10 Drive file"]').first()
+  await expect(inner.getByText('Bring lemonade')).toBeVisible({ timeout: 30_000 })
+  await expect(inner.getByRole('button')).toHaveCount(0)
+  await guest.screenshot({ path: '../.context/drive/social-embed.png' })
+  await guest.setViewportSize({ width: 375, height: 760 })
+  await embed.scrollIntoViewIfNeeded()
+  await guest.screenshot({ path: '../.context/drive/social-embed-mobile.png' })
+
+  // Turning the link off closes the file in every post at once.
+  await page.getByRole('switch').click()
+  await expect(page.getByRole('switch')).not.toBeChecked()
+  await guest.goto(`${link}&embed=1`)
+  await expect(guest.getByText('This file isn’t available')).toBeVisible()
+})

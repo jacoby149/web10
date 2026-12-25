@@ -55,6 +55,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn }: Props) {
     setDraft(null)
     try {
       const file = await store.get(id)
+      if (file.trashed && !file.mine) throw Object.assign(new Error('In the trash.'), { status: 404 })
       const loaded = await store.load(file, route.version)
       setOpened({ file, version: loaded?.version ?? null, payload: loaded?.payload ?? null, key: ++opens })
       document.title = `${file.title} · web10 Drive`

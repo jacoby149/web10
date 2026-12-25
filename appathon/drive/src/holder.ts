@@ -71,7 +71,10 @@ async function save(id: number) {
       const mac = /Mac|iPhone|iPad/.test(navigator.platform)
       // A key press gives no answer, so one sent while the file is still opening
       // would be lost. Press again until this save finishes.
+      // Editors also ignore keys while Drive's own Save button has the focus.
       while (pending?.id === id) {
+        view.focus()
+        canvas.focus()
         for (const type of ['keydown', 'keyup']) {
           canvas.dispatchEvent(new view.KeyboardEvent(type, {
             key, code: `Key${key.toUpperCase()}`, ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true,

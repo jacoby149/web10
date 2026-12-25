@@ -7,6 +7,7 @@ import { mentionUsername, remarkMentions } from './mentions';
 import { remarkHashtags } from './hashtags';
 import { parseEmbed, isEmbeddable } from './linkEmbeds';
 import { isUnfurlCandidate, unfurlEndpointHost } from './unfurl';
+import { DriveEmbed, driveFile } from './DriveEmbed';
 import { UnfurlLink, YouTubeEmbed, VimeoEmbed } from './UnfurlLink';
 
 /**
@@ -98,6 +99,8 @@ export function MarkdownText({ text, className, onMentionClick, hashtagHref, onH
   // (the server-fetched card / oEmbed player). `undefined` = "stay plain"
   // (a url the unfurl excludes: same-host, unparseable, credentialed).
   const renderRichLink = (href: string, children: React.ReactNode): React.ReactNode => {
+    const drive = driveFile(href);
+    if (drive) return <DriveEmbed file={drive} />;
     const embed = parseEmbed(href);
     if (isEmbeddable(embed)) {
       return (

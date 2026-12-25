@@ -6,7 +6,7 @@
     <meta name="description" content="Your files, on your own web10." />
     <title>web10 Drive</title>
     <script>
-      document.documentElement.dataset.theme = localStorage.getItem('drive-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+      document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('drive-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
     </script>
     <script>window.EXCALIDRAW_ASSET_PATH = new URL("./", location.href).href</script>
     <script src="./wapi.js"></script>

@@ -228,3 +228,16 @@ button { color: inherit; background: none; border: 0; }
   .history { position: absolute; z-index: 5; right: 0; bottom: 0; left: 0; width: auto; max-height: 60dvh; border: 0; border-top: 1px solid var(--color-border); box-shadow: var(--shadow-float); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 2s !important; transition: none !important; } .ghost { animation: none; } }
+
+/* ── Embedded in another page ── */
+.embed { display: flex; height: 100dvh; flex-direction: column; background: var(--color-surface); }
+.embed > header { display: flex; min-height: 44px; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--color-border); }
+.embed h1 { overflow: hidden; font-size: 0.9375rem; text-overflow: ellipsis; white-space: nowrap; }
+.embed > header small { margin-left: auto; flex: none; color: var(--color-muted-foreground); }
+.embed-body { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: auto; }
+.embed .note { min-height: 0; }
+.embed .note-body { padding: 18px 18px 28px; font-size: 0.9375rem; }
+.embed .note-body h1 { overflow: visible; font-size: 1.375rem; white-space: normal; }
+.embed-picture { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.embed-picture.paper { background: #fff; }
+html:has(.embed), body:has(.embed) { min-width: 0; }

@@ -44,6 +44,7 @@ export default function CraftEditor(props: EditorProps) {
             read: () => new Promise((resolve, reject) => {
               const id = next++
               waiting.set(id, { resolve, reject })
+              if (info.save.key) frame.current?.focus()
               post({ type: 'drive:save', id })
             }),
           })
