@@ -5,9 +5,10 @@ in `../shared/`; each game's rules and state stay in its own folder.
 
 ## Sequence
 
-1. **Snake** — already exists as a playable, connected web10 demo at
-   [`/docs/snake/`](https://www.web10.app/docs/snake/). Appathon links to this
-   proven consent/profile/score flow instead of cloning it.
+1. **Snake** — playable local picnic-blanket game with wrap-edges mode,
+   timed bonus pie, keyboard/touch/swipe controls, pause, restart confirmation,
+   local best score, and tests. (The older connected score demo remains
+   separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
 2. **Bubble Shooter** — playable local hex-grid game with unit and browser tests.
 3. **Tetris** — playable with keyboard/touch, pause, restart confirmation, line scoring, and a local profile link.
 4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.

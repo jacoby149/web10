@@ -1,0 +1,68 @@
+@import "@fontsource-variable/fredoka";
+
+:root {
+  --bg-solid: #6fae3d;
+  --bg:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='220'%3E%3Cg fill='none' stroke='%23508a28' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M30 60q-1-9-6-13M34 60q0-10 3-16M150 30q-1-9-6-13M154 30q0-10 3-16M205 130q-1-9-6-13M209 130q0-10 3-16M88 180q-1-9-6-13M92 180q0-10 3-16'/%3E%3C/g%3E%3Cg fill='%23fff'%3E%3Ccircle cx='95' cy='84' r='4'/%3E%3Ccircle cx='103' cy='84' r='4'/%3E%3Ccircle cx='99' cy='80' r='4'/%3E%3Ccircle cx='99' cy='88' r='4'/%3E%3Ccircle cx='226' cy='62' r='4'/%3E%3Ccircle cx='234' cy='62' r='4'/%3E%3Ccircle cx='230' cy='58' r='4'/%3E%3Ccircle cx='230' cy='66' r='4'/%3E%3Ccircle cx='26' cy='156' r='4'/%3E%3Ccircle cx='34' cy='156' r='4'/%3E%3Ccircle cx='30' cy='152' r='4'/%3E%3Ccircle cx='30' cy='160' r='4'/%3E%3C/g%3E%3Cg fill='%23ffc93c'%3E%3Ccircle cx='99' cy='84' r='3'/%3E%3Ccircle cx='230' cy='62' r='3'/%3E%3Ccircle cx='30' cy='156' r='3'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 50% 30%, #8cc94f, #5f9c33);
+  --ink: #17330c;
+  --font: "Fredoka Variable", system-ui, sans-serif;
+  --title: 600 21px/1 var(--font);
+  --focus: #17330c;
+  --hover: rgb(23 51 12 / 0.12);
+  --dialog-bg: #fff8ea;
+  --dialog-ink: #43261c;
+  --dialog-size: 16px;
+  --dialog-radius: 22px;
+  --btn: #c7352b;
+  --btn-ink: #fff;
+  --btn-radius: 999px;
+}
+
+.stage { align-items: center; gap: 10px; }
+.bar { background: linear-gradient(180deg, rgb(95 156 51 / 0.88), rgb(95 156 51 / 0)); }
+.brand { opacity: 0.9; }
+.tags { display: flex; flex: none; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; }
+.tags p, .tags button { display: flex; min-height: 40px; align-items: center; gap: 7px; margin: 0; padding: 0 14px; border: 0; border-radius: 999px; color: #43261c; background: #fff8ea; box-shadow: 0 2px 0 rgb(23 51 12 / 0.3); white-space: nowrap; }
+.tags strong { min-width: 1.2em; font-size: 20px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.tags button { min-height: 44px; }
+.tags i { position: relative; width: 34px; height: 20px; border-radius: 999px; background: #a08c7d; transition: background 0.15s; }
+.tags i::after { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; content: ""; transition: translate 0.15s; }
+.tags [aria-pressed="true"] i { background: #3f8f2a; }
+.tags [aria-pressed="true"] i::after { translate: 14px; }
+
+.fit { width: 100%; }
+/* 17 x 15 squares plus half a square of fringe on every side. */
+.blanket { position: relative; width: min(100cqw, 112.5cqh); aspect-ratio: 18 / 16; filter: drop-shadow(0 6px 7px rgb(23 51 12 / 0.4)); }
+#snake-canvas { width: 100%; height: 100%; }
+#snake-canvas:focus-visible { outline: none; }
+.blanket.bump { animation: bump 0.3s; }
+@keyframes bump { 20% { transform: translate(-7px, 3px) rotate(-0.5deg); } 50% { transform: translate(6px, -3px) rotate(0.4deg); } 80% { transform: translate(-3px, 1px); } }
+
+.hint { position: absolute; right: 0; bottom: 14%; left: 0; margin: 0; text-align: center; pointer-events: none; }
+.hint span { display: inline-block; padding: 10px 20px; border-radius: 999px; color: #fff8ea; background: #43261c; font-size: 18px; font-weight: 500; }
+.hint .touch, .dpad { display: none; }
+.overlay { position: absolute; inset: 0; display: grid; place-items: center; }
+.card { display: grid; min-width: 220px; justify-items: center; gap: 8px; padding: 22px 28px; border-radius: 24px; color: #43261c; background: #fff8ea; box-shadow: 0 14px 40px rgb(67 38 28 / 0.4); }
+.card strong { font-size: 30px; font-weight: 600; line-height: 1.1; }
+.card span { font-size: 17px; }
+.card .btn { margin-top: 8px; padding: 0 28px; font-size: 18px; }
+
+.dpad { flex: none; grid-template: repeat(3, 52px) / repeat(3, 58px); }
+.dpad button { border: 0; border-radius: 16px; color: #43261c; background: #fff8ea; box-shadow: 0 3px 0 rgb(23 51 12 / 0.35); font: 17px/1 sans-serif; touch-action: none; -webkit-touch-callout: none; }
+.dpad button:active { box-shadow: none; transform: translateY(3px); }
+.dpad [data-turn="up"] { grid-area: 1 / 2; }
+.dpad [data-turn="left"] { grid-area: 2 / 1; }
+.dpad [data-turn="right"] { grid-area: 2 / 3; }
+.dpad [data-turn="down"] { grid-area: 3 / 2; }
+
+@media (pointer: coarse), (max-width: 480px) {
+  .hint .keys { display: none; }
+  .hint .touch { display: inline-block; }
+}
+@media (max-width: 480px) {
+  .stage { padding-inline: 6px; }
+  .tags { gap: 6px; font-size: 14px; }
+  .tags p, .tags button { padding-inline: 11px; }
+  .dpad { display: grid; margin-bottom: 6px; }
+}
