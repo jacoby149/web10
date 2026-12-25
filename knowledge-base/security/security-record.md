@@ -15,6 +15,18 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
+
+At the API -> ClickHouse boundary, `read_document_by_id` now ranks
+`group_members` per `(group_id, member_key)` and `doc_groups` per
+`(doc_id, group_id)`, removal winning ties, before filtering removed rows.
+Before: with `anyone` removed from a private group, an anonymous `/v3/read` by
+ID still returned 200 on a local ClickHouse 26.10.4.207 node; after: 404, and
+200 again once re-granted. The change only narrows access. L1 covers this query
+and its `/v3/read` caller. Not covered: the role's per-service permission on
+this path, `detach_doc_from_groups` writing second-precision times, independent
+review, and rollout.
+
 ## Opt-in Google Sign-In (`v3/auth/google/*`) (25.12.2026) — bounded change review, OPEN
 
 Adds opt-in, default-off "Continue with Google" user login/signup (`api/app/v3/endpoints/google_auth.py`, `external_identities` table in `clickhouse.py`, `ui/src/components/CredentialPage/GoogleSignIn.tsx`). Enforces PKCE S256 + HttpOnly/SameSite=Lax signed CSRF state cookie, RS256 JWKS verification of Google ID tokens (issuer/audience/expiry/nonce/`email_verified: true`), immutable `(provider='google', subject=sub)` binding (never auto-merging into existing password accounts by email), username selection for new accounts with unusable random password hash, and single-use signup-ticket replay denial. Repro tests in `api/tests/test_google_auth.py` and `ui/src/__tests__/googleSignIn.test.tsx`. Live Google Cloud OAuth client provisioning and connected browser verification remain OPEN; no L1–L4 pass is claimed.

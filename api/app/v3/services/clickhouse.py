@@ -3295,6 +3295,10 @@ def read_document_by_id(doc_id: str, member_key: str, service: str, authenticate
     deletion winning timestamp ties, then `deleted = 0` filters the
     tombstoned doc — the single-doc read degrades as soon as the delete
     lands, like the group reads.
+
+    Memberships and attachments are ranked the same way: a removed member, a
+    removed ``anyone`` grant or a detached document stops reading at once,
+    not whenever ClickHouse merges the old row away.
     """
     # The reader's allowed member_keys: their own membership + the reserved
     # public-class rows (anyone — always; authenticated — for real users).
@@ -3316,9 +3320,13 @@ def read_document_by_id(doc_id: str, member_key: str, service: str, authenticate
         "WHERE doc_id = %(doc_id)s AND collection_name = %(coll)s "
         ") p "
         "LEFT SEMI JOIN ( "
-        "SELECT pg.doc_id FROM doc_groups pg "
-        "JOIN group_members gm ON pg.group_id = gm.group_id "
-        f"WHERE gm.member_key IN ({key_ph}) AND pg.deleted = 0 AND gm.deleted = 0 "
+        "SELECT pg.doc_id FROM (SELECT doc_id, group_id, deleted, "
+        "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn "
+        "FROM doc_groups WHERE doc_id = %(doc_id)s) pg "
+        "JOIN (SELECT group_id, deleted, "
+        "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM group_members WHERE member_key IN ({key_ph})) gm ON pg.group_id = gm.group_id "
+        "WHERE pg.rn = 1 AND gm.rn = 1 AND pg.deleted = 0 AND gm.deleted = 0 "
         ") membership ON membership.doc_id = p.doc_id "
         "LEFT ANTI JOIN (SELECT user_key, blocked_key FROM (SELECT user_key, blocked_key, deleted, "
         "row_number() OVER (PARTITION BY user_key, blocked_key ORDER BY updated_at DESC, deleted DESC) AS rn "
