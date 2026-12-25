@@ -29,7 +29,7 @@ it is not permission to rehost third-party copyrighted videos (`../CONTENT.md`).
 |---|---|
 | `init-demo-gate.sh` | Generates an isolated `instances/<stack>/` directory (secrets, Argon2id hash, rendered configs, `.env`) |
 | `docker-compose.gate.yml` | Runs `${STACK}-authelia` and `${STACK}-front` for one deployment on its `proxy` network |
-| `authelia-configuration.yml.example` | Parameterized Authelia v4.39.12 template (subpath `/_gate`, fail-closed `default_policy: deny`) |
+| `authelia-configuration.yml.example` | Parameterized Authelia v4.39.12 template (subpath `/gate`, fail-closed `default_policy: deny`) |
 | `nginx-demo-front.conf.template` | Parameterized nginx template protecting all 5 hosts behind `auth_request` with exact-origin credentialed CORS |
 | `users_database.yml.example` | Reference format if creating a user file manually |
 | `verify-gate.sh` | Read-only smoke check for denials, CORS allowlist, portal reachability, and wrong-password rejection |
@@ -87,12 +87,12 @@ nodes or other demos.
    ```
 
    Then verify in a fresh browser:
-   - Opening `https://<domain>/feed` redirects to `/_gate/`
+   - Opening `https://<domain>/feed` redirects to `/gate/`
    - Wrong password is denied
    - Correct password returns to `/feed`, loads posts/images/HLS video, completes
      auth popup login on `auth.<domain>`, uploads media to `minio.<domain>`, and
      connects RTC on `rtc.<domain>`
-   - Visiting `https://<domain>/_gate/logout` destroys the session and re-denies
+   - Visiting `https://<domain>/gate/logout` destroys the session and re-denies
      all five hosts
    - If another demo is running, verify this session does **not** unlock the other
      demo's domain

@@ -6,6 +6,38 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 25.12.2026 — DEMO2 password gate live + DEMO1 theme endpoints deployed on VM 103
+
+- Rebuilt and recreated `api`, `ui`, and `social` on VM 103 from merged
+  `dev` (`a12b56fc6f1a`, PR #1808) with `GATE_CREDENTIALS=true` and
+  `GATE_MEDIA_ORIGIN=https://minio.torah.web10.app` (no volumes, database, or
+  VM 102 prod/dev services touched).
+- Backed up prior `stack.env` and `edge/default.conf` on VM 103 before cutover;
+  kept the superseded `web10-torah-demo-edge` container stopped for instant
+  rollback.
+- Provisioned Authelia `v4.39.12` (`web10-torah-demo-authelia`) and gated front
+  nginx (`web10-torah-demo-front`) on `web10-torah-demo-proxy` protecting all
+  five `*.torah.web10.app` hostnames (plus redirecting `www.torah` and
+  `social.torah` aliases to canonical `torah.web10.app`). Fixed two live
+  Authelia `v4.39.12` template mismatches (`/gate` alphanumeric subpath instead
+  of `/_gate`, and `--password` instead of nonexistent `--stdin`).
+- Verified live from the internet:
+  - Unauthenticated denials: social `/` + `/feed` + auth UI `302` to `/gate/`,
+    `/preview/unfurl` + API `/docs`, `/ready`, `/v3/query`, HLS manifest +
+    MinIO `/` + RTC `/` all `401`; wrong password `401`; CORS preflight echoes
+    exact allowed `Origin` + `Allow-Credentials: true` and omits disallowed.
+  - Authenticated round-trip: login `200`, social `/` + `/feed` + auth `200`,
+    API `/ready` + `/theme` + `/theme.css` `200` with exact credentialed CORS
+    headers, MinIO `/` passes gate to SigV4 `403`, logout `200`, post-logout
+    social `302` and API `401`.
+  - Public production `https://web10.app/` and `https://api.web10.app/ready`
+    remain `200`.
+- Password set per operator instruction (not recorded here); recommend moving
+  to a 12+ character password before broader sharing.
+- Still open: first-run admin setup on `auth.torah.web10.app`, applying
+  `presets/torah-anytime.json` + approved light/dark logos (`DEMO1`), desktop +
+  375px captures, and content seeding (`DEMO3`).
+
 ## 24–25.12.2026 — demo is public on its five torah hostnames
 
 - DNS: seven `*.torah.web10.app` A records (DNS-only) point at the public IP
