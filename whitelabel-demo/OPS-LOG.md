@@ -6,6 +6,30 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 24–25.12.2026 — demo is public on its five torah hostnames
+
+- DNS: seven `*.torah.web10.app` A records (DNS-only) point at the public IP
+  via a session-scoped zone token per the Cloudflare standard
+  (`ubuntu-deployment/CLOUDFLARE.md`); no token was stored on the rack.
+- Ingress: the demo front on VM 103 (LAN-only) routes the five hostnames to
+  the demo containers and rejects unknown hosts. Public TLS terminates on the
+  web10 node's edge with its own Let's Encrypt certificate (HTTP-01,
+  auto-renewal hook wired); the edge also fixed an nginx pitfall where a
+  server-level `return` runs before location matching (ACME 308 loop).
+- Verified end to end from the internet: all five hostnames 200, the social
+  app loads with zero failed requests at 1440px and 375px, and the API
+  reports the fresh node (`configured:false` — expected pre-seeding).
+- Fixed the owner-only static-file mode bug in the demo's social and auth
+  images (same class as the marketing 403s): byte-identical images with
+  normalized modes; the source fix (chmod in the build stage of the social
+  and ui Dockerfiles) is committed alongside this record.
+- Rotated the demo's three secrets (signing key, MinIO, DB) after they were
+  exposed in a chat transcript; the demo had zero users, docs and objects.
+
+Still open before the partner sees it: DEMO2 password gate (the demo is
+currently **publicly reachable and open to signup**), DEMO1 branding/logo,
+CONTENT seeding, and browser playback with real seeded media.
+
 ## 23.12.2026 — enabled demo VM network isolation
 
 - Enabled the firewall on VM 103 and its NIC, with the same ordered outbound

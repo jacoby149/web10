@@ -36,6 +36,13 @@ ENV REACT_APP_AUTH_ORIGIN=${REACT_APP_AUTH_ORIGIN} \
 
 RUN bun run build
 
+# Normalize dist file modes in the BUILD stage (the final stage is
+# distroless — no shell — so this must happen before the COPY, which
+# preserves modes). A private build umask would otherwise leave static
+# files owner-only and the server 403s them.
+RUN find dist -type d -exec chmod 0755 {} + && \
+    find dist -type f -exec chmod 0644 {} +
+
 FROM ghcr.io/jacoby149/base-static-web-server:latest
 
 WORKDIR /ui
