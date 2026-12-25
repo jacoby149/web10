@@ -104,6 +104,37 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   }
 })
 
+test('leaderboard Sign in stores the popup token and updates the account UI', async ({ page }) => {
+  const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
+  await page.addInitScript(() => {
+    const fakePopup = { closed: false, postMessage() {}, close() { this.closed = true }, focus() {} }
+    ;(window as unknown as { __fakePopup: typeof fakePopup }).__fakePopup = fakePopup
+    window.open = () => fakePopup as unknown as Window
+  })
+  await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
+  await page.route('**/v3/groups/by-user**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ groups: [] }) }))
+  await page.route('**/v3/access/verify', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) }))
+  await page.route('**/v3/read', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ allowed_origin: location.origin }]) }))
+  await page.goto('/games/minesweeper/?scores=following')
+  await expect(page.locator('#lb-action')).toHaveText('Sign in')
+  await page.locator('#lb-action').click()
+  await page.waitForTimeout(100)
+  await page.evaluate((token) => {
+    const src = (window as unknown as { __fakePopup: Window }).__fakePopup
+    const emit = (data: object) => {
+      const event = new MessageEvent('message', { origin: 'http://auth.localhost', data })
+      Object.defineProperty(event, 'source', { value: src })
+      window.dispatchEvent(event)
+    }
+    emit({ type: 'auth_ready' })
+    emit({ type: 'auth', token })
+    emit({ type: 'contract_response', status: 'approved' })
+  }, jwt)
+  await expect(page.locator('#lb-account')).toContainText('@alice')
+  await expect(page.locator('#lb-action')).toHaveText('Save score')
+})
+
 test('every game and art tool exposes an App Store manifest and icons', async ({ page }) => {
   for (const path of PAGES) {
     const manifestResp = await page.request.get(`${path}manifest.json`)

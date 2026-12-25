@@ -170,7 +170,8 @@ interface SdkClient {
 interface SdkGlobal {
   createV3Client(options: { apiOrigin: string }): SdkClient
   openAuthPortal(origin: string): Window | null
-  authListen(done: () => void): () => void
+  authListen(done: (signedIn: boolean) => void): () => void
+  readTokenCookie?: () => string | null
 }
 
 function origins() {
@@ -253,6 +254,7 @@ export function initLeaderboard(): void {
 
   const { api, auth, social, node } = origins()
   let sdkPromise: Promise<{ web10: SdkGlobal; client: SdkClient }> | null = null
+  let loadedSdk: { web10: SdkGlobal; client: SdkClient } | null = null
   let approved = false
   let saving = false
   let reqId = 0
@@ -260,7 +262,13 @@ export function initLeaderboard(): void {
   function loadSdk(): Promise<{ web10: SdkGlobal; client: SdkClient }> {
     sdkPromise ??= import('../../sdk/dist/wapi.js').then(() => {
       const { web10 } = window as unknown as { web10: SdkGlobal }
-      return { web10, client: web10.createV3Client({ apiOrigin: api }) }
+      const client = web10.createV3Client({ apiOrigin: api })
+      // Keep listening for popup sign-in messages so the SDK stores the token cookie.
+      web10.authListen(() => {
+        if (dialog.open) void refresh()
+      })
+      loadedSdk = { web10, client }
+      return loadedSdk
     })
     return sdkPromise
   }
@@ -357,13 +365,16 @@ export function initLeaderboard(): void {
     listEl.replaceChildren()
     statusEl.textContent = 'Loading scores…'
 
+    let web10: SdkGlobal | null = null
     let client: SdkClient | null = null
     try {
-      client = (await loadSdk()).client
+      const loaded = await loadSdk()
+      web10 = loaded.web10
+      client = loaded.client
       const token = client.readToken()
       if (token) {
         approved = await client.verifyAccess({ services: [SCORE_SERVICE], operations: ['create', 'readAll'] })
-          .then(({ status }) => status === 'ok', () => false)
+          .then(({ status }) => status === 'ok', () => approved)
       } else {
         approved = false
       }
@@ -374,6 +385,7 @@ export function initLeaderboard(): void {
     updateSaveBar(client)
 
     const token = client?.readToken()
+    const rawToken = web10?.readTokenCookie?.() ?? client?.state.token ?? null
     const discover = `${(token?.provider || node)}/groups/web10/discover`
 
     try {
@@ -389,7 +401,7 @@ export function initLeaderboard(): void {
       }
       const sql = buildScoreQuery(game!.slug, game!.direction, authors)
       const payload: Record<string, unknown> = { sql, groups: [discover], prepare: PREPARE_FACE }
-      if (client?.state.token) payload.token = client.state.token
+      if (rawToken) payload.token = rawToken
       const resp = await fetch(`${api}/v3/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -413,23 +425,63 @@ export function initLeaderboard(): void {
     }
   }
 
+  let authCleanup: (() => void) | null = null
+
   async function onAction(): Promise<void> {
-    const { web10, client } = await loadSdk()
+    const { web10, client } = loadedSdk ?? await loadSdk()
     const token = client.readToken()
     if (!token || !approved) {
+      authCleanup?.()
       statusEl.textContent = 'Waiting for web10 sign-in and approval…'
       try {
-        web10.openAuthPortal(auth)
+        const popup = web10.openAuthPortal(auth)
+        if (!popup) {
+          statusEl.textContent = 'Could not open sign-in window. Allow popups and try again.'
+          return
+        }
+        let gotApproval = false
+        let settled = false
+        let closedTicks = 0
+        const finish = (ok: boolean, message?: string): void => {
+          if (settled) return
+          settled = true
+          stop()
+          clearInterval(watch)
+          authCleanup = null
+          if (ok) {
+            approved = true
+            void refresh()
+          } else if (message) {
+            statusEl.textContent = message
+          }
+        }
+        const check = (): void => {
+          if (gotApproval && client.readToken()) finish(true)
+          else if (client.readToken()) updateSaveBar(client)
+        }
+        const stop = web10.authListen(() => check())
+        const watch = window.setInterval(() => {
+          check()
+          if (popup.closed && (closedTicks += 1) > 6) {
+            if (client.readToken()) {
+              finish(false, 'Signed in — click Authorize to finish.')
+              void refresh()
+            } else {
+              finish(false, 'Sign-in window closed before finishing.')
+            }
+          }
+        }, 400)
+        authCleanup = () => finish(false)
         client.contractRequest([{
           kind: 'app',
           app_origin: location.origin,
           permissions: { [SCORE_SERVICE]: ['create', 'readAll'], profile: ['readAll'] },
         }], auth, (answer) => {
           if (answer.status === 'approved') {
-            approved = true
-            void refresh()
+            gotApproval = true
+            check()
           } else {
-            statusEl.textContent = 'Approval was cancelled or denied.'
+            finish(false, 'Approval was cancelled or denied.')
           }
         })
       } catch (error) {
@@ -455,7 +507,11 @@ export function initLeaderboard(): void {
       await refresh()
     } catch (error) {
       console.warn('[leaderboard] save failed', error)
-      statusEl.textContent = 'Could not save score. Check your sign-in and try again.'
+      const code = Number((error as { status?: unknown })?.status)
+      if (code === 401 || code === 403) approved = false
+      statusEl.textContent = code === 401 || code === 403
+        ? 'Approval was revoked. Click Authorize to try again.'
+        : 'Could not save score. Check your sign-in and try again.'
     } finally {
       saving = false
       updateSaveBar(client)
