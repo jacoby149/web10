@@ -14,7 +14,7 @@ in `../shared/`; each game's rules and state stay in its own folder.
 5. **Solitaire (Klondike)** — playable with Draw-1/Draw-3 modes, legal moves, undo, auto-complete, and win detection.
 6. **Spider Solitaire** — playable with 1/2/4 suit presets, same-suit sequence moves, hints, undo, and automatic K–A run clears.
 7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, lives, pause, and restart confirmation.
-8. **Web10 Worlds** — next up: an original voxel game (creative building and wand tools first, survival as a later mode).
+8. **Web10 Worlds** — paused, not playable: the tested engine exists, the renderer and controls do not. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).
 9. **web_ball** — parked, not built: a multiplayer ball shooter. Asks and findings
    are in [`web-ball/NOTES.md`](web-ball/NOTES.md).
 

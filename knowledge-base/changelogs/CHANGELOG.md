@@ -1,3 +1,6 @@
+6.47.2 || 25.12.2026
+chore(appathon): park Web10 Worlds partway, with pickup notes. The voxel engine (seeded terrain, undoable edits, versioned save files, wands, movement, light, meshing) is in `appathon/games/web10-worlds/` with 17 unit tests. It has no renderer, page or controls, is not linked or built, and is not playable.
+
 6.47.1 || 25.12.2026
 docs(appathon): park the multiplayer ball shooter with pickup notes instead of code. Record the operator's asks (chill PG-13 throwing, an original Three.js world, 8 maps, avatars, mobile, web10 WebRTC and Social), where the 2023 original lives, the feel worth keeping, and what the current DM peer-to-peer code means for a game. No game is built or claimed.
 
