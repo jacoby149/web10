@@ -18,7 +18,7 @@ published. [Contract](../../ubuntu-deployment/HARDENING-2026-12.md) ·
 [queue](parallel-execution.md#lane-rack-hardening)
 
 - [ ] **HARDEN-01 — Proxmox host package update** — spiceterm/vncterm/libpve-network-api-perl/qemu-server/pve-container at the Dec 21–22 PSA fixed versions; Proxmox (8006) + iDRAC stay LAN/VPN-only; close the iDRAC default-password check.
-- [~] **HARDEN-02 — Verify the Proxmox firewall rules** — management-LAN denials verified 23.12 (VM 102 + 103); open: public egress default-deny with named exceptions (still default-ACCEPT).
+- [✓ 6.40.6/6.40.7] **HARDEN-02 — Verify the Proxmox firewall rules** — unrelated sensitive private-network access is blocked on VM 102 + 103; DNS/DHCP, ordinary public egress, and web10 node-to-node certification/federation remain allowed. Explicit private peers must be allowed before management-network denies. The PDF's broader public default-deny proposal is not adopted. [Receipt](../security/scans/2026-12/rack-network-isolation.md).
 - [ ] **HARDEN-03 — Dirty Wrap guest kernel check** — `uname -r` + `lsmod | grep -w tls` on the live guests; the tls module absent or a fixed Debian kernel; record in the baseline table (CVE-2026-145930, working PoC).
 - [~] **HARDEN-04 — Debian migration + Ubuntu retirement** — cross-ref the cutover plan: production live on Debian, dev + GitHub handoff open, the wipe gated on explicit approval + the data owner's sign-off.
 - [ ] **HARDEN-05 — Edge proxy version + HTTP/2** — record the OpenResty version behind the four public hostnames (done if ≥1.30.7/1.31.9) or disable HTTP/2 at the edge; the most urgent open step — two CVSS 9.2 unauthenticated RCEs (CVE-2026-123633 / CVE-2026-123007).

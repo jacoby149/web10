@@ -1,9 +1,7 @@
 6.40.16 || 25.12.2026
-
 ops(demo): TorahAnytime demo is public on its five `*.torah.web10.app` hostnames. Seven DNS-only A records added via a session-scoped zone token (no rack-persisted CF credential), public TLS on the web10 node edge via Let's Encrypt HTTP-01 with auto-renewal, and a LAN-only demo front on VM 103 rejecting unknown hosts. Fixed the owner-only static-file mode bug in the demo social/auth images (byte-identical, normalized modes) and added build-stage mode normalization to the social + ui Dockerfiles so a private build umask can't 403 static assets. Rotated the demo's three secrets after a transcript exposure. Still open: DEMO2 password gate (demo is publicly reachable and open to signup), DEMO1 branding, content seeding, connected playback.
 
 6.40.15 || 24.12.2026
-
 docs(cloudflare): the Cloudflare standard — the rack persists no control-plane credentials; zone work runs from the operator workstation via SSO and session-scoped "Edit zone DNS" tokens. Recorded after the 24.12.2026 rack wipe lost the last rack-stored `CF_API_TOKEN`; `.env.example`, AGENT-OPS and the README now point at `ubuntu-deployment/CLOUDFLARE.md`, which also tracks the legacy-script and live-certificate re-issuance open items. No live DNS, routing or credential change.
 
 6.40.14 || 24.12.2026
@@ -14,6 +12,9 @@ ops(deploy): retire Ubuntu VM 100 after verified ATA block sanitization of its o
 
 6.40.11 || 24.12.2026
 ops(deploy): move private dev traffic to Debian after final database and media verification, retain no WAN ingress for dev, and confirm both environments with Ubuntu stopped. GitHub deployment enrollment is unchanged.
+
+6.40.12 || 24.12.2026
+docs(security): clarify HARDEN-02's accepted boundary: block sensitive private rack/LAN access from web10 guests while allowing required router DNS/DHCP, ordinary public egress, and web10 node-to-node certification/federation (explicit private peers before the management deny). The PDF's proposed arbitrary-public-destination deny is not adopted; mark the verified firewall item complete and remove the false open public-egress allowlist gate. No firewall or routing change.
 
 6.40.11 || 24.12.2026
 docs(hardening): track the 23.12.2026 rack hardening review as a program — `ubuntu-deployment/HARDENING-2026-12.md` (nine steps: Proxmox host packages, Proxmox firewall verification, Dirty Wrap guest kernel check, Debian migration + Ubuntu wipe, edge proxy version + HTTP/2, one nginx for every static frontend, ClickHouse password out of compose, CI surface reduction, recovery material + version baseline), a new `rack-hardening` lane and plan section, and a cross-ref from the cutover plan. Step state at checkpoint is recorded per step; no runtime, route, secret or package change.

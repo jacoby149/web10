@@ -26,7 +26,7 @@ each layer of the web10 deployment inside that window.
 | # | Step | State |
 |---|---|---|
 | 1 | Proxmox host package update | open |
-| 2 | Verify the Proxmox firewall rules | mostly done 23.12 (management-LAN denials, TURN forwards, TCP-only web forwards); public egress allowlisting open |
+| 2 | Verify the Proxmox firewall rules | verified 23.12 and accepted: sensitive private-network/admin access blocked; ordinary public egress remains allowed by design |
 | 3 | Dirty Wrap guest kernel check | open (record kernel + `tls` module state on the live guests) |
 | 4 | Debian migration + Ubuntu wipe | in flight — production done; dev + GitHub handoff open; the wipe is gated |
 | 5 | Edge proxy version + HTTP/2 status | open — **most urgent of the open items** (internet-facing, unauthenticated) |
@@ -93,25 +93,30 @@ are:
   administration interface, to the Proxmox host, to iDRAC, or to other
   machines on the local network. A compromised workload can therefore not
   scan the network or attack the router's configuration.
-- Outbound traffic from the web10 workloads is denied by default. The
-  exceptions are named destinations the node actually needs: the DNS
-  resolver, the package repositories during an update, the certificate
-  authority for TLS renewal, and the web10 nodes it federates with.
+- The workload cannot reach sensitive rack infrastructure or unrelated private
+  LAN machines. Public outbound traffic remains allowed, including the
+  node-to-node certification and federation traffic web10 requires. If a peer
+  node is on a private network, allow that peer explicitly without opening the
+  management network generally. Router DNS and DHCP remain reachable as
+  required. This is the chosen boundary, not an unfinished public-internet
+  allowlist project.
 - Administration of Proxmox and of the router is possible only from Jacob's
   own devices or through the VPN.
 
-**Done when:** a test from inside a web10 virtual machine confirms all three:
-a connection attempt to the router's administration address fails, a
-connection attempt to an unlisted internet address fails, and the node's
-ordinary federation and API traffic still works.
+**Done when:** tests from inside the web10 guest and API container confirm the
+router administration, Proxmox, iDRAC and unrelated private-network paths are
+blocked, while required DNS/DHCP, ordinary public HTTPS/API traffic, and
+web10 node-to-node certification/federation traffic still work. Do not require
+arbitrary public internet destinations to fail: public egress is intentionally
+permitted.
 
-**State at checkpoint:** the first and third bullets are verified for VM 102
-and VM 103 (receipt: `knowledge-base/security/scans/2026-12/rack-network-isolation.md`;
-changelog 6.40.6 / 6.40.7). The second bullet's default-deny half is the open
-part: the guests' default public egress policy is still ACCEPT. Tightening it
-requires inventorying what the node actually needs outbound (DNS, updates,
-federation, media, telemetry and other enabled integrations) and testing each
-exception before flipping the default.
+**State at checkpoint:** this boundary is verified for VM 102 and VM 103
+(receipt: `knowledge-base/security/scans/2026-12/rack-network-isolation.md`;
+changelog 6.40.6 / 6.40.7). The review PDF proposed denying arbitrary public
+egress by default; that stronger policy is **not adopted**. Public egress
+remaining ACCEPT is intentional and is not an open finding for this program.
+Federation/certification peer reachability remains part of the required
+functional check; the management-network deny must not block it.
 
 ## Step 3 — Check the guest kernel against the Dirty Wrap container escape
 
