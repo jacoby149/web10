@@ -35,6 +35,34 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-23: A VM firewall policy is not a rack default
+
+At the guest → management LAN boundary, the Proxmox firewall must be enabled
+on both the guest and its NIC. Check live rule order as well as rule contents:
+an allowance for router DNS must come before the LAN deny. Test both denials
+and required outbound traffic from guest and container; clone templates reduce
+operator error but are not a network boundary. See the
+[rack receipt](scans/2026-12/rack-network-isolation.md).
+
+### 2026-12-23: WAN forwarding is not guest isolation
+
+At the guest -> rack management boundary, a router with WAN administration
+disabled still accepted the web10 guest's LAN connections. The VM-specific
+hypervisor firewall denied the same guest and container connections while
+preserving port-specific DNS/DHCP and verifying normal web traffic. This
+blocks the tested private path, not arbitrary Internet egress. See the
+[rack receipt](scans/2026-12/rack-network-isolation.md).
+
+### 2026-12-23: Deploy configuration is not a credential rotation mechanism
+
+At the GitHub Actions -> deployment host boundary, source deploys now bind a
+branch-tip commit and require a pinned SSH host key for a dedicated target.
+At the deploy script -> MinIO container boundary, it compares resolved
+credentials with the existing container without printing them. A wrong stack,
+missing private config, or mismatch refuses rather than rotating storage
+credentials or using example settings. Isolated controls ran on Debian; no
+hosted deployment to Debian, route change, or credential rotation is claimed.
+
 ### 2026-12-08: A logical tally source is not a grant to read the satellite
 
 The opt-in DAU compiler admits one exact app-authored query. At the API ->

@@ -33,6 +33,12 @@ ENV VITE_API_ORIGIN=$VITE_API_ORIGIN \
 
 RUN bun run build
 
+# Vite copies public/ file modes from the build environment. A private umask
+# (ops boxes run 077) leaves dist files owner-only, and the non-root nginx
+# worker then 403s every static asset. Normalize before the runtime stage.
+RUN find dist -type d -exec chmod 0755 {} + && \
+    find dist -type f -exec chmod 0644 {} +
+
 FROM ghcr.io/jacoby149/base-nginx:alpine
 # The link-preview server (the social-specific tail of the generic
 # thumbnailing primitive, KB: media/thumbnailing.md) is a small Node process
