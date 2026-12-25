@@ -3,35 +3,114 @@
 
 :root {
   --bg-solid: #8fd3f0;
-  --bg: linear-gradient(#6fc3ea, #c9edf7 58%, #fdf1d3);
-  --ink: #21405a;
+  --bg: linear-gradient(#58b8e6 0%, #c1ebfa 58%, #f8edd2 100%);
+  --ink: #1b364d;
   --font: Silkscreen, monospace;
   --title: 700 14px/1 var(--font);
   --focus: #e5484d;
-  --hover: rgb(255 255 255 / 0.4);
-  --dialog-bg: #fff7e2;
-  --dialog-radius: 0;
-  --dialog-border: 4px solid #21405a;
-  --btn: #6cbf4b;
-  --btn-ink: #12300a;
-  --btn-radius: 0;
+  --hover: rgb(255 255 255 / 0.45);
+  --dialog-bg: #fff8e8;
+  --dialog-radius: 10px;
+  --dialog-border: 3px solid #1b364d;
+  --btn: #4fb848;
+  --btn-ink: #0f2c0b;
+  --btn-radius: 8px;
 }
+
+.bar { position: relative; z-index: 2; }
 .bar h1 { letter-spacing: -0.05em; }
-.fit { position: relative; }
-#voxel-canvas { width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; }
-.turn { position: absolute; bottom: 6px; width: 48px; height: 48px; border: 0; background: rgb(255 255 255 / 0.55); }
-.turn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 3; }
+.fit { position: relative; border-radius: 14px; overflow: hidden; }
+#voxel-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.fit.drag-over::after {
+  position: absolute;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  border: 3px dashed #1b364d;
+  border-radius: 12px;
+  color: #1b364d;
+  background: rgb(255 248 232 / 0.8);
+  font-size: 16px;
+  font-weight: 700;
+  content: "Drop image to make a block!";
+  pointer-events: none;
+}
+
+.turn { position: absolute; bottom: 8px; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 10px; background: rgb(255 255 255 / 0.72); box-shadow: 0 2px 8px rgb(27 54 77 / 0.2); }
+.turn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.8; }
 .turn:hover { background: #fff; }
-.turn.left { left: 0; }
-.turn.right { right: 0; }
-.palette { display: grid; width: min(100%, 520px); flex: none; grid-template-columns: repeat(8, 1fr); gap: 5px; margin: 10px auto; }
-.palette button { height: 46px; padding: 0; border: 0; background: var(--c); box-shadow: inset 0 9px 0 rgb(255 255 255 / 0.32), inset 0 -6px 0 rgb(0 0 0 / 0.16); }
-.palette button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; transform: translateY(-5px); }
-.tools { display: flex; width: min(100%, 520px); flex: none; justify-content: space-between; gap: 8px; margin: 0 auto; }
+.turn.left { left: 8px; }
+.turn.right { right: 8px; }
+
+.palette {
+  display: flex;
+  width: min(100%, 560px);
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 5px;
+  overflow-x: auto;
+  margin: 8px auto;
+  padding: 6px 2px 2px;
+}
+.palette button {
+  position: relative;
+  flex: 1 0 36px;
+  max-width: 56px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--c);
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 7px 0 rgb(255 255 255 / 0.28), inset 0 -5px 0 rgb(0 0 0 / 0.18), 0 2px 4px rgb(0 0 0 / 0.16);
+}
+.palette button.custom {
+  box-shadow: inset 0 0 0 2px rgb(255 255 255 / 0.7), 0 2px 5px rgb(0 0 0 / 0.25);
+}
+.palette button[aria-pressed="true"] {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  transform: translateY(-4px);
+}
+
+.tools {
+  display: flex;
+  width: min(100%, 560px);
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 auto;
+}
 .tools div { display: flex; }
-.tools button { min-height: 46px; padding: 0 13px; border: 0; background: rgb(255 255 255 / 0.55); font-size: 13px; }
+.tools button, .tools .upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--ink);
+  background: rgb(255 255 255 / 0.76);
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tools div button { border-radius: 0; }
+.tools div button:first-child { border-radius: 8px 0 0 8px; }
+.tools div button:last-child { border-radius: 0 8px 8px 0; }
 .tools button[aria-pressed="true"] { color: #fff; background: var(--ink); }
+.tools .upload { background: #ffd23f; color: #1b364d; font-weight: 700; }
+.tools .upload:hover { filter: brightness(1.05); }
+.tools .upload:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
 .file { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .file .btn { display: grid; place-items: center; padding: 6px; font-size: 12px; text-align: center; cursor: pointer; }
 .file .btn:focus-within { outline: 3px solid var(--focus); }
 #voxel-file-status { min-height: 18px; margin: 12px 0; font-size: 12px; }
+
+@media (max-width: 480px) {
+  .tools button, .tools .upload { padding: 0 8px; font-size: 11px; }
+}

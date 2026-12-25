@@ -1,3 +1,4 @@
+import { canvasToThumb, registerGalleryAdapter } from '../../shared/gallery'
 import { ask, dialogOpen } from '../../shared/play'
 import {
   createHistory, floodFillPixels, hexToRgba, pushHistory, redoHistory, undoHistory,
@@ -48,6 +49,24 @@ canvas.width = Math.round((area.clientWidth - 4) * scale)
 canvas.height = Math.round((area.clientHeight - 4) * scale)
 ctx.fillStyle = PAPER
 ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+registerGalleryAdapter({
+  label: 'Painter',
+  captureThumb: () => canvasToThumb(canvas, 256, '#ffffff'),
+  getData: () => ({ width: canvas.width, height: canvas.height }),
+  loadData: (_data, thumb) => {
+    const img = new Image()
+    img.onload = () => {
+      ctx.fillStyle = PAPER
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      const scale = Math.min(canvas.width / img.width, canvas.height / img.height)
+      ctx.drawImage(img, (canvas.width - img.width * scale) / 2, (canvas.height - img.height * scale) / 2, img.width * scale, img.height * scale)
+      history = pushHistory(history, snapshot())
+      sync()
+    }
+    img.src = thumb
+  },
+})
 
 const snapshot = (): ImageData => ctx.getImageData(0, 0, canvas.width, canvas.height)
 let history: HistoryStack<ImageData> = createHistory(snapshot(), 20)

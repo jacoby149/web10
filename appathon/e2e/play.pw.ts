@@ -73,18 +73,31 @@ test('contracts stay available to assistants', async ({ page }) => {
 })
 
 test('every game exposes a URL-backed web10 social leaderboard', async ({ page }) => {
+  // Two real reads: the score query (discover) and the face query (each
+  // author's followers group, `FROM profile`). The mock splits on the SQL.
   await page.route('**/v3/query', async (route) => {
+    const body = (await route.request().postDataJSON()) as { sql?: string }
+    const isFaceQuery = !!body.sql?.includes('FROM profile')
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        rows: [
-          { author_key: 'alice', score: 1240, mode: 'wrap', profile_body: JSON.stringify({ display_name: 'Alice' }) },
-          { author_key: 'bob', score: 880, profile_body: JSON.stringify({ display_name: 'Bob' }) },
-        ],
+        rows: isFaceQuery
+          ? [
+              { author_key: 'alice', body: JSON.stringify({ display_name: 'Alice' }), avatar_url: 'https://media.web10.app/alice.jpg' },
+              { author_key: 'bob', body: JSON.stringify({ display_name: 'Bob' }) },
+            ]
+          : [
+              { author_key: 'alice', score: 1240, mode: 'wrap' },
+              { author_key: 'bob', score: 880 },
+            ],
       }),
     })
   })
+  await page.route('**/v3/groups/list**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
+  // The avatar img is only inserted on load — serve a 1×1 pixel so it lands.
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  await page.route('https://media.web10.app/alice.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(pixel.split(',')[1]!, 'base64') }))
   await page.goto('/games/snake/')
   await page.getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page).toHaveURL(/scores=following/)
@@ -94,6 +107,7 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   await expect(page.locator('.lb-row')).toHaveCount(2)
   await expect(page.locator('.lb-row').first()).toContainText('Alice')
   await expect(page.locator('.lb-row').first()).toContainText('1,240 pts')
+  await expect(page.locator('.lb-row').first().locator('img.lb-avatar')).toHaveAttribute('src', 'https://media.web10.app/alice.jpg')
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#scores-dialog')).toBeHidden()
   await expect(page).not.toHaveURL(/scores=/)
@@ -102,6 +116,37 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
     await page.goto(`/games/${name}/`)
     await expect(page.locator('#scores-open'), name).toBeVisible()
   }
+})
+
+test('every art app exposes a URL-backed web10 social gallery', async ({ page }) => {
+  const thumb = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=='
+  await page.route('**/v3/query', (r) => {
+    const body = r.request().postDataJSON() as { sql?: string }
+    const isFace = !!body.sql?.includes('FROM profile')
+    return r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        rows: isFace
+          ? [{ author_key: 'alice', body: JSON.stringify({ display_name: 'Alice' }) }]
+          : [{ author_key: 'alice', body: JSON.stringify({ tool: 'art-toys', title: 'SpiralBloom', thumb }) }],
+      }),
+    })
+  })
+  for (const name of ART) {
+    await page.goto(`/art/${name}/`)
+    await expect(page.locator('#gallery-open'), name).toBeVisible()
+  }
+  await page.goto('/art/art-toys/')
+  await page.getByRole('button', { name: 'Gallery' }).click()
+  await expect(page).toHaveURL(/gallery=following/)
+  await expect(page.locator('#gallery-dialog')).toBeVisible()
+  await page.getByRole('tab', { name: 'Everyone' }).click()
+  await expect(page).toHaveURL(/gallery=everyone/)
+  await expect(page.locator('.gl-card')).toHaveCount(1)
+  await expect(page.locator('.gl-card').first()).toContainText('SpiralBloom')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#gallery-dialog')).toBeHidden()
 })
 
 test('leaderboard Sign in stores the popup token and updates the account UI', async ({ page }) => {
@@ -113,7 +158,7 @@ test('leaderboard Sign in stores the popup token and updates the account UI', as
     window.open = () => fakePopup as unknown as Window
   })
   await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
-  await page.route('**/v3/groups/by-user**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ groups: [] }) }))
+  await page.route('**/v3/groups/list**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
   await page.route('**/v3/access/verify', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) }))
   await page.route('**/v3/read', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ allowed_origin: location.origin }]) }))
   await page.goto('/games/minesweeper/?scores=following')

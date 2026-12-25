@@ -23,7 +23,7 @@
     <main class="stage">
       <div class="fit"><canvas id="voxel-canvas" aria-label="Block canvas"></canvas><button class="turn left" id="voxel-rotate-left" type="button" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 19V9H5M10 3 4 9l6 6"/></svg></button><button class="turn right" id="voxel-rotate-right" type="button" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9h15M14 3l6 6-6 6"/></svg></button></div>
       <div class="palette" id="voxel-palette" role="group" aria-label="Blocks"></div>
-      <div class="tools"><div role="group" aria-label="Tools"><button type="button" data-voxel-tool="add">Build</button><button type="button" data-voxel-tool="paint">Paint</button><button type="button" data-voxel-tool="erase">Dig</button></div><button type="button" id="voxel-menu-open">File</button></div>
+      <div class="tools"><div role="group" aria-label="Tools"><button type="button" data-voxel-tool="add">Build</button><button type="button" data-voxel-tool="paint">Paint</button><button type="button" data-voxel-tool="erase">Dig</button></div><label class="upload" title="Upload your own photo block">+ Photo<input class="sr" id="voxel-photo-upload" type="file" accept="image/*" /></label><button type="button" id="voxel-menu-open">File</button></div>
       <p class="sr" id="voxel-status" role="status"></p><output class="sr" id="voxel-count"></output>
     </main>
     <dialog id="voxel-menu" aria-labelledby="voxel-menu-title">
@@ -34,7 +34,7 @@
     </dialog>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">Voxel Painter</h2>
-      <ul><li>Tap the ground or the side of a block to build.</li><li>Paint recolours. Dig, or right-click, removes.</li><li>Use the arrows to walk around it.</li><li>File holds pictures, saved builds and starters.</li></ul>
+      <ul><li>Click to build, paint, or dig. Right-click always removes.</li><li>Drag anywhere to orbit in 3D. Scroll to zoom.</li><li>Tap <b>+ Photo</b> (or drop an image onto the canvas) to turn any picture into a block you can build and paint with.</li><li>Tap the Gallery icon to share builds with friends on web10 or remix theirs.</li></ul>
       <form method="dialog"><button class="btn">Got it</button></form>
     </dialog>
     <dialog id="voxel-clear-dialog" aria-labelledby="voxel-clear-dialog-title">
