@@ -1,0 +1,23 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Diggity Run",
+  "status": "local-playable-game",
+  "purpose": "Play a side-scrolling Nyan-style pixel platformer while listening to built-in classics, pasted text, or optional public-domain books fetched on demand.",
+  "network_access": "user-initiated",
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_state", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "jump_or_drop", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "toggle_hero", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "select_story", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "search_public_library", "effect": "public-read", "confirmation_required": true },
+    { "id": "toggle_voice", "effect": "local-audio", "confirmation_required": false },
+    { "id": "restart_run", "effect": "replace-local-round", "confirmation_required": true },
+    { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Core gameplay, built-in stories, score, and reading position stay strictly local with zero network calls.",
+    "Public-domain library search only calls PoetryDB or Wikisource when the player explicitly clicks a search or load button.",
+    "No web10 profile, friend, group, provider, or API is accessed."
+  ]
+}

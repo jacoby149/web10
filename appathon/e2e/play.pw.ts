@@ -1,15 +1,18 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const GAMES = ['tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'web10-worlds', 'web10-paintball']
+const GAMES = ['tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
   tetris: '#tetris-canvas', minesweeper: '#mine-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
-  'bubble-shooter': '#bubble-canvas', 'web10-worlds': '#world-canvas', 'web10-paintball': '#stage', 'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas',
+  'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'dreamcast-rpg': '#dc-canvas', 'math-run': '#math-canvas',
+  'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
+  'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas',
 }
 
 for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 812 }, { width: 1280, height: 720 }]) {
   test(`everything is playable without scrolling at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+    test.setTimeout(60_000)
     await page.setViewportSize(viewport)
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
@@ -43,7 +46,7 @@ test('help lives in the URL and back closes it', async ({ page }) => {
 
 test('the shelf links to every game and tool', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.tile')).toHaveCount(9)
+  await expect(page.locator('.tile')).toHaveCount(12)
   await page.getByRole('link', { name: 'Minesweeper' }).click()
   await expect(page).toHaveURL(/games\/minesweeper/)
   await page.getByRole('link', { name: 'web10 games' }).click()
@@ -54,10 +57,15 @@ test('the shelf links to every game and tool', async ({ page }) => {
 test('contracts stay available to assistants', async ({ page }) => {
   for (const path of PAGES) {
     const response = await page.request.get(`${path}assistant-contract.json`)
-    if (path.includes('web10-paintball')) {
-      expect(await response.json()).toMatchObject({ network_access: 'only-when-playing-online', persistence: 'avatar-in-this-browser-only' })
+    const contract = await response.json()
+    if (path === '/games/web10-paintball/') {
+      expect(contract, path).toMatchObject({ network_access: 'only-when-playing-online', persistence: 'avatar-in-this-browser-only' })
+    } else if (path === '/games/web10-worlds/') {
+      expect(contract, path).toMatchObject({ network_access: false, persistence: 'this-browser-only' })
     } else {
-      expect(await response.json()).toMatchObject({ network_access: false, persistence: path.includes('web10-worlds') ? 'this-browser-only' : false })
+      expect(contract.persistence, path).toBe(false)
+      if (path === '/games/diggity-run/') expect(contract.network_access, path).toBe('user-initiated')
+      else expect(contract.network_access, path).toBe(false)
     }
   }
 })
@@ -405,4 +413,36 @@ test.describe('touch', () => {
     await page.getByRole('button', { name: 'Expert' }).tap()
     expect(await page.locator('#mine-grid').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(16)
   })
+})
+
+test('Diggity Run: play, jump, toggle hero, and load story', async ({ page }) => {
+  await page.goto('/games/diggity-run/')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.locator('#diggity-overlay')).toBeHidden()
+  await page.keyboard.press('Space')
+  await page.getByRole('button', { name: 'Dog' }).click()
+  await expect(page).toHaveURL(/hero=dog/)
+  await page.getByRole('button', { name: 'Read Mode' }).click()
+  await expect(page).toHaveURL(/mode=read/)
+  await expect(page.locator('#diggity-lives')).toHaveText('∞')
+})
+
+test('DreamCast RPG: move, switch class, and inspect 10 gear slots', async ({ page }) => {
+  await page.goto('/games/dreamcast-rpg/')
+  await page.getByRole('button', { name: 'Alien' }).click()
+  await expect(page).toHaveURL(/hero=alien/)
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('button', { name: 'Gear (10)' }).click()
+  await expect(page.locator('.gear-slot')).toHaveCount(10)
+  await page.keyboard.press('Escape')
+})
+
+test('Math Run: start sprint, switch to flow, and focus a times table', async ({ page }) => {
+  await page.goto('/games/math-run/')
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.locator('#math-overlay')).toBeHidden()
+  await page.getByRole('button', { name: 'Flow' }).click()
+  await expect(page).toHaveURL(/mode=flow/)
+  await page.locator('#table-focus').selectOption('7')
+  await expect(page).toHaveURL(/table=7/)
 })

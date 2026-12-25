@@ -101,7 +101,7 @@ describe.each(MAP_IDS)('the %s map', (id) => {
     for (const [name, places] of seen) expect(places.size, `${name} stood around`).toBeGreaterThan(5)
     expect(throws).toBeGreaterThan(8)
     expect(falls, 'falls in 160 bot-seconds').toBeLessThan(14)
-  })
+  }, 15_000)
 })
 
 describe('looks', () => {

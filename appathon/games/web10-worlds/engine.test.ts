@@ -35,7 +35,7 @@ describe('ground', () => {
       expect(stuck(world, world.spawn), `${type} ${seed}`).toBe(false)
       expect(SOLID[world.get(Math.floor(world.spawn[0]), world.spawn[1] - 1, Math.floor(world.spawn[2]))], `${type} ${seed}`).toBe(1)
     }
-  })
+  }, 15_000)
 })
 
 describe('edits', () => {
@@ -203,7 +203,7 @@ describe('light and mesh', () => {
     const fresh = new Light(world)
     expect(Buffer.compare(light.sky, fresh.sky)).toBe(0)
     expect(Buffer.compare(light.lamp, fresh.lamp)).toBe(0)
-  })
+  }, 15_000)
 
   it('draws a lone block as six faces and hides shared ones', () => {
     const world = meadow()

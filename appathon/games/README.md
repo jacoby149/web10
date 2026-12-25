@@ -14,11 +14,14 @@ in `../shared/`; each game's rules and state stay in its own folder.
 5. **Solitaire (Klondike)** — playable with Draw-1/Draw-3 modes, legal moves, undo, auto-complete, and win detection.
 6. **Spider Solitaire** — playable with 1/2/4 suit presets, same-suit sequence moves, hints, undo, and automatic K–A run clears.
 7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, lives, pause, and restart confirmation.
-8. **Web10 Worlds** — playable voxel building: three seeded worlds, eight wands, day and night,
-   autosave in this browser, world files. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).
-9. **web10 paintball** — playable PG-13 3D ball shooter: eight arenas, customizable floating shapes, bots,
-   ten-minute rounds, invite links, discover-board open lobbies, and web10 WebRTC multiplayer.
-   See [`web10-paintball/NOTES.md`](web10-paintball/NOTES.md).
+8. **Diggity Run** — playable Pop-Tart Kitty/Dog audiobook platformer inspired by the 2017 `DiggityDog` project, with word platforms, Web Speech narration, built-in excerpts, custom text, Run/Read modes, and double-jump.
+9. **DreamCast RPG** — playable top-down pixel RPG inspired by the 2015 `DreamCast` repo and `Infinity Boxer` pixel art (Saiyan & Alien), with 4 realms, 10 equipment slots, 10 stats, melee/magic/social combat, and loot-compare upgrades.
+10. **Math Run** — playable multiplication grid runner inspired by the original `Math Run` concept, with `R × C` tiled rectangles in Sprint and Flow modes plus per-table focus (2×–12×).
+11. **Web10 Worlds** — playable voxel building: three seeded worlds, eight wands, day and night,
+    autosave in this browser, world files. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).
+12. **web10 paintball** — playable PG-13 3D ball shooter: eight arenas, customizable floating shapes, bots,
+    ten-minute rounds, invite links, discover-board open lobbies, and web10 WebRTC multiplayer.
+    See [`web10-paintball/NOTES.md`](web10-paintball/NOTES.md).
 
 The separate [`../art/`](../art/) lane holds Voxel Painter, Painter Studio, and
 generative Art Toys. Voxel Painter is a creation tool; Web10 Worlds is the game.
