@@ -38,7 +38,7 @@ ALLOWED_PALETTE_KEYS: tuple[str, ...] = (
 ALLOWED_FONT_STACKS: dict[str, str] = {
     "inter": "'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",
     "space-grotesk": "'Space Grotesk Variable', 'Space Grotesk', ui-sans-serif, system-ui, sans-serif",
-    "manrope": "'Manrope', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",
+    "manrope": "'Manrope Variable', 'Manrope', 'Inter Variable', 'Inter', ui-sans-serif, system-ui, sans-serif",
     "playfair-display": "'Playfair Display', Georgia, ui-serif, serif",
     "system": "ui-sans-serif, system-ui, -apple-system, sans-serif",
 }
@@ -223,6 +223,15 @@ def _palette_declarations(mode: str, palette: dict[str, str]) -> list[str]:
         decls.append(f"  --color-ring: {brand};")
         decls.append(f"  --color-glow: color-mix(in srgb, {brand} 15%, transparent);")
         decls.append(f"  --color-glow-intense: color-mix(in srgb, {brand} 35%, transparent);")
+
+    secondary = palette.get("secondary")
+    if secondary:
+        if mode == "light":
+            decls.append(f"  --color-brand-secondary-muted: {_mix(secondary, '#FFFFFF', 0.90)};")
+            decls.append(f"  --color-brand-secondary-text: {_mix(secondary, '#000000', 0.30)};")
+        else:
+            decls.append(f"  --color-brand-secondary-muted: {_mix(secondary, '#0B111A', 0.80)};")
+            decls.append(f"  --color-brand-secondary-text: {_mix(secondary, '#FFFFFF', 0.32)};")
 
     if "surface" in palette:
         decls.append(f"  --color-card: {palette['surface']};")

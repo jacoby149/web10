@@ -357,7 +357,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               <span className="truncate">{navLabel}</span>
               {active && (
                 <div
-                  className="ml-auto w-1.5 h-1.5 rounded-full bg-brand animate-glow-pulse"
+                  className="ml-auto w-1.5 h-1.5 rounded-full bg-brand-secondary animate-glow-pulse"
                   aria-hidden="true"
                 />
               )}

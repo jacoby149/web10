@@ -196,8 +196,8 @@ function DiscoverEmptyState() {
       data-testid="discover-empty"
       className="flex flex-col items-center justify-center py-16 px-8 text-center"
     >
-      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-muted/50 mb-4">
-        <Compass className="h-8 w-8 text-brand-400" strokeWidth={1.5} />
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-secondary-muted mb-4">
+        <Compass className="h-8 w-8 text-brand-secondary-text" strokeWidth={1.5} />
       </div>
       <h2 className="font-display text-xl font-semibold text-foreground">
         Nothing trending yet

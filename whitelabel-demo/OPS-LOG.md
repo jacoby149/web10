@@ -6,6 +6,71 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 25.12.2026 — DEMO2 password gate live + DEMO1 theme endpoints deployed on VM 103
+
+- Rebuilt and recreated `api`, `ui`, and `social` on VM 103 from merged
+  `dev` (`a12b56fc6f1a`, PR #1808) with `GATE_CREDENTIALS=true` and
+  `GATE_MEDIA_ORIGIN=https://minio.torah.web10.app` (no volumes, database, or
+  VM 102 prod/dev services touched).
+- Backed up prior `stack.env` and `edge/default.conf` on VM 103 before cutover;
+  kept the superseded `web10-torah-demo-edge` container stopped for instant
+  rollback.
+- Provisioned Authelia `v4.39.12` (`web10-torah-demo-authelia`) and gated front
+  nginx (`web10-torah-demo-front`) on `web10-torah-demo-proxy` protecting all
+  five `*.torah.web10.app` hostnames (plus redirecting `www.torah` and
+  `social.torah` aliases to canonical `torah.web10.app`). Fixed two live
+  Authelia `v4.39.12` template mismatches (`/gate` alphanumeric subpath instead
+  of `/_gate`, and `--password` instead of nonexistent `--stdin`).
+- Verified live from the internet:
+  - Unauthenticated denials: social `/` + `/feed` + auth UI `302` to `/gate/`,
+    `/preview/unfurl` + API `/docs`, `/ready`, `/v3/query`, HLS manifest +
+    MinIO `/` + RTC `/` all `401`; wrong password `401`; CORS preflight echoes
+    exact allowed `Origin` + `Allow-Credentials: true` and omits disallowed.
+  - Authenticated round-trip: login `200`, social `/` + `/feed` + auth `200`,
+    API `/ready` + `/theme` + `/theme.css` `200` with exact credentialed CORS
+    headers, MinIO `/` passes gate to SigV4 `403`, logout `200`, post-logout
+    social `302` and API `401`.
+  - Public production `https://web10.app/` and `https://api.web10.app/ready`
+    remain `200`.
+- Password set per operator instruction (not recorded here); recommend moving
+  to a 12+ character password before broader sharing.
+- **25.12.2026 — TorahAnytime SVG logo deployed behind the gate:** fetched
+  `https://torahanytime.com/logos/Logo.svg` (55×32 crisp vector), stored
+  out-of-git on VM 103 at `/opt/torah-anytime/brand/logo.svg` (`0644`), copied
+  into `web10-torah-demo-social-1:/usr/share/nginx/html/ta-logo.svg` (behind
+  `auth_request`: unauth `302`, authed `200 image/svg+xml`), and set both
+  `logo_light` and `logo_dark` to `https://torah.web10.app/ta-logo.svg` via
+  `/config/update`. Verified `complete:true, naturalWidth:55` and inspected
+  live desktop + 375px Light/Dark screenshots on both `torah.web10.app` and
+  `auth.torah.web10.app`. (If `social` is recreated, re-copy from
+  `/opt/torah-anytime/brand/logo.svg` or mount it in `compose.private.yml`.)
+- **25.12.2026 — TorahAnytime full visual match (`6.49.2`, `68b0252d6`):**
+  rebuilt `api`, `ui`, and `social` on VM 103 with generic
+  `--color-brand-secondary`/`--color-brand-secondary-muted`/`--color-brand-secondary-text`
+  accents, self-hosted `@fontsource-variable/manrope`, and proportional custom
+  logo sizing. Restarted `web10-torah-demo-front` so nginx refreshed container
+  IPs after rebuild. Added bright dark-mode SVG logo variant (`logo-dark.svg`,
+  `#5D9DEE` outline + `#FF9B26` hands) out-of-git behind the gate; updated
+  `logo_dark` and `theme_fonts` (`manrope`/`manrope`) via `/config/update`.
+  Verified live `Manrope Variable` loaded, `55×32` logo box, `#F48204` /
+  `#FEF2E6` light and `#F48204` / `#3A2816` dark secondary accents, and
+  inspected desktop + 375px Light/Dark screenshots on both `torah.web10.app` and
+  `auth.torah.web10.app`.
+- Still open: content seeding (`DEMO3`), adding Docker DNS `resolver` +
+  variable upstreams to `nginx-demo-front.conf.template` so container rebuilds
+  never require restarting the front proxy, and passing opt-in credentials in
+  `@web10/telemetry/runtime` if PostHog is later enabled behind the gate.
+- **25.12.2026 — live theme applied (`DEMO1`):** created admin `jacoby149`
+  (password not recorded here; avoided `/setup/configure`'s dummy MinIO config
+  write so container env credentials remain authoritative) and applied
+  `presets/torah-anytime.json` via `/config/update`. Verified live
+  `https://api.torah.web10.app/ready` (`configured:true`), `/theme`, and
+  `/theme.css` (`#1873E7` / `#F48204` / `#FCFDFD` light, `#5D9DEE` / `#0B111A`
+  dark). Inspected live Chromium screenshots behind the gate at 1440px and
+  375px in Light and Dark (`TorahAnytime` wordmark/title, colors, auth UI).
+  Logos remain empty pending asset/rehosting confirmation (default keys mark
+  renders cleanly).
+
 ## 24–25.12.2026 — demo is public on its five torah hostnames
 
 - DNS: seven `*.torah.web10.app` A records (DNS-only) point at the public IP

@@ -152,7 +152,7 @@ describe('FeedScreen — the D36 knobs (server-side ranking via readFeedPage)', 
     await waitFor(() => {
       expect(screen.getAllByTestId('post-card').length).toBe(2);
     });
-    expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand');
+    expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand-secondary');
     // The node's chronological default: the brand-new post (user2) comes
     // before the week-old one.
     expect(cardOrder()).toEqual(['user2', 'user1']);
@@ -177,7 +177,7 @@ describe('FeedScreen — the D36 knobs (server-side ranking via readFeedPage)', 
       // Let the re-read's async resolution flush (fake timers: no real
       // waiting — advance a little more so microtasks settle).
       await vi.advanceTimersByTimeAsync(50);
-      expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand');
+      expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand-secondary');
       // The node re-ranked: the week-old post with 500 likes now comes first.
       expect(cardOrder()).toEqual(['user1', 'user2']);
       // The re-read carried the Most-loved knobState (likes-weighted).
@@ -207,7 +207,7 @@ describe('FeedScreen — the D36 knobs (server-side ranking via readFeedPage)', 
     await waitFor(() => {
       expect(screen.getAllByTestId('post-card').length).toBe(2);
     });
-    expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand');
+    expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand-secondary');
     // The initial read carried the Most-loved knobState (the URL held the ranking).
     const firstCall = (data.readFeedPage as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(firstCall.knobState).toMatchObject({ likes: 5, recency: 0 });
@@ -229,7 +229,7 @@ describe('FeedScreen — the D36 knobs (server-side ranking via readFeedPage)', 
     await waitFor(() => {
       expect(lastReadFeedKnobState()).toMatchObject({ likes: 5, recency: 0 });
     }, { timeout: 2000 });
-    expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand');
+    expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand-secondary');
     expect(cardOrder()).toEqual(['user1', 'user2']);
   });
 
@@ -244,7 +244,7 @@ describe('FeedScreen — the D36 knobs (server-side ranking via readFeedPage)', 
     await waitFor(() => {
       expect(screen.getAllByTestId('post-card').length).toBe(2);
     });
-    expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand');
+    expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand-secondary');
     // The URL's Newest preset wins — the read is chronological (recency-only).
     const firstCall = (data.readFeedPage as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(firstCall.knobState).toMatchObject({ recency: 5, likes: 0 });
@@ -263,7 +263,7 @@ describe('FeedScreen — the D36 knobs (server-side ranking via readFeedPage)', 
     });
     // The saved tuning (most-liked) is active on load.
     await waitFor(() => {
-      expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand');
+      expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand-secondary');
     }, { timeout: 2000 });
 
     vi.useFakeTimers();
@@ -274,8 +274,8 @@ describe('FeedScreen — the D36 knobs (server-side ranking via readFeedPage)', 
       // the explicit click takes effect.
       fireEvent.click(screen.getByTestId('preset-most-recent'));
       await vi.advanceTimersByTimeAsync(450);
-      expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand');
-      expect(screen.getByTestId('preset-most-liked').classList).not.toContain('border-brand');
+      expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand-secondary');
+      expect(screen.getByTestId('preset-most-liked').classList).not.toContain('border-brand-secondary');
       // The re-read is chronological (recency-only) — the Newest tuning won.
       expect(lastReadFeedKnobState()).toMatchObject({ recency: 5, likes: 0 });
       expect(cardOrder()).toEqual(['user2', 'user1']);

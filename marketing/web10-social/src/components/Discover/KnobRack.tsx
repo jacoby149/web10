@@ -75,7 +75,7 @@ function KnobRack({ state, activePreset, onChange, onPreset, expanded: controlle
               className={[
                 'rounded-full border px-4 py-2 text-xs font-medium uppercase tracking-[0.06em] transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-surface',
                 active
-                  ? 'border-brand bg-brand-muted text-brand-300 shadow-[0_0_16px_-4px_var(--color-glow)]'
+                  ? 'border-brand-secondary bg-brand-secondary-muted text-brand-secondary-text shadow-[0_0_16px_-4px_var(--color-glow)]'
                   : 'border-border bg-elevated text-muted-foreground hover:border-border/80 hover:text-foreground',
               ].join(' ')}
             >

@@ -56,7 +56,7 @@ function TabButton({
       {active && (
         <span
           aria-hidden="true"
-          className="absolute -bottom-px left-1/2 h-[3px] w-14 -translate-x-1/2 rounded-full bg-brand"
+          className="absolute -bottom-px left-1/2 h-[3px] w-14 -translate-x-1/2 rounded-full bg-brand-secondary"
         />
       )}
     </button>

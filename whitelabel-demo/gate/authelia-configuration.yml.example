@@ -6,9 +6,9 @@
 theme: light
 
 server:
-  # Mount on `/_gate/` of the deployment's own hostname — zero extra DNS records
-  # or TLS SANs per demo.
-  address: 'tcp://:9091/_gate'
+  # Mount on `/gate/` of the deployment's own hostname — alphanumeric subpath
+  # required by Authelia v4.39.12; zero extra DNS records or TLS SANs per demo.
+  address: 'tcp://:9091/gate'
   buffers:
     read: 4096
     write: 4096
@@ -60,7 +60,7 @@ session:
   remember_me: 7d
   cookies:
     - domain: ${DEMO_DOMAIN}
-      authelia_url: 'https://${DEMO_DOMAIN}/_gate'
+      authelia_url: 'https://${DEMO_DOMAIN}/gate'
       default_redirection_url: 'https://${DEMO_DOMAIN}/'
       name: ${GATE_COOKIE_NAME}
       same_site: lax

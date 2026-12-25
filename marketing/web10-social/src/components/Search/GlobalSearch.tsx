@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Search, X, User, Users, Hash, Video, Smartphone, Flame } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useNodeTheme } from '@/lib/nodeTheme';
 import { postPath } from '@/lib/postLinks';
 import { searchPeople, searchGroups, searchPosts, searchVideo, searchShorts } from '@/data/search';
 import type { PersonCard } from '@/data/people';
@@ -226,6 +227,7 @@ function SearchSection({
 // ── Main component ────────────────────────────────────────────────────────────
 
 export default function GlobalSearch({ variant }: GlobalSearchProps) {
+  const { brandName } = useNodeTheme();
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [query, setQuery] = useState('');
@@ -591,7 +593,7 @@ export default function GlobalSearch({ variant }: GlobalSearchProps) {
         setFocused(false);
       }}
       onKeyDown={handleKeyDown}
-      placeholder="Search web10"
+      placeholder={`Search ${brandName}`}
       aria-label="Search"
       autoComplete="off"
       spellCheck={false}

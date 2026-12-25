@@ -1,5 +1,6 @@
 import { Monitor, Sun, Moon, Palette, ArrowLeft } from 'lucide-react';
 import { useTheme, type ThemePreference } from '@/lib/theme';
+import { useNodeTheme } from '@/lib/nodeTheme';
 import { cn } from '@/lib/utils';
 import Branding from '../shared/Branding';
 
@@ -41,6 +42,7 @@ export function Appearance() {
 // Query-owned public screen fits the authenticator's existing URL convention.
 // Standalone chrome means it never introduces account reads or consent actions.
 export default function AppearancePage({ I }: { I: Record<string, any> }) {
+  const { brandName } = useNodeTheme();
   const back = I.isAuthenticated?.() ? '/?mode=settings' : '/';
   return <main className="min-h-dvh bg-background px-4 py-8 text-foreground" data-testid="appearance-page">
     <div className="mx-auto max-w-md space-y-8">
@@ -49,7 +51,7 @@ export default function AppearancePage({ I }: { I: Record<string, any> }) {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />{I.isAuthenticated?.() ? 'Back to Settings' : 'Back to sign in'}
       </a>
       <div className="space-y-2"><h1 className="font-display text-2xl font-semibold">Make it yours</h1>
-        <p className="text-sm text-muted-foreground">A little brighter. A little darker. Always web10.</p></div>
+        <p className="text-sm text-muted-foreground">A little brighter. A little darker. Always {brandName}.</p></div>
       <Appearance />
     </div>
   </main>;

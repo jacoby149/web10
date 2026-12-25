@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import { Home, LogIn, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { useNodeTheme } from '@/lib/nodeTheme';
 
 type Placement = 'sidebar' | 'feed' | 'following';
 
 /** An invitation, never an auth gate over public content. App owns login. */
 export function SignInPrompt({ placement, onLogin }: { placement: Placement; onLogin?: () => void }) {
   const headingId = useId();
+  const { brandName } = useNodeTheme();
   const following = placement === 'following';
   const sidebar = placement === 'sidebar';
   const feed = placement === 'feed';
@@ -48,7 +50,7 @@ export function SignInPrompt({ placement, onLogin }: { placement: Placement; onL
           <LogIn aria-hidden="true" className="h-4 w-4" /> Sign in
         </Button>
         <Link to="/join" data-testid={`sign-in-learn-${placement}`} className="inline-flex min-h-11 items-center rounded-sm text-xs text-muted-foreground underline-offset-4 hover:text-brand-300 hover:underline">
-          New here? Get to know web10
+          New here? Get to know {brandName}
         </Link>
       </div>
     </section>

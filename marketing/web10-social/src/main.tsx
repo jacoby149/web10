@@ -4,6 +4,7 @@ import { BrowserRouter, useLocation } from 'react-router-dom';
 // Self-hosted fonts (design.md §5) — never Google Fonts CDN.
 import '@fontsource-variable/inter/standard.css';
 import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/manrope';
 import './index.css';
 import App from './App';
 import { getThemeStore } from './lib/theme';
