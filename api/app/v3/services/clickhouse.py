@@ -3353,8 +3353,11 @@ def resolve_pinned_ads(docs: list[dict], reader: str) -> dict[str, dict]:
     (I3: the ad rides the reader's access, not just the doc's). A pinned ad the
     reader can't see is simply not returned (the doc comes back with no ad).
 
-    Membership and attachment versions are ranked before removal filtering;
-    tombstones win timestamp ties. A newer rejoin or reattachment grants access.
+    Membership, attachment, and group-hide versions are ranked before removal
+    filtering; tombstones win timestamp ties. A newer rejoin, reattachment, or
+    unhide restores access. At least one current, readable, unhidden group
+    attachment must exist for the creative (a hidden attachment cannot authorize
+    delivery, while another readable unhidden attachment still can).
 
     Service-agnostic (D75): the ad is whatever doc `ad_target` references — the
     node does not vet its `collection_name`. The `ad` tag + the `ad_preference`
@@ -3381,7 +3384,12 @@ def resolve_pinned_ads(docs: list[dict], reader: str) -> dict[str, dict]:
         "JOIN (SELECT group_id, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) AS rn "
         "FROM group_members WHERE member_key = %(reader)s) gm ON pg.group_id = gm.group_id "
-        "WHERE pg.rn = 1 AND gm.rn = 1 AND pg.deleted = 0 AND gm.deleted = 0)",
+        "WHERE pg.rn = 1 AND gm.rn = 1 AND pg.deleted = 0 AND gm.deleted = 0 "
+        "AND (pg.doc_id, pg.group_id) NOT IN (SELECT doc_id, group_id FROM ("
+        "SELECT doc_id, group_id, deleted, "
+        "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM group_hidden_docs WHERE doc_id IN ({placeholders})) hd "
+        "WHERE hd.rn = 1 AND hd.deleted = 0))",
         params,
     )
     log.info("[ads] pinned membership read: completed creatives=%d", len(result.result_rows))

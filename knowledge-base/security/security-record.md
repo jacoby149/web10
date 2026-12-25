@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Pinned-ad group-hide repair (`PROTOCOL-01/H01-AD-HIDDEN-REPAIR`, 25.12.2026) — bounded local repair, OPEN
+
+`openrouter/google/gemini-helium` (distinct model family from prior OpenAI Sol proof/policy receipts) adds correlated `(pg.doc_id, pg.group_id)` `group_hidden_docs` filtering (`ORDER BY updated_at DESC, deleted DESC`, unhide tombstones winning timestamp ties) to `resolve_pinned_ads` in `api/app/v3/services/clickhouse.py`, matching `safe_query.py:259-261`. Converts 14 `pinned-hidden-*` cases in `api/tests/test_media_read_url_owner.py` to red→green policy gates and adds 4 tie/alternate-group isolation cases (8 red before fix → 40/40 pinned + 25/25 node + 2,163/2,163 other API tests + Ruff pass). See [repair receipt](scans/2026-12/repair-h01-pinned-hidden.md). ClickHouse-local (`H01_AD_CLICKHOUSE=1`), broader `H01-AD-AUTHORITY`, rollout, and three-dry convergence remain OPEN; no L1–L4 pass is claimed.
+
 ## Opt-in Google Sign-In (`v3/auth/google/*`) (25.12.2026) — bounded change review, OPEN
 
 Adds opt-in, default-off "Continue with Google" user login/signup (`api/app/v3/endpoints/google_auth.py`, `external_identities` table in `clickhouse.py`, `ui/src/components/CredentialPage/GoogleSignIn.tsx`). Enforces PKCE S256 + HttpOnly/SameSite=Lax signed CSRF state cookie, RS256 JWKS verification of Google ID tokens (issuer/audience/expiry/nonce/`email_verified: true`), immutable `(provider='google', subject=sub)` binding (never auto-merging into existing password accounts by email), username selection for new accounts with unusable random password hash, and single-use signup-ticket replay denial. Repro tests in `api/tests/test_google_auth.py` and `ui/src/__tests__/googleSignIn.test.tsx`. Live Google Cloud OAuth client provisioning and connected browser verification remain OPEN; no L1–L4 pass is claimed.

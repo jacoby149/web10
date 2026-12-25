@@ -87,6 +87,10 @@ import pytest
         "pinned-hidden-alternate-revoked",
         "pinned-hidden-alternate-removed",
         "pinned-hidden-crossed-grants",
+        "pinned-hidden-unhidden-tie",
+        "pinned-hidden-unhidden-tie-reversed",
+        "pinned-hidden-alternate-hidden",
+        "pinned-hidden-both-hidden",
     ],
 )
 def test_read_url_owner_boundary(case):
@@ -228,6 +232,7 @@ def _probe(case):
             "documents (doc_id String, author_key String, body String, tags Array(String), posted_by String, deleted UInt8, updated_at UInt64)",
             "doc_groups (doc_id String, group_id String, deleted UInt8, updated_at UInt64)",
             "group_members (group_id String, member_key String, role String, joined_at UInt64, deleted UInt8, updated_at UInt64)",
+            "group_hidden_docs (group_id String, doc_id String, deleted UInt8, updated_at UInt64)",
         ]
         body = json.dumps({"text": "synthetic restricted creative", "type": "minio", "value": key, "status": "active"})
         setup = (
@@ -237,6 +242,7 @@ def _probe(case):
                 "CREATE TABLE documents (doc_id TEXT, author_key TEXT, body TEXT, tags TEXT, posted_by TEXT, deleted INTEGER, updated_at INTEGER)",
                 "CREATE TABLE doc_groups (doc_id TEXT, group_id TEXT, deleted INTEGER, updated_at INTEGER)",
                 "CREATE TABLE group_members (group_id TEXT, member_key TEXT, role TEXT, joined_at INTEGER, deleted INTEGER, updated_at INTEGER)",
+                "CREATE TABLE group_hidden_docs (group_id TEXT, doc_id TEXT, deleted INTEGER, updated_at INTEGER)",
             ]
         )
         if is_doc or is_hidden:
@@ -346,11 +352,14 @@ def _probe(case):
             expected_visible = state in {
                 "active",
                 "unhidden",
+                "unhidden-tie",
+                "unhidden-tie-reversed",
                 "other-document",
                 "other-group",
                 "same-group-active",
                 "same-group-unhidden",
                 "alternate-visible",
+                "alternate-hidden",
             }
             setup += [
                 "INSERT INTO documents (doc_id,author_key,body,tags,posted_by,deleted,updated_at,ad_mode,ad_target) "
@@ -364,7 +373,6 @@ def _probe(case):
                 "user_blacklist (user_key String, blocked_key String, deleted UInt8, updated_at UInt64)",
                 "group_blacklist (user_key String, group_id String, blocked_key String, deleted UInt8, updated_at UInt64)",
                 "user_group_sharing (user_key String, group_id String, sharing_enabled UInt8, deleted UInt8, updated_at UInt64)",
-                "group_hidden_docs (group_id String, doc_id String, deleted UInt8, updated_at UInt64)",
                 "banned_users (username String, deleted UInt8, updated_at UInt64)",
             ]
             for schema in visibility_schemas:
@@ -374,13 +382,18 @@ def _probe(case):
                     else "CREATE TABLE "
                     + schema.replace("String", "TEXT").replace("UInt8", "INTEGER").replace("UInt64", "INTEGER")
                 )
-            if state not in {"active", "same-group-active"}:
+            if state not in {"active", "same-group-active", "alternate-hidden"}:
                 hidden_doc = "unrelated" if state == "other-document" else "creative"
                 hidden_group = "unrelated-group" if state == "other-group" else "creative-group"
-                setup.append(f"INSERT INTO group_hidden_docs VALUES ('{hidden_group}','{hidden_doc}',0,2)")
-                if state in {"unhidden", "same-group-unhidden"}:
-                    setup.append("INSERT INTO group_hidden_docs VALUES ('creative-group','creative',1,3)")
-            if state.startswith("alternate-") or state == "crossed-grants":
+                hide_row = f"INSERT INTO group_hidden_docs VALUES ('{hidden_group}','{hidden_doc}',0,2)"
+                if state in {"unhidden-tie", "unhidden-tie-reversed"}:
+                    unhide_row = "INSERT INTO group_hidden_docs VALUES ('creative-group','creative',1,2)"
+                    setup += [unhide_row, hide_row] if state == "unhidden-tie-reversed" else [hide_row, unhide_row]
+                else:
+                    setup.append(hide_row)
+                    if state in {"unhidden", "same-group-unhidden"}:
+                        setup.append("INSERT INTO group_hidden_docs VALUES ('creative-group','creative',1,3)")
+            if state.startswith("alternate-") or state in {"crossed-grants", "both-hidden"}:
                 setup.append("INSERT INTO doc_groups VALUES ('creative','alternate-group',0,1)")
                 if state != "crossed-grants":
                     setup.append("INSERT INTO group_members VALUES ('alternate-group','alice','reader',1,0,1)")
@@ -388,6 +401,8 @@ def _probe(case):
                     setup.append("INSERT INTO group_members VALUES ('alternate-group','alice','reader',1,1,3)")
                 if state == "alternate-removed":
                     setup.append("INSERT INTO doc_groups VALUES ('creative','alternate-group',1,3)")
+                if state in {"alternate-hidden", "both-hidden"}:
+                    setup.append("INSERT INTO group_hidden_docs VALUES ('alternate-group','creative',0,2)")
         db = sqlite3.connect(":memory:", check_same_thread=False)
         if not connected:
             db.create_function("has", 2, lambda tags, tag: tag in json.loads(tags))
@@ -451,7 +466,7 @@ def _probe(case):
                 from app.v3.services import safe_query as sq
 
                 creative_groups = [creative_group]
-                if state.startswith("alternate-") or state == "crossed-grants":
+                if state.startswith("alternate-") or state in {"crossed-grants", "both-hidden"}:
                     creative_groups.append("alternate-group")
                 # Use actual live membership gates; an attachment and grant in
                 # different groups must not combine into creative authority.
@@ -518,15 +533,18 @@ def _probe(case):
         assert response.status_code == 200
         doc = response.json()[0]
         if is_hidden:
-            # Evidence, not desired behavior: hidden creatives still disclose/sign.
-            creative = doc["ad"]
-            assert creative["author_key"] == author and creative["posted_by"] == "bob"
-            verify(creative["body"]["url"], key)
-            factory.assert_called_once()
+            if expected_visible:
+                creative = doc["ad"]
+                assert creative["author_key"] == author and creative["posted_by"] == "bob"
+                verify(creative["body"]["url"], key)
+                factory.assert_called_once()
+            else:
+                assert "ad" not in doc
+                factory.assert_not_called()
             print(
-                f"pinned hidden evidence: engine={'ClickHouse-local' if connected else 'SQLite substitute'} "
+                f"pinned hidden boundary: engine={'ClickHouse-local' if connected else 'SQLite substitute'} "
                 f"state={state} boundary_visible={bool(visible)} policy_allows={expected_visible} "
-                "carrier_visible=True inline_ad=True verified_capability=True"
+                f"carrier_visible=True inline_ad={expected_visible} verified_capability={expected_visible}"
             )
             return
         if is_doc:
