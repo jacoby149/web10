@@ -27,10 +27,10 @@ pyramid, how to write docs) is not here — that's the portable cartridge in
   big-picture backlog, and the scan records. The *method* for how security work is
   done lives in the cartridge:
   [`ai-pack/ai-security-theory/`](../ai-pack/ai-security-theory/).
-- **[`scale/`](./scale/)** — where web10 gets **fast**. The speed-and-scale
-  program: the charter, the per-surface contracts (Discover/People/Feed), the
-  baseline harness spec, and the append-only baselines/receipts that prove each
-  task. The plan it executes lives at
+- **[`scale/`](./scale/)** — the simple Scale V2 program: verify two shared
+  request-path wins, take one measured no-schema surface cleanup at a time, and
+  retain baselines/receipts/harness. The detailed V1 surface/architecture plan
+  is archived under `scale/archive/v1/`. The active plan lives at
   [`strategy/scalability-gains.md`](./strategy/scalability-gains.md).
 
 ## Reading Order

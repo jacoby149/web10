@@ -3,6 +3,336 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 24.12.2026 — OpenCode (ashgabat) — marketing homepage assets 403: build umask, fixed
+did:
+  - Reproduced the operator's "spiral and images missing" report: every
+    marketing static asset (hero-fractal, founder photo, pledge sky, stats,
+    header logo) returned HTTP 403 while the page and /status.json were 200.
+    Root cause: the Vite build copied `public/` file modes from the private
+    build umask; nginx (non-root worker) could not read owner-only files.
+    Social media was unaffected — it goes through MinIO/CDN, not nginx.
+  - `marketing/marketing-ui/Dockerfile` now normalizes `dist` to 0755 dirs /
+    0644 files before the nginx stage, so a future private-umask build cannot
+    regress. `smoke.sh` gained `check_asset` (200 + exact content-type) for
+    the fractal, portrait and header logo; the isolated deploy tests pin that
+    an SPA HTML fallback no longer masquerades as a green image check.
+  - Live fix: verified a patched image of the SAME revision 4f835f28
+    byte-for-byte on all five assets, then replaced only the production
+    marketing-ui container with it. Dev and prod smoke now fully green
+    including the asset checks and the served-commit check.
+state: Desktop and 375px browser verification confirmed the fractal hero,
+  portrait, pledge sky and logo render on web10.app. No data, routing,
+  database or other container changed. The Dockerfile/smoke source fix is
+  not in the running production image until the next normal build lands.
+  The same 403 was present on dev (`dev.web10.app`); the dev marketing
+  container was swapped to the asset-modes image (byte-identical assets,
+  revision 0ee68a8d) and all five dev assets verified 200 at desktop and
+  375px.
+
+## 24.12.2026 — OpenCode (ashgabat) — retired Ubuntu VM 100 and sanitized both SSDs
+did:
+  - After the operator confirmed data-owner clearance and both disk targets,
+    checked current serials, WWNs, VM references, mount/holder state, and the
+    separate live Proxmox physical volume. Ran ATA SANITIZE BLOCK ERASE only
+    on the Ubuntu SSD ending in 800099 and the insurance clone ending in 800021.
+  - Both drives reported completion without error. Re-read both partition
+    tables, checked for no signatures, and verified zero readback at the
+    beginning, middle and end of each disk. Then removed only VM 100 and its
+    owned EFI volume with ordinary Proxmox destroy.
+state: VM 102 (web10 Debian) and VM 103 (TorahAnytime) still running; public
+  prod, private dev and the TorahAnytime internal API returned HTTP 200.
+  Both erased disks are unallocated; the live Proxmox pool was not expanded
+  or altered. This receipt does not cover any off-host copies.
+
+## 24.12.2026 — OpenCode (ashgabat) — disabled Ubuntu autostart, inventoried retirement scope
+did:
+  - Confirmed Ubuntu VM 100 was stopped and disabled its Proxmox autostart.
+    Production and private dev readiness both returned HTTP 200 on Debian.
+  - Verified the raw Ubuntu disk by its current ATA serial and confirmed a
+    second physical disk has matching GPT and partition identifiers, consistent
+    with the recorded insurance clone. The older original-disk WWN in the
+    rack notes does not match today's serial binding and resolves to the live
+    Proxmox storage drive; do not use that historical WWN for retirement.
+  - No VM snapshots or VM 100 backups were listed on the configured local
+    backup storage. This does not account for off-host copies.
+state: VM, drives and data remain intact. Retirement is held for the authorized
+  data owner's disposition/retention confirmation and explicit device scope.
+
+## 24.12.2026 — OpenCode (ashgabat) — moved private dev traffic to Debian
+did:
+  - Added a separate stable LAN address and HTTP/TLS listener for dev on
+    VM 102; allowed exactly that guest address in its Proxmox anti-spoof set.
+    No WAN rule changed. The production listener rejects a dev hostname
+    with HTTP 421.
+  - Started Ubuntu temporarily as a dev migration source with its old
+    production writer still fenced. Fenced old dev writes, verified and
+    restored a fresh ClickHouse snapshot: 1,075 active users, four active
+    posts and 24 active documents before the smoke account. Compared all
+    84 media objects and empty upload-state inventory; no data copy delta.
+  - Moved and verified exactly seven DNS-only dev A records, retaining TTL.
+    All seven private TLS reads and the branch status (`0ee68a8d`) passed.
+    Signup, login, stats, profile, document read, groups, apps, contracts and
+    media listing passed through the new private listener.
+state: Ubuntu VM 100 is stopped again, untouched for retention. Both dev and
+  production readiness and storefronts returned HTTP 200 afterward. Dev
+  remains private. No VM, volume, or old backup erased; no GitHub target or
+  PR change in this step. Hosted deployment enrollment still open.
+
+## 23.12.2026 — OpenCode (ashgabat) — confirmed production with Ubuntu powered off
+did:
+  - Gracefully shut down Ubuntu VM 100 at operator request. Proxmox reported
+    VM 100 stopped and Debian VM 102 running. No VM, disk, or snapshot deleted.
+  - With Ubuntu stopped, public production storefront and API readiness
+    returned HTTP 200. Fresh API-issued CDN avatar, thumbnail and HLS segment
+    ranges returned 206; HLS master/variant returned 200 and unsigned CDN and
+    private-origin media returns stayed 403.
+state: Production works without the Ubuntu guest running. Dev API is
+  unreachable as expected; its traffic and GitHub SSH deployment target have
+  not moved. This verifies live serving, not a hosted deployment to Debian.
+
+## 23.12.2026 — OpenCode (ashgabat) — restored production CDN origin identity
+did:
+  - Reproduced the Social media failure from the public query API. Fresh
+    avatar URLs for two public profiles were issued, but the CDN returned
+    HTTP 502. The object census and direct MinIO checks had missed the CDN's
+    separate storage identity: it existed on Ubuntu and was absent on Debian.
+  - Streamed an IAM archive containing only that enabled user, its existing
+    media-bucket GetObject-only policy and their mapping. Debian MinIO imported
+    those three records with no removals or failures. No credential rotation,
+    signing change, firewall change, public storage access or restart.
+state: Fresh public avatar and post-thumbnail requests returned HTTP 206.
+  The API-issued HLS master and variant returned 200 and a CDN segment returned
+  206. The same avatar was denied without a capability at the CDN and denied
+  unsigned at the private origin (both 403). This is request-path evidence,
+  not a full browser/player or cache-expiry test.
+
+## 23.12.2026 — OpenCode (ashgabat) — isolated TorahAnytime egress
+did: Enabled the firewall on VM 103 and net0, copied the VM 102 outbound
+  rules, and checked the running rule order after correcting insertion order.
+state: Fresh router/Proxmox management connections denied from guest and API
+  container; DNS, public HTTPS and app health passed. No router or other VM
+  changes. Source-IP pin and direct iDRAC/IPv6 probes remain open.
+
+## 23.12.2026 — OpenCode (ashgabat) — restricted the live web10 VM's LAN access
+did:
+  - Verified production VM 102 and its API container could both reach the
+    router, Proxmox and iDRAC management sockets. Enabled the cluster
+    firewall gate with the host firewall and other guests unchanged, then
+    applied the firewall only to VM 102/net0. It denies new private IPv4,
+    local IPv6 and multicast traffic, preserves router DNS/DHCP, pins the
+    guest source address and MAC, and leaves public outbound policy ACCEPT.
+  - Disabled the unused Ubuntu TURN forwards (3478, 35000–35200, 5349)
+    without deleting them. Changed WAN 80/443 to TCP only, retaining their
+    Debian destination. Router WAN admin and DMZ were off; the old public
+    SSH forward was already disabled. No VPN setting changed.
+state: New guest and API-container attempts to all three management sockets
+  were blocked. DNS, public HTTPS egress, admin SSH, and all seven public
+  production endpoints still worked. Dev and prod API readiness were
+  confirmed from the rack. Other VMs stayed running. See the bounded
+  [network isolation receipt](../knowledge-base/security/scans/2026-12/rack-network-isolation.md).
+
+## 23.12.2026 — OpenCode (ashgabat) — public production cut over to Debian
+did:
+  - Paused the Ubuntu production API and disconnected production MinIO
+    from the external proxy, preserving its internal data path and the VM.
+    Verified and restored a fresh native ClickHouse backup. The new live
+    volume held 602 active users, 186 active posts, and 972 active documents.
+  - Reconciled 8,687 media objects and five upload-state objects under the
+    barrier. No object delta was needed. Verified the copied bucket policy
+    by exact membership, not by MinIO's serialization order.
+  - Ran normal production startup on Debian. Moved only the destinations of
+    the router's web forwards on ports 80 and 443, verified both point to
+    Debian, and lifted its maintenance gate. Enabled VM 102 at Proxmox boot.
+state: All seven public production hostnames returned HTTP 200; the status
+  manifest reports `main` `4f835f28` / `6.39.3`, and a public signed video
+  range returned HTTP 206 with 65,536 bytes. The original production API is
+  stopped and its MinIO is off the external proxy. Ubuntu VM 100 remains
+  running for dev; its dev API returned HTTP 200. No VM, disk, or original
+  backup was erased. No GitHub deployment target changed.
+next: Monitor live production and finish hosted Debian dev deploy and private
+  dev routing before powering off Ubuntu. Complete certificate renewal and
+  connected federation/browser acceptance. Do not resume the old production
+  writer or flip back without reconciling new Debian writes.
+
+## 23.12.2026 — OpenCode (ashgabat) — matched TorahAnytime VM resources
+did: Resized VM 103 to 8 vCPUs, 16 GiB RAM and a 1 TiB thin disk, grew
+  its Debian root filesystem and power-cycled only that guest.
+state: The four 2 TB SSDs are raw capacity; `local-lvm` is about 1.67 TiB
+  total on one drive and is thin-overcommitted. No storage topology, routes
+  or other guest changes. See `whitelabel-demo/OPS-LOG.md`.
+
+## 23.12.2026 — OpenCode (ashgabat) — provisioned a separate TorahAnytime guest
+did:
+  - Created VM 103 (`torah-anytime`) on the Proxmox rack from the Debian
+    cloud image, with its own 128 GiB disk, 4 vCPUs and 8 GiB RAM. Verified
+    Debian 13.8 and key-only SSH over its private network connection.
+state: VM 103 is running on DHCP. No changes to either existing VM, the
+  router, DNS or public routing; no data copied or demo application started.
+next: Reserve the demo guest's stable LAN address and finish the separated
+  runtime and gate outlined in `whitelabel-demo/OPS-LOG.md`.
+
+## 23.12.2026 — OpenCode (ashgabat) — reserved the Debian address; located web forwards
+did:
+  - Used the router's LAN address-reservation UI for Debian VM 102's exact
+    MAC, reconnected only that guest's NIC, and verified the assigned address
+    in Proxmox. Verified the same SSH host key at the new address.
+  - Rebound the guarded Debian listener on 80/443. Storefront, API and MinIO
+    continued to return the expected maintenance HTTP 503. Stopped only the
+    superseded Debian listener; no volumes or VMs were removed.
+  - Read the router's two existing web forwards. Both still target Ubuntu.
+state: Public storefront HTTP 200 and API ready on Ubuntu. Router access and
+  the Debian reservation are verified. No forwarding rule has been changed.
+next: Fence production writes, reconcile the final delta, enable Debian and
+  change only the two web-rule destinations, then verify public traffic.
+
+## 23.12.2026 — OpenCode (ashgabat) — guarded production listener staged
+did:
+  - Staged Debian's production HTTP/HTTPS ports on its LAN address. The
+    HTTPS listener has the web10 certificate and returns maintenance HTTP
+    503 before any app request while its serving flag is absent. Verified
+    this directly on Debian for storefront, API, and MinIO hostnames.
+  - Rechecked active user/post/document totals and latest update timestamps
+    against Ubuntu; they still matched the rehearsal. This is not a final
+    write sync. Ubuntu still returns public storefront HTTP 200 and API ready.
+state: No router change, write freeze, cutover, or deletion. The operator
+  permits deferring hosted dev proof rather than making it a production gate.
+next: Coordinate the two web forwards; in that window fence old production
+  writes, sync and verify the delta, enable Debian, switch traffic, and smoke
+  test. Do not route public traffic to the guarded listener prematurely.
+
+## 23.12.2026 — OpenCode (ashgabat) — branch and runtime parity on Debian
+did:
+  - Compared live `/status.json` and GitHub branch heads. Production is `main`
+    `4f835f28` (6.39.3); dev is `dev` `0ee68a8d` (6.40.0). A shared Ubuntu
+    checkout at the dev commit was not evidence of the running prod revision.
+  - Built each branch independently on Debian. The prod preview now serves the
+    actual `main` revision; both Debian status manifests match their respective
+    live versions. The dev replica restored 1,075 active users and eight active
+    posts; its 84 media objects and 83,830,331 bytes matched the source before
+    smoke writes. Dev and prod use separate database and object storage volumes.
+  - All seven TLS hostnames in each preview returned HTTP 200. Normal dev
+    API startup passed the isolated signup/login, stats, profile, document read,
+    groups, apps, contracts and media list steps. Prod startup workers remain
+    off in the preview; no production write or federation test implied.
+state: Public and dev routes and GitHub deployment secrets are unchanged.
+  The latest successful hosted dev deploy was against the existing target,
+  not Debian. Current Actions use one SSH target, port 42422, and `/opt/web10`
+  for both branches. A synthetic check showed the basic-regex password guard
+  rejects a normal nonempty value; address that before enrolling Debian.
+next: Prove separated, credential-preserving hosted deploys to Debian, starting
+  with dev and its private DNS. Establish the router handoff and final sync
+  before promoting the prod candidate to live writes.
+
+## 23.12.2026 — OpenCode (ashgabat) — production TLS edge rehearsal; route unchanged
+did:
+  - Built a loopback-bound TLS rehearsal edge on Debian for the seven active
+    production hostnames. Transferred only the serving web10 certificate chain
+    and key with restricted permissions; did not copy the old proxy volumes,
+    credentials database, renewal account, or unrelated proxy hosts.
+  - Verified HTTP 200 using each real hostname against Debian with certificate
+    validation enabled. The configured API passed `/ready` and an authenticated
+    request for a 64 KiB range of a copied video returned HTTP 206 through the
+    Debian TLS edge. No browser playback, federation or worker result implied.
+state: Edge remains a private rehearsal, not the live origin. Ubuntu still
+  serves public traffic; Debian is not the production writer. No routing rule
+  or old guest changed and nothing was deleted.
+next: Establish the router handoff and stable Debian address, reconcile required
+  ingress/media policy and renewal, and prepare the final single-writer sync.
+  Do not retarget the router to the loopback-only edge.
+
+## 23.12.2026 — OpenCode (ashgabat) — checkpointed research archive transfer
+did:
+  - Identified all three outstanding media keys as files from the archived
+    synthetic 1M benchmark (19,733,122,061 bytes), not customer media. Native
+    source reads sampled each object's start, middle, and end successfully.
+  - Started an allowlisted, single-worker copy from Debian, using the old TLS
+    origin's LAN address rather than relaying via the laptop. Bounded ranges
+    are bound to the source ETag with durable checkpoints and adaptive range
+    retries. The first file checkpointed 503,316,480 bytes. The runner requires
+    the original manifest SHA-256 before upload, conditional multipart
+    completion on Debian, and a full destination SHA-256 readback.
+  - Separately copied the five upload-state objects; both sides report five
+    objects and 80 bytes.
+state: By 17:37 UTC the archive worker and census both exited zero. All three
+  destination SHA-256 readbacks matched the original manifest. The media census
+  matched all 8,687 keys and 34,108,606,623 bytes, and upload-state matched all
+  5 keys and 80 bytes. Both buckets had zero missing, extra, or size-mismatched
+  objects at census time. No ACLs, routing, or old VM data changed. This is
+  transfer acceptance, not a final write sync or admission as the live writer.
+
+## 23.12.2026 — OpenCode (ashgabat) — direct MinIO repair attempt
+did:
+  - The old HTTPS proxy path twice returned a short stream for a 16 MiB
+    multipart request. Changed the transfer path for the allowlisted media
+    only: loopback SSH forwards to the source MinIO container, with two copy
+    workers, object retry, and no overwrite or removal of existing objects.
+  - Scheduled a fresh source/target key-and-size census after the direct copy.
+state: Direct-copy and census results pending at this checkpoint. Ubuntu
+  production readiness still returns HTTP 200. No public routing, deletion,
+  or cutover change.
+
+## 23.12.2026 — OpenCode (ashgabat) — replica smoke passed; live cutover held on media
+did:
+  - Built all five app images from the serving revision. The private API
+    `/ready`, marketing, Social, auth UI, RTC HTTP, and MinIO health endpoints
+    returned HTTP 200. The rehearsal API skipped startup workers and the
+    containers had no published ports. No browser login or federation result.
+  - Compared current non-deleted counts on both nodes: 602 users, 186 posts,
+    and 972 documents. Both media copy attempts stopped on short multipart
+    reads. Read-only census matched sizes for 8,684 copied media objects, with
+    3 source media objects missing on the target and no target-only objects.
+    The source upload-state bucket contained 5 objects and had not been copied.
+state: No public switch. Existing Ubuntu VM and public services remain up.
+  Nothing was deleted. Debian is a private point-in-time copy, not an
+  eligible live writer. Restricted media transfer logs stay on Debian.
+next: Diagnose and finish the missing object transfer, verify playback and
+  production edge readiness, then do a final sync and a single-writer switch.
+
+## 23.12.2026 — OpenCode (ashgabat) — private production-web10 rehearsal on Debian
+did:
+  - Booted VM 102 from a new 1 TiB thin-provisioned Debian 13 cloud disk
+    checked against Debian's published SHA-512 checksum. Retained the original
+    256 GiB virtual disk untouched. Used DHCP on the existing LAN, key-only SSH,
+    and verified the SSH host key against the Proxmox guest agent. Installed
+    Docker and Compose. Changed only VM 102 to host CPU after the default
+    virtual CPU failed container instruction-set requirements.
+  - Checked out serving revision `0ee68a8db84d` from Git. Transferred only the
+    production stack's private env file and a ClickHouse native backup of the
+    `web10` database over SSH. Checked the transferred backup digest before
+    restore. Version-matched ClickHouse restored 27 tables; user (611), app
+    (217), and document (1,177) row counts agreed with the source, and the
+    current node configuration matched exactly without printing it. The
+    configured application user verified the user count. The original backup
+    remains in ClickHouse's backup directory on VM 100.
+  - Started digest-matched ClickHouse and MinIO on the replica with internal
+    Docker networks and no published web ports. The media allowlist is
+    `web10-media` and `web10-upload-state`; the old CDN smoke bucket and
+    unrelated files, volumes, accounts, and services are excluded.
+state: Public routing and VM 100 remain in service. Nothing was cut over,
+  shut down on VM 100, or erased. The private auth UI, RTC HTTP entry point,
+  and MinIO health endpoint returned HTTP 200. This is not a login,
+  authenticated RTC, or playback test. Media transfer and remaining app
+  builds were started; this checkpoint is not cutover-ready.
+next: Finish media verification and private app smoke checks, then test
+  the edge, login, playback, and federation before a separate final sync
+  and cutover. The source media bucket has an anonymous GetObject policy
+  that was not applied to the replica; review the intended object scope separately.
+
+## 23.12.2026 16:31 UTC — OpenCode (ashgabat) — provisioned the isolated web10 Debian guest
+did:
+  - Confirmed VM 100 was running and `local-lvm` had room. Left VM ID 101 free.
+  - Downloaded the official Debian 13.8 amd64 netinst ISO and placed it in
+    `local` after checking it against Debian's published SHA-512 checksum.
+  - Created VM 102 (`web10-debian`) with 8 vCPUs, 16 GiB RAM, a fresh 256 GiB
+    thin-provisioned virtual disk on `local-lvm`, installer media first in
+    the boot order, no NIC, no passthrough, and autostart disabled. Started it.
+state: Proxmox reports both VMs running. Debian installation is not complete.
+  No old guest disks were attached or read, no data was copied, and no network,
+  routing, or production configuration changed.
+next: Install minimal Debian via the Proxmox console. Before data transfer,
+  approve the web10-only allowlist, size storage against the selected web10
+  data, and choose a private test network. No cutover or wipe in this step.
+
 ## 22.12.2026 02:34 HST — OpenCode (djibouti) — restore VM 100 to original Ubuntu SSD
 did: After explicit approval, stopped VM 100 on the clone, changed `scsi0`
 to `/dev/disk/by-id/ata-SanDisk_SSD_PLUS_2000GB_23306R800099`, and started

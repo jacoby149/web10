@@ -11,10 +11,13 @@ a petabyte migration wearing a nice hat.
 | Social UI | `https://torah.web10.app` |
 | Node API | `https://api.torah.web10.app` |
 
-These are operator-selected names, **not a claim that DNS or deployment exists**.
-The server/IP, private access and additional auth/media/RTC routing are still
-to be settled. TorahAnytime has offered a server; do not assume these names
-already point there or reuse the public web10 node.
+DNS and deployment **exist**: both names (plus `api`, `auth`, `rtc`, `minio`
+subdomains) are live on the dedicated Debian rack guest (VM 103), with public
+TLS on the web10 node's edge and a Let's Encrypt certificate for the demo
+names. The password gate (DEMO2), branding (DEMO1) and content seeding are
+still open, so the demo is currently **publicly reachable and open to signup**
+with no content. See the [ops log](OPS-LOG.md). Do not reuse the public web10
+node. Partner-provided hosting remains a separate discussion for a later pilot.
 
 ## Files
 

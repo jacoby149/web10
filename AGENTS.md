@@ -113,9 +113,10 @@ The tour, in this order:
     - `changelogs/` — what shipped and why, newest first.
     - `security/` — written security (WS): the invariants (I1–I6), the security
       record, the big-picture backlog, and the scan records.
-    - `scale/` — the speed program: baselines, receipts, the baseline
-      harness spec, and per-surface contracts (Discover/People/Feed); the plan it
-      executes lives at `strategy/scalability-gains.md`.
+    - `scale/` — Scale V2: the two shared request-path wins, a short measured
+      cleanup queue, baselines/receipts/harness. The detailed V1 surface
+      contracts and architecture proposals are archived under `scale/archive/v1/`;
+      the active plan is `strategy/scalability-gains.md`.
  3. **The AI method (the cartridge)** — `ai-pack/`. The portable operating
     method that travels to any repo:
      - `ai-use-theory/` — KB is the root of trust; the pyramid (KB → logs →

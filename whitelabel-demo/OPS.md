@@ -8,6 +8,10 @@ and TorahAnytime's existing services untouched.
 
 - [ ] Confirm server owner, approved public address, private access and
   resources available for an isolated demo. A server offer is not database access.
+- [ ] For rack VMs, pass the mandatory
+  [network isolation gate](../ubuntu-deployment/AGENT-OPS.md#rack-vm-network-isolation-required)
+  before starting the real workload, loading real data or credentials, or
+  opening public ingress. A private demo is not exempt.
 - [ ] Inspect existing DNS records for both requested names, including A,
   AAAA and CNAME; save exact before-state and IDs in a private ops receipt.
   Existing conflicting records require an explicit cutover decision.

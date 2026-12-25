@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import '@testing-library/jest-dom';
 import * as data from '@/data';
 import DiscoverExploreTab from '@/components/Discover/DiscoverExploreTab';
-import { resolveGroupFace } from '@/components/Discover/DiscoverGroupsTab';
+import { resolveGroupFaces } from '@/components/Discover/DiscoverGroupsTab';
 
 vi.mock('@/data', async (original) => ({
   ...await original<typeof import('@/data')>(),
@@ -18,7 +18,7 @@ vi.mock('@/data', async (original) => ({
 }));
 vi.mock('@/components/Discover/DiscoverGroupsTab', async (original) => ({
   ...await original<typeof import('@/components/Discover/DiscoverGroupsTab')>(),
-  resolveGroupFace: vi.fn(),
+  resolveGroupFaces: vi.fn(),
 }));
 
 const own = (slug: string) => ({
@@ -46,10 +46,12 @@ beforeEach(() => {
   vi.mocked(data.getMyCommunityGroups).mockResolvedValue([]);
   vi.mocked(data.fetchMyFollowingCards).mockResolvedValue([]);
   vi.mocked(data.fetchMyFollowersCards).mockResolvedValue([]);
-  vi.mocked(resolveGroupFace).mockImplementation(async (id) => ({
-    name: id.endsWith('/draft-id') ? 'Century Club Draft' : 'Century Club',
-    status: id.endsWith('/draft-id') ? 'draft' : 'published',
-  }));
+  vi.mocked(resolveGroupFaces).mockImplementation(async (ids) =>
+    Object.fromEntries(ids.map((id) => [id, {
+      name: id.endsWith('/draft-id') ? 'Century Club Draft' : 'Century Club',
+      status: id.endsWith('/draft-id') ? 'draft' : 'published',
+    }])),
+  );
 });
 
 it('All and My Groups include own unlisted and draft memberships; Discover stays directory-only', async () => {
@@ -90,7 +92,9 @@ it.each(['', '&groupFilter=mine'])('matches resolved membership names and naviga
 it('matches directory identity names and preserves pagination through zero matches', async () => {
   vi.mocked(data.readGroupDirectory).mockResolvedValueOnce(Array.from({ length: 20 }, (_, i) => listed(`id-${i}`)))
     .mockResolvedValueOnce([listed('later')]);
-  vi.mocked(resolveGroupFace).mockImplementation(async (id) => ({ name: id.endsWith('/later') ? 'Century Club' : 'Other' }));
+  vi.mocked(resolveGroupFaces).mockImplementation(async (ids) =>
+    Object.fromEntries(ids.map((id) => [id, { name: id.endsWith('/later') ? 'Century Club' : 'Other' }])),
+  );
   open('&groupFilter=discover&q=century');
   await screen.findByTestId('explore-groups-no-results');
   fireEvent.click(screen.getByTestId('explore-groups-view-more'));
@@ -112,7 +116,7 @@ it('settles empty membership reads without retrying on rerender or filter change
 it('keeps own memberships reachable when the public directory fails and identity has no name', async () => {
   vi.mocked(data.getMyCommunityGroups).mockResolvedValue([own('slug-fallback')]);
   vi.mocked(data.readGroupDirectory).mockRejectedValue(new Error('offline'));
-  vi.mocked(resolveGroupFace).mockResolvedValue({});
+  vi.mocked(resolveGroupFaces).mockResolvedValue({});
   open('&q=slug-fallback');
   const row = await screen.findByTestId('groups-my-row');
   expect(row).toHaveTextContent('slug-fallback');
@@ -148,45 +152,44 @@ it('ignores membership completion after unmount before resolving identities', as
   const view = open();
   view.unmount();
   await act(async () => finish([own('opaque-id')]));
-  await waitFor(() => expect(resolveGroupFace).not.toHaveBeenCalled());
+  await waitFor(() => expect(resolveGroupFaces).not.toHaveBeenCalled());
 });
 
-it('paints My Groups before faces settle and enriches each row independently', async () => {
-  vi.mocked(data.getMyCommunityGroups).mockResolvedValue([own('first'), own('slow')]);
-  let finishFirst!: (face: { name: string }) => void;
-  let finishSlow!: (face: { name: string }) => void;
-  vi.mocked(resolveGroupFace).mockImplementation((id) => new Promise((resolve) => {
-    if (id.endsWith('/first')) finishFirst = resolve;
-    else finishSlow = resolve;
-  }));
+it('paints My Groups before the batched face read settles', async () => {
+  vi.mocked(data.getMyCommunityGroups).mockResolvedValue([own('first'), own('second')]);
+  let finish!: (faces: Record<string, { name: string }>) => void;
+  vi.mocked(resolveGroupFaces).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
   open('&groupFilter=mine');
-  await waitFor(() => expect(resolveGroupFace).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(resolveGroupFaces).toHaveBeenCalledTimes(1));
+  expect(resolveGroupFaces).toHaveBeenCalledWith([own('first').group_id, own('second').group_id]);
   expect(screen.queryByTestId('explore-groups-mine-skeleton')).not.toBeInTheDocument();
   expect(screen.getAllByTestId('groups-my-row')).toHaveLength(2);
-  await act(async () => finishFirst({ name: 'First resolved' }));
+  await act(async () => finish({
+    [own('first').group_id]: { name: 'First resolved' },
+    [own('second').group_id]: { name: 'Second resolved' },
+  }));
   expect(screen.getByText('First resolved')).toBeInTheDocument();
+  expect(screen.getByText('Second resolved')).toBeInTheDocument();
   expect(screen.getAllByTestId('groups-my-row')).toHaveLength(2);
-  await act(async () => finishSlow({ name: 'Slow resolved' }));
-  expect(screen.getByText('Slow resolved')).toBeInTheDocument();
 });
 
-it('retains My Groups rows when optional face resolution fails', async () => {
+it('retains My Groups rows when optional batched face resolution fails', async () => {
   vi.mocked(data.getMyCommunityGroups).mockResolvedValue([own('face-unavailable')]);
-  vi.mocked(resolveGroupFace).mockRejectedValueOnce(new Error('face unavailable'));
+  vi.mocked(resolveGroupFaces).mockRejectedValueOnce(new Error('face unavailable'));
   open('&groupFilter=mine');
   expect(await screen.findByTestId('groups-my-row')).toBeInTheDocument();
   expect(screen.queryByTestId('explore-groups-mine-error')).not.toBeInTheDocument();
 });
 
-it('paints directory cards while their faces are pending', async () => {
+it('paints directory cards while their batched faces are pending', async () => {
   vi.mocked(data.readGroupDirectory).mockResolvedValue([listed('public')]);
-  let finish!: (face: { name: string }) => void;
-  vi.mocked(resolveGroupFace).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  let finish!: (faces: Record<string, { name: string }>) => void;
+  vi.mocked(resolveGroupFaces).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
   open('&groupFilter=discover');
   expect(await screen.findByTestId('groups-discover-card')).toBeInTheDocument();
   expect(screen.queryByTestId('explore-groups-skeleton')).not.toBeInTheDocument();
   await waitFor(() => expect(finish).toBeTypeOf('function'));
-  await act(async () => finish({ name: 'Resolved directory name' }));
+  await act(async () => finish({ [listed('public').group_id]: { name: 'Resolved directory name' } }));
   expect(await screen.findByText('Resolved directory name')).toBeInTheDocument();
 });
 
@@ -195,7 +198,7 @@ it('starts only the visible browser, keeping both browsers loaded on return visi
   await waitFor(() => expect(data.fetchPeoplePage).toHaveBeenCalledTimes(1));
   expect(data.readGroupDirectory).not.toHaveBeenCalled();
   expect(data.getMyCommunityGroups).not.toHaveBeenCalled();
-  expect(resolveGroupFace).not.toHaveBeenCalled();
+  expect(resolveGroupFaces).not.toHaveBeenCalled();
   fireEvent.click(screen.getByTestId('explore-tab-groups'));
   await waitFor(() => expect(data.readGroupDirectory).toHaveBeenCalledTimes(1));
   expect(data.getMyCommunityGroups).toHaveBeenCalledTimes(1);
