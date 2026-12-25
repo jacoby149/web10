@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1b1e54" />
-    <meta name="description" content="Jump across word platforms as your story is read aloud." />
+    <meta name="theme-color" content="#171a4a" />
+    <meta name="description" content="Jump across crisp word platforms with a neon Pop-Tart kitty or dog as your book reads aloud." />
     <meta name="assistant-contract" content="assistant-contract.json" />
     <title>Diggity Run · web10 games</title>
     <link rel="stylesheet" href="../../shared/play.css" />
@@ -34,40 +34,56 @@
     <main class="stage">
       <div class="hud">
         <p>SCORE<strong id="diggity-score">0</strong></p>
-        <p>STREAK<strong id="diggity-combo">0</strong></p>
+        <p>STREAK<strong id="diggity-combo">0x</strong></p>
         <p>WORDS<strong id="diggity-words">0/0</strong></p>
         <p>LIVES<strong id="diggity-lives">3</strong></p>
         <div class="hud-tools">
           <button class="chip" id="hero-kitty" type="button" aria-pressed="true">Kitty</button>
           <button class="chip" id="hero-dog" type="button" aria-pressed="false">Dog</button>
           <button class="chip" id="mode-toggle" type="button" aria-pressed="false">Read Mode</button>
-          <button class="chip" id="diggity-book-open" type="button">Book</button>
+          <button class="chip" id="diggity-book-open" type="button">Library</button>
         </div>
       </div>
       <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="diggity-progress"></div></div>
       <div class="fit" id="diggity-area">
-        <canvas id="diggity-canvas" width="960" height="540" tabindex="0" aria-label="Diggity Run. Tap or press Space to jump, double jump, and read aloud."></canvas>
+        <canvas id="diggity-canvas" tabindex="0" aria-label="Diggity Run. Tap or press Space to jump, double jump, and read aloud."></canvas>
         <div class="overlay" id="diggity-overlay">
-          <h2 class="overlay-title" id="diggity-overlay-title">DIGGITY RUN</h2>
-          <p class="overlay-sub" id="diggity-overlay-sub">Jump word to word across the midnight city while the story reads aloud.</p>
+          <h2 class="overlay-title" id="diggity-overlay-title">Diggity Run</h2>
+          <p class="overlay-sub" id="diggity-overlay-sub">Jump word to word across the neon skyline while the book reads aloud.</p>
           <div class="overlay-actions">
             <button class="btn" id="diggity-start-btn" type="button">Play</button>
-            <button class="btn ghost" id="diggity-book-btn" type="button">Book</button>
+            <button class="btn ghost" id="diggity-book-btn" type="button">Library</button>
           </div>
         </div>
       </div>
       <p class="sr" id="diggity-status" role="status"></p>
     </main>
 
-    <dialog id="diggity-book-dialog" aria-labelledby="diggity-book-title">
-      <h2 id="diggity-book-title">Choose your book</h2>
+    <dialog class="library-dialog" id="diggity-book-dialog" aria-labelledby="diggity-book-title">
+      <h2 id="diggity-book-title">Book Library</h2>
       <div class="story-grid">
-        <button class="btn ghost" type="button" data-story="shakespeare">Hamlet &amp; Sonnet</button>
-        <button class="btn ghost" type="button" data-story="alice">Rabbit Hole</button>
-        <button class="btn ghost" type="button" data-story="odyssey">The Voyage</button>
-        <button class="btn ghost" type="button" data-story="custom">Custom Text</button>
+        <button class="story-pill" type="button" data-story="shakespeare">Hamlet &amp; Sonnet<span>Shakespeare · built-in</span></button>
+        <button class="story-pill" type="button" data-story="alice">Rabbit Hole<span>Lewis Carroll · built-in</span></button>
+        <button class="story-pill" type="button" data-story="odyssey">The Voyage<span>Homer · built-in</span></button>
+        <button class="story-pill" type="button" data-story="raven">The Raven<span>Edgar Allan Poe · built-in</span></button>
+        <button class="story-pill" type="button" data-story="meditations">Meditations<span>Marcus Aurelius · built-in</span></button>
       </div>
-      <textarea class="book-textarea" id="diggity-custom-text" placeholder="Paste any story, speech, or poem to turn into word platforms..."></textarea>
+
+      <div class="library-search-row">
+        <input class="library-input" id="diggity-lib-query" type="search" placeholder="Search free classics (e.g. Shakespeare, Poe, Dickinson)..." />
+        <button class="btn ghost" id="diggity-lib-search" type="button">Search</button>
+      </div>
+      <div class="library-tags">
+        <button class="chip" type="button" data-author="Edgar Allan Poe">Poe</button>
+        <button class="chip" type="button" data-author="Emily Dickinson">Dickinson</button>
+        <button class="chip" type="button" data-author="William Shakespeare">Shakespeare</button>
+        <button class="chip" type="button" data-author="William Blake">Blake</button>
+        <button class="chip" type="button" data-author="Robert Frost">Frost</button>
+      </div>
+      <p class="library-status" id="diggity-lib-status">Search loads public-domain texts directly from PoetryDB (free, no key).</p>
+      <div class="library-results" id="diggity-lib-results"></div>
+
+      <textarea class="book-textarea" id="diggity-custom-text" placeholder="Or paste any text, chapter, or notes to turn into word platforms..."></textarea>
       <div class="voice-row">
         <label for="diggity-rate">Reading speed</label>
         <select id="diggity-rate">
@@ -79,18 +95,18 @@
       </div>
       <form method="dialog">
         <button class="btn ghost" value="cancel">Cancel</button>
-        <button class="btn" value="apply" id="diggity-book-apply">Load Book</button>
+        <button class="btn" value="apply" id="diggity-book-apply">Load Custom</button>
       </form>
     </dialog>
 
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <ul>
-        <li>Tap anywhere or press Space / Up / W to jump. Press again in mid-air to double-jump with sprinkles.</li>
+        <li>Tap anywhere or press Space / Up / W to jump. Press again in mid-air for a rainbow double-jump.</li>
         <li>Hold Down / S to drop fast onto the next word platform.</li>
-        <li>Each platform is the next word of the book and reads aloud as you pass.</li>
-        <li>Switch between Kitty and the classic Diggity Dog, or turn on Read Mode so falls bounce you back up gently.</li>
-        <li>Press B to pick a built-in story or paste your own text. P pauses.</li>
+        <li>Every platform carries the next word of the book and reads aloud as you cross.</li>
+        <li>Switch between the neon Pop-Tart Kitty and classic Diggity Dog, or toggle Read Mode so falls bounce you back gently.</li>
+        <li>Open Library (B) for built-in classics, live free public-domain search via PoetryDB, or pasted text.</li>
       </ul>
       <form method="dialog"><button class="btn">Play</button></form>
     </dialog>

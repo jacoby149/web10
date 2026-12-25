@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   WORLD_H,
+  cleanLibraryText,
   createInitialState,
   requestJump,
   stepGame,
@@ -8,7 +9,8 @@ import {
 } from './engine'
 
 describe('Diggity Run engine', () => {
-  it('tokenizes text into clean word platforms with a safe fallback', () => {
+  it('cleans markup and tokenizes text into word platforms with a safe fallback', () => {
+    expect(cleanLibraryText('== Chapter 1 == Hello [note] {{tpl}} world')).toBe('Hello world')
     expect(tokenizeBook('  To   be\nor not  ')).toEqual(['To', 'be', 'or', 'not'])
     expect(tokenizeBook('   ').length).toBeGreaterThan(3)
   })

@@ -1,10 +1,10 @@
 export type HeroSkin = 'kitty' | 'dog'
 export type PlayMode = 'run' | 'read'
-export type StoryId = 'shakespeare' | 'alice' | 'odyssey' | 'custom'
+export type StoryId = 'shakespeare' | 'alice' | 'odyssey' | 'raven' | 'meditations' | 'custom' | 'library'
 export type RunPhase = 'title' | 'playing' | 'paused' | 'over' | 'finished'
 
 export interface StoryPreset {
-  id: StoryId
+  id: Exclude<StoryId, 'custom' | 'library'>
   title: string
   author: string
   text: string
@@ -28,6 +28,18 @@ export const STORIES: StoryPreset[] = [
     title: 'The Voyage',
     author: 'Homer',
     text: 'Tell me, Muse, of the man of many turns, who wandered far and wide after he had sacked the sacred city of Troy. Many were the towns he saw and the minds he learned, and many were the woes he suffered in his heart upon the sea, striving to win his own life and bring his companions safely home.',
+  },
+  {
+    id: 'raven',
+    title: 'The Raven',
+    author: 'Edgar Allan Poe',
+    text: 'Once upon a midnight dreary, while I pondered, weak and weary, over many a quaint and curious volume of forgotten lore, while I nodded, nearly napping, suddenly there came a tapping, as of some one gently rapping, rapping at my chamber door. Tis some visitor, I muttered, tapping at my chamber door, only this and nothing more.',
+  },
+  {
+    id: 'meditations',
+    title: 'Meditations',
+    author: 'Marcus Aurelius',
+    text: 'Begin the morning by saying to thyself, I shall meet with the busybody, the ungrateful, arrogant, deceitful, envious, unsocial. All these things happen to them by reason of their ignorance of what is good and evil. Waste no more time arguing about what a good man should be. Be one.',
   },
 ]
 
@@ -94,7 +106,7 @@ export interface DiggityState {
 
 export const WORLD_W = 960
 export const WORLD_H = 540
-export const PLAYER_W = 64
+export const PLAYER_W = 68
 export const PLAYER_H = 44
 export const PLAYER_ANCHOR_X = 200
 export const GRAVITY = 1950
@@ -102,11 +114,21 @@ export const JUMP_VEL = -710
 export const DOUBLE_JUMP_VEL = -630
 export const COYOTE_TIME = 0.11
 export const JUMP_BUFFER = 0.13
-export const PLAT_H = 42
-export const RAINBOW = ['#ff595e', '#ff924c', '#ffca3a', '#8ac926', '#1982c4', '#9b5de5']
+export const PLAT_H = 44
+export const RAINBOW = ['#ff3b6b', '#ff8c2e', '#ffde3b', '#4ade80', '#38bdf8', '#a855f7']
+
+export function cleanLibraryText(raw: string): string {
+  return raw
+    .replace(/==+[^=]+==+/g, ' ')
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\{\{[^}]*\}\}/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
 
 export function tokenizeBook(raw: string): string[] {
-  const cleaned = raw.replace(/\s+/g, ' ').trim()
+  const cleaned = cleanLibraryText(raw)
   if (!cleaned) return ['One', 'diggity', 'kitty', 'reads', 'a', 'book', 'among', 'the', 'stars.']
   return cleaned.split(' ').slice(0, 600)
 }
@@ -123,10 +145,10 @@ export function buildPlatform(index: number, word: string, prevEndX: number, pre
     if (r < 0.28) tier = Math.max(0, prevTier - 1)
     else if (r > 0.72) tier = Math.min(2, prevTier + 1)
   }
-  const tierY = [worldH - 132, worldH - 196, worldH - 258]
-  const minW = 108
-  const wordW = Math.min(220, Math.max(minW, word.length * 15 + 48))
-  const gap = index < 2 ? 10 : Math.round(38 + r * 46)
+  const tierY = [worldH - 134, worldH - 196, worldH - 256]
+  const minW = 112
+  const wordW = Math.min(240, Math.max(minW, word.length * 14 + 54))
+  const gap = index < 2 ? 12 : Math.round(38 + r * 44)
   const hasStar = index >= 2 && (index % 3 === 0 || tier === 2)
   return {
     index,
@@ -146,6 +168,7 @@ export function createInitialState(opts?: {
   hero?: HeroSkin
   mode?: PlayMode
   storyId?: StoryId
+  customTitle?: string
   customText?: string
   bestScore?: number
 }): DiggityState {
@@ -153,9 +176,11 @@ export function createInitialState(opts?: {
   const mode = opts?.mode ?? 'run'
   const storyId = opts?.storyId ?? 'shakespeare'
   const preset = STORIES.find((s) => s.id === storyId) ?? STORIES[0]!
-  const sourceText = storyId === 'custom' && opts?.customText?.trim()
-    ? opts.customText
-    : preset.text
+  const usesCustom = (storyId === 'custom' || storyId === 'library') && opts?.customText?.trim()
+  const sourceText = usesCustom ? opts!.customText! : preset.text
+  const storyTitle = usesCustom
+    ? (opts?.customTitle?.trim() || (storyId === 'library' ? 'Library Book' : 'Custom Story'))
+    : preset.title
   const words = tokenizeBook(sourceText)
   const platforms: WordPlatform[] = []
   let cursorX = PLAYER_ANCHOR_X - 40
@@ -163,11 +188,11 @@ export function createInitialState(opts?: {
 
   const initialCount = Math.min(words.length, 10)
   for (let i = 0; i < initialCount; i++) {
-    const plat = buildPlatform(i, words[i]!, i === 0 ? cursorX : cursorX, prevTier)
+    const plat = buildPlatform(i, words[i]!, cursorX, prevTier)
     if (i === 0) {
       plat.x = PLAYER_ANCHOR_X - 40
       plat.width = Math.max(200, plat.width)
-      plat.y = WORLD_H - 132
+      plat.y = WORLD_H - 134
       plat.tier = 0
       plat.visited = true
     }
@@ -181,14 +206,14 @@ export function createInitialState(opts?: {
     hero,
     mode,
     storyId,
-    storyTitle: storyId === 'custom' ? 'Custom Story' : preset.title,
+    storyTitle,
     words,
     platforms,
     nextWordIndex: initialCount,
     currentWordIndex: 0,
     spokenWordIndex: -1,
     playerX: PLAYER_ANCHOR_X,
-    playerY: WORLD_H - 132 - PLAYER_H,
+    playerY: WORLD_H - 134 - PLAYER_H,
     vy: 0,
     grounded: true,
     jumpsLeft: 2,
@@ -290,7 +315,6 @@ export function stepGame(state: DiggityState, rawDt: number): StepEvents {
   if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt)
   if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt)
 
-  // Always fade particles nicely
   for (let i = state.particles.length - 1; i >= 0; i--) {
     const p = state.particles[i]!
     p.x += p.vx * dt
@@ -306,25 +330,21 @@ export function stepGame(state: DiggityState, rawDt: number): StepEvents {
   }
   if (state.phase !== 'playing') return events
 
-  // Flush queued initial word
   if (state.speechQueue.length > 0) {
     events.spokenWords.push(...state.speechQueue)
     state.speechQueue = []
   }
 
-  // Gentle speed ramp
   const progress = state.words.length > 0 ? state.currentWordIndex / state.words.length : 0
   state.speed = state.mode === 'read'
     ? state.baseSpeed
     : state.baseSpeed + Math.min(130, progress * 110 + state.combo * 2.5)
   state.scrollX += state.speed * dt
 
-  // Move word platforms left
   for (const plat of state.platforms) {
     plat.x -= state.speed * dt
   }
 
-  // Spawn ahead
   while (state.platforms.length > 0 && state.nextWordIndex < state.words.length) {
     const last = state.platforms[state.platforms.length - 1]!
     if (last.x + last.width > WORLD_W + 260) break
@@ -333,17 +353,14 @@ export function stepGame(state: DiggityState, rawDt: number): StepEvents {
     state.nextWordIndex++
   }
 
-  // Prune behind screen
   while (state.platforms.length > 0 && state.platforms[0]!.x + state.platforms[0]!.width < -140) {
     state.platforms.shift()
   }
 
-  // Jump timers
   if (state.grounded) state.coyoteTimer = COYOTE_TIME
   else state.coyoteTimer = Math.max(0, state.coyoteTimer - dt)
   if (state.jumpBufferTimer > 0) state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - dt)
 
-  // Process buffered jump
   if (state.jumpBufferTimer > 0) {
     if (state.coyoteTimer > 0) {
       state.vy = JUMP_VEL
@@ -362,13 +379,11 @@ export function stepGame(state: DiggityState, rawDt: number): StepEvents {
     }
   }
 
-  // Physics
   const prevBottom = state.playerY + PLAYER_H
   const gravMul = state.fastDropping && state.vy > -100 ? 2.4 : 1
   state.vy += GRAVITY * gravMul * dt
   state.playerY += state.vy * dt
 
-  // Collision with platforms
   const pLeft = state.playerX + 10
   const pRight = state.playerX + PLAYER_W - 10
   const newBottom = state.playerY + PLAYER_H
@@ -407,7 +422,6 @@ export function stepGame(state: DiggityState, rawDt: number): StepEvents {
     state.grounded = false
   }
 
-  // Star pickups + word speech trigger when player crosses a platform's leading edge
   const centerX = state.playerX + PLAYER_W * 0.5
   for (const plat of state.platforms) {
     if (plat.hasStar && !plat.starTaken) {
@@ -429,13 +443,11 @@ export function stepGame(state: DiggityState, rawDt: number): StepEvents {
     }
   }
 
-  // Check fall below world
   if (state.playerY > WORLD_H + 70) {
     events.fell = true
     state.shakeTimer = 0.25
     state.combo = 0
     if (state.mode === 'read') {
-      // Gentle bounce back onto the nearest visible word platform
       const safe = state.platforms.find((p) => p.x + p.width > state.playerX) ?? state.platforms[0]
       if (safe) {
         state.playerY = safe.y - PLAYER_H - 90
@@ -465,7 +477,6 @@ export function stepGame(state: DiggityState, rawDt: number): StepEvents {
     }
   }
 
-  // Check story completion
   if (
     state.nextWordIndex >= state.words.length &&
     state.spokenWordIndex >= state.words.length - 1 &&

@@ -1,6 +1,10 @@
 export type HeroClass = 'saiyan' | 'alien'
-export type GameMode = 'explore' | 'combat' | 'loot' | 'victory' | 'defeat'
-export type TileKind = 'grass' | 'path' | 'water' | 'tree' | 'ruin' | 'shrine' | 'portal'
+export type GameMode = 'explore' | 'combat' | 'loot' | 'defeat'
+export type BiomeId = 'meadow' | 'ember' | 'frost' | 'dream'
+
+export type TileKind =
+  | 'grass' | 'path' | 'water' | 'tree' | 'ruin' | 'shrine'
+  | 'house_wall' | 'house_roof' | 'house_door' | 'well' | 'farm'
 
 export type StatKey =
   | 'speech' | 'stealth' | 'lockpick' | 'alchemy'
@@ -16,35 +20,26 @@ export const SLOT_ORDER: SlotKey[] = [
 ]
 
 export const SLOT_LABELS: Record<SlotKey, string> = {
-  pendant: 'Pendant',
-  bracers: 'Bracers',
-  lockpick: 'Lockpick',
-  spoon: 'Spoon',
-  sword: 'Sword',
-  staff: 'Staff',
-  helmet: 'Helmet',
-  chestplate: 'Chestplate',
-  ring: 'Ring',
-  boots: 'Boots',
+  pendant: 'Pendant', bracers: 'Bracers', lockpick: 'Lockpick', spoon: 'Spoon', sword: 'Sword',
+  staff: 'Staff', helmet: 'Helmet', chestplate: 'Chestplate', ring: 'Ring', boots: 'Boots',
 }
 
 export const STAT_LABELS: Record<StatKey, string> = {
-  speech: 'Speech',
-  stealth: 'Stealth',
-  lockpick: 'Lockpick',
-  alchemy: 'Alchemy',
-  attack: 'Attack',
-  destruction: 'Magic',
-  health: 'Health',
-  defense: 'Defense',
-  fortune: 'Fortune',
-  speed: 'Speed',
+  speech: 'Speech', stealth: 'Stealth', lockpick: 'Lockpick', alchemy: 'Alchemy',
+  attack: 'Attack', destruction: 'Magic', health: 'Health', defense: 'Defense', fortune: 'Fortune', speed: 'Speed',
 }
 
 export const STAT_KEYS: StatKey[] = [
   'speech', 'stealth', 'lockpick', 'alchemy',
   'attack', 'destruction', 'health', 'defense', 'fortune', 'speed',
 ]
+
+export const BIOME_NAMES: Record<BiomeId, string> = {
+  meadow: 'Emerald Meadow',
+  ember: 'Ember Wastes',
+  frost: 'Frost Glade',
+  dream: 'Dream Hollow',
+}
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'mythic'
 
@@ -75,6 +70,7 @@ export type EnemyKind = 'slime' | 'bandit' | 'cultist' | 'knight' | 'warden'
 
 export interface Enemy {
   id: string
+  key: string
   name: string
   kind: EnemyKind
   x: number
@@ -86,48 +82,50 @@ export interface Enemy {
   stats: ActorStats
   equipped: Record<SlotKey, Item>
   xpReward: number
-  alive: boolean
 }
 
 export interface Chest {
-  id: string
+  key: string
   x: number
   y: number
-  opened: boolean
   item: Item
 }
 
 export interface Villager {
-  id: string
+  key: string
   name: string
+  role: 'Elder' | 'Smith' | 'Healer' | 'Scout'
   x: number
   y: number
-  freed: boolean
-  line: string
+  greeting: string
 }
 
-export interface DimensionTheme {
-  id: number
-  name: string
-  sky: string
-  grassA: string
-  grassB: string
-  path: string
-  water: string
-  tree: string
-  treeTop: string
-  ruin: string
+export interface WorldCell {
+  x: number
+  y: number
+  biome: BiomeId
+  tile: TileKind
+  variant: number
+  roofColor?: string
+  villageId?: string
 }
 
-export const DIMENSIONS: DimensionTheme[] = [
-  { id: 1, name: 'Nepron Fields', sky: '#0f172a', grassA: '#2d5a3d', grassB: '#264d34', path: '#8f754d', water: '#1d4f7a', tree: '#173826', treeTop: '#3e7c4d', ruin: '#64748b' },
-  { id: 2, name: 'Ember Mire', sky: '#1a1114', grassA: '#4a312c', grassB: '#3d2824', path: '#7a5943', water: '#9a3412', tree: '#2b1917', treeTop: '#7f3328', ruin: '#78716c' },
-  { id: 3, name: 'Frost Citadel', sky: '#0d1829', grassA: '#35506d', grassB: '#2d455e', path: '#94a3b8', water: '#0c4a6e', tree: '#1e3a5f', treeTop: '#7dd3fc', ruin: '#cbd5e1' },
-  { id: 4, name: 'Dream Core', sky: '#120a24', grassA: '#3b2667', grassB: '#301d57', path: '#a78bfa', water: '#581c87', tree: '#1e1038', treeTop: '#c084fc', ruin: '#e2e8f0' },
-]
+export interface ChunkData {
+  cx: number
+  cy: number
+  cells: WorldCell[][]
+  enemies: Enemy[]
+  chests: Chest[]
+  villagers: Villager[]
+  villageCenter: { x: number; y: number; name: string; biome: BiomeId } | null
+}
 
-export const MAP_W = 16
-export const MAP_H = 11
+export const CHUNK_SIZE = 16
+
+const SLOT_PRIMARY_STAT: Record<SlotKey, StatKey> = {
+  pendant: 'speech', bracers: 'stealth', lockpick: 'lockpick', spoon: 'alchemy', sword: 'attack',
+  staff: 'destruction', helmet: 'health', chestplate: 'defense', ring: 'fortune', boots: 'speed',
+}
 
 export interface LogEntry {
   text: string
@@ -144,10 +142,7 @@ export interface PendingLoot {
 export interface DreamState {
   mode: GameMode
   heroClass: HeroClass
-  dimension: number
-  width: number
-  height: number
-  tiles: TileKind[][]
+  seed: number
   playerX: number
   playerY: number
   facing: 'left' | 'right'
@@ -157,46 +152,80 @@ export interface DreamState {
   hp: number
   maxHp: number
   kills: number
-  villagersFreed: number
+  villagesFound: Set<string>
   equipped: Record<SlotKey, Item>
   stats: ActorStats
-  enemies: Enemy[]
-  chests: Chest[]
-  villagers: Villager[]
-  activeEnemyId: string | null
+  chunks: Map<string, ChunkData>
+  defeatedKeys: Set<string>
+  openedChestKeys: Set<string>
+  metVillagerKeys: Set<string>
+  usedShrineKeys: Set<string>
+  activeEnemy: Enemy | null
   pendingLoot: PendingLoot | null
   combatLog: LogEntry[]
   banner: string
-  shrineUsed: boolean
   animTick: number
-  lastEffect: { kind: 'melee' | 'magic' | 'social' | 'enemy' | 'heal' | 'level'; seq: number } | null
-  seed: number
 }
 
-const SLOT_PRIMARY_STAT: Record<SlotKey, StatKey> = {
-  pendant: 'speech',
-  bracers: 'stealth',
-  lockpick: 'lockpick',
-  spoon: 'alchemy',
-  sword: 'attack',
-  staff: 'destruction',
-  helmet: 'health',
-  chestplate: 'defense',
-  ring: 'fortune',
-  boots: 'speed',
+// Deterministic integer hash for infinite stable terrain
+export function hash2D(seed: number, x: number, y: number): number {
+  let h = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(x + 0x1b873593, 0xc2b2ae35) ^ Math.imul(y + 0x27d4eb2f, 0x27d4eb2f)) | 0
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b)
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35)
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
-
-let itemSeq = 1
 
 function makeRng(seed: number): () => number {
   let s = seed >>> 0
   return () => {
-    s = (s * 1664525 + 1013904223) >>> 0
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0
     return s / 4294967296
   }
 }
 
-export function generateItem(slot: SlotKey, level: number, rng: () => number, forceRarity?: Rarity): Item {
+export function chunkCoord(v: number): number {
+  return Math.floor(v / CHUNK_SIZE)
+}
+
+export function chunkKey(cx: number, cy: number): string {
+  return `${cx},${cy}`
+}
+
+export function cellKey(x: number, y: number): string {
+  return `${x},${y}`
+}
+
+// Smooth value noise for seamless infinite biomes
+function valueNoise(seed: number, x: number, y: number, scale: number): number {
+  const sx = x / scale
+  const sy = y / scale
+  const x0 = Math.floor(sx)
+  const y0 = Math.floor(sy)
+  const fx = sx - x0
+  const fy = sy - y0
+  const ux = fx * fx * (3 - 2 * fx)
+  const uy = fy * fy * (3 - 2 * fy)
+  const n00 = hash2D(seed, x0, y0)
+  const n10 = hash2D(seed, x0 + 1, y0)
+  const n01 = hash2D(seed, x0, y0 + 1)
+  const n11 = hash2D(seed, x0 + 1, y0 + 1)
+  const nx0 = n00 + (n10 - n00) * ux
+  const nx1 = n01 + (n11 - n01) * ux
+  return nx0 + (nx1 - nx0) * uy
+}
+
+export function getBiome(seed: number, wx: number, wy: number): BiomeId {
+  // Guaranteed sunny Emerald Meadow surrounding the starting village at (8, 8)
+  if (Math.hypot(wx - 8, wy - 8) < 11) return 'meadow'
+  const temp = valueNoise(seed + 101, wx, wy, 26)
+  const magic = valueNoise(seed + 709, wx, wy, 30)
+  if (magic > 0.67) return 'dream'
+  if (temp > 0.62) return 'ember'
+  if (temp < 0.36) return 'frost'
+  return 'meadow'
+}
+
+export function generateItem(idSeed: string, slot: SlotKey, level: number, rng: () => number, forceRarity?: Rarity): Item {
   const primary = SLOT_PRIMARY_STAT[slot]
   const aspect = STAT_KEYS[Math.floor(rng() * STAT_KEYS.length)]!
   const roll = rng()
@@ -217,7 +246,7 @@ export function generateItem(slot: SlotKey, level: number, rng: () => number, fo
   }
 
   return {
-    id: `item-${itemSeq++}`,
+    id: idSeed,
     slot,
     aspect,
     level,
@@ -239,189 +268,313 @@ export function computeStats(heroClass: HeroClass, level: number, equipped: Reco
     stealth: 4 + level,
     lockpick: 4 + level,
     alchemy: 4 + level,
-    attack: (heroClass === 'saiyan' ? 8 : 5) + level * 2,
-    destruction: (heroClass === 'alien' ? 9 : 4) + level * 2,
-    health: 36 + level * 10,
+    attack: (heroClass === 'saiyan' ? 9 : 5) + level * 2,
+    destruction: (heroClass === 'alien' ? 10 : 4) + level * 2,
+    health: 40 + level * 12,
     defense: (heroClass === 'saiyan' ? 6 : 3) + level,
     fortune: 4 + level,
     speed: (heroClass === 'alien' ? 9 : 5) + level,
   }
   for (const slot of SLOT_ORDER) {
     const it = equipped[slot]
-    for (const k of STAT_KEYS) {
-      base[k] += it.stats[k] ?? 0
-    }
+    for (const k of STAT_KEYS) base[k] += it.stats[k] ?? 0
   }
   return base
 }
 
-function makeStarterGear(level: number, heroClass: HeroClass, rng: () => number): Record<SlotKey, Item> {
+function makeGear(prefix: string, level: number, heroClass: HeroClass, rng: () => number): Record<SlotKey, Item> {
   const gear = {} as Record<SlotKey, Item>
   for (const slot of SLOT_ORDER) {
     const force: Rarity | undefined =
       (heroClass === 'saiyan' && slot === 'sword') || (heroClass === 'alien' && slot === 'staff')
         ? 'uncommon'
         : 'common'
-    gear[slot] = generateItem(slot, level, rng, force)
+    gear[slot] = generateItem(`${prefix}-${slot}`, slot, level, rng, force)
   }
   return gear
 }
 
+const VILLAGE_NAMES: Record<BiomeId, string[]> = {
+  meadow: ['Nepron Vale', 'Cloverbrook', 'Oakhearth', 'Sunmeadow'],
+  ember: ['Cinderwatch', 'Ashford', 'Basalt Keep', 'Pyre Crossing'],
+  frost: ['Rimehaven', 'Snowbell', 'Glacier Rest', 'Pinefrost'],
+  dream: ['Starwick', 'Veilspire', 'Moonbrook', 'Aether Town'],
+}
+
+const ROOF_COLORS: Record<BiomeId, string[]> = {
+  meadow: ['#c2410c', '#9a3412', '#1d4ed8'],
+  ember: ['#7f1d1d', '#57534e', '#b45309'],
+  frost: ['#0369a1', '#334155', '#4f46e5'],
+  dream: ['#6d28d9', '#a21caf', '#312e81'],
+}
+
 const ENEMY_NAMES: Record<EnemyKind, string[]> = {
-  slime: ['Dream Slime', 'Brimstone Jelly', 'Frost Blob'],
-  bandit: ['Rift Bandit', 'Shade Rogue', 'Ash Cutthroat'],
-  cultist: ['Void Cultist', 'Star Weaver', 'Echo Mage'],
-  knight: ['Iron Guard', 'Gloom Knight', 'Rime Paladin'],
-  warden: ['Nepron Warden', 'Ember Sovereign', 'Frost Archon', 'Dream Core'],
+  slime: ['Meadow Slime', 'Cinder Jelly', 'Frost Blob', 'Star Slime'],
+  bandit: ['Road Bandit', 'Ash Rogue', 'Rime Raider', 'Rift Cutthroat'],
+  cultist: ['Void Cultist', 'Pyre Mage', 'Snow Oracle', 'Echo Weaver'],
+  knight: ['Iron Guard', 'Basalt Knight', 'Glacier Paladin', 'Dream Sentinel'],
+  warden: ['Vale Warden', 'Ember Sovereign', 'Frost Archon', 'Astral Lord'],
 }
 
-function makeEnemy(kind: EnemyKind, x: number, y: number, dimension: number, idx: number, rng: () => number, boss = false): Enemy {
-  const lv = boss ? dimension * 2 + 1 : Math.max(1, dimension * 2 - 1 + (idx % 2))
-  const eq = makeStarterGear(lv, kind === 'cultist' ? 'alien' : 'saiyan', rng)
-  const rawStats = computeStats(kind === 'cultist' ? 'alien' : 'saiyan', lv, eq)
-  const hpMult = boss ? 1.55 : kind === 'slime' ? 0.68 : kind === 'knight' ? 1.05 : 0.82
-  const maxHp = Math.max(18, Math.round((rawStats.health * 0.72) * hpMult))
-  const names = ENEMY_NAMES[kind]
-  const name = boss ? names[Math.min(names.length - 1, dimension - 1)]! : names[Math.min(names.length - 1, Math.max(0, dimension - 1))]!
-  return {
-    id: `enemy-${dimension}-${idx}-${boss ? 'b' : 'm'}`,
-    name,
-    kind,
-    x,
-    y,
-    level: lv,
-    hp: maxHp,
-    maxHp,
-    boss,
-    stats: rawStats,
-    equipped: eq,
-    xpReward: boss ? 75 + dimension * 25 : 28 + lv * 10,
-    alive: true,
-  }
+const VILLAGER_NAMES = ['Mira', 'Toren', 'Lina', 'Oren', 'Bram', 'Kela', 'Juno', 'Dax']
+const VILLAGER_ROLES: Villager['role'][] = ['Elder', 'Smith', 'Healer', 'Scout']
+
+function hasVillageInChunk(seed: number, cx: number, cy: number): boolean {
+  // Guaranteed cozy starting village right at chunk (0, 0)!
+  if (cx === 0 && cy === 0) return true
+  // Roughly 1 in 4 chunks away from spawn spawns a full village
+  return hash2D(seed + 4242, cx, cy) > 0.72
 }
 
-export function generateDimension(dimension: number, seed: number): {
-  tiles: TileKind[][]
-  enemies: Enemy[]
-  chests: Chest[]
-  villagers: Villager[]
-  startX: number
-  startY: number
-} {
-  const rng = makeRng(seed + dimension * 997)
-  const tiles: TileKind[][] = Array.from({ length: MAP_H }, (_, y) =>
-    Array.from({ length: MAP_W }, (_, x) => {
-      if (x === 0 || y === 0 || x === MAP_W - 1 || y === MAP_H - 1) return 'tree'
-      return 'grass'
-    }),
-  )
+export function generateChunk(seed: number, cx: number, cy: number): ChunkData {
+  const rng = makeRng((seed ^ Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663)) >>> 0)
+  const ox = cx * CHUNK_SIZE
+  const oy = cy * CHUNK_SIZE
+  const village = hasVillageInChunk(seed, cx, cy)
+  const centerLocalX = 8
+  const centerLocalY = 8
+  const centerBiome = getBiome(seed, ox + centerLocalX, oy + centerLocalY)
 
-  // Carve winding stone path from spawn (2,5) to portal (13,5)
-  let py = 5
-  for (let x = 2; x <= MAP_W - 3; x++) {
-    tiles[py]![x] = 'path'
-    if (x % 3 === 0 && py > 2 && py < MAP_H - 3) {
-      const nextY = py + (rng() > 0.5 ? 1 : -1)
-      tiles[nextY]![x] = 'path'
-      py = nextY
-    }
-  }
-  tiles[5]![2] = 'path'
-  tiles[5]![MAP_W - 3] = 'portal'
+  const cells: WorldCell[][] = []
+  for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+    const row: WorldCell[] = []
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      const wx = ox + lx
+      const wy = oy + ly
+      const biome = getBiome(seed, wx, wy)
+      const h = hash2D(seed + 17, wx, wy)
+      const waterNoise = valueNoise(seed + 503, wx, wy, 10)
+      let tile: TileKind = 'grass'
 
-  // Scatter lakes, ruins, and trees away from start & portal
-  for (let y = 1; y < MAP_H - 1; y++) {
-    for (let x = 1; x < MAP_W - 1; x++) {
-      if (tiles[y]![x] !== 'grass') continue
-      const nearSpawn = Math.abs(x - 2) <= 2 && Math.abs(y - 5) <= 2
-      const nearPortal = Math.abs(x - (MAP_W - 3)) <= 2 && Math.abs(y - 5) <= 2
-      if (nearSpawn || nearPortal) continue
-      const r = rng()
-      if (r < 0.08) tiles[y]![x] = 'water'
-      else if (r < 0.17) tiles[y]![x] = 'tree'
-      else if (r < 0.21) tiles[y]![x] = 'ruin'
-    }
-  }
-
-  // Healing Shrine
-  tiles[2]![4] = 'shrine'
-  tiles[3]![4] = 'path'
-  tiles[4]![4] = 'path'
-
-  const openCells: Array<[number, number]> = []
-  for (let y = 1; y < MAP_H - 1; y++) {
-    for (let x = 3; x < MAP_W - 2; x++) {
-      const t = tiles[y]![x]!
-      if ((t === 'grass' || t === 'path') && !(x === 2 && y === 5) && !(x === MAP_W - 3 && y === 5) && !(x === 4 && y === 2)) {
-        openCells.push([x, y])
+      if (waterNoise > 0.74 && Math.hypot(wx, wy) > 5) {
+        tile = 'water'
+      } else if (h < 0.14 && Math.hypot(wx, wy) > 3) {
+        tile = 'tree'
+      } else if (h > 0.965 && Math.hypot(wx, wy) > 5) {
+        tile = 'ruin'
       }
+      row.push({ x: wx, y: wy, biome, tile, variant: h })
     }
-  }
-  // Shuffle deterministically
-  for (let i = openCells.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1))
-    const tmp = openCells[i]!
-    openCells[i] = openCells[j]!
-    openCells[j] = tmp
+    cells.push(row)
   }
 
   const enemies: Enemy[] = []
-  const kinds: EnemyKind[] = dimension === 1
-    ? ['slime', 'bandit', 'cultist', 'slime', 'bandit']
-    : dimension === 2
-      ? ['bandit', 'cultist', 'knight', 'slime', 'bandit']
-      : ['cultist', 'knight', 'bandit', 'knight', 'cultist']
-
-  for (let i = 0; i < kinds.length && i < openCells.length; i++) {
-    const [ex, ey] = openCells[i]!
-    enemies.push(makeEnemy(kinds[i]!, ex, ey, dimension, i, rng, false))
-  }
-  // Guard the Dream Portal with the Dimension Boss!
-  tiles[5]![MAP_W - 4] = 'path'
-  enemies.push(makeEnemy('warden', MAP_W - 4, 5, dimension, 99, rng, true))
-
   const chests: Chest[] = []
-  for (let i = 0; i < 2; i++) {
-    const cell = openCells[kinds.length + i]
-    if (!cell) break
-    const slot = SLOT_ORDER[Math.floor(rng() * SLOT_ORDER.length)]!
-    chests.push({
-      id: `chest-${dimension}-${i}`,
-      x: cell[0],
-      y: cell[1],
-      opened: false,
-      item: generateItem(slot, dimension * 2, rng, i === 0 ? 'uncommon' : 'rare'),
+  const villagers: Villager[] = []
+  let villageCenter: ChunkData['villageCenter'] = null
+
+  if (village) {
+    const vNames = VILLAGE_NAMES[centerBiome]
+    const vName = vNames[Math.floor(hash2D(seed + 99, cx, cy) * vNames.length)]!
+    const roofs = ROOF_COLORS[centerBiome]
+    const vId = `village-${cx}-${cy}`
+    villageCenter = { x: ox + centerLocalX, y: oy + centerLocalY, name: vName, biome: centerBiome }
+
+    // Clear cozy village plaza + cross-roads extending toward neighboring chunks!
+    for (let ly = 2; ly <= 13; ly++) {
+      for (let lx = 2; lx <= 13; lx++) {
+        cells[ly]![lx]!.tile = 'grass'
+        cells[ly]![lx]!.villageId = vId
+      }
+    }
+    for (let i = 0; i < CHUNK_SIZE; i++) {
+      cells[centerLocalY]![i]!.tile = 'path'
+      cells[i]![centerLocalX]!.tile = 'path'
+    }
+    for (let ly = 6; ly <= 10; ly++) {
+      for (let lx = 6; lx <= 10; lx++) {
+        cells[ly]![lx]!.tile = 'path'
+      }
+    }
+    // Village healing well at center!
+    cells[centerLocalY]![centerLocalX]!.tile = 'well'
+
+    // Stamp 3 cozy houses (2×2 roof + wall + door) around the plaza
+    const houseSpots: Array<[number, number]> = [[3, 3], [11, 3], [3, 11]]
+    houseSpots.forEach(([hx, hy], idx) => {
+      const roofColor = roofs[idx % roofs.length]!
+      // Top row = pitched roof
+      for (let dx = 0; dx < 3; dx++) {
+        const c = cells[hy]![hx + dx]!
+        c.tile = 'house_roof'
+        c.roofColor = roofColor
+      }
+      // Bottom row = cottage wall + door
+      for (let dx = 0; dx < 3; dx++) {
+        const c = cells[hy + 1]![hx + dx]!
+        c.tile = dx === 1 ? 'house_door' : 'house_wall'
+        c.roofColor = roofColor
+      }
+      // Cobble doorstep connecting to plaza
+      cells[hy + 2]![hx + 1]!.tile = 'path'
     })
+
+    // Small crop garden beside the bottom-right cottage area
+    for (let fy = 11; fy <= 12; fy++) {
+      for (let fx = 11; fx <= 13; fx++) {
+        cells[fy]![fx]!.tile = 'farm'
+      }
+    }
+
+    // Friendly Villagers standing in the square!
+    for (let i = 0; i < 2; i++) {
+      const vx = ox + (i === 0 ? 7 : 10)
+      const vy = oy + (i === 0 ? 7 : 9)
+      const name = VILLAGER_NAMES[Math.floor(hash2D(seed + i * 31, cx, cy) * VILLAGER_NAMES.length)]!
+      const role = VILLAGER_ROLES[Math.floor(hash2D(seed + i * 57, cx, cy) * VILLAGER_ROLES.length)]!
+      villagers.push({
+        key: cellKey(vx, vy),
+        name,
+        role,
+        x: vx,
+        y: vy,
+        greeting: role === 'Healer'
+          ? 'Drink from the well anytime to restore full HP!'
+          : role === 'Smith'
+            ? 'Venture further out for rarer gear drops!'
+            : `Welcome to ${vName}! Roads lead north, south, east, and west.`,
+      })
+    }
+
+    // A treasure chest tucked by the plaza corner
+    const chestX = ox + 12
+    const chestY = oy + 6
+    const chestLv = Math.max(1, Math.round(Math.hypot(cx, cy) * 2) + 1)
+    chests.push({
+      key: cellKey(chestX, chestY),
+      x: chestX,
+      y: chestY,
+      item: generateItem(`chest-${cx}-${cy}`, SLOT_ORDER[Math.floor(rng() * SLOT_ORDER.length)]!, chestLv, rng, chestLv > 3 ? 'rare' : 'uncommon'),
+    })
+  } else {
+    // Wilderness shrine occasionally
+    if (hash2D(seed + 888, cx, cy) > 0.6) {
+      cells[8]![8]!.tile = 'shrine'
+    }
+    // Wilderness chest occasionally
+    if (hash2D(seed + 333, cx, cy) > 0.55) {
+      const lx = 3 + Math.floor(rng() * 10)
+      const ly = 3 + Math.floor(rng() * 10)
+      if (cells[ly]![lx]!.tile === 'grass') {
+        const chestLv = Math.max(1, Math.round(Math.hypot(cx, cy) * 2) + 1)
+        chests.push({
+          key: cellKey(ox + lx, oy + ly),
+          x: ox + lx,
+          y: oy + ly,
+          item: generateItem(`wild-chest-${cx}-${cy}`, SLOT_ORDER[Math.floor(rng() * SLOT_ORDER.length)]!, chestLv, rng, rng() > 0.5 ? 'rare' : 'uncommon'),
+        })
+      }
+    }
   }
 
-  const villagerNames = ['Mira', 'Toren', 'Lina', 'Oren']
-  const vCell = openCells[kinds.length + 3] ?? [6, 2]
-  const villagers: Villager[] = [{
-    id: `villager-${dimension}`,
-    name: villagerNames[(dimension - 1) % villagerNames.length]!,
-    x: vCell[0],
-    y: vCell[1],
-    freed: false,
-    line: 'Thank you for breaking the dream seal! Take this blessing.',
-  }]
+  // Spawn enemies outside the immediate starting village square
+  const dist = Math.hypot(cx, cy)
+  const foeCount = cx === 0 && cy === 0 ? 2 : 3 + Math.floor(rng() * 3)
+  const kinds: EnemyKind[] = ['slime', 'bandit', 'cultist', 'knight']
+  const biomeIdx = centerBiome === 'meadow' ? 0 : centerBiome === 'ember' ? 1 : centerBiome === 'frost' ? 2 : 3
+  for (let i = 0; i < foeCount; i++) {
+    for (let tries = 0; tries < 10; tries++) {
+      const lx = 1 + Math.floor(rng() * (CHUNK_SIZE - 2))
+      const ly = 1 + Math.floor(rng() * (CHUNK_SIZE - 2))
+      const c = cells[ly]![lx]!
+      if (c.tile !== 'grass') continue
+      if (cx === 0 && cy === 0 && Math.hypot(lx - 8, ly - 8) < 5) continue
+      const wx = ox + lx
+      const wy = oy + ly
+      const isBoss = i === 0 && dist >= 1.4 && hash2D(seed + 777, cx, cy) > 0.5
+      const kind: EnemyKind = isBoss ? 'warden' : kinds[Math.floor(rng() * kinds.length)]!
+      const lv = Math.max(1, Math.round(dist * 2.2) + 1 + (isBoss ? 2 : 0))
+      const eq = makeGear(`e-${cx}-${cy}-${i}`, lv, kind === 'cultist' ? 'alien' : 'saiyan', rng)
+      const st = computeStats(kind === 'cultist' ? 'alien' : 'saiyan', lv, eq)
+      const maxHp = Math.max(18, Math.round(st.health * (isBoss ? 1.25 : kind === 'slime' ? 0.55 : 0.7)))
+      const nameList = ENEMY_NAMES[kind]
+      enemies.push({
+        id: `enemy-${wx}-${wy}`,
+        key: cellKey(wx, wy),
+        name: nameList[biomeIdx % nameList.length]!,
+        kind,
+        x: wx,
+        y: wy,
+        level: lv,
+        hp: maxHp,
+        maxHp,
+        boss: isBoss,
+        stats: st,
+        equipped: eq,
+        xpReward: isBoss ? 85 + lv * 14 : 26 + lv * 10,
+      })
+      break
+    }
+  }
 
-  return { tiles, enemies, chests, villagers, startX: 2, startY: 5 }
+  return { cx, cy, cells, enemies, chests, villagers, villageCenter }
+}
+
+export function ensureChunk(state: DreamState, cx: number, cy: number): ChunkData {
+  const key = chunkKey(cx, cy)
+  let chunk = state.chunks.get(key)
+  if (!chunk) {
+    chunk = generateChunk(state.seed, cx, cy)
+    state.chunks.set(key, chunk)
+  }
+  return chunk
+}
+
+export function getCellAt(state: DreamState, wx: number, wy: number): WorldCell {
+  const cx = chunkCoord(wx)
+  const cy = chunkCoord(wy)
+  const chunk = ensureChunk(state, cx, cy)
+  const lx = wx - cx * CHUNK_SIZE
+  const ly = wy - cy * CHUNK_SIZE
+  return chunk.cells[ly]![lx]!
+}
+
+export function isPassable(tile: TileKind): boolean {
+  return tile !== 'water' && tile !== 'tree' && tile !== 'ruin' && tile !== 'house_roof' && tile !== 'house_wall'
+}
+
+export function getVisibleEntities(state: DreamState, minX: number, minY: number, maxX: number, maxY: number): {
+  enemies: Enemy[]
+  chests: Array<Chest & { opened: boolean }>
+  villagers: Villager[]
+  nearestVillage: { x: number; y: number; name: string; dist: number } | null
+} {
+  const enemies: Enemy[] = []
+  const chests: Array<Chest & { opened: boolean }> = []
+  const villagers: Villager[] = []
+  let nearestVillage: { x: number; y: number; name: string; dist: number } | null = null
+
+  const cMinX = chunkCoord(minX) - 1
+  const cMaxX = chunkCoord(maxX) + 1
+  const cMinY = chunkCoord(minY) - 1
+  const cMaxY = chunkCoord(maxY) + 1
+  for (let cy = cMinY; cy <= cMaxY; cy++) {
+    for (let cx = cMinX; cx <= cMaxX; cx++) {
+      const ch = ensureChunk(state, cx, cy)
+      for (const e of ch.enemies) if (!state.defeatedKeys.has(e.key)) enemies.push(e)
+      for (const c of ch.chests) chests.push({ ...c, opened: state.openedChestKeys.has(c.key) })
+      villagers.push(...ch.villagers)
+      if (ch.villageCenter) {
+        const d = Math.round(Math.hypot(ch.villageCenter.x - state.playerX, ch.villageCenter.y - state.playerY))
+        if (!nearestVillage || d < nearestVillage.dist) {
+          nearestVillage = { x: ch.villageCenter.x, y: ch.villageCenter.y, name: ch.villageCenter.name, dist: d }
+        }
+      }
+    }
+  }
+  return { enemies, chests, villagers, nearestVillage }
 }
 
 export function createInitialState(heroClass: HeroClass = 'saiyan', seed = 20150126): DreamState {
   const rng = makeRng(seed)
-  const equipped = makeStarterGear(1, heroClass, rng)
+  const equipped = makeGear('start', 1, heroClass, rng)
   const stats = computeStats(heroClass, 1, equipped)
-  const world = generateDimension(1, seed)
-  return {
+  const state: DreamState = {
     mode: 'explore',
     heroClass,
-    dimension: 1,
-    width: MAP_W,
-    height: MAP_H,
-    tiles: world.tiles,
-    playerX: world.startX,
-    playerY: world.startY,
+    seed,
+    playerX: 8,
+    playerY: 9, // Right outside the village well in Nepron Vale!
     facing: 'right',
     level: 1,
     xp: 0,
@@ -429,30 +582,27 @@ export function createInitialState(heroClass: HeroClass = 'saiyan', seed = 20150
     hp: stats.health,
     maxHp: stats.health,
     kills: 0,
-    villagersFreed: 0,
+    villagesFound: new Set(['village-0-0']),
     equipped,
     stats,
-    enemies: world.enemies,
-    chests: world.chests,
-    villagers: world.villagers,
-    activeEnemyId: null,
+    chunks: new Map(),
+    defeatedKeys: new Set(),
+    openedChestKeys: new Set(),
+    metVillagerKeys: new Set(),
+    usedShrineKeys: new Set(),
+    activeEnemy: null,
     pendingLoot: null,
-    combatLog: [{ text: 'Defeat the Nepron Warden to open the Dream Portal.', tone: 'info' }],
-    banner: 'Defeat the Warden to unseal the portal.',
-    shrineUsed: false,
+    combatLog: [],
+    banner: 'Explore freely — villages, shrines & loot lie in every direction.',
     animTick: 0,
-    lastEffect: null,
-    seed,
   }
-}
-
-export function isPassable(tile: TileKind): boolean {
-  return tile !== 'water' && tile !== 'tree' && tile !== 'ruin'
-}
-
-export function getActiveEnemy(state: DreamState): Enemy | null {
-  if (!state.activeEnemyId) return null
-  return state.enemies.find((e) => e.id === state.activeEnemyId && e.alive) ?? null
+  // Preload surrounding chunks around spawn village
+  for (let cy = -1; cy <= 1; cy++) {
+    for (let cx = -1; cx <= 1; cx++) {
+      ensureChunk(state, cx, cy)
+    }
+  }
+  return state
 }
 
 function awardXp(state: DreamState, amount: number): boolean {
@@ -470,25 +620,20 @@ function awardXp(state: DreamState, amount: number): boolean {
   return leveled
 }
 
-function bumpEffect(state: DreamState, kind: 'melee' | 'magic' | 'social' | 'enemy' | 'heal' | 'level'): void {
-  state.lastEffect = { kind, seq: (state.lastEffect?.seq ?? 0) + 1 }
-}
-
 export function movePlayer(state: DreamState, dx: number, dy: number): { moved: boolean; event: string } {
   if (state.mode !== 'explore') return { moved: false, event: 'busy' }
   if (dx < 0) state.facing = 'left'
   if (dx > 0) state.facing = 'right'
   const nx = state.playerX + dx
   const ny = state.playerY + dy
-  if (nx < 0 || ny < 0 || nx >= state.width || ny >= state.height) return { moved: false, event: 'edge' }
-  const tile = state.tiles[ny]![nx]!
-  if (!isPassable(tile)) return { moved: false, event: 'blocked' }
+  const cell = getCellAt(state, nx, ny)
+  if (!isPassable(cell.tile)) return { moved: false, event: 'blocked' }
 
-  // Check enemy encounter
-  const foe = state.enemies.find((e) => e.alive && e.x === nx && e.y === ny)
+  const ch = ensureChunk(state, chunkCoord(nx), chunkCoord(ny))
+  const foe = ch.enemies.find((e) => !state.defeatedKeys.has(e.key) && e.x === nx && e.y === ny)
   if (foe) {
     state.mode = 'combat'
-    state.activeEnemyId = foe.id
+    state.activeEnemy = foe
     state.combatLog = [{ text: `${foe.name} (Lv.${foe.level}) blocks your path!`, tone: 'info' }]
     return { moved: false, event: 'combat' }
   }
@@ -496,74 +641,68 @@ export function movePlayer(state: DreamState, dx: number, dy: number): { moved: 
   state.playerX = nx
   state.playerY = ny
 
-  // Check chest
-  const chest = state.chests.find((c) => !c.opened && c.x === nx && c.y === ny)
+  // Discover new village!
+  if (cell.villageId && !state.villagesFound.has(cell.villageId)) {
+    state.villagesFound.add(cell.villageId)
+    const vName = ch.villageCenter?.name ?? 'a new village'
+    const leveled = awardXp(state, 25)
+    state.banner = `Discovered ${vName}! +25 XP${leveled ? ' · LEVEL UP!' : ''}`
+    return { moved: true, event: 'village' }
+  }
+
+  // Chest
+  const chest = ch.chests.find((c) => !state.openedChestKeys.has(c.key) && c.x === nx && c.y === ny)
   if (chest) {
-    chest.opened = true
+    state.openedChestKeys.add(chest.key)
     state.mode = 'loot'
-    state.pendingLoot = { item: chest.item, sourceName: 'Dream Chest', xpGained: 15, leveledUp: awardXp(state, 15) }
+    state.pendingLoot = { item: chest.item, sourceName: 'Village Chest', xpGained: 15, leveledUp: awardXp(state, 15) }
     state.banner = `Found ${chest.item.name}!`
-    bumpEffect(state, 'heal')
     return { moved: true, event: 'loot' }
   }
 
-  // Check villager
-  const villager = state.villagers.find((v) => !v.freed && v.x === nx && v.y === ny)
+  // Villager greeting / blessing
+  const villager = ch.villagers.find((v) => v.x === nx && v.y === ny)
   if (villager) {
-    villager.freed = true
-    state.villagersFreed++
-    state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.4))
-    const leveled = awardXp(state, 35)
-    state.banner = `${villager.name} freed! +35 XP${leveled ? ' · LEVEL UP!' : ''}`
-    bumpEffect(state, leveled ? 'level' : 'heal')
+    if (!state.metVillagerKeys.has(villager.key)) {
+      state.metVillagerKeys.add(villager.key)
+      const leveled = awardXp(state, 20)
+      state.hp = state.maxHp
+      state.banner = `${villager.name} (${villager.role}): "${villager.greeting}" (+20 XP)`
+      if (leveled) state.banner += ' · LEVEL UP!'
+    } else {
+      state.banner = `${villager.name} (${villager.role}): "${villager.greeting}"`
+    }
     return { moved: true, event: 'villager' }
   }
 
-  // Healing shrine
-  if (tile === 'shrine' && !state.shrineUsed) {
-    state.shrineUsed = true
+  // Village well or shrine heal
+  if (cell.tile === 'well') {
     state.hp = state.maxHp
-    state.banner = 'Shrine restored full HP!'
-    bumpEffect(state, 'heal')
-    return { moved: true, event: 'shrine' }
+    state.banner = 'Refreshed at the village well — full HP!'
+    return { moved: true, event: 'heal' }
   }
-
-  // Portal to next dimension
-  if (tile === 'portal') {
-    const bossAlive = state.enemies.some((e) => e.boss && e.alive)
-    if (bossAlive) {
-      state.banner = 'Defeat the Warden to unseal the portal!'
-      return { moved: true, event: 'portal-locked' }
+  if (cell.tile === 'shrine') {
+    const sk = cellKey(nx, ny)
+    if (!state.usedShrineKeys.has(sk)) {
+      state.usedShrineKeys.add(sk)
+      state.hp = state.maxHp
+      state.banner = 'Shrine restored full HP!'
+      return { moved: true, event: 'shrine' }
     }
-    if (state.dimension >= DIMENSIONS.length) {
-      state.mode = 'victory'
-      state.banner = 'All dream dimensions freed!'
-      bumpEffect(state, 'level')
-      return { moved: true, event: 'victory' }
-    }
-    state.dimension++
-    const next = generateDimension(state.dimension, state.seed)
-    state.tiles = next.tiles
-    state.enemies = next.enemies
-    state.chests = next.chests
-    state.villagers = next.villagers
-    state.playerX = next.startX
-    state.playerY = next.startY
-    state.shrineUsed = false
-    state.hp = Math.min(state.maxHp, state.hp + Math.round(state.maxHp * 0.5))
-    const theme = DIMENSIONS[state.dimension - 1]!
-    state.banner = `Entered ${theme.name}!`
-    bumpEffect(state, 'level')
-    return { moved: true, event: 'next-dimension' }
+  }
+  if (cell.tile === 'house_door') {
+    state.hp = state.maxHp
+    state.banner = 'Rested inside the cottage — full HP!'
+    return { moved: true, event: 'heal' }
   }
 
   return { moved: true, event: 'step' }
 }
 
 function finishEnemyVictory(state: DreamState, foe: Enemy, method: string): void {
-  foe.alive = false
+  state.defeatedKeys.add(foe.key)
   state.kills++
-  state.activeEnemyId = null
+  state.activeEnemy = null
   const rng = makeRng(state.seed + state.kills * 131 + foe.level * 17)
   const dropSlot = SLOT_ORDER[Math.floor(rng() * SLOT_ORDER.length)]!
   const dropItem = foe.equipped[dropSlot]
@@ -576,22 +715,19 @@ function finishEnemyVictory(state: DreamState, foe: Enemy, method: string): void
   }
   state.combatLog.push({ text: `${method} defeated ${foe.name}! +${foe.xpReward} XP${leveledUp ? ' · LEVEL UP!' : ''}`, tone: 'gold' })
   state.mode = 'loot'
-  bumpEffect(state, leveledUp ? 'level' : 'melee')
 }
 
 function enemyCounterattack(state: DreamState, foe: Enemy, rng: () => number): void {
   const usesMagic = foe.stats.destruction > foe.stats.attack
-  const raw = usesMagic ? foe.stats.destruction * 0.62 : foe.stats.attack * 0.72
+  const raw = usesMagic ? foe.stats.destruction * 0.58 : foe.stats.attack * 0.68
   const mitigated = usesMagic ? raw : Math.max(2, raw - state.stats.defense * 0.35)
-  const variance = 0.85 + rng() * 0.3
-  const dmg = Math.max(2, Math.round(mitigated * variance))
+  const dmg = Math.max(2, Math.round(mitigated * (0.85 + rng() * 0.3)))
   state.hp = Math.max(0, state.hp - dmg)
   state.combatLog.push({ text: `${foe.name} hits back for ${dmg}.`, tone: 'bad' })
-  bumpEffect(state, 'enemy')
   if (state.hp <= 0) {
     state.mode = 'defeat'
-    state.activeEnemyId = null
-    state.banner = 'Fallen in the dream realm.'
+    state.activeEnemy = null
+    state.banner = 'Fallen in the wilds.'
   }
 }
 
@@ -600,15 +736,15 @@ export function performCombatAction(
   action: 'melee' | 'magic' | 'social' | 'run',
   rollValue?: number,
 ): void {
-  const foe = getActiveEnemy(state)
+  const foe = state.activeEnemy
   if (!foe || state.mode !== 'combat') return
   const rng = rollValue !== undefined ? () => rollValue : makeRng(Date.now() + state.animTick + state.kills * 71)
 
   if (action === 'run') {
-    const chance = Math.min(0.92, Math.max(0.35, 0.48 + (state.stats.speed - foe.stats.speed) * 0.04))
+    const chance = Math.min(0.92, Math.max(0.35, 0.5 + (state.stats.speed - foe.stats.speed) * 0.04))
     if (rng() <= chance) {
       state.mode = 'explore'
-      state.activeEnemyId = null
+      state.activeEnemy = null
       state.banner = `Escaped ${foe.name}!`
       return
     }
@@ -620,40 +756,30 @@ export function performCombatAction(
   if (action === 'melee') {
     const critChance = Math.min(0.45, 0.08 + state.stats.fortune * 0.015)
     const isCrit = rng() < critChance
-    const base = Math.max(4, state.stats.attack - foe.stats.defense * 0.32)
+    const base = Math.max(4, state.stats.attack - foe.stats.defense * 0.3)
     const dmg = Math.max(4, Math.round(base * (isCrit ? 1.65 : 1.0) * (0.9 + rng() * 0.2)))
     foe.hp = Math.max(0, foe.hp - dmg)
     state.combatLog.push({ text: `${isCrit ? 'CRIT! ' : ''}Melee strikes for ${dmg}.`, tone: isCrit ? 'gold' : 'good' })
-    bumpEffect(state, 'melee')
-    if (foe.hp <= 0) {
-      finishEnemyVictory(state, foe, 'Blade')
-      return
-    }
+    if (foe.hp <= 0) { finishEnemyVictory(state, foe, 'Blade'); return }
     enemyCounterattack(state, foe, rng)
     return
   }
 
   if (action === 'magic') {
-    const dmg = Math.max(5, Math.round(state.stats.destruction * 0.92 * (0.9 + rng() * 0.25)))
+    const dmg = Math.max(5, Math.round(state.stats.destruction * 0.94 * (0.9 + rng() * 0.25)))
     foe.hp = Math.max(0, foe.hp - dmg)
     state.combatLog.push({ text: `Arcane blast burns for ${dmg} (ignores armor).`, tone: 'good' })
-    bumpEffect(state, 'magic')
-    if (foe.hp <= 0) {
-      finishEnemyVictory(state, foe, 'Magic')
-      return
-    }
+    if (foe.hp <= 0) { finishEnemyVictory(state, foe, 'Magic'); return }
     enemyCounterattack(state, foe, rng)
     return
   }
 
-  // Social check honoring Character.social() — Speech / Stealth / Alchemy!
   const socialScore = state.stats.speech + state.stats.stealth + state.stats.alchemy
-  const threshold = Math.min(0.85, Math.max(0.28, 0.3 + socialScore * 0.018 - foe.level * 0.04))
+  const threshold = Math.min(0.85, Math.max(0.3, 0.32 + socialScore * 0.018 - foe.level * 0.04))
   if (rng() <= threshold) {
     const heal = Math.round(state.maxHp * 0.2)
     state.hp = Math.min(state.maxHp, state.hp + heal)
     state.combatLog.push({ text: `Outsmarted ${foe.name}! +${heal} HP.`, tone: 'gold' })
-    bumpEffect(state, 'social')
     finishEnemyVictory(state, foe, 'Speech')
   } else {
     state.combatLog.push({ text: `${foe.name} saw through your trick!`, tone: 'bad' })

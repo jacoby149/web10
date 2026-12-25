@@ -1,25 +1,25 @@
-@import "@fontsource/press-start-2p";
-@import "@fontsource/silkscreen";
+@import "@fontsource-variable/fredoka";
+@import "@fontsource-variable/inter";
 
 :root {
-  --bg-solid: #111330;
-  --bg: linear-gradient(180deg, #1b1e54 0%, #24215d 52%, #10112b 100%);
+  --bg-solid: #0f112e;
+  --bg: radial-gradient(circle at 75% 15%, #3b1d70 0%, #171a4a 45%, #0c0e26 100%);
   --ink: #f8fafc;
-  --muted: #b8c0e6;
+  --muted: #c4cbf2;
   --accent: #facc15;
-  --accent-pink: #f472b6;
+  --accent-pink: #ff5ea8;
   --accent-cyan: #38bdf8;
-  --font: "Silkscreen", ui-monospace, monospace;
-  --title: 400 15px/1.15 "Press Start 2P", monospace;
-  --title-spacing: 0.02em;
+  --font: "Inter Variable", "Inter", system-ui, sans-serif;
+  --title: 700 19px/1.15 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  --title-spacing: 0.01em;
   --focus: #facc15;
   --hover: rgb(255 255 255 / 0.12);
-  --dialog-bg: #17193f;
-  --dialog-radius: 8px;
-  --dialog-border: 2px solid #7c89e8;
+  --dialog-bg: #15183d;
+  --dialog-radius: 14px;
+  --dialog-border: 1px solid rgb(196 203 242 / 0.35);
   --btn: #facc15;
-  --btn-ink: #111330;
-  --btn-radius: 6px;
+  --btn-ink: #0f112e;
+  --btn-radius: 10px;
 }
 
 .hud {
@@ -36,15 +36,17 @@
   margin: 0;
   color: var(--muted);
   font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
   line-height: 1.25;
 }
 
 .hud strong {
   display: block;
   color: var(--ink);
-  font-family: "Press Start 2P", monospace;
-  font-size: 13px;
-  font-weight: 400;
+  font-family: "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
@@ -56,13 +58,15 @@
 
 .chip {
   min-height: 36px;
-  padding: 4px 10px;
-  border: 2px solid rgb(184 192 230 / 0.35);
-  border-radius: 6px;
+  padding: 4px 11px;
+  border: 1px solid rgb(196 203 242 / 0.32);
+  border-radius: 999px;
   color: var(--ink);
-  background: rgb(17 19 48 / 0.72);
-  font-size: 10px;
+  background: rgb(15 17 46 / 0.72);
+  font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
+  transition: border-color 140ms ease, background 140ms ease;
 }
 
 .chip:hover {
@@ -71,7 +75,7 @@
 
 .chip[aria-pressed="true"] {
   border-color: var(--accent);
-  color: #111330;
+  color: #0f112e;
   background: var(--accent);
 }
 
@@ -87,7 +91,7 @@
 .progress-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #ff595e, #ffca3a, #8ac926, #38bdf8, #a78bfa);
+  background: linear-gradient(90deg, #ff3b6b, #ff8c2e, #ffde3b, #4ade80, #38bdf8, #a855f7);
   transition: width 160ms ease-out;
 }
 
@@ -99,10 +103,9 @@
 #diggity-canvas {
   width: min(100cqw, 177.778cqh);
   height: min(56.25cqw, 100cqh);
-  border: 2px solid rgb(165 180 252 / 0.32);
-  border-radius: 10px;
-  box-shadow: 0 20px 60px rgb(0 0 0 / 0.48);
-  image-rendering: pixelated;
+  border: 1px solid rgb(196 203 242 / 0.32);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.52);
 }
 
 .overlay {
@@ -111,7 +114,7 @@
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 14px;
+  gap: 12px;
   padding: 16px;
   text-align: center;
   pointer-events: none;
@@ -124,16 +127,18 @@
 .overlay-title {
   margin: 0;
   color: var(--accent);
-  font: 400 clamp(18px, 3.6vw, 34px)/1.2 "Press Start 2P", monospace;
-  text-shadow: 0 4px 0 #1e1b4b, 0 0 28px rgb(250 204 21 / 0.45);
+  font: 700 clamp(28px, 5vw, 48px)/1.05 "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  letter-spacing: -0.02em;
+  text-shadow: 0 4px 18px rgb(255 94 168 / 0.45), 0 4px 0 #1e1b4b;
 }
 
 .overlay-sub {
-  max-width: 44ch;
+  max-width: 46ch;
   margin: 0;
   color: #e0e7ff;
-  font-size: 12px;
-  text-shadow: 0 2px 6px #090b20;
+  font-size: 14px;
+  line-height: 1.45;
+  text-shadow: 0 2px 8px #090b20;
 }
 
 .overlay-actions {
@@ -143,20 +148,8 @@
   gap: 10px;
 }
 
-.book-textarea {
-  width: 100%;
-  min-height: 112px;
-  margin-bottom: 12px;
-  padding: 10px;
-  border: 2px solid rgb(165 180 252 / 0.45);
-  border-radius: 6px;
-  color: var(--ink);
-  background: #0d0f2a;
-  font-family: system-ui, sans-serif;
-  font-size: 14px;
-  resize: vertical;
-  -webkit-user-select: text;
-  user-select: text;
+.library-dialog {
+  width: min(520px, calc(100vw - 24px));
 }
 
 .story-grid {
@@ -166,42 +159,132 @@
   margin-bottom: 12px;
 }
 
+.story-pill {
+  display: grid;
+  text-align: left;
+  gap: 2px;
+  padding: 9px 12px;
+  border: 1px solid rgb(196 203 242 / 0.25);
+  border-radius: 10px;
+  background: #0d0f2a;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.story-pill span {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.story-pill:hover {
+  border-color: var(--accent);
+}
+
+.library-search-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.library-input {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid rgb(196 203 242 / 0.35);
+  border-radius: 10px;
+  background: #0d0f2a;
+  color: var(--ink);
+  font-size: 13px;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.library-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.library-results {
+  display: grid;
+  gap: 6px;
+  max-height: 150px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.library-status {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.library-result-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid rgb(196 203 242 / 0.2);
+  border-radius: 8px;
+  background: rgb(13 15 42 / 0.9);
+  color: var(--ink);
+  text-align: left;
+  font-size: 12px;
+}
+
+.library-result-btn:hover {
+  border-color: var(--accent-cyan);
+}
+
+.library-result-btn small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.book-textarea {
+  width: 100%;
+  min-height: 76px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid rgb(196 203 242 / 0.32);
+  border-radius: 10px;
+  color: var(--ink);
+  background: #0d0f2a;
+  font-family: "Inter Variable", "Inter", system-ui, sans-serif;
+  font-size: 13px;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 .voice-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-bottom: 12px;
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .voice-row select {
   min-height: 36px;
-  padding: 4px 8px;
-  border: 2px solid rgb(165 180 252 / 0.45);
-  border-radius: 6px;
+  padding: 4px 10px;
+  border: 1px solid rgb(196 203 242 / 0.35);
+  border-radius: 8px;
   color: var(--ink);
   background: #0d0f2a;
 }
 
 @media (max-width: 680px) {
-  .bar h1 {
-    font-size: 11px;
-  }
-  .bar .icon {
-    width: 34px;
-    height: 38px;
-  }
-  .hud {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .hud-tools {
-    grid-column: 1 / -1;
-    justify-content: space-between;
-  }
-  .chip {
-    flex: 1;
-    padding: 4px 6px;
-    font-size: 9px;
-  }
+  .bar h1 { font-size: 16px; }
+  .bar .icon { width: 34px; height: 38px; }
+  .hud { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .hud strong { font-size: 15px; }
+  .hud-tools { grid-column: 1 / -1; justify-content: space-between; }
+  .chip { flex: 1; padding: 4px 8px; font-size: 11px; }
+  .story-grid { grid-template-columns: 1fr; }
 }

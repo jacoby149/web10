@@ -2,7 +2,7 @@
   "contract_version": "appathon-local-game-0.1",
   "app": "DreamCast RPG",
   "status": "local-playable-game",
-  "purpose": "Explore tiled dream dimensions, battle foes with melee, magic, or social checks, claim their gear across 10 slots, and level up locally.",
+  "purpose": "Explore an infinite, seed-deterministic 2D world of biomes and villages, battle foes with melee, magic, or social checks, claim their gear across 10 slots, and level up locally.",
   "network_access": false,
   "persistence": false,
   "capabilities": [

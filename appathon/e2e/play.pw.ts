@@ -55,7 +55,10 @@ test('the shelf links to every game and tool', async ({ page }) => {
 test('contracts stay available to assistants', async ({ page }) => {
   for (const path of PAGES) {
     const response = await page.request.get(`${path}assistant-contract.json`)
-    expect(await response.json()).toMatchObject({ network_access: false, persistence: false })
+    const contract = await response.json()
+    expect(contract.persistence, path).toBe(false)
+    if (path === '/games/diggity-run/') expect(contract.network_access, path).toBe('user-initiated')
+    else expect(contract.network_access, path).toBe(false)
   }
 })
 
