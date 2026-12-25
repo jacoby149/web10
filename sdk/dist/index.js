@@ -579,7 +579,7 @@ function createV3Client(options = {}) {
       const token = state.token ?? readTokenCookie();
       if (token)
         payload.token = token;
-      return post(`${apiOrigin}/v3/contentViews`, payload);
+      return state.credentials ? authPost(`${apiOrigin}/v3/contentViews`, payload, state.credentials) : authPost(`${apiOrigin}/v3/contentViews`, payload);
     },
     async readById(docId, collection, opts) {
       const payload = { doc_id: docId, service: collection };
@@ -605,7 +605,7 @@ function createV3Client(options = {}) {
       const token = state.token ?? readTokenCookie();
       if (token)
         payload.token = token;
-      return post(`${apiOrigin}/v3/query`, payload);
+      return state.credentials ? authPost(`${apiOrigin}/v3/query`, payload, state.credentials) : authPost(`${apiOrigin}/v3/query`, payload);
     },
     async listPeopleDirectory(opts) {
       const payload = {};

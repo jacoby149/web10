@@ -1198,7 +1198,16 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       const payload: V3Body = { service: opts.service, doc_ids: opts.docIds, groups: opts.groups }
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return post<Record<string, { impressions: number; reach: number }>>(`${apiOrigin}/v3/contentViews`, payload)
+      return state.credentials
+        ? authPost<Record<string, { impressions: number; reach: number }>>(
+            `${apiOrigin}/v3/contentViews`,
+            payload,
+            state.credentials,
+          )
+        : authPost<Record<string, { impressions: number; reach: number }>>(
+            `${apiOrigin}/v3/contentViews`,
+            payload,
+          )
     },
 
     async readById(
@@ -1320,7 +1329,9 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       // present, but a missing token reads as the node's anon member.
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return post<V3QueryResult>(`${apiOrigin}/v3/query`, payload)
+      return state.credentials
+        ? authPost<V3QueryResult>(`${apiOrigin}/v3/query`, payload, state.credentials)
+        : authPost<V3QueryResult>(`${apiOrigin}/v3/query`, payload)
     },
 
     /**
