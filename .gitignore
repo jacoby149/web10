@@ -18,6 +18,9 @@ __pycache__/
 ui/dist/
 marketing/marketing-ui/dist/
 marketing/web10-social/dist/
+appathon/dist/
+appathon/test-results/
+appathon/playwright-report/
 
 # vite dependency-optimization cache (regenerates on every dev run)
 .vite/

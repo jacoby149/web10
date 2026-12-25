@@ -1,0 +1,37 @@
+@import "@fontsource/silkscreen";
+@import "@fontsource/silkscreen/700.css";
+
+:root {
+  --bg-solid: #8fd3f0;
+  --bg: linear-gradient(#6fc3ea, #c9edf7 58%, #fdf1d3);
+  --ink: #21405a;
+  --font: Silkscreen, monospace;
+  --title: 700 14px/1 var(--font);
+  --focus: #e5484d;
+  --hover: rgb(255 255 255 / 0.4);
+  --dialog-bg: #fff7e2;
+  --dialog-radius: 0;
+  --dialog-border: 4px solid #21405a;
+  --btn: #6cbf4b;
+  --btn-ink: #12300a;
+  --btn-radius: 0;
+}
+.bar h1 { letter-spacing: -0.05em; }
+.fit { position: relative; }
+#voxel-canvas { width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; }
+.turn { position: absolute; bottom: 6px; width: 48px; height: 48px; border: 0; background: rgb(255 255 255 / 0.55); }
+.turn svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 3; }
+.turn:hover { background: #fff; }
+.turn.left { left: 0; }
+.turn.right { right: 0; }
+.palette { display: grid; width: min(100%, 520px); flex: none; grid-template-columns: repeat(8, 1fr); gap: 5px; margin: 10px auto; }
+.palette button { height: 46px; padding: 0; border: 0; background: var(--c); box-shadow: inset 0 9px 0 rgb(255 255 255 / 0.32), inset 0 -6px 0 rgb(0 0 0 / 0.16); }
+.palette button[aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 2px; transform: translateY(-5px); }
+.tools { display: flex; width: min(100%, 520px); flex: none; justify-content: space-between; gap: 8px; margin: 0 auto; }
+.tools div { display: flex; }
+.tools button { min-height: 46px; padding: 0 13px; border: 0; background: rgb(255 255 255 / 0.55); font-size: 13px; }
+.tools button[aria-pressed="true"] { color: #fff; background: var(--ink); }
+.file { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.file .btn { display: grid; place-items: center; padding: 6px; font-size: 12px; text-align: center; cursor: pointer; }
+.file .btn:focus-within { outline: 3px solid var(--focus); }
+#voxel-file-status { min-height: 18px; margin: 12px 0; font-size: 12px; }

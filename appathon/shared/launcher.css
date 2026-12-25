@@ -1,0 +1,16 @@
+* { box-sizing: border-box; }
+html { background: #111210; }
+body { max-width: 1240px; min-width: 320px; margin: 0 auto; padding: 0 clamp(14px, 3vw, 36px) 40px; color: #f3f2ec; font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+header { display: flex; align-items: center; justify-content: space-between; min-height: 72px; }
+h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
+h1 span { font-weight: 400; opacity: 0.65; }
+nav { display: flex; gap: 4px; }
+nav a { display: grid; min-height: 44px; place-items: center; padding: 0 12px; color: #a9a89f; font-size: 15px; text-decoration: none; }
+nav a:hover, nav a[aria-current] { color: #f3f2ec; }
+main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 26px 20px; }
+.tile { color: inherit; font-size: 16px; font-weight: 600; text-decoration: none; }
+.tile svg { display: block; width: 100%; margin-bottom: 10px; border-radius: 14px; transition: transform 0.18s ease-out; }
+.tile:hover svg { transform: translateY(-4px); }
+a:focus-visible { outline: 3px solid #fff; outline-offset: 4px; border-radius: 14px; }
+@media (max-width: 620px) { main { grid-template-columns: 1fr 1fr; gap: 18px 12px; } .tile { font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .tile svg { transition: none; } }

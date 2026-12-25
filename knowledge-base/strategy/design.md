@@ -401,6 +401,20 @@ Creators will open this on a phone in the middle of a pitch.
 
 ## 10. Per-app direction
 
+### `appathon/games/`, `appathon/art/` — each its own world (operator, 25.12.2026)
+
+> each game should have its own most appropriate theme for that game [...]
+> designed for the sake of itself
+
+Exempt from the shared palette, typography and light/dark tokens. Each folder's
+stylesheet owns its colours, typeface and materials; canvas palettes sit beside
+the drawing code. `appathon/shared/play.css` holds structure only.
+
+- The game is the first screen: no scrolling to play, no hero, no explaining.
+- web10 appears once, as the small "web10 games" link. Help is behind `?`.
+- Still binding: every state designed, visible focus, reduced motion, and colour
+  never the only cue. Card and mine grids may go under 44px to fit a phone.
+
 ### `marketing/marketing-ui/` — the pitch site (lane D)
 **Discovery handoff (D111, 13.11.2026):** Trending is an ordinary same-tab link
 to social's public `/feed`, not an embedded/replicated social experience.

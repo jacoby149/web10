@@ -333,6 +333,44 @@ next: Install minimal Debian via the Proxmox console. Before data transfer,
   approve the web10-only allowlist, size storage against the selected web10
   data, and choose a private test network. No cutover or wipe in this step.
 
+## 22.12.2026 02:34 HST — OpenCode (djibouti) — restore VM 100 to original Ubuntu SSD
+did: After explicit approval, stopped VM 100 on the clone, changed `scsi0`
+to `/dev/disk/by-id/ata-SanDisk_SSD_PLUS_2000GB_23306R800099`, and started
+the guest. Verified the target serial and that the host had not mounted the
+original disk before the switch. Saved a copy of the resulting VM config in
+the workspace's gitignored `.context/proxmox-host/` directory. No host reboot,
+disk format, router change, or DNS change.
+state: `all-spark` answered SSH at its original LAN address. During Docker
+startup HTTPS was initially unavailable; subsequent checks returned HTTP 200
+from the guest directly and from the public apex and API docs URLs. This does
+not verify the health of every container.
+next: Keep the clone out of VM 100. Retain the serial-based disk path so
+Linux device renumbering cannot silently attach the clone again.
+
+## 22.12.2026 02:32 HST — OpenCode (djibouti) — VM 100 disk switch blocked by guest shutdown
+did: Traced the public outage to an unreachable Ubuntu guest and found VM 100
+still attached to the backup clone via `/dev/sda`. Verified the original
+Ubuntu SSD by serial and checked that the host had not mounted it. Backed up
+the VM config to `/root/vm100-pre-disk-switch.tQSoe0m9` and off-host. Requested
+a graceful shutdown with `qm shutdown 100 --timeout 35 --forceStop 0`.
+state: Shutdown timed out; VM 100 remains running on the clone. No disk
+attachment, guest disk, or host network change was made by this operation.
+next: Shut down from inside the guest if possible; otherwise get approval to
+force-stop VM 100 before switching it to the original SSD's stable path.
+
+## 22.12.2026 02:26 HST — OpenCode (djibouti) — persist R630 Proxmox uplink
+did: Confirmed the host was the R630 and `eno4` was the forwarding physical
+uplink on `vmbr0`. Backed up `/etc/network/interfaces` to
+`/etc/network/interfaces.pre-eno4.fHKvuVIy`. Changed the manual interface and
+bridge port from `nic0` to `eno4` after validating the candidate with `ifquery`.
+Left the management address and gateway unchanged. Saved a checksum-matched
+off-host copy in the workspace's gitignored `.context/proxmox-host/` directory.
+state: Fresh SSH succeeded after the write; `eno4` had carrier, `vmbr0` kept its
+management address, and Proxmox reported VM 100 running. No network reload or
+reboot was performed.
+next: Verify host and VM connectivity at the next planned reboot; do not reboot
+solely for this check while the host is serving.
+
 ## 22.11.2026 22:55 — OpenCode (paris-v1 / jacoby149/whitelabel-details) — host audit, key provisioning, and insurance clone for the R630 move
 did:
   - Operator approved the R630 serving-machine purchase and move

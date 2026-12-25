@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "resolveJsonModule": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["vitest/globals", "node", "vite/client", "@playwright/test"]
+  },
+  "include": ["vite.config.ts", "vitest.config.ts", "playwright.config.ts", "shared/**/*.ts", "games/**/*.ts", "art/**/*.ts", "hubs/**/*.ts", "e2e/**/*.ts"],
+  "exclude": ["dist", "node_modules"]
+}

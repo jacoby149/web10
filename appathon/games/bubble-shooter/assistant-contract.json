@@ -1,0 +1,37 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Bubble Shooter",
+  "status": "local-playable-game",
+  "purpose": "Play a bubble matching game in the browser without connecting an account.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    {
+      "id": "read_current_round",
+      "effect": "read-local-state",
+      "confirmation_required": false
+    },
+    {
+      "id": "aim_and_fire",
+      "effect": "local-gameplay",
+      "confirmation_required": false
+    },
+    {
+      "id": "restart_round",
+      "effect": "replace-local-round",
+      "confirmation_required": true
+    },
+    {
+      "id": "save_or_share_score",
+      "effect": "external-write",
+      "status": "not-implemented",
+      "confirmation_required": true
+    }
+  ],
+  "boundaries": [
+    "Scores exist only in the current page session.",
+    "No profile, friend, group, provider, or web10 API is accessed.",
+    "Restart discards the current round after a confirmation prompt.",
+    "The assistant may inspect the visible round but cannot publish a score."
+  ]
+}

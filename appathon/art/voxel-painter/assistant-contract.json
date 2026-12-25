@@ -1,0 +1,19 @@
+{
+  "contract_version": "appathon-local-art-0.1",
+  "app": "Voxel Painter",
+  "status": "local-art-tool",
+  "purpose": "Create small 8x8x8 isometric voxel models locally with explicit JSON/PNG export and simulated share preview.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_scene", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "edit_voxel", "effect": "local-art-edit", "confirmation_required": false },
+    { "id": "clear_canvas", "effect": "replace-local-canvas", "confirmation_required": true },
+    { "id": "export_local_file", "effect": "local-download", "confirmation_required": false },
+    { "id": "publish_to_social", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Voxels stay in the current page session unless explicitly exported.",
+    "No web10 account, provider, or API is accessed."
+  ]
+}
