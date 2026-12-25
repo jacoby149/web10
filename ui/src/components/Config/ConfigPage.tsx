@@ -208,6 +208,12 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
         'brand_text' in update ||
         'logo_light' in update ||
         'logo_dark' in update ||
+        'brand_favicon' in update ||
+        'brand_tagline' in update ||
+        'brand_banner' in update ||
+        'brand_banner_link' in update ||
+        'brand_banner_cta' in update ||
+        'brand_nav_labels' in update ||
         'theme_light' in update ||
         'theme_dark' in update ||
         'theme_fonts' in update

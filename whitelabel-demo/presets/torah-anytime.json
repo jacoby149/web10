@@ -3,6 +3,18 @@
   "brand_text": "TorahAnytime",
   "logo_light": "",
   "logo_dark": "",
+  "brand_favicon": "",
+  "brand_tagline": "Torah lectures, speakers, and community — all in one place.",
+  "brand_banner": "TorahAnytime Social preview — explore speakers, shiurim, and clips.",
+  "brand_banner_link": "",
+  "brand_banner_cta": "",
+  "brand_nav_labels": {
+    "people": "Speakers",
+    "posts": "Feed",
+    "video": "Shiurim",
+    "shorts": "Clips",
+    "music": "Audio"
+  },
   "theme_light": {
     "brand": "#1873E7",
     "brand_muted": "#E8F1FD",

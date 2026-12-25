@@ -20,6 +20,8 @@ import { PersonalProfileContext } from '@/context/PersonalProfileContext';
 import DockGlass from './DockGlass';
 import { SignInPrompt } from '@/components/shared/SignInPrompt';
 import { ThemeMark } from '@/components/shared/ThemeMark';
+import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
+import { useNodeTheme } from '@/lib/nodeTheme';
 import { SocialWordmark } from '@/components/shared/SocialWordmark';
 
 interface LayoutProps {
@@ -179,6 +181,16 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // | Analytics) is the section switcher — so the row highlights on ANY
   // /monetize section, not just the default.
   const isMonetize = pathname === '/monetize';
+  const { navLabels } = useNodeTheme();
+  const displayNavLabel = (path: string, fallback: string) => {
+    const key = path === '/people' ? 'people'
+      : path === '/feed' ? 'posts'
+        : path === '/video' ? 'video'
+          : path === '/shorts' ? 'shorts'
+            : path === '/music' ? 'music'
+              : '';
+    return (key && navLabels[key]) || fallback;
+  };
 
   // The desktop sidebar's account entry point: an avatar row that opens a
   // user menu (Profile / Settings / Report a bug / Log out). This is where
@@ -314,7 +326,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
             // The profile item shows the user's own name (the operator's call:
             // "has the same behavior as the profile button, just tells you
             // more you are visiting your own profile").
-            const navLabel = path === '/profile' ? displayName || username || 'Profile' : label;
+            const navLabel = path === '/profile' ? displayName || username || 'Profile' : displayNavLabel(path, label);
             // The Monetization row highlights on ANY /monetize section — the
             // surface's in-page tab row (My Ads | Node Ads) is the section
             // switcher, so the nav has one entry that lights up for both.
@@ -690,6 +702,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
         )}
 
         <div data-testid="shell-content" className={cn('flex-1 min-h-0 overflow-y-auto md:pb-0 md:[body:has([data-testid=music-player])_&]:pb-36', isShorts ? '' : 'chrome-content-clearance')}>
+          {!isShorts && <AnnouncementBanner />}
           {actingIdentity && /^\/(messages|monetize|settings|node-settings)(\/|$)/.test(pathname) && <p className="border-b border-border bg-surface px-4 py-2 text-xs text-muted-foreground" data-testid="personal-authority-notice">This screen uses your personal account: {username}.</p>}
           <PersonalProfileContext.Provider value={isAnon ? null : { name: displayName || username, avatarUrl }}>{children || <Outlet />}</PersonalProfileContext.Provider>
         </div>
@@ -703,12 +716,13 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
         >
           <DockGlass />
           {bottomNavItems.map(({ path, icon: Icon, label, testId }) => {
+            const shown = displayNavLabel(path, label);
             return (
             <button
               key={path}
               data-testid={`${testId}-mobile`}
               aria-current={isActive(path) ? 'page' : undefined}
-              aria-label={label}
+              aria-label={shown}
               onClick={() => go(path)}
               className={cn(
                 'chrome-nav-item min-w-0 flex-1 flex flex-col items-center justify-center gap-1 min-h-12 py-2 relative',
@@ -718,7 +732,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               <span className="relative">
                 <Icon className="w-5 h-5" strokeWidth={isActive(path) ? 2 : 1.75} />
               </span>
-              <span className="text-[0.625rem] font-medium">{label}</span>
+              <span className="text-[0.625rem] font-medium">{shown}</span>
             </button>
             );
           })}
@@ -779,7 +793,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   )}
                 >
                   <Users className="w-5 h-5" strokeWidth={1.75} />
-                  {peopleItem.label}
+                  {displayNavLabel(peopleItem.path, peopleItem.label)}
                 </button>
                 <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
                   aria-current={isActive(podcastsPath) ? 'page' : undefined}

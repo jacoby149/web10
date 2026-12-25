@@ -10,19 +10,19 @@ type Placement = 'sidebar' | 'feed' | 'following';
 /** An invitation, never an auth gate over public content. App owns login. */
 export function SignInPrompt({ placement, onLogin }: { placement: Placement; onLogin?: () => void }) {
   const headingId = useId();
-  const { brandName } = useNodeTheme();
+  const { brandName, tagline } = useNodeTheme();
   const following = placement === 'following';
   const sidebar = placement === 'sidebar';
   const feed = placement === 'feed';
   const mobileHeading = 'Make yourself at home';
-  const mobileDescription = 'Sign in to like posts, comment, and follow your people.';
+  const mobileDescription = tagline || 'Sign in to like posts, comment, and follow your people.';
   const Icon = following ? Home : Users;
   const heading = following ? 'Keep up with your people' : sidebar ? mobileHeading : 'Your people. All in one place.';
   const description = following
     ? 'Sign in to see posts from the people you follow. Your Following feed starts with them.'
     : sidebar
       ? mobileDescription
-      : 'Follow creators, join conversations, and share something of your own.';
+      : tagline || 'Follow creators, join conversations, and share something of your own.';
 
   return (
     <section aria-labelledby={headingId} data-testid={`sign-in-prompt-${placement}`} className={cn(

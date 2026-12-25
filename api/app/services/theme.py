@@ -45,6 +45,8 @@ ALLOWED_FONT_STACKS: dict[str, str] = {
 
 ALLOWED_FONT_SLOTS: tuple[str, ...] = ("sans", "display")
 
+ALLOWED_NAV_LABEL_KEYS: tuple[str, ...] = ("people", "posts", "video", "shorts", "music")
+
 _DIRECT_CSS_VARS: dict[str, str] = {
     "brand": "--color-brand",
     "brand_muted": "--color-brand-muted",
@@ -174,6 +176,53 @@ def _safe_fonts(raw: object) -> dict[str, str]:
     return out
 
 
+def validate_short_text(value: object, field: str, max_len: int) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{field} must be a string")
+    cleaned = value.strip()
+    if len(cleaned) > max_len:
+        raise ValueError(f"{field} must be at most {max_len} characters")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        raise ValueError(f"{field} contains disallowed control characters")
+    return cleaned
+
+
+def validate_nav_labels(raw: object, field: str = "brand_nav_labels") -> dict[str, str]:
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"{field} must be an object mapping navigation ids to display labels")
+    out: dict[str, str] = {}
+    for key, val in raw.items():
+        if key not in ALLOWED_NAV_LABEL_KEYS:
+            raise ValueError(f"{field} contains unknown nav id: {key}")
+        if val is None or (isinstance(val, str) and not val.strip()):
+            continue
+        out[key] = validate_short_text(val, f"{field}.{key}", 24)
+    return out
+
+
+def _safe_text(value: object, max_len: int) -> str:
+    if not isinstance(value, str):
+        return ""
+    cleaned = value.strip()
+    if len(cleaned) > max_len or any(ord(ch) < 32 or ord(ch) == 127 for ch in cleaned):
+        return ""
+    return cleaned
+
+
+def _safe_nav_labels(raw: object) -> dict[str, str]:
+    if not isinstance(raw, dict):
+        return {}
+    out: dict[str, str] = {}
+    for key, val in raw.items():
+        if key in ALLOWED_NAV_LABEL_KEYS:
+            cleaned = _safe_text(val, 24)
+            if cleaned:
+                out[key] = cleaned
+    return out
+
+
 def build_theme_payload(cfg: dict) -> dict:
     """Build the sanitized, versioned public theme payload from effective_config()."""
     raw_name = cfg.get("brand_text")
@@ -183,6 +232,12 @@ def build_theme_payload(cfg: dict) -> dict:
         "brand_name": brand_name,
         "logo_light": _safe_logo_or_empty(cfg.get("logo_light")),
         "logo_dark": _safe_logo_or_empty(cfg.get("logo_dark")),
+        "favicon": _safe_logo_or_empty(cfg.get("brand_favicon")),
+        "tagline": _safe_text(cfg.get("brand_tagline"), 160),
+        "banner": _safe_text(cfg.get("brand_banner"), 240),
+        "banner_link": _safe_logo_or_empty(cfg.get("brand_banner_link")),
+        "banner_cta": _safe_text(cfg.get("brand_banner_cta"), 40),
+        "nav_labels": _safe_nav_labels(cfg.get("brand_nav_labels")),
         "palette": {
             "light": _safe_palette(cfg.get("theme_light")),
             "dark": _safe_palette(cfg.get("theme_dark")),

@@ -7,6 +7,7 @@ import {
 } from '../../../shared/appearance/nodeTheme';
 import { ThemeMark } from '@/components/shared/ThemeMark';
 import { SocialWordmark } from '@/components/shared/SocialWordmark';
+import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
 
 describe('shared node theme loader and brand components', () => {
   afterEach(() => {
@@ -73,5 +74,34 @@ describe('shared node theme loader and brand components', () => {
     expect(screen.getByTestId('social-header-wordmark')).toHaveTextContent(/^web10 social$/);
     expect(container.querySelector('[data-brand-variant="dark"]')).toHaveAttribute('src', '/keys-mark-dark.png');
     expect(container.querySelector('[data-brand-variant="white"]')).toHaveAttribute('src', '/keys-mark.png');
+  });
+
+  it('applies favicon, tagline, banner, and nav labels cleanly', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          brand_name: 'TorahAnytime',
+          favicon: 'https://torah.web10.app/ta-logo.svg',
+          tagline: 'Torah lectures and community.',
+          banner: 'Welcome to the preview',
+          banner_link: 'https://torah.web10.app/about',
+          banner_cta: 'Learn more',
+          nav_labels: { people: 'Speakers', video: 'Shiurim', invalid: 'Ignored' },
+        }),
+      }),
+    );
+
+    const loaded = await loadNodeTheme('https://api.torah.web10.app');
+    expect(loaded.favicon).toBe('https://torah.web10.app/ta-logo.svg');
+    expect(loaded.tagline).toBe('Torah lectures and community.');
+    expect(loaded.navLabels).toEqual({ people: 'Speakers', video: 'Shiurim' });
+    expect(document.querySelector('link[rel="icon"]')).toHaveAttribute('href', 'https://torah.web10.app/ta-logo.svg');
+
+    render(<AnnouncementBanner />);
+    const banner = screen.getByTestId('node-announcement-banner');
+    expect(banner).toHaveTextContent('Welcome to the preview');
+    expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute('href', 'https://torah.web10.app/about');
   });
 });

@@ -109,6 +109,12 @@ def test_custom_theme_renders_safe_css_custom_properties(client):
         {"logo_light": 'https://evil.example/a.png" onload="alert(1)'},
         {"theme_fonts": {"sans": "https://fonts.googleapis.com/css2?family=Evil"}},
         {"theme_fonts": {"body": "inter"}},
+        {"brand_favicon": "javascript:alert(1)"},
+        {"brand_banner_link": "javascript:alert(1)"},
+        {"brand_banner": "x" * 241},
+        {"brand_tagline": "x" * 161},
+        {"brand_nav_labels": {"unknown_tab": "Oops"}},
+        {"brand_nav_labels": {"people": "x" * 25}},
     ],
 )
 def test_config_update_rejects_invalid_theme_inputs(client, admin_token, bad_update):
@@ -142,6 +148,12 @@ def test_config_update_accepts_valid_theme_fields(client, admin_token):
                     "theme_light": {"brand": "#1873e7", "secondary": "#f48204"},
                     "theme_dark": {"brand": "#5d9dee"},
                     "theme_fonts": {"sans": "manrope", "display": "playfair-display"},
+                    "brand_favicon": "https://cdn.example.com/favicon.svg",
+                    "brand_tagline": "Torah lectures and community.",
+                    "brand_banner": "Today's learning preview",
+                    "brand_banner_link": "https://example.com/dedicate",
+                    "brand_banner_cta": "Dedicate",
+                    "brand_nav_labels": {"people": "Speakers", "video": "Shiurim"},
                 },
             },
         )
@@ -151,3 +163,7 @@ def test_config_update_accepts_valid_theme_fields(client, admin_token):
         assert saved["theme_dark"] == {"brand": "#5D9DEE"}
         assert saved["logo_light"] == "/ta-light.png"
         assert saved["theme_fonts"] == {"sans": "manrope", "display": "playfair-display"}
+        assert saved["brand_favicon"] == "https://cdn.example.com/favicon.svg"
+        assert saved["brand_tagline"] == "Torah lectures and community."
+        assert saved["brand_banner"] == "Today's learning preview"
+        assert saved["brand_nav_labels"] == {"people": "Speakers", "video": "Shiurim"}
