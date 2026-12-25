@@ -1,0 +1,30 @@
+@import "@fontsource/russo-one";
+
+:root {
+  --bg-solid: #060a1c;
+  --bg: radial-gradient(circle at 50% 0, #16264f, #060a1c 62%);
+  --ink: #e9eef7;
+  --font: "Russo One", Impact, sans-serif;
+  --title: 400 16px/1 var(--font);
+  --focus: #ffcf33;
+  --hover: rgb(255 255 255 / 0.12);
+  --dialog-bg: #13203f;
+  --dialog-radius: 6px;
+  --dialog-border: 2px solid #7f8ea8;
+  --btn: #d9252b;
+  --btn-ink: #fff;
+  --btn-radius: 4px;
+}
+.bar h1 { text-transform: uppercase; }
+.hud { display: grid; width: min(100%, 480px); grid-template-columns: 1fr auto 1fr; gap: 12px; margin: 0 auto; padding: 0 4px 6px; }
+.hud p { margin: 0; color: #ff4b41; font-size: 12px; line-height: 1.2; text-align: center; }
+.hud p:first-child { text-align: left; }
+.hud p:last-child { text-align: right; }
+.hud strong { display: block; min-height: 24px; color: #fff; font-size: 20px; font-weight: 400; font-variant-numeric: tabular-nums; }
+#breaker-lives { display: flex; align-items: center; justify-content: flex-end; gap: 5px; }
+#breaker-lives i { width: 24px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, #d9252b 24%, #d5dce8 24% 76%, #d9252b 76%); }
+.fit { position: relative; touch-action: none; cursor: none; }
+#breaker-canvas { width: min(100cqw, 68.571cqh); height: min(145.833cqw, 100cqh); }
+#breaker-canvas:focus-visible { outline: none; }
+.overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; cursor: auto; }
+.overlay strong { font-size: 42px; font-weight: 400; line-height: 1; text-shadow: 0 3px 0 #000, 0 0 30px #000; text-transform: uppercase; }

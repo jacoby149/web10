@@ -1,0 +1,21 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Minesweeper",
+  "status": "local-playable-game",
+  "purpose": "Play classic Minesweeper with difficulty presets, flags, timer, and chord reveal in the browser without connecting an account.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_board", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "reveal_cell", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "toggle_flag", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "chord_cell", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "restart_board", "effect": "replace-local-board", "confirmation_required": true },
+    { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Board state and timer exist only in the current page session.",
+    "No web10 profile, friend, group, provider, or API is accessed.",
+    "Restarting or switching difficulty discards an active board only after confirmation."
+  ]
+}

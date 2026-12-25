@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a4f2c" />
+    <meta name="description" content="Klondike on green felt." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <title>Solitaire · web10 games</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="../../shared/cards.css" />
+    <link rel="stylesheet" href="./solitaire.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <h1>Solitaire</h1>
+      <div class="actions"><button class="icon" id="solitaire-undo" type="button" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="icon" id="solitaire-restart" type="button" aria-label="New deal" title="New deal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6"/></svg></button><button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.200-1.500 2.300M12 18.500v.01"/></svg></button></div>
+    </header>
+    <main class="stage">
+      <div class="table" id="solitaire-board" aria-label="Solitaire table"></div>
+      <div class="tray">
+        <div class="segment" role="group" aria-label="Draw"><button type="button" data-draw-mode="1">Draw 1</button><button type="button" data-draw-mode="3">Draw 3</button></div>
+        <button class="btn" id="solitaire-autocomplete" type="button" hidden>Finish</button>
+        <div class="stats"><span>Score <strong id="solitaire-score">0</strong></span><span>Moves <strong id="solitaire-moves">0</strong></span></div>
+      </div>
+      <div class="won" id="solitaire-won" hidden><canvas id="solitaire-cascade" aria-hidden="true"></canvas><strong>You win</strong><button class="btn" id="solitaire-again" type="button">Deal again</button></div>
+      <p class="sr" id="solitaire-status" role="status"></p>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <ul><li>Tap a card and it goes to the best spot, or drag it yourself.</li><li>Columns run down in alternating colours. Only a King fills a gap.</li><li>Build each suit up from the Ace to win.</li><li>Keys: D draws, U undoes.</li></ul>
+      <form method="dialog"><button class="btn">Play</button></form>
+    </dialog>
+    <dialog id="solitaire-restart-dialog" aria-labelledby="solitaire-restart-dialog-title">
+      <h2 id="solitaire-restart-dialog-title">Leave this deal?</h2>
+      <form method="dialog"><button class="btn ghost" value="cancel">Keep playing</button><button class="btn" value="restart">New deal</button></form>
+    </dialog>
+  </body>
+</html>

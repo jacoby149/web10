@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#008080" />
+    <meta name="description" content="Minesweeper, the way you remember it." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <title>Minesweeper · web10 games</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./minesweeper.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <h1>Minesweeper</h1>
+      <div class="actions"><button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.200-1.500 2.300M12 18.500v.01"/></svg></button></div>
+    </header>
+    <main class="stage">
+      <div class="fit" id="mine-fit">
+        <section class="window" id="mine-window" aria-label="Minesweeper">
+          <div class="titlebar" aria-hidden="true"><span>Minesweeper</span><i>_</i><i>□</i><i>×</i></div>
+          <div class="menu" role="group" aria-label="Difficulty">
+            <button type="button" data-difficulty="beginner">Beginner</button>
+            <button type="button" data-difficulty="intermediate">Intermediate</button>
+            <button type="button" data-difficulty="expert">Expert</button>
+          </div>
+          <div class="well">
+            <div class="panel">
+              <span class="led" id="mine-remaining" role="img"></span>
+              <button class="face" id="mine-restart" type="button" aria-label="New game"></button>
+              <span class="led" id="mine-timer" role="img"></span>
+            </div>
+            <div class="field" id="mine-grid" role="grid" aria-label="Minefield"></div>
+          </div>
+          <button class="flag-mode" id="mine-flag-mode" type="button" aria-pressed="false">Flag</button>
+        </section>
+      </div>
+      <p class="sr" id="mine-status" role="status"></p>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <ul><li>Tap to dig. The first dig is always safe.</li><li>Numbers count the mines touching that square.</li><li>Hold, right-click or turn on Flag to mark a mine.</li><li>Tap a number once its mines are flagged to open the rest.</li><li>Keys: arrows, Space to dig, F to flag.</li></ul>
+      <form method="dialog"><button class="btn">Play</button></form>
+    </dialog>
+    <dialog id="mine-restart-dialog" aria-labelledby="mine-restart-dialog-title">
+      <h2 id="mine-restart-dialog-title">Give up this board?</h2>
+      <form method="dialog"><button class="btn ghost" value="cancel">Keep playing</button><button class="btn" value="restart">New game</button></form>
+    </dialog>
+  </body>
+</html>

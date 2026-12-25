@@ -1,0 +1,52 @@
+@import "@fontsource/playfair-display/700.css";
+
+/* --card-w is set by the game from the space it has. */
+.card, .slot {
+  position: relative;
+  width: var(--card-w);
+  height: calc(var(--card-w) * 1.4);
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--card-w) * 0.075);
+}
+.card { container-type: inline-size; overflow: hidden; font-family: "Playfair Display", Georgia, serif; font-weight: 700; touch-action: none; }
+.card.up { color: var(--card-black); background: var(--card-face); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.22), 0 2px 4px rgb(0 0 0 / 0.28); cursor: grab; }
+.card.red { color: var(--card-red); }
+.card.down { background: var(--card-back); box-shadow: inset 0 0 0 calc(var(--card-w) * 0.05) var(--card-face), 0 0 0 1px rgb(0 0 0 / 0.3); opacity: 1; }
+.card.selected { z-index: 50; box-shadow: 0 0 0 3px var(--focus), 0 8px 18px rgb(0 0 0 / 0.4); }
+.corner { position: absolute; top: 5cqw; left: 6cqw; display: grid; justify-items: center; font-size: 21cqw; line-height: 0.95; letter-spacing: -0.06em; }
+.corner span { font-size: 17cqw; letter-spacing: 0; }
+.pips { position: absolute; inset: 15cqw 17cqw; }
+.pips span { position: absolute; font-size: 21cqw; line-height: 1; transform: translate(-50%, -50%); }
+.pips .flip { transform: translate(-50%, -50%) rotate(180deg); }
+.big { display: none; }
+.ace { position: absolute; inset: 0; display: grid; place-items: center; font-size: 62cqw; line-height: 1; }
+.court { position: absolute; inset: 14cqw 14cqw 14cqw 30cqw; display: grid; place-content: center; justify-items: center; border: 1px solid currentColor; border-radius: 3cqw; background: var(--card-court); font-size: 46cqw; line-height: 0.95; }
+.court span { font-size: 20cqw; }
+
+/* Small cards: one bold index beats ten unreadable pips. */
+@container (max-width: 66px) {
+  .corner { top: 4cqw; left: 7cqw; display: flex; align-items: center; gap: 3cqw; font-size: 38cqw; }
+  .corner span { font-size: 32cqw; }
+  .pips { display: none; }
+  .big, .ace { position: absolute; inset: auto 0 5cqw; display: block; font-size: 64cqw; line-height: 1; text-align: center; }
+  .court { inset: auto 10cqw 9cqw; height: 78cqw; font-size: 58cqw; }
+  .court span { display: none; }
+}
+
+.slot { display: grid; place-items: center; color: var(--slot-ink); background: var(--slot); box-shadow: inset 0 0 0 2px var(--slot-line); font-size: calc(var(--card-w) * 0.45); }
+.drag-ghost { position: fixed; z-index: 100; inset: 0; pointer-events: none; }
+.drag-ghost .card { position: fixed; filter: drop-shadow(0 12px 14px rgb(0 0 0 / 0.4)); }
+
+.table { min-height: 0; flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; }
+.pile { position: relative; width: var(--card-w); height: 100%; }
+.pile .card { position: absolute; left: 0; }
+.tray { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; width: 100%; max-width: 1180px; margin: 0 auto; padding: 8px 0 0; }
+.tray p { min-width: 0; margin: 0; flex: 1; font-size: 13px; line-height: 1.25; opacity: 0.85; text-align: center; }
+.stats { display: flex; gap: 14px; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stats strong { font-weight: 700; }
+.segment { display: flex; padding: 3px; border-radius: 999px; background: var(--hover); }
+.segment button { min-width: 44px; min-height: 38px; padding: 0 12px; border: 0; border-radius: 999px; background: none; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.segment button[aria-pressed="true"] { color: var(--btn-ink); background: var(--btn); }
+.won { position: fixed; z-index: 60; inset: 0; display: grid; place-content: center; justify-items: center; gap: 18px; background: rgb(0 0 0 / 0.55); text-align: center; }
+.won strong { font: var(--title); font-size: clamp(44px, 12vw, 88px); line-height: 1; }

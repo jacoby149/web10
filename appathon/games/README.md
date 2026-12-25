@@ -1,0 +1,30 @@
+# Games sequence
+
+These are separate, small web apps in one Appathon workspace. Shared code lives
+in `../shared/`; each game's rules and state stay in its own folder.
+
+## Sequence
+
+1. **Snake** — already exists as a playable, connected web10 demo at
+   [`/docs/snake/`](https://www.web10.app/docs/snake/). Appathon links to this
+   proven consent/profile/score flow instead of cloning it.
+2. **Bubble Shooter** — playable local hex-grid game with unit and browser tests.
+3. **Tetris** — playable with keyboard/touch, pause, restart confirmation, line scoring, and a local profile link.
+4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.
+5. **Solitaire (Klondike)** — playable with Draw-1/Draw-3 modes, legal moves, undo, auto-complete, and win detection.
+6. **Spider Solitaire** — playable with 1/2/4 suit presets, same-suit sequence moves, hints, undo, and automatic K–A run clears.
+7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, lives, pause, and restart confirmation.
+8. **Web10 Worlds** — paused, not playable: the tested engine exists, the renderer and controls do not. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).
+9. **web_ball** — parked, not built: a multiplayer ball shooter. Asks and findings
+   are in [`web-ball/NOTES.md`](web-ball/NOTES.md).
+
+The separate [`../art/`](../art/) lane holds Voxel Painter, Painter Studio, and
+generative Art Toys. Voxel Painter is a creation tool; Web10 Worlds is the game.
+They have separate formats, folders, and acceptance gates.
+
+Each game has its own look and fills the screen; see `design.md` section 10. Shared
+structure is in `../shared/play.css`, shared behaviour in `../shared/play.ts`.
+
+Each game provides keyboard and touch controls, URL-backed meaningful views, an
+assistant capability contract, and tested restart/empty/error states. Game
+state stays local until the person explicitly chooses to save or share.
