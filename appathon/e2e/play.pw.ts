@@ -72,6 +72,52 @@ test('contracts stay available to assistants', async ({ page }) => {
   }
 })
 
+test('every game exposes a URL-backed web10 social leaderboard', async ({ page }) => {
+  await page.route('**/v3/query', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        rows: [
+          { author_key: 'alice', score: 1240, mode: 'wrap', profile_body: JSON.stringify({ display_name: 'Alice' }) },
+          { author_key: 'bob', score: 880, profile_body: JSON.stringify({ display_name: 'Bob' }) },
+        ],
+      }),
+    })
+  })
+  await page.goto('/games/snake/')
+  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await expect(page).toHaveURL(/scores=following/)
+  await expect(page.locator('#scores-dialog')).toBeVisible()
+  await page.getByRole('tab', { name: 'Everyone' }).click()
+  await expect(page).toHaveURL(/scores=everyone/)
+  await expect(page.locator('.lb-row')).toHaveCount(2)
+  await expect(page.locator('.lb-row').first()).toContainText('Alice')
+  await expect(page.locator('.lb-row').first()).toContainText('1,240 pts')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#scores-dialog')).toBeHidden()
+  await expect(page).not.toHaveURL(/scores=/)
+
+  for (const name of GAMES) {
+    await page.goto(`/games/${name}/`)
+    await expect(page.locator('#scores-open'), name).toBeVisible()
+  }
+})
+
+test('every game and art tool exposes an App Store manifest and icons', async ({ page }) => {
+  for (const path of PAGES) {
+    const manifestResp = await page.request.get(`${path}manifest.json`)
+    expect(manifestResp.status(), `${path}manifest.json`).toBe(200)
+    const manifest = await manifestResp.json()
+    expect(manifest.short_name, path).toBeTruthy()
+    expect(manifest.icons.length, path).toBeGreaterThanOrEqual(3)
+    for (const icon of ['icon.svg', 'icon-192.png', 'icon-512.png']) {
+      const iconResp = await page.request.get(`${path}${icon}`)
+      expect(iconResp.status(), `${path}${icon}`).toBe(200)
+    }
+  }
+})
+
 test('Snake: eat, pause, crash, keep the best score', async ({ page }) => {
   // Later food goes to the far corner, off the snake's path.
   await page.addInitScript(() => { Math.random = () => 0 })

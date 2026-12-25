@@ -10,7 +10,7 @@ const IMAGE_QUALITY = 0.8;
 const THUMBNAIL_QUALITY = 0.7;
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 20 MB
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500 MB
-const MAX_AUDIO_SIZE = 50 * 1024 * 1024; // 50 MB
+const MAX_AUDIO_SIZE = 500 * 1024 * 1024; // 500 MB
 const MAX_VIDEO_DURATION = 10800; // 3 hours
 const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 const VIDEO_MIMES = ['video/mp4', 'video/webm'];
@@ -105,7 +105,7 @@ export function validateMedia(file: File): ProcessingError | null {
   if (isAudio && file.size > MAX_AUDIO_SIZE) {
     return {
       field: 'size',
-      message: `Audio is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is 50 MB.`,
+      message: `Audio is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is ${MAX_AUDIO_SIZE / 1024 / 1024} MB.`,
     };
   }
 
