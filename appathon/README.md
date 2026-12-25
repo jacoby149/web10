@@ -10,7 +10,9 @@ app's code.
   web10 demo. See `games/README.md`.
 - `art/` — Voxel Painter, Painter and Art Toys. See `art/README.md`.
 - **Web10 Worlds** — the separate original voxel game under `games/`, after
-  Brick Breaker. Its first mode is local building; survival is a later mode.
+  Brick Breaker. Its local building mode is playable; survival is a later mode.
+- **web10 paintball** — playable PG-13 3D ball shooter with eight maps,
+  customizable floating shapes, bots, open lobbies, and web10 WebRTC multiplayer.
 - `hubs/` — ChessHub, MusicHub, GamesHub, StreamHub, and TorahHub: apps for
   bringing user-selected interests and source material into Social.
 - `shared/` — design tokens, TypeScript runtime, and a typed Social-context

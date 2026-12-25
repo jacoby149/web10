@@ -1,0 +1,657 @@
+import { ask, dialogOpen } from '../../shared/play'
+import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
+import { EYE, moveBody, overlapsBody, stuck, type Body, type Intent } from './body'
+import { CHUNKS, Light } from './light'
+import { meshChunk } from './mesh'
+import { basis, Renderer, spread } from './renderer'
+import { blendSky, HOURS, SKIES, type Hour, type V3 } from './sky'
+import { knock, setMuted } from './sound'
+import * as store from './store'
+import { SX, SY, SZ, WORLD_TYPES, type WorldType } from './terrain'
+import { boxCells, plan, raycast, REACH, WAND_REACH, WANDS, type Aim, type Change } from './wands'
+import { parseWorld, validSeed, World, type Bounds, type Cell, type WorldDocument } from './world'
+
+const $ = <T extends Element = HTMLElement>(selector: string): T => document.querySelector<T>(selector)!
+const canvas = $<HTMLCanvasElement>('#world-canvas')
+const { body: page } = document
+const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
+const seedInput = $<HTMLInputElement>('#seed'), openInput = $<HTMLInputElement>('#open-file')
+const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
+const clearDialog = $<HTMLDialogElement>('#clear-dialog'), replaceDialog = $<HTMLDialogElement>('#replace-dialog')
+const placeBar = $('#place'), toastLine = $('#toast'), stick = $('#stick'), fileStatus = $('#file-status')
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const NAMES: Record<WorldType, string> = { skylands: 'Skylands', island: 'Island', meadow: 'Meadow' }
+
+let storage: Storage | null = null
+try { storage = localStorage } catch { /* Play goes on; nothing is kept. */ }
+
+let renderer: Renderer | null = null
+let world: World, light: Light
+let dirty: number[] = []
+const body: Body = { position: [0, 0, 0], velocity: [0, 0, 0], grounded: false, flying: false }
+let yaw = 0, pitch = 0
+let playing = false
+let touch = matchMedia('(pointer: coarse)').matches
+let hour: Hour = 'morning', sky = SKIES.morning, skyFrom = SKIES.morning, skyAt = 1
+let wand = WANDS[0]!
+const slots = [GRASS, STONE, PLANKS, PLASTER, GLASS, LAMP, BRICK, LOG, BLOSSOM]
+let slot = 0
+let digMode = false
+let anchor: { cell: Cell; dig: boolean } | null = null
+/** Where a finger last asked for the far corner; it waits there for Build or Cancel. */
+let pinned: Aim | null = null
+/** Pointer position in -1..1, or null to aim through the middle. */
+let cursor: [number, number] | null = null
+let clock = 0
+
+// --- Worlds and their addresses
+
+const fromUrl = (): { type: WorldType; seed: number; hour: Hour | null } | null => {
+  const query = new URLSearchParams(location.search)
+  const type = query.get('world') as WorldType, seed = Number(query.get('seed') ?? NaN), time = query.get('time') as Hour
+  return WORLD_TYPES.includes(type) && validSeed(seed) ? { type, seed, hour: HOURS.includes(time) ? time : null } : null
+}
+
+function writeUrl(push: boolean): void {
+  const url = new URL(location.href)
+  url.searchParams.set('world', world.type)
+  url.searchParams.set('seed', String(world.seed))
+  url.searchParams.set('time', hour)
+  if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
+}
+
+function enter(type: WorldType, seed: number, wanted: Hour | null, push: boolean, file?: WorldDocument): void {
+  keep()
+  const saved = storage && store.load(storage, type, seed)
+  world = new World(type, seed, (file ?? saved?.document)?.edits)
+  light = new Light(world)
+  const pose = file ? null : saved?.pose
+  body.position = [...(pose?.position ?? world.spawn)]
+  body.velocity = [0, 0, 0]
+  body.flying = pose?.flying ?? false
+  yaw = pose?.yaw ?? world.spawnYaw
+  pitch = pose?.pitch ?? -0.05
+  freeBody()
+  cancelCorner()
+  setHour(wanted ?? saved?.hour ?? hour, true)
+  redrawAll()
+  touched()
+  writeUrl(push)
+  seedInput.value = String(seed)
+  for (const button of document.querySelectorAll<HTMLElement>('[data-type]')) button.setAttribute('aria-pressed', String(button.dataset.type === type))
+  canvas.setAttribute('aria-label', `${NAMES[type]} ${seed}`)
+}
+
+/** Nearest chunks first, so the ground arrives under your feet. */
+function redrawAll(): void {
+  const far = (index: number): number => Math.hypot(index % CHUNKS * 16 + 8 - body.position[0], Math.floor(index / CHUNKS) * 16 + 8 - body.position[2])
+  dirty = Array.from({ length: CHUNKS * CHUNKS }, (_, i) => i).sort((a, b) => far(a) - far(b))
+}
+
+const randomSeed = (): number => Math.floor(Math.random() * 1_000_000)
+
+// --- Keeping what was built
+
+let changed = 0
+let saveTimer = 0
+let warned = false
+function touched(): void {
+  changed = world.changed()
+  $('#world-changed').textContent = String(changed)
+  undoButton.disabled = !world.canUndo
+  redoButton.disabled = !world.canRedo
+  $('#play').textContent = changed ? 'Keep building' : 'Play'
+  $<HTMLButtonElement>('#clear').disabled = !changed
+}
+
+function keep(): void {
+  clearTimeout(saveTimer)
+  saveTimer = 0
+  if (!world || !storage) return
+  if (!changed) { store.forget(storage, world.type, world.seed); return }
+  const pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
+  const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now() })
+  if (!ok && !warned) { warned = true; toast('This browser has no room left. Save a file to keep this.', 6000) }
+}
+addEventListener('pagehide', keep)
+document.addEventListener('visibilitychange', () => { if (document.hidden) keep() })
+
+function edited(bounds: Bounds | null): boolean {
+  if (!bounds) return false
+  dirty = [...new Set([...light.update(bounds), ...dirty])]
+  freeBody()
+  touched()
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(keep, 700)
+  return true
+}
+
+/** Undo can bring a wall back around you; step up out of it. */
+function freeBody(): void {
+  while (body.position[1] < SY && stuck(world, body.position)) body.position[1] = Math.floor(body.position[1]) + 1
+}
+
+// --- Aiming
+
+function ray(): { eye: V3; toward: V3 } {
+  const { forward, right, up } = basis(yaw, pitch)
+  const eye: V3 = [body.position[0], body.position[1] + EYE, body.position[2]]
+  if (!cursor) return { eye, toward: forward }
+  const [wide, tall] = spread(canvas.clientWidth / canvas.clientHeight)
+  const toward = forward.map((v, i) => v + right[i]! * cursor![0] * wide + up[i]! * cursor![1] * tall) as V3
+  const length = Math.hypot(...toward)
+  return { eye, toward: toward.map((v) => v / length) as V3 }
+}
+
+function aimAt(dig: boolean): Aim {
+  const { eye, toward } = ray()
+  const reach = wand.id !== 'hand' ? WAND_REACH : body.flying ? REACH * 3 : REACH
+  const hit = raycast(world, eye, toward, reach)
+  let target: Cell | null = null
+  if (hit) target = dig || PLANT[hit.block] ? hit.cell : hit.cell.map((v, i) => v + hit.normal[i]!) as Cell
+  // With one corner down, open sky means "this high", at the first corner's distance.
+  else if (anchor) {
+    const far = Math.max(2, Math.hypot(...anchor.cell.map((v, i) => v + 0.5 - eye[i]!)))
+    target = eye.map((v, i) => Math.floor(v + toward[i]! * far)) as Cell
+  }
+  if (target) target = target.map((v, i) => Math.max(0, Math.min([SX, SY, SZ][i]! - 1, v))) as Cell
+  return { wand: wand.id, dig, block: slots[slot]!, hit, anchor: anchor?.cell ?? null, target }
+}
+
+/** What will really change: a wand never bricks you in. */
+const proposal = (aim: Aim): Change[] => plan(world, aim).filter(([x, y, z, block]) => !SOLID[block] || !overlapsBody(body.position, [x, y, z]))
+
+function cancelCorner(): void {
+  anchor = null
+  pinned = null
+  placeBar.hidden = true
+}
+
+function commit(aim: Aim): void {
+  const changes = proposal(aim)
+  const done = edited(world.edit(changes))
+  if (done) {
+    knock(aim.dig, changes.length)
+    if (changes.length > 1) toast(`${changes.length.toLocaleString()} blocks`)
+  } else if (!changes.length && plan(world, aim).length) toast('You are standing there')
+  else if (aim.anchor && aim.target && wand.id !== 'line' && !boxCells(aim.anchor, aim.target).length) toast('That is too big for one go')
+  else if (aim.wand === 'paint' && aim.dig) toast('Paint only recolours')
+  else if (aim.wand === 'grow') toast(aim.dig ? 'Point at a tree' : 'Trees need level ground')
+  else if (aim.wand !== 'hand') toast('Nothing to change there')
+  cancelCorner()
+}
+
+function act(dig: boolean): void {
+  const aim = aimAt(dig)
+  if (!wand.corners) { commit(aim); return }
+  if (!anchor) {
+    if (!aim.target) { toast('Too far away'); return }
+    anchor = { cell: aim.target, dig }
+    toast(touch ? 'Now tap the other corner' : 'Now the other corner')
+    return
+  }
+  if (anchor.dig !== dig) { cancelCorner(); toast('Let go'); return }
+  if (!touch) { commit(aim); return }
+  pinned = aim
+  placeBar.hidden = false
+  $('#place-yes').textContent = dig ? 'Dig' : 'Build'
+}
+
+$('#place-yes').addEventListener('click', () => { if (pinned) commit(pinned) })
+$('#place-no').addEventListener('click', cancelCorner)
+
+function copyBlock(): void {
+  const { hit } = aimAt(true)
+  if (hit) takeBlock(hit.block)
+}
+
+let ghostKey = ''
+function showGhost(): Cell | null {
+  if (!playing) { if (ghostKey) { renderer!.setGhost([], false); ghostKey = '' } return null }
+  const dig = anchor?.dig ?? (touch && digMode)
+  const idle = touch && !anchor
+  const aim = pinned ?? aimAt(dig)
+  // A finger has no hovering, so before the first tap there is nothing to promise.
+  const waiting = wand.corners && !anchor
+  const key = idle || wand.id === 'hand' || waiting ? '' : [aim.wand, aim.dig, aim.block, aim.hit?.cell, aim.hit?.normal, aim.anchor, aim.target, changed, body.position.map(Math.floor)].join()
+  if (key !== ghostKey) {
+    const changes = key ? proposal(aim) : []
+    renderer!.setGhost(changes, dig)
+    ghostKey = key
+    if (anchor && changes.length > 1) toast(`${changes.length.toLocaleString()} blocks`, 0)
+  }
+  if (idle) return null
+  if (anchor) return anchor.cell
+  return aim.hit?.cell ?? null
+}
+
+// --- The bar and the bag
+
+let toastTimer = 0
+function toast(text: string, stay = 1800): void {
+  clearTimeout(toastTimer)
+  if (toastLine.textContent !== text) toastLine.textContent = text
+  toastTimer = window.setTimeout(() => { toastLine.textContent = '' }, stay || 1800)
+}
+
+const darker = (hex: string, by: number): string => `#${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * by).toString(16).padStart(2, '0')).join('')}`
+function picture(id: number): string {
+  const { color, side = color, kind } = BLOCKS[id]!
+  if (kind === 'plant') return `<svg class="cube" viewBox="0 0 40 40" aria-hidden="true">${id === 28 ? `<path d="M8 38 12 14l5 24 4-32 4 32 6-20 2 20z" fill="${color}"/>` : `<path d="M20 38V18M20 34q-8-1-10-8M20 32q8-1 10-7" stroke="#5d9a3a" stroke-width="3" fill="none"/><g fill="${color}" stroke="#0002"><circle cx="20" cy="8" r="6"/><circle cx="27" cy="14" r="6"/><circle cx="24" cy="21" r="6"/><circle cx="16" cy="21" r="6"/><circle cx="13" cy="14" r="6"/></g><circle cx="20" cy="15" r="4" fill="#3a2430"/>`}</svg>`
+  const see = kind === 'glass' || kind === 'water' ? ' opacity=".8"' : ''
+  return `<svg class="cube" viewBox="0 0 40 40" aria-hidden="true"${see}><path d="m20 2 17 9-17 9L3 11z" fill="${color}"/><path d="m3 11 17 9v18L3 29z" fill="${darker(side, 0.82)}"/><path d="m37 11-17 9v18l17-9z" fill="${darker(side, 0.62)}"/>${kind === 'glass' ? '<path d="m20 2 17 9v18l-17 9L3 29V11zM3 11l17 9 17-9M20 20v18" fill="none" stroke="#fff" stroke-width="2"/>' : ''}</svg>`
+}
+
+function button(label: string, html: string, pressed: boolean, press: () => void): HTMLButtonElement {
+  const made = document.createElement('button')
+  made.type = 'button'
+  made.innerHTML = html
+  made.setAttribute('aria-label', label)
+  made.setAttribute('aria-pressed', String(pressed))
+  made.addEventListener('click', press)
+  return made
+}
+
+function drawBar(): void {
+  $('#slots').replaceChildren(...slots.map((id, i) => button(BLOCKS[id]!.name, picture(id), i === slot, () => pickSlot(i))))
+  $('#wand').textContent = wand.name
+  $('#wand').setAttribute('aria-label', `Wand: ${wand.name}. Change`)
+  $('#wands').replaceChildren(...WANDS.map((item) => button(item.name, `<strong>${item.name}</strong>${item.hint}`, item === wand, () => { pickWand(item); kit.close() })))
+  $('#blocks').replaceChildren(...BLOCKS.flatMap(({ name }, id) => id ? [button(name, `${picture(id)}${name}`, id === slots[slot], () => { takeBlock(id); kit.close() })] : []))
+}
+
+function pickSlot(index: number): void {
+  slot = index
+  toast(BLOCKS[slots[slot]!]!.name)
+  drawBar()
+}
+
+function takeBlock(id: number): void {
+  const held = slots.indexOf(id)
+  if (held >= 0 && getComputedStyle($('#slots').children[held]!).display !== 'none') slot = held
+  else slots[slot] = id
+  toast(BLOCKS[id]!.name)
+  drawBar()
+}
+
+function pickWand(next: typeof wand): void {
+  wand = next
+  cancelCorner()
+  toast(`${wand.name}: ${wand.hint.toLowerCase()}`, 2600)
+  drawBar()
+}
+
+function setDig(value: boolean): void {
+  digMode = value
+  cancelCorner()
+  for (const item of document.querySelectorAll<HTMLElement>('[data-dig]')) item.setAttribute('aria-pressed', String((item.dataset.dig === '1') === value))
+}
+for (const item of document.querySelectorAll<HTMLElement>('[data-dig]')) item.addEventListener('click', () => setDig(item.dataset.dig === '1'))
+
+function setFlying(value: boolean): void {
+  body.flying = value
+  if (value && body.grounded) body.velocity[1] = 5
+}
+
+function setHour(next: Hour, now = false): void {
+  hour = next
+  skyFrom = sky
+  skyAt = now ? 1 : 0
+  if (now) sky = SKIES[next]
+}
+function nextHour(): void {
+  setHour(HOURS[(HOURS.indexOf(hour) + 1) % HOURS.length]!, calm.matches)
+  writeUrl(false)
+  if (playing) toast(hour[0]!.toUpperCase() + hour.slice(1))
+}
+
+const undo = (): void => { cancelCorner(); if (!edited(world.undo())) toast('Nothing to undo') }
+const redo = (): void => { cancelCorner(); if (!edited(world.redo())) toast('Nothing to redo') }
+
+// --- Playing and pausing
+
+const held = new Set<string>()
+const thumb = { x: 0, y: 0 }
+let button0: { dig: boolean; next: number } | null = null
+
+function letGo(): void {
+  held.clear()
+  button0 = null
+  thumb.x = thumb.y = 0
+  stick.firstElementChild!.removeAttribute('style')
+}
+
+/** Browsers may refuse to capture the mouse; dragging then looks and clicking still builds. */
+function capture(): void {
+  if (touch || !playing) return
+  const refused = (): void => { if (playing) page.dataset.free = '' }
+  try {
+    const asked = canvas.requestPointerLock() as Promise<void> | undefined
+    asked?.catch(refused)
+  } catch { refused() }
+}
+
+function play(): void {
+  if (!renderer) return
+  playing = true
+  page.dataset.mode = 'play'
+  canvas.focus({ preventScroll: true })
+  capture()
+}
+
+function pause(): void {
+  if (!playing) return
+  playing = false
+  page.dataset.mode = 'title'
+  letGo()
+  cancelCorner()
+  if (document.pointerLockElement) document.exitPointerLock()
+  keep()
+  $('#play').focus({ preventScroll: true })
+}
+
+function openDialog(dialog: HTMLDialogElement): void {
+  letGo()
+  if (document.pointerLockElement) document.exitPointerLock()
+  ask(dialog)
+}
+kit.addEventListener('close', () => { canvas.focus({ preventScroll: true }); capture() })
+$('#help').addEventListener('close', capture)
+document.addEventListener('pointerlockchange', () => {
+  if (document.pointerLockElement) { cursor = null; delete page.dataset.free }
+  else if (playing && !dialogOpen() && page.dataset.free === undefined) pause()
+})
+addEventListener('blur', letGo)
+
+$('#play').addEventListener('click', play)
+$('#pause').addEventListener('click', pause)
+$('#hour').addEventListener('click', nextHour)
+undoButton.addEventListener('click', undo)
+redoButton.addEventListener('click', redo)
+for (const id of ['#wand', '#bag']) $(id).addEventListener('click', () => openDialog(kit))
+$('#fly').addEventListener('click', () => setFlying(!body.flying))
+for (const item of document.querySelectorAll<HTMLElement>('[data-type]')) item.addEventListener('click', () => { if (item.dataset.type !== world.type) enter(item.dataset.type as WorldType, world.seed, null, true) })
+$('#shuffle').addEventListener('click', () => enter(world.type, randomSeed(), null, true))
+function visitTyped(): void {
+  const seed = seedInput.value.trim() === '' ? NaN : Number(seedInput.value)
+  if (!validSeed(seed)) { seedInput.value = String(world.seed); return }
+  if (seed !== world.seed) enter(world.type, seed, null, true)
+}
+seedInput.addEventListener('change', visitTyped)
+$('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); visitTyped() })
+addEventListener('popstate', () => {
+  const wanted = fromUrl()
+  if (!wanted) return
+  if (wanted.type !== world.type || wanted.seed !== world.seed) enter(wanted.type, wanted.seed, wanted.hour, false)
+  else if (wanted.hour && wanted.hour !== hour) setHour(wanted.hour)
+})
+
+// --- Keyboard and mouse
+
+let lastSpace = -1
+addEventListener('keydown', (event) => {
+  if (!playing || dialogOpen()) return
+  if (touch) { touch = false; delete page.dataset.touch }
+  const { code } = event
+  const command = event.ctrlKey || event.metaKey
+  if (command && code === 'KeyZ') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
+  if (command || event.altKey) return
+  const onButton = document.activeElement instanceof HTMLButtonElement
+  if (onButton && (code === 'Enter' || code === 'Space')) return
+  if (/^(Space|Arrow|Enter|Backspace)/.test(code)) event.preventDefault()
+  held.add(code)
+  if (code.startsWith('Digit') && code !== 'Digit0') pickSlot(Number(code.slice(5)) - 1)
+  if (event.repeat && code !== 'KeyZ' && code !== 'KeyY') return
+  if (code === 'Space') {
+    if (clock - lastSpace < 0.3) { setFlying(!body.flying); lastSpace = -1 } else lastSpace = clock
+  } else if (code === 'KeyF') setFlying(!body.flying)
+  else if (code === 'KeyE') openDialog(kit)
+  else if (code === 'KeyQ') pickWand(WANDS[(WANDS.indexOf(wand) + 1) % WANDS.length]!)
+  else if (code === 'KeyT') nextHour()
+  else if (code === 'KeyZ') undo()
+  else if (code === 'KeyY') redo()
+  else if (code === 'Enter') { cursor = null; act(false) }
+  else if (code === 'Backspace') { cursor = null; act(true) }
+  else if (code === 'Escape') { if (anchor) cancelCorner(); else pause() }
+})
+addEventListener('keyup', ({ code }) => held.delete(code))
+canvas.addEventListener('wheel', (event) => {
+  if (!playing || Math.abs(event.deltaY) < 4) return
+  event.preventDefault()
+  if (clock - lastWheel < 0.06) return
+  lastWheel = clock
+  pickSlot((slot + (event.deltaY > 0 ? 1 : slots.length - 1)) % slots.length)
+}, { passive: false })
+let lastWheel = 0
+canvas.addEventListener('contextmenu', (event) => event.preventDefault())
+
+function turn(dx: number, dy: number, speed: number): void {
+  yaw -= dx * speed
+  pitch = Math.max(-1.55, Math.min(1.55, pitch - dy * speed))
+}
+
+/** The one finger or button that is looking around. */
+let drag: { id: number; x: number; y: number; far: number; dig: boolean } | null = null
+const pointAt = ({ clientX, clientY }: PointerEvent): void => { cursor = [clientX / canvas.clientWidth * 2 - 1, 1 - clientY / canvas.clientHeight * 2] }
+
+canvas.addEventListener('pointerdown', (event) => {
+  if (!playing) return
+  const fingers = event.pointerType === 'touch'
+  if (fingers !== touch) { touch = fingers; page.toggleAttribute('data-touch', touch); cancelCorner() }
+  if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+  if (document.pointerLockElement) {
+    if (event.button === 1) { copyBlock(); return }
+    const dig = event.button === 0 && !event.ctrlKey
+    act(dig)
+    if (wand.id === 'hand') button0 = { dig, next: clock + 0.32 }
+    return
+  }
+  if (drag) return
+  canvas.setPointerCapture(event.pointerId)
+  drag = { id: event.pointerId, x: event.clientX, y: event.clientY, far: 0, dig: touch ? digMode : event.button === 0 && !event.ctrlKey }
+})
+canvas.addEventListener('pointermove', (event) => {
+  if (!playing) return
+  // A captured mouse sometimes reports one absurd jump; drop it.
+  if (document.pointerLockElement) { if (Math.abs(event.movementX) + Math.abs(event.movementY) < 500) turn(event.movementX, event.movementY, 0.0022); return }
+  if (event.pointerType === 'mouse') pointAt(event)
+  if (drag?.id !== event.pointerId) return
+  const dx = event.clientX - drag.x, dy = event.clientY - drag.y
+  drag.far += Math.abs(dx) + Math.abs(dy)
+  drag.x = event.clientX
+  drag.y = event.clientY
+  if (drag.far > 8) turn(dx, dy, touch ? -0.0052 : -0.004)
+})
+canvas.addEventListener('pointerup', (event) => {
+  button0 = null
+  if (drag?.id !== event.pointerId) return
+  const tapped = drag.far <= 8, { dig } = drag
+  drag = null
+  if (!tapped || !playing) return
+  pointAt(event)
+  act(dig)
+})
+canvas.addEventListener('pointercancel', () => { drag = null; button0 = null })
+
+stick.addEventListener('pointerdown', (event) => { stick.setPointerCapture(event.pointerId); push(event) })
+stick.addEventListener('pointermove', (event) => { if (stick.hasPointerCapture(event.pointerId)) push(event) })
+for (const kind of ['pointerup', 'pointercancel'] as const) stick.addEventListener(kind, () => { thumb.x = thumb.y = 0; stick.firstElementChild!.removeAttribute('style') })
+function push(event: PointerEvent): void {
+  const { left, top, width } = stick.getBoundingClientRect()
+  const x = (event.clientX - left) / width * 2 - 1, y = (event.clientY - top) / width * 2 - 1
+  const by = 1 / Math.max(1, Math.hypot(x, y))
+  thumb.x = x * by
+  thumb.y = y * by
+  ;(stick.firstElementChild as HTMLElement).style.transform = `translate(${thumb.x * 36}px, ${thumb.y * 36}px)`
+}
+for (const [id, code] of [['#rise', 'Space'], ['#sink', 'KeyC']] as const) {
+  $(id).addEventListener('pointerdown', () => held.add(code))
+  for (const kind of ['pointerup', 'pointercancel', 'pointerleave'] as const) $(id).addEventListener(kind, () => held.delete(code))
+}
+
+// --- Files
+
+const fileName = (kind: string): string => `web10-worlds-${world.type}-${world.seed}.${kind}`
+function download(blob: Blob, name: string): void {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
+  link.download = name
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+$('#menu-open').addEventListener('click', () => {
+  keep()
+  fileStatus.textContent = ''
+  const worlds = storage ? store.list(storage) : []
+  $('#shelf-wrap').hidden = !worlds.length
+  $('#worlds').replaceChildren(...worlds.map(({ type, seed, blocks }) => {
+    const item = document.createElement('li'), link = document.createElement('a'), count = document.createElement('span')
+    link.href = `?world=${type}&seed=${seed}`
+    count.textContent = `${blocks.toLocaleString()} ${blocks === 1 ? 'block' : 'blocks'}`
+    link.append(`${NAMES[type]} ${seed}`, count)
+    link.addEventListener('click', (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey) return
+      event.preventDefault()
+      if (type !== world.type || seed !== world.seed) enter(type, seed, null, true)
+      menu.close()
+    })
+    item.append(link)
+    return item
+  }))
+  openDialog(menu)
+})
+$('#save-file').addEventListener('click', () => { download(new Blob([JSON.stringify(world.serialize())], { type: 'application/json' }), fileName('json')); fileStatus.textContent = 'Saved.' })
+$('#save-picture').addEventListener('click', () => {
+  draw(true)
+  canvas.toBlob((blob) => { if (blob) download(blob, fileName('png')); fileStatus.textContent = blob ? 'Saved.' : 'The picture did not come out.' })
+})
+$('#mute').addEventListener('click', ({ currentTarget }) => {
+  const button = currentTarget as HTMLElement
+  const off = button.getAttribute('aria-pressed') !== 'true'
+  button.setAttribute('aria-pressed', String(off))
+  button.textContent = off ? 'Sound: off' : 'Sound: on'
+  setMuted(off)
+})
+$('#clear').addEventListener('click', () => ask(clearDialog))
+clearDialog.addEventListener('close', () => {
+  if (clearDialog.returnValue !== 'clear') return
+  if (storage) store.forget(storage, world.type, world.seed)
+  changed = 0
+  enter(world.type, world.seed, hour, false)
+  menu.close()
+})
+
+let waitingFile: WorldDocument | null = null
+function openWorld(file: WorldDocument): void {
+  enter(file.type, file.seed, null, true, file)
+  keep()
+  menu.close()
+}
+openInput.addEventListener('change', async () => {
+  const [file] = openInput.files ?? []
+  openInput.value = ''
+  if (!file) return
+  const result = parseWorld(await file.text().catch(() => ''))
+  if (!result.ok) { fileStatus.textContent = result.error; return }
+  keep()
+  if (storage && store.load(storage, result.document.type, result.document.seed)) { waitingFile = result.document; ask(replaceDialog) } else openWorld(result.document)
+})
+replaceDialog.addEventListener('close', () => {
+  if (replaceDialog.returnValue === 'replace' && waitingFile) openWorld(waitingFile)
+  waitingFile = null
+})
+
+// --- Every frame
+
+function intent(): Intent {
+  const on = (...codes: string[]): number => Number(codes.some((code) => held.has(code)))
+  return {
+    forward: on('KeyW') - on('KeyS') - thumb.y, right: on('KeyD') - on('KeyA') + thumb.x, up: on('Space') - on('KeyC'),
+    yaw, fast: held.has('ShiftLeft') || held.has('ShiftRight') || (touch && Math.hypot(thumb.x, thumb.y) > 0.96), hop: touch,
+  }
+}
+
+function walk(dt: number): void {
+  const looking = dt * 1.9
+  yaw += (Number(held.has('ArrowLeft')) - Number(held.has('ArrowRight'))) * looking
+  pitch = Math.max(-1.55, Math.min(1.55, pitch + (Number(held.has('ArrowUp')) - Number(held.has('ArrowDown'))) * looking))
+  const want = intent()
+  for (let left = dt; left > 0; left -= 1 / 60) moveBody(world, body, want, Math.min(left, 1 / 60))
+  const margin = world.type === 'island' ? -0.5 : 20
+  for (const axis of [0, 2]) body.position[axis] = Math.max(-margin, Math.min(SX + margin, body.position[axis]!))
+  body.position[1] = Math.min(SY + 40, body.position[1])
+  if (body.position[1] < -22) {
+    body.position = [...world.spawn]
+    body.velocity = [0, 0, 0]
+    yaw = world.spawnYaw
+    freeBody()
+    toast('The clouds put you back')
+  }
+  page.toggleAttribute('data-flying', body.flying)
+  $('#fly').setAttribute('aria-pressed', String(body.flying))
+  if (button0 && clock >= button0.next) { act(button0.dig); button0.next = clock + 0.16 }
+}
+
+/** On the title screen the camera drifts round the whole world. */
+function titleView(): { eye: V3; yaw: number; pitch: number } {
+  const around = -1.75 + (calm.matches ? 0 : clock * 0.035)
+  const narrow = canvas.clientWidth < canvas.clientHeight
+  const [height, middle, away] = world.type === 'skylands' ? [68, 30, 98] : world.type === 'island' ? [58, 22, 96] : [34, 15, 78]
+  const far = away * (narrow ? 1.35 : 1)
+  // Sit left of centre on wide screens so the title does not cover the island.
+  const eye: V3 = [64 + Math.sin(around) * far, height * (narrow ? 1.3 : 1), 64 + Math.cos(around) * far]
+  return { eye, yaw: around + (narrow ? 0 : 0.17), pitch: -Math.atan2(eye[1] - middle + (narrow ? 34 : 0), far) }
+}
+
+function draw(clean = false): void {
+  const view = playing || clean ? { eye: [body.position[0], body.position[1] + EYE, body.position[2]] as V3, yaw, pitch } : titleView()
+  const frame = clean ? null : showGhost()
+  if (clean) { renderer!.setGhost([], false); ghostKey = '' }
+  const wet = world.get(Math.floor(view.eye[0]), Math.floor(view.eye[1] + 0.12), Math.floor(view.eye[2])) === WATER
+  renderer!.draw({ ...view, sky, sea: world.type === 'island', wet, time: calm.matches ? 0 : clock, frame })
+}
+
+let before = 0
+let slow = 0
+function tick(now: number): void {
+  requestAnimationFrame(tick)
+  if (!renderer) return
+  const spent = (now - before) / 1000
+  before = now
+  const dt = Math.min(spent, 0.1)
+  clock += dt
+  if (skyAt < 1) { skyAt = Math.min(1, skyAt + dt / 1.4); sky = blendSky(skyFrom, SKIES[hour], skyAt * skyAt * (3 - 2 * skyAt)) }
+  if (playing && !dialogOpen()) walk(dt)
+  const until = performance.now() + 12
+  while (dirty.length && performance.now() < until) {
+    const index = dirty.shift()!
+    renderer.setChunk(index, meshChunk(world, light, index % CHUNKS, Math.floor(index / CHUNKS)))
+  }
+  // Trade sharpness for smoothness once a machine has shown it is struggling.
+  // One long gap is a hidden tab or a new world, so it never counts for more than a third.
+  if (!dirty.length) slow = Math.max(0, slow + (spent > 0.028 ? Math.min(14, spent / 0.028) : -2))
+  if (slow > 40 && renderer.scale > 0.3) { renderer.scale = Math.max(0.3, renderer.scale * 0.75); slow = 0 }
+  draw()
+  if (playing) $('#world-place').textContent = body.position.map((v) => v.toFixed(1)).join(' ')
+}
+
+function start(): void {
+  try { renderer = new Renderer(canvas) } catch (error) {
+    console.error('[worlds] renderer failed', error)
+    renderer = null
+    const broken = $('#broken')
+    broken.hidden = false
+    broken.textContent = 'This browser cannot draw 3D worlds. Try a newer one, or turn on hardware graphics.'
+    $('#title').hidden = true
+  }
+}
+canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); pause() })
+canvas.addEventListener('webglcontextrestored', () => { start(); ghostKey = ''; redrawAll() })
+
+page.toggleAttribute('data-touch', touch)
+start()
+const first = fromUrl() ?? { ...(storage && store.list(storage)[0]) ?? { type: 'skylands' as const, seed: 7 }, hour: null }
+enter(first.type, first.seed, first.hour, false)
+drawBar()
+requestAnimationFrame((now) => { before = now; tick(now) })

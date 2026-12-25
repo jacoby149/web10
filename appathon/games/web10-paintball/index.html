@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d1730" />
+    <meta name="description" content="Chill paintball for floating shapes. Eight maps, bots, and friends." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <title>web10 paintball</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./paintball.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body data-screen="home">
+    <canvas id="stage" tabindex="-1" aria-label="The arena"></canvas>
+    <div class="mess" id="mess" aria-hidden="true"></div>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <button class="clock on-play" id="clock" type="button" aria-label="Scores"><span id="time">10:00</span><span id="rank"></span></button>
+      <div class="actions">
+        <button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5v.01"/></svg></button>
+        <button class="icon on-play" id="pause" type="button" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+      </div>
+    </header>
+
+    <main class="screen" id="home" data-for="home">
+      <h1><small>web10</small>paintball</h1>
+      <div class="map-pick"><button type="button" id="map-back" aria-label="Previous map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><p><strong id="map-name"></strong><span id="map-blurb"></span></p><button type="button" id="map-next" aria-label="Next map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></div>
+      <div class="go"><button class="big" id="play" type="button">Play</button><button class="big blue" id="go-online" type="button">Play online</button><button class="big plain" id="go-locker" type="button">Your avatar</button></div>
+    </main>
+
+    <main class="screen side" id="locker" data-for="locker">
+      <section class="panel">
+        <h2>Your avatar</h2>
+        <div class="tabs" id="parts" role="group" aria-label="What to change"></div>
+        <div class="options" id="options" role="group"></div>
+        <div class="row"><button class="btn ghost" id="surprise" type="button">Surprise me</button><button class="btn" data-go="home" type="button">Done</button></div>
+      </section>
+    </main>
+
+    <main class="screen side" id="online" data-for="online">
+      <section class="panel">
+        <h2 id="online-title">Open lobbies</h2>
+        <p class="invite" id="invite" hidden><span></span><button class="btn" id="invite-join" type="button">Join game</button></p>
+        <ul class="lobbies" id="lobbies"></ul>
+        <p class="note" id="online-note" role="status"></p>
+        <div class="own"><label><span>Map</span><select id="own-map"></select></label><label class="check"><input type="checkbox" id="own-open" checked /><span>Anyone can join</span></label><button class="btn" id="own-start" type="button">Start a lobby</button></div>
+        <div class="row"><span class="who" id="who"></span><button class="btn ghost" data-go="home" type="button">Back</button></div>
+      </section>
+    </main>
+
+    <div class="hud on-play" id="hud">
+      <div class="cross" aria-hidden="true"><svg viewBox="0 0 64 64"><circle class="ring" cx="32" cy="32" r="24" pathLength="100"/><circle class="dot" cx="32" cy="32" r="3"/></svg></div>
+      <ol class="feed" id="feed" aria-live="polite"></ol>
+      <p class="shout" id="shout" role="status"></p>
+      <div class="stick touch" id="stick" aria-hidden="true"><i></i></div>
+      <button class="jump touch" id="jump" type="button" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 14 7-7 7 7"/></svg></button>
+      <button class="throw touch" id="throw" type="button">Throw</button>
+    </div>
+
+    <section class="over" id="paused" hidden aria-label="Paused">
+      <div class="panel">
+        <h2>Paused</h2>
+        <button class="btn" id="resume" type="button">Keep playing</button>
+        <button class="btn ghost" id="copy" type="button" hidden>Copy invite link</button>
+        <button class="btn ghost" id="camera" type="button"></button>
+        <button class="btn ghost" id="mute" type="button">Sound: on</button>
+        <button class="btn ghost" id="leave" type="button">Leave game</button>
+      </div>
+    </section>
+    <section class="over" id="scores" hidden aria-label="Scores">
+      <div class="panel"><h2 id="scores-title">Scores</h2><ol class="table" id="table"></ol><p class="note" id="scores-note"></p></div>
+    </section>
+    <section class="over" id="joining" hidden role="status"><div class="panel"><h2 id="joining-text">Joining…</h2><button class="btn ghost" id="joining-stop" type="button">Cancel</button></div></section>
+
+    <output class="sr" id="debug"></output>
+    <p class="broken" id="broken" role="alert" hidden></p>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <p>Splat the others. A hit is one point, a hit off a wall or the floor is two. Games last ten minutes. Nobody gets knocked out.</p>
+      <dl class="keys mouse"><div><dt>W A S D</dt><dd>Move</dd></div><div><dt>Mouse</dt><dd>Look</dd></div><div><dt>Hold, let go</dt><dd>Throw. Longer goes harder.</dd></div><div><dt>Space</dt><dd>Jump. Glowing pads jump for you.</dd></div><div><dt>V</dt><dd>See yourself</dd></div><div><dt>Tab</dt><dd>Scores</dd></div></dl>
+      <ul class="touch"><li>Left thumb moves. Drag anywhere else to look.</li><li>Hold Throw, slide to aim, let go. Longer goes harder.</li><li>Tap the clock for scores.</li></ul>
+      <form method="dialog"><button class="btn">Got it</button></form>
+    </dialog>
+  </body>
+</html>
