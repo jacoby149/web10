@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import PermissionSummary from './PermissionSummary';
 import { groupActionDescription } from '@/lib/consentLanguage';
 import { useCredentialEntry } from '@/lib/useCredentialEntry';
+import { useNodeTheme } from '@/lib/nodeTheme';
 
 // diff two string lists → {added, removed, same}
 function diffStrings(current: string[], next: string[]) {
@@ -198,6 +199,7 @@ function RequestRow({
 
 function ConsentView({ I }: { I: Record<string, any> }) {
   const entry = useCredentialEntry(I);
+  const { brandName } = useNodeTheme();
   const host = React.useMemo(() => {
     try {
       return I._referrerHost || (document.referrer ? new URL(document.referrer).hostname : 'this app');
@@ -312,12 +314,12 @@ function ConsentView({ I }: { I: Record<string, any> }) {
                 ) : entry.mode === 'forgot' ? (
                   <>Find your account.</>
                 ) : (
-                  <>{I.rememberedAccounts?.length ? 'Welcome back.' : 'Welcome to web10.'}</>
+                  <>{I.rememberedAccounts?.length ? 'Welcome back.' : `Welcome to ${brandName}.`}</>
                 )}
               </h1>
               <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                 {entry.mode === 'signup'
-                  ? 'One web10 account. Your data, on your terms.'
+                  ? `One ${brandName} account. Your data, on your terms.`
                   : entry.mode === 'forgot'
                     ? 'Sign in with a code sent to your phone or email.'
                     : 'Sign in or create your account to continue.'}

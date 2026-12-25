@@ -7,17 +7,19 @@ import Contact from "./FormInputs/Contact";
 import BetaCode from "./FormInputs/BetaCode";
 import CredentialStatus from "./CredentialStatus";
 import { Button } from '@/components/ui/button';
+import { useNodeTheme } from '@/lib/nodeTheme';
 
 // `embedded` renders just the fields + actions (no card chrome, no headline)
 // so it can sit inside another surface — e.g. ConsentView, which supplies its
 // own "connect {host}" header. Mirrors LoginForm's embedded contract.
 function SignupForm({ I, embedded = false }: { I: Record<string, any>; embedded?: boolean }) {
+  const { brandName } = useNodeTheme();
   const form = (
     <>
       {!embedded && (
         <>
           <h1 className="font-display text-2xl font-medium tracking-tight text-foreground">Create your account.</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">One web10 account. Your data, on your terms.</p>
+          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">One {brandName} account. Your data, on your terms.</p>
         </>
       )}
 

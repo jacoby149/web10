@@ -1,3 +1,6 @@
+6.49.3 || 25.12.2026
+feat(whitelabel): use configured `nodeTheme.brandName` (defaulting to `web10`) in user-facing copy across `ui` (`LoginForm`, `SignupForm`, `ConsentView`, `Appearance`) and `web10-social` (`GlobalSearch` placeholder, `SignInPrompt` learn link) so white-label deployments read `Welcome to TorahAnytime.`, `New to TorahAnytime?`, `Search TorahAnytime`, etc. instead of `web10`. Local UI (28/28) and social (142/142) tests and both builds pass.
+
 6.49.2 || 25.12.2026
 feat(whitelabel): wire generic `--color-brand-secondary` / `--color-brand-secondary-muted` / `--color-brand-secondary-text` accents (defaulting to primary brand on standard web10 nodes, so `web10.app` is unchanged) into the active Discover/Following tab bar, active sidebar nav dot, active Discover sort pill, and Discover empty-state icon; bundle self-hosted `@fontsource-variable/manrope` in `web10-social` and `ui`; and render custom wide logos proportionally in `ThemeMark` and `Branding` (with TorahAnytime preset updated to `manrope`). Local API pytest/Ruff, social build + tests (87/87 discoverScreen + feedKnobs), and UI build + tests pass.
 

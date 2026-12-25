@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { isTokenExpired } from 'web10-npm';
 import { ArrowRight, ChevronRight, Mail, Plus, Smartphone, UserRoundPlus } from 'lucide-react';
 import { useSignInView } from '@/lib/useSignInView';
+import { useNodeTheme } from '@/lib/nodeTheme';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 
 // `embedded` renders the entry actions without card chrome or a headline,
@@ -13,6 +14,7 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 function LoginForm({ I, embedded = false, continueAction }: { I: Record<string, any>; embedded?: boolean; continueAction?: ReactNode }) {
   const remembered: { username: string; provider: string }[] = I.rememberedAccounts || [];
   const { passwordView, showPassword } = useSignInView();
+  const { brandName } = useNodeTheme();
   const showFields = passwordView || (remembered.length === 0 && !continueAction);
   const focusField = useRef<string | null>(null);
   const previousView = useRef(showFields);
@@ -58,7 +60,7 @@ function LoginForm({ I, embedded = false, continueAction }: { I: Record<string, 
 
   const createAccount = (
     <div className="mb-6 border-b border-border pb-6">
-      <p className="mb-3 text-center text-sm font-medium text-foreground">New to web10?</p>
+      <p className="mb-3 text-center text-sm font-medium text-foreground">New to {brandName}?</p>
       <Button
         variant="outline"
         className="h-12 w-full gap-2 border-brand/50 bg-brand-muted/30 text-brand-300 hover:border-brand hover:bg-brand-muted/60 active:bg-brand-muted"
@@ -76,7 +78,7 @@ function LoginForm({ I, embedded = false, continueAction }: { I: Record<string, 
     <>
       {!embedded && (
         <>
-          <h1 className="font-display text-2xl font-medium tracking-tight text-foreground">{remembered.length ? 'Welcome back.' : 'Welcome to web10.'}</h1>
+          <h1 className="font-display text-2xl font-medium tracking-tight text-foreground">{remembered.length ? 'Welcome back.' : `Welcome to ${brandName}.`}</h1>
           <p className="mb-6 mt-2 text-sm leading-relaxed text-muted-foreground">Sign in or create your account.</p>
         </>
       )}
