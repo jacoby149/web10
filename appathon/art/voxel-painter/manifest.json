@@ -1,0 +1,29 @@
+{
+  "name": "Voxel Painter · web10 art",
+  "short_name": "Voxel Painter",
+  "description": "Build small worlds out of blocks.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#8fd3f0",
+  "theme_color": "#8fd3f0",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -72,6 +72,20 @@ test('contracts stay available to assistants', async ({ page }) => {
   }
 })
 
+test('every game and art tool exposes an App Store manifest and icons', async ({ page }) => {
+  for (const path of PAGES) {
+    const manifestResp = await page.request.get(`${path}manifest.json`)
+    expect(manifestResp.status(), `${path}manifest.json`).toBe(200)
+    const manifest = await manifestResp.json()
+    expect(manifest.short_name, path).toBeTruthy()
+    expect(manifest.icons.length, path).toBeGreaterThanOrEqual(3)
+    for (const icon of ['icon.svg', 'icon-192.png', 'icon-512.png']) {
+      const iconResp = await page.request.get(`${path}${icon}`)
+      expect(iconResp.status(), `${path}${icon}`).toBe(200)
+    }
+  }
+})
+
 test('Snake: eat, pause, crash, keep the best score', async ({ page }) => {
   // Later food goes to the far corner, off the snake's path.
   await page.addInitScript(() => { Math.random = () => 0 })

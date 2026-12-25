@@ -1,0 +1,35 @@
+name: appathon
+
+on:
+  pull_request:
+    paths:
+      - appathon/**
+      - sdk/dist/**
+      - .github/workflows/appathon.yml
+  push:
+    branches: [dev, main]
+    paths:
+      - appathon/**
+      - sdk/dist/**
+      - .github/workflows/appathon.yml
+
+permissions:
+  contents: read
+
+jobs:
+  check-and-build:
+    name: appathon check/test/build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: appathon
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - run: bun run check
+      - run: bun run test
+      - run: bun run build

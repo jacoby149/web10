@@ -29,16 +29,36 @@ bun run dev
 ```
 
 The static output is written to `dist/` by `bun run build` and can be deployed
-to any static host. `bun run check` typechecks the app; `bun test` runs the
-Social-context and game-rule tests; `bun run test:e2e` runs the browser
-interaction checks; and `bun run build` validates all static page entries.
+to any static host. `bun run check` typechecks the app; `bun run test` runs the
+Social-context, registration, and game-rule tests; `bun run test:e2e` runs the
+browser interaction checks; and `bun run build` validates all static page
+entries, manifests, icons, contracts, and `_headers`.
+
+## Hosting (`games.web10.app` on Cloudflare Pages)
+
+Connect this repo directly in Cloudflare Pages (no API tokens in git or on the
+rack, per `ubuntu-deployment/CLOUDFLARE.md`):
+
+- **Root directory:** `appathon`
+- **Build command:** `bun run build`
+- **Build output directory:** `dist`
+- **Custom domain:** `games.web10.app`
+
+Every game and art tool ships `manifest.json`, `icon.svg`, `icon-192.png`, and
+`icon-512.png` (regenerate after changing cover art with
+`bun scripts/generate-app-store-assets.mjs`). On `*.web10.app` hosts (skipped on
+`localhost` / `127.0.0.1`), `shared/register.ts` sends a fire-and-forget
+anonymous `POST /v3/apps/register` with public metadata only so each app lands
+in Hub's **App Store Approvals** queue. Approve each one in Hub to list it.
 
 ## Prototype boundaries
 
 - Hub surfaces and the Social-context picker use fixtures. Games and art tools
-  are locally playable, with no web10 or provider connection. The shared
-  Social-context module defines a typed selective-data interface with a demo
-  source; it is not yet wired to live web10 auth or provider APIs.
+  are locally playable; on public `*.web10.app` hosts they send an anonymous
+  App Store registration ping (`POST /v3/apps/register`), with no account,
+  profile, cookie, or score writes. The shared Social-context module defines a
+  typed selective-data interface with a demo source; it is not yet wired to
+  live web10 auth or provider APIs.
 - Each hub's `assistant-contract.json` is illustrative, not a live API, MCP
   server, or agreed web10 standard.
 - StreamHub is private by default, never infers watch history, and requires

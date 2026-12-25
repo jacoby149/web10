@@ -1,4 +1,8 @@
-/** Behaviour every full-screen game shares: URL-backed help and safe confirms. */
+/** Behaviour every full-screen game shares: URL-backed help, safe confirms, and App Store registration. */
+
+import { registerStoreApp } from './register'
+
+registerStoreApp()
 
 const help = document.querySelector<HTMLDialogElement>('#help')
 
