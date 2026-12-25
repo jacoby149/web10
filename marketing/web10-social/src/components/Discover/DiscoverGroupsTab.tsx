@@ -79,7 +79,10 @@ function formatCount(n: number): string {
 // the app's wapi `w.query` (token-scoped). A failure just returns an empty face
 // (the card falls back to the gradient). Shared by the My Groups list and the
 // Discover directory cards so the two tabs render the same card.
-export async function resolveGroupFace(groupId: string): Promise<MyGroupFace> {
+export async function resolveGroupFaces(groupIds: string[]): Promise<Record<string, MyGroupFace>> {
+  const uniqueIds = [...new Set(groupIds.filter(Boolean))];
+  if (uniqueIds.length === 0) return {};
+  LOG('faces batch — start', { count: uniqueIds.length });
   try {
     const w = getV3Client();
     const transport = async (
@@ -87,18 +90,30 @@ export async function resolveGroupFace(groupId: string): Promise<MyGroupFace> {
       groups: string[],
       prepare: { face: { bodyField: string; mediaField: string; urlField: string } },
     ) => (await w.query(sql, { groups, prepare })).rows;
-    const faces = await resolveFaceMedia(transport, GROUP_FACE_SQL, [groupId], 'group_id');
-    const face = faces.get(groupId);
-    return {
-      banner_url: face?.banner_url,
-      avatar_url: face?.avatar_url,
-      name: face?.name,
-      status: face?.status as MyGroupFace['status'],
-    };
+    const faces = await resolveFaceMedia(transport, GROUP_FACE_SQL, uniqueIds, 'group_id');
+    const out: Record<string, MyGroupFace> = {};
+    for (const groupId of uniqueIds) {
+      const face = faces.get(groupId);
+      if (face) {
+        out[groupId] = {
+          banner_url: face.banner_url,
+          avatar_url: face.avatar_url,
+          name: face.name,
+          status: face.status as MyGroupFace['status'],
+        };
+      }
+    }
+    LOG('faces batch — settled', { requested: uniqueIds.length, resolved: Object.keys(out).length });
+    return out;
   } catch (e) {
-    LOG('face — failed for', groupId, ':', e);
+    LOG('faces batch — failed (degrading to gradient fallback):', e);
     return {};
   }
+}
+
+export async function resolveGroupFace(groupId: string): Promise<MyGroupFace> {
+  const faces = await resolveGroupFaces([groupId]);
+  return faces[groupId] ?? {};
 }
 
 export function JoinPolicyBadge({ policy }: { policy: string }) {
@@ -447,10 +462,9 @@ export default function DiscoverGroupsTab({ query }: DiscoverGroupsTabProps) {
       const gs = await getMyCommunityGroups();
       LOG('loadMyGroups — got', gs.length, 'community groups');
       setMyGroups(gs);
-      const faceEntries = await Promise.all(
-        gs.map(async (g): Promise<[string, MyGroupFace]> => [g.group_id, await resolveGroupFace(g.group_id)]),
-      );
-      setGroupFaces(Object.fromEntries(faceEntries));
+      const ids = gs.map((g) => g.group_id);
+      const faces = await resolveGroupFaces(ids);
+      setGroupFaces(Object.fromEntries(ids.map((id) => [id, faces[id] ?? {}])));
     } catch (e) {
       LOG('loadMyGroups — failed:', e);
       setMyError(true);
@@ -472,11 +486,13 @@ export default function DiscoverGroupsTab({ query }: DiscoverGroupsTabProps) {
     (async () => {
       const missing = groups.filter((g) => !(g.group_id in discoverFaces));
       if (missing.length === 0) return;
-      const entries = await Promise.all(
-        missing.map(async (g): Promise<[string, MyGroupFace]> => [g.group_id, await resolveGroupFace(g.group_id)]),
-      );
+      const ids = missing.map((g) => g.group_id);
+      const faces = await resolveGroupFaces(ids);
       if (cancelled) return;
-      setDiscoverFaces((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+      setDiscoverFaces((prev) => ({
+        ...prev,
+        ...Object.fromEntries(ids.map((id) => [id, faces[id] ?? {}])),
+      }));
     })();
     return () => {
       cancelled = true;

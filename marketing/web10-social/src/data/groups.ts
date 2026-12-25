@@ -673,7 +673,9 @@ export const GROUP_MEDIA_PAGE_SIZE = 24;
 export interface GroupMediaPage {
   posts: PostRecord[];
   hasMore: boolean;
-  total: number;
+  /** Exact total is fetched on the first page (offset === 0) only, avoiding a
+   *  full-history count() scan on every subsequent scroll turn (V2-04). */
+  total?: number;
 }
 
 export async function readGroupMediaPage(
@@ -682,7 +684,7 @@ export async function readGroupMediaPage(
   offset: number = 0,
 ): Promise<GroupMediaPage> {
   const w = getV3Client();
-  LOG('readGroupMediaPage — start', groupId, { limit, offset });
+  LOG('readGroupMediaPage — start', groupId, { limit, offset, skipCount: offset > 0 });
   // Media posts only: body.media_refs is a non-empty array. The column names
   // are aliased explicitly (the query engine's row serializer + the client
   // duck-type on `body` / `author_key` — an unaliased `p.body` would arrive as
@@ -696,7 +698,14 @@ export async function readGroupMediaPage(
     `LIMIT ${limit} OFFSET ${offset}`;
   const pageRes = await w.query(pageSql, { groups: [groupId] });
   const posts = pageRes.rows.map((row) => fromV3DocToPost(row as unknown as V3Document));
-  // The total media-post count (the grid's "N photos" + exhaustion signal).
+  if (offset > 0) {
+    // Subsequent page turns skip the full-history count() scan; a full page
+    // signals another turn may exist (a full final page may do one empty fetch).
+    const hasMore = posts.length === limit;
+    LOG('readGroupMediaPage — got', posts.length, 'media posts (count skipped), hasMore:', hasMore);
+    return { posts, hasMore };
+  }
+  // The total media-post count (first page only: the grid's "N photos" + exhaustion signal).
   const countSql = `SELECT count() AS n FROM posts p WHERE ${mediaFilter}`;
   const countRes = await w.query(countSql, { groups: [groupId] });
   const total = Number(countRes.rows[0]?.n ?? 0);
