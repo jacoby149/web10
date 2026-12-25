@@ -13,6 +13,8 @@ app's code.
   Brick Breaker. Its first mode is local building; survival is a later mode.
 - `hubs/` — ChessHub, MusicHub, GamesHub, StreamHub, and TorahHub: apps for
   bringing user-selected interests and source material into Social.
+- `office/` — planned, not built: **web10 Drive**, a Google Drive-style home for
+  Notes, Board, and all ArtCraft web apps on web10. See `office/PLAN.md`.
 - `shared/` — design tokens, TypeScript runtime, and a typed Social-context
   interface/fixture shared by games and hubs.
 

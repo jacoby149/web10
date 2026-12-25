@@ -1,0 +1,11 @@
+{
+  "photocraft": { "name": "PhotoCraft", "about": "Image editing", "version": "0.24.6", "sha256": "70021a1f6c209a2aed6f408faa65baafe6c84981c2ad9200513ebeefaa9348d8", "mb": 33 },
+  "lightcraft": { "name": "LightCraft", "about": "Photo library and RAW", "version": "0.24.0", "sha256": "5aba29711eba34e103ff8d3f86ed3a41538b525bfc135b3bc208e57f0319a57c", "mb": 97 },
+  "figcraft": { "name": "FigCraft", "about": "Interface design", "version": "0.21.0", "sha256": "d67f3efca648206a0c986edb2a23f1fecb8cab4ec7539682abadf1acdad20be9", "mb": 14 },
+  "designcraft": { "name": "DesignCraft", "about": "Page layout", "version": "0.23.0", "sha256": "3d00ca5335d5caba4a801e899c62714db619f210a7c3eb3e38bdf6de5a4a1b55", "mb": 49 },
+  "soundcraft": { "name": "SoundCraft", "about": "Audio recording and mixing", "version": "0.21.0", "sha256": "ab702786b24d2fcfde729825b606500f7ff602bd5c41552599e052a82eadd4e7", "mb": 11 },
+  "effectcraft": { "name": "EffectCraft", "about": "Motion graphics", "version": "0.27.0", "sha256": "1ab5e26e1aee316f7bb7e8a2cdadcdec8cbf7f2d6f1f1f273c57b89e9d1b2cce", "mb": 32 },
+  "texturecraft": { "name": "TextureCraft", "about": "3D texture painting", "version": "0.7.4", "sha256": "a3e9927b5a2dd6300a9a847c2fddf391c42ce369cb29d1bd953a4c3f77eb7d58", "mb": 11 },
+  "materialcraft": { "name": "MaterialCraft", "about": "Procedural materials", "version": "0.5.0", "sha256": "fe7f3c7295f7ab709702c5c8f23beee7b68eafdf06e73d55208fc29d7fa57120", "mb": 29 },
+  "craft-anything": { "name": "Craft Anything", "about": "Inspect and build software", "version": "0.7.0", "sha256": "3138e0beded43946368a98e5d270c4201b67fbc0a61f4312cd0782fba27e91c3", "mb": 3 }
+}
