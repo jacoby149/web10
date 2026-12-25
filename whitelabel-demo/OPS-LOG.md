@@ -34,10 +34,20 @@ ops logs must also be updated when required.
     remain `200`.
 - Password set per operator instruction (not recorded here); recommend moving
   to a 12+ character password before broader sharing.
-- Still open: approved TorahAnytime `logo_light`/`logo_dark` assets (pending
-  rehosting permission), content seeding (`DEMO3`), and passing opt-in
-  credentials in `@web10/telemetry/runtime` if PostHog is later enabled behind
-  the gate (`GET /telemetry` currently returns `401` harmlessly).
+- **25.12.2026 — TorahAnytime SVG logo deployed behind the gate:** fetched
+  `https://torahanytime.com/logos/Logo.svg` (55×32 crisp vector), stored
+  out-of-git on VM 103 at `/opt/torah-anytime/brand/logo.svg` (`0644`), copied
+  into `web10-torah-demo-social-1:/usr/share/nginx/html/ta-logo.svg` (behind
+  `auth_request`: unauth `302`, authed `200 image/svg+xml`), and set both
+  `logo_light` and `logo_dark` to `https://torah.web10.app/ta-logo.svg` via
+  `/config/update`. Verified `complete:true, naturalWidth:55` and inspected
+  live desktop + 375px Light/Dark screenshots on both `torah.web10.app` and
+  `auth.torah.web10.app`. (If `social` is recreated, re-copy from
+  `/opt/torah-anytime/brand/logo.svg` or mount it in `compose.private.yml`.)
+- Still open: content seeding (`DEMO3`), a brighter dark-mode logo variant if
+  desired, and passing opt-in credentials in `@web10/telemetry/runtime` if
+  PostHog is later enabled behind the gate (`GET /telemetry` currently returns
+  `401` harmlessly).
 - **25.12.2026 — live theme applied (`DEMO1`):** created admin `jacoby149`
   (password not recorded here; avoided `/setup/configure`'s dummy MinIO config
   write so container env credentials remain authoritative) and applied
