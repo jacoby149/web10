@@ -1,0 +1,22 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Snake",
+  "status": "local-playable-game",
+  "purpose": "Steer a growing snake around a picnic blanket without connecting an account.",
+  "network_access": false,
+  "persistence": "best-score-in-this-browser-only",
+  "capabilities": [
+    { "id": "read_current_round", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "turn", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "pause_resume", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "change_edges", "effect": "replace-local-round", "confirmation_required": true },
+    { "id": "restart_round", "effect": "replace-local-round", "confirmation_required": true },
+    { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Only the best score for each edge setting is kept, in this browser.",
+    "No web10 profile, friend, group, provider, or API is accessed.",
+    "Restarting or changing the edges discards a round in progress only after confirmation.",
+    "The assistant may inspect the visible round but cannot publish a score."
+  ]
+}

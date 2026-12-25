@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const GAMES = ['tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
+const GAMES = ['snake', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
-  tetris: '#tetris-canvas', minesweeper: '#mine-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
+  snake: '#snake-canvas', tetris: '#tetris-canvas', minesweeper: '#mine-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
   'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'dreamcast-rpg': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
   'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas',
@@ -62,12 +62,63 @@ test('contracts stay available to assistants', async ({ page }) => {
       expect(contract, path).toMatchObject({ network_access: 'only-when-playing-online', persistence: 'avatar-in-this-browser-only' })
     } else if (path === '/games/web10-worlds/') {
       expect(contract, path).toMatchObject({ network_access: false, persistence: 'this-browser-only' })
+    } else if (path === '/games/snake/') {
+      expect(contract, path).toMatchObject({ network_access: false, persistence: 'best-score-in-this-browser-only' })
     } else {
       expect(contract.persistence, path).toBe(false)
       if (path === '/games/diggity-run/') expect(contract.network_access, path).toBe('user-initiated')
       else expect(contract.network_access, path).toBe(false)
     }
   }
+})
+
+test('Snake: eat, pause, crash, keep the best score', async ({ page }) => {
+  // Later food goes to the far corner, off the snake's path.
+  await page.addInitScript(() => { Math.random = () => 0 })
+  await page.goto('/games/snake/')
+  await expect(page.locator('#snake-hint')).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Space')
+  await expect(page.locator('#snake-overlay')).toContainText('Paused')
+  await page.getByRole('button', { name: 'Resume' }).first().click()
+  await expect(page.locator('#snake-score')).toHaveText('10')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('#snake-overlay')).toContainText('new best')
+  await page.getByRole('button', { name: 'Play again' }).click()
+  await expect(page.locator('#snake-score')).toHaveText('0')
+  await expect(page.locator('#snake-best')).not.toHaveText('0')
+})
+
+test('Snake: wrapping edges lives in the address and asks before ending a round', async ({ page }) => {
+  await page.goto('/games/snake/')
+  await page.keyboard.press('ArrowRight')
+  await page.getByRole('button', { name: 'Wrap edges' }).click()
+  await page.getByRole('button', { name: 'Keep playing' }).click()
+  await expect(page).not.toHaveURL(/edges=wrap/)
+  await page.getByRole('button', { name: 'Wrap edges' }).click()
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await expect(page).toHaveURL(/edges=wrap/)
+  await page.reload()
+  await page.keyboard.press('ArrowUp')
+  await page.waitForTimeout(2500)
+  await expect(page.locator('#snake-overlay')).toBeHidden()
+  await page.goBack()
+  await expect(page.getByRole('button', { name: 'Wrap edges' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('Snake: steers from the pad and by swiping on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 })
+  await page.goto('/games/snake/')
+  await page.getByRole('button', { name: 'Up', exact: true }).click()
+  await expect(page.locator('#snake-hint')).toBeHidden()
+  await expect(page.locator('#snake-overlay')).toContainText('Ouch!')
+  await page.getByRole('button', { name: 'Play again' }).click()
+  const box = (await page.locator('#snake-canvas').boundingBox())!
+  await page.mouse.move(box.x + 100, box.y + 150)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 100, box.y + 90, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.locator('#snake-hint')).toBeHidden()
 })
 
 test('Tetris: drop, pause, restart; an Escaped confirm keeps the game', async ({ page }) => {
