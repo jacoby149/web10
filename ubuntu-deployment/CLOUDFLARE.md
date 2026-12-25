@@ -40,12 +40,19 @@ Don't waste time trying to push a record through wrangler's read-only session.
 2. Pick the **Edit zone DNS** quick template.
 3. Zone resources: **Include** → `web10.app` (that zone only — nothing wider).
 4. Save. Copy the token.
-5. Keep it in the session: clipboard, or `/tmp/cf-token` on the workstation
-   with mode `0600`. Do **not** paste it into chat, commit it, or ship it to
-   the rack.
+5. Keep it in the session: clipboard, or a `0600` file on the workstation
+   (canonical location: `~/.config/web10/cf-dns-token`). Do **not** paste it
+   into chat, commit it, or ship it to the rack.
 
 The token is valid the instant it is created. Set a short expiry in the wizard
 when one is offered.
+
+**A token pasted into chat, a log, or a ticket is a leak.** Chat and ticket
+systems retain and sync text; treat it as exposed. Rotate it (revoke the old
+token and mint a fresh one) rather than assuming the channel is private.
+Applied to the 24.12.2026 `web10-token`: it crossed the chat channel, so per
+this rule it should be re-minted (revoke it on the API tokens page, create a
+fresh zone-scoped one) — outstanding until the operator does so.
 
 ## Using it (create an A record)
 
@@ -81,6 +88,15 @@ with `dig` against the zone's authoritative NS before declaring a record live.
 - Revoke any scoped token from **My profile → API tokens** the moment the job
   is done, or let its short TTL expire.
 - Log out of `wrangler` from the workstation when the session is over.
+- A token that has passed through a chat transcript should be treated as
+  burned: re-mint it and revoke the old one.
+
+## Current workstation state (24.12.2026)
+
+- `wrangler` OAuth session: present (zone-read + platform scopes).
+- Scoped "Edit zone DNS" token (`web10-token`): `~/.config/web10/cf-dns-token`
+  on the operator workstation, mode 0600. Used for the `torah.*` records and
+  future workstation-side DNS work. Not on the rack, not in git.
 
 ## What this standard is **not**
 
