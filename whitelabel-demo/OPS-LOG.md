@@ -56,6 +56,16 @@ ops logs must also be updated when required.
   `#FEF2E6` light and `#F48204` / `#3A2816` dark secondary accents, and
   inspected desktop + 375px Light/Dark screenshots on both `torah.web10.app` and
   `auth.torah.web10.app`.
+- **25.12.2026 — Layer 2 white-label chrome live (`6.50.0`, `f6939d82f`):**
+  rebuilt `api`, `ui`, and `social` on VM 103 with validated `brand_favicon`,
+  `brand_tagline`, `brand_banner`/`brand_banner_link`/`brand_banner_cta`, and
+  `brand_nav_labels` (`Speakers`/`Feed`/`Shiurim`/`Clips`/`Audio`), plus
+  branded Authelia gate logo via `server.asset_path: '/config/assets'`
+  (`assets/logo.png`, out-of-git). Verified live: branded gate login screen,
+  dynamic favicon (`ta-logo.svg`), warm announcement banner, custom tagline,
+  and custom nav labels on desktop sidebar + mobile dock + More sheet;
+  desktop + 375px Light/Dark screenshots inspected on both `torah.web10.app`
+  and `auth.torah.web10.app`.
 - Still open: content seeding (`DEMO3`), adding Docker DNS `resolver` +
   variable upstreams to `nginx-demo-front.conf.template` so container rebuilds
   never require restarting the front proxy, and passing opt-in credentials in
