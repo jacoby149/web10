@@ -110,3 +110,13 @@ def test_returning_google_user_ignores_supplied_username(client, google_enabled)
     assert resp.status_code == 200
     assert resp.json()["username"] == "aliceg"
     assert resp.json()["created"] is False
+
+
+def test_external_identities_schema_idempotent():
+    from app.v3.services import clickhouse as ch
+
+    with patch.object(ch, "client") as mock_client:
+        ch.ensure_external_identities_schema()
+        mock_client.command.assert_called_once()
+        sql = mock_client.command.call_args.args[0]
+        assert "CREATE TABLE IF NOT EXISTS external_identities" in sql

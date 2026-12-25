@@ -4326,6 +4326,10 @@ def ensure_users_domain_schema() -> None:
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS domain String DEFAULT '' AFTER email_verified")
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS domain_verified UInt8 DEFAULT 0 AFTER domain")
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS analytics_context String DEFAULT '{}' ")
+
+
+def ensure_external_identities_schema() -> None:
+    """Create the external_identities table used by opt-in OIDC login (idempotent)."""
     client.command(
         "CREATE TABLE IF NOT EXISTS external_identities ("
         "provider String, subject String, username String, email String DEFAULT '', "
