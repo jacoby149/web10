@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const GAMES = ['tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'web10-worlds']
+const GAMES = ['tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
   tetris: '#tetris-canvas', minesweeper: '#mine-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
-  'bubble-shooter': '#bubble-canvas', 'web10-worlds': '#world-canvas', 'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas',
+  'bubble-shooter': '#bubble-canvas', 'web10-worlds': '#world-canvas', 'web10-paintball': '#stage', 'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas',
 }
 
 for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 812 }, { width: 1280, height: 720 }]) {
@@ -43,7 +43,7 @@ test('help lives in the URL and back closes it', async ({ page }) => {
 
 test('the shelf links to every game and tool', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.tile')).toHaveCount(8)
+  await expect(page.locator('.tile')).toHaveCount(9)
   await page.getByRole('link', { name: 'Minesweeper' }).click()
   await expect(page).toHaveURL(/games\/minesweeper/)
   await page.getByRole('link', { name: 'web10 games' }).click()
@@ -54,7 +54,11 @@ test('the shelf links to every game and tool', async ({ page }) => {
 test('contracts stay available to assistants', async ({ page }) => {
   for (const path of PAGES) {
     const response = await page.request.get(`${path}assistant-contract.json`)
-    expect(await response.json()).toMatchObject({ network_access: false, persistence: path.includes('web10-worlds') ? 'this-browser-only' : false })
+    if (path.includes('web10-paintball')) {
+      expect(await response.json()).toMatchObject({ network_access: 'only-when-playing-online', persistence: 'avatar-in-this-browser-only' })
+    } else {
+      expect(await response.json()).toMatchObject({ network_access: false, persistence: path.includes('web10-worlds') ? 'this-browser-only' : false })
+    }
   }
 })
 
@@ -255,6 +259,65 @@ test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('cannot draw 3D worlds')
 })
 
+const PAINTBALL = '/games/web10-paintball/?map=rooftops'
+
+test('web10 paintball: map, locker and online screens live in the URL', async ({ page }) => {
+  await page.goto(PAINTBALL)
+  await page.getByRole('button', { name: 'Next map' }).click()
+  await expect(page).toHaveURL(/map=treehouse/)
+  await page.getByRole('button', { name: 'Your shape' }).click()
+  await expect(page).toHaveURL(/screen=locker/)
+  await page.getByRole('button', { name: 'Hat' }).click()
+  await page.getByRole('button', { name: 'crown' }).click()
+  await page.reload()
+  await expect(page.locator('#locker')).toBeVisible()
+  await page.getByRole('button', { name: 'Hat' }).click()
+  await expect(page.getByRole('button', { name: 'crown' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Done' }).click()
+  await page.getByRole('button', { name: 'Play online' }).click()
+  await expect(page).toHaveURL(/screen=online/)
+  await expect(page.locator('#online-note')).toContainText(/cannot be reached|No|Nobody|Looking/)
+})
+
+test('web10 paintball: move, throw, pause and leave', async ({ page }) => {
+  await page.goto(PAINTBALL)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'play')
+  const before = await page.locator('#debug').textContent()
+  await page.keyboard.down('w')
+  await expect.poll(() => page.locator('#debug').textContent()).not.toBe(before)
+  await page.keyboard.up('w')
+  await page.keyboard.down('Enter')
+  await page.waitForTimeout(250)
+  await page.keyboard.up('Enter')
+  await expect(page.locator('#debug')).toContainText(/balls [1-9]/)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await expect(page.locator('#paused')).toBeVisible()
+  await page.getByRole('button', { name: 'Leave game' }).click()
+  await expect(page.locator('body')).toHaveAttribute('data-screen', 'home')
+})
+
+test('web10 paintball: two tabs share a lobby and see each other', async ({ context }) => {
+  const host = await context.newPage()
+  const guest = await context.newPage()
+  await host.goto('/games/web10-paintball/?map=rooftops&screen=online&tab=alice')
+  await host.getByRole('button', { name: 'Start a lobby' }).click()
+  await expect(host.locator('body')).toHaveAttribute('data-screen', 'play')
+  await guest.goto('/games/web10-paintball/?map=rooftops&screen=online&tab=bob&join=alice')
+  await guest.getByRole('button', { name: 'Join game' }).click()
+  await expect(guest.locator('body')).toHaveAttribute('data-screen', 'play')
+  await expect(host.locator('#table')).toContainText('bob')
+  await expect(guest.locator('#table')).toContainText('alice')
+  await host.close()
+  await guest.close()
+})
+
+test('web10 paintball: says so when the browser has no 3D', async ({ page }) => {
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
+  await page.goto(PAINTBALL)
+  await expect(page.getByRole('alert')).toContainText('cannot draw 3D games')
+})
+
 test('Voxel Painter: build, undo, clear', async ({ page }) => {
   await page.goto('/art/voxel-painter/')
   const count = page.locator('#voxel-count')
@@ -322,6 +385,16 @@ test.describe('touch', () => {
     await page.mouse.down()
     await expect(page.locator('#world-place')).not.toHaveText(before!)
     await page.mouse.up()
+  })
+
+  test('web10 paintball: touch controls fit and open scores', async ({ page }) => {
+    await page.goto('/games/web10-paintball/?map=snowfort')
+    await page.getByRole('button', { name: 'Play', exact: true }).tap()
+    await expect(page.locator('#stick')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Throw' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Jump' })).toBeVisible()
+    await page.getByRole('button', { name: 'Scores' }).tap()
+    await expect(page.locator('#scores')).toBeVisible()
   })
 
   test('flag mode plants a flag, and Expert turns to fit the phone', async ({ page }) => {

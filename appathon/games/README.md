@@ -16,8 +16,9 @@ in `../shared/`; each game's rules and state stay in its own folder.
 7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, lives, pause, and restart confirmation.
 8. **Web10 Worlds** — playable voxel building: three seeded worlds, eight wands, day and night,
    autosave in this browser, world files. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).
-9. **web_ball** — parked, not built: a multiplayer ball shooter. Asks and findings
-   are in [`web-ball/NOTES.md`](web-ball/NOTES.md).
+9. **web10 paintball** — playable PG-13 3D ball shooter: eight arenas, customizable floating shapes, bots,
+   ten-minute rounds, invite links, discover-board open lobbies, and web10 WebRTC multiplayer.
+   See [`web10-paintball/NOTES.md`](web10-paintball/NOTES.md).
 
 The separate [`../art/`](../art/) lane holds Voxel Painter, Painter Studio, and
 generative Art Toys. Voxel Painter is a creation tool; Web10 Worlds is the game.
