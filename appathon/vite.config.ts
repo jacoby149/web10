@@ -9,13 +9,28 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
 const gameContracts = ['snake', 'bubble-shooter', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys']
+const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
 
 export default defineConfig({
   root,
   base: './',
   plugins: [react({ include: /drive\/src\/.*\.tsx$/ }), driveFiles(root), {
     name: 'appathon-static-assistant-contracts',
-    generateBundle() {
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const [fileName, chunk] of Object.entries(bundle)) {
+        if (chunk.type === 'asset' && /^(games|art)\/[^/]+\/index\.html$/.test(fileName) && typeof chunk.source === 'string') {
+          chunk.source = chunk.source
+            .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="manifest.json" />')
+            .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="icon.svg" type="image/svg+xml" />')
+            .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="icon-192.png" />')
+        }
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: '_headers',
+        source: readFileSync(resolve(root, '_headers')),
+      })
       for (const hub of hubs) {
         this.emitFile({
           type: 'asset',
@@ -29,6 +44,13 @@ export default defineConfig({
           fileName: `games/${game}/assistant-contract.json`,
           source: readFileSync(resolve(root, `games/${game}/assistant-contract.json`)),
         })
+        for (const asset of storeAssets) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `games/${game}/${asset}`,
+            source: readFileSync(resolve(root, `games/${game}/${asset}`)),
+          })
+        }
       }
       for (const tool of artContracts) {
         this.emitFile({
@@ -36,6 +58,13 @@ export default defineConfig({
           fileName: `art/${tool}/assistant-contract.json`,
           source: readFileSync(resolve(root, `art/${tool}/assistant-contract.json`)),
         })
+        for (const asset of storeAssets) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `art/${tool}/${asset}`,
+            source: readFileSync(resolve(root, `art/${tool}/${asset}`)),
+          })
+        }
       }
     },
   }],
@@ -66,8 +95,7 @@ export default defineConfig({
         voxelPainter: resolve(root, 'art/voxel-painter/index.html'),
         painterStudio: resolve(root, 'art/painter-studio/index.html'),
         artToys: resolve(root, 'art/art-toys/index.html'),
-        drive: resolve(root, 'drive/index.html'),
-        driveHolder: resolve(root, 'drive/holder.html'),
+        ...(process.env.BUILD_DRIVE === '1' ? { drive: resolve(root, 'drive/index.html'), driveHolder: resolve(root, 'drive/holder.html') } : {}),
         hubs: resolve(root, 'hubs/index.html'),
         chesshub: resolve(root, 'hubs/chesshub/index.html'),
         musichub: resolve(root, 'hubs/musichub/index.html'),

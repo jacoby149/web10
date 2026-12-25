@@ -12,7 +12,7 @@ works is in [README.md](README.md).
 
 ## Before other people use it
 
-1. Deploy the 6.53.1 API fix first, or turning off a link does nothing.
+1. Deploy the 6.56.1 API fix first, or turning off a link does nothing.
 2. Set up the `drive.` and `craft.` addresses. Confirm the content policy there.
 3. Open and save 20 real files each in Sheets, Slides and Docs. If more than 2
    lose data or look badly wrong, stop and rethink that editor. So far only small

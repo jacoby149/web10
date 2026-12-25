@@ -1,0 +1,29 @@
+/*/manifest.json
+  Content-Type: application/manifest+json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/*/*/manifest.json
+  Content-Type: application/manifest+json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/*/*/icon.svg
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/*/*/icon-192.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/*/*/icon-512.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/*/*/assistant-contract.json
+  Content-Type: application/json; charset=utf-8
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable

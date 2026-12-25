@@ -28,7 +28,7 @@ invite-only group for it and attaches the file and its versions. Viewers get
 `readAll` only. Drive ignores versions not written by the file's owner, because
 any member could attach one. The node operator can technically read stored files.
 
-Turning sharing off relies on the 6.53.1 API fix. **Do not run Drive against an
+Turning sharing off relies on the 6.56.1 API fix. **Do not run Drive against an
 older node:** there, someone with the link keeps access after it is turned off.
 
 ## Editors
@@ -68,7 +68,8 @@ The Social test also needs web10-social running, with its address in
 
 ## Hosting
 
-Not deployed. It needs `drive.` and `craft.` addresses serving the same build,
+Not deployed, and left out of the normal Appathon build so it can't go live on
+`games.web10.app` by accident. `BUILD_DRIVE=1 bun run build` includes it. It needs `drive.` and `craft.` addresses serving the same build,
 the ArtCraft files (`DRIVE_BUNDLE_CRAFT=1` copies them into the build), and the
 `/craft/` content policy from `vite-plugin.ts`. Addresses can be set with
 `VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`, `VITE_CRAFT_ORIGIN`, `VITE_DRIVE_ORIGIN`

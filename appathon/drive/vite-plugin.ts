@@ -48,6 +48,7 @@ export function driveFiles(root: string): Plugin {
     configureServer(server) { server.middlewares.use(serve) },
     configurePreviewServer(server) { server.middlewares.use(serve) },
     generateBundle() {
+      if (process.env.BUILD_DRIVE !== '1') return
       this.emitFile({ type: 'asset', fileName: 'drive/wapi.js', source: readFileSync(wapi) })
       for (const name of readdirSync(fonts, { recursive: true, encoding: 'utf8' })) {
         const path = join(fonts, name)
@@ -56,7 +57,7 @@ export function driveFiles(root: string): Plugin {
     },
     writeBundle(options) {
       // Opt-in: the builds add about 1 GB. Hosts can also serve .craft directly.
-      if (process.env.DRIVE_BUNDLE_CRAFT === '1' && existsSync(craft)) cpSync(craft, join(options.dir!, 'craft'), { recursive: true })
+      if (process.env.BUILD_DRIVE === '1' && process.env.DRIVE_BUNDLE_CRAFT === '1' && existsSync(craft)) cpSync(craft, join(options.dir!, 'craft'), { recursive: true })
     },
   }
 }
