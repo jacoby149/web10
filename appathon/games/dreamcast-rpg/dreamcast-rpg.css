@@ -1,0 +1,220 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/inter";
+
+:root {
+  --bg-solid: #0d1118;
+  --bg: radial-gradient(circle at 50% 0, #1f2a3d, #0d1118 68%);
+  --ink: #f8fafc;
+  --muted: #9fb0c8;
+  --gold: #f5b942;
+  --gold-soft: #fde68a;
+  --good: #4ade80;
+  --bad: #f87171;
+  --font: "Inter Variable", "Inter", system-ui, sans-serif;
+  --title: 700 18px/1.15 "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --focus: #f5b942;
+  --hover: rgb(255 255 255 / 0.12);
+  --dialog-bg: #161d29;
+  --dialog-radius: 14px;
+  --dialog-border: 1px solid rgb(245 185 66 / 0.4);
+  --btn: #f5b942;
+  --btn-ink: #0d1118;
+  --btn-radius: 10px;
+}
+
+.hud {
+  display: grid;
+  width: min(100%, 960px);
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 6px;
+  padding: 0 4px;
+}
+
+.hud p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.25;
+}
+
+.hud strong {
+  display: block;
+  color: var(--ink);
+  font-family: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-tools { display: flex; gap: 6px; }
+
+.chip {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 1px solid rgb(159 176 200 / 0.34);
+  border-radius: 999px;
+  color: var(--ink);
+  background: rgb(13 17 24 / 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--gold);
+  color: #0d1118;
+  background: var(--gold);
+}
+
+.fit { position: relative; overflow: hidden; }
+
+#dc-canvas {
+  width: min(100cqw, 160cqh);
+  height: min(62.5cqw, 100cqh);
+  border: 2px solid rgb(245 185 66 / 0.45);
+  border-radius: 10px;
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.56);
+  image-rendering: pixelated;
+}
+
+.banner-bar {
+  width: min(100%, 960px);
+  margin: 6px auto 0;
+  padding: 6px 12px;
+  border: 1px solid rgb(245 185 66 / 0.25);
+  border-radius: 10px;
+  color: var(--gold-soft);
+  background: rgb(15 20 30 / 0.8);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.dpad {
+  display: none;
+  grid-template-columns: repeat(3, 46px);
+  grid-template-rows: repeat(2, 42px);
+  gap: 4px;
+  justify-content: center;
+  margin: 6px auto 0;
+}
+
+.dpad button {
+  border: 1px solid rgb(245 185 66 / 0.45);
+  border-radius: 10px;
+  color: var(--gold-soft);
+  background: rgb(22 29 41 / 0.88);
+  font-size: 14px;
+}
+
+.dpad .up { grid-column: 2; grid-row: 1; }
+.dpad .left { grid-column: 1; grid-row: 2; }
+.dpad .down { grid-column: 2; grid-row: 2; }
+.dpad .right { grid-column: 3; grid-row: 2; }
+
+.modal-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgb(6 9 16 / 0.72);
+  backdrop-filter: blur(5px);
+}
+
+.panel-box {
+  width: min(100%, 540px);
+  padding: 18px;
+  border: 1px solid rgb(245 185 66 / 0.6);
+  border-radius: 14px;
+  background: #141b26;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.6);
+}
+
+.panel-box h2 {
+  margin: 0 0 12px;
+  color: var(--gold);
+  font: 700 18px/1.2 "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+}
+
+.versus {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.vs-badge { color: var(--gold-soft); font-size: 14px; letter-spacing: 0.08em; }
+
+.fighter-card {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 12px;
+  background: #0d121c;
+  font-size: 12px;
+  text-align: center;
+}
+
+.fighter-card canvas { width: 88px; height: 88px; image-rendering: pixelated; }
+
+.hp-bar { width: 100%; height: 8px; overflow: hidden; border-radius: 999px; background: #273142; }
+.hp-bar span { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 180ms ease-out; }
+.hp-bar.enemy span { background: linear-gradient(90deg, #ef4444, #fca5a5); }
+
+.log-box {
+  max-height: 76px;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  overflow-y: auto;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-radius: 8px;
+  background: #0a0e16;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.log-box p { margin: 0 0 3px; }
+.log-box .good { color: var(--good); }
+.log-box .bad { color: var(--bad); }
+.log-box .gold { color: var(--gold-soft); }
+
+.combat-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.combat-actions .btn { font-size: 13px; padding: 0 12px; }
+
+.loot-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.item-box { padding: 12px; border: 2px solid rgb(255 255 255 / 0.16); border-radius: 10px; background: #0d121c; font-size: 12px; }
+.item-box.rarity-uncommon { border-color: #4ade80; }
+.item-box.rarity-rare { border-color: #38bdf8; }
+.item-box.rarity-mythic { border-color: #c084fc; }
+.item-box h3 { margin: 0 0 4px; font-size: 13px; color: var(--ink); }
+.item-box .meta { margin: 0 0 6px; color: var(--muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; }
+.delta-pos { color: var(--good); }
+.delta-neg { color: var(--bad); }
+
+.gear-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; font-size: 12px; }
+.gear-slot { padding: 7px 9px; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 8px; background: #0c1018; }
+.gear-slot strong { display: block; color: var(--gold-soft); font-size: 11px; }
+.gear-slot span { color: var(--muted); font-size: 11px; }
+
+.stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-bottom: 12px; font-size: 12px; }
+.stat-row { display: flex; justify-content: space-between; border-bottom: 1px solid rgb(255 255 255 / 0.08); padding-bottom: 2px; }
+
+@media (max-width: 720px) {
+  .bar h1 { font-size: 15px; }
+  .bar .icon { width: 34px; height: 38px; }
+  .hud { grid-template-columns: auto 1.25fr auto auto; gap: 6px 12px; }
+  .hud strong { font-size: 13px; white-space: nowrap; }
+  .hud-tools { grid-column: 1 / -1; justify-content: space-between; }
+  .chip { flex: 1; padding: 4px 8px; font-size: 11px; }
+  .dpad { display: grid; }
+  .loot-compare { grid-template-columns: 1fr; }
+}

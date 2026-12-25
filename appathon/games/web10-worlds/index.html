@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#4a93d6" />
+    <meta name="description" content="Floating islands, a bag of blocks and eight wands." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <title>Web10 Worlds · web10 games</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./web10-worlds.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body data-mode="title">
+    <canvas id="world-canvas" tabindex="-1" aria-label="The world"></canvas>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <span></span>
+      <div class="actions">
+        <button class="icon playing" id="undo" type="button" aria-label="Undo" title="Undo (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+        <button class="icon playing" id="redo" type="button" aria-label="Redo" title="Redo (Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+        <button class="icon" id="hour" type="button" aria-label="Change the time of day" title="Time of day (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 1.500v2M12 20.500v2M1.500 12h2M20.500 12h2M4.600 4.600 6 6M18 18l1.400 1.400M4.600 19.400 6 18M18 6l1.400-1.400"/></svg></button>
+        <button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.200-1.500 2.300M12 18.500v.01"/></svg></button>
+        <button class="icon playing" id="pause" type="button" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+      </div>
+    </header>
+
+    <main class="title" id="title">
+      <h1>Web10<br />Worlds</h1>
+      <div class="types" id="types" role="group" aria-label="Kind of world">
+        <button type="button" data-type="skylands">Skylands</button><button type="button" data-type="island">Island</button><button type="button" data-type="meadow">Meadow</button>
+      </div>
+      <form class="seed" id="seed-form"><label for="seed">World number</label><input id="seed" inputmode="numeric" maxlength="10" autocomplete="off" /><button type="button" id="shuffle">New world</button></form>
+      <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="menu-open" type="button">Save and open</button></div>
+    </main>
+
+    <div class="hud" id="hud">
+      <div class="cross" id="cross" aria-hidden="true"></div>
+      <div class="stick touch" id="stick" aria-hidden="true"><i></i></div>
+      <div class="pad touch"><button type="button" id="rise" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 14 7-7 7 7"/></svg></button><button type="button" id="sink" aria-label="Go down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 10 7 7 7-7"/></svg></button><button type="button" id="fly" aria-pressed="false">Fly</button></div>
+      <div class="foot">
+        <p id="toast" role="status"></p>
+        <div class="place" id="place" hidden><button type="button" id="place-no">Cancel</button><button type="button" id="place-yes">Build</button></div>
+        <div class="row">
+          <div class="action touch" role="group" aria-label="What a tap does"><button type="button" data-dig="0" aria-pressed="true">Build</button><button type="button" data-dig="1" aria-pressed="false">Dig</button></div>
+          <button class="wand" id="wand" type="button" title="Blocks and wands (E)"></button>
+          <div class="slots" id="slots" role="group" aria-label="Blocks"></div>
+          <button class="bag" id="bag" type="button" aria-label="All blocks" title="Blocks and wands (E)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <p class="broken" id="broken" role="alert" hidden></p>
+    <output class="sr" id="world-changed">0</output><output class="sr" id="world-place"></output>
+
+    <dialog id="kit" aria-labelledby="kit-title">
+      <h2 id="kit-title">Wands</h2>
+      <div class="wands" id="wands" role="group" aria-label="Wands"></div>
+      <h2>Blocks</h2>
+      <div class="blocks" id="blocks" role="group" aria-label="All blocks"></div>
+      <form method="dialog"><button class="btn ghost">Close</button></form>
+    </dialog>
+    <dialog id="menu" aria-labelledby="menu-title">
+      <h2 id="menu-title">Save and open</h2>
+      <p>Your building is kept in this browser. Save a file to keep it anywhere else.</p>
+      <div class="file"><button class="btn" id="save-file" type="button">Save world</button><label class="btn">Open world<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear my building</button></div>
+      <p id="file-status" role="status"></p>
+      <div id="shelf-wrap"><h2>Your worlds</h2><ul class="worlds" id="worlds"></ul></div>
+      <form method="dialog"><button class="btn ghost">Close</button></form>
+    </dialog>
+    <dialog id="clear-dialog" aria-labelledby="clear-title">
+      <h2 id="clear-title">Clear everything you built here?</h2>
+      <p>The ground goes back to how you found it. This cannot be undone.</p>
+      <form method="dialog"><button class="btn ghost" value="cancel">Keep it</button><button class="btn" value="clear">Clear</button></form>
+    </dialog>
+    <dialog id="replace-dialog" aria-labelledby="replace-title">
+      <h2 id="replace-title">You already built in this world</h2>
+      <p>Opening the file replaces that building.</p>
+      <form method="dialog"><button class="btn ghost" value="cancel">Keep mine</button><button class="btn" value="replace">Open the file</button></form>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <dl class="keys mouse">
+        <div><dt>W A S D</dt><dd>Walk. Hold Shift to run.</dd></div>
+        <div><dt>Space</dt><dd>Jump. Twice to fly, then C goes down.</dd></div>
+        <div><dt>Right click</dt><dd>Build</dd></div>
+        <div><dt>Left click</dt><dd>Dig</dd></div>
+        <div><dt>E</dt><dd>All blocks and wands. Q takes the next wand.</dd></div>
+        <div><dt>1 to 9</dt><dd>Pick a block. Middle click copies one.</dd></div>
+        <div><dt>Z, Y</dt><dd>Undo, redo</dd></div>
+        <div><dt>Arrows</dt><dd>Look. Enter builds, Backspace digs.</dd></div>
+      </dl>
+      <ul class="touch"><li>Left thumb walks. Drag anywhere else to look.</li><li>Tap to build. Switch to Dig to take blocks away.</li><li>Fly lifts you up, and the arrows move you up and down.</li></ul>
+      <p>Box, Walls, Ball and Line need two corners: one click for each. Look up to pull the shape higher.</p>
+      <form method="dialog"><button class="btn">Got it</button></form>
+    </dialog>
+  </body>
+</html>
