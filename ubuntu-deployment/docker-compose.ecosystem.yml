@@ -132,6 +132,8 @@ services:
         REACT_APP_AUTH_ORIGIN: ${AUTH_ORIGIN:?e.g. https://auth.dev.web10.app}
         REACT_APP_RTC_ORIGIN: ${RTC_ORIGIN:?e.g. https://rtc.dev.web10.app}
         REACT_APP_DEFAULT_API: ${API_HOST:?host only, e.g. api.dev.web10.app}
+        # Optional same-site password-gate mode (DEMO2); empty/unset = off.
+        REACT_APP_GATE_CREDENTIALS: ${GATE_CREDENTIALS:-}
     environment:
       PORT: "80"
     restart: unless-stopped
@@ -165,6 +167,9 @@ services:
         VITE_API_ORIGIN: ${API_ORIGIN}
         VITE_AUTH_ORIGIN: ${AUTH_ORIGIN}
         VITE_RTC_ORIGIN: ${RTC_ORIGIN}
+        # Optional same-site password-gate mode (DEMO2); empty/unset = off.
+        VITE_GATE_CREDENTIALS: ${GATE_CREDENTIALS:-}
+        VITE_GATE_MEDIA_ORIGIN: ${GATE_MEDIA_ORIGIN:-}
     environment:
       # Link-preview edge split (KB: media/thumbnailing.md): the social nginx
       # proxies a social permalink to the SOCIAL APP'S OWN preview server (a

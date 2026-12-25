@@ -10,7 +10,7 @@ import { ensureCloseFriends, ensureFollowers, getDiscoverGroupId } from '@/data/
 import { actingPostGroups } from '@/data/actingIdentity';
 import type { resumableTransfer as TransferFactory } from '@/lib/resumableTransfer';
 import { uploadAttempt } from '@/lib/uploadSession';
-import { API_ORIGIN } from '@/lib/origins';
+import { API_ORIGIN, gateFetchInit } from '@/lib/origins';
 import { useComposer } from './ComposerContext';
 import { toast } from '@/components/shared/Toast';
 import { mentionedUsernames } from '@/data/mentions';
@@ -222,7 +222,8 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
       discovering = true;
       console.log('[upload] capability discovery started');
       try {
-        const response = await fetch(`${API_ORIGIN}/v3/media/uploads/capabilities`);
+        const capabilitiesUrl = `${API_ORIGIN}/v3/media/uploads/capabilities`;
+        const response = await fetch(capabilitiesUrl, gateFetchInit(capabilitiesUrl));
         if (!response.ok) throw new Error('Upload capability discovery unavailable');
         const capability = await response.json();
         if (cancelled) return;

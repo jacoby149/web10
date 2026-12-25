@@ -84,11 +84,12 @@
     const fallback = `Request failed: ${status} ${statusText}`.trim();
     return new Web10Error(detail ?? fallback, status, body || undefined);
   }
-  async function authPost(url, body) {
+  async function authPost(url, body, credentials) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
+      ...credentials ? { credentials } : {}
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
@@ -96,7 +97,7 @@
     }
     return res.json();
   }
-  async function authGet(url, params) {
+  async function authGet(url, params, credentials) {
     const qs = new URLSearchParams;
     for (const [k, v] of Object.entries(params ?? {})) {
       if (v != null)
@@ -104,7 +105,11 @@
     }
     const sep = url.includes("?") ? "&" : "?";
     const full = qs.toString() ? `${url}${sep}${qs.toString()}` : url;
-    const res = await fetch(full, { method: "GET", headers: { Accept: "application/json" } });
+    const res = await fetch(full, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      ...credentials ? { credentials } : {}
+    });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       throw httpError(res.status, res.statusText, text);
@@ -264,14 +269,21 @@
       apiOrigin,
       token: options.token ?? readTokenCookie(),
       rtcServer,
-      iceServers: options.iceServers
+      iceServers: options.iceServers,
+      credentials: options.credentials
     };
+    function post(url, body) {
+      return state.credentials ? authPost(url, body, state.credentials) : authPost(url, body);
+    }
+    function get(url, params) {
+      return state.credentials ? authGet(url, params, state.credentials) : authGet(url, params);
+    }
     async function v3Post(action, body) {
       const token = state.token ?? readTokenCookie();
       if (!token) {
         throw new Web10Error("No token available. Call login() or setToken() first.", 401);
       }
-      return authPost(`${apiOrigin}/v3/${action}`, { ...body, token });
+      return post(`${apiOrigin}/v3/${action}`, { ...body, token });
     }
     function pingAppRegister() {
       if (typeof window === "undefined" || typeof window.location?.href !== "string")
@@ -286,7 +298,8 @@
         fetch(`${apiOrigin}/v3/apps/register`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ body })
+          body: JSON.stringify({ body }),
+          ...state.credentials ? { credentials: state.credentials } : {}
         }).catch(() => {});
       } catch {}
     }
@@ -315,7 +328,7 @@
     }
     const oauthState = { refresh_token: readRefreshTokenCookie() };
     async function oauthTokenRequest(body) {
-      const res = await authPost(`${apiOrigin}/v3/oauth/token`, body);
+      const res = await post(`${apiOrigin}/v3/oauth/token`, body);
       this.setToken(res.access_token);
       currentClientId();
       oauthState.refresh_token = res.refresh_token || null;
@@ -467,12 +480,12 @@
       },
       oauth,
       async login(username, password, site) {
-        const res = await authPost(`${apiOrigin}/v3/login`, { username, password, site: site ?? window?.location?.hostname ?? "web10" });
+        const res = await post(`${apiOrigin}/v3/login`, { username, password, site: site ?? window?.location?.hostname ?? "web10" });
         this.setToken(res.token);
         return res;
       },
       async signup(username, password, phone, email, analytics_context) {
-        return authPost(`${apiOrigin}/v3/signup`, { username, password, phone, email, ...analytics_context ? { analytics_context } : {} });
+        return post(`${apiOrigin}/v3/signup`, { username, password, phone, email, ...analytics_context ? { analytics_context } : {} });
       },
       async getProfile() {
         return v3Post("profile", {});
@@ -539,14 +552,14 @@
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/read`, payload);
+        return post(`${apiOrigin}/v3/read`, payload);
       },
       async readRefCounts(collection, opts) {
         const payload = { service: collection, groups: opts.groups, ref: opts.ref, count: true };
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/read`, payload);
+        return post(`${apiOrigin}/v3/read`, payload);
       },
       async trackContentEvent(docId, opts) {
         const payload = {
@@ -560,7 +573,7 @@
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/trackContentEvent`, payload);
+        return post(`${apiOrigin}/v3/trackContentEvent`, payload);
       },
       async contentAnalytics(opts) {
         const payload = { service: opts.service };
@@ -569,14 +582,14 @@
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/contentAnalytics`, payload);
+        return post(`${apiOrigin}/v3/contentAnalytics`, payload);
       },
       async contentViews(opts) {
         const payload = { service: opts.service, doc_ids: opts.docIds, groups: opts.groups };
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/contentViews`, payload);
+        return state.credentials ? authPost(`${apiOrigin}/v3/contentViews`, payload, state.credentials) : authPost(`${apiOrigin}/v3/contentViews`, payload);
       },
       async readById(docId, collection, opts) {
         const payload = { doc_id: docId, service: collection };
@@ -585,7 +598,7 @@
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/read`, payload);
+        return post(`${apiOrigin}/v3/read`, payload);
       },
       async query(sql, opts) {
         const payload = { sql };
@@ -602,7 +615,7 @@
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/query`, payload);
+        return state.credentials ? authPost(`${apiOrigin}/v3/query`, payload, state.credentials) : authPost(`${apiOrigin}/v3/query`, payload);
       },
       async listPeopleDirectory(opts) {
         const payload = {};
@@ -615,7 +628,7 @@
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
-        return authPost(`${apiOrigin}/v3/users/directory`, payload);
+        return post(`${apiOrigin}/v3/users/directory`, payload);
       },
       async update(docId, body, opts) {
         const payload = { doc_id: docId, body };
@@ -751,7 +764,7 @@
         return v3Post("groups/members/list", body);
       },
       async byUserGroups(user, opts) {
-        return authGet(`${apiOrigin}/v3/groups/by-user`, {
+        return get(`${apiOrigin}/v3/groups/by-user`, {
           user,
           tag: opts?.tag,
           limit: opts?.limit,
@@ -862,11 +875,11 @@
         if (!token) {
           throw new Web10Error("No token available. Call login() or setToken() first.", 401);
         }
-        const res = await authPost(`${apiOrigin}/ice`, { token });
+        const res = await post(`${apiOrigin}/ice`, { token });
         return res.iceServers;
       },
       async registerApp(app) {
-        return authPost(`${apiOrigin}/v3/apps/register`, { body: app });
+        return post(`${apiOrigin}/v3/apps/register`, { body: app });
       },
       async getApps() {
         return v3Post("apps/list", {});

@@ -22,7 +22,7 @@
 
 import { createV3Client, readTokenCookie, type V3Client } from 'web10-npm';
 import { invalidateMediaRecovery, withMediaRecovery } from '@web10/discover/media-recovery';
-import { API_ORIGIN, RTC_HOST } from '../lib/origins';
+import { API_ORIGIN, RTC_HOST, gateCredentialsOption } from '../lib/origins';
 
 export {
   cookieDict,
@@ -74,7 +74,8 @@ let v3Client: V3Client | null = null;
 
 export function getV3Client(): V3Client {
   if (!v3Client) {
-    const client = createV3Client({ apiOrigin: API_ORIGIN, rtcServer: RTC_HOST });
+    const credentials = gateCredentialsOption();
+    const client = createV3Client({ apiOrigin: API_ORIGIN, rtcServer: RTC_HOST, ...(credentials ? { credentials } : {}) });
     v3Client = withMediaRecovery(client, () => JSON.stringify([client.state?.apiOrigin || API_ORIGIN, client.state?.token, readTokenCookie()]));
   }
   return v3Client;

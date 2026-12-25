@@ -10,9 +10,12 @@ import '@fontsource-variable/space-grotesk'
 import '@fontsource-variable/jetbrains-mono'
 import './index.css'
 import { getThemeStore } from './lib/theme'
+import { installNodeTheme } from './lib/nodeTheme'
 
 // Startup script sets first paint; the shared store owns live OS/tab updates.
 getThemeStore()
+// Apply configured node theme stylesheet + brand metadata (default = web10).
+installNodeTheme()
 
 // Runtime config is authoritative. PostHog receives only a route template,
 // never the authenticator's credential-bearing query string.

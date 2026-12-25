@@ -11,3 +11,8 @@ secrets/
 *.htpasswd
 *.pem
 *.key
+gate/authelia-configuration.yml
+gate/users_database.yml
+gate/nginx-demo-front.conf
+gate/data/
+gate/instances/

@@ -1,0 +1,78 @@
+# Parameterized Authelia v4.39.12 config template for per-deployment demo gates.
+# Rendered per instance by `init-demo-gate.sh` into `instances/<stack>/authelia-configuration.yml`
+# (gitignored). Secrets are supplied out of band via AUTHELIA_*_FILE environment
+# variables in docker-compose.gate.yml — never commit secrets or real hashes.
+
+theme: light
+
+server:
+  # Mount on `/_gate/` of the deployment's own hostname — zero extra DNS records
+  # or TLS SANs per demo.
+  address: 'tcp://:9091/_gate'
+  buffers:
+    read: 4096
+    write: 4096
+
+log:
+  level: info
+  format: text
+
+# No SMTP needed for a single-password demo gate. Keep notification logs inside
+# the instance's private data directory.
+notifier:
+  disable_startup_check: true
+  filesystem:
+    filename: /data/notification.txt
+
+storage:
+  # encryption_key comes from AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE.
+  local:
+    path: /data/db.sqlite3
+
+# Brute-force protection (Authelia built-in).
+regulation:
+  max_retries: 5
+  find_time: 2m
+  ban_time: 10m
+
+authentication_backend:
+  file:
+    path: /config/users_database.yml
+    watch: false
+    password:
+      algorithm: argon2
+      argon2:
+        variant: argon2id
+        iterations: 3
+        memory: 65536
+        parallelism: 4
+        key_length: 32
+        salt_length: 16
+
+session:
+  # secret comes from AUTHELIA_SESSION_SECRET_FILE.
+  # Cookie name and domain are BOTH unique per deployment so unlocking one demo
+  # (e.g. demo-a.example.com) never unlocks another (e.g. demo-b.example.com).
+  name: ${GATE_COOKIE_NAME}
+  same_site: lax
+  inactivity: 4h
+  expiration: 24h
+  remember_me: 7d
+  cookies:
+    - domain: ${DEMO_DOMAIN}
+      authelia_url: 'https://${DEMO_DOMAIN}/_gate'
+      default_redirection_url: 'https://${DEMO_DOMAIN}/'
+      name: ${GATE_COOKIE_NAME}
+      same_site: lax
+      inactivity: 4h
+      expiration: 24h
+      remember_me: 7d
+
+# Fail closed: deny anything not explicitly matching THIS deployment's domain.
+access_control:
+  default_policy: deny
+  rules:
+    - domain:
+        - ${DEMO_DOMAIN}
+        - '*.${DEMO_DOMAIN}'
+      policy: one_factor

@@ -12,7 +12,7 @@ import AppearancePage from './components/Settings/Appearance';
 import ConsentView from './components/Consent/ConsentView';
 import OauthConsentView from './components/Oauth/OauthConsentView';
 import GroupsPage from './components/Groups/GroupsPage';
-import { config } from './config';
+import { config, gateFetchInit } from './config';
 import { contactHandoff } from './lib/contactHandoff';
 
 function StatusBar({ I }: { I: Record<string, any> }) {
@@ -78,7 +78,8 @@ function App() {
     const isLocal = host === "localhost" || host === "127.0.0.1" || host.endsWith(".localhost");
     const provider = decoded?.provider || (isLocal ? "api.localhost" : config.REACT_APP_DEFAULT_API);
     const protocol = window.location.protocol;
-    fetch(`${protocol}//${provider}/ready`)
+    const readyUrl = `${protocol}//${provider}/ready`;
+    fetch(readyUrl, gateFetchInit(readyUrl))
       .then(r => r.json())
       .then(data => {
         I.nodeConfigured = data.configured || false;
