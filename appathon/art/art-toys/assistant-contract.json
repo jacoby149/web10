@@ -1,0 +1,18 @@
+{
+  "contract_version": "appathon-local-art-0.1",
+  "app": "Art Toys",
+  "status": "local-art-tool",
+  "purpose": "Play with kaleidoscope, flow-field, and wave-grid generative art toys locally with explicit PNG/JSON export.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_parameters", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "update_parameters", "effect": "local-art-edit", "confirmation_required": false },
+    { "id": "export_local_file", "effect": "local-download", "confirmation_required": false },
+    { "id": "publish_to_social", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Seeds, canvas output, and settings remain local to the page session.",
+    "No web10 account, provider, or API is accessed."
+  ]
+}

@@ -118,11 +118,14 @@ contract itself is not defined:
   discovers an app's capabilities. See
   [`app-store/overview.md`](../web10-v3/app-store/overview.md) and
   [`sdk/api.md`](../web10-v3/sdk/api.md).
-- **Appathon! now has static UI prototypes.** [`appathon!/`](../../appathon!/README.md)
-  contains ChessHub, MusicHub, StreamHub, and GamesHub pages plus illustrative
-  `assistant-contract.json` files. They use fixtures only: no provider/web10
-  API, authentication, persistent user data, or Social post is implemented.
-  They test the human/assistant affordances and boundaries, not a live agent
+- **Appathon now has a static TypeScript/Vite suite.** [`appathon/`](../../appathon/README.md)
+  organizes games, hubs, and shared code. ChessHub, MusicHub, StreamHub,
+  GamesHub, and TorahHub remain fixture-based prototypes; Bubble Shooter is a
+  local game, and Snake links to the existing live web10 demo. The shared
+  Social-context interface has a fixture picker for explicitly selected
+  profile/people/group metadata, but no live adapter. No provider connection,
+  web10 account read/write, or Social post is implemented in this suite. These
+  pages test human/assistant affordances and boundaries, not a live agent
   integration or the standard app contract.
 - **Browser apps and delegated OAuth are distinct paths.** A user-opened web10
   app can use the normal browser sign-in/SDK flow. D92 and

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#8fd3f0" />
+    <meta name="description" content="Build small worlds out of blocks." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <title>Voxel Painter · web10 art</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./voxel-painter.css" />
+    <script type="module" src="./tool.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 art</a>
+      <h1>Voxel Painter</h1>
+      <div class="actions"><button class="icon" id="voxel-undo" type="button" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="icon" id="voxel-redo" type="button" aria-label="Redo" title="Redo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button><button class="icon" id="help-open" type="button" aria-label="Help" title="Help"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.200-1.500 2.300M12 18.500v.01"/></svg></button></div>
+    </header>
+    <main class="stage">
+      <div class="fit"><canvas id="voxel-canvas" aria-label="Block canvas"></canvas><button class="turn left" id="voxel-rotate-left" type="button" aria-label="Turn left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 19V9H5M10 3 4 9l6 6"/></svg></button><button class="turn right" id="voxel-rotate-right" type="button" aria-label="Turn right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9h15M14 3l6 6-6 6"/></svg></button></div>
+      <div class="palette" id="voxel-palette" role="group" aria-label="Blocks"></div>
+      <div class="tools"><div role="group" aria-label="Tools"><button type="button" data-voxel-tool="add">Build</button><button type="button" data-voxel-tool="paint">Paint</button><button type="button" data-voxel-tool="erase">Dig</button></div><button type="button" id="voxel-menu-open">File</button></div>
+      <p class="sr" id="voxel-status" role="status"></p><output class="sr" id="voxel-count"></output>
+    </main>
+    <dialog id="voxel-menu" aria-labelledby="voxel-menu-title">
+      <h2 id="voxel-menu-title">File</h2>
+      <div class="file"><button class="btn" id="voxel-export-png" type="button">Save picture</button><button class="btn" id="voxel-export-json" type="button">Save build</button><label class="btn">Open build<input class="sr" id="voxel-import" type="file" accept=".json,application/json" /></label><button class="btn" type="button" data-voxel-preset="island">Island</button><button class="btn" type="button" data-voxel-preset="tower">Tower</button><button class="btn" id="voxel-clear" type="button">Clear</button></div>
+      <p id="voxel-file-status" role="status"></p>
+      <form method="dialog"><button class="btn ghost">Close</button></form>
+    </dialog>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Voxel Painter</h2>
+      <ul><li>Tap the ground or the side of a block to build.</li><li>Paint recolours. Dig, or right-click, removes.</li><li>Use the arrows to walk around it.</li><li>File holds pictures, saved builds and starters.</li></ul>
+      <form method="dialog"><button class="btn">Got it</button></form>
+    </dialog>
+    <dialog id="voxel-clear-dialog" aria-labelledby="voxel-clear-dialog-title">
+      <h2 id="voxel-clear-dialog-title">Knock it all down?</h2>
+      <form method="dialog"><button class="btn ghost" value="cancel">Keep it</button><button class="btn" value="clear">Clear</button></form>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#22060c" />
+    <meta name="description" content="Spider Solitaire. Eight runs to clear." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <title>Spider · web10 games</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="../../shared/cards.css" />
+    <link rel="stylesheet" href="./spider.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <h1>Spider</h1>
+      <div class="actions"><button class="icon" id="spider-hint" type="button" aria-label="Hint" title="Hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.6.500.9 1 .9 1.600h5.200c0-.6.3-1.100.9-1.600A6 6 0 0 0 12 3Z"/></svg></button><button class="icon" id="spider-undo" type="button" aria-label="Undo" title="Undo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button><button class="icon" id="spider-restart" type="button" aria-label="New deal" title="New deal"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6"/></svg></button><button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.200-1.500 2.300M12 18.500v.01"/></svg></button></div>
+    </header>
+    <main class="stage">
+      <div class="table" id="spider-board" aria-label="Spider table"></div>
+      <div class="tray">
+        <div class="segment" role="group" aria-label="Suits"><button type="button" data-suit-count="1" aria-label="1 suit">♠</button><button type="button" data-suit-count="2" aria-label="2 suits">♠♥</button><button type="button" data-suit-count="4" aria-label="4 suits">♠♥♣♦</button></div>
+        <div class="stats"><span>Runs <strong id="spider-sets">0/8</strong></span><span class="wide">Moves <strong id="spider-moves">0</strong></span><span class="wide">Score <strong id="spider-score">500</strong></span></div>
+        <button class="deal" id="spider-deal" type="button"></button>
+      </div>
+      <div class="won" id="spider-won" hidden><strong>Web cleared</strong><button class="btn" id="spider-again" type="button">Deal again</button></div>
+      <p class="toast" id="spider-status" role="status"></p>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <ul><li>Tap a card and it goes to the best spot, or drag it yourself.</li><li>Stack downwards in any suit. Only a matching suit moves together.</li><li>King to Ace in one suit clears the run. Clear eight.</li><li>Stuck? Deal another row. Every column needs a card first.</li><li>Keys: D deals, H hints, U undoes.</li></ul>
+      <form method="dialog"><button class="btn">Play</button></form>
+    </dialog>
+    <dialog id="spider-restart-dialog" aria-labelledby="spider-restart-dialog-title">
+      <h2 id="spider-restart-dialog-title">Leave this deal?</h2>
+      <form method="dialog"><button class="btn ghost" value="cancel">Keep playing</button><button class="btn" value="restart">New deal</button></form>
+    </dialog>
+  </body>
+</html>

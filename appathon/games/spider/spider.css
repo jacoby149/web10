@@ -1,0 +1,39 @@
+@import "@fontsource/cinzel/700.css";
+
+:root {
+  --web: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' fill='none' stroke='%23fff' stroke-opacity='.17'%3E%3Cpath d='M400 0 0 40M400 0 30 190M400 0 120 310M400 0 250 385M400 0 370 400M400 0H0'/%3E%3Cpath d='M320 0q6 6 0 8 8 12 6 30 14 4 14 30 16-2 28 14 14-8 26 0M230 0q10 10 1 17 14 24 14 63 26 10 33 59 30-2 49 29 28-12 60-2M130 0q14 14 3 27 20 36 24 98 38 20 58 85 46-2 75 45 44-18 95-3M30 0q20 18 3 37 28 50 37 133 50 32 80 107 62 0 101 62 60-24 128-4'/%3E%3C/svg%3E");
+  --bg-solid: #22060c;
+  --bg: var(--web) right top / min(78vw, 560px) no-repeat, radial-gradient(ellipse at 40% 25%, #6c1526, #330912 58%, #170307);
+  --ink: #f1dcd6;
+  --font: Optima, Candara, "Gill Sans", system-ui, sans-serif;
+  --title: 700 20px/1 Cinzel, Georgia, serif;
+  --title-spacing: 0.06em;
+  --focus: #f2c14e;
+  --hover: rgb(0 0 0 / 0.3);
+  --dialog-bg: #2b0a11;
+  --dialog-border: 1px solid #8c4a52;
+  --btn: #d9c7b8;
+  --btn-ink: #2a070d;
+  --card-face: #f7f1e6;
+  --card-black: #17110f;
+  --card-red: #b01226;
+  --card-court: #e7d8c1;
+  --card-back:
+    repeating-radial-gradient(circle at 100% 0, transparent 0 7px, rgb(255 255 255 / 0.32) 7px 8px),
+    repeating-conic-gradient(from 180deg at 100% 0, rgb(255 255 255 / 0.32) 0 1.500deg, transparent 1.500deg 18deg),
+    #1a1114;
+  --slot: rgb(0 0 0 / 0.22);
+  --slot-line: rgb(255 255 255 / 0.13);
+  --slot-ink: transparent;
+}
+.stage { padding-inline: 6px; }
+.table { display: grid; grid-template: minmax(0, 1fr) / repeat(10, var(--card-w)); justify-content: space-evenly; padding-top: 6px; }
+.card.hint { z-index: 40; box-shadow: 0 0 0 3px var(--focus); }
+.slot.hint { box-shadow: inset 0 0 0 3px var(--focus); }
+.nope { animation: nope 0.22s; }
+@keyframes nope { 25% { translate: -4px; } 75% { translate: 4px; } }
+.deal { position: relative; min-width: 84px; min-height: 48px; padding: 0 14px; border: 0; border-radius: 6px; color: #fff; background: #1a1114; box-shadow: inset 0 0 0 2px var(--card-face), 3px -3px 0 -1px #1a1114, 3px -3px 0 0 #a68e86; font-weight: 700; white-space: nowrap; }
+.deal:disabled { box-shadow: inset 0 0 0 2px #6b4a4a; opacity: 0.6; }
+.toast { position: fixed; z-index: 70; bottom: 84px; left: 50%; max-width: calc(100vw - 32px); margin: 0; padding: 10px 16px; border-radius: 8px; color: #2a070d; background: #f1dcd6; font-size: 14px; opacity: 0; pointer-events: none; transform: translateX(-50%); transition: opacity 0.2s; }
+.toast.show { opacity: 1; }
+@media (max-width: 560px) { .wide { display: none; } }

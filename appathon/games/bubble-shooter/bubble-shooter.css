@@ -1,0 +1,30 @@
+@import "@fontsource-variable/fredoka";
+
+:root {
+  --bg-solid: #58c7f3;
+  --bg:
+    radial-gradient(ellipse 130px 46px at 12% 24%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 80px 50px at 17% 21%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 150px 44px at 90% 58%, #fff 60%, transparent 62%),
+    radial-gradient(ellipse 84px 56px at 85% 55%, #fff 60%, transparent 62%),
+    linear-gradient(#37b1ec, #a9e8fb 72%, #ffe3ef);
+  --ink: #0b3f6b;
+  --font: "Fredoka Variable", ui-rounded, sans-serif;
+  --title: 700 22px/1 var(--font);
+  --focus: #fff;
+  --hover: rgb(255 255 255 / 0.35);
+  --dialog-bg: #fff;
+  --dialog-radius: 28px;
+  --btn: #ff4f7b;
+  --btn-ink: #fff;
+  --btn-radius: 999px;
+}
+.bar h1 { color: #fff; text-shadow: 0 2px 0 #1b83bd; }
+.scores { display: flex; justify-content: center; gap: 10px; padding-bottom: 8px; font-size: 15px; font-weight: 500; }
+.scores span { padding: 4px 14px; border-radius: 99px; background: rgb(255 255 255 / 0.6); }
+.scores strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.fit { position: relative; }
+#bubble-canvas { width: min(100cqw, 66cqh); height: min(151.500cqw, 100cqh); border-radius: 26px; background: linear-gradient(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.14)); box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.75), 0 14px 34px rgb(11 63 107 / 0.18); cursor: crosshair; }
+#bubble-canvas:focus-visible { outline: none; }
+.result { position: absolute; display: grid; justify-items: center; gap: 16px; padding: 26px 34px; border-radius: 30px; background: #fff; box-shadow: 0 16px 44px rgb(11 63 107 / 0.35); }
+.result strong { font-size: 32px; line-height: 1; }

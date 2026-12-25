@@ -97,7 +97,9 @@ The tour, in this order:
    `marketing-importing/` (OPS: the headless creator-import pipeline —
     `web10identify` / `web10import` / `web10accountsync`; its README is
     the "how we do it"),
-    `knowledge-base/` (the web10 brain — below),
+      `appathon/` (the static TypeScript/Vite suite: `games/`, `art/`, `hubs/`, and
+     `shared/`; fixture-only Social context, no live connectors),
+     `knowledge-base/` (the web10 brain — below),
     `ai-pack/` (the AI method cartridge — below),
      `ubuntu-deployment/` (server deploy), `e2e/` + `scripts/` (tests +
      helpers).
@@ -317,6 +319,10 @@ do not privacy-wash D56 or put content/credentials into events or recordings.
   `endpoints/` routers; `settings.py` config.
 - `ui/` — React admin/consent UI.
 - `sdk/` — `wapi.js`, the frontend library apps are built with.
+- `appathon/` — static multi-page TypeScript/Vite suite for small games, art
+  tools, and assistant-friendly hubs. See its README for routes and prototype
+  boundaries;
+  it currently has no live provider or web10 Social adapter.
 - `api/rtc/` — WebRTC signaling (merged into api; used for P2P data
   channels, e.g. the messages demo).
 - `marketing/` — everything that makes web10 accessible:

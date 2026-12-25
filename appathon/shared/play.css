@@ -1,0 +1,100 @@
+/* Structure only. Every colour, typeface and material belongs to the game's own
+   stylesheet, supplied through the variables used here. */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { height: 100%; background: var(--bg-solid); }
+body {
+  display: flex;
+  height: 100dvh;
+  min-width: 320px;
+  flex-direction: column;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  color: var(--ink);
+  background: var(--bg, var(--bg-solid));
+  font-family: var(--font);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.bar {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: max(6px, env(safe-area-inset-top)) 12px 6px;
+}
+.brand {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-self: start;
+  color: inherit;
+  font: 600 12px/1 system-ui, sans-serif;
+  letter-spacing: -0.01em;
+  opacity: 0.72;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand:hover { opacity: 1; }
+.bar h1 { margin: 0; font: var(--title); letter-spacing: var(--title-spacing, 0); text-align: center; white-space: nowrap; }
+.actions { display: flex; justify-self: end; }
+.icon { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; opacity: 0.85; }
+.icon:hover:not(:disabled) { background: var(--hover); opacity: 1; }
+.icon:disabled { opacity: 0.3; }
+.icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.2; }
+
+.stage { display: flex; min-height: 0; flex: 1; flex-direction: column; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
+/* Children size themselves against the space that is really left. */
+.fit { display: grid; min-width: 0; min-height: 0; flex: 1; place-items: center; container-type: size; }
+.fit canvas { display: block; touch-action: none; }
+
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+dialog {
+  width: min(400px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: 24px;
+  overflow: auto;
+  border: var(--dialog-border, 0);
+  border-radius: var(--dialog-radius, 16px);
+  color: var(--dialog-ink, var(--ink));
+  background: var(--dialog-bg);
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.45);
+}
+dialog::backdrop { background: rgb(0 0 0 / 0.55); }
+dialog h2 { margin: 0 0 14px; font: var(--title); font-size: 22px; line-height: 1.25; }
+dialog ul { display: grid; gap: 9px; margin: 0 0 20px; padding: 0; list-style: none; font-size: var(--dialog-size, 15px); line-height: 1.4; }
+dialog form { display: flex; justify-content: flex-end; gap: 8px; }
+.btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: var(--btn-radius, 10px);
+  color: var(--btn-ink);
+  background: var(--btn);
+  font-weight: 600;
+}
+.btn.ghost { color: inherit; background: var(--hover); }
+.btn:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+
+@media (max-width: 480px) {
+  .bar { gap: 6px; padding-inline: 10px 4px; }
+  .bar h1 { font-size: min(1em, 17px); }
+  .icon { width: 38px; }
+}
+@media (min-width: 720px) {
+  .bar { grid-template-columns: 1fr auto 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
