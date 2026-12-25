@@ -75,9 +75,10 @@
 #dc-canvas {
   width: min(100cqw, 160cqh);
   height: min(62.5cqw, 100cqh);
-  border: 1px solid rgb(245 185 66 / 0.36);
-  border-radius: 14px;
+  border: 2px solid rgb(245 185 66 / 0.45);
+  border-radius: 10px;
   box-shadow: 0 24px 64px rgb(0 0 0 / 0.56);
+  image-rendering: pixelated;
 }
 
 .banner-bar {
@@ -165,7 +166,7 @@
   text-align: center;
 }
 
-.fighter-card canvas { width: 76px; height: 76px; }
+.fighter-card canvas { width: 88px; height: 88px; image-rendering: pixelated; }
 
 .hp-bar { width: 100%; height: 8px; overflow: hidden; border-radius: 999px; background: #273142; }
 .hp-bar span { display: block; height: 100%; background: linear-gradient(90deg, #22c55e, #86efac); transition: width 180ms ease-out; }
