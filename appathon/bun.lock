@@ -5,6 +5,7 @@
     "": {
       "name": "web10-appathon",
       "dependencies": {
+        "@fontsource-variable/bricolage-grotesque": "^6.0.0",
         "@fontsource-variable/fredoka": "^6.0.0",
         "@fontsource-variable/inter": "^5.3.0",
         "@fontsource-variable/jetbrains-mono": "^5.3.0",
@@ -77,6 +78,8 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.25.12", "", { "os": "win32", "cpu": "ia32" }, "sha512-HkqnmmBoCbCwxUKKNPBixiWDGCpQGVsrQfJoVGYLPT41XWF8lHuE5N6WhVia2n4o5QK5M4tYr21827fNhi4byQ=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
+
+    "@fontsource-variable/bricolage-grotesque": ["@fontsource-variable/bricolage-grotesque@6.0.0", "", {}, "sha512-9A6haun74vEn924iMR46VtYZMO1wtHG3RLl6UK4g1Wd+1PP2ZIYzDz8do2VvQ75+12tywg4o8qHcCMIh9G4NIg=="],
 
     "@fontsource-variable/fredoka": ["@fontsource-variable/fredoka@6.0.0", "", {}, "sha512-QZaWCyfSs/bl+kb+txg5sSknBKN5kvmN/HOI4qBuzEBt+dLiaZa8pcNzpk6UB1KMCADozGAEHWBFidGniuFmIA=="],
 

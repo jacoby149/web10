@@ -8,6 +8,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4173',
     browserName: 'chromium',
+    // Web10 Worlds is WebGL; headless Chromium otherwise draws it on the CPU.
+    launchOptions: { args: ['--enable-gpu', '--ignore-gpu-blocklist'] },
     viewport: { width: 1280, height: 800 },
   },
   webServer: {
