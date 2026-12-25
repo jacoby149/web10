@@ -14,10 +14,11 @@ chooses which candidates are worth doing. This is not a 100k/1M capacity claim.
   database calls, rows/bytes and stage ownership. No concurrency, burst, ramp
   or stress phase. Receipt under `knowledge-base/scale/baselines/`; this is not
   a capacity test, and a rack run needs separate authorization.
-- [ ] **G02 — Verify the two shared wins on the target build.** Check the
-  request-log writer's saturation/shutdown drain and batched-readable rollout
-  gates. If already present, verify; do not reimplement. Receipt under
-  `knowledge-base/scale/receipts/`.
+- [ ] **G02 — Verify the two shared wins on the target build.** Local unit
+  tests (`test_request_log_writer.py` + `test_readable_resolution.py`: 15
+  passed on this branch) are green; rack saturation/shutdown drain and
+  batched-readable real-schema/deployment rollout gates remain OPEN. Do not
+  reimplement. Receipt under `knowledge-base/scale/receipts/`.
 - [ ] **V2-W1 — One bounded write-contention smoke.** On the disposable baseline
   node, submit one small fixed overlap (suggested: four concurrent ordinary post
   creates to the same test group). Record completion times and event-loop lag;
@@ -33,26 +34,39 @@ one comparison and one receipt.
 
 - [ ] **V2-01 — People list counts:** reuse the node's existing batched
   `_get_group_member_counts` result instead of paging each target's followers
-  group. Preserve exact counts, private/denied behavior and the fallback for
-  keys the aggregate cannot see.
+  group. Held from this client-only batch: `_get_group_member_counts` counts
+  owner + `anyone`/`authenticated` grant rows while `getFollowersCount`
+  excludes them, and there is no generic batched count endpoint outside
+  `listPeopleDirectory`. Requires unifying count semantics first.
 - [ ] **V2-02 — Profile follower count + follow state:** use the existing
   `groups/detail` count and `is_member` seam in place of serial follower pages
-  and a full `getMyGroups()` yes/no check. Unify directory/profile count
-  semantics. The exact unbounded following total remains unresolved; do not
-  call one `by-user` page a total.
-- [ ] **V2-03 — Group-card faces:** resolve page group identities in batches
-  instead of two D73 calls per card. Keep unreadable/missing faces as local
-  fallbacks and retain the shared Social/marketing card behavior.
-- [ ] **V2-04 — Group media page:** consider removing the full-history `count()`
-  on every page turn and use page-length `hasMore`. Gate on whether the product
-  accepts dropping/delaying the exact photo total; a full last page may cause
-  one extra empty request. No maintained media counter in V2.
+  and a full `getMyGroups()` yes/no check. Held from this client-only batch:
+  unify directory/profile count semantics first so swapping in
+  `groups/detail.member_count` does not silently bump follower counts by +1/+2.
+  The exact unbounded following total remains unresolved; do not call one
+  `by-user` page a total.
+- [✓ 6.41.0 local] **V2-03 — Group-card faces:** added `resolveGroupFaces`
+  in `DiscoverGroupsTab.tsx` and batched all 5 call sites across
+  `DiscoverGroupsTab.tsx` and `DiscoverExploreTab.tsx` into 2 face-prepare
+  queries per page/batch instead of 2N (also prevents hitting the node's
+  60-query/minute per-user limit on large group lists). Kept `resolveGroupFace`
+  as a wrapper, unreadable/missing face fallbacks, and base-first paint.
+  Synthetic unit + screen tests pass; connected rack timing still pending G01.
+- [✓ 6.41.0 local] **V2-04 — Group media page:** `readGroupMediaPage` keeps
+  the exact `count()` query on the first page (`offset === 0`) so the "N photos"
+  label stays intact, and skips the full-history `count()` scan on subsequent
+  scroll turns (`offset > 0`, `hasMore = posts.length === limit`).
+  `GroupDetailScreen` retains page 0's `total` across later turns. Unit +
+  screen tests pass; connected rack timing still pending G01.
 - [ ] **V2-05 — Feed prepare:** batch distinct media/face metadata reads only
   where G01 confirms per-row preparation is material. Keep uploader authority,
   exact media URLs, and ordered response parity.
-- [ ] **V2-06 — GlobalSearch board pool:** share the identical in-flight board
-  read for Video and Posts categories; preserve independent filtering/state and
-  fence by account/credentials.
+- [✓ 6.41.0 local] **V2-06 — GlobalSearch board pool:** `searchPosts` and
+  `searchVideo` now coalesce the identical in-flight `readDiscoverFeed(null, 50)`
+  request, fenced by API origin + client token + cookie token and cleared on
+  settle or rejection (no persistent cache). Filtering, caps and error isolation
+  stay independent. Unit + screen tests pass; connected rack timing still
+  pending G01.
 - [ ] **V2-07 — Deep-page cursor:** consider keyset pagination only if G01 shows
   deep-offset cost is material. Prove stable ordering and exact pages; do not
   persist a candidate window as part of this change.

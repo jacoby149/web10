@@ -32,7 +32,7 @@ import {
   DiscoverGroupCardSkeleton,
   MyGroupRow,
   MyGroupRowSkeleton,
-  resolveGroupFace,
+  resolveGroupFaces,
   type MyGroupFace,
 } from './DiscoverGroupsTab';
 import {
@@ -183,7 +183,8 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
       return { people: result.people, groups: [] };
     }
     const entries = await readGroupDirectory(limit, offset, order);
-    const groups = await Promise.all(entries.map(async entry => ({ ...entry, face: await resolveGroupFace(entry.group_id) })));
+    const faces = await resolveGroupFaces(entries.map((entry) => entry.group_id));
+    const groups = entries.map((entry) => ({ ...entry, face: faces[entry.group_id] ?? {} }));
     return { people: [], groups };
   };
   const mixed = useDirectoryMixer({ enabled: mixing && directoryView, sources: approvedSources, home: sourceControl.home,
@@ -392,11 +393,13 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
     (async () => {
       const missing = groups.filter((g) => !(g.group_id in groupFaces));
       if (missing.length === 0) return;
-      const entries = await Promise.all(
-        missing.map(async (g): Promise<[string, MyGroupFace]> => [g.group_id, await resolveGroupFace(g.group_id)]),
-      );
+      const ids = missing.map((g) => g.group_id);
+      const faces = await resolveGroupFaces(ids);
       if (cancelled) return;
-      setGroupFaces((prev) => ({ ...prev, ...Object.fromEntries(entries) }));
+      setGroupFaces((prev) => ({
+        ...prev,
+        ...Object.fromEntries(ids.map((id) => [id, faces[id] ?? {}])),
+      }));
     })();
     return () => { cancelled = true; };
   }, [groups, groupFaces]);
@@ -445,15 +448,19 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
         LOG('loadMyGroups — got', gs.length, 'group(s)');
         setMyGroups([...new Map(gs.map((g) => [g.group_id, g])).values()]);
         setMyGroupsLoading(false);
-        LOG('loadMyGroups — base painted; resolving faces independently');
-        await Promise.all(gs.map(async (g) => {
-          try {
-            const face = await resolveGroupFace(g.group_id);
-            if (!cancelled) setGroupFaces((prev) => ({ ...prev, [g.group_id]: face }));
-          } catch (e) {
-            LOG('loadMyGroups — face failed; retaining base row:', e);
+        LOG('loadMyGroups — base painted; resolving faces in one batch');
+        try {
+          const ids = gs.map((g) => g.group_id);
+          const faces = await resolveGroupFaces(ids);
+          if (!cancelled) {
+            setGroupFaces((prev) => ({
+              ...prev,
+              ...Object.fromEntries(ids.map((id) => [id, faces[id] ?? {}])),
+            }));
           }
-        }));
+        } catch (e) {
+          LOG('loadMyGroups — face batch failed; retaining base rows:', e);
+        }
         LOG('loadMyGroups — faces settled');
       } catch {
         LOG('loadMyGroups — failed');

@@ -238,14 +238,14 @@ local tests first. No new persistent tables, cache infrastructure, or write
 projections in V2 by default. Rack work requires separate authorization.
 
 - [ ] **G01 — Simple real-app baseline** — pinned build; serially open one representative Discover, People, Profile, Groups and Following path under ordinary conditions. Record exact responses, end-to-end latency, worker CPU, DB calls/rows/bytes, and stage ownership. No concurrency, burst, ramp or stress phase. Receipt under `knowledge-base/scale/baselines/`; not capacity proof. Separate rack authorization required.
-- [ ] **G02 — Verify the shared wins on the target build** — request-log writer queue saturation/shutdown drain; batched-readable B01 rollout gates. Verify the merged code; do not reimplement it. Receipt under `knowledge-base/scale/receipts/`.
+- [ ] **G02 — Verify the shared wins on the target build** — local tests pass (`test_request_log_writer.py` + `test_readable_resolution.py`: 15 passed); rack drain and batched-readable B01 rollout gates remain open. Receipt under `knowledge-base/scale/receipts/`.
 - [ ] **V2-W1 — Bounded write-contention smoke** — one small fixed overlap of ordinary post writes on disposable data; reconcile documents, attachments and request-log writer counters after drain. No ramp, sustained offer or capacity claim.
-- [ ] **V2-01 — People list count reuse**
-- [ ] **V2-02 — Profile follower count/follow-state seam** (exact following total remains unresolved)
-- [ ] **V2-03 — Batch group-card faces**
-- [ ] **V2-04 — Group media count tradeoff** (only if removing/delaying the exact total is acceptable)
+- [ ] **V2-01 — People list count reuse** (held on count-semantics unification + generic batch endpoint)
+- [ ] **V2-02 — Profile follower count/follow-state seam** (held on count-semantics unification; exact following total remains unresolved)
+- [✓ 6.41.0 local] **V2-03 — Batch group-card faces** (`resolveGroupFaces` across `DiscoverGroupsTab` + `DiscoverExploreTab`; 2 queries/page instead of 2N)
+- [✓ 6.41.0 local] **V2-04 — Group media count tradeoff** (first page keeps exact total; `offset > 0` skips full-history `count()` and uses `posts.length === limit`)
 - [ ] **V2-05 — Batch feed prepare** (only if baseline shows material per-row work)
-- [ ] **V2-06 — Share GlobalSearch's identical board request**
+- [✓ 6.41.0 local] **V2-06 — Share GlobalSearch's identical board request** (in-flight coalescing fenced by origin + token + cookie; cleared on settle/reject)
 - [ ] **V2-07 — Keyset deep pages** (only if baseline shows offset cost)
 - [ ] **V2-08 — Measure query-form reuse; no cache/port without evidence**
 
