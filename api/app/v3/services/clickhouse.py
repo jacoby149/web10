@@ -4326,6 +4326,34 @@ def ensure_users_domain_schema() -> None:
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS domain String DEFAULT '' AFTER email_verified")
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS domain_verified UInt8 DEFAULT 0 AFTER domain")
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS analytics_context String DEFAULT '{}' ")
+    client.command(
+        "CREATE TABLE IF NOT EXISTS external_identities ("
+        "provider String, subject String, username String, email String DEFAULT '', "
+        "created_at DateTime64(3, 'UTC')"
+        ") ENGINE = ReplacingMergeTree(created_at) ORDER BY (provider, subject)"
+    )
+
+
+def get_external_identity(provider: str, subject: str) -> dict | None:
+    """Look up a linked web10 username by immutable external (provider, subject)."""
+    result = client.query(
+        "SELECT username, email FROM external_identities "
+        "WHERE provider = %(provider)s AND subject = %(subject)s "
+        "ORDER BY created_at DESC LIMIT 1",
+        {"provider": provider, "subject": subject},
+    )
+    if not result.result_rows:
+        return None
+    return {"username": result.result_rows[0][0], "email": result.result_rows[0][1]}
+
+
+def save_external_identity(provider: str, subject: str, username: str, email: str = "") -> None:
+    """Bind an external (provider, subject) to a newly created web10 username."""
+    client.insert(
+        "external_identities",
+        [[provider, subject, username, email, _now()]],
+        column_names=["provider", "subject", "username", "email", "created_at"],
+    )
 
 
 def get_user_domain(username: str) -> dict | None:
