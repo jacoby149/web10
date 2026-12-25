@@ -1,6 +1,6 @@
 import { getV3Client, readTokenCookie, extractDetail, Web10Error, type V3Group, type V3Document, type V3Client, type V3GroupContractSpec } from './v3';
 import { extractUsername, fromV3DocToPost, type PostRecord } from './types';
-import { API_HOST, API_ORIGIN } from '../lib/origins';
+import { API_HOST, API_ORIGIN, gateFetchInit } from '../lib/origins';
 import { resolveSocialProvider } from '../lib/socialProvider';
 
 const LOG = (...args: unknown[]) => console.log('[social:groups]', ...args);
@@ -1032,9 +1032,10 @@ export async function readGroupDirectory(
   sort?: 'popular' | 'newest',
 ): Promise<GroupDirectoryEntry[]> {
   LOG('readGroupDirectory — start', { limit, offset });
+  const dirUrl = `${API_ORIGIN}/v3/groups/directory?limit=${limit}&offset=${offset}${sort ? `&sort=${sort}` : ''}`;
   const res = await fetch(
-    `${API_ORIGIN}/v3/groups/directory?limit=${limit}&offset=${offset}${sort ? `&sort=${sort}` : ''}`,
-    { headers: { 'Content-Type': 'application/json' } },
+    dirUrl,
+    gateFetchInit(dirUrl, { headers: { 'Content-Type': 'application/json' } }),
   );
   if (!res.ok) {
     const detail = await res.text().then(extractDetail).catch(() => null);
@@ -1057,9 +1058,10 @@ export async function readGroupDetail(groupId: string): Promise<GroupDetail> {
   const token = readTokenCookie();
   const params = new URLSearchParams({ group_id: groupId });
   if (token) params.set('token', token);
-  const res = await fetch(`${API_ORIGIN}/v3/groups/detail?${params.toString()}`, {
+  const detailUrl = `${API_ORIGIN}/v3/groups/detail?${params.toString()}`;
+  const res = await fetch(detailUrl, gateFetchInit(detailUrl, {
     headers: { 'Content-Type': 'application/json' },
-  });
+  }));
   if (!res.ok) {
     const detail = await res.text().then(extractDetail).catch(() => null);
     LOG('readGroupDetail — failed', res.status, groupId, detail ?? '');

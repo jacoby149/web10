@@ -7,10 +7,17 @@ import '@fontsource-variable/space-grotesk';
 import './index.css';
 import App from './App';
 import { getThemeStore } from './lib/theme';
+import { installNodeTheme } from './lib/nodeTheme';
 import { installTelemetry, trackPageview, trackNodePageview, reportNodeError, trackProductSession } from './lib/analytics';
+import { configureHlsGateOrigins } from '@web10/discover';
+import { GATE_ALLOWED_ORIGINS } from './lib/origins';
+
+// Opt-in same-site cookie gate (DEMO2): empty by default (no-op in prod/dev).
+configureHlsGateOrigins(GATE_ALLOWED_ORIGINS);
 
 // D103: PostHog only, enabled through runtime node configuration.
 getThemeStore();
+installNodeTheme();
 installTelemetry();
 
 // D56: first-party beacon to the node (persistent, in ClickHouse). Content-free.

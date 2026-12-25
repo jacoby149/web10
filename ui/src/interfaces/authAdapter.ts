@@ -1,5 +1,5 @@
 import { createV3Client } from 'web10-npm';
-import { config } from '../config';
+import { config, gateCredentialsOption } from '../config';
 
 function web10AuthAdapterInit() {
     const host = window.location.hostname;
@@ -8,8 +8,10 @@ function web10AuthAdapterInit() {
     // Port-aware: isolated e2e stacks (E2E_HTTP_PORT) serve *.localhost on a
     // non-80 port; the API origin must carry the same port. Empty on :80.
     const port = window.location.port ? `:${window.location.port}` : "";
+    const credentials = gateCredentialsOption();
     const v3 = createV3Client({
         apiOrigin: local ? `http://api.localhost${port}` : isDev ? "https://api.dev.web10.app" : config.REACT_APP_API_ORIGIN,
+        ...(credentials ? { credentials } : {}),
     });
     return { v3 };
 }

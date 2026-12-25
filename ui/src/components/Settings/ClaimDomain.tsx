@@ -5,6 +5,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Skeleton } from '../ui/skeleton';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, DialogFooter } from '../ui/dialog';
+import { gateFetchInit } from '../../config';
 
 const errors: Record<string, string> = {
   txt_record_not_found: 'TXT record not found. Check the host and wait for DNS propagation, then verify again.',
@@ -58,10 +59,11 @@ function DomainCard({ I }: { I: Record<string, any> }) {
     setBusy(action); setError(''); setStatus('');
     console.log('[auth-ui] domain request started', { action });
     try {
-      const response = await fetch(action === 'load' ? `${origin}/v3/users/${encodeURIComponent(username)}/domain` : `${origin}/v3/domains/${action}`, action === 'load' ? undefined : {
+      const url = action === 'load' ? `${origin}/v3/users/${encodeURIComponent(username)}/domain` : `${origin}/v3/domains/${action}`;
+      const response = await fetch(url, gateFetchInit(url, action === 'load' ? undefined : {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token, domain: action === 'release' ? claimed : normalized }),
-      });
+      }));
       const data = await response.json();
       if (!owns()) return;
       console.log('[auth-ui] domain request completed', { action, status: response.status });

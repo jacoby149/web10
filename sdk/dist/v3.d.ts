@@ -48,6 +48,12 @@ export interface V3ClientOptions {
         username?: string;
         credential?: string;
     }[];
+    /**
+     * Optional fetch credentials mode for requests to `apiOrigin` only.
+     * Leave unset for standard web10 deployments; set to `'include'` only when
+     * the configured home node sits behind a same-site cookie access gate.
+     */
+    credentials?: RequestCredentials;
 }
 export interface V3AdPreference {
     mode: 'none' | 'pinned';

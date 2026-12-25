@@ -23,7 +23,8 @@
     "./source-models": "./src/sourceModels.ts",
     "./mixed-feed": "./src/mixedFeed.ts",
     "./feed-query": "./src/feedQuery.ts",
-    "./video-source": "./src/videoSource.ts"
+    "./video-source": "./src/videoSource.ts",
+    "./hls-credentials": "./src/hlsCredentials.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0",

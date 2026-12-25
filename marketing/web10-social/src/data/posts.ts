@@ -1,5 +1,5 @@
 import { getV3Client } from './v3';
-import { API_ORIGIN } from '../lib/origins';
+import { API_ORIGIN, gateFetchInit } from '../lib/origins';
 import {
   getDiscoverGroupId,
   followersGroupId,
@@ -772,12 +772,13 @@ export async function queueTranscode(docId: string, lifetime?: AbortSignal): Pro
   }
   try {
     console.log('[social-media] requesting best-effort transcode');
-    const res = await withAbortDeadline(15_000, signal => fetch(`${API_ORIGIN}/v3/media/transcode`, {
+    const transcodeUrl = `${API_ORIGIN}/v3/media/transcode`;
+    const res = await withAbortDeadline(15_000, signal => fetch(transcodeUrl, gateFetchInit(transcodeUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token, doc_id: docId }),
       signal,
-    }), lifetime);
+    })), lifetime);
     console.log('[social-media] queueTranscode — response status:', res.status, 'doc_id:', docId);
     if (!res.ok) {
       console.warn('[social-media] queueTranscode — non-ok (non-fatal):', res.status);

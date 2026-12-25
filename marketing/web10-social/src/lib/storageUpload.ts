@@ -1,3 +1,5 @@
+import { gateFetchInit, isGateOrigin } from './origins';
+
 // Leave slow but moving uploads alone. This also bounds the wait for a
 // response after the last byte (or for a preflight that never answers).
 export const STORAGE_UPLOAD_IDLE_MS = 120_000;
@@ -89,6 +91,7 @@ function postWithProgress(url: string, body: FormData, onProgress: (fraction: nu
     signal?.addEventListener('abort', cancel, { once: true });
     try {
       xhr.open('POST', url);
+      if (isGateOrigin(url)) xhr.withCredentials = true;
       armIdleTimer();
       xhr.send(body);
     } catch {
@@ -107,7 +110,7 @@ export async function postStorageForm(
   } else {
     const post = async (deadline?: AbortSignal) => {
       try {
-        return (await fetch(url, { method: 'POST', body, ...(deadline && { signal: deadline }) })).status;
+        return (await fetch(url, gateFetchInit(url, { method: 'POST', body, ...(deadline && { signal: deadline }) }))).status;
       } catch (error) {
         if (signal?.aborted) throw new StorageUploadError('aborted');
         if (deadline?.aborted && thumbnail) throw new StorageUploadError('idle');

@@ -1,0 +1,34 @@
+{
+  "_comment": "TorahAnytime white-label theme preset for POST /config/update (`update` body). Verified light palette from https://www.torahanytime.com/ (25.12.2026); dark palette is a proposed adaptation because the public site has no published dark theme. Supply logo_light/logo_dark only after confirming asset rehosting permission.",
+  "brand_text": "TorahAnytime",
+  "logo_light": "",
+  "logo_dark": "",
+  "theme_light": {
+    "brand": "#1873E7",
+    "brand_muted": "#E8F1FD",
+    "brand_foreground": "#FFFFFF",
+    "secondary": "#F48204",
+    "background": "#FCFDFD",
+    "surface": "#FFFFFF",
+    "elevated": "#F3F8FE",
+    "border": "#D4D4D8",
+    "foreground": "#18181B",
+    "muted_foreground": "#52525B"
+  },
+  "theme_dark": {
+    "brand": "#5D9DEE",
+    "brand_muted": "#122B4A",
+    "brand_foreground": "#09090B",
+    "secondary": "#F48204",
+    "background": "#0B111A",
+    "surface": "#111A27",
+    "elevated": "#182436",
+    "border": "#263449",
+    "foreground": "#F8FAFC",
+    "muted_foreground": "#A5B4C7"
+  },
+  "theme_fonts": {
+    "sans": "inter",
+    "display": "space-grotesk"
+  }
+}
