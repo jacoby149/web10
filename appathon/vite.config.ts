@@ -5,7 +5,7 @@ import { defineConfig } from 'vite'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
-const gameContracts = ['bubble-shooter', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker']
+const gameContracts = ['bubble-shooter', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys']
 
 export default defineConfig({
@@ -50,6 +50,9 @@ export default defineConfig({
         solitaire: resolve(root, 'games/solitaire/index.html'),
         spider: resolve(root, 'games/spider/index.html'),
         brickBreaker: resolve(root, 'games/brick-breaker/index.html'),
+        diggityRun: resolve(root, 'games/diggity-run/index.html'),
+        dreamcastRpg: resolve(root, 'games/dreamcast-rpg/index.html'),
+        mathRun: resolve(root, 'games/math-run/index.html'),
         voxelPainter: resolve(root, 'art/voxel-painter/index.html'),
         painterStudio: resolve(root, 'art/painter-studio/index.html'),
         artToys: resolve(root, 'art/art-toys/index.html'),

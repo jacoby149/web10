@@ -1,0 +1,207 @@
+@import "@fontsource/press-start-2p";
+@import "@fontsource/silkscreen";
+
+:root {
+  --bg-solid: #111330;
+  --bg: linear-gradient(180deg, #1b1e54 0%, #24215d 52%, #10112b 100%);
+  --ink: #f8fafc;
+  --muted: #b8c0e6;
+  --accent: #facc15;
+  --accent-pink: #f472b6;
+  --accent-cyan: #38bdf8;
+  --font: "Silkscreen", ui-monospace, monospace;
+  --title: 400 15px/1.15 "Press Start 2P", monospace;
+  --title-spacing: 0.02em;
+  --focus: #facc15;
+  --hover: rgb(255 255 255 / 0.12);
+  --dialog-bg: #17193f;
+  --dialog-radius: 8px;
+  --dialog-border: 2px solid #7c89e8;
+  --btn: #facc15;
+  --btn-ink: #111330;
+  --btn-radius: 6px;
+}
+
+.hud {
+  display: grid;
+  width: min(100%, 960px);
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto 6px;
+  padding: 0 4px;
+}
+
+.hud p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.hud strong {
+  display: block;
+  color: var(--ink);
+  font-family: "Press Start 2P", monospace;
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-tools {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.chip {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 2px solid rgb(184 192 230 / 0.35);
+  border-radius: 6px;
+  color: var(--ink);
+  background: rgb(17 19 48 / 0.72);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.chip:hover {
+  border-color: var(--accent);
+}
+
+.chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: #111330;
+  background: var(--accent);
+}
+
+.progress-track {
+  width: min(100%, 960px);
+  height: 6px;
+  margin: 0 auto 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+}
+
+.progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #ff595e, #ffca3a, #8ac926, #38bdf8, #a78bfa);
+  transition: width 160ms ease-out;
+}
+
+.fit {
+  position: relative;
+  overflow: hidden;
+}
+
+#diggity-canvas {
+  width: min(100cqw, 177.778cqh);
+  height: min(56.25cqw, 100cqh);
+  border: 2px solid rgb(165 180 252 / 0.32);
+  border-radius: 10px;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.48);
+  image-rendering: pixelated;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 16px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.overlay > * {
+  pointer-events: auto;
+}
+
+.overlay-title {
+  margin: 0;
+  color: var(--accent);
+  font: 400 clamp(18px, 3.6vw, 34px)/1.2 "Press Start 2P", monospace;
+  text-shadow: 0 4px 0 #1e1b4b, 0 0 28px rgb(250 204 21 / 0.45);
+}
+
+.overlay-sub {
+  max-width: 44ch;
+  margin: 0;
+  color: #e0e7ff;
+  font-size: 12px;
+  text-shadow: 0 2px 6px #090b20;
+}
+
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.book-textarea {
+  width: 100%;
+  min-height: 112px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 2px solid rgb(165 180 252 / 0.45);
+  border-radius: 6px;
+  color: var(--ink);
+  background: #0d0f2a;
+  font-family: system-ui, sans-serif;
+  font-size: 14px;
+  resize: vertical;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.story-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.voice-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.voice-row select {
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 2px solid rgb(165 180 252 / 0.45);
+  border-radius: 6px;
+  color: var(--ink);
+  background: #0d0f2a;
+}
+
+@media (max-width: 680px) {
+  .bar h1 {
+    font-size: 11px;
+  }
+  .bar .icon {
+    width: 34px;
+    height: 38px;
+  }
+  .hud {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .hud-tools {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .chip {
+    flex: 1;
+    padding: 4px 6px;
+    font-size: 9px;
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "DreamCast RPG",
+  "status": "local-playable-game",
+  "purpose": "Explore tiled dream dimensions, battle foes with melee, magic, or social checks, claim their gear across 10 slots, and level up locally.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_character", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "move_player", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "combat_action", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "equip_or_salvage_loot", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "restart_adventure", "effect": "replace-local-round", "confirmation_required": true },
+    { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Character stats, inventory, map state, and defeated enemies exist only in the current page session.",
+    "No web10 profile, friend, group, provider, or API is accessed.",
+    "Restart discards the current run only after confirmation."
+  ]
+}
