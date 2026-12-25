@@ -6,6 +6,7 @@ import ReTypePass from "./FormInputs/ReTypePass";
 import Contact from "./FormInputs/Contact";
 import BetaCode from "./FormInputs/BetaCode";
 import CredentialStatus from "./CredentialStatus";
+import GoogleSignIn from "./GoogleSignIn";
 import { Button } from '@/components/ui/button';
 
 // `embedded` renders just the fields + actions (no card chrome, no headline)
@@ -21,6 +22,7 @@ function SignupForm({ I, embedded = false }: { I: Record<string, any>; embedded?
         </>
       )}
 
+      <GoogleSignIn I={I} />
       <form
         className={embedded ? "space-y-5" : "mt-6 space-y-5"}
         onSubmit={(e) => {

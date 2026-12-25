@@ -54,6 +54,11 @@ CONTACT_AUTH_URL = os.getenv("CONTACT_AUTH_URL", "")
 GMAIL_CLIENT_ID = os.getenv("GMAIL_CLIENT_ID", "")
 GMAIL_CLIENT_SECRET = os.getenv("GMAIL_CLIENT_SECRET", "")
 GMAIL_REDIRECT_URI = os.getenv("GMAIL_REDIRECT_URI", "")
+# Opt-in "Continue with Google" user sign-in (all 4 required; default off).
+GOOGLE_LOGIN_CLIENT_ID = os.getenv("GOOGLE_LOGIN_CLIENT_ID", "")
+GOOGLE_LOGIN_CLIENT_SECRET = os.getenv("GOOGLE_LOGIN_CLIENT_SECRET", "")
+GOOGLE_LOGIN_REDIRECT_URI = os.getenv("GOOGLE_LOGIN_REDIRECT_URI", "")
+GOOGLE_LOGIN_AUTH_URL = os.getenv("GOOGLE_LOGIN_AUTH_URL", "")
 STRIPE_STATUS = "live"
 STRIPE_TEST_KEY = "sk_test_51Khy....."
 STRIPE_LIVE_KEY = "sk_live_51Khyui......"
