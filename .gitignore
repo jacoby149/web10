@@ -50,3 +50,6 @@ ui/public/YourOrgsLogo/*
 
 # yt-export
 yt-export/
+
+# pinned ArtCraft web builds (appathon/drive/scripts/fetch-craft.mjs)
+appathon/.craft/

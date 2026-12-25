@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { driveFiles } from './drive/vite-plugin.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
@@ -12,7 +14,7 @@ const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'
 export default defineConfig({
   root,
   base: './',
-  plugins: [{
+  plugins: [react({ include: /drive\/src\/.*\.tsx$/ }), driveFiles(root), {
     name: 'appathon-static-assistant-contracts',
     enforce: 'post',
     generateBundle(_options, bundle) {
@@ -66,6 +68,12 @@ export default defineConfig({
       }
     },
   }],
+  optimizeDeps: {
+    include: [
+      'react', 'react/jsx-dev-runtime', 'react-dom/client', 'lucide-react', '@excalidraw/excalidraw',
+      '@tiptap/react', '@tiptap/starter-kit', '@tiptap/markdown', '@tiptap/extension-list', '@tiptap/extensions',
+    ],
+  },
   build: {
     rollupOptions: {
       input: {
@@ -87,6 +95,7 @@ export default defineConfig({
         voxelPainter: resolve(root, 'art/voxel-painter/index.html'),
         painterStudio: resolve(root, 'art/painter-studio/index.html'),
         artToys: resolve(root, 'art/art-toys/index.html'),
+        ...(process.env.BUILD_DRIVE === '1' ? { drive: resolve(root, 'drive/index.html'), driveHolder: resolve(root, 'drive/holder.html') } : {}),
         hubs: resolve(root, 'hubs/index.html'),
         chesshub: resolve(root, 'hubs/chesshub/index.html'),
         musichub: resolve(root, 'hubs/musichub/index.html'),
