@@ -35,6 +35,21 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-25: Pinned-ad enrichment must filter correlated `(doc_id, group_id)` hide history
+
+At the API -> ClickHouse boundary, `resolve_pinned_ads` ranked current
+`documents`, `doc_groups`, and `group_members` versions but omitted
+`group_hidden_docs`. A moderator-hidden creative still delivered inline (same
+or cross-group carrier) and minted fresh synthetic SigV4 capabilities. Filtering
+the joined `(pg.doc_id, pg.group_id)` pair against ranked `group_hidden_docs`
+(`ORDER BY updated_at DESC, deleted DESC`, where unhide tombstones `deleted = 1`
+win timestamp ties) enforces the approved group-curation rule without creating
+a global hide veto or allowing crossed grants across unrelated groups.
+Note: `group_hidden_docs` PK is `(group_id, doc_id)`, so `WHERE doc_id IN (...)`
+is correct but does not prune by leading PK prefix; monitor if the table grows
+large. See [`scans/2026-12/repair-h01-pinned-hidden.md`](scans/2026-12/repair-h01-pinned-hidden.md).
+ClickHouse-local, rollout, and three-dry convergence remain OPEN.
+
 ### 2026-12-23: A VM firewall policy is not a rack default
 
 At the guest → management LAN boundary, the Proxmox firewall must be enabled
