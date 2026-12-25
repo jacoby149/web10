@@ -104,7 +104,7 @@ def test_custom_theme_renders_safe_css_custom_properties(client):
         {"theme_dark": {"unknown_token": "#112233"}},
         {"logo_light": "javascript:alert(1)"},
         {"logo_dark": "data:text/html,<script>alert(1)</script>"},
-        {"logo_light": "https://evil.example/a.png\" onload=\"alert(1)"},
+        {"logo_light": 'https://evil.example/a.png" onload="alert(1)'},
         {"theme_fonts": {"sans": "https://fonts.googleapis.com/css2?family=Evil"}},
         {"theme_fonts": {"body": "inter"}},
     ],

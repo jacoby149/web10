@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Per-deployment demo gate & node theming (25.12.2026) — bounded change review, OPEN
+
+Adds `whitelabel-demo/gate/` (Authelia `v4.39.12` + nginx `auth_request` on subpath `/_gate/`, parameterized per stack with isolated secrets/cookie name/domain refusing bare `web10.app` and public IPs), opt-in default-off home-origin `credentials` forwarding in `sdk/src/`, `@web10/discover/hls-credentials`, `web10-social`, and `ui` (strictly exact configured home origins; foreign federated reads stay `credentials: 'omit'`), and generic D60-clean `GET /theme` + generated `GET /theme.css` backed by validated `node_config` fields (strict `#RRGGBB`, safe `http(s)`/root-relative logo URLs, allowlisted font keys; zero arbitrary CSS, `url()`, `@import`, or secrets). Offline tests cover API validation/non-exposure (`api/tests/test_theme.py`), SDK/HLS/origin credential scoping (`sdk/src/http.test.ts`, `gateCredentials.test.ts`), and multi-demo gate isolation (`whitelabel-demo/gate/test-gate-render.py`). Live VM 103 deployment, secret/hash provisioning, `verify-gate.sh`, and connected browser acceptance remain OPEN; no L1–L4 pass is claimed.
+
 ## Rack network isolation (23.12.2026) — bounded operational coverage, OPEN
 
 Measured router settings and live VM 102 egress before and after hardening.

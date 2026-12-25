@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { createHlsInstance } from '@web10/discover';
+import { createHlsInstance } from '@web10/discover/hls-credentials';
 import { claimMediaPlayback } from '@web10/discover/media-recovery';
 import { sourceFromMedia, resolveManifestHref } from '@web10/discover/video-source';
 import type { MusicTrack } from '@/data/feed';

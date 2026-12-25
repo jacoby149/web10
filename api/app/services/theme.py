@@ -78,7 +78,9 @@ def validate_logo_url(value: object, field: str) -> str:
         return ""
     if len(cleaned) > 1024:
         raise ValueError(f"{field} is too long")
-    if any(ord(ch) <= 32 or ord(ch) >= 127 for ch in cleaned) or any(ch in cleaned for ch in ('"', "'", "<", ">", "\\")):
+    if any(ord(ch) <= 32 or ord(ch) >= 127 for ch in cleaned) or any(
+        ch in cleaned for ch in ('"', "'", "<", ">", "\\")
+    ):
         raise ValueError(f"{field} contains disallowed characters")
     if cleaned.startswith("/") and not cleaned.startswith("//"):
         return cleaned

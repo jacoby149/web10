@@ -8,11 +8,11 @@
     },
     "sdk": {
       "path": "sdk/src/v3.ts",
-      "sha256": "8bd48166d04217066c75d312a2ca3ef45850e54c2b5efef08bb2c2d4faed8d51"
+      "sha256": "f4a1513fb8aec27932fe6a2bbf27453c823cf52a96fff8440962369400b75d40"
     },
     "posts": {
       "path": "marketing/web10-social/src/data/posts.ts",
-      "sha256": "6c6551cfbdcc3812657b2494ebe5f1396f4122cc75a8eacc35ba50623ca6e5f2"
+      "sha256": "150ceeb310a3cc2fd82c869e97e4620e7c15d1e9c56680da6f6e80786a48b7b4"
     },
     "types": {
       "path": "marketing/web10-social/src/data/types.ts",
