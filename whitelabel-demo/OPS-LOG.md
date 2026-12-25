@@ -34,9 +34,20 @@ ops logs must also be updated when required.
     remain `200`.
 - Password set per operator instruction (not recorded here); recommend moving
   to a 12+ character password before broader sharing.
-- Still open: first-run admin setup on `auth.torah.web10.app`, applying
-  `presets/torah-anytime.json` + approved light/dark logos (`DEMO1`), desktop +
-  375px captures, and content seeding (`DEMO3`).
+- Still open: approved TorahAnytime `logo_light`/`logo_dark` assets (pending
+  rehosting permission), content seeding (`DEMO3`), and passing opt-in
+  credentials in `@web10/telemetry/runtime` if PostHog is later enabled behind
+  the gate (`GET /telemetry` currently returns `401` harmlessly).
+- **25.12.2026 — live theme applied (`DEMO1`):** created admin `jacoby149`
+  (password not recorded here; avoided `/setup/configure`'s dummy MinIO config
+  write so container env credentials remain authoritative) and applied
+  `presets/torah-anytime.json` via `/config/update`. Verified live
+  `https://api.torah.web10.app/ready` (`configured:true`), `/theme`, and
+  `/theme.css` (`#1873E7` / `#F48204` / `#FCFDFD` light, `#5D9DEE` / `#0B111A`
+  dark). Inspected live Chromium screenshots behind the gate at 1440px and
+  375px in Light and Dark (`TorahAnytime` wordmark/title, colors, auth UI).
+  Logos remain empty pending asset/rehosting confirmation (default keys mark
+  renders cleanly).
 
 ## 24–25.12.2026 — demo is public on its five torah hostnames
 
