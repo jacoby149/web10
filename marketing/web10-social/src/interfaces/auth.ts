@@ -21,7 +21,7 @@
 // already signed in and the contract already granted, so it hands back the
 // token and closes itself with zero UI — no "all set" screen, no extra tap.
 
-import { API_ORIGIN, AUTH_ORIGIN } from '../lib/origins';
+import { API_ORIGIN, AUTH_ORIGIN, gateCredentialsOption } from '../lib/origins';
 import { getV3Client } from '../data/v3';
 import type { TokenPayload, V3AppCR, V3Client } from 'web10-npm';
 import { invalidateUploadSession } from '../lib/uploadSession';
@@ -95,7 +95,8 @@ function createSocialAuth(): SocialAuth {
   // contractRequest to reuse the openAuthPortal popup (a second window.open
   // gets popup-blocked) and to fast-path return runs where the contract
   // already exists (no popup at all).
-  const client: V3Client | null = web10 ? web10.createV3Client({ apiOrigin }) : null;
+  const credentials = gateCredentialsOption();
+  const client: V3Client | null = web10 ? web10.createV3Client({ apiOrigin, ...(credentials ? { credentials } : {}) }) : null;
 
   function login(): boolean {
     if (!web10 || !client) {

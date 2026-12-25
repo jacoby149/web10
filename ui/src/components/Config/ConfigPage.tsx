@@ -8,7 +8,10 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SecretInput } from '@/components/ui/secret-input';
 import ContactDelivery from './ContactDelivery';
+import BrandingThemeCard from './BrandingThemeCard';
 import ProviderSetupLink, { TwilioCredentialHelp } from './ProviderSetupLink';
+import { installNodeTheme } from '@/lib/nodeTheme';
+import { isGateOrigin } from '../../config';
 import { Lock, UserPlus, X, Check, Store, ChevronDown } from 'lucide-react';
 
 function ToggleRow({ label, description, checked, onChange, testId }: {
@@ -101,8 +104,10 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
     // non-80 port; the origin must carry the same port (mirrors v3ApiOrigin in
     // Interface.tsx). Empty on :80 — the default CI/dev port.
     const port = window.location.port ? `:${window.location.port}` : '';
-    return axios.post(`${protocol}//${provider}${port}${path}`, body, {
+    const targetUrl = `${protocol}//${provider}${port}${path}`;
+    return axios.post(targetUrl, body, {
       headers: { "Content-Type": "application/json" },
+      ...(isGateOrigin(targetUrl) ? { withCredentials: true } : {}),
     });
   };
 
@@ -199,6 +204,16 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
       }
       await configUpdate(update);
       setLoadedConfig({ ...config });
+      if (
+        'brand_text' in update ||
+        'logo_light' in update ||
+        'logo_dark' in update ||
+        'theme_light' in update ||
+        'theme_dark' in update ||
+        'theme_fonts' in update
+      ) {
+        installNodeTheme(Date.now());
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e: any) {
@@ -458,6 +473,8 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
               </Field>
             </CardContent>
           </Card>
+
+          <BrandingThemeCard config={config || {}} updateField={updateField} />
 
           <Card data-testid="config-telemetry-card">
             <CardHeader>

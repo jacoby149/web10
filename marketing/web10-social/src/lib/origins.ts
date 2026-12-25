@@ -29,3 +29,53 @@ if (env?.VITE_RTC_ORIGIN) {
 // The RTC endpoint as a bare host (the SDK's rtc subpath takes a host, not a URL)
 export const RTC_HOST: string = rtcHost;
 export const RTC_ORIGIN: string = `${rtcProtocol}://${rtcHost}`;
+
+// Opt-in same-site cookie gate mode (DEMO2). Default OFF — standard web10
+// deployments never send ambient cookies cross-origin. When enabled, credentials
+// are attached ONLY to the explicit home origins below, never foreign nodes.
+export const GATE_CREDENTIALS: boolean =
+  env?.VITE_GATE_CREDENTIALS === 'true' || env?.VITE_GATE_CREDENTIALS === '1';
+
+export const GATE_MEDIA_ORIGIN: string = env?.VITE_GATE_MEDIA_ORIGIN || '';
+
+function normalizeOrigin(raw: string): string | null {
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+export const GATE_ALLOWED_ORIGINS: readonly string[] = GATE_CREDENTIALS
+  ? Array.from(
+      new Set(
+        [API_ORIGIN, AUTH_ORIGIN, GATE_MEDIA_ORIGIN]
+          .map(normalizeOrigin)
+          .filter((v): v is string => v !== null),
+      ),
+    )
+  : [];
+
+export function isGateOrigin(url: string): boolean {
+  if (!GATE_CREDENTIALS || GATE_ALLOWED_ORIGINS.length === 0) return false;
+  try {
+    const base = typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : undefined;
+    const parsed = base ? new URL(url, base) : new URL(url);
+    return GATE_ALLOWED_ORIGINS.includes(parsed.origin);
+  } catch {
+    return false;
+  }
+}
+
+export function gateFetchInit(url: string, init?: RequestInit): RequestInit | undefined {
+  if (!isGateOrigin(url)) return init;
+  return { ...init, credentials: 'include' };
+}
+
+export function gateCredentialsOption(): RequestCredentials | undefined {
+  return GATE_CREDENTIALS ? 'include' : undefined;
+}

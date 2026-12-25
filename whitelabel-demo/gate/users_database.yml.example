@@ -1,0 +1,17 @@
+# Copy to `users_database.yml` (gitignored) on the demo host.
+# Generate the Argon2id hash out of band — NEVER commit a real password or hash:
+#
+#   docker run --rm authelia/authelia:4.39.12 \
+#     authelia crypto hash generate argon2 --password 'REPLACE_WITH_STRONG_PASSWORD'
+#
+# Replace the placeholder `password` value below with the generated `$argon2id$...`
+# string, and keep the file mode 0600 (readable only by root / the container).
+
+users:
+  demo:
+    displayname: 'TorahAnytime Demo'
+    disabled: false
+    password: 'REPLACE_WITH_ARGON2ID_HASH_GENERATED_OUT_OF_BAND'
+    email: 'demo@invalid.local'
+    groups:
+      - demo

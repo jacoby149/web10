@@ -51,6 +51,12 @@ export interface V3ClientOptions {
    * its own here (urls + username + credential).
    */
   iceServers?: { urls: string | string[]; username?: string; credential?: string }[]
+  /**
+   * Optional fetch credentials mode for requests to `apiOrigin` only.
+   * Leave unset for standard web10 deployments; set to `'include'` only when
+   * the configured home node sits behind a same-site cookie access gate.
+   */
+  credentials?: RequestCredentials
 }
 
 interface V3State {
@@ -58,6 +64,7 @@ interface V3State {
   token: string | null
   rtcServer: string
   iceServers?: { urls: string | string[]; username?: string; credential?: string }[]
+  credentials?: RequestCredentials
 }
 
 // ── Request body shape (mirrors api/app/v3/models/__init__.py Token) ────────
@@ -720,6 +727,15 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     token: options.token ?? readTokenCookie(),
     rtcServer,
     iceServers: options.iceServers,
+    credentials: options.credentials,
+  }
+
+  function post<T>(url: string, body: Record<string, unknown>): Promise<T> {
+    return state.credentials ? authPost<T>(url, body, state.credentials) : authPost<T>(url, body)
+  }
+
+  function get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
+    return state.credentials ? authGet<T>(url, params, state.credentials) : authGet<T>(url, params)
   }
 
   async function v3Post<T>(action: string, body: V3Body): Promise<T> {
@@ -729,7 +745,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     if (!token) {
       throw new Web10Error('No token available. Call login() or setToken() first.', 401)
     }
-    return authPost<T>(`${apiOrigin}/v3/${action}`, { ...body, token })
+    return post<T>(`${apiOrigin}/v3/${action}`, { ...body, token })
   }
 
   // D49: register this app with the node's app store (best-effort). The
@@ -756,6 +772,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ body }),
+        ...(state.credentials ? { credentials: state.credentials } : {}),
       }).catch(() => {})
     } catch {
       // fetch not available (SSR, test env)
@@ -806,7 +823,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     // The node's /v3/oauth/token takes a flat JSON body (the v3 convention —
     // every endpoint is POST with a single JSON body). No user token rides
     // along: the client_id + client_secret ARE the credential here.
-    const res = await authPost<V3OauthTokenResponse>(`${apiOrigin}/v3/oauth/token`, body)
+    const res = await post<V3OauthTokenResponse>(`${apiOrigin}/v3/oauth/token`, body)
     this.setToken(res.access_token)
     currentClientId() // remember the delegated client from the fresh token
     oauthState.refresh_token = res.refresh_token || null
@@ -980,7 +997,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     // ── Auth ───────────────────────────────────────────────────────────────
 
     async login(username: string, password: string, site?: string): Promise<V3LoginResponse> {
-      const res = await authPost<V3LoginResponse>(
+      const res = await post<V3LoginResponse>(
         `${apiOrigin}/v3/login`,
         { username, password, site: site ?? window?.location?.hostname ?? 'web10' },
       )
@@ -989,7 +1006,10 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     },
 
     async signup(username: string, password: string, phone?: string, email?: string, analytics_context?: string): Promise<V3User> {
-      return authPost<V3User>(`${apiOrigin}/v3/signup`, { username, password, phone, email, ...(analytics_context ? { analytics_context } : {}) })
+      return post<V3User>(
+        `${apiOrigin}/v3/signup`,
+        { username, password, phone, email, ...(analytics_context ? { analytics_context } : {}) },
+      )
     },
 
     async getProfile(): Promise<V3User> {
@@ -1104,7 +1124,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       // only gets what the `anyone`/`authenticated` grants allow.
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<V3Document[]>(`${apiOrigin}/v3/read`, payload)
+      return post<V3Document[]>(`${apiOrigin}/v3/read`, payload)
     },
 
     // The engagement-count shape: {ref_value: count} for these posts. The
@@ -1119,7 +1139,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       const payload: V3Body = { service: collection, groups: opts.groups, ref: opts.ref, count: true }
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<Record<string, number>>(`${apiOrigin}/v3/read`, payload)
+      return post<Record<string, number>>(`${apiOrigin}/v3/read`, payload)
     },
 
     // The D86 client-signal: record a `viewport` (the reader saw the doc for
@@ -1145,7 +1165,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       if (opts.payload != null) payload.payload = opts.payload
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<{ doc_id: string; recorded: boolean }>(`${apiOrigin}/v3/trackContentEvent`, payload)
+      return post<{ doc_id: string; recorded: boolean }>(`${apiOrigin}/v3/trackContentEvent`, payload)
     },
 
     // The D86 creator's own content metrics — the dashboard's data source.
@@ -1161,7 +1181,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       if (opts.windowDays != null) payload.window_days = opts.windowDays
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<{ rows: V3ContentEventRow[]; count: number }>(`${apiOrigin}/v3/contentAnalytics`, payload)
+      return post<{ rows: V3ContentEventRow[]; count: number }>(`${apiOrigin}/v3/contentAnalytics`, payload)
     },
 
     // The on-surface view metrics (D86): **impressions** (total delivery
@@ -1178,7 +1198,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       const payload: V3Body = { service: opts.service, doc_ids: opts.docIds, groups: opts.groups }
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<Record<string, { impressions: number; reach: number }>>(`${apiOrigin}/v3/contentViews`, payload)
+      return post<Record<string, { impressions: number; reach: number }>>(`${apiOrigin}/v3/contentViews`, payload)
     },
 
     async readById(
@@ -1198,7 +1218,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       if (opts?.surface != null) payload.surface = opts.surface
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<V3Document>(`${apiOrigin}/v3/read`, payload)
+      return post<V3Document>(`${apiOrigin}/v3/read`, payload)
     },
 
     /**
@@ -1300,7 +1320,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       // present, but a missing token reads as the node's anon member.
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<V3QueryResult>(`${apiOrigin}/v3/query`, payload)
+      return post<V3QueryResult>(`${apiOrigin}/v3/query`, payload)
     },
 
     /**
@@ -1317,7 +1337,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       if (opts?.sort != null) payload.sort = opts.sort
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
-      return authPost<V3PeoplePage>(`${apiOrigin}/v3/users/directory`, payload)
+      return post<V3PeoplePage>(`${apiOrigin}/v3/users/directory`, payload)
     },
 
     async update(
@@ -1537,7 +1557,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       user: string,
       opts?: { tag?: string; limit?: number; offset?: number },
     ): Promise<V3UserGroupsPage> {
-      return authGet<V3UserGroupsPage>(`${apiOrigin}/v3/groups/by-user`, {
+      return get<V3UserGroupsPage>(`${apiOrigin}/v3/groups/by-user`, {
         user,
         tag: opts?.tag,
         limit: opts?.limit,
@@ -1706,7 +1726,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
         throw new Web10Error('No token available. Call login() or setToken() first.', 401)
       }
       // The /ice endpoint lives on the root router (next to /certify), not under /v3.
-      const res = await authPost<{ iceServers: { urls: string | string[]; username?: string; credential?: string }[] }>(
+      const res = await post<{ iceServers: { urls: string | string[]; username?: string; credential?: string }[] }>(
         `${apiOrigin}/ice`,
         { token },
       )
@@ -1718,7 +1738,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     async registerApp(app: { url: string; name?: string; description?: string; icon_url?: string; screenshots?: unknown[] }): Promise<{ url: string; review_state: string }> {
       // Anonymous — the node's /v3/apps/register takes no token (the app
       // identifies itself by url). Works signed-out, like v2.
-      return authPost<{ url: string; review_state: string }>(`${apiOrigin}/v3/apps/register`, { body: app })
+      return post<{ url: string; review_state: string }>(`${apiOrigin}/v3/apps/register`, { body: app })
     },
 
     async getApps(): Promise<{ url: string; name: string; description: string; icon_url: string; screenshots: unknown[]; review_state: string; metadata_version: number }[]> {

@@ -1,6 +1,8 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from app.services.theme import validate_fonts, validate_logo_url, validate_palette
 
 
 class SetupRequest(BaseModel):
@@ -72,8 +74,32 @@ class ConfigUpdate(BaseModel):
     auto_hide_users: list[str] | None = None
     node_ad_percentage: int | None = None
     node_ad_overwrite: bool | None = None
-    brand_text: str | None = None
+    brand_text: str | None = Field(default=None, max_length=80)
     logo_dark: str | None = None
     logo_light: str | None = None
+    theme_light: dict[str, str] | None = None
+    theme_dark: dict[str, str] | None = None
+    theme_fonts: dict[str, str] | None = None
     token_expire_minutes: int | None = None
     admins: list[str] | None = None
+
+    @field_validator("logo_dark", "logo_light")
+    @classmethod
+    def _check_logo_url(cls, v: str | None, info):
+        if v is None:
+            return None
+        return validate_logo_url(v, info.field_name)
+
+    @field_validator("theme_light", "theme_dark")
+    @classmethod
+    def _check_theme_palette(cls, v: dict[str, str] | None, info):
+        if v is None:
+            return None
+        return validate_palette(v, info.field_name)
+
+    @field_validator("theme_fonts")
+    @classmethod
+    def _check_theme_fonts(cls, v: dict[str, str] | None):
+        if v is None:
+            return None
+        return validate_fonts(v)

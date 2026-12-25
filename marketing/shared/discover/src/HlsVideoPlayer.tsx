@@ -7,6 +7,7 @@ import { Maximize2, TriangleAlert, Play, Pause, Volume2, VolumeX, Gauge, Monitor
 import { cn } from './utils';
 import { IconBtn } from './ui';
 import { API_ORIGIN, resolveManifestHref } from './config';
+import { createHlsInstance } from './hlsCredentials';
 import type { HlsInstance } from './hls';
 
 /**
@@ -334,7 +335,7 @@ export function HlsVideoPlayer({ manifestUrl, refreshManifest, poster, width, he
 
     if (window.Hls && window.Hls.isSupported()) {
       const Hls = window.Hls;
-      hls = new Hls();
+      hls = createHlsInstance(Hls);
       hlsRef.current = hls;
       hls.on(Hls.Events.MANIFEST_PARSED, (_e, data) => {
         LOG('hls player — manifest parsed, levels:', data.levels.map((l: { height: number }) => `${l.height}p`).join('/'));

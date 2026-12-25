@@ -23,6 +23,8 @@ node. Partner-provided hosting remains a separate discussion for a later pilot.
 
 | File | Purpose |
 |---|---|
+| [gate/README.md](gate/README.md) | Authelia + nginx `auth_request` edge password gate covering all 5 demo hostnames (`DEMO2`) |
+| [BRAND-REFERENCES.md](BRAND-REFERENCES.md) | Dated TorahAnytime brand palette/font inventory (`THEME0`) and `presets/torah-anytime.json` |
 | [OPS.md](OPS.md) | DNS, TLS, isolated stack, password gate, verification and rollback |
 | [CONTENT.md](CONTENT.md) | Select, download and stock an attributed Torah sample |
 | [OPS-LOG.md](OPS-LOG.md) | Sanitized dated execution receipts; planning is separate from live changes |

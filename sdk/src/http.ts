@@ -69,11 +69,16 @@ function httpError(status: number, statusText: string, body: string): Web10Error
 /**
  * Perform a POST request.
  */
-export async function authPost<T>(url: string, body: Record<string, unknown>): Promise<T> {
+export async function authPost<T>(
+  url: string,
+  body: Record<string, unknown>,
+  credentials?: RequestCredentials,
+): Promise<T> {
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    ...(credentials ? { credentials } : {}),
   })
   if (!res.ok) {
     const text = await res.text().catch(() => '')
@@ -87,14 +92,22 @@ export async function authPost<T>(url: string, body: Record<string, unknown>): P
  * token rides along as a query param when present, but a missing token is fine
  * — the endpoint reads as the node's anon member (the public subset).
  */
-export async function authGet<T>(url: string, params?: Record<string, unknown>): Promise<T> {
+export async function authGet<T>(
+  url: string,
+  params?: Record<string, unknown>,
+  credentials?: RequestCredentials,
+): Promise<T> {
   const qs = new URLSearchParams()
   for (const [k, v] of Object.entries(params ?? {})) {
     if (v != null) qs.set(k, String(v))
   }
   const sep = url.includes('?') ? '&' : '?'
   const full = qs.toString() ? `${url}${sep}${qs.toString()}` : url
-  const res = await fetch(full, { method: 'GET', headers: { Accept: 'application/json' } })
+  const res = await fetch(full, {
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    ...(credentials ? { credentials } : {}),
+  })
   if (!res.ok) {
     const text = await res.text().catch(() => '')
     throw httpError(res.status, res.statusText, text)
