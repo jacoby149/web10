@@ -1,3 +1,6 @@
+6.63.9 || 27.12.2026
+docs(ops): record dev and production moving to 6.63.8 on the hosted-deploy stacks, with a restore-tested backup, unchanged data and rollback steps. Deploy keys and Actions secrets are in place; the first GitHub-run deploy waits on a router port.
+
 6.63.8 || 27.12.2026
 fix(deploy): point hosted deploys at the Debian data and lock down the deploy key. Adds `docker-compose.debian-{dev,prod}.yml`, which bind each stack to the external volumes and networks created by the 23–24.12.2026 cutover; without them the first deploy would have started a second, empty stack. `deploy-remote.sh` refuses to run while another stack uses the same volume and builds before touching running containers. `deploy-entry.sh` limits each GitHub key to submitting a commit SHA for its own branch tip. `deploy.yml` drops the retired Ubuntu target and the third-party SSH action, and pins the host key. Also logs the six security fixes backported to the prod API. Enrollment and the first hosted run remain open.
 
