@@ -1,9 +1,14 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { normalizeUsername } from '../../shared/username'
 import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
 import { EYE, moveBody, overlapsBody, stuck, type Body, type Intent } from './body'
+import { chatColor, formatChatTime, teleportSpot, type ChatMessage } from './chat'
+import { Ledger, unpack, type Mark, type Run } from './ledger'
 import { CHUNKS, Light } from './light'
 import { meshChunk } from './mesh'
-import { basis, Renderer, spread } from './renderer'
+import { Online, type Net } from './online'
+import { canBuild, cleanName, groupFrom, joinCode, ownerOf, type Card, type Role } from './realm'
+import { basis, Renderer, spread, type Figure } from './renderer'
 import { blendSky, HOURS, SKIES, type Hour, type V3 } from './sky'
 import { knock, setMuted } from './sound'
 import * as store from './store'
@@ -17,7 +22,15 @@ const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
 const seedInput = $<HTMLInputElement>('#seed'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
-const clearDialog = $<HTMLDialogElement>('#clear-dialog'), replaceDialog = $<HTMLDialogElement>('#replace-dialog')
+const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog')
+const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
+const nameInput = $<HTMLInputElement>('#world-name')
+const chatInput = $<HTMLInputElement>('#chat-input'), chatStatus = $('#chat-status'), chatBadge = $('#chat-badge'), chatFeed = $('#chat-feed')
+let chatOpen = false
+const uiOpen = (): boolean => dialogOpen() || chatOpen
+let unread = 0
+let feedItems: ChatMessage[] = []
+let feedTimer = 0
 const placeBar = $('#place'), toastLine = $('#toast'), stick = $('#stick'), fileStatus = $('#file-status')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const NAMES: Record<WorldType, string> = { skylands: 'Skylands', island: 'Island', meadow: 'Meadow' }
@@ -26,7 +39,10 @@ let storage: Storage | null = null
 try { storage = localStorage } catch { /* Play goes on; nothing is kept. */ }
 
 let renderer: Renderer | null = null
-let world: World, light: Light
+let world: World, light: Light, ledger: Ledger
+/** Which save this is, when several grow from one world number. */
+let slot0 = ''
+let title = ''
 let dirty: number[] = []
 const body: Body = { position: [0, 0, 0], velocity: [0, 0, 0], grounded: false, flying: false }
 let yaw = 0, pitch = 0
@@ -46,27 +62,45 @@ let clock = 0
 
 // --- Worlds and their addresses
 
-const fromUrl = (): { type: WorldType; seed: number; hour: Hour | null } | null => {
+interface Address { type: WorldType; seed: number; slot: string; hour: Hour | null }
+const hourInUrl = (): Hour | null => { const time = new URLSearchParams(location.search).get('time') as Hour; return HOURS.includes(time) ? time : null }
+const fromUrl = (): Address | null => {
   const query = new URLSearchParams(location.search)
-  const type = query.get('world') as WorldType, seed = Number(query.get('seed') ?? NaN), time = query.get('time') as Hour
-  return WORLD_TYPES.includes(type) && validSeed(seed) ? { type, seed, hour: HOURS.includes(time) ? time : null } : null
+  const type = query.get('world') as WorldType, seed = Number(query.get('seed') ?? NaN), slot = query.get('save') ?? ''
+  return WORLD_TYPES.includes(type) && validSeed(seed) && store.validSlot(slot) ? { type, seed, slot, hour: hourInUrl() } : null
 }
+const invitedTo = (): string | null => groupFrom(new URLSearchParams(location.search).get('join'), online.node)
 
 function writeUrl(push: boolean): void {
   const url = new URL(location.href)
-  url.searchParams.set('world', world.type)
-  url.searchParams.set('seed', String(world.seed))
-  url.searchParams.set('time', hour)
+  const set = (key: string, value: string): void => { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key) }
+  const { net } = online
+  set('join', net ? joinCode(net.gid) : '')
+  set('world', net ? '' : world.type)
+  set('seed', net ? '' : String(world.seed))
+  set('save', net ? '' : slot0)
+  set('time', hour)
   if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
 
-function enter(type: WorldType, seed: number, wanted: Hour | null, push: boolean, file?: WorldDocument): void {
+const nameFor = (type: WorldType, seed: number): string => `${NAMES[type]} ${seed}`
+interface Entry { type: WorldType; seed: number; slot?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string }
+
+function enter({ type, seed, slot = '', hour: wanted = null, push = false, file, card, name }: Entry): void {
   keep()
-  const saved = storage && store.load(storage, type, seed)
-  world = new World(type, seed, (file ?? saved?.document)?.edits)
+  const saved = file ? null : storage && store.load(storage, type, seed, slot)
+  slot0 = slot
+  title = card?.name ?? name ?? (saved?.name || nameFor(type, seed))
+  world = new World(type, seed)
+  ledger = new Ledger()
+  const runs: Array<[Run[], boolean]> = saved?.own ? [[saved.others!, false], [saved.own, true]] : [[(file ?? saved?.document)?.edits.map(([start, length, block]) => [start, length, block, file ? Date.now() : 1] as Run) ?? [], true]]
+  for (const [some, mine] of runs) world.patch(ledger.merge(unpack(some), world.blocks, mine))
+  world.onWrite = (cells, values) => online.wrote(ledger.write(cells, values))
   light = new Light(world)
-  const pose = file ? null : saved?.pose
+  const pose = saved?.pose
   body.position = [...(pose?.position ?? world.spawn)]
+  // Guests arrive around the owner, not inside them.
+  if (card && !pose) { const turn = Math.random() * Math.PI * 2; body.position[0] += Math.cos(turn) * 2; body.position[2] += Math.sin(turn) * 2 }
   body.velocity = [0, 0, 0]
   body.flying = pose?.flying ?? false
   yaw = pose?.yaw ?? world.spawnYaw
@@ -75,11 +109,44 @@ function enter(type: WorldType, seed: number, wanted: Hour | null, push: boolean
   cancelCorner()
   setHour(wanted ?? saved?.hour ?? hour, true)
   redrawAll()
+  gate = ''
+  online.enter(saved?.net ?? (card ? { gid: card.gid, account: null, layer: null, pending: false } : null), card ?? null)
+  unread = 0
+  feedItems = []
+  clearTimeout(feedTimer)
+  renderChatBadge()
+  renderChatFeed()
   touched()
   writeUrl(push)
   seedInput.value = String(seed)
+  nameInput.value = title
   for (const button of document.querySelectorAll<HTMLElement>('[data-type]')) button.setAttribute('aria-pressed', String(button.dataset.type === type))
-  canvas.setAttribute('aria-label', `${NAMES[type]} ${seed}`)
+  canvas.setAttribute('aria-label', title)
+}
+
+/** A world on web10 keeps its own save here, so it opens at once and works offline. */
+function enterCard(card: Card, push: boolean): void {
+  const known = storage && store.list(storage).find(({ gid }) => gid === card.gid)
+  enter({ ...(known ?? { type: card.type, seed: card.seed, slot: card.gid.split('/web10-world-')[1]! }), hour: hourInUrl(), push, card })
+}
+
+let gate = ''
+/** Follows an invitation. Until it is answered there is only a view, no world to play. */
+async function answerInvite(gid: string, push = false): Promise<void> {
+  const known = storage && store.list(storage).find((item) => item.gid === gid)
+  if (known) { enter({ ...known, hour: hourInUrl(), push }); return }
+  gate = `Opening ${ownerOf(gid)}’s world…`
+  refresh()
+  try {
+    const card = await online.realm.card(gid)
+    if (invitedTo() !== gid && !push) return
+    if (card) { enterCard(card, push); return }
+    gate = online.me ? `This world is gone, or ${ownerOf(gid)} hasn’t let you in yet. Ask them to add ${online.me.username}.` : `This is ${ownerOf(gid)}’s world. Sign in to come in.`
+  } catch (error) {
+    console.warn('[worlds] invitation failed', error)
+    gate = 'Could not reach web10. Try again in a moment.'
+  }
+  refresh()
 }
 
 /** Nearest chunks first, so the ground arrives under your feet. */
@@ -100,19 +167,110 @@ function touched(): void {
   $('#world-changed').textContent = String(changed)
   undoButton.disabled = !world.canUndo
   redoButton.disabled = !world.canRedo
-  $('#play').textContent = changed ? 'Keep building' : 'Play'
-  $<HTMLButtonElement>('#clear').disabled = !changed
+  refresh()
 }
 
 function keep(): void {
   clearTimeout(saveTimer)
   saveTimer = 0
   if (!world || !storage) return
-  if (!changed) { store.forget(storage, world.type, world.seed); return }
+  if (!changed && !online.net) { store.forget(storage, world.type, world.seed, slot0); return }
   const pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
-  const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now() })
-  if (!ok && !warned) { warned = true; toast('This browser has no room left. Save a file to keep this.', 6000) }
+  const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now(), name: title, own: ledger.own(), others: ledger.others(world.blocks), net: online.net }, slot0)
+  if (!ok && !warned) { warned = true; toast(online.net ? 'This browser is full, so this world is only on web10.' : 'This browser has no room left. Sign in to keep this on web10.', 6000) }
 }
+
+/** Other people's blocks: shown and kept, but not yours to undo. */
+function incoming(marks: Mark[]): void {
+  const bounds = world.patch(ledger.merge(marks, world.blocks))
+  if (!bounds) return
+  const [dx, , dz] = bounds.max.map((v, axis) => v - bounds.min[axis]!)
+  // Relighting one huge box is slower than starting the light again.
+  if (dx! * dz! > 2500) { light = new Light(world); redrawAll() } else dirty = [...new Set([...light.update(bounds), ...dirty])]
+  freeBody()
+  touched()
+  clearTimeout(saveTimer)
+  saveTimer = window.setTimeout(keep, 700)
+}
+
+const online: Online = new Online({
+  incoming,
+  own: () => ledger.own(),
+  adopt: (marks) => ledger.adopt(marks),
+  plan: () => ({ name: title, type: world.type, seed: world.seed, blocks: changed }),
+  settled: (_net: Net, card: Card) => { title = card.name; keep(); writeUrl(false) },
+  chat: (fresh) => {
+    renderChat()
+    if (!fresh.length) return
+    const others = fresh.filter((m) => !m.mine)
+    if (!chatOpen && others.length) {
+      unread += others.length
+      renderChatBadge()
+    }
+    if (others.length) {
+      feedItems = [...feedItems, ...others].slice(-4)
+      renderChatFeed()
+      clearTimeout(feedTimer)
+      feedTimer = window.setTimeout(() => { feedItems = []; renderChatFeed() }, 6500)
+    }
+  },
+  changed: () => { refresh(); if (chatOpen) renderChat() },
+})
+
+/** Everything on the page that depends on who you are and whose world this is. */
+function refresh(): void {
+  if (!world) return
+  const { status, net, card, me, problem } = online
+  const owner = card?.owner ?? (net ? ownerOf(net.gid) : ''), guest = !!net && owner !== me?.username && !(net.account?.endsWith(`/${owner}`))
+  const build = online.mayBuild
+  page.toggleAttribute('data-guest', guest)
+  page.toggleAttribute('data-gate', !!gate)
+  $('#gate').hidden = !gate
+  $('#gate').textContent = gate
+  $('#play').textContent = !build ? 'Look around' : changed ? 'Keep building' : 'Play'
+  const out = status === 'off' || status === 'signed-out' || status === 'unapproved'
+  const act = out ? status === 'unapproved' ? 'Allow saving' : 'Sign in to web10' : status === 'trouble' || problem ? 'Try again' : ''
+  const saved = online.saving || net?.pending ? 'Saving to web10…' : net ? 'Saved to web10' : 'Build something and it saves to web10'
+  const where = status === 'connecting' ? 'Connecting to web10…' : problem || (gate ? '' : guest ? `${title}, by ${owner}. ${build ? saved : 'You can look around.'}` : out ? changed ? 'Only saved in this browser.' : 'Keep your worlds and build with friends.' : `${title}. ${saved}.`)
+  for (const [line, button] of [['#where', '#where-act'], ['#account', '#account-act']] as const) {
+    const text = line === '#account' && me && !problem ? `Signed in as ${me.username}. ${saved}.` : where
+    if ($(line).textContent !== text) $(line).textContent = text
+    $(button).textContent = act
+    $(button).hidden = !act
+  }
+  $<HTMLButtonElement>('#clear').disabled = !changed || !build
+  $<HTMLButtonElement>('#invite').disabled = guest || !!gate
+  nameInput.disabled = guest || !!gate
+  const { friends } = online
+  const names = [...new Set(friends.map(({ name }) => name))]
+  $('#here').textContent = names.length ? `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` and ${names.length - 3} more` : ''} ${names.length === 1 ? 'is' : 'are'} here` : ''
+}
+
+async function signIn(): Promise<void> {
+  if (online.status === 'trouble') await online.resume()
+  else if (online.status === 'ready') { online.problem = ''; await online.save() }
+  else await online.signIn()
+  await settleIn()
+}
+/** Once signed in: answer a waiting invitation, then put worlds made before signing in on web10 too. */
+async function settleIn(): Promise<void> {
+  if (online.status !== 'ready') return
+  const gid = gate && invitedTo()
+  if (gid) await answerInvite(gid)
+  else { online.saveSoon(0); void online.pull().catch(() => undefined) }
+  if (storage) for (const item of store.list(storage)) {
+    if (item.gid || !item.blocks || (item.type === world.type && item.seed === world.seed && item.slot === slot0)) continue
+    const saved = store.load(storage, item.type, item.seed, item.slot)
+    if (!saved) continue
+    try {
+      const card = await online.realm.publish({ name: item.name || nameFor(item.type, item.seed), type: item.type, seed: item.seed, blocks: item.blocks })
+      const layer = await online.realm.saveLayer(null, card.gid, saved.own ?? saved.document.edits.map(([start, length, block]) => [start, length, block, 1]))
+      store.save(storage, { ...saved, name: card.name, net: { gid: card.gid, account: online.account, layer, pending: false } }, item.slot)
+    } catch (error) { console.warn('[worlds] an older world did not reach web10; it will be tried again', error); return }
+  }
+  if (menu.open) void fillShelf()
+}
+for (const id of ['#where-act', '#account-act']) $(id).addEventListener('click', () => void signIn())
 addEventListener('pagehide', keep)
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep() })
 
@@ -182,6 +340,7 @@ function commit(aim: Aim): void {
 }
 
 function act(dig: boolean): void {
+  if (!online.mayBuild) { toast(online.me ? `Only looking. Ask ${online.card?.owner} to let you build.` : 'Only looking. Sign in to build.', 2600); return }
   const aim = aimAt(dig)
   if (!wand.corners) { commit(aim); return }
   if (!anchor) {
@@ -207,7 +366,7 @@ function copyBlock(): void {
 
 let ghostKey = ''
 function showGhost(): Cell | null {
-  if (!playing) { if (ghostKey) { renderer!.setGhost([], false); ghostKey = '' } return null }
+  if (!playing || !online.mayBuild) { if (ghostKey) { renderer!.setGhost([], false); ghostKey = '' } return null }
   const dig = anchor?.dig ?? (touch && digMode)
   const idle = touch && !anchor
   const aim = pinned ?? aimAt(dig)
@@ -305,8 +464,8 @@ function nextHour(): void {
   if (playing) toast(hour[0]!.toUpperCase() + hour.slice(1))
 }
 
-const undo = (): void => { cancelCorner(); if (!edited(world.undo())) toast('Nothing to undo') }
-const redo = (): void => { cancelCorner(); if (!edited(world.redo())) toast('Nothing to redo') }
+const undo = (): void => { cancelCorner(); if (!online.mayBuild || !edited(world.undo())) toast('Nothing to undo') }
+const redo = (): void => { cancelCorner(); if (!online.mayBuild || !edited(world.redo())) toast('Nothing to redo') }
 
 // --- Playing and pausing
 
@@ -332,8 +491,9 @@ function capture(): void {
 }
 
 function play(): void {
-  if (!renderer) return
+  if (!renderer || gate) return
   playing = true
+  online.setPlaying(true)
   page.dataset.mode = 'play'
   canvas.focus({ preventScroll: true })
   capture()
@@ -342,6 +502,8 @@ function play(): void {
 function pause(): void {
   if (!playing) return
   playing = false
+  if (chatOpen) closeChat()
+  online.setPlaying(false)
   page.dataset.mode = 'title'
   letGo()
   cancelCorner()
@@ -359,7 +521,7 @@ kit.addEventListener('close', () => { canvas.focus({ preventScroll: true }); cap
 $('#help').addEventListener('close', capture)
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement) { cursor = null; delete page.dataset.free }
-  else if (playing && !dialogOpen() && page.dataset.free === undefined) pause()
+  else if (playing && !uiOpen() && page.dataset.free === undefined) pause()
 })
 addEventListener('blur', letGo)
 
@@ -370,27 +532,28 @@ undoButton.addEventListener('click', undo)
 redoButton.addEventListener('click', redo)
 for (const id of ['#wand', '#bag']) $(id).addEventListener('click', () => openDialog(kit))
 $('#fly').addEventListener('click', () => setFlying(!body.flying))
-for (const item of document.querySelectorAll<HTMLElement>('[data-type]')) item.addEventListener('click', () => { if (item.dataset.type !== world.type) enter(item.dataset.type as WorldType, world.seed, null, true) })
-$('#shuffle').addEventListener('click', () => enter(world.type, randomSeed(), null, true))
+for (const item of document.querySelectorAll<HTMLElement>('[data-type]')) item.addEventListener('click', () => { if (item.dataset.type !== world.type) enter({ type: item.dataset.type as WorldType, seed: world.seed, push: true }) })
+$('#shuffle').addEventListener('click', () => enter({ type: world.type, seed: randomSeed(), push: true }))
 function visitTyped(): void {
   const seed = seedInput.value.trim() === '' ? NaN : Number(seedInput.value)
   if (!validSeed(seed)) { seedInput.value = String(world.seed); return }
-  if (seed !== world.seed) enter(world.type, seed, null, true)
+  if (seed !== world.seed) enter({ type: world.type, seed, push: true })
 }
 seedInput.addEventListener('change', visitTyped)
 $('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); visitTyped() })
 addEventListener('popstate', () => {
-  const wanted = fromUrl()
-  if (!wanted) return
-  if (wanted.type !== world.type || wanted.seed !== world.seed) enter(wanted.type, wanted.seed, wanted.hour, false)
-  else if (wanted.hour && wanted.hour !== hour) setHour(wanted.hour)
+  const gid = invitedTo(), wanted = fromUrl(), time = hourInUrl()
+  if (gid) { if (gid !== online.net?.gid) void answerInvite(gid) } else if (wanted && (online.net || wanted.type !== world.type || wanted.seed !== world.seed || wanted.slot !== slot0)) enter(wanted)
+  if (time && time !== hour) setHour(time)
+  syncPanel()
 })
 
 // --- Keyboard and mouse
 
 let lastSpace = -1
 addEventListener('keydown', (event) => {
-  if (!playing || dialogOpen()) return
+  if (chatOpen && event.code === 'Escape') { event.preventDefault(); closeChat(); return }
+  if (!playing || uiOpen()) return
   if (touch) { touch = false; delete page.dataset.touch }
   const { code } = event
   const command = event.ctrlKey || event.metaKey
@@ -408,6 +571,7 @@ addEventListener('keydown', (event) => {
   else if (code === 'KeyE') openDialog(kit)
   else if (code === 'KeyQ') pickWand(WANDS[(WANDS.indexOf(wand) + 1) % WANDS.length]!)
   else if (code === 'KeyT') nextHour()
+  else if (code === 'KeyM') setPanel('chat')
   else if (code === 'KeyZ') undo()
   else if (code === 'KeyY') redo()
   else if (code === 'Enter') { cursor = null; act(false) }
@@ -500,27 +664,283 @@ function download(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-$('#menu-open').addEventListener('click', () => {
+interface Shelved { name: string; about: string; href: string; here: boolean; go(): void; remove: { ask: string; note: string; yes: string; run(): Promise<void> } }
+let shelf = 0
+async function fillShelf(): Promise<void> {
+  const turn = shelf += 1
   keep()
-  fileStatus.textContent = ''
-  const worlds = storage ? store.list(storage) : []
-  $('#shelf-wrap').hidden = !worlds.length
-  $('#worlds').replaceChildren(...worlds.map(({ type, seed, blocks }) => {
-    const item = document.createElement('li'), link = document.createElement('a'), count = document.createElement('span')
-    link.href = `?world=${type}&seed=${seed}`
-    count.textContent = `${blocks.toLocaleString()} ${blocks === 1 ? 'block' : 'blocks'}`
-    link.append(`${NAMES[type]} ${seed}`, count)
-    link.addEventListener('click', (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey) return
-      event.preventDefault()
-      if (type !== world.type || seed !== world.seed) enter(type, seed, null, true)
-      menu.close()
+  const local = (storage ? store.list(storage) : []).filter(({ account }) => !account || !online.account || account === online.account)
+  const show = (cards: Card[]): void => {
+    if (turn !== shelf) return // A slower, older answer would bring back what was just deleted.
+    const byGroup = new Map(cards.map((card) => [card.gid, card]))
+    const count = (n: number): string => `${n.toLocaleString()} ${n === 1 ? 'block' : 'blocks'}`
+    const drop = (item: store.Listing | undefined, known: Card | null) => async (): Promise<void> => {
+      // Deleting only this browser's copy would bring the world back from web10.
+      if (item?.gid && online.status !== 'ready') { fileStatus.textContent = 'This world is on web10. Sign in to delete it.'; return }
+      const card = known ?? (item?.gid ? await online.realm.card(item.gid) : null)
+      const here = item ? item.type === world.type && item.seed === world.seed && item.slot === slot0 : card?.gid === online.net?.gid
+      if (card) await online.realm.leave(card)
+      if (here) { changed = 0; world = new World(world.type, world.seed); online.enter(null, null); slot0 = item?.slot ?? slot0 }
+      if (item && storage) store.forget(storage, item.type, item.seed, item.slot)
+      if (here) enter({ type: world.type, seed: randomSeed(), push: true })
+      await fillShelf()
+    }
+    const removal = (name: string, owner: string, mine: boolean, run: () => Promise<void>): Shelved['remove'] => !mine
+      ? { ask: `Leave ${name}?`, note: `It stays with ${owner}. They can add you again.`, yes: 'Leave', run }
+      : { ask: `Delete ${name}?`, note: owner ? 'It goes from web10 and for everyone you invited. This cannot be undone.' : 'This cannot be undone.', yes: 'Delete', run }
+    const rows: Shelved[] = [
+      ...local.map((item) => {
+        const card = item.gid ? byGroup.get(item.gid) ?? null : null
+        if (item.gid) byGroup.delete(item.gid)
+        const name = card?.name ?? (item.name || nameFor(item.type, item.seed)), owner = item.gid ? ownerOf(item.gid) : ''
+        const mine = !owner || owner === online.me?.username || !!item.account?.endsWith(`/${owner}`)
+        return { name, about: `${count(item.blocks)} · ${mine ? item.gid ? 'on web10' : 'in this browser' : `by ${owner}`}`, href: item.gid ? `?join=${joinCode(item.gid)}` : `?world=${item.type}&seed=${item.seed}${item.slot && `&save=${item.slot}`}`,
+          here: item.type === world.type && item.seed === world.seed && item.slot === slot0, go: () => enter({ ...item, push: true, ...card ? { card } : {} }), remove: removal(name, owner, mine, drop(item, card)) }
+      }),
+      ...[...byGroup.values()].map((card) => ({ name: card.name, about: `${count(card.blocks)} · ${card.owner === online.me?.username ? 'on web10' : `by ${card.owner}${canBuild(card, online.me?.username) ? ', you can build' : ''}`}`, href: `?join=${joinCode(card.gid)}`, here: false, go: () => enterCard(card, true), remove: removal(card.name, card.owner, card.owner === online.me?.username, drop(undefined, card)) })),
+    ]
+    $('#shelf-wrap').hidden = !rows.length
+    $('#worlds').replaceChildren(...rows.map(({ name, about, href, here, go, remove }) => {
+      const item = document.createElement('li'), link = document.createElement('a'), note = document.createElement('span')
+      link.href = href
+      if (here) link.setAttribute('aria-current', 'true')
+      note.textContent = about
+      link.append(name, note)
+      link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return
+        event.preventDefault()
+        menu.close()
+        if (!here) go()
+      })
+      item.append(link, button(remove.yes + ' ' + name, '&times;', false, () => {
+        $('#delete-title').textContent = remove.ask
+        $('#delete-note').textContent = remove.note
+        $('#delete-yes').textContent = remove.yes
+        deleteDialog.onclose = () => { if (deleteDialog.returnValue === 'delete') void remove.run().catch((error) => { console.warn('[worlds] delete failed', error); fileStatus.textContent = 'That did not work. Try again in a moment.' }) }
+        ask(deleteDialog)
+      }))
+      return item
+    }))
+  }
+  show([])
+  if (online.status === 'ready') await online.realm.list().then(show, (error) => { console.warn('[worlds] list failed', error); fileStatus.textContent = 'Could not load your worlds from web10.' })
+}
+
+function openChat(): void {
+  chatOpen = true
+  letGo()
+  if (document.pointerLockElement) document.exitPointerLock()
+  page.setAttribute('data-chat', '')
+  chatBar.hidden = false
+  chatList.hidden = false
+  chatForm.hidden = false
+  chatStatus.hidden = false
+  chatStatus.textContent = ''
+  unread = 0
+  renderChatBadge()
+  renderChat()
+  if (online.mayChat) chatInput.focus()
+}
+
+function closeChat(): void {
+  if (!chatOpen) return
+  chatOpen = false
+  page.removeAttribute('data-chat')
+  chatBar.hidden = true
+  chatList.hidden = true
+  chatForm.hidden = true
+  chatStatus.hidden = true
+  chatStatus.textContent = ''
+  if (new URLSearchParams(location.search).get('panel') === 'chat') setPanel(null)
+  if (playing) { canvas.focus({ preventScroll: true }); capture() }
+}
+
+/** The open panel is part of the address, so back closes it and a refresh keeps it. */
+function setPanel(panel: 'worlds' | 'invite' | 'chat' | null): void {
+  const url = new URL(location.href)
+  if (panel) url.searchParams.set('panel', panel)
+  else url.searchParams.delete('panel')
+  if (url.href !== location.href) history[panel ? 'pushState' : 'replaceState'](null, '', url)
+  syncPanel()
+}
+function syncPanel(): void {
+  const panel = new URLSearchParams(location.search).get('panel')
+  if (panel !== 'worlds' && menu.open) menu.close()
+  if (panel !== 'invite' && inviteDialog.open) inviteDialog.close()
+  if (panel !== 'chat' && chatOpen) closeChat()
+  if (panel === 'worlds' && !menu.open) { fileStatus.textContent = ''; openDialog(menu); void fillShelf() }
+  if (panel === 'invite' && !inviteDialog.open && online.me && online.card?.owner === online.me.username) { openDialog(inviteDialog); void fillPeople() }
+  if (panel === 'chat' && !chatOpen) openChat()
+}
+$('#menu-open').addEventListener('click', () => { void online.load().catch(() => undefined); setPanel('worlds') })
+menu.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'worlds') setPanel(null) })
+inviteDialog.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
+$('#chat-open').addEventListener('click', () => setPanel(chatOpen ? null : 'chat'))
+$('#chat-close').addEventListener('click', closeChat)
+
+function renderChatBadge(): void {
+  chatBadge.hidden = unread <= 0
+  chatBadge.textContent = unread > 9 ? '9+' : String(unread)
+}
+
+function makeChatLine(msg: ChatMessage, withTime: boolean): HTMLLIElement {
+  const li = document.createElement('li')
+  const who = document.createElement('span')
+  who.className = 'chat-name'
+  who.style.color = chatColor(msg.author)
+  who.textContent = `<${msg.author}>`
+  li.append(who, msg.text)
+  if (withTime) {
+    const time = document.createElement('span')
+    time.className = 'chat-time'
+    time.textContent = formatChatTime(msg.at)
+    li.append(time)
+  }
+  return li
+}
+
+function renderChatFeed(): void {
+  chatFeed.replaceChildren(...feedItems.map((msg) => makeChatLine(msg, false)))
+}
+
+function renderChat(): void {
+  const canSend = online.mayChat
+  chatInput.disabled = !canSend
+  $<HTMLButtonElement>('#chat-send').disabled = !canSend
+  chatInput.placeholder = canSend
+    ? 'Say something…'
+    : online.status !== 'ready'
+      ? 'Sign in from My worlds to chat'
+      : !online.net
+        ? 'Build a block to start chat'
+        : 'Read-only link (invited viewers can chat)'
+
+  // Online friends strip: tap a player to teleport right beside them.
+  $('#chat-players').replaceChildren(...online.friends.map((friend) => {
+    const chip = document.createElement('button')
+    chip.type = 'button'
+    chip.style.color = chatColor(friend.name)
+    chip.textContent = `Go to ${friend.name}`
+    chip.addEventListener('click', () => {
+      const spot = teleportSpot(friend.at, friend.yaw)
+      body.position = spot.position
+      body.velocity = [0, 0, 0]
+      yaw = spot.yaw
+      pitch = -0.05
+      freeBody()
+      closeChat()
+      toast(`Jumped to ${friend.name}`)
     })
-    item.append(link)
-    return item
+    return chip
   }))
-  openDialog(menu)
+
+  chatHud.setAttribute('aria-label', title ? `${title} chat` : 'World chat')
+  if (!online.messages.length) {
+    const empty = document.createElement('li')
+    empty.className = 'chat-empty'
+    empty.textContent = online.net ? 'No messages yet — say hi!' : 'Build a block and sign in to start this world’s chat.'
+    chatList.replaceChildren(empty)
+    return
+  }
+  chatList.replaceChildren(...online.messages.map((msg) => makeChatLine(msg, true)))
+  chatList.scrollTop = chatList.scrollHeight
+}
+
+$('#chat-form').addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const text = chatInput.value.trim()
+  if (!text) return
+  chatStatus.textContent = ''
+  chatInput.value = ''
+  const sendBtn = $<HTMLButtonElement>('#chat-send')
+  sendBtn.disabled = true
+  try {
+    await online.sendChat(text)
+    renderChat()
+  } catch (error) {
+    if (!chatInput.value) chatInput.value = text
+    chatStatus.textContent = error instanceof Error && error.message ? error.message : 'Could not send message.'
+  } finally {
+    sendBtn.disabled = !online.mayChat
+  }
 })
+
+function rename(): void {
+  const next = cleanName(nameInput.value) || nameFor(world.type, world.seed)
+  nameInput.value = next
+  if (next === title) return
+  title = next
+  if (online.net) { online.net.pending = true; if (online.card) online.card.name = next; online.saveSoon(0) }
+  keep()
+  void fillShelf()
+}
+nameInput.addEventListener('change', rename)
+$('#naming').addEventListener('submit', (event) => { event.preventDefault(); rename() })
+$('#copy-save').addEventListener('click', () => {
+  enter({ type: world.type, seed: world.seed, slot: crypto.randomUUID().slice(0, 8), file: world.serialize(), name: cleanName(`${title.slice(0, 33)} copy`), push: true })
+  keep()
+  online.saveSoon(0)
+  fileStatus.textContent = 'Saved as a new world. You are in it now.'
+  void fillShelf()
+})
+
+// --- Inviting people
+
+let inviting: Promise<void> = Promise.resolve()
+const trouble = $('#invite-problem')
+/** One change at a time, none dropped: these decide who gets in. */
+function withPeople(work: (card: Card) => Promise<void>): Promise<void> {
+  inviting = inviting.then(async () => {
+    if (!online.card) return
+    trouble.textContent = ''
+    try { await work(online.card) } catch (error) {
+      console.warn('[worlds] invite failed', error)
+      trouble.textContent = error instanceof Error && !/^web10 answered|fetch/i.test(error.message) ? error.message : 'That did not work. Try again in a moment.'
+    }
+    await fillPeople()
+  })
+  return inviting
+}
+async function fillPeople(): Promise<void> {
+  const { card } = online
+  if (!card) return
+  const found = await online.realm.people(card.gid).catch((error) => { console.warn('[worlds] people failed', error); trouble.textContent = 'Could not load who can come in.'; return null })
+  if (!found) return
+  $<HTMLInputElement>('#link-open').checked = found.link
+  $('#link-note').textContent = found.link ? 'No account needed. They cannot build.' : 'Off. Only the people above can come in.'
+  $('#people').replaceChildren(...found.people.map(({ name, role }) => {
+    const row = document.createElement('li'), who = document.createElement('b'), can = document.createElement('select')
+    who.textContent = name
+    can.className = 'line'
+    can.setAttribute('aria-label', `What ${name} can do`)
+    can.append(new Option('Can build', 'builder'), new Option('Can look', 'viewer'))
+    can.value = role
+    can.addEventListener('change', () => { const next = can.value as Role; void withPeople((card) => next === 'viewer' ? online.demote(name, (card) => online.realm.allow(card, name, next)) : online.realm.allow(card, name, next)) })
+    row.append(who, can, Object.assign(button(`Remove ${name}`, 'Remove', false, () => void withPeople(() => online.demote(name, (card) => online.realm.remove(card, name)))), { className: 'btn ghost' }))
+    return row
+  }))
+}
+$('#invite').addEventListener('click', async () => {
+  if (online.status !== 'ready') await signIn()
+  if (online.status !== 'ready') return
+  if (!online.net && !changed) { fileStatus.textContent = 'Build something first, then invite people to it.'; return }
+  if (!online.card) await online.save()
+  if (!online.card) { fileStatus.textContent = online.problem || 'Could not save this world to web10 yet.'; return }
+  setPanel('invite')
+})
+$('#inviting').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const input = $<HTMLInputElement>('#invite-name'), name = normalizeUsername(input.value), role = $<HTMLSelectElement>('#invite-role').value as Role
+  if (!name || name === online.me?.username) { trouble.textContent = name ? 'This is your world already.' : 'Enter a web10 username, like ada.'; return }
+  void withPeople(async (card) => { await online.realm.allow(card, name, role); input.value = '' })
+})
+$('#link-open').addEventListener('change', ({ currentTarget }) => { const { checked } = currentTarget as HTMLInputElement; void withPeople((card) => online.realm.setLink(card.gid, checked)) })
+$('#copy-link').addEventListener('click', async ({ currentTarget }) => {
+  const button = currentTarget as HTMLElement, link = `${location.origin}${location.pathname}?join=${joinCode(online.net!.gid)}`
+  try { await navigator.clipboard.writeText(link); button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy link' }, 2000) } catch { trouble.textContent = link }
+})
+$('#invite-done').addEventListener('click', () => inviteDialog.close())
+
 $('#save-file').addEventListener('click', () => { download(new Blob([JSON.stringify(world.serialize())], { type: 'application/json' }), fileName('json')); fileStatus.textContent = 'Saved.' })
 $('#save-picture').addEventListener('click', () => {
   draw(true)
@@ -533,33 +953,35 @@ $('#mute').addEventListener('click', ({ currentTarget }) => {
   button.textContent = off ? 'Sound: off' : 'Sound: on'
   setMuted(off)
 })
-$('#clear').addEventListener('click', () => ask(clearDialog))
+$('#clear').addEventListener('click', () => {
+  $('#clear-note').textContent = online.card?.builders.length ? 'The ground goes back to how it was, for everyone in this world. Undo brings it back until you leave.' : 'The ground goes back to how you found it. Undo brings it back until you leave.'
+  ask(clearDialog)
+})
 clearDialog.addEventListener('close', () => {
   if (clearDialog.returnValue !== 'clear') return
-  if (storage) store.forget(storage, world.type, world.seed)
-  changed = 0
-  enter(world.type, world.seed, hour, false)
+  world.reset()
+  light = new Light(world)
+  redrawAll()
+  freeBody()
+  touched()
+  keep()
   menu.close()
 })
 
-let waitingFile: WorldDocument | null = null
-function openWorld(file: WorldDocument): void {
-  enter(file.type, file.seed, null, true, file)
-  keep()
-  menu.close()
-}
+/** A file never replaces a build; it opens as its own save. */
 openInput.addEventListener('change', async () => {
   const [file] = openInput.files ?? []
   openInput.value = ''
   if (!file) return
   const result = parseWorld(await file.text().catch(() => ''))
   if (!result.ok) { fileStatus.textContent = result.error; return }
+  const { type, seed } = result.document
   keep()
-  if (storage && store.load(storage, result.document.type, result.document.seed)) { waitingFile = result.document; ask(replaceDialog) } else openWorld(result.document)
-})
-replaceDialog.addEventListener('close', () => {
-  if (replaceDialog.returnValue === 'replace' && waitingFile) openWorld(waitingFile)
-  waitingFile = null
+  const taken = !!storage && store.list(storage).some((item) => item.type === type && item.seed === seed && !item.slot)
+  enter({ type, seed, slot: taken ? crypto.randomUUID().slice(0, 8) : '', file: result.document, push: true })
+  keep()
+  online.saveSoon(0)
+  menu.close()
 })
 
 // --- Every frame
@@ -609,11 +1031,40 @@ function draw(clean = false): void {
   const frame = clean ? null : showGhost()
   if (clean) { renderer!.setGhost([], false); ghostKey = '' }
   const wet = world.get(Math.floor(view.eye[0]), Math.floor(view.eye[1] + 0.12), Math.floor(view.eye[2])) === WATER
-  renderer!.draw({ ...view, sky, sea: world.type === 'island', wet, time: calm.matches ? 0 : clock, frame })
+  const people = clean ? [] : drawNames(view)
+  renderer!.draw({ ...view, sky, sea: world.type === 'island', wet, time: calm.matches ? 0 : clock, frame, people })
+}
+
+/** Glides everyone toward where they last said they were, and floats their names over them. */
+const shown = new Map<string, { at: V3; yaw: number; label: HTMLElement; tint: V3 }>()
+function drawNames({ eye, yaw, pitch }: { eye: V3; yaw: number; pitch: number }): Figure[] {
+  const { friends } = online
+  const here = new Set(friends.map(({ name }) => name))
+  for (const [name, { label }] of shown) if (!here.has(name)) { label.remove(); shown.delete(name) }
+  return friends.flatMap((friend) => {
+    let figure = shown.get(friend.name)
+    if (!figure) {
+      const hue = [...friend.name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 360, 7) / 60
+      figure = { at: [...friend.at], yaw: friend.yaw, label: document.createElement('b'), tint: [5, 3, 1].map((n) => { const k = (n + hue) % 6; return 0.86 - 0.62 * Math.max(0, Math.min(1, Math.min(k, 4 - k))) }) as V3 }
+      figure.label.textContent = friend.name
+      figure.label.style.color = chatColor(friend.name)
+      $('#names').append(figure.label)
+      shown.set(friend.name, figure)
+    }
+    const far = Math.hypot(...friend.at.map((v, i) => v - figure.at[i]!)) > 12
+    figure.at = figure.at.map((v, i) => far ? friend.at[i]! : v + (friend.at[i]! - v) * 0.22) as V3
+    figure.yaw += Math.atan2(Math.sin(friend.yaw - figure.yaw), Math.cos(friend.yaw - figure.yaw)) * 0.25
+    const spot = Renderer.onScreen([figure.at[0], figure.at[1] + 2.1, figure.at[2]], eye, yaw, pitch, canvas.clientWidth / canvas.clientHeight)
+    figure.label.hidden = !spot
+    if (spot) figure.label.style.transform = `translate(${(spot[0] + 1) / 2 * canvas.clientWidth}px, ${(1 - spot[1]) / 2 * canvas.clientHeight}px) translate(-50%, -100%)`
+    // Someone standing in the same spot would fill the whole view.
+    return Math.hypot(figure.at[0] - eye[0], figure.at[2] - eye[2]) < 0.6 ? [] : [figure]
+  })
 }
 
 let before = 0
 let slow = 0
+let posed = 0
 function tick(now: number): void {
   requestAnimationFrame(tick)
   if (!renderer) return
@@ -622,7 +1073,7 @@ function tick(now: number): void {
   const dt = Math.min(spent, 0.1)
   clock += dt
   if (skyAt < 1) { skyAt = Math.min(1, skyAt + dt / 1.4); sky = blendSky(skyFrom, SKIES[hour], skyAt * skyAt * (3 - 2 * skyAt)) }
-  if (playing && !dialogOpen()) walk(dt)
+  if (playing && !uiOpen()) walk(dt)
   const until = performance.now() + 12
   while (dirty.length && performance.now() < until) {
     const index = dirty.shift()!
@@ -633,6 +1084,7 @@ function tick(now: number): void {
   if (!dirty.length) slow = Math.max(0, slow + (spent > 0.028 ? Math.min(14, spent / 0.028) : -2))
   if (slow > 40 && renderer.scale > 0.3) { renderer.scale = Math.max(0.3, renderer.scale * 0.75); slow = 0 }
   draw()
+  if (playing && clock - posed > 0.1) { posed = clock; online.pose({ at: [...body.position], yaw, pitch }) }
   if (playing) $('#world-place').textContent = body.position.map((v) => v.toFixed(1)).join(' ')
 }
 
@@ -650,8 +1102,18 @@ canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault();
 canvas.addEventListener('webglcontextrestored', () => { start(); ghostKey = ''; redrawAll() })
 
 page.toggleAttribute('data-touch', touch)
+const arrived = location.href
 start()
-const first = fromUrl() ?? { ...(storage && store.list(storage)[0]) ?? { type: 'skylands' as const, seed: 7 }, hour: null }
-enter(first.type, first.seed, first.hour, false)
+const invitation = invitedTo()
+const last: store.Place | undefined = storage ? store.list(storage)[0] : undefined
+enter({ ...(invitation ? { type: 'skylands', seed: 7, slot: 'waiting' } : fromUrl() ?? last ?? { type: 'skylands', seed: 7 }), hour: hourInUrl() })
 drawBar()
 requestAnimationFrame((now) => { before = now; tick(now) })
+void (async () => {
+  if (invitation) history.replaceState(null, '', arrived)
+  // Nobody who has never signed in here reaches web10, unless they followed a link to a world there.
+  if (online.linked) await online.resume()
+  if (invitation) await answerInvite(invitation)
+  await settleIn()
+  syncPanel()
+})()
