@@ -63,4 +63,17 @@ for (const entry of entries) {
   console.log('generated', entry.path)
 }
 
+const driveIcon = resolve(root, 'drive/icon.svg')
+try {
+  const svg = readFileSync(driveIcon, 'utf8')
+  for (const size of [192, 512]) {
+    await page.setViewportSize({ width: size, height: size })
+    await page.setContent(`<!doctype html><html><body style="margin:0;padding:0;overflow:hidden;background:#09090b">${svg.replace(/width="\d+" height="\d+"/, `width="${size}" height="${size}" style="display:block"`)}</body></html>`)
+    await page.screenshot({ path: resolve(root, `drive/icon-${size}.png`) })
+  }
+  console.log('generated drive/icon-{192,512}.png')
+} catch {
+  // drive/icon.svg is optional when regenerating shelf assets only.
+}
+
 await browser.close()

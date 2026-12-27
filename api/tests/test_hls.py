@@ -1004,6 +1004,53 @@ class TestTranscodeEndpoint:
         assert res.json()["status"] == "processing"
         submit.assert_not_called()
 
+    def test_403_foreign_object_key(self, client):
+        doc = _doc_with_hls()
+        doc["body"]["video"]["value"] = "bob/abc/secret.mp4"
+        with (
+            patch("app.v3.endpoints.media.ch.get_document", return_value=doc),
+            patch("app.v3.endpoints.media.transcode.submit_transcode_job") as submit,
+        ):
+            res = client.post("/v3/media/transcode", json={"token": _make_token("alice"), "doc_id": "doc-1"})
+        assert res.status_code == 403
+        submit.assert_not_called()
+
+    def test_process_job_rejects_foreign_object_key(self):
+        from app.services import transcode
+
+        doc = _doc_with_hls()
+        doc["body"]["video"]["value"] = "bob/abc/secret.mp4"
+        with (
+            patch("app.services.transcode.ch.get_document", return_value=doc),
+            patch("app.services.transcode.media_svc.get_s3_client") as s3_factory,
+        ):
+            with pytest.raises(RuntimeError, match="owner"):
+                transcode._process_job("doc-1", "alice")
+        s3_factory.assert_not_called()
+
+    def test_ffmpeg_and_ffprobe_restrict_protocols(self):
+        from pathlib import Path
+        from unittest.mock import MagicMock
+
+        from app.services import transcode
+
+        with patch("app.services.transcode.subprocess.run") as run:
+            run.return_value = MagicMock(returncode=0, stdout="1.0\n", stderr="")
+            transcode._run_ffmpeg(["-i", "in.mp4", "out.mp4"], "test")
+            transcode._probe_duration(Path("in.mp4"))
+            run.return_value = MagicMock(
+                returncode=0,
+                stdout='{"streams":[{"width":640,"height":360,"r_frame_rate":"30/1"}]}',
+                stderr="",
+            )
+            transcode._probe_dimensions(Path("in.mp4"))
+
+        assert run.call_count == 3
+        for call in run.call_args_list:
+            cmd = call.args[0]
+            assert "-protocol_whitelist" in cmd
+            assert cmd[cmd.index("-protocol_whitelist") + 1] == "file,pipe"
+
 
 def _make_token(username="alice", **extra):
     from datetime import datetime, timedelta

@@ -1,3 +1,4 @@
+import { initAccountButton } from './account'
 import { entries } from './entries'
 
 const { kind, root } = document.body.dataset
@@ -10,3 +11,5 @@ for (const entry of entries.filter((item) => item.kind === kind)) {
   link.append(entry.name)
   shelf?.append(link)
 }
+
+initAccountButton({ mount: 'header' })

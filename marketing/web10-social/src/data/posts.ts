@@ -132,6 +132,7 @@ export async function createPost(
     // The composer sets ['short'] for a 9:16 video post (shorts.md) — the
     // server-side feed filter keys off has(tags, 'short').
     tags: post.tags,
+    ...(post.content_kind ? { content_kind: post.content_kind } : {}),
     // A repost (reposts.md): the doc_id of the post this one reposts. Only set
     // by createRepost — a normal post never carries it.
     repost_of: post.repost_of,
@@ -601,6 +602,7 @@ export async function updatePost(
   }
   if (updates.visibility !== undefined) body.visibility = updates.visibility;
   if (updates.tags !== undefined) body.tags = updates.tags;
+  if (updates.content_kind !== undefined) body.content_kind = updates.content_kind;
   if (updates.location !== undefined) body.location = updates.location;
   if (updates.mentions !== undefined) body.mentions = updates.mentions;
 

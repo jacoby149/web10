@@ -1,0 +1,733 @@
+/* Shared Google-Account-style web10 profile & identity picker across Appathon.
+   Self-contained design.md §4 tokens so the card stays crisp over every game's own theme. */
+
+:root {
+  --w10-acc-bg: #111113;
+  --w10-acc-surface: #18181b;
+  --w10-acc-hover: #222226;
+  --w10-acc-border: #27272a;
+  --w10-acc-ink: #fafafa;
+  --w10-acc-muted: #a1a1aa;
+  --w10-acc-brand: #0467f2;
+  --w10-acc-brand-300: #a8ceff;
+  --w10-acc-brand-600: #075acf;
+  --w10-acc-brand-muted: #102c54;
+  --w10-acc-danger: #ef4444;
+  --w10-acc-danger-bg: rgba(239, 68, 68, 0.14);
+  --w10-acc-ring: #4c97ff;
+  --w10-acc-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--w10-acc-border);
+}
+
+:root[data-theme="light"] {
+  --w10-acc-bg: #ffffff;
+  --w10-acc-surface: #f4f4f5;
+  --w10-acc-hover: #e4e4e7;
+  --w10-acc-border: #d4d4d8;
+  --w10-acc-ink: #18181b;
+  --w10-acc-muted: #52525b;
+  --w10-acc-brand: #0467f2;
+  --w10-acc-brand-300: #03438f;
+  --w10-acc-brand-600: #075acf;
+  --w10-acc-brand-muted: #e0edff;
+  --w10-acc-danger: #b91c1c;
+  --w10-acc-danger-bg: #fee2e2;
+  --w10-acc-ring: #0467f2;
+  --w10-acc-shadow: 0 18px 48px rgba(24, 24, 27, 0.16), 0 0 0 1px var(--w10-acc-border);
+}
+
+.w10-acc-root {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.4;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.w10-acc-root *,
+.w10-acc-root *::before,
+.w10-acc-root *::after {
+  box-sizing: border-box;
+}
+
+/* ── Trigger button ── */
+
+.w10-acc-trigger {
+  position: relative;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 9999px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease;
+}
+
+.w10-acc-trigger:hover {
+  background: rgba(127, 127, 127, 0.18);
+}
+
+.w10-acc-trigger:active {
+  transform: scale(0.96);
+}
+
+.w10-acc-trigger:focus-visible {
+  outline: 2px solid var(--w10-acc-ring);
+  outline-offset: 2px;
+}
+
+.w10-acc-trigger-icon {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.88;
+}
+
+.w10-acc-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  color: #fafafa;
+  background: var(--w10-acc-brand-600);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  object-fit: cover;
+}
+
+.w10-acc-trigger[data-acting="group"] .w10-acc-avatar {
+  border-color: var(--w10-acc-brand-300);
+  box-shadow: 0 0 0 2px var(--w10-acc-brand);
+}
+
+.w10-acc-badge {
+  position: absolute;
+  right: 1px;
+  bottom: 1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--w10-acc-bg);
+  border-radius: 9999px;
+  background: var(--w10-acc-brand);
+  pointer-events: none;
+}
+
+/* ── Backdrop (phone sheet only) ── */
+
+.w10-acc-backdrop {
+  position: fixed;
+  z-index: 9990;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.56);
+}
+
+.w10-acc-backdrop[hidden] {
+  display: none !important;
+}
+
+/* ── Popover card ── */
+
+.w10-acc-panel {
+  position: absolute;
+  z-index: 9995;
+  top: calc(100% + 8px);
+  right: 0;
+  display: flex;
+  width: min(340px, calc(100vw - 24px));
+  max-height: min(640px, calc(100dvh - 76px));
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 12px;
+  border-radius: 20px;
+  color: var(--w10-acc-ink);
+  background: var(--w10-acc-bg);
+  box-shadow: var(--w10-acc-shadow);
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.w10-acc-panel[hidden] {
+  display: none !important;
+}
+
+.w10-acc-panel button,
+.w10-acc-panel a {
+  font-family: inherit;
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+.w10-acc-panel :focus-visible {
+  outline: 2px solid var(--w10-acc-ring);
+  outline-offset: 2px;
+}
+
+/* ── Top head row ── */
+
+.w10-acc-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+
+.w10-acc-node {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--w10-acc-muted);
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w10-acc-close {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  flex: none;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 9999px;
+  color: var(--w10-acc-muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.w10-acc-close:hover {
+  color: var(--w10-acc-ink);
+  background: var(--w10-acc-surface);
+}
+
+/* ── Hero profile card (Google-style centered header) ── */
+
+.w10-acc-hero {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 16px 12px 14px;
+  border: 1px solid var(--w10-acc-border);
+  border-radius: 16px;
+  background: var(--w10-acc-surface);
+  text-align: center;
+}
+
+.w10-acc-hero-avatar {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  color: #fafafa;
+  background: var(--w10-acc-brand-600);
+  font-size: 22px;
+  font-weight: 700;
+  text-transform: uppercase;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--w10-acc-bg), 0 0 0 4px rgba(76, 151, 255, 0.35);
+}
+
+.w10-acc-hero-name {
+  max-width: 100%;
+  margin: 4px 0 0;
+  overflow: hidden;
+  color: var(--w10-acc-ink);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w10-acc-hero-sub {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--w10-acc-muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w10-acc-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  color: var(--w10-acc-brand-300);
+  background: var(--w10-acc-brand-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.w10-acc-hero-copy {
+  max-width: 28ch;
+  margin: 2px 0 6px;
+  color: var(--w10-acc-muted);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.w10-acc-cta {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 0 16px;
+  border: 1px solid var(--w10-acc-border);
+  border-radius: 9999px;
+  color: var(--w10-acc-ink);
+  background: var(--w10-acc-bg);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.w10-acc-cta:hover {
+  border-color: var(--w10-acc-brand);
+  background: var(--w10-acc-hover);
+}
+
+.w10-acc-cta.primary {
+  width: 100%;
+  min-height: 40px;
+  border-color: transparent;
+  color: #fafafa;
+  background: var(--w10-acc-brand-600);
+}
+
+.w10-acc-cta.primary:hover:not(:disabled) {
+  background: var(--w10-acc-brand);
+}
+
+.w10-acc-cta:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.w10-acc-status {
+  flex: none;
+  margin: 8px 4px 0;
+  color: var(--w10-acc-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.w10-acc-status[data-tone="error"] {
+  color: var(--w10-acc-danger);
+}
+
+.w10-acc-status:empty {
+  display: none;
+}
+
+/* ── Sections ── */
+
+.w10-acc-section {
+  flex: none;
+  margin-top: 10px;
+  border: 1px solid var(--w10-acc-border);
+  border-radius: 14px;
+  background: var(--w10-acc-surface);
+  overflow: hidden;
+}
+
+.w10-acc-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 6px;
+  color: var(--w10-acc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.w10-acc-section-head a {
+  color: var(--w10-acc-brand-300);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-decoration: none;
+  text-transform: none;
+}
+
+.w10-acc-section-head a:hover {
+  text-decoration: underline;
+}
+
+/* ── Identity rows ── */
+
+.w10-acc-list {
+  display: grid;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  gap: 2px;
+}
+
+.w10-acc-row {
+  display: grid;
+  width: 100%;
+  min-height: 48px;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--w10-acc-ink);
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.12s ease;
+}
+
+.w10-acc-row:hover {
+  background: var(--w10-acc-hover);
+}
+
+.w10-acc-row[aria-current="true"] {
+  background: var(--w10-acc-hover);
+}
+
+.w10-acc-row[data-pending="true"] {
+  background: var(--w10-acc-brand-muted);
+  box-shadow: inset 0 0 0 1px var(--w10-acc-brand);
+}
+
+.w10-acc-row-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  color: #fafafa;
+  background: var(--w10-acc-brand-600);
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  object-fit: cover;
+}
+
+.w10-acc-row-text {
+  display: grid;
+  min-width: 0;
+  gap: 1px;
+}
+
+.w10-acc-row-name {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w10-acc-row-sub {
+  overflow: hidden;
+  color: var(--w10-acc-muted);
+  font-size: 11px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.w10-acc-check {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  color: var(--w10-acc-brand-300);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.w10-acc-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px;
+  border-top: 1px solid var(--w10-acc-border);
+  background: var(--w10-acc-bg);
+}
+
+.w10-acc-confirm button {
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--w10-acc-border);
+  border-radius: 8px;
+  color: var(--w10-acc-ink);
+  background: var(--w10-acc-surface);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.w10-acc-confirm button:hover {
+  background: var(--w10-acc-hover);
+}
+
+.w10-acc-confirm button.primary {
+  border-color: transparent;
+  color: #fafafa;
+  background: var(--w10-acc-brand-600);
+}
+
+.w10-acc-confirm button.primary:hover {
+  background: var(--w10-acc-brand);
+}
+
+.w10-acc-skel {
+  height: 44px;
+  margin: 4px 8px 8px;
+  border-radius: 10px;
+  background: linear-gradient(90deg, var(--w10-acc-hover) 25%, rgba(255, 255, 255, 0.08) 50%, var(--w10-acc-hover) 75%);
+  background-size: 200% 100%;
+  animation: w10-acc-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes w10-acc-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.w10-acc-empty {
+  display: grid;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  border-top: 1px solid var(--w10-acc-border);
+  color: var(--w10-acc-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.w10-acc-empty strong {
+  color: var(--w10-acc-ink);
+  font-size: 12px;
+}
+
+.w10-acc-empty a,
+.w10-acc-empty button {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w10-acc-brand-300);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Quick app switcher (Google-style suite grid) ── */
+
+.w10-acc-apps {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px 8px 10px;
+}
+
+.w10-acc-app {
+  display: flex;
+  min-height: 54px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 2px;
+  border-radius: 10px;
+  color: var(--w10-acc-ink);
+  text-decoration: none;
+  font-size: 11px;
+  font-weight: 500;
+  transition: background-color 0.12s ease;
+}
+
+.w10-acc-app:hover {
+  background: var(--w10-acc-hover);
+}
+
+.w10-acc-app svg {
+  width: 20px;
+  height: 20px;
+  color: var(--w10-acc-brand-300);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Extra actions & footer ── */
+
+.w10-acc-extras {
+  display: grid;
+  gap: 2px;
+  padding: 4px;
+}
+
+.w10-acc-extra-btn {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--w10-acc-ink);
+  background: transparent;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.w10-acc-extra-btn:hover {
+  background: var(--w10-acc-hover);
+}
+
+.w10-acc-footer {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.w10-acc-signout {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--w10-acc-border);
+  border-radius: 12px;
+  color: var(--w10-acc-ink);
+  background: var(--w10-acc-surface);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.w10-acc-signout:hover {
+  border-color: var(--w10-acc-danger);
+  color: var(--w10-acc-danger);
+  background: var(--w10-acc-danger-bg);
+}
+
+.w10-acc-foot-note {
+  margin: 0;
+  padding: 0 6px;
+  color: var(--w10-acc-muted);
+  font-size: 11px;
+  line-height: 1.35;
+  text-align: center;
+}
+
+/* ── Mobile bottom sheet ── */
+
+@media (max-width: 560px) {
+  .w10-acc-panel {
+    position: fixed;
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 84dvh;
+    padding: 14px 14px max(16px, env(safe-area-inset-bottom));
+    border-radius: 22px 22px 0 0;
+  }
+
+  .w10-acc-row,
+  .w10-acc-cta,
+  .w10-acc-signout,
+  .w10-acc-confirm button,
+  .w10-acc-close {
+    min-height: 44px;
+  }
+
+  .w10-acc-close {
+    min-width: 44px;
+  }
+
+  .w10-acc-trigger {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .w10-acc-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w10-acc-trigger,
+  .w10-acc-row,
+  .w10-acc-cta,
+  .w10-acc-app,
+  .w10-acc-signout {
+    transition: none;
+  }
+  .w10-acc-skel {
+    animation: none;
+  }
+}

@@ -1,3 +1,4 @@
+import { canvasToThumb, registerGalleryAdapter } from '../../shared/gallery'
 import '../../shared/play'
 import {
   isToyMode, spawnParticles, stepParticles, symmetricPoints, waveAmplitude,
@@ -39,6 +40,28 @@ let drawing = false
 
 const colors = (): string[] => PALETTES[palette]!
 
+registerGalleryAdapter({
+  label: 'Art Toys',
+  captureThumb: () => canvasToThumb(canvas, 256),
+  getData: () => ({ mode, palette, folds, speed, seed }),
+  loadData: (raw, thumb) => {
+    const data = (raw && typeof raw === 'object' ? raw : {}) as { mode?: unknown; palette?: unknown; folds?: unknown; speed?: unknown; seed?: unknown }
+    if (typeof data.palette === 'number' && data.palette >= 0 && data.palette < PALETTES.length) palette = data.palette
+    if (typeof data.folds === 'number' && data.folds >= 3 && data.folds <= 16) folds = Math.round(data.folds)
+    if (typeof data.speed === 'number' && data.speed >= 1 && data.speed <= 6) speed = data.speed
+    if (typeof data.seed === 'number' && Number.isFinite(data.seed)) seed = data.seed
+    if (typeof data.mode === 'string' && isToyMode(data.mode)) mode = data.mode
+    const img = new Image()
+    img.onload = () => {
+      ctx.fillStyle = '#000'
+      ctx.fillRect(0, 0, width, height)
+      const scale = Math.min(width / img.width, height / img.height)
+      ctx.drawImage(img, (width - img.width * scale) / 2, (height - img.height * scale) / 2, img.width * scale, img.height * scale)
+    }
+    img.src = thumb
+  },
+})
+
 function mirror(x: number, y: number): void {
   const from = symmetricPoints(...(last ?? [x, y]), width / 2, height / 2, folds)
   const to = symmetricPoints(x, y, width / 2, height / 2, folds)
@@ -59,14 +82,15 @@ function mirror(x: number, y: number): void {
 
 /** Opens on a finished figure so the first thing you see is what it does. */
 function bloom(): void {
-  const reach = Math.min(width, height) * 0.4
+  const reach = Math.min(width, height - 120) * 0.4
+  const cy = Math.max(reach + 40, (height - 88) / 2)
   for (let petal = 0; petal < 3; petal += 1) {
     last = null
     for (let step = 0; step <= 70; step += 1) {
       const t = step / 70
       const angle = petal * 0.5 + t * (2.2 + petal * 0.7)
       const r = reach * (0.12 + petal * 0.2 + 0.42 * Math.sin(t * Math.PI))
-      mirror(width / 2 + Math.cos(angle) * r, height / 2 + Math.sin(angle) * r)
+      mirror(width / 2 + Math.cos(angle) * r, cy + Math.sin(angle) * r)
     }
   }
   last = null

@@ -1,0 +1,25 @@
+{
+  "contract_version": "appathon-drive-0.1",
+  "app": "web10 Drive",
+  "status": "web10-connected-app",
+  "purpose": "Store, organize, edit, version, and share files inside your own web10 account using generic drive_files and drive_versions services.",
+  "network_access": "user-web10-node",
+  "persistence": "web10-node-with-local-drafts",
+  "services": ["drive_files", "drive_versions"],
+  "capabilities": [
+    { "id": "list_files", "effect": "read-user-data", "confirmation_required": false },
+    { "id": "open_file_or_version", "effect": "read-user-data", "confirmation_required": false },
+    { "id": "create_or_save_file", "effect": "write-user-data", "confirmation_required": false },
+    { "id": "share_with_user", "effect": "grant-access", "confirmation_required": true },
+    { "id": "toggle_public_link", "effect": "grant-public-read", "confirmation_required": true },
+    { "id": "post_to_social", "effect": "open-social-composer", "confirmation_required": true },
+    { "id": "delete_forever", "effect": "destructive-write", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "No Drive-specific API exists on the node; files live in drive_files and drive_versions inside the owner's private web10-drive group.",
+    "One editor per file: only the owner saves; viewers may read, download, or make a separate copy.",
+    "Framed views always render read-only (?embed=1) and never load ArtCraft editors.",
+    "ArtCraft editors run on a separate origin with no web10 login and a strict Content-Security-Policy.",
+    "Turning sharing off requires a web10 node running the 6.56.1 read_document_by_id revocation fix."
+  ]
+}

@@ -1,17 +1,19 @@
 export const GRID_SIZE = 8
+export const MAX_COLOR = 24
 export const VOXEL_FORMAT = 'appathon-voxel-painter-v1'
 
 export interface Voxel {
   x: number
   y: number
   z: number
-  color: number // palette index 1..8
+  color: number // built-in palette 1..8, custom photo blocks 9..24
 }
 
 export interface VoxelDocument {
   format: typeof VOXEL_FORMAT
   size: number
   voxels: Voxel[]
+  textures?: Record<string, string>
 }
 
 export interface VoxelPainterState {
@@ -54,7 +56,7 @@ function pushUndo(state: VoxelPainterState): Array<Array<[string, number]>> {
 export function createVoxelState(size = GRID_SIZE, initial: Voxel[] = []): VoxelPainterState {
   const voxels = new Map<string, number>()
   for (const v of initial) {
-    if (inBounds(v.x, v.y, v.z, size) && Number.isInteger(v.color) && v.color >= 1 && v.color <= 8) {
+    if (inBounds(v.x, v.y, v.z, size) && Number.isInteger(v.color) && v.color >= 1 && v.color <= MAX_COLOR) {
       voxels.set(voxelKey(v.x, v.y, v.z), v.color)
     }
   }
@@ -102,7 +104,7 @@ export function presetVoxels(preset: 'blank' | 'island' | 'tower'): Voxel[] {
 }
 
 export function setVoxel(state: VoxelPainterState, x: number, y: number, z: number, color: number): VoxelPainterState {
-  if (!inBounds(x, y, z, state.size) || color < 1 || color > 8) return state
+  if (!inBounds(x, y, z, state.size) || color < 1 || color > MAX_COLOR) return state
   const key = voxelKey(x, y, z)
   if (state.voxels.get(key) === color) return state
   const next = new Map(state.voxels)
@@ -203,10 +205,20 @@ export function parseVoxelDocument(raw: string): { ok: true; document: VoxelDocu
     if (!inBounds(v.x as number, v.y as number, v.z as number, obj.size)) {
       return { ok: false, error: 'Voxel coordinates are out of bounds.' }
     }
-    if (typeof v.color !== 'number' || !Number.isInteger(v.color) || v.color < 1 || v.color > 8) {
-      return { ok: false, error: 'Voxel color index must be an integer between 1 and 8.' }
+    if (typeof v.color !== 'number' || !Number.isInteger(v.color) || v.color < 1 || v.color > MAX_COLOR) {
+      return { ok: false, error: `Voxel color index must be an integer between 1 and ${MAX_COLOR}.` }
     }
     voxels.push({ x: v.x!, y: v.y!, z: v.z!, color: v.color })
   }
-  return { ok: true, document: { format: VOXEL_FORMAT, size: obj.size, voxels } }
+  let textures: Record<string, string> | undefined
+  if (obj.textures && typeof obj.textures === 'object' && !Array.isArray(obj.textures)) {
+    textures = {}
+    for (const [k, val] of Object.entries(obj.textures)) {
+      const idx = Number(k)
+      if (Number.isInteger(idx) && idx >= 9 && idx <= MAX_COLOR && typeof val === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val) && val.length <= 120_000) {
+        textures[String(idx)] = val
+      }
+    }
+  }
+  return { ok: true, document: { format: VOXEL_FORMAT, size: obj.size, voxels, ...(textures && Object.keys(textures).length ? { textures } : {}) } }
 }
