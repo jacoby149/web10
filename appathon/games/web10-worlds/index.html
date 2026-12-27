@@ -31,12 +31,9 @@
 
     <main class="title" id="title">
       <h1>Web10<br />Worlds</h1>
-      <div class="types" id="types" role="group" aria-label="Kind of world">
-        <button type="button" data-type="skylands">Skylands</button><button type="button" data-type="island">Island</button><button type="button" data-type="meadow">Meadow</button>
-      </div>
-      <form class="seed" id="seed-form"><label for="seed">World number</label><input id="seed" inputmode="numeric" maxlength="10" autocomplete="off" /><button type="button" id="shuffle">New world</button></form>
+      <p class="current-world" id="current-world"></p>
       <p class="gate" id="gate" role="status" hidden></p>
-      <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="menu-open" type="button">My worlds</button></div>
+      <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="create-open" type="button">New world</button><button class="more" id="menu-open" type="button">My worlds</button></div>
       <p class="where"><span id="where" role="status"></span> <button type="button" id="where-act" hidden></button></p>
     </main>
 
@@ -81,11 +78,25 @@
       <div class="blocks" id="blocks" role="group" aria-label="All blocks"></div>
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
+    <dialog id="create-dialog" aria-labelledby="create-title">
+      <h2 id="create-title">Create new world</h2>
+      <form id="create-form">
+        <p class="field-label" id="create-type-label">World type</p>
+        <div class="create-types" id="create-types" role="group" aria-labelledby="create-type-label">
+          <button type="button" data-create-type="skylands" aria-pressed="true">Skylands</button><button type="button" data-create-type="island" aria-pressed="false">Island</button><button type="button" data-create-type="meadow" aria-pressed="false">Meadow</button>
+        </div>
+        <label class="field-label" for="create-name">World name</label>
+        <input class="line" id="create-name" maxlength="40" placeholder="My Skylands" autocomplete="off" />
+        <p class="small">Auto-saves every few seconds so you return right where you left off.</p>
+        <div class="ends"><button class="btn ghost" id="create-cancel" type="button">Cancel</button><button class="btn sun" id="create-submit" type="submit">Create world</button></div>
+      </form>
+    </dialog>
     <dialog id="menu" aria-labelledby="menu-title">
       <h2 id="menu-title">My worlds</h2>
       <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
       <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
-      <div class="file"><button class="btn sun" id="invite" type="button">Invite people</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
+      <div class="file"><button class="btn sun" id="menu-new" type="button">New world</button><button class="btn" id="invite" type="button">Invite people</button></div>
+      <div class="file single"><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
       <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
       <details><summary>Files and sound</summary>
         <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
