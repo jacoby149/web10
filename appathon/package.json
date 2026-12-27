@@ -11,6 +11,7 @@
     "check": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:stateful": "playwright test -c playwright.stateful.config.ts",
     "test:drive": "playwright test -c playwright.drive.config.ts",
     "craft": "node drive/scripts/fetch-craft.mjs"
   },

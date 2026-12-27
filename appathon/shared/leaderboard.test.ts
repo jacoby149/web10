@@ -91,16 +91,17 @@ describe('web10 social leaderboard helpers', () => {
     expect(safeHttpUrl('https://user:pass@evil.example/')).toBeNull()
   })
 
-  it('covers the 11 score games and formats scores cleanly', () => {
-    expect(Object.keys(GAMES)).toHaveLength(11)
+  it('covers the 10 score games and formats scores cleanly', () => {
+    expect(Object.keys(GAMES)).toHaveLength(10)
     expect(formatScore(1240, 'pts')).toBe('1,240 pts')
     expect(formatScore(42, 's')).toBe('42 s')
   })
 
-  it('keeps DreamCast RPG off the KO leaderboard — it saves a world, not a high score', () => {
+  it('keeps the stateful worlds off the leaderboard — they save a world, not a high score', () => {
     expect(Object.keys(GAMES)).not.toContain('dreamcast-rpg')
+    expect(Object.keys(GAMES)).not.toContain('web10-worlds')
     expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('dreamcast-rpg')
-    expect(Object.keys(GAMES)).toHaveLength(11)
+    expect(Object.keys(GAMES)).toHaveLength(10)
     for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key)
   })
 })

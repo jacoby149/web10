@@ -300,6 +300,7 @@ export async function loadEligibleIdentities(user: TokenHint): Promise<{ choices
     if (membership.group_id.endsWith('/followers') || membership.group_id.endsWith('/web10-drive') || membership.group_id.endsWith('/web10-dreamcast')) {
       return null
     }
+    if (!client.getGroup) return null
     const group = await client.getGroup(membership.group_id)
     const role = group.roles?.find((r) => r.name === membership.my_role)
     if (!isGroupEligible(role?.permissions)) return null

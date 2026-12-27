@@ -13,13 +13,20 @@ import {
   LOCAL_SAVE_KEY,
   SAVE_SCHEMA_VERSION,
   SAVE_SERVICE,
+  SHARE_TAG,
   decideSync,
+  deserializeVisitedWorld,
   deserializeWorld,
   describeSave,
+  groupCreator,
+  normalizeUsername,
+  parseVisitId,
   parseWorldSave,
   readLocalSave,
   sameProgress,
   serializeWorld,
+  shareGroupId,
+  shareGroupName,
   writeLocalSave,
   type WorldSave,
 } from './save'
@@ -210,5 +217,49 @@ describe('DreamCast RPG sync decisions', () => {
 
   it('schema version is pinned at 1', () => {
     expect(SAVE_SCHEMA_VERSION).toBe(1)
+  })
+})
+
+describe('DreamCast RPG share and visit helpers', () => {
+  it('derives deterministic per-world share group ids and parses creator', () => {
+    expect(SHARE_TAG).toBe('web10-dreamcast-share')
+    expect(shareGroupName('Doc_ABC 123')).toBe('dreamcast-doc-abc-123')
+    const gid = shareGroupId({ username: 'alice', provider: 'api.web10.app' }, 'doc-42')
+    expect(gid).toBe('api.web10.app/groups/users/alice/dreamcast-doc-42')
+    expect(groupCreator(gid)).toBe('alice')
+    expect(groupCreator('not-a-group')).toBeNull()
+  })
+
+  it('normalizes usernames and rejects reserved or invalid names', () => {
+    expect(normalizeUsername(' @Ada-Lovelace ')).toBe('ada-lovelace')
+    expect(normalizeUsername('anyone')).toBeNull()
+    expect(normalizeUsername('anon')).toBeNull()
+    expect(normalizeUsername('authenticated')).toBeNull()
+    expect(normalizeUsername('')).toBeNull()
+    expect(normalizeUsername('bad name!')).toBeNull()
+    expect(normalizeUsername('-leading')).toBeNull()
+  })
+
+  it('parses safe ?visit= document ids only', () => {
+    expect(parseVisitId('?visit=doc-abc_123.v1')).toBe('doc-abc_123.v1')
+    expect(parseVisitId('?hero=alien')).toBeNull()
+    expect(parseVisitId('?visit=')).toBeNull()
+    expect(parseVisitId('?visit=../evil')).toBeNull()
+    expect(parseVisitId(`?visit=${'a'.repeat(200)}`)).toBeNull()
+  })
+
+  it('builds a read-only visited world with the owner seed and deltas intact', () => {
+    const save = serializeWorld(playedState(), { username: 'alice', provider: 'api.web10.app' })
+    const visited = deserializeVisitedWorld(save, 'alice')
+    expect(visited.seed).toBe(save.seed)
+    expect(visited.worldId).toBe(save.world_id)
+    expect([...visited.openedChestKeys]).toEqual(save.world_deltas.openedChestKeys)
+    expect([...visited.defeatedKeys]).toEqual(save.world_deltas.defeatedKeys)
+    expect([...visited.villagesFound]).toEqual(save.world_deltas.villagesFound)
+    expect([...visited.metVillagerKeys]).toEqual(save.world_deltas.metVillagerKeys)
+    expect([...visited.usedShrineKeys]).toEqual(save.world_deltas.usedShrineKeys)
+    expect(visited.mode).toBe('explore')
+    expect(visited.banner).toContain('@alice')
+    expect(visited.banner).toContain('read-only')
   })
 })
