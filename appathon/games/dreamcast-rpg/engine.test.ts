@@ -154,3 +154,69 @@ describe('DreamCast RPG sideways walking', () => {
     expect(leveled).toBeGreaterThan(3)
   })
 })
+
+describe('DreamCast RPG read-only visit walking', () => {
+  it('lets a visitor walk sideways and turn against walls without mutating stats or deltas', () => {
+    const s = openField()
+    s.hp = 10
+    s.xp = 5
+    const beforeHp = s.hp
+    const beforeXp = s.xp
+    s.animTick = 20
+    expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: true, event: 'step' })
+    expect(s.heading).toBe('right')
+    expect(heroPose(s)).toMatchObject({ sheet: 'side', flip: false, walking: true })
+    getCellAt(s, s.playerX - 1, s.playerY).tile = 'tree'
+    expect(movePlayer(s, -1, 0, { readOnly: true })).toEqual({ moved: false, event: 'blocked' })
+    expect(s.heading).toBe('left')
+    expect(s.hp).toBe(beforeHp)
+    expect(s.xp).toBe(beforeXp)
+  })
+
+  it('never triggers combat, opens chests, greets for XP, discovers villages, or uses shrines', () => {
+    const s = createInitialState('saiyan', 20150126, 'world-visit')
+    const home = ensureChunk(s, 0, 0)
+    const foe = home.enemies[0]!
+    const chest = home.chests[0]!
+    const villager = home.villagers[0]!
+    s.hp = 12
+    s.xp = 3
+    // Enemy
+    s.playerX = foe.x - 1
+    s.playerY = foe.y
+    getCellAt(s, foe.x - 1, foe.y).tile = 'grass'
+    expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: false, event: 'blocked' })
+    expect(s.mode).toBe('explore')
+    expect(s.activeEnemy).toBeNull()
+    expect(s.defeatedKeys.size).toBe(0)
+    expect(s.banner).toContain('read-only visit')
+    // Chest (unopened stays unopened)
+    s.playerX = chest.x - 1
+    s.playerY = chest.y
+    getCellAt(s, chest.x - 1, chest.y).tile = 'grass'
+    expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: true, event: 'step' })
+    expect(s.mode).toBe('explore')
+    expect(s.pendingLoot).toBeNull()
+    expect(s.openedChestKeys.has(chest.key)).toBe(false)
+    // Villager (greets without XP or heal)
+    s.playerX = villager.x - 1
+    s.playerY = villager.y
+    getCellAt(s, villager.x - 1, villager.y).tile = 'grass'
+    expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: true, event: 'villager' })
+    expect(s.metVillagerKeys.has(villager.key)).toBe(false)
+    expect(s.xp).toBe(3)
+    expect(s.hp).toBe(12)
+    // Shrine + village discovery + well
+    const cell = getCellAt(s, 20, 20)
+    cell.tile = 'shrine'
+    cell.villageId = 'village-unseen'
+    getCellAt(s, 19, 20).tile = 'grass'
+    s.playerX = 19
+    s.playerY = 20
+    expect(movePlayer(s, 1, 0, { readOnly: true }).moved).toBe(true)
+    expect(s.villagesFound.has('village-unseen')).toBe(false)
+    expect(s.usedShrineKeys.has('20,20')).toBe(false)
+    expect(s.xp).toBe(3)
+    expect(s.hp).toBe(12)
+  })
+})
