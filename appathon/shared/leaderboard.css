@@ -137,6 +137,10 @@
   line-height: 1.3;
 }
 
+.lb-save-info span:empty { display: none; }
+
+.lb-save .btn[hidden] { display: none; }
+
 .lb-save .btn {
   min-height: 38px;
   flex: none;

@@ -324,7 +324,10 @@ do not privacy-wash D56 or put content/credentials into events or recordings.
   tools, and assistant-friendly hubs. See its README for routes and prototype
   boundaries;
   most apps are local-only. `drive/` (web10 Drive) signs in and stores files on
-  web10, and Social shows its files inside posts.
+  web10, and Social shows its files inside posts. The score games publish new
+  personal bests to `web10_game_scores` automatically once the player has signed
+  in and approved (no Save button); DreamCast RPG instead keeps a private world
+  save (localStorage, opt-in sync to `web10_dreamcast_worlds`).
 - `api/rtc/` — WebRTC signaling (merged into api; used for P2P data
   channels, e.g. the messages demo).
 - `marketing/` — everything that makes web10 accessible:
