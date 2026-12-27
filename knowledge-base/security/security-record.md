@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## App-contract delegated-token & Origin hardening (`/v3/app-contracts/*`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` removes the `"/" in user` restriction in `_contract_principal` (`api/app/v3/endpoints/contracts.py`) so local and foreign delegated OAuth tokens are both denied on mutating routes, parses `Origin` with `urllib.parse.urlsplit` (rejecting non-`http(s)` schemes, userinfo, paths, queries, fragments), and excludes `client_id != ''` (carrying `client_id`) in `cleanup_stale_app_contracts` (`api/app/v3/services/clickhouse.py`). Before: 3/3 repros failed (local delegated token returned HTTP 200; path-bearing origin accepted; cleanup omitted `client_id`). After: 25/25 `test_foreign_app_contracts.py` + `test_app_contract_revoke_sql.py` + Ruff pass. Missing-`Origin` semantics for non-browser callers, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
 
 At the API -> ClickHouse boundary, `read_document_by_id` now ranks
