@@ -28,10 +28,7 @@ function Branding({ I, size = 'lg', tagline = true, hubHeader = false }: Brandin
   const showLogo = logo && failedLogo !== logo;
 
   const large = size === 'lg';
-  const isCustomLogo = Boolean(savedLogo && failedLogo !== savedLogo);
-  const markSize = large
-    ? (isCustomLogo ? 'h-11 w-auto max-w-24' : 'h-11 w-11')
-    : (isCustomLogo ? 'h-8 w-auto max-w-16' : 'h-8 w-8');
+  const markSize = large ? 'h-11 w-11' : 'h-8 w-8';
   const wordSize = large ? 'text-2xl' : 'text-lg';
 
   return (
@@ -51,7 +48,7 @@ function Branding({ I, size = 'lg', tagline = true, hubHeader = false }: Brandin
         </span>
       </div>
       {tagline && large && (
-        <p className="text-sm text-muted-foreground">{nodeTheme.tagline || 'Own your data. Own your audience.'}</p>
+        <p className="text-sm text-muted-foreground">Own your data. Own your audience.</p>
       )}
     </div>
   );
