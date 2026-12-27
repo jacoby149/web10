@@ -3,6 +3,23 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 27.12.2026 — OpenCode (istanbul) — prod certificate renewal and nightly database backups
+did:
+  - The certificate copied from the old box covered all prod and dev names,
+    expired 14.02.2027 and had no renewal here. Issued `web10-prod` for the
+    seven prod names by HTTP-01, added the deploy hook
+    `/etc/letsencrypt/renewal-hooks/deploy/web10-prod.sh`, and pointed the prod
+    server block at `tls-torah/web10-prod/` (`v2.default.conf.bak-20261227`).
+  - Installed `scripts/backup-clickhouse.sh` as
+    `/usr/local/sbin/web10-backup-clickhouse` with `web10-backup.timer` (07:30
+    UTC, 14 days kept in `/var/backups/web10`) on VM 102 for prod and on VM 103.
+state: All seven prod names serve the new certificate (27.03.2027) and a renewal
+  dry run passed. The first backup on each VM succeeded.
+next: Dev names still use the old certificate and expire 14.02.2027. They point
+  at a LAN address, so they need a DNS-01 token. Backups sit on the same
+  physical disk as the VMs and exclude media; Proxmox has no backup job. A
+  second disk or off-site target needs an operator decision.
+
 ## 27.12.2026 — OpenCode (istanbul) — dev and prod moved to the hosted-deploy stacks at 6.63.8
 did:
   - Created `web10deploy` (key-only, Docker access), clones at `/opt/web10-dev`
