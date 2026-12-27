@@ -41,6 +41,10 @@
           <button class="chip save-chip" id="dc-save-chip" type="button" data-state="local" aria-haspopup="dialog">
             <span class="save-dot" aria-hidden="true"></span><span id="dc-save-chip-text">Saved</span>
           </button>
+          <span class="chip visit-chip" id="dc-visit-chip" hidden>
+            <span class="visit-dot" aria-hidden="true"></span><span id="dc-visit-chip-text">Read-only</span>
+          </span>
+          <button class="chip visit-exit" id="dc-visit-exit" type="button" hidden>My world</button>
         </div>
       </div>
 
@@ -120,8 +124,45 @@
       <p class="save-note" id="dc-save-note"></p>
       <div class="save-actions">
         <button class="btn" id="dc-save-primary" type="button">Sign in &amp; sync</button>
+        <button class="btn ghost" id="dc-share-open" type="button" hidden>Share world</button>
         <button class="btn ghost" id="dc-save-unlink" type="button" hidden>Stop syncing here</button>
         <button class="btn ghost" id="dc-save-close" type="button">Close</button>
+      </div>
+      <section class="shared-section" id="dc-shared-section" hidden>
+        <h3>Shared with me</h3>
+        <ul class="shared-list" id="dc-shared-list" aria-label="Worlds shared with you"></ul>
+      </section>
+    </dialog>
+
+    <dialog id="dc-share-dialog" aria-labelledby="dc-share-title">
+      <h2 id="dc-share-title">Share your world</h2>
+      <p class="save-note">Viewers can walk through your world read-only. They can’t fight, open chests, or change your save.</p>
+      <form class="share-form" id="dc-share-form">
+        <input class="share-input" id="dc-share-input" type="text" aria-label="web10 username" placeholder="web10 username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <button class="btn" id="dc-share-add" type="submit">Share</button>
+      </form>
+      <p class="share-hint">Check the spelling. web10 can’t confirm here that a username exists.</p>
+      <p class="share-error" id="dc-share-error" role="alert" hidden></p>
+      <ul class="share-people" id="dc-share-people" aria-label="People with access"></ul>
+      <label class="share-switch">
+        <span>
+          <strong>Anyone with the link</strong>
+          <small id="dc-share-link-note">Off. Only the people above can visit.</small>
+        </span>
+        <input id="dc-share-link" type="checkbox" role="switch" />
+      </label>
+      <div class="save-actions">
+        <button class="btn ghost" id="dc-share-copy" type="button">Copy link</button>
+        <button class="btn" id="dc-share-close" type="button">Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="dc-visit-dialog" aria-labelledby="dc-visit-title">
+      <h2 id="dc-visit-title">Opening shared world…</h2>
+      <p class="save-note" id="dc-visit-message" role="status">Loading world data from web10.</p>
+      <div class="save-actions">
+        <button class="btn" id="dc-visit-signin" type="button" hidden>Sign in &amp; approve</button>
+        <button class="btn ghost" id="dc-visit-back" type="button">Back to my world</button>
       </div>
     </dialog>
 
@@ -147,7 +188,7 @@
         <li>Step onto enemies to battle: Melee (Attack), Arcane (Magic, ignores armor), Persuade (Speech + Stealth + Alchemy), or Run.</li>
         <li>Take stronger enemy drops across all 10 equipment slots or salvage them for XP. Stronger foes and rarer loot spawn farther from (0,0).</li>
         <li>Switch between Saiyan and Alien anytime, or tap Restart for a fresh world seed.</li>
-        <li>Your adventure saves itself on this device at every safe step, so a refresh never loses progress. Sign in from the Saved chip to keep a copy on your own web10 and continue on another device.</li>
+        <li>Your adventure saves itself on this device at every safe step, so a refresh never loses progress. Sign in from the Saved chip to keep a copy on your own web10, share a read-only link for others to visit, or explore worlds shared with you.</li>
       </ul>
       <form method="dialog"><button class="btn">Play</button></form>
     </dialog>

@@ -29,6 +29,8 @@ export const SAVE_SERVICE = 'web10_dreamcast_worlds'
 export const SAVE_SCHEMA_VERSION = 1
 export const LOCAL_SAVE_KEY = 'web10-dreamcast-rpg:save:v1'
 export const LOCAL_BACKUP_KEY = 'web10-dreamcast-rpg:save:v1:replaced'
+export const SHARE_TAG = 'web10-dreamcast-share'
+export const ANYONE = 'anyone'
 
 export interface WorldOwner {
   username: string
@@ -288,4 +290,47 @@ export function describeSave(save: WorldSave): string {
   const stamp = Number.isNaN(when.getTime()) ? '' : ` · ${when.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
   const villages = save.world_deltas.villagesFound.length
   return `${hero} Lv.${save.hero.level} · ${save.hero.kills} KO · ${villages} ${villages === 1 ? 'village' : 'villages'}${stamp}`
+}
+
+// ---------------------------------------------------------------------------
+// Sharing & visiting helpers (pure — modeled on appathon/drive/src/store.ts)
+// ---------------------------------------------------------------------------
+
+/** Group ids look like `{provider}/groups/users/{creator}/{slug}`. */
+export function groupCreator(groupId: string): string | null {
+  return /\/groups\/users\/([^/]+)\/[^/]+$/.exec(groupId)?.[1] ?? null
+}
+
+/** Per-world share group slug (distinct from the private `web10-dreamcast` home group). */
+export function shareGroupName(docId: string): string {
+  const safe = docId.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
+  return `dreamcast-${safe}`
+}
+
+export function shareGroupId(owner: WorldOwner, docId: string): string {
+  return `${owner.provider}/groups/users/${owner.username}/${shareGroupName(docId)}`
+}
+
+/** Normalize and validate a web10 username for sharing. Returns null when invalid or reserved. */
+export function normalizeUsername(raw: string): string | null {
+  const name = raw.trim().replace(/^@/, '').toLowerCase()
+  if (!/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/.test(name)) return null
+  if (name === ANYONE || name === 'anon' || name === 'authenticated') return null
+  return name
+}
+
+/** Extract a safe `?visit=<docId>` parameter from a query string. */
+export function parseVisitId(search: string): string | null {
+  const raw = new URLSearchParams(search).get('visit')?.trim() ?? ''
+  if (!raw || raw.length > 128) return null
+  if (!/^[a-zA-Z0-9._:-]+$/.test(raw)) return null
+  return raw
+}
+
+/** Build a read-only DreamState from someone else's save (same seed + world_deltas, fresh caches). */
+export function deserializeVisitedWorld(save: WorldSave, ownerLabel: string): DreamState {
+  const state = deserializeWorld(save)
+  const label = ownerLabel.replace(/^@/, '') || 'player'
+  state.banner = `Visiting @${label}'s world (read-only) — roam freely, nothing is changed.`
+  return state
 }

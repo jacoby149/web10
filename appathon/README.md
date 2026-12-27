@@ -86,6 +86,19 @@ this device and web10 hold different saves the game asks which to keep; it never
 replaces a newer web10 world silently, and a replaced device save is kept under
 `web10-dreamcast-rpg:save:v1:replaced`.
 
+## DreamCast RPG sharing & visiting
+
+Modeled on `appathon/drive/src/store.ts`, sharing never opens the player's
+private `web10-dreamcast` group. Sharing a world creates a separate invite-only
+per-world group (`dreamcast-<docId>`, tagged `web10-dreamcast-share`, hidden
+membership) with a read-only `viewer` role (`web10_dreamcast_worlds: readAll`)
+and attaches only that world document to it. Owners can add or remove viewer
+usernames and explicitly toggle **Anyone with the link** (`anyone` viewer).
+Copying a link (`?visit=<docId>`) never makes a private world public. Visiting a
+world loads the owner's `seed` and `world_deltas` in strict read-only mode — no
+combat, no chest opening, no XP/shrine mutations, no `localStorage` changes, and
+no writes to web10.
+
 ## Prototype boundaries
 
 - Hub surfaces and the Social-context picker use fixtures. Games and art tools
