@@ -264,6 +264,9 @@ export async function refreshProfile(user: TokenHint): Promise<AccountProfile | 
   const followers = userFollowersGroup(user.username, user.provider)
   if (!followers) return null
   try {
+    // Public /followers profile faces are anyone-readable (D58 point 7).
+    // Omit the app token so apps whose contract only covers their own service
+    // (Drive, games, art tools, hubs) are not rejected with 403 at /v3/query.
     const resp = await fetch(`${api}/v3/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -271,7 +274,6 @@ export async function refreshProfile(user: TokenHint): Promise<AccountProfile | 
         sql: buildProfileFaceQuery(user.username),
         groups: [followers],
         prepare: FACE_PREPARE,
-        token: user.token,
       }),
       signal: AbortSignal.timeout(8000),
     })
@@ -317,8 +319,23 @@ export async function loadEligibleIdentities(user: TokenHint): Promise<{ choices
 
   if (eligible.length && userKey(readTokenFromCookie()) === key) {
     try {
+      const { api } = web10Origins()
       const ids = eligible.map((g) => g.id)
-      const faceResp = await client.query(buildGroupFaceQuery(), { groups: ids, prepare: FACE_PREPARE })
+      // Read public group identity faces without the app token so apps without
+      // web10-social-group-identity in their contract still resolve public faces;
+      // non-public groups remain unreadable and keep their slug fallback.
+      const resp = await fetch(`${api}/v3/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sql: buildGroupFaceQuery(),
+          groups: ids,
+          prepare: FACE_PREPARE,
+        }),
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+      const faceResp = await resp.json() as { rows?: Array<{ group_id?: unknown; body?: unknown; avatar_url?: unknown }> }
       const faceMap = new Map<string, { body?: unknown; avatar_url?: unknown }>()
       for (const row of Array.isArray(faceResp.rows) ? faceResp.rows : []) {
         if (typeof row.group_id === 'string') faceMap.set(row.group_id, row)

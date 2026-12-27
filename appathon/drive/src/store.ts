@@ -311,17 +311,27 @@ export class DriveStore {
         displayName: typeof u.profile?.display_name === 'string' && u.profile.display_name.trim() ? u.profile.display_name.trim() : u.username,
         avatarUrl: null,
       }))
-    if (people.length && this.me?.provider && typeof this.client.query === 'function') {
+    if (people.length && this.me?.provider) {
       try {
         const provider = this.me.provider
         const safe = people.filter((p) => /^[a-zA-Z0-9._@+-]{1,64}$/.test(p.username))
         if (safe.length) {
           const inList = safe.map((p) => `'${p.username.replaceAll("'", "''")}'`).join(', ')
           const groups = safe.map((p) => `${provider}/groups/users/${p.username}/followers`)
-          const res = await this.client.query(
-            `SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN (${inList}) QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1`,
-            { groups, prepare: { face: { bodyField: 'body', mediaField: 'avatar_ref', authorColumn: 'author_key', urlField: 'avatar_url' } } },
-          )
+          // Public /followers profile faces are anyone-readable (D58 point 7).
+          // Omit Drive's app token so /v3/query does not 403 for lacking `profile`
+          // in Drive's contract.
+          const resp = await this.http(`${API_ORIGIN}/v3/query`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              sql: `SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN (${inList}) QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1`,
+              groups,
+              prepare: { face: { bodyField: 'body', mediaField: 'avatar_ref', authorColumn: 'author_key', urlField: 'avatar_url' } },
+            }),
+          })
+          if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+          const res = await resp.json() as { rows?: Array<{ author_key?: unknown; avatar_url?: unknown }> }
           const avatars = new Map<string, string>()
           for (const row of Array.isArray(res.rows) ? res.rows : []) {
             if (typeof row.author_key === 'string' && typeof row.avatar_url === 'string' && /^https?:\/\//.test(row.avatar_url)) {
