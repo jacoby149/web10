@@ -42,10 +42,20 @@
 
     <div class="names" id="names" aria-hidden="true"></div>
     <div class="hud" id="hud">
-      <div class="chat-corner">
-        <p class="here" id="here" role="status"></p>
+      <p class="here" id="here" role="status"></p>
+      <section class="chat-hud" id="chat-dialog" aria-label="World chat">
+        <div class="chat-bar" id="chat-bar" hidden>
+          <div class="chat-players" id="chat-players" aria-label="Players here"></div>
+          <button class="chat-x" id="chat-close" type="button" aria-label="Close chat">×</button>
+        </div>
         <ul class="chat-feed" id="chat-feed" aria-live="polite"></ul>
-      </div>
+        <ul class="chat-list" id="chat-list" aria-label="Messages" hidden></ul>
+        <p id="chat-status" role="status" hidden></p>
+        <form class="chat-form" id="chat-form" hidden>
+          <input id="chat-input" type="text" maxlength="300" aria-label="Message" placeholder="Say something…" autocomplete="off" />
+          <button id="chat-send" type="submit">Send</button>
+        </form>
+      </section>
       <div class="cross" id="cross" aria-hidden="true"></div>
       <div class="stick touch" id="stick" aria-hidden="true"><i></i></div>
       <div class="pad touch"><button type="button" id="rise" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 14 7-7 7 7"/></svg></button><button type="button" id="sink" aria-label="Go down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 10 7 7 7-7"/></svg></button><button type="button" id="fly" aria-pressed="false">Fly</button></div>
@@ -92,19 +102,6 @@
       <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
       <p id="invite-problem" role="alert"></p>
       <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn" id="invite-done" type="button">Done</button></div>
-    </dialog>
-    <dialog id="chat-dialog" aria-labelledby="chat-title">
-      <div class="chat-head">
-        <h2 id="chat-title">World chat</h2>
-        <button class="btn ghost" id="chat-close" type="button">Close</button>
-      </div>
-      <div class="chat-players" id="chat-players" aria-label="Players here"></div>
-      <ul class="chat-list" id="chat-list" aria-label="Messages"></ul>
-      <p id="chat-status" role="status"></p>
-      <form class="chat-form" id="chat-form">
-        <input class="line" id="chat-input" type="text" maxlength="300" aria-label="Message" placeholder="Message this world…" autocomplete="off" />
-        <button class="btn sun" id="chat-send" type="submit">Send</button>
-      </form>
     </dialog>
     <dialog id="clear-dialog" aria-labelledby="clear-title">
       <h2 id="clear-title">Clear everything built here?</h2>

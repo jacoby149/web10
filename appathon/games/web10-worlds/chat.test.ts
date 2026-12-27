@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CHAT_MAX_LEN, cleanChatText, mergeChats, parseChatWire, teleportSpot, type ChatMessage } from './chat'
+import { CHAT_COLORS, CHAT_MAX_LEN, chatColor, cleanChatText, mergeChats, parseChatWire, teleportSpot, type ChatMessage } from './chat'
 
 describe('Web10 Worlds per-world chat helpers', () => {
   it('cleans control characters, collapses whitespace, and caps length', () => {
@@ -23,6 +23,13 @@ describe('Web10 Worlds per-world chat helpers', () => {
     const msg = (id: string, at: number, text = id): ChatMessage => ({ id, at, text, author: 'alice', mine: true })
     const merged = mergeChats([msg('b', 200), msg('a', 100)], [msg('b', 200, 'dup'), msg('c', 300)], 2)
     expect(merged.map((m) => [m.id, m.text])).toEqual([['b', 'b'], ['c', 'c']])
+  })
+
+  it('assigns deterministic bright colors to player names', () => {
+    const alice = chatColor('alice')
+    expect(CHAT_COLORS).toContain(alice)
+    expect(chatColor('alice')).toBe(alice)
+    expect(chatColor('')).toBe(CHAT_COLORS[7 % CHAT_COLORS.length])
   })
 
   it('computes a teleport spot 2 blocks in front of a friend facing them', () => {

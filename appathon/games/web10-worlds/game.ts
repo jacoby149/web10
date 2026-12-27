@@ -2,7 +2,7 @@ import { ask, dialogOpen } from '../../shared/play'
 import { normalizeUsername } from '../../shared/username'
 import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
 import { EYE, moveBody, overlapsBody, stuck, type Body, type Intent } from './body'
-import { formatChatTime, teleportSpot, type ChatMessage } from './chat'
+import { chatColor, formatChatTime, teleportSpot, type ChatMessage } from './chat'
 import { Ledger, unpack, type Mark, type Run } from './ledger'
 import { CHUNKS, Light } from './light'
 import { meshChunk } from './mesh'
@@ -22,9 +22,12 @@ const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
 const seedInput = $<HTMLInputElement>('#seed'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
-const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog'), chatDialog = $<HTMLDialogElement>('#chat-dialog')
+const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog')
+const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
 const nameInput = $<HTMLInputElement>('#world-name')
 const chatInput = $<HTMLInputElement>('#chat-input'), chatStatus = $('#chat-status'), chatBadge = $('#chat-badge'), chatFeed = $('#chat-feed')
+let chatOpen = false
+const uiOpen = (): boolean => dialogOpen() || chatOpen
 let unread = 0
 let feedItems: ChatMessage[] = []
 let feedTimer = 0
@@ -200,18 +203,18 @@ const online: Online = new Online({
     renderChat()
     if (!fresh.length) return
     const others = fresh.filter((m) => !m.mine)
-    if (!chatDialog.open && others.length) {
+    if (!chatOpen && others.length) {
       unread += others.length
       renderChatBadge()
     }
     if (others.length) {
-      feedItems = [...feedItems, ...others].slice(-3)
+      feedItems = [...feedItems, ...others].slice(-4)
       renderChatFeed()
       clearTimeout(feedTimer)
       feedTimer = window.setTimeout(() => { feedItems = []; renderChatFeed() }, 6500)
     }
   },
-  changed: () => { refresh(); if (chatDialog.open) renderChat() },
+  changed: () => { refresh(); if (chatOpen) renderChat() },
 })
 
 /** Everything on the page that depends on who you are and whose world this is. */
@@ -499,6 +502,7 @@ function play(): void {
 function pause(): void {
   if (!playing) return
   playing = false
+  if (chatOpen) closeChat()
   online.setPlaying(false)
   page.dataset.mode = 'title'
   letGo()
@@ -517,7 +521,7 @@ kit.addEventListener('close', () => { canvas.focus({ preventScroll: true }); cap
 $('#help').addEventListener('close', capture)
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement) { cursor = null; delete page.dataset.free }
-  else if (playing && !dialogOpen() && page.dataset.free === undefined) pause()
+  else if (playing && !uiOpen() && page.dataset.free === undefined) pause()
 })
 addEventListener('blur', letGo)
 
@@ -548,7 +552,8 @@ addEventListener('popstate', () => {
 
 let lastSpace = -1
 addEventListener('keydown', (event) => {
-  if (!playing || dialogOpen()) return
+  if (chatOpen && event.code === 'Escape') { event.preventDefault(); closeChat(); return }
+  if (!playing || uiOpen()) return
   if (touch) { touch = false; delete page.dataset.touch }
   const { code } = event
   const command = event.ctrlKey || event.metaKey
@@ -721,6 +726,35 @@ async function fillShelf(): Promise<void> {
   if (online.status === 'ready') await online.realm.list().then(show, (error) => { console.warn('[worlds] list failed', error); fileStatus.textContent = 'Could not load your worlds from web10.' })
 }
 
+function openChat(): void {
+  chatOpen = true
+  letGo()
+  if (document.pointerLockElement) document.exitPointerLock()
+  page.setAttribute('data-chat', '')
+  chatBar.hidden = false
+  chatList.hidden = false
+  chatForm.hidden = false
+  chatStatus.hidden = false
+  chatStatus.textContent = ''
+  unread = 0
+  renderChatBadge()
+  renderChat()
+  if (online.mayChat) chatInput.focus()
+}
+
+function closeChat(): void {
+  if (!chatOpen) return
+  chatOpen = false
+  page.removeAttribute('data-chat')
+  chatBar.hidden = true
+  chatList.hidden = true
+  chatForm.hidden = true
+  chatStatus.hidden = true
+  chatStatus.textContent = ''
+  if (new URLSearchParams(location.search).get('panel') === 'chat') setPanel(null)
+  if (playing) { canvas.focus({ preventScroll: true }); capture() }
+}
+
 /** The open panel is part of the address, so back closes it and a refresh keeps it. */
 function setPanel(panel: 'worlds' | 'invite' | 'chat' | null): void {
   const url = new URL(location.href)
@@ -733,50 +767,48 @@ function syncPanel(): void {
   const panel = new URLSearchParams(location.search).get('panel')
   if (panel !== 'worlds' && menu.open) menu.close()
   if (panel !== 'invite' && inviteDialog.open) inviteDialog.close()
-  if (panel !== 'chat' && chatDialog.open) chatDialog.close()
+  if (panel !== 'chat' && chatOpen) closeChat()
   if (panel === 'worlds' && !menu.open) { fileStatus.textContent = ''; openDialog(menu); void fillShelf() }
   if (panel === 'invite' && !inviteDialog.open && online.me && online.card?.owner === online.me.username) { openDialog(inviteDialog); void fillPeople() }
-  if (panel === 'chat' && !chatDialog.open) {
-    unread = 0
-    renderChatBadge()
-    chatStatus.textContent = ''
-    renderChat()
-    openDialog(chatDialog)
-    if (online.mayChat) chatInput.focus()
-  }
+  if (panel === 'chat' && !chatOpen) openChat()
 }
 $('#menu-open').addEventListener('click', () => { void online.load().catch(() => undefined); setPanel('worlds') })
 menu.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'worlds') setPanel(null) })
 inviteDialog.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
-chatDialog.addEventListener('close', () => {
-  if (new URLSearchParams(location.search).get('panel') === 'chat') setPanel(null)
-  if (playing) { canvas.focus({ preventScroll: true }); capture() }
-})
-$('#chat-open').addEventListener('click', () => setPanel('chat'))
-$('#chat-close').addEventListener('click', () => chatDialog.close())
+$('#chat-open').addEventListener('click', () => setPanel(chatOpen ? null : 'chat'))
+$('#chat-close').addEventListener('click', closeChat)
 
 function renderChatBadge(): void {
   chatBadge.hidden = unread <= 0
   chatBadge.textContent = unread > 9 ? '9+' : String(unread)
 }
 
+function makeChatLine(msg: ChatMessage, withTime: boolean): HTMLLIElement {
+  const li = document.createElement('li')
+  const who = document.createElement('span')
+  who.className = 'chat-name'
+  who.style.color = chatColor(msg.author)
+  who.textContent = `<${msg.author}>`
+  li.append(who, msg.text)
+  if (withTime) {
+    const time = document.createElement('span')
+    time.className = 'chat-time'
+    time.textContent = formatChatTime(msg.at)
+    li.append(time)
+  }
+  return li
+}
+
 function renderChatFeed(): void {
-  chatFeed.replaceChildren(...feedItems.map((msg) => {
-    const li = document.createElement('li')
-    const who = document.createElement('strong')
-    who.textContent = msg.author
-    li.append(who, msg.text)
-    return li
-  }))
+  chatFeed.replaceChildren(...feedItems.map((msg) => makeChatLine(msg, false)))
 }
 
 function renderChat(): void {
-  $('#chat-title').textContent = title ? `${title} chat` : 'World chat'
   const canSend = online.mayChat
   chatInput.disabled = !canSend
   $<HTMLButtonElement>('#chat-send').disabled = !canSend
   chatInput.placeholder = canSend
-    ? 'Message this world…'
+    ? 'Say something…'
     : online.status !== 'ready'
       ? 'Sign in from My worlds to chat'
       : !online.net
@@ -787,6 +819,7 @@ function renderChat(): void {
   $('#chat-players').replaceChildren(...online.friends.map((friend) => {
     const chip = document.createElement('button')
     chip.type = 'button'
+    chip.style.color = chatColor(friend.name)
     chip.textContent = `Go to ${friend.name}`
     chip.addEventListener('click', () => {
       const spot = teleportSpot(friend.at, friend.yaw)
@@ -795,35 +828,22 @@ function renderChat(): void {
       yaw = spot.yaw
       pitch = -0.05
       freeBody()
-      chatDialog.close()
+      closeChat()
       toast(`Jumped to ${friend.name}`)
     })
     return chip
   }))
 
-  const list = $('#chat-list')
+  chatHud.setAttribute('aria-label', title ? `${title} chat` : 'World chat')
   if (!online.messages.length) {
     const empty = document.createElement('li')
     empty.className = 'chat-empty'
-    empty.textContent = online.net ? 'No messages yet. Say hi!' : 'Build a block and sign in to start this world’s chat.'
-    list.replaceChildren(empty)
+    empty.textContent = online.net ? 'No messages yet — say hi!' : 'Build a block and sign in to start this world’s chat.'
+    chatList.replaceChildren(empty)
     return
   }
-  list.replaceChildren(...online.messages.map((msg) => {
-    const li = document.createElement('li')
-    const meta = document.createElement('div')
-    meta.className = 'meta'
-    const who = document.createElement('strong')
-    who.textContent = msg.author
-    const time = document.createElement('time')
-    time.textContent = formatChatTime(msg.at)
-    meta.append(who, time)
-    const bodyEl = document.createElement('span')
-    bodyEl.textContent = msg.text
-    li.append(meta, bodyEl)
-    return li
-  }))
-  list.scrollTop = list.scrollHeight
+  chatList.replaceChildren(...online.messages.map((msg) => makeChatLine(msg, true)))
+  chatList.scrollTop = chatList.scrollHeight
 }
 
 $('#chat-form').addEventListener('submit', async (event) => {
@@ -1027,6 +1047,7 @@ function drawNames({ eye, yaw, pitch }: { eye: V3; yaw: number; pitch: number })
       const hue = [...friend.name].reduce((sum, letter) => (sum * 31 + letter.charCodeAt(0)) % 360, 7) / 60
       figure = { at: [...friend.at], yaw: friend.yaw, label: document.createElement('b'), tint: [5, 3, 1].map((n) => { const k = (n + hue) % 6; return 0.86 - 0.62 * Math.max(0, Math.min(1, Math.min(k, 4 - k))) }) as V3 }
       figure.label.textContent = friend.name
+      figure.label.style.color = chatColor(friend.name)
       $('#names').append(figure.label)
       shown.set(friend.name, figure)
     }
@@ -1052,7 +1073,7 @@ function tick(now: number): void {
   const dt = Math.min(spent, 0.1)
   clock += dt
   if (skyAt < 1) { skyAt = Math.min(1, skyAt + dt / 1.4); sky = blendSky(skyFrom, SKIES[hour], skyAt * skyAt * (3 - 2 * skyAt)) }
-  if (playing && !dialogOpen()) walk(dt)
+  if (playing && !uiOpen()) walk(dt)
   const until = performance.now() + 12
   while (dirty.length && performance.now() < until) {
     const index = dirty.shift()!

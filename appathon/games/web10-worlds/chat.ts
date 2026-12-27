@@ -59,6 +59,26 @@ export function formatChatTime(at: number): string {
   return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
+/** Bright, classic block-game chat colors for player names (readable on translucent dark gray). */
+export const CHAT_COLORS: readonly string[] = [
+  '#ff5555', // bright red
+  '#55aaff', // bright blue
+  '#55ff55', // bright green
+  '#ffff55', // bright yellow
+  '#ff55ff', // bright magenta
+  '#55ffff', // bright aqua
+  '#ffaa00', // bright gold
+  '#ff77aa', // bright pink
+]
+
+export function chatColor(author: string): string {
+  let hash = 7
+  for (let i = 0; i < author.length; i += 1) {
+    hash = (hash * 31 + author.charCodeAt(i)) >>> 0
+  }
+  return CHAT_COLORS[hash % CHAT_COLORS.length]!
+}
+
 /** A spot 2 blocks away from a friend, facing them. */
 export function teleportSpot(
   at: readonly [number, number, number],
