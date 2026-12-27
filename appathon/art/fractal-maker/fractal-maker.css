@@ -1,0 +1,143 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
+
+:root {
+  --bg-solid: #111333;
+  --bg: radial-gradient(circle at 50% 42%, #191c4b 0%, #111333 64%, #0b0c24 100%);
+  --ink: #f8fafc;
+  --accent-red: #ff3355;
+  --accent-gold: #ffaa44;
+  --font: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+  --mono: "JetBrains Mono Variable", monospace;
+  --title: 700 18px/1 var(--font);
+  --focus: #ffaa44;
+  --hover: rgb(255 255 255 / 0.14);
+  --dialog-bg: #141740;
+  --dialog-ink: #f8fafc;
+  --dialog-border: 1px solid rgb(255 102 153 / 0.45);
+  --dialog-radius: 16px;
+  --btn: #ff3355;
+  --btn-ink: #fff;
+  --btn-radius: 999px;
+}
+
+.bar {
+  position: relative;
+  z-index: 3;
+  background: linear-gradient(180deg, rgb(11 12 36 / 0.8), transparent);
+}
+
+#fractal-canvas {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+body[data-mode="build"] #fractal-canvas:active { cursor: grabbing; }
+body[data-mode="design"] #fractal-canvas { cursor: crosshair; }
+
+.stage {
+  position: relative;
+  z-index: 2;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.fm-stats {
+  position: fixed;
+  top: max(56px, calc(env(safe-area-inset-top) + 48px));
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  font: 600 11px/1 var(--mono);
+  pointer-events: none;
+}
+.fm-stats span {
+  padding: 6px 10px;
+  border-radius: 999px;
+  color: #fde68a;
+  background: rgb(17 19 51 / 0.78);
+  border: 1px solid rgb(255 102 153 / 0.35);
+}
+
+.fm-dock {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 660px);
+  margin: 0 auto;
+  padding: 8px 10px;
+  border: 1px solid rgb(255 102 153 / 0.32);
+  border-radius: 18px;
+  background: rgb(14 16 44 / 0.84);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+
+.fm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.fm-seg {
+  display: flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.1);
+}
+.fm-seg button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fm-seg button[aria-pressed="true"] {
+  color: #fff;
+  background: var(--accent-red);
+}
+
+.fm-pill, .fm-btn, .fm-dock select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 11px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  border-radius: 999px;
+  color: var(--ink);
+  background: rgb(25 28 75 / 0.9);
+  font-size: 12px;
+  font-weight: 600;
+}
+.fm-pill select {
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+}
+.fm-btn:hover, .fm-dock select:hover { border-color: var(--accent-gold); }
+.fm-btn[aria-pressed="true"] {
+  color: #111333;
+  background: var(--accent-gold);
+  border-color: var(--accent-gold);
+}
+.fm-btn.accent {
+  color: #fff;
+  background: var(--accent-red);
+  border-color: var(--accent-red);
+}
+
+@media (max-width: 520px) {
+  .fm-dock { padding: 7px; border-radius: 14px; }
+  .fm-pill, .fm-btn, .fm-dock select, .fm-seg button { min-height: 36px; padding: 0 9px; font-size: 11px; }
+}

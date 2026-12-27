@@ -95,8 +95,15 @@ SOCIAL_ORIGIN=https://torah.web10.app
 
 Resolve AUTH_ORIGIN, RTC_ORIGIN and the browser-facing media endpoint explicitly
 before build. Social uses `VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`,
-`VITE_RTC_ORIGIN`; authenticator uses `REACT_APP_API_ORIGIN`,
+`VITE_RTC_ORIGIN`, and (for TorahAnytime content kind, `/shiurim` nav, and
+duration-based `< 10 min` Shorts) `VITE_CONTENT_PROFILE=torah`; authenticator uses `REACT_APP_API_ORIGIN`,
 `REACT_APP_DEFAULT_API`, `REACT_APP_AUTH_ORIGIN`, `REACT_APP_RTC_ORIGIN`.
+Note: `ubuntu-deployment/docker-compose.ecosystem.yml` should pass an optional
+default-empty `CONTENT_PROFILE` build arg into the social image build.
+For Part 1 reclassification and Part 3 timestamp/hashtag backdating on the demo
+ClickHouse (required because `api/app/v3/services/clickhouse.py:update_document()`
+always preserves `created_at`), run `whitelabel-demo/scripts/reclassify_and_backdate_demo.py`
+in dry-run first, verify the saved export JSON and skipped rows, then re-run with `--apply`.
 These are build-time values: rebuild, do not merely restart. Missing values
 can fall back to public production hosts. Inspect actual browser network
 destinations; no demo credentials or writes may reach prod.

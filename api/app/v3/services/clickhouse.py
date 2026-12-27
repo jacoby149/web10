@@ -2446,10 +2446,10 @@ def cleanup_stale_app_contracts(user_key: str) -> int:
     Returns the number of contracts tombstoned.
     """
     result = client.command(
-        "INSERT INTO app_contracts (user_key, allowed_origin, permissions, created_at, updated_at, deleted) "
-        "SELECT user_key, allowed_origin, permissions, created_at, now64(6), 1 "
+        "INSERT INTO app_contracts (user_key, allowed_origin, permissions, created_at, updated_at, deleted, client_id) "
+        "SELECT user_key, allowed_origin, permissions, created_at, now64(6), 1, client_id "
         "FROM app_contracts "
-        "WHERE user_key = %(user_key)s AND deleted = 0 "
+        "WHERE user_key = %(user_key)s AND deleted = 0 AND client_id = '' "
         "AND allowed_origin NOT LIKE 'http://%%' AND allowed_origin NOT LIKE 'https://%%'",
         {"user_key": user_key},
     )
@@ -3174,32 +3174,27 @@ def read_docs_by_ref(
     makes paging exact when many rows share a ``created_at`` (a bare
     ``created_at > c`` would skip them).
     """
-    from app.v3.services.safe_query import build_safe_query
+    from app.v3.services.safe_query import build_safe_query, quote_sql_string
 
     refs = [ref_values] if isinstance(ref_values, str) else list(ref_values)
     if not refs:
         return []
-    # ref values are node-generated doc_ids (never caller input); the quoting
-    # is defense-in-depth against a stray quote.
-    quoted = ", ".join(f"'{r.replace(chr(39), chr(39) * 2)}'" for r in refs)
+    quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
 
     direction = "DESC" if str(order).lower() == "desc" else "ASC"
-    # The keyset cursor: "created_at|doc_id" of the previous page's last row.
-    # Both halves are node-generated (created_at is the server's now64, doc_id
-    # is the server's id) — the split + re-quote is defense-in-depth.
     cursor_clause = ""
     if cursor:
         cur_created, _, cur_doc = str(cursor).partition("|")
-        cur_created = cur_created.replace("'", "''")
-        cur_doc = cur_doc.replace("'", "''")
+        cur_created_sql = quote_sql_string(cur_created)
+        cur_doc_sql = quote_sql_string(cur_doc)
         if direction == "ASC":
             cursor_clause = (
-                f" AND (created_at > '{cur_created}' OR (created_at = '{cur_created}' AND doc_id > '{cur_doc}'))"
+                f" AND (created_at > {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id > {cur_doc_sql}))"
             )
         else:
             cursor_clause = (
-                f" AND (created_at < '{cur_created}' OR (created_at = '{cur_created}' AND doc_id < '{cur_doc}'))"
+                f" AND (created_at < {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id < {cur_doc_sql}))"
             )
 
     query = (
@@ -3246,14 +3241,12 @@ def read_ref_counts_by_ref(
     exact for the caller's readable groups and never undercounts (no cap) —
     and a caller can never count engagement on a post they can't see.
     """
-    from app.v3.services.safe_query import build_safe_query
+    from app.v3.services.safe_query import build_safe_query, quote_sql_string
 
     refs = [ref_values] if isinstance(ref_values, str) else list(ref_values)
     if not refs:
         return {}
-    # ref values are node-generated doc_ids (never caller input); the quoting
-    # is defense-in-depth against a stray quote.
-    quoted = ", ".join(f"'{r.replace(chr(39), chr(39) * 2)}'" for r in refs)
+    quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
     query = f"SELECT ref_value, count() AS n FROM {service} WHERE {ref_clause} GROUP BY ref_value"
     compiled = build_safe_query(query, {service: group_ids}, member_key)
@@ -5268,13 +5261,16 @@ def list_apps_admin() -> list[dict]:
 
 
 def get_app(url: str) -> dict | None:
-    """Get an app by URL (latest row wins). Normalized — rows are stored in
-    canonical form (D49 / hardening #4), so lookups must be too."""
+    """Get an app by URL (latest row wins, dedup-then-filter). Normalized —
+    rows are stored in canonical form (D49 / hardening #4), so lookups must be
+    too. Filtering ``deleted = 0`` after dedup ensures tombstoned rows return
+    None so cleared apps can re-register cleanly."""
     url = _canonical_app_url(url)
     result = client.query(
         "SELECT url, name, description, icon_url, screenshots, approved, review_state, metadata_version, visits, created_at "
-        "FROM apps WHERE url = %(url)s AND deleted = 0 "
-        "ORDER BY updated_at DESC LIMIT 1",
+        "FROM (SELECT url, name, description, icon_url, screenshots, approved, review_state, metadata_version, visits, created_at, deleted, "
+        "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC) AS rn "
+        "FROM apps WHERE url = %(url)s) WHERE rn = 1 AND deleted = 0",
         {"url": url},
     )
     if not result.result_rows:
@@ -5354,6 +5350,47 @@ def approve_app(url: str, approved: bool, review_state: str):
         "FROM apps) WHERE rn = 1 AND deleted = 0 AND url = %(url)s",
         {"url": url, "approved": 1 if approved else 0, "review_state": review_state},
     )
+
+
+def clear_unapproved_apps(url: str | None = None) -> int:
+    """Tombstone live unapproved app registrations (dedup-then-filter).
+
+    When ``url`` is supplied, only that canonical app URL is cleared (and only
+    if it is currently unapproved). Approved rows are never deleted. Next time
+    a cleared app pings ``POST /v3/apps/register``, ``get_app()`` returns None
+    and the app re-registers cleanly as pending.
+    """
+    params: dict[str, str] = {}
+    inner_where = ""
+    if url:
+        params["url"] = _canonical_app_url(url)
+        inner_where = " WHERE url = %(url)s"
+
+    # Dedup-then-filter so a previously tombstoned or newly approved app is
+    # never double-counted or accidentally deleted.
+    result = client.query(
+        "SELECT url FROM ("
+        "SELECT url, approved, deleted, "
+        "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM apps{inner_where}"
+        ") WHERE rn = 1 AND deleted = 0 AND approved = 0",
+        params,
+    )
+    urls = [row[0] for row in result.result_rows]
+    if not urls:
+        return 0
+
+    client.command(
+        "INSERT INTO apps (url, name, description, icon_url, screenshots, visits, approved, review_state, metadata_version, created_at, updated_at, deleted) "
+        "SELECT url, name, description, icon_url, screenshots, visits, approved, review_state, metadata_version, created_at, now64(6), 1 "
+        "FROM (SELECT url, name, description, icon_url, screenshots, visits, approved, review_state, "
+        "metadata_version, created_at, updated_at, deleted, "
+        "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM apps{inner_where}) WHERE rn = 1 AND deleted = 0 AND approved = 0",
+        params,
+    )
+    log.info(f"[v3] cleared {len(urls)} unapproved app(s)")
+    return len(urls)
 
 
 def create_app_rating(author: str, target_app_id: str, rating: int, provider: str, comment: str = "") -> dict:

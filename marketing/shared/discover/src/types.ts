@@ -198,6 +198,7 @@ export interface DiscoverPost {
   title?: string;
   text?: string;
   tags?: string[];
+  content_kind?: 'shiur' | 'music' | 'general';
   created_at: string;
   likes?: number;
   dislikes?: number;

@@ -1,3 +1,4 @@
+import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -150,6 +151,7 @@ function postRecordToDiscoverPost(post: PostRecord, mediaItems: MediaRecord[], d
     title: post.title,
     text: post.text,
     tags: post.tags,
+    content_kind: post.content_kind,
     created_at: post.created_at,
     likes: post.likes,
     dislikes: post.dislikes,
@@ -254,11 +256,13 @@ function postHasVideo(post: PostRecord): boolean {
 // The Video wall is landscape-only (YouTube-shaped); portrait videos live in
 // the Shorts destination (TikTok-shaped). This is the aspect-ratio split that
 // keeps the two from bleeding into each other.
-function postIsPortraitVideo(post: PostRecord): boolean {
+function postIsShortVideo(post: PostRecord): boolean {
   const refs = post.media_refs || [];
+  const torahMode = isTorahProfile();
   return refs.some((r) => {
     if (typeof r !== 'object' || r === null) return false;
-    const m = r as { mime_type?: string; width?: number | null; height?: number | null };
+    const m = r as { mime_type?: string; width?: number | null; height?: number | null; duration_seconds?: number | null };
+    if (torahMode) return isDurationShortVideo(m);
     return (
       m.mime_type?.startsWith('video/') &&
       !!m.width && !!m.height && m.width < m.height
@@ -316,7 +320,7 @@ function DiscoverHomeCard({
     // ?knobs= ranking). A portrait video is a short and lives in the Shorts
     // destination (the lens) — the wall filters those out, but the gate stays
     // as the backstop (a portrait card can only reach here via a stale read).
-    if (postIsPortraitVideo(post)) {
+    if (postIsShortVideo(post)) {
       navigate(`/shorts/${id}`);
       return;
     }
@@ -1100,7 +1104,7 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
   // clicks a landscape video in the wall (→ the watch page) or a short in the
   // Shorts wall (→ the lens), never the other way around.
   const mediaPosts = useMemo(
-    () => visiblePosts.filter(p => postHasVideo(p) && !postIsPortraitVideo(p)),
+    () => visiblePosts.filter(p => postHasVideo(p) && !postIsShortVideo(p)),
     [visiblePosts],
   );
 

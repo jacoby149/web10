@@ -14,14 +14,25 @@ server maps its permalink to a doc, reads it via the SDK, picks the thumbnail
 
 import html
 import logging
+from urllib.parse import urlsplit
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
 
 from app.v3.models import PreviewRender
 
 router = APIRouter(tags=["preview"])
 log = logging.getLogger("app.v3.preview")
+
+
+def _validate_http_url(value: str, field: str) -> str:
+    """Allow only absolute http/https URLs without whitespace or control chars."""
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in value) or value != value.strip():
+        raise HTTPException(status_code=400, detail=f"Invalid {field} URL")
+    parsed = urlsplit(value)
+    if parsed.scheme.lower() not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(status_code=400, detail=f"Invalid {field} URL scheme; expected http or https")
+    return value
 
 
 def _meta_tag(name: str, value: str | None, prop: bool = False) -> str:
@@ -89,18 +100,20 @@ def render_preview(data: PreviewRender):
     type); the platform renders the card. Public, no token (rendering is pure —
     no read, no access check; the app has already read the doc it's previewing).
     """
+    url = _validate_http_url(data.url, "url")
+    image = _validate_http_url(data.image, "image") if data.image is not None else None
     log.info(
         "[preview] render card url=%s title=%r image=%s og_type=%s",
-        data.url,
+        url,
         data.title,
-        data.image,
+        image,
         data.og_type or ("video.other" if data.is_video else "article"),
     )
     return _render(
-        url=data.url,
+        url=url,
         title=data.title,
         description=data.description,
-        image=data.image,
+        image=image,
         image_alt=data.image_alt,
         image_type=data.image_type,
         is_video=data.is_video,
