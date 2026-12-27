@@ -53,6 +53,13 @@ Every game and art tool ships `manifest.json`, `icon.svg`, `icon-192.png`, and
 anonymous `POST /v3/apps/register` with public metadata only so each app lands
 in Hub's **App Store Approvals** queue. Approve each one in Hub to list it.
 
+**web10 Drive (`drive/`)** also ships its own `manifest.json`, icons,
+`assistant-contract.json`, `_headers`, and non-embedded `registerStoreApp()`
+ping, but stays excluded from the default `games.web10.app` build
+(`BUILD_DRIVE=1 bun run build` includes it) because it needs separate `drive.`
+and `craft.` origins, the 6.56.1 API revocation fix, and R2/external hosting
+for large ArtCraft binaries. See `drive/README.md`.
+
 ## Social leaderboard (all 12 games)
 
 Every game includes a Trophy button (`shared/leaderboard.ts`) backed by URL

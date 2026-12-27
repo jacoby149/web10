@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { driveFile } from '@web10/discover/drive-embed';
 import { PostBody } from '@/components/Feed/PostBody';
 import { TextWithLinks } from '@/components/Feed/LinkEmbed';
@@ -54,5 +55,44 @@ describe('starting a post from another app', () => {
     expect(sharedLink(LINK)).toBe(LINK);
     expect(sharedLink('https://x.y/<img src=x>')).not.toMatch(/[<>]/);
     for (const bad of [null, 'hello', 'javascript:alert(1)', 'https://a:b@x.y/']) expect(sharedLink(bad)).toBeUndefined();
+  });
+});
+
+describe('Drive link in Social More menu', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it('stays hidden by default and rejects unsafe URLs', async () => {
+    vi.stubEnv('VITE_DRIVE_URL', 'javascript:alert(1)');
+    vi.resetModules();
+    const { DRIVE_URL } = await import('@/lib/origins');
+    expect(DRIVE_URL).toBe('');
+    const { default: Layout } = await import('@/components/Social/Layout');
+    render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
+    fireEvent.click(screen.getByTestId('nav-more-desktop'));
+    expect(screen.queryByTestId('nav-drive-desktop')).toBeNull();
+    fireEvent.click(screen.getByTestId('nav-more-mobile'));
+    expect(screen.queryByTestId('nav-drive-mobile')).toBeNull();
+  });
+
+  it('renders an external Drive link in desktop and mobile More when configured', async () => {
+    vi.stubEnv('VITE_DRIVE_URL', 'https://drive.web10.app/drive/');
+    vi.resetModules();
+    const { DRIVE_URL } = await import('@/lib/origins');
+    expect(DRIVE_URL).toBe('https://drive.web10.app/drive/');
+    const { default: Layout } = await import('@/components/Social/Layout');
+    render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
+    fireEvent.click(screen.getByTestId('nav-more-desktop'));
+    const desktop = screen.getByTestId('nav-drive-desktop');
+    expect(desktop).toHaveAttribute('href', 'https://drive.web10.app/drive/');
+    expect(desktop).toHaveAttribute('target', '_blank');
+    expect(desktop).toHaveAttribute('rel', 'noopener noreferrer');
+    fireEvent.click(screen.getByTestId('nav-more-mobile'));
+    const mobile = screen.getByTestId('nav-drive-mobile');
+    expect(mobile).toHaveAttribute('href', 'https://drive.web10.app/drive/');
+    expect(mobile).toHaveAttribute('target', '_blank');
+    expect(mobile).toHaveAttribute('rel', 'noopener noreferrer');
   });
 });

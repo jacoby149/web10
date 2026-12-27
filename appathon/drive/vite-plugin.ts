@@ -13,9 +13,12 @@ export const craftCsp = (drive: string) => [
   "connect-src 'self' data: blob:", "worker-src 'self' blob:", `frame-ancestors 'self' ${drive}`, "object-src 'none'", "base-uri 'self'", "form-action 'none'",
 ].join('; ')
 
+const STORE_ASSETS = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'assistant-contract.json']
+
 /** Serves wapi.js, Excalidraw's fonts and the pinned ArtCraft builds. */
 export function driveFiles(root: string): Plugin {
   const wapi = resolve(root, '../sdk/dist/wapi.js')
+  const driveDir = resolve(root, 'drive')
   const fonts = resolve(root, 'node_modules/@excalidraw/excalidraw/dist/prod/fonts')
   const craft = resolve(root, '.craft')
 
@@ -50,6 +53,10 @@ export function driveFiles(root: string): Plugin {
     generateBundle() {
       if (process.env.BUILD_DRIVE !== '1') return
       this.emitFile({ type: 'asset', fileName: 'drive/wapi.js', source: readFileSync(wapi) })
+      for (const asset of STORE_ASSETS) {
+        const path = join(driveDir, asset)
+        if (existsSync(path)) this.emitFile({ type: 'asset', fileName: `drive/${asset}`, source: readFileSync(path) })
+      }
       for (const name of readdirSync(fonts, { recursive: true, encoding: 'utf8' })) {
         const path = join(fonts, name)
         if (statSync(path).isFile()) this.emitFile({ type: 'asset', fileName: `drive/fonts/${name}`, source: readFileSync(path) })

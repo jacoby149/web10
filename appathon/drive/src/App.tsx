@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { appInfo, apps, studio } from './apps.ts'
 import { currentUser, getClient, listenForSignIn, signIn, signOut } from './auth.ts'
-import { CRAFT_ORIGIN } from './config.ts'
+import { CRAFT_ORIGIN, SOCIAL_ORIGIN } from './config.ts'
 import { ago, bytesText, download, inTrash, insideOf, pathTo, readUpload, visible } from './files.ts'
 import { go, useRoute, type Sort, type View } from './route.ts'
 import { DriveStore, errorText, needsApproval } from './store.ts'
@@ -176,6 +176,7 @@ export function App() {
         <label className="search"><Search size={18} aria-hidden /><input type="search" aria-label="Search Drive" placeholder="Search Drive" value={route.q}
           onChange={(e) => go({ q: e.target.value, ...(route.view === 'studio' ? { view: 'mine' as const } : {}) }, true)} /></label>
         <Menu label={`Account: ${me.username}`} className="face" trigger={me.username[0]!.toUpperCase()} items={[
+          { label: 'Open web10 Social', icon: ExternalLink, run: () => { window.open(SOCIAL_ORIGIN, '_blank', 'noopener,noreferrer') } },
           { label: document.documentElement.dataset.theme === 'light' ? 'Dark theme' : 'Light theme', icon: document.documentElement.dataset.theme === 'light' ? Moon : Sun, run: () => {
             const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
             document.documentElement.dataset.theme = next

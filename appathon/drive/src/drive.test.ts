@@ -136,3 +136,25 @@ describe('address', () => {
     expect(route.parseRoute('?view=hack&panel=x')).toMatchObject({ view: 'mine', panel: null })
   })
 })
+
+describe('app store and Cloudflare Pages packaging', () => {
+  it('ships manifest, icons, assistant contract, and matching /craft/* CSP header', async () => {
+    const { existsSync, readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const { craftCsp } = await import('../vite-plugin.ts')
+    const driveDir = resolve(import.meta.dirname, '..')
+    const manifest = JSON.parse(readFileSync(resolve(driveDir, 'manifest.json'), 'utf8'))
+    expect(manifest.short_name).toBe('Drive')
+    expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual(['icon.svg', 'icon-192.png', 'icon-512.png'])
+    for (const file of ['icon.svg', 'icon-192.png', 'icon-512.png', 'assistant-contract.json']) {
+      expect(existsSync(resolve(driveDir, file)), file).toBe(true)
+    }
+    const contract = JSON.parse(readFileSync(resolve(driveDir, 'assistant-contract.json'), 'utf8'))
+    expect(contract.services).toEqual(['drive_files', 'drive_versions'])
+    expect(contract.status).toBe('web10-connected-app')
+    const headers = readFileSync(resolve(driveDir, '../_headers'), 'utf8')
+    expect(headers).toContain('/*/icon.svg')
+    expect(headers).toContain('/*/assistant-contract.json')
+    expect(headers).toContain(`Content-Security-Policy: ${craftCsp('https://drive.web10.app https://drive.dev.web10.app')}`)
+  })
+})

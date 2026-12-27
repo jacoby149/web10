@@ -66,11 +66,47 @@ bun run test:drive             # browser tests against the local web10
 The Social test also needs web10-social running, with its address in
 `DRIVE_SOCIAL` and in Drive's `VITE_SOCIAL_ORIGIN`.
 
-## Hosting
+## Hosting (Cloudflare Pages & App Store)
 
-Not deployed, and left out of the normal Appathon build so it can't go live on
-`games.web10.app` by accident. `BUILD_DRIVE=1 bun run build` includes it. It needs `drive.` and `craft.` addresses serving the same build,
-the ArtCraft files (`DRIVE_BUNDLE_CRAFT=1` copies them into the build), and the
-`/craft/` content policy from `vite-plugin.ts`. Addresses can be set with
-`VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`, `VITE_CRAFT_ORIGIN`, `VITE_DRIVE_ORIGIN`
-and `VITE_SOCIAL_ORIGIN`.
+Not deployed yet, and intentionally left out of the default Appathon build so it
+can't go live on `games.web10.app` by accident. `BUILD_DRIVE=1 bun run build`
+includes `/drive/` together with its `manifest.json`, icons (`icon.svg`,
+`icon-192.png`, `icon-512.png`), and `assistant-contract.json`.
+
+Before connecting Drive to Cloudflare Pages:
+
+1. **API prerequisite:** the target web10 node must run the **6.56.1**
+   `read_document_by_id` revocation fix, or turning off a shared link leaves old
+   viewers with access.
+2. **Two separate origins:** serve `drive.web10.app` (has login) and
+   `craft.web10.app` (no login) as separate origins so unmodified ArtCraft
+   builds can never hold a web10 token.
+3. **Cloudflare Pages build:** root directory `appathon`, build command
+   `BUILD_DRIVE=1 bun run build`, output directory `dist`. `appathon/_headers`
+   already includes CORS/MIME rules for `/drive/*` assets and the `/craft/*`
+   Content-Security-Policy (matching `craftCsp()` in `vite-plugin.ts`).
+4. **ArtCraft binaries (~1 GB, not in git):** `bun run craft` downloads and
+   SHA-256 checks them into `.craft/`. Because Cloudflare Pages limits single
+   files to 25 MiB, serve large ArtCraft builds from Cloudflare R2 (or another
+   static host) behind `craft.web10.app` with the `/craft/*` CSP header rather
+   than bundling them directly with `DRIVE_BUNDLE_CRAFT=1`.
+5. **App Store registration:** on `drive.web10.app` and `drive.dev.web10.app`,
+   non-embedded loads send an anonymous `POST /v3/apps/register` with public
+   metadata only (skipped on localhost, other hosts, and `?embed=1` frames).
+   Approve it in Hub's **App Store Approvals** queue.
+
+Addresses can be set with `VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`,
+`VITE_CRAFT_ORIGIN`, `VITE_DRIVE_ORIGIN`, and `VITE_SOCIAL_ORIGIN`.
+
+## Social integration
+
+- **Drive → Social:** the Share dialog's **Post to Social** turns on link
+  sharing and opens `${SOCIAL_ORIGIN}/feed?compose=1&url=…`; the account menu
+  includes **Open web10 Social**.
+- **Social → Drive:** Social renders trusted Drive links (`drive.web10.app`,
+  `drive.dev.web10.app`, and `drive.localhost` locally) as read-only
+  `<DriveEmbed>` iframes. Set `VITE_DRIVE_URL` in `web10-social` (for example
+  `https://drive.web10.app/drive/` once live, or
+  `http://drive.localhost:4174/drive/` locally) to expose the **Drive** link in
+  Social's desktop and mobile **More** menus; it stays hidden by default so
+  Social never links to an undeployed host.
