@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink, HardDrive } from 'lucide-react';
+import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink, HardDrive, Headphones } from 'lucide-react';
+import { isTorahProfile } from '@/lib/contentProfile';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getWapi } from '@/data/wapi';
@@ -54,6 +55,7 @@ const feedItem = { path: '/feed', icon: Flame, label: 'Posts', testId: 'nav-feed
 // The sidebar owns the nav; the ?view= / ?tab= salad retires.
 const videoItem = { path: '/video', icon: Video, label: 'Video', testId: 'nav-video' };
 const shortsItem = { path: '/shorts', icon: Clapperboard, label: 'Shorts', testId: 'nav-shorts' };
+const shiurimItem = { path: '/shiurim', icon: Headphones, label: 'Shiurim', testId: 'nav-shiurim' };
 const musicItem = { path: '/music', icon: Music, label: 'Music', testId: 'nav-music' };
 const podcastsPath = '/podcasts';
 // One consumption dock for signed-in and signed-out readers; never fork its order.
@@ -141,12 +143,17 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // session state used by its routes; direct Layout tests fall back to a token.
   const isAnon = isAnonProp ?? !token;
   const profilePath = token ? `/u/${token.username}` : '/video';
+  const torahMode = isTorahProfile();
+  const primaryFeedItem = torahMode ? { ...feedItem, label: 'Feed' } : feedItem;
+  const activeBottomNavItems = torahMode ? [primaryFeedItem, videoItem, shortsItem, shiurimItem] : bottomNavItems;
+  const surfaceNavItems = torahMode
+    ? [primaryFeedItem, videoItem, shortsItem, shiurimItem, musicItem]
+    : [feedItem, videoItem, shortsItem, musicItem];
   // Desktop retains its existing People-first public sidebar.
-  const anonSidebarNavItems = [peopleItem, feedItem, videoItem, shortsItem, musicItem];
-  // Signed-in: Profile at the top, then the pyramid (People, Posts, Video,
-  // Shorts, Music), then Messages + Monetization. More holds the rest
-  // (Settings, Node Monetization, Node Settings, coming-soon).
-  const sidebarNavItems = isAnon ? anonSidebarNavItems : [profileItem, peopleItem, feedItem, videoItem, shortsItem, musicItem, messagesItem, monetizationItem];
+  const anonSidebarNavItems = [peopleItem, ...surfaceNavItems];
+  // Signed-in: Profile at the top, then the pyramid (People, Posts/Feed, Video,
+  // Shorts, [Shiurim,] Music), then Messages + Monetization. More holds the rest.
+  const sidebarNavItems = isAnon ? anonSidebarNavItems : [profileItem, peopleItem, ...surfaceNavItems, messagesItem, monetizationItem];
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreIdentityOpen, setMoreIdentityOpen] = useState(false);
   const { unread } = useNotifications();
@@ -718,7 +725,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
           )}
         >
           <DockGlass />
-          {bottomNavItems.map(({ path, icon: Icon, label, testId }) => {
+          {activeBottomNavItems.map(({ path, icon: Icon, label, testId }) => {
             return (
             <button
               key={path}
@@ -797,6 +804,13 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   <Users className="w-5 h-5" strokeWidth={1.75} />
                   {peopleItem.label}
                 </button>
+                {torahMode && (
+                  <button type="button" data-testid="nav-music-mobile" onClick={() => go(musicItem.path)}
+                    aria-current={isActive(musicItem.path) ? 'page' : undefined}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(musicItem.path) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                    <Music className="h-5 w-5" strokeWidth={1.75} />Music
+                  </button>
+                )}
                 <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
                   aria-current={isActive(podcastsPath) ? 'page' : undefined}
                   className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
