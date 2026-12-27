@@ -10,7 +10,8 @@ PDFs, vector art, CAD and video. What is left to do is in [PLAN.md](PLAN.md).
   **Make a copy**. There is no merging and no live co-editing.
 - **Every save is kept.** History opens, restores or copies any older version.
   Saving over a newer version from another tab asks first.
-- **Sharing** is by username, or by link for anyone. Both can be turned off.
+- **Sharing** is by **web10 people search**, **your Social groups**, or by
+  link for anyone. Both can be turned off immediately (6.56.1 revocation fix).
 - **Post to Social** turns the link on and opens Social's composer with it. The
   person still presses Post. Social shows the file inside the post.
 
@@ -66,11 +67,56 @@ bun run test:drive             # browser tests against the local web10
 The Social test also needs web10-social running, with its address in
 `DRIVE_SOCIAL` and in Drive's `VITE_SOCIAL_ORIGIN`.
 
-## Hosting
+## Hosting (Cloudflare Pages & App Store)
 
-Not deployed, and left out of the normal Appathon build so it can't go live on
-`games.web10.app` by accident. `BUILD_DRIVE=1 bun run build` includes it. It needs `drive.` and `craft.` addresses serving the same build,
-the ArtCraft files (`DRIVE_BUNDLE_CRAFT=1` copies them into the build), and the
-`/craft/` content policy from `vite-plugin.ts`. Addresses can be set with
-`VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`, `VITE_CRAFT_ORIGIN`, `VITE_DRIVE_ORIGIN`
-and `VITE_SOCIAL_ORIGIN`.
+Live on **Cloudflare Pages** as two strictly separate projects so unmodified
+ArtCraft builds can never run on the origin that holds a web10 login:
+
+| Project | Domain | Contents |
+| --- | --- | --- |
+| `web10-drive` | `https://drive.web10.app` | Drive itself (`/drive/` + `302` redirect from `/` preserving `?file=…`), icons, manifest, assistant contract, `wapi.js`, Excalidraw fonts. No `holder.html` or `/craft/`. |
+| `web10-craft` | `https://craft.web10.app` | `drive/holder.html`, all 16 pinned ArtCraft builds, and `_worker.js` + `_routes.json` to reassemble the 11 `.wasm` files that exceed Cloudflare Pages' 25 MiB per-file limit (brotli-compressed parts under `/parts/`). No Drive login page. |
+
+`drive/` stays excluded from the default `games.web10.app` build (`BUILD_DRIVE=1`
+includes it). To rebuild and deploy both split sites:
+
+```sh
+bun run craft            # downloads + SHA-256 checks all 16 builds into .craft/
+bun run drive:sites      # sharing OFF (safe before API 6.56.1 is on prod)
+# DRIVE_SHARING=1 bun run drive:sites   # ONLY after API 6.56.1 is live on prod!
+wrangler pages deploy dist-sites/drive --project-name web10-drive --branch main
+wrangler pages deploy dist-sites/craft --project-name web10-craft --branch main
+```
+
+Key guardrails:
+
+1. **Sharing safety switch (`VITE_DRIVE_SHARING`):** `build-sites.mjs` still
+   defaults to **sharing OFF** (`VITE_DRIVE_SHARING=0`) so a fresh node without
+   the **6.56.1** `read_document_by_id` revocation fix stays safe. Production
+   `api.web10.app` received the targeted 6.56.1 backport on 27.12.2026, and
+   `https://drive.web10.app` is deployed with **`DRIVE_SHARING=1`**. When off,
+   Drive hides Share buttons and refuses `setLink` / `shareWith` calls.
+2. **25 MiB Pages limit:** `build-sites.mjs` brotli-compresses and splits every
+   ArtCraft file >25 MiB into 20 MiB chunks; `craft-worker.js` streams them back
+   with `Content-Type: application/wasm`, `Content-Encoding: br`, `ETag`/304,
+   and the `/craft/*` Content-Security-Policy (no R2 bucket required).
+3. **App Store registration:** on `drive.web10.app` and `drive.dev.web10.app`,
+   non-embedded loads send an anonymous `POST /v3/apps/register` with public
+   metadata only (skipped on localhost, other hosts, and `?embed=1` frames).
+   Approve it in Hub's **App Store Approvals** queue.
+
+Addresses can be set with `VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`,
+`VITE_CRAFT_ORIGIN`, `VITE_DRIVE_ORIGIN`, and `VITE_SOCIAL_ORIGIN`.
+
+## Social integration
+
+- **Drive → Social:** the Share dialog's **Post to Social** turns on link
+  sharing (once `DRIVE_SHARING=1` is live) and opens
+  `${SOCIAL_ORIGIN}/feed?compose=1&url=…`; the account menu includes
+  **Open web10 Social**.
+- **Social → Drive:** Social renders trusted Drive links (`drive.web10.app`,
+  `drive.dev.web10.app`, and `drive.localhost` locally) as read-only
+  `<DriveEmbed>` iframes. Set `DRIVE_URL` in `ubuntu-deployment` (passed as
+  `VITE_DRIVE_URL` in `docker-compose.ecosystem.yml` and
+  `marketing/web10-social/Dockerfile`) to show **Drive** in Social's desktop
+  and mobile **More** menus; empty/unset hides it.

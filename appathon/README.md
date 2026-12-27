@@ -54,6 +54,12 @@ Every game and art tool ships `manifest.json`, `icon.svg`, `icon-192.png`, and
 anonymous `POST /v3/apps/register` with public metadata only so each app lands
 in Hub's **App Store Approvals** queue. Approve each one in Hub to list it.
 
+**web10 Drive (`drive/`)** also ships its own `manifest.json`, icons,
+`assistant-contract.json`, `_headers`, and non-embedded `registerStoreApp()`
+ping, but stays excluded from the default `games.web10.app` build
+(`BUILD_DRIVE=1 bun run build` includes it) because it runs as two
+separate sites, `drive.web10.app` and `craft.web10.app`. See `drive/README.md`.
+
 ## Shared web10 account & identity picker
 
 Every surface in Appathon — launcher shelves (`/`, `/games/`, `/art/`), all 12 games, all 4 art tools, all 5 hubs, and **web10 Drive** — shares one Google-Account-style profile button and identity picker (`shared/account.ts`, `shared/account.css`, `drive/src/ui/AccountMenu.tsx`).

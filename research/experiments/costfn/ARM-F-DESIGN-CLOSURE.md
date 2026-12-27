@@ -962,12 +962,12 @@ No production source edit or new endpoint is authorized.
 ```text
 327e5d7058cc3682433dea659f6779c0bf7bbb99ea3318b835fcde6e94c66b40  api/app/v3/endpoints/documents.py
 aa90341a0795f7f88a622a939f190b6f9d4bf50444a7181785351db3d126d352  api/app/v3/endpoints/groups.py
-c7515444f83eefb8b8cf972f073db7a3fec5808719ecdb9f4b76a2fe380de3b6  api/app/v3/services/clickhouse.py
+74a97f936e16bca0b8b6508ddd40dca20e79986be54f3b9754a96863d51ece20  api/app/v3/services/clickhouse.py
 411c9d51f592e66d33e6e654e1b0665225cd89ec4bbb56d6be2f50aa4da2bf61  api/app/v3/services/safe_query.py
-6e56738d94d9d760ab1f9c2cab2bebf81ebeeede7097de316f52070008f38a93  marketing/web10-social/src/data/feed.ts
+1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
-dead5ef50690d1efb5a9cd0de62c8f663bd79ae7a2f6ac394c2c92b3b39ca383  research/experiments/costfn/evidence/core-feed-wire-v10.json
+b9e958b58fb82c760adfff7a46556d60c569b8f08c5a04c0609417186269cc12  research/experiments/costfn/evidence/core-feed-wire-v10.json
 b51f94c2f54ce84f9cc9bb0755f83956b365f0c793af880d88ec255ffd3a869c  research/experiments/costfn/arm_satellite_serve.py
 d0a177abee4e2d00be88f68d20bf01f7b3f9e38782f42728a8b11d54a6c02095  research/experiments/costfn/arm_satellite_counts.py
 69ba73271e91849b032dc1af7f88d7df9e6acf3d1e27e742b228da59f1b9a0e4  research/experiments/costfn/arm_satellite_metadata.py
@@ -986,6 +986,8 @@ request or native measurement was run by this recapture.
 2 December source-refresh pin move: `marketing/web10-social/src/data/feed.ts` and `core_feed.py` re-pin after the Video/Shorts destination merge (#1777) — the recaptured four-request wire payload is byte-identical against `core-feed-wire-v8.json` (the recapture's own control: `capture-feed.test.ts` asserts `v9.requests == v8.requests`), and `core-feed-wire-v9.json` re-pins to that recapture; the cursor-builder capture (`core-feed-next-page-v7.json`) is likewise payload-identical to v6 and carries the new feed hash through its `feed_sha256` binding. The capture implementation gains a faithful `partitionShortMedia` shim for the app's new post-record shaping, which never touches captured SQL. No other authorized source moved.
 
 26 November source-refresh pin move: `marketing/web10-social/src/data/clickhouse.py` and `core-feed-wire-v8.json` re-pin after the current dev marketing work — the captured four-request wire topology is unchanged against the historical v3 pin (the recapture's own control), and `core-feed-wire-v8.json` re-pins to that recapture. The cursor-builder capture carries the same feed hash through its own `feed_sha256` binding. No other authorized source moved.
+
+27 December source-refresh pin move: `clickhouse.py` and `core-feed-wire-v10.json` re-pin after ordinary `dev` work (user identities, the 6.56.1 read-by-ID revocation fix, App Store clearing; the SDK change is App Store registration only). The six hooked functions in `clickhouse.py` are byte-identical to the previous pin. This moves hashes only and admits no run.
 
 25 November source-refresh pin move: `marketing/web10-social/src/data/feed.ts`
 re-pins after the Music Explore trackList option (#1644) — the captured

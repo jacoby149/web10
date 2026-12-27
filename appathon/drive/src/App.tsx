@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { appInfo, apps, studio } from './apps.ts'
 import { currentUser, getClient, listenForSignIn, signIn, signOut } from './auth.ts'
-import { CRAFT_ORIGIN } from './config.ts'
+import { CRAFT_ORIGIN, SHARING } from './config.ts'
 import { ago, bytesText, download, inTrash, insideOf, pathTo, readUpload, visible } from './files.ts'
 import { go, useRoute, type Sort, type View } from './route.ts'
 import { DriveStore, errorText, needsApproval } from './store.ts'
@@ -137,9 +137,9 @@ export function App() {
       { label: 'Restore', icon: RotateCcw, run: () => void act(() => patch(file, { trashed: false })) },
       { label: 'Delete forever', icon: Trash2, danger: true, run: () => setModal({ kind: 'delete', file }) },
     ]
-    if (!file.mine) return [copy, save, null, { label: 'Remove from my Drive', icon: UserMinus, danger: true, run: () => void act(async () => { await store.leave(file); setShared((s) => s?.filter((f) => f.id !== file.id) ?? s) }) }]
+    if (!file.mine) return [copy, save, ...(file.share && !file.shared_groups?.length ? [null, { label: 'Remove from my Drive', icon: UserMinus, danger: true, run: () => void act(async () => { await store.leave(file); setShared((s) => s?.filter((f) => f.id !== file.id) ?? s) }) }] : [])]
     return [
-      ...(isFile ? [{ label: 'Share', icon: Share2, run: () => setModal({ kind: 'share', file }) }, copy, save, null] : []),
+      ...(isFile ? [...(SHARING ? [{ label: 'Share', icon: Share2, run: () => setModal({ kind: 'share', file }) }] : []), copy, save, null] : []),
       { label: 'Rename', icon: Pencil, run: () => setModal({ kind: 'rename', file }) },
       { label: 'Move', icon: FolderInput, run: () => setModal({ kind: 'move', file }) },
       { label: file.starred ? 'Remove star' : 'Add star', icon: Star, run: () => void act(() => patch(file, { starred: !file.starred })) },
@@ -157,7 +157,20 @@ export function App() {
 
   const toastView = toast && <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <button onClick={() => { toast.undo!(); setToast(null) }}>Undo</button>}<button aria-label="Dismiss" onClick={() => setToast(null)}><X size={16} /></button></div>
 
-  if (route.file) return <><FileScreen key={`${route.file}|${me?.username ?? ''}`} store={store} route={route} onChange={put} say={say} onSignIn={login} />{toastView}</>
+  const toggleTheme = useCallback(() => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
+    document.documentElement.dataset.theme = next
+    localStorage.setItem('drive-theme', next)
+  }, [])
+
+  const handleSignOut = useCallback(() => {
+    signOut()
+    setMine(null)
+    setShared(null)
+    setMe(null)
+  }, [])
+
+  if (route.file) return <><FileScreen key={`${route.file}|${me?.username ?? ''}`} store={store} route={route} onChange={put} say={say} onSignIn={login} onToggleTheme={toggleTheme} onSignOut={handleSignOut} />{toastView}</>
   if (!me) return <Welcome busy={signing} problem={signProblem} onSignIn={login} />
 
   const files = mine ?? []
@@ -177,12 +190,8 @@ export function App() {
         <label className="search"><Search size={18} aria-hidden /><input type="search" aria-label="Search Drive" placeholder="Search Drive" value={route.q}
           onChange={(e) => go({ q: e.target.value, ...(route.view === 'studio' ? { view: 'mine' as const } : {}) }, true)} /></label>
         <AccountMenu
-          onToggleTheme={() => {
-            const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
-            document.documentElement.dataset.theme = next
-            localStorage.setItem('drive-theme', next)
-          }}
-          onSignOut={() => { signOut(); setMine(null); setShared(null); setMe(null) }}
+          onToggleTheme={toggleTheme}
+          onSignOut={handleSignOut}
           onSignIn={() => { setMine(null); setShared(null); setMe(currentUser()) }}
         />
       </header>
@@ -234,7 +243,7 @@ export function App() {
                   </span>}
                   <span className="card-text"><AppIcon app={file.kind === 'folder' ? 'folder' : file.app} size={18} /><span className="card-name"><b>{file.title}</b>
                     <small>{file.kind === 'folder' ? `${files.filter((f) => f.folder === file.id && !inTrash(files, f)).length} items` : [file.mine ? '' : file.owner, ago(file.saved_at), route.layout === 'list' ? bytesText(file.size) : ''].filter(Boolean).join(' · ')}</small></span>
-                    {file.starred && <Star className="starred" size={14} aria-label="Starred" />}{file.link ? <Share2 size={14} aria-label="Anyone with the link" /> : file.share && file.mine ? <Users size={14} aria-label="Shared" /> : null}</span>
+                    {file.starred && <Star className="starred" size={14} aria-label="Starred" />}{file.link ? <Share2 size={14} aria-label="Anyone with the link" /> : (file.share || file.shared_groups?.length) && file.mine ? <Users size={14} aria-label="Shared" /> : null}</span>
                 </button>
                 <Menu label={`Options for ${file.title}`} trigger={<MoreVertical size={18} />} items={menuFor(file)} />
               </li>
@@ -277,7 +286,7 @@ function Welcome({ busy, problem, onSignIn }: { busy: boolean; problem: string; 
       <button className="btn primary large" disabled={busy} onClick={onSignIn}>{busy ? <><span className="spinner small" />Finish in the other window</> : 'Sign in with web10'}</button>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <ul aria-label="File types">{apps.map((a) => <li key={a.id}><AppIcon app={a.id} size={22} />{a.name}</li>)}</ul>
-      <p className="hint">Files are private until you share them. Whoever runs your web10 node can technically read what is stored on it.</p>
+      <p className="hint">{SHARING ? 'Files are private until you share them.' : 'Your files are private. Sharing is coming soon.'} Whoever runs your web10 node can technically read what is stored on it.</p>
     </main>
   )
 }

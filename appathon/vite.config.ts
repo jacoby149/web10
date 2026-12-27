@@ -19,7 +19,7 @@ export default defineConfig({
     enforce: 'post',
     generateBundle(_options, bundle) {
       for (const [fileName, chunk] of Object.entries(bundle)) {
-        if (chunk.type === 'asset' && /^(games|art)\/[^/]+\/index\.html$/.test(fileName) && typeof chunk.source === 'string') {
+        if (chunk.type === 'asset' && /^(?:(?:games|art)\/[^/]+|drive)\/index\.html$/.test(fileName) && typeof chunk.source === 'string') {
           chunk.source = chunk.source
             .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="manifest.json" />')
             .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="icon.svg" type="image/svg+xml" />')

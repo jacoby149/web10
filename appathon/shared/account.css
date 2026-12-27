@@ -8,13 +8,13 @@
   --w10-acc-border: #27272a;
   --w10-acc-ink: #fafafa;
   --w10-acc-muted: #a1a1aa;
-  --w10-acc-brand: #8b5cf6;
-  --w10-acc-brand-300: #c4b5fd;
-  --w10-acc-brand-600: #7c3aed;
-  --w10-acc-brand-muted: #2e1065;
+  --w10-acc-brand: #0467f2;
+  --w10-acc-brand-300: #a8ceff;
+  --w10-acc-brand-600: #075acf;
+  --w10-acc-brand-muted: #102c54;
   --w10-acc-danger: #ef4444;
   --w10-acc-danger-bg: rgba(239, 68, 68, 0.14);
-  --w10-acc-ring: #8b5cf6;
+  --w10-acc-ring: #4c97ff;
   --w10-acc-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--w10-acc-border);
 }
 
@@ -25,13 +25,13 @@
   --w10-acc-border: #d4d4d8;
   --w10-acc-ink: #18181b;
   --w10-acc-muted: #52525b;
-  --w10-acc-brand: #7c3aed;
-  --w10-acc-brand-300: #6d28d9;
-  --w10-acc-brand-600: #6d28d9;
-  --w10-acc-brand-muted: #ede9fe;
+  --w10-acc-brand: #0467f2;
+  --w10-acc-brand-300: #03438f;
+  --w10-acc-brand-600: #075acf;
+  --w10-acc-brand-muted: #e0edff;
   --w10-acc-danger: #b91c1c;
   --w10-acc-danger-bg: #fee2e2;
-  --w10-acc-ring: #7c3aed;
+  --w10-acc-ring: #0467f2;
   --w10-acc-shadow: 0 18px 48px rgba(24, 24, 27, 0.16), 0 0 0 1px var(--w10-acc-border);
 }
 
@@ -259,7 +259,7 @@
   font-weight: 700;
   text-transform: uppercase;
   object-fit: cover;
-  box-shadow: 0 0 0 2px var(--w10-acc-bg), 0 0 0 4px rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 0 2px var(--w10-acc-bg), 0 0 0 4px rgba(76, 151, 255, 0.35);
 }
 
 .w10-acc-hero-name {
