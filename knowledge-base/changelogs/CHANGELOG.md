@@ -1,3 +1,6 @@
+6.63.10 || 27.12.2026
+fix(ops): give production a renewing certificate and nightly database backups (`ubuntu-deployment/scripts/backup-clickhouse.sh`), and backport the API security fixes to the TorahAnytime demo. Also fixes the flaky groups demo test, which opened whichever group was listed first instead of the one it created. Open: dev certificate renewal, and backups stored off the machine.
+
 6.63.9 || 27.12.2026
 docs(ops): record dev and production moving to 6.63.8 on the hosted-deploy stacks, with a restore-tested backup, unchanged data and rollback steps. Deploy keys and Actions secrets are in place; the first GitHub-run deploy waits on a router port.
 

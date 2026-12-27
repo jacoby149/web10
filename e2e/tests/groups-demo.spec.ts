@@ -552,8 +552,10 @@ test.describe('Groups demo — browser gauntlet', () => {
     }
 
     // Members: expand the group, the owner chip renders
-    await page.locator('#myGroups .group-card button:has-text("Members")').first().click();
-    await expect(page.locator('#myGroups .member').first()).toContainText(username, { timeout: 10000 });
+    // The account is in other groups too, and their order varies.
+    const card = page.locator('#myGroups .group-card').filter({ hasText: groupId.split('/').slice(-2).join('/') });
+    await card.getByRole('button', { name: 'Members', exact: true }).click();
+    await expect(card.locator('.member').first()).toContainText(username, { timeout: 10000 });
 
     // Board: post to the group, the post renders
     await page.locator('.tabs button:has-text("Board")').click();

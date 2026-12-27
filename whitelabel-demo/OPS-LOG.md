@@ -6,6 +6,13 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 27.12.2026 — backported the API security fixes to VM 103
+
+- The demo API still ran the 6.39.3 versions of all seven affected files. Applied the 6.56.1 revocation fix and 6.63.1–6.63.6 to `/opt/torah-anytime/source` (`0d76562` on `torah-deploy-6.60.0`), after the full API suite passed on that exact source.
+- Took a database backup, tagged the old image `web10-torah-demo-api:pre-security-6636`, confirmed no setting would change, and recreated only the API container. Running files match the tested hashes; 2 users, 308 documents and the TorahAnytime theme are unchanged; a `javascript:` preview URL returns 400; the public gate still answers 302/401.
+- Rollback: retag `pre-security-6636` as `latest` and recreate `api`.
+- Added a nightly database backup (14 days, on the VM). The demo still runs its own branch; its Layer 2 branding is in open PR #1810, not `dev`.
+
 ## 27.12.2026 — deployed 6.56.0 + 6.60.0 (`VITE_CONTENT_PROFILE=torah`) and ran Part 1 + Part 3 on VM 103
 
 - Backed up `stack.env` (`stack.env.bak-20261227`), `node_config` (`node_config-bak-20261227.json`), git HEAD (`pre-6.60.0-backup` at `f6939d8`), and prior social image (`web10-torah-demo-social:pre-6.60.0-backup`).
