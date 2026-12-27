@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## ClickHouse string-literal backslash escaping (`safe_query.py` / `clickhouse.py`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` replaces quote-only `'`→`''` escaping in `_quote_group_ids`, `member_key`, `collection_name` (`api/app/v3/services/safe_query.py`), `read_docs_by_ref` (`refs`, `cursor`), and `read_ref_counts_by_ref` (`refs`) (`api/app/v3/services/clickhouse.py`) with `quote_sql_string()` (`exp.Literal.string(...).sql(dialect=DIALECT)`). Before: trailing `\` broke out of single-quoted ClickHouse literals in `sqlglot`'s tokenizer/parser (2/2 repros failed). After: literals round-trip intact as exact string values. `CreateGroup.name` slug validation, `SETTINGS` rejection, independent review, and live ClickHouse checks remain OPEN; no L1–L4 pass is claimed.
+
 ## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
 
 At the API -> ClickHouse boundary, `read_document_by_id` now ranks
