@@ -962,7 +962,7 @@ No production source edit or new endpoint is authorized.
 ```text
 327e5d7058cc3682433dea659f6779c0bf7bbb99ea3318b835fcde6e94c66b40  api/app/v3/endpoints/documents.py
 99468446cf730e7ba40cadd5258004126c9d08223d989094bc50fe7b9d26a617  api/app/v3/endpoints/groups.py
-036b38d3132376d397fc92ee81b9fd417f1d3b20cd9f4946d125f0fc72ae300e  api/app/v3/services/clickhouse.py
+bcf641e5c3128146248015ed2e3377b8bd7566de0e6248aaaabed8b54d259ec6  api/app/v3/services/clickhouse.py
 853a491e24253e1eb1ddd8afa6a0902eef8fe093980fe12136ce4105e54aab7f  api/app/v3/services/safe_query.py
 1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
@@ -992,6 +992,8 @@ request or native measurement was run by this recapture.
 27 December source-refresh pin move: `clickhouse.py` and `safe_query.py` re-pin after the ClickHouse string-literal escaping fix (#1824); compiled boundary SQL is byte-identical for ordinary identifiers. The hooked functions listed above are otherwise unchanged. This moves hashes only and admits no run.
 
 27 December source-refresh pin move: `groups.py` re-pin after the group-update `manageRoles` gate (#1822). The hooked functions listed above are otherwise unchanged. This moves hashes only and admits no run.
+
+27 December source-refresh pin move: `clickhouse.py` re-pin after the app-contract cleanup fix (#1827). The hooked functions listed above are otherwise unchanged. This moves hashes only and admits no run.
 
 25 November source-refresh pin move: `marketing/web10-social/src/data/feed.ts`
 re-pins after the Music Explore trackList option (#1644) — the captured

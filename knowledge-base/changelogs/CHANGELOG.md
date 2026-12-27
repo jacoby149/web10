@@ -1,3 +1,6 @@
+6.63.4 || 27.12.2026
+fix(security): block local delegated tokens on mutating `/v3/app-contracts/*` routes, parse `Origin` strictly with `urlsplit`, and preserve delegated contracts in `cleanup_stale_app_contracts`. Previously `_contract_principal` blocked delegated tokens only for foreign (`"/" in user`) callers, `_is_authenticator_origin` used naive string splitting (allowing extra paths), and `cleanup_stale_app_contracts` matched delegated contracts (`allowed_origin = ''`) without carrying `client_id`. Added red→green tests in `api/tests/test_foreign_app_contracts.py`. Authored with `openrouter/google/gemini-helium`.
+
 6.63.3 || 27.12.2026
 fix(security): enforce owner namespace on `/v3/media/confirm`, `/v3/media/transcode`, and `transcode._process_job`, and pass `-protocol_whitelist file,pipe` to `ffmpeg`/`ffprobe`. Previously an authenticated user could store another user's `object_key` and trigger transcoding, causing the worker to read the victim's object and overwrite HLS renditions/thumbnails under `hls_prefix(object_key)`. Added red→green tests in `api/tests/test_hls.py` and `api/tests/test_v3_endpoints.py` (updated `TestMediaConfirm.test_confirm` fixture key to match `testuser`). Authored with `openrouter/google/gemini-helium`.
 

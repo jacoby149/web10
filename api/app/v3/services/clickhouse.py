@@ -2446,10 +2446,10 @@ def cleanup_stale_app_contracts(user_key: str) -> int:
     Returns the number of contracts tombstoned.
     """
     result = client.command(
-        "INSERT INTO app_contracts (user_key, allowed_origin, permissions, created_at, updated_at, deleted) "
-        "SELECT user_key, allowed_origin, permissions, created_at, now64(6), 1 "
+        "INSERT INTO app_contracts (user_key, allowed_origin, permissions, created_at, updated_at, deleted, client_id) "
+        "SELECT user_key, allowed_origin, permissions, created_at, now64(6), 1, client_id "
         "FROM app_contracts "
-        "WHERE user_key = %(user_key)s AND deleted = 0 "
+        "WHERE user_key = %(user_key)s AND deleted = 0 AND client_id = '' "
         "AND allowed_origin NOT LIKE 'http://%%' AND allowed_origin NOT LIKE 'https://%%'",
         {"user_key": user_key},
     )

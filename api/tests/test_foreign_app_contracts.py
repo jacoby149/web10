@@ -137,3 +137,50 @@ def test_local_grants_keep_bare_identity(contracts):
     state, client, _ = contracts
     assert manage(client, "add", credential(local=True)).status_code == 200
     assert state["rows"] == {("alice", APP): PERMISSIONS}
+
+
+def test_local_delegated_token_cannot_manage_grants(contracts):
+    import jwt
+
+    state, client, _ = contracts
+    payload = jwt.decode(credential(local=True), options={"verify_signature": False})
+    token = jwt.encode(
+        {**payload, "client_id": "delegated-local-app"}, settings.PRIVATE_KEY, algorithm=settings.ALGORITHM
+    )
+    for action in ("add", "revoke", "cleanup"):
+        assert manage(client, action, token).status_code == 403
+        # Even without an Origin header (non-browser caller), delegated tokens cannot mutate grants.
+        assert (
+            client.post(
+                f"/v3/app-contracts/{action}", json={"token": token, "allowed_origin": APP, "permissions": PERMISSIONS}
+            ).status_code
+            == 403
+        )
+    assert state["rows"] == {("alice", APP): PERMISSIONS}
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [
+        "https://auth.home.example.evil.test",
+        "https://evil.test@auth.home.example",
+        "javascript://auth.home.example/path",
+        "https://auth.home.example/extra",
+    ],
+)
+def test_malformed_authenticator_origin_rejected(contracts, origin):
+    state, client, _ = contracts
+    assert manage(client, "add", credential(local=True), origin=origin).status_code == 403
+    assert state["rows"] == {("alice", APP): PERMISSIONS}
+
+
+def test_cleanup_stale_app_contracts_preserves_delegated_contracts():
+    from unittest.mock import MagicMock
+
+    mock_client = MagicMock()
+    mock_client.command.return_value = MagicMock(written_rows=0)
+    with patch.object(ch, "client", mock_client):
+        ch.cleanup_stale_app_contracts("alice")
+    sql = mock_client.command.call_args[0][0]
+    assert "client_id" in sql
+    assert "client_id = ''" in sql
