@@ -17,6 +17,8 @@ export interface FileBody {
   saved_at: string
   /** The group that shares this file, once it has ever been shared. */
   share: string | null
+  /** Social groups this file is shared with (view-only). */
+  shared_groups?: string[]
   link: boolean
   copied_from: { title: string; owner: string } | null
   preview: Preview | null
@@ -58,3 +60,5 @@ export interface Payload {
 }
 
 export interface Person { key: string; role: string }
+export interface SearchPerson { username: string; displayName: string }
+export interface SearchGroup { groupId: string; name: string; owner: string; memberCount: number }

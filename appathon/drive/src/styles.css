@@ -140,6 +140,20 @@ button { color: inherit; background: none; border: 0; }
 .people .face { width: 30px; height: 30px; min-height: 30px; font-size: 0.8125rem; }
 .people b { overflow: hidden; flex: 1; font-weight: 500; text-overflow: ellipsis; }
 .people small, .move small, .switch small { color: var(--color-muted-foreground); }
+.face.group-face { background: var(--color-brand-muted); color: var(--color-brand-300); }
+.share-search { display: flex; min-height: 40px; flex: 1; min-width: 0; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--color-input); border-radius: var(--radius-sm); color: var(--color-muted-foreground); background: var(--color-elevated); }
+.share-search:focus-within { border-color: var(--color-ring); }
+.share-search input { width: 100%; min-width: 0; border: 0; outline: 0; color: var(--color-foreground); background: none; }
+.share-results { display: grid; gap: 6px; max-height: 220px; overflow: auto; padding: 6px; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-elevated); }
+.share-heading { padding: 4px 8px 0; color: var(--color-muted-foreground); font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.share-results button { display: flex; width: 100%; min-height: 46px; align-items: center; gap: 10px; padding: 6px 8px; border-radius: var(--radius-sm); text-align: left; }
+.share-results button:hover:not(:disabled), .share-results button:focus-visible { background: color-mix(in srgb, var(--color-foreground) 8%, transparent); }
+.share-results .face { width: 30px; height: 30px; min-height: 30px; font-size: 0.8125rem; }
+.share-item-text { display: grid; min-width: 0; flex: 1; line-height: 1.25; }
+.share-item-text b, .share-item-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-item-text b { font-size: 0.875rem; font-weight: 500; }
+.share-item-text small { color: var(--color-muted-foreground); font-size: 0.75rem; }
+.share-add { color: var(--color-brand-300); font-size: 0.8125rem; font-weight: 600; }
 .switch { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius); cursor: pointer; }
 .switch span { flex: 1; } .switch b, .switch small { display: block; } .switch b { font-weight: 600; }
 .switch input { width: 42px; height: 24px; flex: none; margin: 0; border-radius: 12px; appearance: none; background: var(--color-muted-foreground); cursor: pointer; transition: background 0.15s; }

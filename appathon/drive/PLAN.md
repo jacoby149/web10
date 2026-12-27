@@ -9,7 +9,8 @@ Live at https://drive.web10.app since 27 December 2026, with **sharing ON**
 - Drive: folders, search, filters, stars, Trash, upload, download, grid and list.
 - Notes, Board, Sheets, Slides, Docs, PDF, Vector, CAD and Video save to web10,
   keep history and reopen.
-- Sharing by name and by link, copies, two-tab protection, posting to Social.
+- Sharing by name, **people & Social group search**, and by link, copies,
+  two-tab protection, posting to Social.
 
 ## Before other people use it
 

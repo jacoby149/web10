@@ -10,7 +10,8 @@ PDFs, vector art, CAD and video. What is left to do is in [PLAN.md](PLAN.md).
   **Make a copy**. There is no merging and no live co-editing.
 - **Every save is kept.** History opens, restores or copies any older version.
   Saving over a newer version from another tab asks first.
-- **Sharing** is by username, or by link for anyone. Both can be turned off.
+- **Sharing** is by **web10 people search**, **your Social groups**, or by
+  link for anyone. Both can be turned off immediately (6.56.1 revocation fix).
 - **Post to Social** turns the link on and opens Social's composer with it. The
   person still presses Post. Social shows the file inside the post.
 

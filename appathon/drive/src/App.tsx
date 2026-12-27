@@ -136,7 +136,7 @@ export function App() {
       { label: 'Restore', icon: RotateCcw, run: () => void act(() => patch(file, { trashed: false })) },
       { label: 'Delete forever', icon: Trash2, danger: true, run: () => setModal({ kind: 'delete', file }) },
     ]
-    if (!file.mine) return [copy, save, null, { label: 'Remove from my Drive', icon: UserMinus, danger: true, run: () => void act(async () => { await store.leave(file); setShared((s) => s?.filter((f) => f.id !== file.id) ?? s) }) }]
+    if (!file.mine) return [copy, save, ...(file.share && !file.shared_groups?.length ? [null, { label: 'Remove from my Drive', icon: UserMinus, danger: true, run: () => void act(async () => { await store.leave(file); setShared((s) => s?.filter((f) => f.id !== file.id) ?? s) }) }] : [])]
     return [
       ...(isFile ? [...(SHARING ? [{ label: 'Share', icon: Share2, run: () => setModal({ kind: 'share', file }) }] : []), copy, save, null] : []),
       { label: 'Rename', icon: Pencil, run: () => setModal({ kind: 'rename', file }) },
@@ -233,7 +233,7 @@ export function App() {
                   </span>}
                   <span className="card-text"><AppIcon app={file.kind === 'folder' ? 'folder' : file.app} size={18} /><span className="card-name"><b>{file.title}</b>
                     <small>{file.kind === 'folder' ? `${files.filter((f) => f.folder === file.id && !inTrash(files, f)).length} items` : [file.mine ? '' : file.owner, ago(file.saved_at), route.layout === 'list' ? bytesText(file.size) : ''].filter(Boolean).join(' · ')}</small></span>
-                    {file.starred && <Star className="starred" size={14} aria-label="Starred" />}{file.link ? <Share2 size={14} aria-label="Anyone with the link" /> : file.share && file.mine ? <Users size={14} aria-label="Shared" /> : null}</span>
+                    {file.starred && <Star className="starred" size={14} aria-label="Starred" />}{file.link ? <Share2 size={14} aria-label="Anyone with the link" /> : (file.share || file.shared_groups?.length) && file.mine ? <Users size={14} aria-label="Shared" /> : null}</span>
                 </button>
                 <Menu label={`Options for ${file.title}`} trigger={<MoreVertical size={18} />} items={menuFor(file)} />
               </li>

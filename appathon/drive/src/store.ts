@@ -1,11 +1,12 @@
 import type { V3Client, V3Document } from 'web10-npm'
-import { MAX_FILE_BYTES, SHARING } from './config.ts'
-import type { DriveFile, DriveVersion, FileBody, Payload, Person, Preview, VersionBody } from './types.ts'
+import { API_ORIGIN, MAX_FILE_BYTES, SHARING } from './config.ts'
+import type { DriveFile, DriveVersion, FileBody, Payload, Person, Preview, SearchGroup, SearchPerson, VersionBody } from './types.ts'
 
 // Underscores, not hyphens: the node's ref read fails to parse hyphenated names.
 export const FILES = 'drive_files'
 export const VERSIONS = 'drive_versions'
 export const SHARE_TAG = 'web10-drive-share'
+export const SOCIAL_GROUP_TAG = 'web10-social-group'
 export const ANYONE = 'anyone'
 
 const ALL = ['readAll', 'create', 'updateOwn', 'deleteOwn']
@@ -22,7 +23,7 @@ const PAGE = 200
 export type Client = Pick<V3Client,
   'read' | 'readById' | 'create' | 'update' | 'delete' | 'documentAttachment' |
   'createGroup' | 'getMyGroups' | 'getGroupMembers' | 'addGroupMember' | 'removeGroupMember' | 'leaveGroup' |
-  'requestMediaUploadUrl'>
+  'listPeopleDirectory' | 'requestMediaUploadUrl'>
 
 export interface Me { username: string; provider: string }
 
@@ -54,6 +55,15 @@ export function groupCreator(groupId: string): string | null {
 
 const str = (value: unknown, fallback = '') => (typeof value === 'string' ? value : fallback)
 
+/** Pretty fallback name from `{provider}/groups/users/{owner}/{slug}`. */
+export function groupLabel(groupId: string): string {
+  const slug = groupId.split('/').at(-1) ?? groupId
+  return slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
+const cleanGroups = (value: unknown): string[] =>
+  Array.isArray(value) ? [...new Set(value.filter((g): g is string => typeof g === 'string' && g.includes('/groups/')))] : []
+
 function cleanPreview(value: unknown): Preview | null {
   const p = value as Preview | null
   if (!p || typeof p.value !== 'string') return null
@@ -82,6 +92,7 @@ export function parseFile(doc: V3Document, me: string): DriveFile | null {
     size: typeof b.size === 'number' ? b.size : 0,
     saved_at: str(b.saved_at, doc.updated_at),
     share: typeof b.share === 'string' ? b.share : null,
+    shared_groups: cleanGroups(b.shared_groups),
     link: b.link === true,
     copied_from: from && typeof from.title === 'string' ? { title: from.title, owner: str(from.owner) } : null,
     preview: cleanPreview(b.preview),
@@ -141,19 +152,38 @@ export class DriveStore {
     }
   }
 
-  /** Files other people shared with me by name. */
+  /** Files other people shared with me by username or through a Social group. */
   async listShared(): Promise<DriveFile[]> {
     const me = this.need()
-    const groups = await this.client.getMyGroups({ tags: [SHARE_TAG] })
-    const ids = new Set(groups.map((g) => g.group_id).filter((id) => groupCreator(id) !== me.username))
-    if (!ids.size) return []
-    const docs = await this.readAll(FILES, [...ids])
-    return docs
-      .map((d) => parseFile(d, me.username))
-      // Any member can attach a record to a group, so only trust one that was
-      // written by the person who made the group it claims to be shared through.
-      .filter((f): f is DriveFile =>
-        !!f && !f.mine && f.kind === 'file' && !f.trashed && !!f.share && ids.has(f.share) && groupCreator(f.share) === f.owner)
+    const [driveGroups, socialGroups] = await Promise.all([
+      this.client.getMyGroups({ tags: [SHARE_TAG] }),
+      this.client.getMyGroups({ tags: [SOCIAL_GROUP_TAG] }).catch((error) => {
+        log('social groups skipped:', error)
+        return []
+      }),
+    ])
+    const directIds = new Set(driveGroups.map((g) => g.group_id).filter((id) => groupCreator(id) !== me.username))
+    const socialIds = new Set(socialGroups.map((g) => g.group_id))
+    const found = new Map<string, DriveFile>()
+    if (directIds.size) {
+      const docs = await this.readAll(FILES, [...directIds])
+      for (const doc of docs) {
+        const file = parseFile(doc, me.username)
+        // Any member can attach a record to a group, so only trust direct-share
+        // files written by the creator of the share group they claim.
+        if (file && !file.mine && file.kind === 'file' && !file.trashed && file.share && directIds.has(file.share) && groupCreator(file.share) === file.owner) {
+          found.set(file.id, file)
+        }
+      }
+    }
+    if (socialIds.size) {
+      const docs = await this.readAll(FILES, [...socialIds])
+      for (const doc of docs) {
+        const file = parseFile(doc, me.username)
+        if (file && !file.mine && file.kind === 'file' && !file.trashed) found.set(file.id, file)
+      }
+    }
+    return [...found.values()]
   }
 
   async get(id: string): Promise<DriveFile> {
@@ -165,8 +195,8 @@ export class DriveStore {
   // ── Versions ──────────────────────────────────────────────────────────
 
   private groupsFor(file: DriveFile): string[] {
-    if (!file.mine) return file.share ? [file.share] : []
-    return file.share ? [this.home, file.share] : [this.home]
+    const shared = [...(file.share ? [file.share] : []), ...(file.shared_groups ?? [])]
+    return [...new Set(file.mine ? [this.home, ...shared] : shared)]
   }
 
   /** Newest first. Only the owner's saves count; members can't add their own. */
@@ -271,6 +301,65 @@ export class DriveStore {
 
   // ── Sharing ───────────────────────────────────────────────────────────
 
+  /** Public web10 people directory, cached per dialog open by caller. */
+  async listDirectoryPeople(): Promise<SearchPerson[]> {
+    const page = await this.client.listPeopleDirectory({ limit: 50, offset: 0 })
+    return page.users
+      .filter((u) => typeof u.username === 'string' && u.username.length > 0)
+      .map((u) => ({
+        username: u.username,
+        displayName: typeof u.profile?.display_name === 'string' && u.profile.display_name.trim() ? u.profile.display_name.trim() : u.username,
+      }))
+  }
+
+  /** Social groups the signed-in user belongs to, enriched with public names when listed. */
+  async listMySocialGroups(): Promise<SearchGroup[]> {
+    this.need()
+    const [mine, dirRes] = await Promise.all([
+      this.client.getMyGroups({ tags: [SOCIAL_GROUP_TAG] }),
+      this.http(`${API_ORIGIN}/v3/groups/directory?limit=50&offset=0`).then(
+        (r) => (r.ok ? (r.json() as Promise<{ groups?: Array<{ group_id: string; name?: string; owner?: string; member_count?: number }> }>) : { groups: [] }),
+        () => ({ groups: [] }),
+      ),
+    ])
+    const meta = new Map((dirRes.groups ?? []).map((g) => [g.group_id, g]))
+    return mine.map((g) => {
+      const m = meta.get(g.group_id)
+      const owner = m?.owner || groupCreator(g.group_id) || ''
+      return {
+        groupId: g.group_id,
+        name: m?.name?.trim() || groupLabel(g.group_id),
+        owner,
+        memberCount: typeof m?.member_count === 'number' ? m.member_count : (g.member_count ?? 0),
+      }
+    })
+  }
+
+  async shareWithGroup(file: DriveFile, groupId: string): Promise<DriveFile> {
+    this.mustOwn(file)
+    if (!SHARING) throw new Error('Sharing isn’t available yet.')
+    if (file.kind !== 'file') throw new Error('Folders can’t be shared yet. Share the files inside.')
+    if (!groupId.includes('/groups/')) throw new Error('Pick a valid web10 group.')
+    const allVersions = await this.versions(file)
+    for (let i = 0; i < allVersions.length; i += 6) {
+      await Promise.all(allVersions.slice(i, i + 6).map((v) => this.client.documentAttachment(v.id, groupId, { attached: true })))
+    }
+    await this.client.documentAttachment(file.id, groupId, { attached: true })
+    const nextGroups = [...new Set([...(file.shared_groups ?? []), groupId])]
+    return this.write(file, { shared_groups: nextGroups })
+  }
+
+  async unshareGroup(file: DriveFile, groupId: string): Promise<DriveFile> {
+    this.mustOwn(file)
+    const allVersions = await this.versions(file)
+    for (let i = 0; i < allVersions.length; i += 6) {
+      await Promise.all(allVersions.slice(i, i + 6).map((v) => this.client.documentAttachment(v.id, groupId, { attached: false })))
+    }
+    await this.client.documentAttachment(file.id, groupId, { attached: false })
+    const nextGroups = (file.shared_groups ?? []).filter((g) => g !== groupId)
+    return this.write(file, { shared_groups: nextGroups })
+  }
+
   async people(file: DriveFile): Promise<Person[]> {
     if (!file.mine || !file.share) return []
     const members = await this.client.getGroupMembers(file.share, { limit: 500 })
@@ -359,7 +448,7 @@ export class DriveStore {
     await this.ensureHome()
     const body: FileBody = {
       format: 'web10-drive-file', v: 1, ext: '', starred: false, trashed: false, latest: null, size: 0,
-      saved_at: new Date().toISOString(), share: null, link: false, copied_from: null, preview: null, ...init,
+      saved_at: new Date().toISOString(), share: null, shared_groups: [], link: false, copied_from: null, preview: null, ...init,
     }
     const doc = await this.client.create(FILES, { ...body }, { groups: [this.home] })
     return parseFile({ ...doc, author_key: me.username, body: { ...body } }, me.username)!

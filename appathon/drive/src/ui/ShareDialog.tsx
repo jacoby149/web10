@@ -1,21 +1,32 @@
-import { useEffect, useState } from 'react'
-import { Check, Copy, Link2, Send, UserPlus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { Check, Copy, Link2, Search, Send, UserPlus, Users } from 'lucide-react'
 import { SOCIAL_ORIGIN } from '../config.ts'
-import { errorText, type DriveStore } from '../store.ts'
-import type { DriveFile, Person } from '../types.ts'
+import { errorText, groupCreator, groupLabel, type DriveStore } from '../store.ts'
+import type { DriveFile, Person, SearchGroup, SearchPerson } from '../types.ts'
 import { Dialog } from './bits.tsx'
 
 export function ShareDialog({ store, file, onChange, onClose }: {
   store: DriveStore; file: DriveFile; onChange(file: DriveFile): void; onClose(): void
 }) {
   const [people, setPeople] = useState<Person[] | null>(null)
-  const [name, setName] = useState('')
+  const [dirPeople, setDirPeople] = useState<SearchPerson[]>([])
+  const [myGroups, setMyGroups] = useState<SearchGroup[]>([])
+  const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [copied, setCopied] = useState(false)
   const link = `${location.origin}${location.pathname}?file=${encodeURIComponent(file.id)}`
 
-  useEffect(() => { store.people(file).then(setPeople, (e) => { setPeople([]); setProblem(errorText(e)) }) }, [store, file.share])
+  useEffect(() => {
+    store.people(file).then(setPeople, (e) => { setPeople([]); setProblem(errorText(e)) })
+  }, [store, file.share])
+
+  useEffect(() => {
+    let alive = true
+    store.listDirectoryPeople().then((rows) => { if (alive) setDirPeople(rows) }, (e) => console.log('[drive] people search unavailable:', e))
+    store.listMySocialGroups().then((rows) => { if (alive) setMyGroups(rows) }, (e) => console.log('[drive] group list unavailable:', e))
+    return () => { alive = false }
+  }, [store])
 
   async function run(work: () => Promise<void>) {
     setBusy(true)
@@ -23,6 +34,41 @@ export function ShareDialog({ store, file, onChange, onClose }: {
     try { await work() } catch (error) { console.error('[drive] share failed:', error); setProblem(errorText(error)) }
     setBusy(false)
   }
+
+  const sharePerson = (username: string) => void run(async () => {
+    const next = await store.shareWith(file, username)
+    onChange(next)
+    setPeople(await store.people(next))
+    setQuery('')
+  })
+
+  const shareGroup = (groupId: string) => void run(async () => {
+    onChange(await store.shareWithGroup(file, groupId))
+    setQuery('')
+  })
+
+  const sharedGroupIds = file.shared_groups ?? []
+  const groupMeta = useMemo(() => new Map(myGroups.map((g) => [g.groupId, g])), [myGroups])
+  const addedPeople = useMemo(() => new Set([file.owner, ...(people ?? []).map((p) => p.key)]), [file.owner, people])
+  const addedGroups = useMemo(() => new Set(sharedGroupIds), [sharedGroupIds])
+
+  const trimmed = query.trim().replace(/^@/, '').toLowerCase()
+  const matchedPeople = useMemo(() => {
+    if (!trimmed) return []
+    return dirPeople
+      .filter((p) => !addedPeople.has(p.username) && (p.username.toLowerCase().includes(trimmed) || p.displayName.toLowerCase().includes(trimmed)))
+      .slice(0, 6)
+  }, [dirPeople, addedPeople, trimmed])
+  const matchedGroups = useMemo(() => {
+    return myGroups
+      .filter((g) => !addedGroups.has(g.groupId) && (!trimmed || g.name.toLowerCase().includes(trimmed) || g.owner.toLowerCase().includes(trimmed)))
+      .slice(0, 6)
+  }, [myGroups, addedGroups, trimmed])
+
+  const exactUsername = /^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/.test(trimmed)
+    && !['anyone', 'anon', 'authenticated'].includes(trimmed)
+    && !addedPeople.has(trimmed)
+    && !matchedPeople.some((p) => p.username.toLowerCase() === trimmed)
 
   // The tab opens before any waiting, or the browser would block it.
   const post = () => {
@@ -39,26 +85,75 @@ export function ShareDialog({ store, file, onChange, onClose }: {
 
   return (
     <Dialog title={`Share “${file.title}”`} onClose={onClose}>
-      <p className="muted">People can view, download and make their own copy. Only you can change this file.</p>
-      <form className="row" onSubmit={(e) => {
-        e.preventDefault()
-        void run(async () => {
-          const next = await store.shareWith(file, name)
-          onChange(next)
-          setPeople(await store.people(next))
-          setName('')
-        })
-      }}>
-        <input className="field" autoFocus aria-label="web10 username" placeholder="web10 username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
-          value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn primary" disabled={busy || !name.trim()}><UserPlus size={16} />Share</button>
+      <p className="muted">People and groups can view, download and make their own copy. Only you can change this file.</p>
+      <form className="row" onSubmit={(e) => { e.preventDefault(); if (trimmed) sharePerson(trimmed) }}>
+        <label className="share-search">
+          <Search size={16} aria-hidden />
+          <input autoFocus aria-label="Search people or groups" placeholder="Search people or groups…" autoCapitalize="none" autoCorrect="off" spellCheck={false}
+            value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <button className="btn primary" disabled={busy || !trimmed}><UserPlus size={16} />Share</button>
       </form>
-      <p className="hint">Check the spelling. web10 can’t confirm here that a username exists.</p>
+      {(matchedPeople.length > 0 || matchedGroups.length > 0 || (trimmed && exactUsername)) && (
+        <div className="share-results" role="region" aria-label="Search results">
+          {matchedPeople.length > 0 && (
+            <>
+              <p className="share-heading">People</p>
+              <ul>{matchedPeople.map((p) => (
+                <li key={p.username}>
+                  <button type="button" disabled={busy} onClick={() => sharePerson(p.username)}>
+                    <span className="face">{(p.displayName[0] ?? p.username[0] ?? '?').toUpperCase()}</span>
+                    <span className="share-item-text"><b>{p.displayName}</b><small>@{p.username}</small></span>
+                    <span className="share-add">Add</span>
+                  </button>
+                </li>
+              ))}</ul>
+            </>
+          )}
+          {matchedGroups.length > 0 && (
+            <>
+              <p className="share-heading">Your Social groups</p>
+              <ul>{matchedGroups.map((g) => (
+                <li key={g.groupId}>
+                  <button type="button" disabled={busy} onClick={() => shareGroup(g.groupId)}>
+                    <span className="face group-face"><Users size={15} aria-hidden /></span>
+                    <span className="share-item-text"><b>{g.name}</b><small>{[g.owner ? `by @${g.owner}` : '', g.memberCount ? `${g.memberCount} members` : ''].filter(Boolean).join(' · ') || 'Group'}</small></span>
+                    <span className="share-add">Add</span>
+                  </button>
+                </li>
+              ))}</ul>
+            </>
+          )}
+          {trimmed && exactUsername && (
+            <ul><li>
+              <button type="button" disabled={busy} onClick={() => sharePerson(trimmed)}>
+                <span className="face">{trimmed[0]!.toUpperCase()}</span>
+                <span className="share-item-text"><b>Share with @{trimmed}</b><small>Direct web10 username</small></span>
+                <span className="share-add">Add</span>
+              </button>
+            </li></ul>
+          )}
+        </div>
+      )}
       {problem && <p className="problem" role="alert">{problem}</p>}
-      <ul className="people" aria-label="People with access">
+      <ul className="people" aria-label="People and groups with access">
         <li><span className="face">{file.owner[0]?.toUpperCase()}</span><b>{file.owner}</b><small>Owner</small></li>
+        {sharedGroupIds.map((groupId) => {
+          const meta = groupMeta.get(groupId)
+          const label = meta?.name || groupLabel(groupId)
+          const owner = meta?.owner || groupCreator(groupId)
+          return (
+            <li key={groupId}>
+              <span className="face group-face"><Users size={15} aria-hidden /></span>
+              <span className="share-item-text"><b>{label}</b><small>Group{owner ? ` · @${owner}` : ''} · View only</small></span>
+              <button className="btn small" disabled={busy} aria-label={`Remove group ${label}`} onClick={() => void run(async () => {
+                onChange(await store.unshareGroup(file, groupId))
+              })}>Remove</button>
+            </li>
+          )
+        })}
         {people?.map((p) => (
-          <li key={p.key}><span className="face">{p.key[0]?.toUpperCase()}</span><b>{p.key}</b>
+          <li key={p.key}><span className="face">{p.key[0]?.toUpperCase()}</span><span className="share-item-text"><b>{p.key}</b><small>View only</small></span>
             <button className="btn small" disabled={busy} aria-label={`Remove ${p.key}`} onClick={() => void run(async () => {
               await store.unshareWith(file, p.key)
               setPeople(people.filter((x) => x.key !== p.key))
@@ -68,7 +163,7 @@ export function ShareDialog({ store, file, onChange, onClose }: {
       </ul>
       <label className="switch">
         <Link2 size={18} aria-hidden />
-        <span><b>Anyone with the link</b><small>{file.link ? 'No account needed to view, including old versions' : 'Off. Only the people above can open it'}</small></span>
+        <span><b>Anyone with the link</b><small>{file.link ? 'No account needed to view, including old versions' : 'Off. Only the people and groups above can open it'}</small></span>
         <input type="checkbox" role="switch" checked={file.link} disabled={busy}
           onChange={(e) => { const on = e.target.checked; void run(async () => onChange(await store.setLink(file, on))) }} />
       </label>

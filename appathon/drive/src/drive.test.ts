@@ -17,7 +17,13 @@ function node(author = 'ada') {
   const client = {
     createGroup: vi.fn(async (slug: string) => ({ group_id: `node/groups/users/${author}/${slug}` })),
     addGroupMember: vi.fn(async () => ({})), removeGroupMember: vi.fn(async () => ({})),
-    documentAttachment: vi.fn(async (id: string, group: string) => { docs.get(id)!.groups.push(group) }),
+    documentAttachment: vi.fn(async (id: string, group: string, opts?: { attached?: boolean }) => {
+      const doc = docs.get(id)!
+      if (opts?.attached === false) doc.groups = doc.groups.filter((g) => g !== group)
+      else if (!doc.groups.includes(group)) doc.groups.push(group)
+    }),
+    getMyGroups: vi.fn(async () => [] as Array<{ group_id: string; member_count?: number }>),
+    listPeopleDirectory: vi.fn(async () => ({ users: [], limit: 50, offset: 0 })),
     create: async (service: string, body: object, o: { groups: string[]; ref_value?: string }) => {
       const doc = { doc_id: `d${++next}`, author_key: author, service, body, ref_value: o.ref_value ?? '', created_at: now, updated_at: now, groups: [...o.groups] } as never
       docs.set(`d${next}`, doc)
@@ -160,6 +166,46 @@ describe('app store and Cloudflare Pages packaging', () => {
 })
 
 describe('sharing switch', () => {
+  it('shares and unshares with a Social group, keeping versions in sync', async () => {
+    const { client, docs } = node()
+    const team = 'node/groups/users/ada/study-group'
+    const store = new DriveStore(client, me)
+    const file = await store.createFile(init, note('v1'))
+    const shared = await store.shareWithGroup(file, team)
+    expect(shared.shared_groups).toEqual([team])
+    expect(docs.get(file.id)!.groups).toContain(team)
+    expect(docs.get(file.latest!)!.groups).toContain(team)
+
+    const saved = await store.save(shared, note('v2'), { opened: shared.latest })
+    expect(docs.get(saved.latest!)!.groups).toContain(team)
+
+    const viewer = new DriveStore(client, { username: 'bob', provider: 'node' })
+    client.getMyGroups.mockImplementation(async (opts?: { tags?: string[] }) =>
+      opts?.tags?.includes('web10-social-group') ? [{ group_id: team, member_count: 2 }] : [])
+    expect((await viewer.listShared()).map((f) => f.id)).toEqual([file.id])
+    const seen = await viewer.get(saved.id)
+    expect((await viewer.versions(seen)).length).toBe(2)
+
+    const removed = await store.unshareGroup(saved, team)
+    expect(removed.shared_groups).toEqual([])
+    expect(docs.get(file.id)!.groups).not.toContain(team)
+    expect(docs.get(saved.latest!)!.groups).not.toContain(team)
+  })
+
+  it('lists directory people and enriches Social group names', async () => {
+    const { client } = node()
+    const team = 'node/groups/users/ada/weekend-crew'
+    client.listPeopleDirectory.mockResolvedValue({
+      users: [{ username: 'bob', follower_count: 3, profile: { display_name: 'Bob Builder' } }],
+      limit: 50, offset: 0,
+    } as never)
+    client.getMyGroups.mockResolvedValue([{ group_id: team, member_count: 4 }])
+    const http = vi.fn(async () => new Response(JSON.stringify({ groups: [{ group_id: team, name: 'Weekend Crew', owner: 'ada', member_count: 5 }] })))
+    const store = new DriveStore(client, me, http as unknown as typeof fetch)
+    expect(await store.listDirectoryPeople()).toEqual([{ username: 'bob', displayName: 'Bob Builder' }])
+    expect(await store.listMySocialGroups()).toEqual([{ groupId: team, name: 'Weekend Crew', owner: 'ada', memberCount: 5 }])
+  })
+
   it('refuses to share or open a link when sharing is off', async () => {
     vi.resetModules()
     vi.stubEnv('VITE_DRIVE_SHARING', '0')
