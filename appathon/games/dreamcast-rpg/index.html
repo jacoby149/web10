@@ -38,6 +38,9 @@
           <button class="chip" id="dc-hero-saiyan" type="button" aria-pressed="true">Saiyan</button>
           <button class="chip" id="dc-hero-alien" type="button" aria-pressed="false">Alien</button>
           <button class="chip" id="dc-gear-chip" type="button">Gear (10)</button>
+          <button class="chip save-chip" id="dc-save-chip" type="button" data-state="local" aria-haspopup="dialog">
+            <span class="save-dot" aria-hidden="true"></span><span id="dc-save-chip-text">Saved</span>
+          </button>
         </div>
       </div>
 
@@ -111,6 +114,31 @@
       <form method="dialog"><button class="btn">Close</button></form>
     </dialog>
 
+    <dialog id="dc-save-dialog" aria-labelledby="dc-save-title">
+      <h2 id="dc-save-title">Your adventure</h2>
+      <p class="save-line" id="dc-save-line" role="status"></p>
+      <p class="save-note" id="dc-save-note"></p>
+      <div class="save-actions">
+        <button class="btn" id="dc-save-primary" type="button">Sign in &amp; sync</button>
+        <button class="btn ghost" id="dc-save-unlink" type="button" hidden>Stop syncing here</button>
+        <button class="btn ghost" id="dc-save-close" type="button">Close</button>
+      </div>
+    </dialog>
+
+    <dialog id="dc-conflict-dialog" aria-labelledby="dc-conflict-title">
+      <h2 id="dc-conflict-title">Two different saves</h2>
+      <p class="save-note">This device and your web10 account have different adventures. Nothing is overwritten until you choose.</p>
+      <div class="conflict-grid">
+        <div class="item-box"><p class="meta">On this device</p><h3 id="dc-conflict-local"></h3></div>
+        <div class="item-box"><p class="meta">On web10</p><h3 id="dc-conflict-remote"></h3></div>
+      </div>
+      <form method="dialog" class="save-actions">
+        <button class="btn" value="remote">Use the web10 save</button>
+        <button class="btn ghost" value="local">Keep this device</button>
+        <button class="btn ghost" value="later">Decide later</button>
+      </form>
+    </dialog>
+
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <ul>
@@ -119,6 +147,7 @@
         <li>Step onto enemies to battle: Melee (Attack), Arcane (Magic, ignores armor), Persuade (Speech + Stealth + Alchemy), or Run.</li>
         <li>Take stronger enemy drops across all 10 equipment slots or salvage them for XP. Stronger foes and rarer loot spawn farther from (0,0).</li>
         <li>Switch between Saiyan and Alien anytime, or tap Restart for a fresh world seed.</li>
+        <li>Your adventure saves itself on this device at every safe step, so a refresh never loses progress. Sign in from the Saved chip to keep a copy on your own web10 and continue on another device.</li>
       </ul>
       <form method="dialog"><button class="btn">Play</button></form>
     </dialog>

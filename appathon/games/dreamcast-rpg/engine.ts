@@ -122,6 +122,11 @@ export interface ChunkData {
 
 export const CHUNK_SIZE = 16
 
+/** Ticks (frames) the stride animation keeps running after a step — about the
+ * time the camera takes to glide one tile. After that the hero stands idle. */
+export const WALK_HOLD_TICKS = 18
+export const NO_MOVE_TICK = -1_000_000
+
 const SLOT_PRIMARY_STAT: Record<SlotKey, StatKey> = {
   pendant: 'speech', bracers: 'stealth', lockpick: 'lockpick', spoon: 'alchemy', sword: 'attack',
   staff: 'destruction', helmet: 'health', chestplate: 'defense', ring: 'fortune', boots: 'speed',
@@ -139,13 +144,23 @@ export interface PendingLoot {
   leveledUp: boolean
 }
 
+export type Heading = 'up' | 'down' | 'left' | 'right'
+
 export interface DreamState {
   mode: GameMode
   heroClass: HeroClass
+  /** Stable identity of this run; a new world (restart) gets a new id. */
+  worldId: string
   seed: number
   playerX: number
   playerY: number
   facing: 'left' | 'right'
+  /** Last direction pressed (even into a wall). Transient — not saved. */
+  heading: Heading
+  /** Successful steps taken; drives the stride cycle. Transient. */
+  walkStep: number
+  /** `animTick` of the last successful step, or a large negative when none. Transient. */
+  lastMoveTick: number
   level: number
   xp: number
   xpToNext: number
@@ -565,17 +580,27 @@ export function getVisibleEntities(state: DreamState, minX: number, minY: number
   return { enemies, chests, villagers, nearestVillage }
 }
 
-export function createInitialState(heroClass: HeroClass = 'saiyan', seed = 20150126): DreamState {
+export function newWorldId(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto
+  if (c?.randomUUID) return `world-${c.randomUUID()}`
+  return `world-${Date.now().toString(36)}-${Math.floor(Math.random() * 0xffffffff).toString(36)}`
+}
+
+export function createInitialState(heroClass: HeroClass = 'saiyan', seed = 20150126, worldId: string = newWorldId()): DreamState {
   const rng = makeRng(seed)
   const equipped = makeGear('start', 1, heroClass, rng)
   const stats = computeStats(heroClass, 1, equipped)
   const state: DreamState = {
     mode: 'explore',
     heroClass,
+    worldId,
     seed,
     playerX: 8,
     playerY: 9, // Right outside the village well in Nepron Vale!
     facing: 'right',
+    heading: 'down',
+    walkStep: 0,
+    lastMoveTick: NO_MOVE_TICK,
     level: 1,
     xp: 0,
     xpToNext: 60,
@@ -605,6 +630,13 @@ export function createInitialState(heroClass: HeroClass = 'saiyan', seed = 20150
   return state
 }
 
+/** XP needed to leave `level`; the same curve `awardXp` walks (60, ×1.45 rounded). */
+export function xpToNextFor(level: number): number {
+  let need = 60
+  for (let l = 1; l < level; l++) need = Math.round(need * 1.45)
+  return need
+}
+
 function awardXp(state: DreamState, amount: number): boolean {
   state.xp += amount
   let leveled = false
@@ -624,6 +656,9 @@ export function movePlayer(state: DreamState, dx: number, dy: number): { moved: 
   if (state.mode !== 'explore') return { moved: false, event: 'busy' }
   if (dx < 0) state.facing = 'left'
   if (dx > 0) state.facing = 'right'
+  // Turn toward the key pressed even when the step is blocked, like a JRPG.
+  if (dx !== 0) state.heading = dx < 0 ? 'left' : 'right'
+  else if (dy !== 0) state.heading = dy < 0 ? 'up' : 'down'
   const nx = state.playerX + dx
   const ny = state.playerY + dy
   const cell = getCellAt(state, nx, ny)
@@ -640,6 +675,8 @@ export function movePlayer(state: DreamState, dx: number, dy: number): { moved: 
 
   state.playerX = nx
   state.playerY = ny
+  state.walkStep++
+  state.lastMoveTick = state.animTick
 
   // Discover new village!
   if (cell.villageId && !state.villagesFound.has(cell.villageId)) {
@@ -812,4 +849,41 @@ export function switchHeroClass(state: DreamState, heroClass: HeroClass): void {
   state.stats = computeStats(heroClass, state.level, state.equipped)
   state.maxHp = state.stats.health
   state.hp = Math.min(state.maxHp, state.hp)
+}
+
+// ---------------------------------------------------------------------------
+// Hero pose — which sprite frame to draw. Pure so the walk cycle is testable.
+// ---------------------------------------------------------------------------
+
+export interface HeroPose {
+  /** `side` frames face right; mirror them when `flip` is set. */
+  sheet: 'front' | 'side'
+  /** Index into the atlas sheet: front 0–1, side 0 (contact A) · 1 (passing/idle) · 2 (contact B). */
+  frame: number
+  flip: boolean
+  walking: boolean
+}
+
+/** Contact A → passing → contact B → passing. */
+export const SIDE_STRIDE: readonly number[] = [0, 1, 2, 1]
+export const SIDE_IDLE_FRAME = 1
+
+export function isWalking(s: Pick<DreamState, 'animTick' | 'lastMoveTick'>): boolean {
+  const age = s.animTick - s.lastMoveTick
+  return age >= 0 && age < WALK_HOLD_TICKS
+}
+
+export function heroPose(s: Pick<DreamState, 'heading' | 'facing' | 'walkStep' | 'animTick' | 'lastMoveTick'>): HeroPose {
+  const walking = isWalking(s)
+  if (s.heading === 'left' || s.heading === 'right') {
+    // Each step is one stride: contact (A on odd steps, B on even) then passing,
+    // so consecutive steps read as legs and arms swapping.
+    const late = s.animTick - s.lastMoveTick >= WALK_HOLD_TICKS / 2 ? 1 : 0
+    const frame = walking ? SIDE_STRIDE[(Math.abs(s.walkStep - 1) % 2) * 2 + late]! : SIDE_IDLE_FRAME
+    return { sheet: 'side', frame, flip: s.heading === 'left', walking }
+  }
+  // Facing up/down keeps the front sprite: stepping alternates its two frames,
+  // standing breathes slowly.
+  const frame = walking ? s.walkStep % 2 : Math.floor(s.animTick / 26) % 2
+  return { sheet: 'front', frame, flip: false, walking }
 }

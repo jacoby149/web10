@@ -8,7 +8,8 @@ app's code.
 
 - `games/` — small games, each with its own theme, including the rebuilt
   local picnic-blanket Snake. See `games/README.md`.
-- `art/` — Voxel Painter, Painter and Art Toys. See `art/README.md`.
+- `art/` — Voxel Painter, Painter, Art Toys, and Fractal Maker (each with
+  a web10 social Gallery). See `art/README.md`.
 - **Web10 Worlds** — the separate original voxel game under `games/`, after
   Brick Breaker. Its local building mode is playable; survival is a later mode.
 - **web10 paintball** — playable PG-13 3D ball shooter with eight maps,
@@ -59,24 +60,48 @@ ping, but stays excluded from the default `games.web10.app` build
 (`BUILD_DRIVE=1 bun run build` includes it) because it runs as two
 separate sites, `drive.web10.app` and `craft.web10.app`. See `drive/README.md`.
 
-## Social leaderboard (all 12 games)
+## Social leaderboard (the 11 score games)
 
-Every game includes a Trophy button (`shared/leaderboard.ts`) backed by URL
+Every score game includes a Trophy button (`shared/leaderboard.ts`) backed by URL
 state (`?scores=following` / `?scores=everyone`). It loads `sdk/dist/wapi.js`
 lazily only when opened, queries `web10_game_scores` on the node's public
-`discover` board joined with latest `profile` names/avatars (`prepare.face`),
-and filters **Following** by the `/followers` groups the signed-in reader
-belongs to. Saving is explicit, opt-in, and requests only `web10_game_scores`
-(`create`, `readAll`) plus `profile` (`readAll`).
+`discover` board, reads names/avatars with a second `profile` face read, and
+filters **Following** by the `/followers` groups the signed-in reader belongs to.
+DreamCast RPG is not on the board: it keeps a private save, not a high score.
+
+There is no "Save score" button. The dialog keeps **Sign in / Authorize**; once a
+player has signed in and approved `web10_game_scores` (`create`, `readAll`) plus
+`profile` (`readAll`) once, `shared/auto-share.ts` publishes a new personal best
+by itself. It watches the on-screen score every 1.5s (a DOM read, no network),
+records the best on the device, waits for the score to hold still for 6s, reads
+the player's best on the board once per session, and writes only when the new
+score is strictly better (higher for points, lower for Minesweeper seconds).
+Signed-out players only keep the best on their device and send nothing.
+
+## DreamCast RPG save
+
+`games/dreamcast-rpg/save.ts` serializes the run as one versioned JSON document
+(`schema_version`, `world_id`, `seed`, `owner`, `hero`, `world_deltas`,
+`updated_at`). The active fight, pending loot, combat log, banner, animation
+clock and chunk cache are never saved; terrain regenerates from `seed`. It
+autosaves to `localStorage` at every explore step, so a refresh never loses
+progress, signed in or not, and zero network calls happen until the player taps
+the **Saved** chip and signs in. Then `cloud.ts` keeps one document per world in
+the player's private `web10-dreamcast` group in the generic
+`web10_dreamcast_worlds` service, debounced to one write every few seconds. If
+this device and web10 hold different saves the game asks which to keep; it never
+replaces a newer web10 world silently, and a replaced device save is kept under
+`web10-dreamcast-rpg:save:v1:replaced`.
 
 ## Prototype boundaries
 
 - Hub surfaces and the Social-context picker use fixtures. Games and art tools
   are locally playable; on public `*.web10.app` hosts they send an anonymous
   App Store registration ping (`POST /v3/apps/register`), and opening the
-  leaderboard queries/saves `web10_game_scores` on your node (explicit opt-in
-  for writes; Discover scores are public and client-side games aren't
-  cheat-resistant). The shared Social-context module defines a typed
+  leaderboard queries `web10_game_scores` on your node, and after you sign in
+  and approve once it publishes new personal bests automatically (Discover
+  scores are public and client-side games aren't cheat-resistant). DreamCast RPG
+  syncs its save to your own web10 only after you sign in from its Saved chip. The shared Social-context module defines a typed
   selective-data interface with a demo source; it is not yet wired to live
   web10 auth or provider APIs.
 - Each hub's `assistant-contract.json` is illustrative, not a live API, MCP
