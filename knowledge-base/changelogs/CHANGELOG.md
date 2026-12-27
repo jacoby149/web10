@@ -1,3 +1,6 @@
+6.65.2 || 27.12.2026
+feat(hub): use the node's branding in the sign-in and consent screens, and add its new fields to Node Settings. Split from the Social and API work so the sign-in changes stay small to review. Standard web10 wording is unchanged.
+
 6.65.1 || 27.12.2026
 fix(whitelabel): keep Social's phone header on screen when a node uses a longer brand name. Custom names use smaller text on phones and shorten if needed, so Sign in is no longer cut off. Standard web10 sizing is unchanged.
 

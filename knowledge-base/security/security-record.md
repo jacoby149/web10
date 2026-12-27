@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Node branding fields (`GET /theme`, Hub and Social, 27.12.2026) — bounded local review, OPEN
+
+At the admin -> API boundary, `/config/update` accepts new branding fields (favicon, tagline, banner text, link and label, five navigation labels). `api/app/services/theme.py` limits text length, rejects control characters and unknown navigation keys, and passes URLs through the existing logo URL validator. The public `/theme` payload sanitizes stored values again, and both browser apps recheck URLs and render text through React, so a stored value cannot become markup or a script URL. An admin can still publish misleading text or link to any allowed site. Covered by `test_theme.py`, `nodeTheme.test.tsx` and `brandingTheme.test.tsx`. Independent review remains OPEN; no L1–L4 pass is claimed.
+
 ## Pinned-ad group-hide repair (`PROTOCOL-01/H01-AD-HIDDEN-REPAIR`, 25.12.2026) — bounded local repair, OPEN
 
 `openrouter/google/gemini-helium` (distinct model family from prior OpenAI Sol proof/policy receipts) adds correlated `(pg.doc_id, pg.group_id)` `group_hidden_docs` filtering (`ORDER BY updated_at DESC, deleted DESC`, unhide tombstones winning timestamp ties) to `resolve_pinned_ads` in `api/app/v3/services/clickhouse.py`, matching `safe_query.py:259-261`. Converts 14 `pinned-hidden-*` cases in `api/tests/test_media_read_url_owner.py` to red→green policy gates and adds 4 tie/alternate-group isolation cases (8 red before fix → 40/40 pinned + 25/25 node + 2,163/2,163 other API tests + Ruff pass). See [repair receipt](scans/2026-12/repair-h01-pinned-hidden.md). ClickHouse-local (`H01_AD_CLICKHOUSE=1`), broader `H01-AD-AUTHORITY`, rollout, and three-dry convergence remain OPEN; no L1–L4 pass is claimed.
