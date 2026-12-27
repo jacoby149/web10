@@ -962,8 +962,8 @@ No production source edit or new endpoint is authorized.
 ```text
 327e5d7058cc3682433dea659f6779c0bf7bbb99ea3318b835fcde6e94c66b40  api/app/v3/endpoints/documents.py
 aa90341a0795f7f88a622a939f190b6f9d4bf50444a7181785351db3d126d352  api/app/v3/endpoints/groups.py
-74a97f936e16bca0b8b6508ddd40dca20e79986be54f3b9754a96863d51ece20  api/app/v3/services/clickhouse.py
-411c9d51f592e66d33e6e654e1b0665225cd89ec4bbb56d6be2f50aa4da2bf61  api/app/v3/services/safe_query.py
+036b38d3132376d397fc92ee81b9fd417f1d3b20cd9f4946d125f0fc72ae300e  api/app/v3/services/clickhouse.py
+853a491e24253e1eb1ddd8afa6a0902eef8fe093980fe12136ce4105e54aab7f  api/app/v3/services/safe_query.py
 1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
@@ -988,6 +988,8 @@ request or native measurement was run by this recapture.
 26 November source-refresh pin move: `marketing/web10-social/src/data/clickhouse.py` and `core-feed-wire-v8.json` re-pin after the current dev marketing work — the captured four-request wire topology is unchanged against the historical v3 pin (the recapture's own control), and `core-feed-wire-v8.json` re-pins to that recapture. The cursor-builder capture carries the same feed hash through its own `feed_sha256` binding. No other authorized source moved.
 
 27 December source-refresh pin move: `clickhouse.py` and `core-feed-wire-v10.json` re-pin after ordinary `dev` work (user identities, the 6.56.1 read-by-ID revocation fix, App Store clearing; the SDK change is App Store registration only). The six hooked functions in `clickhouse.py` are byte-identical to the previous pin. This moves hashes only and admits no run.
+
+27 December source-refresh pin move: `clickhouse.py` and `safe_query.py` re-pin after the ClickHouse string-literal escaping fix (#1824); compiled boundary SQL is byte-identical for ordinary identifiers. The hooked functions listed above are otherwise unchanged. This moves hashes only and admits no run.
 
 25 November source-refresh pin move: `marketing/web10-social/src/data/feed.ts`
 re-pins after the Music Explore trackList option (#1644) — the captured

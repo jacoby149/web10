@@ -3174,32 +3174,27 @@ def read_docs_by_ref(
     makes paging exact when many rows share a ``created_at`` (a bare
     ``created_at > c`` would skip them).
     """
-    from app.v3.services.safe_query import build_safe_query
+    from app.v3.services.safe_query import build_safe_query, quote_sql_string
 
     refs = [ref_values] if isinstance(ref_values, str) else list(ref_values)
     if not refs:
         return []
-    # ref values are node-generated doc_ids (never caller input); the quoting
-    # is defense-in-depth against a stray quote.
-    quoted = ", ".join(f"'{r.replace(chr(39), chr(39) * 2)}'" for r in refs)
+    quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
 
     direction = "DESC" if str(order).lower() == "desc" else "ASC"
-    # The keyset cursor: "created_at|doc_id" of the previous page's last row.
-    # Both halves are node-generated (created_at is the server's now64, doc_id
-    # is the server's id) — the split + re-quote is defense-in-depth.
     cursor_clause = ""
     if cursor:
         cur_created, _, cur_doc = str(cursor).partition("|")
-        cur_created = cur_created.replace("'", "''")
-        cur_doc = cur_doc.replace("'", "''")
+        cur_created_sql = quote_sql_string(cur_created)
+        cur_doc_sql = quote_sql_string(cur_doc)
         if direction == "ASC":
             cursor_clause = (
-                f" AND (created_at > '{cur_created}' OR (created_at = '{cur_created}' AND doc_id > '{cur_doc}'))"
+                f" AND (created_at > {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id > {cur_doc_sql}))"
             )
         else:
             cursor_clause = (
-                f" AND (created_at < '{cur_created}' OR (created_at = '{cur_created}' AND doc_id < '{cur_doc}'))"
+                f" AND (created_at < {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id < {cur_doc_sql}))"
             )
 
     query = (
@@ -3246,14 +3241,12 @@ def read_ref_counts_by_ref(
     exact for the caller's readable groups and never undercounts (no cap) —
     and a caller can never count engagement on a post they can't see.
     """
-    from app.v3.services.safe_query import build_safe_query
+    from app.v3.services.safe_query import build_safe_query, quote_sql_string
 
     refs = [ref_values] if isinstance(ref_values, str) else list(ref_values)
     if not refs:
         return {}
-    # ref values are node-generated doc_ids (never caller input); the quoting
-    # is defense-in-depth against a stray quote.
-    quoted = ", ".join(f"'{r.replace(chr(39), chr(39) * 2)}'" for r in refs)
+    quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
     query = f"SELECT ref_value, count() AS n FROM {service} WHERE {ref_clause} GROUP BY ref_value"
     compiled = build_safe_query(query, {service: group_ids}, member_key)
