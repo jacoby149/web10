@@ -33,3 +33,7 @@ jobs:
       - run: bun run check
       - run: bun run test
       - run: bun run build
+      - name: Build with web10 Drive (not in the default published site)
+        run: bun run build
+        env:
+          BUILD_DRIVE: '1'

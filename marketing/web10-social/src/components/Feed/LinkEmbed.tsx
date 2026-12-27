@@ -1,3 +1,4 @@
+import { DriveEmbed, driveFile } from '@web10/discover/drive-embed';
 import { ReliableImage } from '@web10/discover/image';
 import { useEffect, useRef, useState } from 'react';
 import { Play, ExternalLink } from 'lucide-react';
@@ -475,7 +476,10 @@ export function TextWithLinks({
     }
     if (link.embed) {
       const isEmbed = isEmbeddable(link.embed);
-      if (isEmbed) {
+      const drive = driveFile(link.embed.url);
+      if (drive) {
+        parts.push(<DriveEmbed key={`drive-${idx}`} file={drive} />);
+      } else if (isEmbed) {
         parts.push(
           <div key={`embed-${idx}`} className="my-2">
             <LinkEmbed embed={link.embed} />
