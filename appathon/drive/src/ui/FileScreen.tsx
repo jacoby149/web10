@@ -3,6 +3,7 @@ import { ArrowLeft, Check, Copy, Download, History, RotateCcw, Save, Share2, X }
 import { appInfo, craftApps } from '../apps.ts'
 import { dropDraft, readDraft, writeDraft, type Draft } from '../drafts.ts'
 import { ago, bytesText, download, parseTime } from '../files.ts'
+import { SHARING } from '../config.ts'
 import type { EditorHandle } from '../editors/types.ts'
 import { go, setLeaveGuard, type Route } from '../route.ts'
 import { errorText, StaleError, type DriveStore } from '../store.ts'
@@ -198,7 +199,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn }: Props) {
           })}><Download size={18} /></button>
           <button className="icon" aria-label="Make a copy" title="Make a copy" onClick={copy}><Copy size={18} /></button>
           <button className="icon" aria-label="History" title="History" aria-pressed={route.panel === 'history'} onClick={() => go({ panel: route.panel === 'history' ? null : 'history' }, true)}><History size={18} /></button>
-          {file.mine && <button className="btn" onClick={() => go({ panel: 'share' }, true)}><Share2 size={16} /><span>Share</span></button>}
+          {SHARING && file.mine && <button className="btn" onClick={() => go({ panel: 'share' }, true)}><Share2 size={16} /><span>Share</span></button>}
           {!readOnly && Editor && <button className="btn primary" disabled={!handle || saving} onClick={() => void save()}>{saving ? <span className="spinner small" /> : dirty || craft ? <Save size={16} /> : <Check size={16} />}<span>Save</span></button>}
           {!store.me && <button className="btn primary" onClick={onSignIn}>Sign in</button>}
         </div>
@@ -251,7 +252,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn }: Props) {
         )}
       </div>
 
-      {route.panel === 'share' && file.mine && <ShareDialog store={store} file={file} onClose={() => go({ panel: null }, true)}
+      {SHARING && route.panel === 'share' && file.mine && <ShareDialog store={store} file={file} onClose={() => go({ panel: null }, true)}
         onChange={(next) => { setOpened({ ...opened, file: next }); onChange(next) }} />}
       {stale && (
         <Dialog title="Saved somewhere else" onClose={() => setStale(null)}>

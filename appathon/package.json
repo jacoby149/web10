@@ -12,7 +12,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "test:drive": "playwright test -c playwright.drive.config.ts",
-    "craft": "node drive/scripts/fetch-craft.mjs"
+    "craft": "node drive/scripts/fetch-craft.mjs",
+    "drive:sites": "node drive/scripts/build-sites.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",

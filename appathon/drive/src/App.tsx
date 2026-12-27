@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { appInfo, apps, studio } from './apps.ts'
 import { currentUser, getClient, listenForSignIn, signIn, signOut } from './auth.ts'
-import { CRAFT_ORIGIN, SOCIAL_ORIGIN } from './config.ts'
+import { CRAFT_ORIGIN, SHARING, SOCIAL_ORIGIN } from './config.ts'
 import { ago, bytesText, download, inTrash, insideOf, pathTo, readUpload, visible } from './files.ts'
 import { go, useRoute, type Sort, type View } from './route.ts'
 import { DriveStore, errorText, needsApproval } from './store.ts'
@@ -138,7 +138,7 @@ export function App() {
     ]
     if (!file.mine) return [copy, save, null, { label: 'Remove from my Drive', icon: UserMinus, danger: true, run: () => void act(async () => { await store.leave(file); setShared((s) => s?.filter((f) => f.id !== file.id) ?? s) }) }]
     return [
-      ...(isFile ? [{ label: 'Share', icon: Share2, run: () => setModal({ kind: 'share', file }) }, copy, save, null] : []),
+      ...(isFile ? [...(SHARING ? [{ label: 'Share', icon: Share2, run: () => setModal({ kind: 'share', file }) }] : []), copy, save, null] : []),
       { label: 'Rename', icon: Pencil, run: () => setModal({ kind: 'rename', file }) },
       { label: 'Move', icon: FolderInput, run: () => setModal({ kind: 'move', file }) },
       { label: file.starred ? 'Remove star' : 'Add star', icon: Star, run: () => void act(() => patch(file, { starred: !file.starred })) },
@@ -276,7 +276,7 @@ function Welcome({ busy, problem, onSignIn }: { busy: boolean; problem: string; 
       <button className="btn primary large" disabled={busy} onClick={onSignIn}>{busy ? <><span className="spinner small" />Finish in the other window</> : 'Sign in with web10'}</button>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <ul aria-label="File types">{apps.map((a) => <li key={a.id}><AppIcon app={a.id} size={22} />{a.name}</li>)}</ul>
-      <p className="hint">Files are private until you share them. Whoever runs your web10 node can technically read what is stored on it.</p>
+      <p className="hint">{SHARING ? 'Files are private until you share them.' : 'Your files are private. Sharing is coming soon.'} Whoever runs your web10 node can technically read what is stored on it.</p>
     </main>
   )
 }

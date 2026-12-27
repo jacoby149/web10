@@ -158,3 +158,36 @@ describe('app store and Cloudflare Pages packaging', () => {
     expect(headers).toContain(`Content-Security-Policy: ${craftCsp('https://drive.web10.app https://drive.dev.web10.app')}`)
   })
 })
+
+describe('sharing switch', () => {
+  it('refuses to share or open a link when sharing is off', async () => {
+    vi.resetModules()
+    vi.stubEnv('VITE_DRIVE_SHARING', '0')
+    const { DriveStore: Store } = await import('./store.ts')
+    const { client } = node()
+    const store = new Store(client, me)
+    const file = await store.createFile(init, note('one'))
+    const groups = client.createGroup.mock.calls.length
+    await expect(store.setLink(file, true)).rejects.toThrow(/Sharing/)
+    await expect(store.shareWith(file, 'bob')).rejects.toThrow(/Sharing/)
+    expect(client.createGroup).toHaveBeenCalledTimes(groups)
+    expect(client.addGroupMember).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
+  })
+})
+
+describe('joining large editor files', () => {
+  it('streams the parts in order and answers cached and failed requests', async () => {
+    const { readFileSync } = await import('node:fs')
+    const large = { '/craft/a/x.wasm': { etag: '"abc"', type: 'application/wasm', fixed: true, parts: ['/parts/0', '/parts/1'] } }
+    const source = readFileSync(new URL('../scripts/craft-worker.js', import.meta.url), 'utf8').replace('/* LARGE */ {}', JSON.stringify(large))
+    const worker = (await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(source)}`)).default
+    const ask = (assets: (path: string) => Response, headers = {}) => worker.fetch(
+      new Request('https://craft/craft/a/x.wasm', { headers }), { ASSETS: { fetch: async (url: URL) => assets(url.pathname) } }, { waitUntil: () => undefined }) as Promise<Response>
+    const ok = await ask((path) => new Response(path))
+    expect(await ok.text()).toBe('/parts/0/parts/1')
+    expect(ok.headers.get('content-type')).toBe('application/wasm')
+    expect((await ask((path) => new Response(path), { 'If-None-Match': 'W/"abc"' })).status).toBe(304)
+    expect((await ask(() => new Response('', { status: 404 }))).status).toBe(502)
+  })
+})

@@ -1,5 +1,5 @@
 import type { V3Client, V3Document } from 'web10-npm'
-import { MAX_FILE_BYTES } from './config.ts'
+import { MAX_FILE_BYTES, SHARING } from './config.ts'
 import type { DriveFile, DriveVersion, FileBody, Payload, Person, Preview, VersionBody } from './types.ts'
 
 // Underscores, not hyphens: the node's ref read fails to parse hyphenated names.
@@ -310,6 +310,7 @@ export class DriveStore {
   private async ensureShare(file: DriveFile): Promise<DriveFile> {
     const me = this.need()
     this.mustOwn(file)
+    if (!SHARING) throw new Error('Sharing isn’t available yet.')
     if (file.kind !== 'file') throw new Error('Folders can’t be shared yet. Share the files inside.')
     let share = file.share
     if (!share) {
