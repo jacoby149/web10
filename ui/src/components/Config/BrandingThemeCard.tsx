@@ -25,6 +25,14 @@ const FONT_OPTIONS = [
   { value: 'system', label: 'System UI' },
 ];
 
+const NAV_LABEL_FIELDS: ReadonlyArray<{ key: string; label: string; placeholder: string }> = [
+  { key: 'people', label: 'People tab', placeholder: 'People' },
+  { key: 'posts', label: 'Posts tab', placeholder: 'Posts' },
+  { key: 'video', label: 'Video tab', placeholder: 'Video' },
+  { key: 'shorts', label: 'Shorts tab', placeholder: 'Shorts' },
+  { key: 'music', label: 'Music tab', placeholder: 'Music' },
+];
+
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
 function LogoPreview({ url, mode }: { url: string; mode: 'light' | 'dark' }) {
@@ -121,10 +129,24 @@ export default function BrandingThemeCard({
     updateField('theme_fonts', current);
   };
 
+  const navLabels: Record<string, string> = config?.brand_nav_labels || {};
+  const setNavLabel = (key: string, value: string) => {
+    const current = { ...(config?.brand_nav_labels || {}) };
+    if (!value.trim()) delete current[key];
+    else current[key] = value;
+    updateField('brand_nav_labels', current);
+  };
+
   const resetDefaults = () => {
     updateField('brand_text', 'web10');
     updateField('logo_light', '');
     updateField('logo_dark', '');
+    updateField('brand_favicon', '');
+    updateField('brand_tagline', '');
+    updateField('brand_banner', '');
+    updateField('brand_banner_link', '');
+    updateField('brand_banner_cta', '');
+    updateField('brand_nav_labels', {});
     updateField('theme_light', {});
     updateField('theme_dark', {});
     updateField('theme_fonts', {});
@@ -195,6 +217,99 @@ export default function BrandingThemeCard({
               data-testid="config-logo-dark"
             />
             <LogoPreview url={config?.logo_dark || ''} mode="dark" />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <Label className="mb-1 block text-muted-foreground" htmlFor="config-brand-favicon">
+              Favicon URL
+            </Label>
+            <Input
+              id="config-brand-favicon"
+              value={config?.brand_favicon || ''}
+              placeholder="https://... or /favicon.svg"
+              onChange={e => updateField('brand_favicon', e.target.value)}
+              data-testid="config-brand-favicon"
+            />
+          </div>
+          <div>
+            <Label className="mb-1 block text-muted-foreground" htmlFor="config-brand-tagline">
+              Tagline
+            </Label>
+            <Input
+              id="config-brand-tagline"
+              value={config?.brand_tagline || ''}
+              placeholder="Short description shown on sign-in prompts"
+              onChange={e => updateField('brand_tagline', e.target.value)}
+              data-testid="config-brand-tagline"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-3 rounded-md border border-border bg-elevated/40 p-3">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Announcement banner (optional)
+          </h4>
+          <div>
+            <Label className="mb-1 block text-xs text-muted-foreground" htmlFor="config-brand-banner">
+              Banner message
+            </Label>
+            <Input
+              id="config-brand-banner"
+              value={config?.brand_banner || ''}
+              placeholder="Leave blank to hide"
+              onChange={e => updateField('brand_banner', e.target.value)}
+              data-testid="config-brand-banner"
+            />
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <Label className="mb-1 block text-xs text-muted-foreground" htmlFor="config-brand-banner-cta">
+                Link text (optional)
+              </Label>
+              <Input
+                id="config-brand-banner-cta"
+                value={config?.brand_banner_cta || ''}
+                placeholder="Learn more"
+                onChange={e => updateField('brand_banner_cta', e.target.value)}
+                data-testid="config-brand-banner-cta"
+              />
+            </div>
+            <div>
+              <Label className="mb-1 block text-xs text-muted-foreground" htmlFor="config-brand-banner-link">
+                Link URL (optional)
+              </Label>
+              <Input
+                id="config-brand-banner-link"
+                value={config?.brand_banner_link || ''}
+                placeholder="https://..."
+                onChange={e => updateField('brand_banner_link', e.target.value)}
+                data-testid="config-brand-banner-link"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Navigation tab labels
+          </h4>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {NAV_LABEL_FIELDS.map(({ key, label, placeholder }) => (
+              <div key={key}>
+                <Label className="mb-1 block text-xs text-muted-foreground" htmlFor={`config-nav-${key}`}>
+                  {label}
+                </Label>
+                <Input
+                  id={`config-nav-${key}`}
+                  value={navLabels[key] || ''}
+                  placeholder={placeholder}
+                  onChange={e => setNavLabel(key, e.target.value)}
+                  data-testid={`config-nav-${key}`}
+                />
+              </div>
+            ))}
           </div>
         </div>
 
