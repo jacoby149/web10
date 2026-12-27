@@ -28,6 +28,7 @@ const TOOL_LABELS: Record<string, string> = {
   'voxel-painter': 'Voxel Painter',
   'painter-studio': 'Painter',
   'art-toys': 'Art Toys',
+  'fractal-maker': 'Fractal Maker',
 }
 
 export function buildArtworkQuery(tool: string, authors?: readonly string[]): string {

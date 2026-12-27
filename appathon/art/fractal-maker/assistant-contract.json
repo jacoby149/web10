@@ -1,0 +1,20 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Fractal Maker",
+  "status": "local-playable-game",
+  "purpose": "Design recursive polyline fractals, zoom into them, freeze levels, export PNG wallpapers, and optionally share them to your web10 gallery.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "load_preset", "effect": "replace-local-design", "confirmation_required": false },
+    { "id": "edit_generator_points", "effect": "local-design", "confirmation_required": false },
+    { "id": "pan_zoom_freeze", "effect": "local-view", "confirmation_required": false },
+    { "id": "export_png", "effect": "download-local-file", "confirmation_required": false },
+    { "id": "share_artwork", "effect": "external-write", "status": "opt-in-via-gallery", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "All fractal generation happens locally in the browser.",
+    "No account is required to design, zoom, freeze, or export PNG wallpapers.",
+    "Publishing to web10 happens only when the user explicitly opens Gallery and clicks Share."
+  ]
+}

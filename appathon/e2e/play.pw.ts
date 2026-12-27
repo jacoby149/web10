@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const GAMES = ['snake', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
-const ART = ['voxel-painter', 'painter-studio', 'art-toys']
+const ART = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
   snake: '#snake-canvas', tetris: '#tetris-canvas', minesweeper: '#mine-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
   'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'dreamcast-rpg': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
-  'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas',
+  'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas', 'fractal-maker': '#fractal-canvas',
 }
 
 for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 812 }, { width: 1280, height: 720 }]) {
@@ -51,7 +51,7 @@ test('the shelf links to every game and tool', async ({ page }) => {
   await expect(page).toHaveURL(/games\/minesweeper/)
   await page.getByRole('link', { name: 'web10 games' }).click()
   await page.getByRole('link', { name: 'Art', exact: true }).click()
-  await expect(page.locator('.tile')).toHaveCount(3)
+  await expect(page.locator('.tile')).toHaveCount(4)
 })
 
 test('contracts stay available to assistants', async ({ page }) => {
@@ -534,6 +534,20 @@ test('Art Toys: modes live in the URL', async ({ page }) => {
   await expect(page).toHaveURL(/mode=waves/)
   await page.getByRole('button', { name: 'Pause' }).click()
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+})
+
+test('Fractal Maker: presets, design mode, freeze, and palette live in the URL', async ({ page }) => {
+  await page.goto('/art/fractal-maker/')
+  await page.locator('#fm-preset').selectOption('snowflake')
+  await expect(page.locator('#fm-sides')).toHaveValue('3')
+  await page.locator('#fm-palette').selectOption('ocean')
+  await expect(page).toHaveURL(/palette=ocean/)
+  await page.getByRole('button', { name: 'Freeze' }).click()
+  await expect(page.locator('#fm-level-badge')).toContainText('Frozen')
+  await page.getByRole('button', { name: 'Design' }).click()
+  await expect(page).toHaveURL(/mode=design/)
+  await page.getByRole('button', { name: 'Build fractal' }).click()
+  await expect(page).toHaveURL(/mode=build/)
 })
 
 test.describe('touch', () => {
