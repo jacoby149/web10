@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Link-preview URL scheme validation (`POST /v3/preview/render`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` adds `_validate_http_url` (`urllib.parse.urlsplit`, `http`/`https` only, non-empty `netloc`, no control chars/leading-trailing whitespace) for `url` and `image` in `api/app/v3/endpoints/preview.py`. Before: `javascript:alert(1)`, `data:`, and `vbscript:` returned HTTP 200 inside `<a href="...">` (and `og:image`). After: rejected with HTTP 400; valid `http`/`https` cards unchanged (12/12 `test_preview_render.py`, Ruff, `security-gate.sh` pass). Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
 
 At the API -> ClickHouse boundary, `read_document_by_id` now ranks
