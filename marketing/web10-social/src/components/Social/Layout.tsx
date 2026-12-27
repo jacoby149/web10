@@ -174,13 +174,12 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsPanelRef = useRef<HTMLDivElement>(null);
   // The Shorts LENS (`/shorts/:postId`) is a full-screen immersive surface
-  // (the TikTok model): the bottom tab bar would overlap the action rail + the
-  // comment sheet, so it is hidden on the lens. The exit is the back arrow the
-  // lens renders itself (top-left → /feed); the mobile top header stays.
-  // Dropping the `pb-16` reserve too makes
-  // the lens truly full-bleed (the video runs edge to edge, no dead band under
-  // the bar). The Shorts WALL (`/shorts`, no `:postId`) is a normal scrollable
-  // grid — it keeps the normal chrome (top bar + bottom nav + pb-16).
+  // (the TikTok model): top headers, the notification banner, announcement
+  // banner, and the mobile bottom dock are all hidden so the video fills 100%
+  // of the viewport height (`overflow-hidden`, no bottom reserve). The exit is
+  // the floating back arrow the lens renders itself (top-left → /feed). The
+  // Shorts WALL (`/shorts`, no `:postId`) is a normal scrollable grid — it
+  // keeps the normal chrome and tuning rack.
   const isShorts = /^\/shorts\/[^/]+/.test(pathname);
   // The floating "+" New Post button only makes sense where posting IS the
   // surface's job: the Posts destination (the feed + the board), the Video
@@ -482,7 +481,8 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0 min-h-0" data-replay-private={/^\/(?:messages|settings|node-settings|monetize|notifications|uploads)(?:\/|$)/.test(pathname) ? '' : undefined}>
-        <header data-testid="topbar-mobile" className="social-mobile-header md:hidden flex shrink-0 items-center justify-between px-3 h-15 bg-social-header sticky top-0 z-20 gap-1">
+        {!isShorts && (
+          <header data-testid="topbar-mobile" className="social-mobile-header md:hidden flex shrink-0 items-center justify-between px-3 h-15 bg-social-header sticky top-0 z-20 gap-1">
           <HeaderBrand />
           <div className="flex shrink-0 items-center">
             {isAnon && <button type="button" aria-label="Appearance" data-testid="nav-appearance-anon"
@@ -521,7 +521,8 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               </>
             )}
           </div>
-        </header>
+          </header>
+        )}
 
         {/* Desktop top bar. The search field lives here (the operator's
             29.09.2026 pass: the sidebar's search pill was a "traffic jam" —
@@ -688,7 +689,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
         {/* The always-on signal (D69): a live "N new" strip above every screen.
             It opens the notifications panel (the same toggle the bell is) and
             clears the moment the panel marks all read. */}
-        {unread > 0 && !isNotifications && !isAnon && (
+        {unread > 0 && !isNotifications && !isAnon && !isShorts && (
           <button
             type="button"
             data-testid="notification-banner"
@@ -724,7 +725,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
           </div>
         )}
 
-        <div data-testid="shell-content" className={cn('flex-1 min-h-0 overflow-y-auto md:pb-0 md:[body:has([data-testid=music-player])_&]:pb-36', isShorts ? '' : 'chrome-content-clearance')}>
+        <div data-testid="shell-content" className={cn('flex-1 min-h-0', isShorts ? 'overflow-hidden' : 'overflow-y-auto md:pb-0 md:[body:has([data-testid=music-player])_&]:pb-36 chrome-content-clearance')}>
           {!isShorts && <AnnouncementBanner />}
           {actingIdentity && /^\/(messages|monetize|settings|node-settings)(\/|$)/.test(pathname) && <p className="border-b border-border bg-surface px-4 py-2 text-xs text-muted-foreground" data-testid="personal-authority-notice">This screen uses your personal account: {username}.</p>}
           <PersonalProfileContext.Provider value={isAnon ? null : { name: displayName || username, avatarUrl }}>{children || <Outlet />}</PersonalProfileContext.Provider>

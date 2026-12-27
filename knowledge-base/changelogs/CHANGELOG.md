@@ -1,3 +1,6 @@
+6.65.3 || 27.12.2026
+fix(social): make the Shorts lens (`/shorts/:postId`) fill the whole screen on phone and desktop. Removed the tuning `KnobRack` panel rendered above `ShortsLensContent` (keeping `useTunedSurface('short')` active for mixed/tuned reads and keeping the rack on the `/shorts` wall), floated `shorts-back` and `shorts-query-chip` as `absolute` overlays outside the snap container so slide 0 starts at `y = 0` (mirroring `inert` while the description sheet is open), added `md:max-w-full` on the desktop 9:16 frame for narrow tablet viewports, and hid `topbar-mobile` and `notification-banner` (plus switched `shell-content` to `overflow-hidden` without bottom music-player clearance) on the immersive lens route in `Layout.tsx`. Updated `knowledge-base/web10-v3/social/shorts.md` and added regression tests in `tunedSurface.test.tsx`, `shortsScreen.test.tsx`, and `socialScreens.test.tsx`. Verified in Chromium across 375×812 (full 375×812), 768×1024, 1280×720, and 1440×900 (full 900px height), plus desktop/375px screenshots.
+
 6.65.2 || 27.12.2026
 feat(hub): use the node's branding in the sign-in and consent screens, and add its new fields to Node Settings. Split from the Social and API work so the sign-in changes stay small to review. Standard web10 wording is unchanged.
 

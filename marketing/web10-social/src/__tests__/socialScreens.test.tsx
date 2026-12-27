@@ -1591,6 +1591,40 @@ describe('Layout', () => {
     render(<MemoryRouter><Layout isAnon={false} onLogin={() => {}} onLogout={() => {}} onReportBug={() => {}}><div>Content</div></Layout></MemoryRouter>);
     expect(screen.queryByTestId('sign-in-prompt-sidebar')).not.toBeInTheDocument();
   });
+
+  it('immersive Shorts lens hides headers, dock, and clearance while the Shorts wall keeps normal chrome', async () => {
+    const notifications = await import('@/hooks/useNotifications');
+    const spy = vi.spyOn(notifications, 'useNotifications').mockReturnValue({ unread: 2, items: [], loading: false, markAllRead: vi.fn(), markRead: vi.fn(), refresh: vi.fn() } as unknown as ReturnType<typeof notifications.useNotifications>);
+    try {
+      const { default: Layout } = await import('@/components/Social/Layout');
+      const wall = render(
+        <MemoryRouter initialEntries={['/shorts']}>
+          <Layout isAnon={false} onLogout={() => {}} onReportBug={() => {}}><div>Wall</div></Layout>
+        </MemoryRouter>,
+      );
+      expect(screen.getByTestId('topbar-mobile')).toBeInTheDocument();
+      expect(screen.getByTestId('topbar-desktop')).toBeInTheDocument();
+      expect(screen.getByTestId('notification-banner')).toBeInTheDocument();
+      expect(screen.getByTestId('shell-content').className).toContain('chrome-content-clearance');
+      wall.unmount();
+
+      render(
+        <MemoryRouter initialEntries={['/shorts/s1']}>
+          <Layout isAnon={false} onLogout={() => {}} onReportBug={() => {}}><div>Lens</div></Layout>
+        </MemoryRouter>,
+      );
+      expect(screen.queryByTestId('topbar-mobile')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('topbar-desktop')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('notification-banner')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Primary mobile').className).toContain('hidden');
+      const content = screen.getByTestId('shell-content');
+      expect(content.className).toContain('overflow-hidden');
+      expect(content.className).not.toContain('chrome-content-clearance');
+      expect(content.className).not.toContain('pb-36');
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe('Anon shell (signed-out visitor)', () => {

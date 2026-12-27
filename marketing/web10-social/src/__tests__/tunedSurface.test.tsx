@@ -164,6 +164,23 @@ describe('real media-surface mixed reads', () => {
     if (route === '/shorts') expect(await screen.findByTestId('short-wall-tile-same')).toBeTruthy();
     else expect((await screen.findByTestId('short-slide-0')).querySelector('video')?.getAttribute('src')).toBe(`${setup.home}/short.mp4`);
   });
+
+  it('hides the knob rack on the immersive Shorts lens while keeping it on the Shorts wall', async () => {
+    setup.sources = [{ origin: setup.home, weight: 100 }];
+    const post = fromV3DocToPost({ ...row, collection_name: 'posts', updated_at: row.created_at, body: { title: 'Home short', media_refs: [
+      { doc_id: 'cut', read_url: '/short.mp4', mime_type: 'video/mp4', width: 720, height: 1280 },
+    ] } });
+    vi.mocked(readFeedPage).mockResolvedValue({ posts: [post], has_more: false, next_cursor: null });
+
+    const wall = render(<MemoryRouter initialEntries={['/shorts']}><Routes><Route path="/shorts/:postId?" element={<ShortsScreen />} /></Routes></MemoryRouter>);
+    await screen.findByTestId('short-wall-tile-same');
+    expect(screen.getByTestId('knob-rack')).toBeInTheDocument();
+    wall.unmount();
+
+    render(<MemoryRouter initialEntries={['/shorts/same']}><Routes><Route path="/shorts/:postId?" element={<ShortsScreen />} /></Routes></MemoryRouter>);
+    await screen.findByTestId('short-slide-0');
+    expect(screen.queryByTestId('knob-rack')).not.toBeInTheDocument();
+  });
 });
 
 function LocationValue() { return useLocation().search; }

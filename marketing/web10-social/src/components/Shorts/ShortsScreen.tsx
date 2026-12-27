@@ -68,7 +68,7 @@ export default function ShortsScreen() {
  */
 function ShortsLens({ postId }: { postId: string }) {
   const tuned = useTunedSurface('short');
-  return <div className="flex h-full min-h-0 flex-col">{tuned.panel}<div className="min-h-0 flex-1"><ShortsLensContent key={tuned.owner} postId={postId} tuned={tuned} /></div></div>;
+  return <ShortsLensContent key={tuned.owner} postId={postId} tuned={tuned} />;
 }
 
 function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnType<typeof useTunedSurface> }) {
@@ -138,11 +138,9 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
     LOG('description closed');
   }
 
-  // The slides, in order — the container's children filtered to the snap
-  // slides. The back arrow is also a child of the container (it sits above the
-  // slides), so anything that indexes the slides by position must use this,
-  // not `container.children` directly (the button would shift every index by
-  // one and break the keyboard swipe + the active-slide observer).
+  // The slides, in order — queries only `[data-testid^="short-slide-"]`
+  // elements inside the snap container so keyboard navigation, deep-link
+  // scrolling, and active-slide observation always index slides by position.
   function slideEls(): HTMLElement[] {
     const c = containerRef.current;
     if (!c) return [];
@@ -472,43 +470,39 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
 
   return (
     <>
-    <div
-      ref={containerRef}
-      data-testid="shorts-container"
-      tabIndex={0}
-      onKeyDown={handleKeyDown}
-      aria-label="Shorts feed"
-      inert={!!descriptionPost}
-      className="relative h-full overflow-y-auto snap-y snap-mandatory scroll-smooth outline-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    >
-      {/* The exit (the TikTok back arrow): the bottom tab bar is hidden on the
-          lens (Layout), so this is the way out — pinned top-left over the
-          video, stays put while you swipe. Lands on /feed (the home base). */}
+    <div className="relative h-full bg-black">
+      {/* The exit (the TikTok back arrow): the top bar and bottom dock are
+          hidden on the lens (Layout), so this is the way out — floated over
+          the video outside the scroll-snap flow so slide 0 starts at y=0. */}
       <button
         data-testid="shorts-back"
         type="button"
         aria-label="Back to feed"
+        inert={!!descriptionPost}
         onClick={() => navigate('/feed')}
-        className="sticky top-4 left-4 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="absolute top-4 left-4 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <ChevronLeft className="w-6 h-6" strokeWidth={2} />
       </button>
 
       {/* The active ?q= filter (from the global search's Shorts category) —
-          a chip that shows the query + clears it (the S8 deep-link idiom;
-          the lens filtered to the matches). A full-width sticky wrapper
-          centers the chip; pointer-events pass through except on the chip. */}
+          floated centered over the lens outside the scroll-snap flow so it
+          never pushes slide 0 down or overlaps the back arrow. */}
       {urlQuery.trim() !== '' && (
-        <div className="sticky top-4 z-30 flex justify-center pointer-events-none" data-testid="shorts-query-chip">
-          <span className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-black/40 backdrop-blur-md px-3 py-1.5 text-xs text-white">
-            <Search className="h-3.5 w-3.5" strokeWidth={1.75} />
-            {urlQuery.trim()}
+        <div
+          className="absolute inset-x-0 top-4 z-30 flex justify-center px-16 pointer-events-none"
+          data-testid="shorts-query-chip"
+          inert={!!descriptionPost}
+        >
+          <span className="pointer-events-auto inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/40 backdrop-blur-md px-3 py-1.5 text-xs text-white">
+            <Search className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{urlQuery.trim()}</span>
             <button
               type="button"
               onClick={clearQuery}
               data-testid="shorts-query-chip-clear"
               aria-label="Clear search"
-              className="ml-0.5 -mr-1 flex h-4 w-4 items-center justify-center rounded-full hover:bg-white/20 transition-colors duration-150"
+              className="ml-0.5 -mr-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-white/20 transition-colors duration-150"
             >
               <X className="h-3 w-3" strokeWidth={2} />
             </button>
@@ -516,6 +510,15 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
         </div>
       )}
 
+      <div
+        ref={containerRef}
+        data-testid="shorts-container"
+        tabIndex={0}
+        onKeyDown={handleKeyDown}
+        aria-label="Shorts feed"
+        inert={!!descriptionPost}
+        className="relative h-full overflow-y-auto snap-y snap-mandatory scroll-smooth outline-none [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
       {visibleShorts.map((short, i) => (
         // The slide: full viewport height, one per swipe (snap-y mandatory).
         // The frame: on a phone the slide IS the 9:16 frame (full-bleed); on a
@@ -531,7 +534,7 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
         >
           <div
             data-testid={`short-frame-${i}`}
-            className="relative h-full w-full md:w-auto md:aspect-[9/16]"
+            className="relative h-full w-full md:w-auto md:max-w-full md:aspect-[9/16]"
           >
             <VideoPlayer
               source={sourceFromMedia(short.media)}
@@ -715,6 +718,7 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
           </div>
         </div>
       ))}
+      </div>
     </div>
     {descriptionPost && descriptionPost.source_origin && descriptionPost.source_origin !== tuned.home ? <div role="dialog" aria-modal="true" aria-label="Source description" className="fixed inset-x-0 bottom-0 z-50 max-h-[70vh] overflow-auto rounded-t-lg border border-border bg-background p-6"><Button onClick={closeDescription}>Close description</Button><p className="mt-4 text-xs text-muted-foreground">Read-only source · {new URL(descriptionPost.source_origin).host}</p><h2 className="mt-2 text-lg">{descriptionPost.title}</h2><p className="mt-2 whitespace-pre-wrap text-sm">{markdownToPlainText(descriptionPost.text || '')}</p></div> : descriptionPost && <ShortDescriptionSheet key={descriptionPost._id} post={descriptionPost}
       likes={reactionMap[descriptionPost._id!] ?? descriptionPost.likes ?? 0}
