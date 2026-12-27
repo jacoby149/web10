@@ -60,6 +60,55 @@
   opacity: 1;
 }
 
+.lb-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.lb-modes button {
+  flex: 1 1 auto;
+  min-width: max-content;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgb(127 127 127 / 0.35);
+  border-radius: 9px;
+  background: var(--hover);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0.82;
+}
+
+.lb-modes button[aria-pressed="true"] {
+  border-color: currentColor;
+  color: var(--btn-ink);
+  background: var(--btn);
+  font-weight: 700;
+  opacity: 1;
+}
+
+.lb-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lb-mode-row select {
+  min-height: 34px;
+  padding: 4px 10px;
+  border: 1px solid rgb(127 127 127 / 0.45);
+  border-radius: 9px;
+  color: var(--dialog-ink, inherit);
+  background: var(--dialog-bg);
+  font: inherit;
+}
+
 .lb-save {
   display: flex;
   align-items: center;

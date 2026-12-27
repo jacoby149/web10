@@ -80,7 +80,7 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
       body: JSON.stringify({
         rows: [
           { author_key: 'alice', score: 1240, mode: 'wrap', profile_body: JSON.stringify({ display_name: 'Alice' }) },
-          { author_key: 'bob', score: 880, profile_body: JSON.stringify({ display_name: 'Bob' }) },
+          { author_key: 'bob', score: 880, mode: 'wrap', profile_body: JSON.stringify({ display_name: 'Bob' }) },
         ],
       }),
     })
@@ -88,6 +88,7 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   await page.goto('/games/snake/')
   await page.getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page).toHaveURL(/scores=following/)
+  await expect(page).toHaveURL(/score_mode=walls/)
   await expect(page.locator('#scores-dialog')).toBeVisible()
   await page.getByRole('tab', { name: 'Everyone' }).click()
   await expect(page).toHaveURL(/scores=everyone/)
@@ -97,11 +98,36 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#scores-dialog')).toBeHidden()
   await expect(page).not.toHaveURL(/scores=/)
+  await expect(page).not.toHaveURL(/score_mode=/)
 
   for (const name of GAMES) {
     await page.goto(`/games/${name}/`)
     await expect(page.locator('#scores-open'), name).toBeVisible()
   }
+})
+
+test('multi-mode games separate leaderboard scores per mode', async ({ page }) => {
+  const seenSql: string[] = []
+  await page.route('**/v3/query', async (route) => {
+    const body = route.request().postDataJSON() as { sql?: string }
+    const sql = body.sql ?? ''
+    seenSql.push(sql)
+    const rows = sql.includes("'expert'")
+      ? [{ author_key: 'alice', score: 95, mode: 'expert', profile_body: JSON.stringify({ display_name: 'Alice' }) }]
+      : [{ author_key: 'bob', score: 12, mode: 'beginner', profile_body: JSON.stringify({ display_name: 'Bob' }) }]
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows }) })
+  })
+  await page.goto('/games/minesweeper/?difficulty=expert&scores=everyone')
+  await expect(page.locator('#scores-dialog')).toBeVisible()
+  await expect(page.locator('[data-score-mode="expert"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.lb-row')).toHaveCount(1)
+  await expect(page.locator('.lb-row').first()).toContainText('95 s')
+
+  await page.locator('[data-score-mode="beginner"]').click()
+  await expect(page).toHaveURL(/score_mode=beginner/)
+  await expect(page.locator('.lb-row').first()).toContainText('12 s')
+  expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'expert'"))).toBe(true)
+  expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'beginner'"))).toBe(true)
 })
 
 test('every game and art tool exposes an App Store manifest and icons', async ({ page }) => {
@@ -534,12 +560,16 @@ test('DreamCast RPG: move, switch class, and inspect 10 gear slots', async ({ pa
   await page.keyboard.press('Escape')
 })
 
-test('Math Run: start sprint, switch to flow, and focus a times table', async ({ page }) => {
-  await page.goto('/games/math-run/')
+test('Math Run: play flow mode and focus a times table', async ({ page }) => {
+  await page.goto('/games/math-run/?mode=sprint')
+  await expect(page).not.toHaveURL(/mode=/)
+  await expect(page.locator('#mode-sprint')).toHaveCount(0)
+  await expect(page.locator('#mode-flow')).toHaveCount(0)
+  await expect(page.locator('#math-lane-bar')).toHaveCount(0)
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.locator('#math-overlay')).toBeHidden()
-  await page.getByRole('button', { name: 'Flow' }).click()
-  await expect(page).toHaveURL(/mode=flow/)
+  await page.keyboard.press('Space')
   await page.locator('#table-focus').selectOption('7')
   await expect(page).toHaveURL(/table=7/)
+  await expect(page).not.toHaveURL(/mode=/)
 })

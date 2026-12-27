@@ -38,11 +38,9 @@
       <div class="hud">
         <p>SCORE<strong id="math-score">0</strong></p>
         <p>STREAK<strong id="math-streak">0x</strong></p>
-        <p>ACCURACY<strong id="math-acc">100%</strong></p>
+        <p>BEST<strong id="math-best">0</strong></p>
         <p>LIVES<strong id="math-lives">3</strong></p>
         <div class="hud-tools">
-          <button class="chip" id="mode-sprint" type="button" aria-pressed="true">Sprint</button>
-          <button class="chip" id="mode-flow" type="button" aria-pressed="false">Flow</button>
           <select class="table-select" id="table-focus" aria-label="Focus times table">
             <option value="mix">Mix</option>
             <option value="2">2×</option>
@@ -61,30 +59,25 @@
       </div>
 
       <div class="fit" id="math-area">
-        <canvas id="math-canvas" width="960" height="540" tabindex="0" aria-label="Math Run. Pick the matching product lane in Sprint mode or jump across grid rectangles in Flow mode."></canvas>
+        <canvas id="math-canvas" width="960" height="540" tabindex="0" aria-label="Math Run. Jump across terracotta grid rectangles where rows × columns equals each product."></canvas>
         <div class="overlay" id="math-overlay">
           <h2 class="overlay-title" id="math-overlay-title">MATH RUN</h2>
-          <p class="overlay-sub" id="math-overlay-sub">Sprint across multiplication rectangles whose rows × columns build every product visually.</p>
+          <p class="overlay-sub" id="math-overlay-sub">Jump from grid to grid where rows × columns equals the product.</p>
           <div class="overlay-actions">
             <button class="btn" id="math-start-btn" type="button">Play</button>
           </div>
         </div>
       </div>
 
-      <div class="lane-bar" id="math-lane-bar" aria-label="Sprint lane controls">
-        <button type="button" data-lane="0">Top</button>
-        <button type="button" data-lane="1">Middle</button>
-        <button type="button" data-lane="2">Bottom</button>
-      </div>
       <p class="sr" id="math-status" role="status"></p>
     </main>
 
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <ul>
-        <li>Sprint mode: solve the equation at the top and steer the Sun Runner into the matching answer block using Up/Down, 1/2/3, or tapping the lane.</li>
-        <li>Flow mode: leap across terracotta grid blocks where the left height × top width equals the big number painted right on the block.</li>
-        <li>Use the table menu to drill Mix or focus on a single times table (2× through 12×).</li>
+        <li>Press Space, Up, W, or tap to jump (tap again in mid-air to double-jump) across terracotta grid blocks.</li>
+        <li>Each block shows its height (left) × width (top) as tiled unit squares, with the product painted in the center.</li>
+        <li>Use the table menu to run a Mix or focus on a single times table (2× through 12×).</li>
         <li>P pauses. Each streak boosts your speed and chime pitch.</li>
       </ul>
       <form method="dialog"><button class="btn">Play</button></form>
