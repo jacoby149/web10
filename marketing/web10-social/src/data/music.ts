@@ -7,7 +7,7 @@ export { musicTrackFromPost } from './musicTrack';
 /** Reserved group path segment. CollectionRecord.slug strips its first saved-. */
 export const SAVED_MUSIC_SLUG = 'saved-saved-music';
 
-const savedSlug = (tag: ListeningTag) => tag === 'podcast' ? 'saved-podcasts' : 'saved-music';
+const savedSlug = (tag: ListeningTag) => tag === 'podcast' ? 'saved-podcasts' : tag === 'shiur' ? 'saved-shiurim' : 'saved-music';
 
 export function findSavedMusicCollection(collections: CollectionRecord[], tag: ListeningTag = 'music'): CollectionRecord | undefined {
   return collections.find((collection) => collection.slug === savedSlug(tag));
@@ -86,7 +86,7 @@ export async function toggleSavedMusic(postId: string, saved: boolean, assertCur
   let groupId = findSavedMusicCollection(collections, tag)?.groupId;
   if (!groupId && !saved) {
     session.check();
-    groupId = await createCollection(tag === 'podcast' ? 'Saved Podcasts' : 'Saved Music', { slug: savedSlug(tag), assertCurrent: session.check });
+    groupId = await createCollection(tag === 'podcast' ? 'Saved Podcasts' : tag === 'shiur' ? 'Saved Shiurim' : 'Saved Music', { slug: savedSlug(tag), assertCurrent: session.check });
     session.check();
   }
   if (!groupId) throw new Error('Saved Music collection not found');

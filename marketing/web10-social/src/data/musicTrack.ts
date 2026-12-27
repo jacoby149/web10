@@ -1,4 +1,5 @@
 import { audioArtwork } from '@web10/discover/audio-artwork';
+import { resolveContentKind } from '@/lib/contentProfile';
 import { mediaRefId, type PostRecord, type MediaRecord } from './types';
 
 export interface MusicTrack {
@@ -6,10 +7,10 @@ export interface MusicTrack {
   readOnlySource?: boolean;
   post: PostRecord;
   media: MediaRecord;
-  /** The resolved cover for this track — the shared album-art precedence
+  /** The resolved cover for this track — the shared artwork precedence
    *  (the audio's own thumbnail, otherwise the post's supporting image,
-   *  never the recording itself). Feeds every in-app player surface and the
-   *  browser Media Session artwork (the phone's system media controls). */
+   *  otherwise the author/group profile photo, never the recording itself).
+   *  Feeds every in-app player surface and the browser Media Session artwork. */
   artworkUrl?: string;
 }
 
@@ -19,7 +20,15 @@ export const musicArtist = (track: MusicTrack) => track.post.group_identity?.nam
 
 /** Shared attachment gate; audience authorization belongs to the read path. */
 export function musicTrackFromPost(post: PostRecord, media: MediaRecord[], tag: ListeningTag = 'music'): MusicTrack | null {
-  if (listeningTag(post) !== tag || !post.tags?.includes(tag) || !post.media_refs?.length) return null;
+  if (tag === 'shiur') {
+    if (resolveContentKind(post) !== 'shiur' || !post.media_refs?.length) return null;
+  } else if (tag === 'music') {
+    const kind = resolveContentKind(post);
+    if (kind === 'shiur' || kind === 'general') return null;
+    if (listeningTag(post) !== 'music' || !(kind === 'music' || post.tags?.includes('music')) || !post.media_refs?.length) return null;
+  } else if (listeningTag(post) !== tag || !post.tags?.includes(tag) || !post.media_refs?.length) {
+    return null;
+  }
   const ids = new Set(post.media_refs.map(mediaRefId));
   if (ids.has('')) return null;
   const resolved = media.filter((m) => m._id && ids.has(m._id));
@@ -30,20 +39,26 @@ export function musicTrackFromPost(post: PostRecord, media: MediaRecord[], tag: 
   const track: MusicTrack = { post, media: playable[0] };
   // One shared selector keeps the in-app player and the phone's system media
   // controls on the same cover: the audio's own thumbnail, otherwise the
-  // post's supporting image, never the recording URL.
-  track.artworkUrl = audioArtwork(track.media, resolved);
+  // post's supporting image, otherwise the author/group profile photo, never
+  // the recording URL.
+  track.artworkUrl = audioArtwork(track.media, resolved, post.avatar_url);
   return track;
 }
 
-export type ListeningTag = 'music' | 'podcast';
-export const listeningTag = (post: PostRecord): ListeningTag => post.tags?.includes('podcast') ? 'podcast' : 'music';
-export const listeningPath = (tag: ListeningTag) => tag === 'podcast' ? '/podcasts' : '/music';
+export type ListeningTag = 'music' | 'podcast' | 'shiur';
+export const listeningTag = (post: PostRecord): ListeningTag => {
+  if (post.tags?.includes('podcast')) return 'podcast';
+  if (resolveContentKind(post) === 'shiur') return 'shiur';
+  return 'music';
+};
+export const listeningPath = (tag: ListeningTag) => tag === 'podcast' ? '/podcasts' : tag === 'shiur' ? '/shiurim' : '/music';
 
 /** Preserve the loaded board's order and source boundaries; no extra reads. */
 export function musicQueueFromPosts(posts: PostRecord[], mediaForPost: (post: PostRecord) => MediaRecord[], isForeign: (post: PostRecord) => boolean): MusicTrack[] {
   const seen = new Set<string | undefined>();
   return posts.flatMap(post => {
-    const track = musicTrackFromPost(post, mediaForPost(post));
+    const targetTag = listeningTag(post) === 'shiur' ? 'shiur' : 'music';
+    const track = musicTrackFromPost(post, mediaForPost(post), targetTag);
     if (!track || !musicTrackKey(track) || seen.has(musicTrackKey(track))) return [];
     seen.add(musicTrackKey(track));
     return [{ ...track, readOnlySource: isForeign(post) }];

@@ -32,13 +32,16 @@ function Artwork({ track, className }: { track?: MusicTrack; className?: string 
 
 export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
   const podcasts = tag === 'podcast';
-  const brand = podcasts ? 'Podcasts' : 'Music';
+  const shiurim = tag === 'shiur';
+  const brand = podcasts ? 'Podcasts' : shiurim ? 'Shiurim' : 'Music';
   const category = brand.toLowerCase();
+  const itemSingular = podcasts ? 'episode' : shiurim ? 'shiur' : 'track';
+  const itemPlural = podcasts ? 'episodes' : shiurim ? 'shiurim' : 'tracks';
   const savedLabel = `Saved ${brand}`;
   const path = listeningPath(tag);
   const navigate = useNavigate();
-  const readTrack = (id: string) => podcasts ? readMusicTrack(id, tag) : readMusicTrack(id);
-  const readPage = (offset: number) => podcasts ? readMusicPage(30, offset, tag) : readMusicPage(30, offset);
+  const readTrack = (id: string) => tag === 'music' ? readMusicTrack(id) : readMusicTrack(id, tag);
+  const readPage = (offset: number) => tag === 'music' ? readMusicPage(30, offset) : readMusicPage(30, offset, tag);
   const tuned = useTunedSurface(tag);
   const music = useMusic();
   const musicRef = useRef(music);
@@ -192,7 +195,7 @@ export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
     // 403s into the unavailable state. I3 is the access control, not this gate.
     if (!activeCollection || (!signedIn && view !== 'playlists')) return;
     setPlaylistLoading(true);
-    (podcasts ? readMusicCollection(activeCollection, tag) : readMusicCollection(activeCollection)).then(result => { if (!cancelled) setPlaylist(result); })
+    (tag === 'music' ? readMusicCollection(activeCollection) : readMusicCollection(activeCollection, tag)).then(result => { if (!cancelled) setPlaylist(result); })
       .catch(() => { if (!cancelled) setPlaylistError('This playlist is private or no longer available.'); })
       .finally(() => { if (!cancelled) setPlaylistLoading(false); });
     return () => { cancelled = true; };
@@ -254,7 +257,7 @@ export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
       // the meantime — never reselect over it (one queue entry per track).
       if (targetCurrent()) return;
       if (track) musicRef.current.select(track);
-      else setLinkError(podcasts ? 'This episode is unavailable or is no longer a podcast.' : 'This track is unavailable or is no longer music.');
+      else setLinkError(podcasts ? 'This episode is unavailable or is no longer a podcast.' : shiurim ? 'This shiur is unavailable or is no longer a shiur.' : 'This track is unavailable or is no longer music.');
     }).catch(() => { if (!cancelled) { setTrackPending(false); setLinkError('This track could not be opened.'); } });
     return () => { cancelled = true; };
   }, [trackId, session, isHomeSource, sourceNorm]);
@@ -309,7 +312,7 @@ export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
     mutationInFlight.current = true;
     setBusy(id); setNotice('');
     try {
-      await (podcasts ? toggleSavedMusic(id, wasSaved, assertCurrent, tag) : toggleSavedMusic(id, wasSaved, assertCurrent));
+      await (tag === 'music' ? toggleSavedMusic(id, wasSaved, assertCurrent) : toggleSavedMusic(id, wasSaved, assertCurrent, tag));
       assertCurrent();
       setNotice(wasSaved ? `Removed from ${savedLabel}.` : `Added to ${savedLabel}.`);
       setLibraryVersion(value => value + 1);
@@ -404,17 +407,17 @@ export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
     } catch (error) { if (!(error instanceof DOMException && error.name === 'AbortError')) setNotice('Could not share this track. Try again.'); }
   }
 
-  return <div data-testid={podcasts ? 'podcasts-screen' : 'music-screen'} className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-8 sm:py-8">
+  return <div data-testid={podcasts ? 'podcasts-screen' : shiurim ? 'shiurim-screen' : 'music-screen'} className="mx-auto w-full max-w-6xl px-4 py-4 sm:px-8 sm:py-8">
     {view === 'explore' && !panel && tuned.panel}
     {menuTrack && <MusicTrackMenu track={menuTrack} saved={savedIds.has(menuTrack.post._id!)} signedIn={signedIn} disabled={!!busy || !libraryReady || !!libraryError} message={notice || libraryError} onClose={() => change({ menu: null }, true)} onNext={() => { music.enqueue(menuTrack, true); setNotice('Added to play next.'); change({ menu: null }, true); }} onQueue={() => { music.enqueue(menuTrack); setNotice('Added to queue.'); change({ menu: null }, true); }} onSave={() => save(menuTrack)} onPlaylist={() => { change({ menu: null }, true); openSave(menuTrack.post); }} onShare={() => share(menuTrack)} />}
     {shareOpen && shareCollection && token && <ShareCollectionSheet name={shareCollection.name || 'Playlist'} url={shareUrl} visibility={shareCollection.visibility} canMakePublic onMakePublic={async () => { await setCollectionVisibility(shareCollection.groupId, 'public'); setLibraryVersion(value => value + 1); }} onShared={kind => setNotice(kind === 'copied' ? 'Playlist link copied.' : 'Playlist shared.')} onClose={() => setShareOpen(false)} testId="music-share-playlist" />}
     {!panel && <header className="flex flex-wrap items-end justify-between gap-4">
-      <div><p className="mb-2 hidden items-center gap-2 text-xs font-medium uppercase tracking-widest text-brand-300 sm:flex"><Headphones className="h-4 w-4" /> Your listening room</p><h1 className="font-display text-2xl font-bold tracking-tight sm:text-4xl">{brand}</h1><p className="mt-2 hidden text-sm text-muted-foreground sm:block">{podcasts ? 'Interviews, conversations, and stories worth listening to.' : 'Find your next favorite. Make it yours.'}</p></div>
-      <div className="w-full sm:w-72"><label htmlFor="music-search" className="mb-2 block text-xs text-muted-foreground">Search {category} &amp; your playlists</label><div className="flex items-center gap-2 rounded border border-border bg-surface px-3"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><input id="music-search" value={query} onChange={event => change({ q: event.target.value || null }, true)} placeholder={podcasts ? 'Episodes, creators, playlists' : 'Tracks, artists, playlists'} className={cn('h-11 w-full min-w-0 rounded bg-transparent text-sm placeholder:text-muted-foreground', focus)} />{query && <button aria-label={`Clear ${category} search`} className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-sm', focus)} onClick={() => change({ q: null })}><X className="h-4 w-4" /></button>}</div></div>
+      <div><p className="mb-2 hidden items-center gap-2 text-xs font-medium uppercase tracking-widest text-brand-300 sm:flex"><Headphones className="h-4 w-4" /> Your listening room</p><h1 className="font-display text-2xl font-bold tracking-tight sm:text-4xl">{brand}</h1><p className="mt-2 hidden text-sm text-muted-foreground sm:block">{podcasts ? 'Interviews, conversations, and stories worth listening to.' : shiurim ? 'Audio and video shiurim from your speakers and groups.' : 'Find your next favorite. Make it yours.'}</p></div>
+      <div className="w-full sm:w-72"><label htmlFor="music-search" className="mb-2 block text-xs text-muted-foreground">Search {category} &amp; your playlists</label><div className="flex items-center gap-2 rounded border border-border bg-surface px-3"><Search className="h-4 w-4 shrink-0 text-muted-foreground" /><input id="music-search" value={query} onChange={event => change({ q: event.target.value || null }, true)} placeholder={podcasts ? 'Episodes, creators, playlists' : shiurim ? 'Shiurim, speakers, playlists' : 'Tracks, artists, playlists'} className={cn('h-11 w-full min-w-0 rounded bg-transparent text-sm placeholder:text-muted-foreground', focus)} />{query && <button aria-label={`Clear ${category} search`} className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-sm', focus)} onClick={() => change({ q: null })}><X className="h-4 w-4" /></button>}</div></div>
     </header>}
 
     {!panel && <nav aria-label={`${brand} views`} className="my-4 flex flex-wrap gap-1 border-b border-border pb-3 sm:my-6 sm:gap-2 sm:pb-4">
-      {[['explore', 'Explore', Disc3], ['saved', savedLabel, Bookmark], ['playlists', 'Playlists', ListMusic]].map(([key, label, Icon]) => <Button key={key as string} variant={view === key && !panel ? 'brand_subtle' : 'ghost'} className={cn('h-11 gap-2 px-3', podcasts && 'max-sm:gap-1.5 max-sm:px-2')} onClick={() => change({ view: key === 'explore' ? null : key as string, collection: null, panel: null })} aria-current={view === key && !panel ? 'page' : undefined}>{typeof Icon !== 'string' && <Icon className="h-4 w-4" />}{label as string}</Button>)}
+      {[['explore', 'Explore', Disc3], ['saved', savedLabel, Bookmark], ['playlists', 'Playlists', ListMusic]].map(([key, label, Icon]) => <Button key={key as string} variant={view === key && !panel ? 'brand_subtle' : 'ghost'} className={cn('h-11 gap-2 px-3', (podcasts || shiurim) && 'max-sm:gap-1.5 max-sm:px-2')} onClick={() => change({ view: key === 'explore' ? null : key as string, collection: null, panel: null })} aria-current={view === key && !panel ? 'page' : undefined}>{typeof Icon !== 'string' && <Icon className="h-4 w-4" />}{label as string}</Button>)}
     </nav>}
     {notice && !menuTrack && <p role="status" className="mb-4 rounded border border-border bg-surface px-4 py-3 text-sm">{notice}</p>}
     {linkError && <p role="alert" className="mb-4 text-sm text-danger">{linkError} <Button variant="ghost" onClick={() => change({ track: null, panel: null })}>Back to {category}</Button></p>}
@@ -440,8 +443,8 @@ export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
               names that instead of faking the empty session. The skeleton
               reserves the artwork's footprint so nothing shifts on land. */}
           <div className="h-56 w-56 animate-pulse rounded bg-elevated sm:h-64 sm:w-64" />
-          <p className="mt-6 text-sm text-muted-foreground">Loading your {podcasts ? 'episode' : 'track'}…</p>
-        </div> : <p className="rounded border border-border p-8 text-muted-foreground">Choose {podcasts ? 'an episode' : 'a track'} to start listening.</p>}
+          <p className="mt-6 text-sm text-muted-foreground">Loading your {itemSingular}…</p>
+        </div> : <p className="rounded border border-border p-8 text-muted-foreground">Choose {podcasts ? 'an episode' : shiurim ? 'a shiur' : 'a track'} to start listening.</p>}
       </div>
       {panel === 'comments' ? current && <section data-testid="music-comments" data-replay-private={current.post.visibility !== 'public' ? '' : undefined} className="min-w-0 rounded-lg border border-border bg-surface py-4"><header className="px-4 pb-4"><p className="text-xs text-brand-300">The conversation</p><h2 className="mt-2 font-display text-xl">{title(current)}</h2>{current.post.text && <PostBody text={current.post.text} density="light" className="mt-2" />}</header><MusicComments key={`${session}:${current.post._id}`} track={current} signedIn={signedIn} highlightedCommentId={params.get('comment') || undefined} /></section> : <div className={cn('rounded-lg border border-border bg-surface p-4 sm:p-6', panel !== 'queue' && 'hidden lg:block')}><div className="mb-4 flex items-center justify-between"><h2 className="font-display text-2xl">Your queue</h2><span className="text-xs text-muted-foreground">{music.queue.length} tracks</span></div><p className="mb-6 text-sm text-muted-foreground">Just this listening session. Your playlists stay unchanged.</p>
         {!music.queue.length && <p className="py-8 text-sm text-muted-foreground">Use Play next or Add to queue on any track.</p>}
@@ -457,12 +460,12 @@ export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
           {libraryReady && !filteredCollections.length && !libraryError && <p className="py-8 text-sm text-muted-foreground">{q ? 'No playlists match your search.' : 'Make a playlist for a mood, a late night, or the long way home.'}</p>}
         </section> : <>
           {featured && <section className="mb-8 hidden items-center justify-between gap-4 overflow-hidden rounded-lg border border-border bg-gradient-to-br from-brand-muted/60 via-surface to-background p-4 sm:flex sm:p-6">
-            <div className="min-w-0"><p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand-300">{podcasts ? 'New episodes' : 'New in the mix'}</p><h2 className="font-display text-2xl sm:text-3xl">{podcasts ? 'Put on a conversation.' : 'Set the tone.'}</h2><p className="mt-2 hidden text-sm text-muted-foreground sm:block">{podcasts ? 'Start with the latest episodes.' : 'A few new tracks for your next listening session.'}</p><Button variant="brand" className="mt-4 h-11 gap-2" onClick={() => { music.play(tracks[0], tracks); change({ track: tracks[0].post._id || null, panel: 'player' }); }}><Play className="h-4 w-4" />Start listening</Button></div>
+            <div className="min-w-0"><p className="mb-2 text-xs font-medium uppercase tracking-widest text-brand-300">{podcasts ? 'New episodes' : shiurim ? 'Latest shiurim' : 'New in the mix'}</p><h2 className="font-display text-2xl sm:text-3xl">{podcasts ? 'Put on a conversation.' : shiurim ? 'Start learning.' : 'Set the tone.'}</h2><p className="mt-2 hidden text-sm text-muted-foreground sm:block">{podcasts ? 'Start with the latest episodes.' : shiurim ? 'Audio and video shiurim, all in one place.' : 'A few new tracks for your next listening session.'}</p><Button variant="brand" className="mt-4 h-11 gap-2" onClick={() => { music.play(tracks[0], tracks); change({ track: tracks[0].post._id || null, panel: 'player' }); }}><Play className="h-4 w-4" />Start listening</Button></div>
             <button className={cn('relative w-28 shrink-0 overflow-hidden rounded transition-transform hover:scale-105 motion-reduce:transform-none sm:w-40', focus)} aria-label={`Listen to ${title(featured)}`} onClick={() => start(featured)}><Artwork track={featured} /></button>
           </section>}
-          <section aria-label={podcasts ? 'Podcast episodes' : 'Music tracks'} data-replay-private={view !== 'explore' && collectionVisibility !== 'public' ? '' : undefined}>
+          <section aria-label={podcasts ? 'Podcast episodes' : shiurim ? 'Shiurim list' : 'Music tracks'} data-replay-private={view !== 'explore' && collectionVisibility !== 'public' ? '' : undefined}>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="font-display text-2xl">{view === 'saved' ? savedLabel : view === 'playlists' ? playlist.name || 'Playlist' : q ? 'Search results' : podcasts ? 'Latest episodes' : 'Fresh in your headphones'}</h2><p className="mt-1 text-xs text-muted-foreground">{query ? <>Results for <span className="text-foreground">{query}</span>. </> : null}{view === 'explore' ? `Search covers loaded ${podcasts ? 'episodes, titles and creators' : 'tracks, titles and artists'}. Load more to explore further.` : `Playable ${podcasts ? 'episodes' : 'music'} from this web10 collection.`}</p></div>
+              <div><h2 className="font-display text-2xl">{view === 'saved' ? savedLabel : view === 'playlists' ? playlist.name || 'Playlist' : q ? 'Search results' : podcasts ? 'Latest episodes' : shiurim ? 'All shiurim' : 'Fresh in your headphones'}</h2><p className="mt-1 text-xs text-muted-foreground">{query ? <>Results for <span className="text-foreground">{query}</span>. </> : null}{view === 'explore' ? `Search covers loaded ${podcasts ? 'episodes, titles and creators' : shiurim ? 'shiurim, titles and speakers' : 'tracks, titles and artists'}. Load more to explore further.` : `Playable ${podcasts ? 'episodes' : shiurim ? 'shiurim' : 'music'} from this web10 collection.`}</p></div>
               <div className="flex flex-wrap items-center gap-2">{view !== 'explore' && shareCollection && token && <Button variant="outline" className="h-11 gap-2" data-testid="music-share-playlist" onClick={() => setShareOpen(true)}><Share2 className="h-4 w-4" />Share playlist</Button>}{filtered.length > 0 && <Button variant="brand_subtle" className="h-11 gap-2" onClick={() => { music.play(filtered[0], filtered); change({ track: filtered[0].post._id || null, panel: 'player' }); }}><Play className="h-4 w-4" />Play all</Button>}</div>
             </div>
             {view === 'playlists' && !externalPlaylists && shareCollection && token && <Link className={cn('mb-4 inline-flex h-11 items-center gap-2 rounded text-sm text-brand-300', focus)} to={`/u/${encodeURIComponent(token.username)}/saved/${encodeURIComponent(shareCollection.groupId)}`}>Manage collection &amp; order<ArrowUpRight className="h-4 w-4" /></Link>}
@@ -471,7 +474,7 @@ export default function MusicScreen({ tag = 'music' }: { tag?: ListeningTag }) {
             {(view === 'explore' ? loading && !tracks.length : playlistLoading || !libraryReady) ? <div className="space-y-3" aria-label="Loading music">{[0, 1, 2, 3].map(n => <div key={n} className="h-20 animate-pulse rounded bg-elevated" />)}</div> : <div className="divide-y divide-border">{filtered.map((track, index) => <article key={musicTrackKey(track)} data-replay-private={track.post.visibility !== 'public' ? '' : undefined} className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded px-2 py-3 sm:flex-nowrap sm:px-3', current && musicTrackKey(current) === musicTrackKey(track) ? 'bg-brand-muted/40' : 'hover:bg-surface')}>
               <button data-testid="music-track-card" aria-label={`Play ${title(track)}`} onClick={() => start(track)} className={cn('flex min-w-0 flex-1 items-center gap-3 rounded text-left sm:gap-4', focus)}><span className="hidden w-5 text-center text-xs tabular-nums text-muted-foreground sm:block">{current && musicTrackKey(current) === musicTrackKey(track) && music.isPlaying ? <Pause className="h-4 w-4 text-brand-300" /> : index + 1}</span><Artwork track={track} className="w-12" /><span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{title(track)}</span><span className="mt-1 flex items-center gap-1 text-xs text-muted-foreground"><span className="truncate">{artist(track)}</span><span className="shrink-0 tabular-nums">· {time(track.media.duration_seconds || 0)}</span></span></span></button>{actions(track)}
             </article>)}</div>}
-            {!loading && !playlistLoading && (view === 'explore' || libraryReady) && !filtered.length && !(view === 'explore' ? error : playlistError || libraryError) && <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center"><Music className="mx-auto mb-3 h-8 w-8 text-brand-300" strokeWidth={1} /><p className="text-sm text-muted-foreground">{q ? `No ${podcasts ? 'episodes' : 'tracks'} match your search.` : view === 'saved' ? `Your favorites start here. Save ${podcasts ? 'an episode' : 'a track'} to add it to ${savedLabel}.` : view === 'playlists' ? `No playable ${category} in this collection yet. Add ${podcasts ? 'an episode' : 'a track'} from Explore.` : `No ${category} yet. Be the first to share ${podcasts ? 'an episode' : 'a track'}.`}</p></div>}
+            {!loading && !playlistLoading && (view === 'explore' || libraryReady) && !filtered.length && !(view === 'explore' ? error : playlistError || libraryError) && <div className="rounded-lg border border-dashed border-border px-6 py-12 text-center"><Music className="mx-auto mb-3 h-8 w-8 text-brand-300" strokeWidth={1} /><p className="text-sm text-muted-foreground">{q ? `No ${itemPlural} match your search.` : view === 'saved' ? `Your favorites start here. Save ${podcasts ? 'an episode' : shiurim ? 'a shiur' : 'a track'} to add it to ${savedLabel}.` : view === 'playlists' ? `No playable ${category} in this collection yet. Add ${podcasts ? 'an episode' : shiurim ? 'a shiur' : 'a track'} from Explore.` : `No ${category} yet. Be the first to share ${podcasts ? 'an episode' : shiurim ? 'a shiur' : 'a track'}.`}</p></div>}
             {view === 'explore' && tuned.enabled && loading && tracks.length > 0 && !hasMore && <p role="status" className="mt-6 text-center text-sm text-muted-foreground">Loading more {category}…</p>}
             {view === 'explore' && hasMore && <div className="mt-6 text-center"><Button variant="outline" className="h-11" disabled={loading} onClick={loadMore}>{loading ? `Loading ${category}...` : `Explore more ${category}`}</Button></div>}
           </section>

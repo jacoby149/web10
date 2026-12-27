@@ -109,11 +109,20 @@ automatic authorized renewal. Native-browser fixture evidence is not acceptance
 of a particular production recording.
 
 The feed presentation uses the track's resolved thumbnail as cover art, or a
-resolved supporting image when no thumbnail exists. Audio URLs and author
-avatars are never covers. Reserve the square while loading; missing/failed art
+resolved supporting image when no thumbnail exists, and otherwise the authoring
+group or account's profile photo (`audioArtwork(media, items, authorAvatarUrl)`).
+Audio URLs are never covers. Reserve the square while loading; missing/failed art
 uses a disc fallback. The card receives the post title and current author label
 from its consumer; these are display metadata, not access authority. Updating
 only artwork/labels must not remount or restart the audio transport.
+
+Under partner builds with `VITE_CONTENT_PROFILE=torah`, media posts carry
+`content_kind` (`shiur` | `music` | `general`), Shorts switches to duration
+(`< 600s`, any orientation), `/shiurim` shows every `shiur` post (audio, full
+video, short video), `/music` shows only `music` posts, navigation order is
+`Feed`, `Video`, `Shorts`, `Shiurim`, `Music` (mobile keeps `Music` in More),
+and audio cards render `SHIUR` + `#shiur` or `MUSIC` + `#music` from kind.
+Default `social.web10.app` builds leave existing behavior unchanged.
 
 ### Dedicated listening destination
 
