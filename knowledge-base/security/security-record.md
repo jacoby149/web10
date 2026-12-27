@@ -18,6 +18,9 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 ## Group contract update authorization (`POST /v3/groups/update`, 27.12.2026) — bounded local fix, OPEN
 
 `openrouter/google/gemini-helium` replaces the membership-only check in `update_group` (`api/app/v3/endpoints/groups.py:237-250`) with `_require_group_permission(data.group_id, user, "manageRoles", provider=provider)`, matching `getGroupsManages` and D58/D84. Before: a plain `member` could overwrite `roles`, `join_policy`, `discoverable`, `tags`, and `membership_visibility` (5/5 repros returned HTTP 200). After: 5/5 denied with HTTP 401 (`exceptions.CRUD`, `update_group` not called); owner with `manageRoles` still returns HTTP 200. Local pytest + Ruff pass; connected E2E, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+## ClickHouse string-literal backslash escaping (`safe_query.py` / `clickhouse.py`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` replaces quote-only `'`→`''` escaping in `_quote_group_ids`, `member_key`, `collection_name` (`api/app/v3/services/safe_query.py`), `read_docs_by_ref` (`refs`, `cursor`), and `read_ref_counts_by_ref` (`refs`) (`api/app/v3/services/clickhouse.py`) with `quote_sql_string()` (`exp.Literal.string(...).sql(dialect=DIALECT)`). Before: trailing `\` broke out of single-quoted ClickHouse literals in `sqlglot`'s tokenizer/parser (2/2 repros failed). After: literals round-trip intact as exact string values. `CreateGroup.name` slug validation, `SETTINGS` rejection, independent review, and live ClickHouse checks remain OPEN; no L1–L4 pass is claimed.
 
 ## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
 

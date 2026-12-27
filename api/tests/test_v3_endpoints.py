@@ -2304,6 +2304,39 @@ class TestAppsList:
         assert resp.status_code == 200
 
 
+class TestClearUnapprovedAppsEndpoint:
+    def test_clear_all_requires_admin_and_returns_count(self, client, token):
+        with (
+            patch("app.v3.endpoints.appstore.check_admin") as mock_admin,
+            patch("app.v3.services.clickhouse.clear_unapproved_apps", return_value=3) as mock_clear,
+        ):
+            resp = client.post("/v3/apps/clear-unapproved", json={"token": token})
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "cleared", "cleared": 3}
+        mock_admin.assert_called_once()
+        mock_clear.assert_called_once_with(url=None)
+
+    def test_clear_single_passes_url(self, client, token):
+        with (
+            patch("app.v3.endpoints.appstore.check_admin"),
+            patch("app.v3.services.clickhouse.clear_unapproved_apps", return_value=1) as mock_clear,
+        ):
+            resp = client.post(
+                "/v3/apps/clear-unapproved",
+                json={"token": token, "url": "https://social.web10.app/u/alice"},
+            )
+        assert resp.status_code == 200
+        assert resp.json() == {"status": "cleared", "cleared": 1}
+        mock_clear.assert_called_once_with(url="https://social.web10.app/u/alice")
+
+    def test_clear_denied_for_non_admin(self, client, token):
+        from app import exceptions
+
+        with patch("app.v3.endpoints.appstore.check_admin", side_effect=exceptions.NOT_ADMIN):
+            resp = client.post("/v3/apps/clear-unapproved", json={"token": token})
+        assert resp.status_code == exceptions.NOT_ADMIN.status_code
+
+
 class TestAppsDetail:
     """GET /v3/apps/detail — the product page payload (D52)."""
 

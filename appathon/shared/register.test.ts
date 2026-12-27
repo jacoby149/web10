@@ -1,21 +1,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerStoreApp } from './register'
 
-function mockPage({ href, hostname, title = 'Tetris · web10 games', description = 'Classic falling blocks.', icon = 'icon.svg', apiMeta }: {
+function mockPage({ href, hostname, title = 'Tetris · web10 games', description = 'Classic falling blocks.', icon = 'icon.svg', apiMeta, manifestHref }: {
   href: string
   hostname: string
   title?: string
   description?: string
   icon?: string
   apiMeta?: string
+  manifestHref?: string
 }) {
   vi.stubGlobal('window', { location: { href, hostname } })
   vi.stubGlobal('document', {
     title,
+    baseURI: href,
     querySelector(selector: string) {
       if (selector === 'meta[name="web10-api"]') return apiMeta ? { content: apiMeta } : null
       if (selector === 'meta[name="description"]') return { content: description }
       if (selector === 'link[rel="icon"]') return { getAttribute: () => icon }
+      if (selector === 'link[rel="manifest"]') return manifestHref ? { getAttribute: () => manifestHref } : null
       return null
     },
   })
@@ -68,5 +71,32 @@ describe('App Store registration', () => {
     mockPage({ href: 'https://custom.example/games/snake/', hostname: 'custom.example', apiMeta: 'https://node.example/' })
     registerStoreApp()
     expect(fetchSpy).toHaveBeenCalledWith('https://node.example/v3/apps/register', expect.anything())
+  })
+
+  it('resolves the app root from a same-origin manifest link on nested routes', () => {
+    const fetchSpy = vi.fn(() => Promise.resolve({ status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    mockPage({
+      href: 'https://games.web10.app/games/tetris/level/4?mode=marathon',
+      hostname: 'games.web10.app',
+      manifestHref: '/games/tetris/manifest.json',
+    })
+    registerStoreApp()
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(String(init.body)).body.url).toBe('https://games.web10.app/games/tetris/')
+    expect(JSON.parse(String(init.body)).body.icon_url).toBe('https://games.web10.app/games/tetris/icon.svg')
+  })
+
+  it('ignores cross-origin manifest links', () => {
+    const fetchSpy = vi.fn(() => Promise.resolve({ status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    mockPage({
+      href: 'https://games.web10.app/games/snake/',
+      hostname: 'games.web10.app',
+      manifestHref: 'https://other.example/manifest.json',
+    })
+    registerStoreApp()
+    const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
+    expect(JSON.parse(String(init.body)).body.url).toBe('https://games.web10.app/games/snake/')
   })
 })

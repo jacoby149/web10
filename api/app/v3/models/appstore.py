@@ -32,3 +32,8 @@ class ApproveApp(BaseModel):
     url: str
     approved: bool = True
     reviewer_note: str = ""
+
+
+class ClearUnapprovedApps(BaseModel):
+    token: str
+    url: str | None = None

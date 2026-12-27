@@ -867,7 +867,8 @@ ugly, it breaks phase-4 theming.
 ### Social blue accent
 
 D127 overrides the shared violet brand steps in `marketing/web10-social/`
-only. Keep the zinc canvases, System / Light / Dark behavior, semantic colors,
+and (since 6.63.0) `appathon/` (`shared/tokens.css`, `shared/account.css`,
+`drive/` icons & UI). Keep the zinc canvases, System / Light / Dark behavior, semantic colors,
 and authored media or text-tile colors. Use Social's blue for solid actions
 with `#fafafa` labels, and the theme-specific text steps for links and labels.
 Media islands retain dark background and text steps even in Light mode.
