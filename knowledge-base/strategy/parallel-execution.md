@@ -39,6 +39,7 @@ small product tasks; no rack run or implementation is admitted by this note.
 **Owns:** deployment workflow, rack deploy/smoke scripts, and deployment runbook. Live ingress and SSH enrollment are separate operational changes.
 - Migration receipts and remaining gates: [Debian cutover plan](../../ubuntu-deployment/DEBIAN-CUTOVER.md).
 - [✓ 6.40.1 local] **DEBIAN-DEPLOY-SOURCE** — retain the effective MinIO password, verify exact branch-tip and served commit, and support separate pinned SSH targets without retargeting the legacy jobs. Gates: workflow lint and isolated deployment controls. No live route or secret change.
+- [✓ 6.63.8 source] **DEBIAN-DEPLOY-BINDINGS** — bind hosted deploys to the live Debian volumes, refuse shared volumes, build before replacing containers, and restrict deploy keys to one command. Gates: isolated deploy tests on Linux. Enrollment is tracked below.
 - [ ] **DEBIAN-HOSTED-DEV** — provision the dedicated Debian dev checkout and private ingress, enroll the dev SSH settings only, then verify a real `dev` push lands on Debian and reports the pushed commit. Owns deployment workflow and private dev runtime only. Acceptance: hosted Actions run succeeds, smoke reaches Debian dev, and live Debian production remains undisturbed.
 
 ### Lane: rack-hardening

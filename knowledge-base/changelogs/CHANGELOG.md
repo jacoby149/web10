@@ -1,3 +1,6 @@
+6.63.8 || 27.12.2026
+fix(deploy): point hosted deploys at the Debian data and lock down the deploy key. Adds `docker-compose.debian-{dev,prod}.yml`, which bind each stack to the external volumes and networks created by the 23–24.12.2026 cutover; without them the first deploy would have started a second, empty stack. `deploy-remote.sh` refuses to run while another stack uses the same volume and builds before touching running containers. `deploy-entry.sh` limits each GitHub key to submitting a commit SHA for its own branch tip. `deploy.yml` drops the retired Ubuntu target and the third-party SSH action, and pins the host key. Also logs the six security fixes backported to the prod API. Enrollment and the first hosted run remain open.
+
 6.63.7 || 27.12.2026
 fix(demo): pass `VITE_CONTENT_PROFILE` (`CONTENT_PROFILE` in the stack env; empty = off) through Social's Dockerfile and the ecosystem compose file, so a demo build can turn on the Torah content profile. Carries the `whitelabel-demo/scripts/reclassify_and_backdate_demo.py` fixes found while running it on VM 103: group slug and group-name lookup, `media_metadata` MIME types, `body.tags`, tolerant title matching, and an explicit ClickHouse database. The live VM 103 run is recorded in `whitelabel-demo/OPS-LOG.md`. No `api/` changes.
 
