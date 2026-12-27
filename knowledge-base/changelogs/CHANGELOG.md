@@ -1,3 +1,6 @@
+6.63.5 || 27.12.2026
+fix(security): reject non-`http(s)` URL schemes in `POST /v3/preview/render` (`api/app/v3/endpoints/preview.py`). `html.escape` alone does not block `javascript:`, `data:`, or `vbscript:` inside `<a href="...">` / meta tags. Added `_validate_http_url` (via `urllib.parse.urlsplit`) requiring absolute `http`/`https` URLs with non-empty `netloc` and no control chars/surrounding whitespace for both `url` and `image`, with red→green regression tests in `api/tests/test_preview_render.py`. Authored with `openrouter/google/gemini-helium`.
+
 6.63.4 || 27.12.2026
 fix(security): block local delegated tokens on mutating `/v3/app-contracts/*` routes, parse `Origin` strictly with `urlsplit`, and preserve delegated contracts in `cleanup_stale_app_contracts`. Previously `_contract_principal` blocked delegated tokens only for foreign (`"/" in user`) callers, `_is_authenticator_origin` used naive string splitting (allowing extra paths), and `cleanup_stale_app_contracts` matched delegated contracts (`allowed_origin = ''`) without carrying `client_id`. Added red→green tests in `api/tests/test_foreign_app_contracts.py`. Authored with `openrouter/google/gemini-helium`.
 
