@@ -20,7 +20,8 @@ const $ = <T extends Element = HTMLElement>(selector: string): T => document.que
 const canvas = $<HTMLCanvasElement>('#world-canvas')
 const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
-const seedInput = $<HTMLInputElement>('#seed'), openInput = $<HTMLInputElement>('#open-file')
+const openInput = $<HTMLInputElement>('#open-file')
+const createDialog = $<HTMLDialogElement>('#create-dialog'), createForm = $<HTMLFormElement>('#create-form'), createNameInput = $<HTMLInputElement>('#create-name')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
 const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog')
 const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
@@ -43,6 +44,10 @@ let world: World, light: Light, ledger: Ledger
 /** Which save this is, when several grow from one world number. */
 let slot0 = ''
 let title = ''
+let explicitSave = false
+let lastSavedKey = ''
+let createType: WorldType = 'skylands'
+const AUTOSAVE_MS = 3000
 let dirty: number[] = []
 const body: Body = { position: [0, 0, 0], velocity: [0, 0, 0], grounded: false, flying: false }
 let yaw = 0, pitch = 0
@@ -83,14 +88,16 @@ function writeUrl(push: boolean): void {
   if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
 
-const nameFor = (type: WorldType, seed: number): string => `${NAMES[type]} ${seed}`
-interface Entry { type: WorldType; seed: number; slot?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string }
+const nameFor = (type: WorldType): string => store.defaultWorldName(type)
+interface Entry { type: WorldType; seed: number; slot?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string; explicit?: boolean }
 
-function enter({ type, seed, slot = '', hour: wanted = null, push = false, file, card, name }: Entry): void {
+function enter({ type, seed, slot = '', hour: wanted = null, push = false, file, card, name, explicit = false }: Entry): void {
   keep()
   const saved = file ? null : storage && store.load(storage, type, seed, slot)
   slot0 = slot
-  title = card?.name ?? name ?? (saved?.name || nameFor(type, seed))
+  explicitSave = explicit || !!saved || !!file || !!card
+  lastSavedKey = ''
+  title = card?.name ?? name ?? (saved?.name || nameFor(type))
   world = new World(type, seed)
   ledger = new Ledger()
   const runs: Array<[Run[], boolean]> = saved?.own ? [[saved.others!, false], [saved.own, true]] : [[(file ?? saved?.document)?.edits.map(([start, length, block]) => [start, length, block, file ? Date.now() : 1] as Run) ?? [], true]]
@@ -118,9 +125,7 @@ function enter({ type, seed, slot = '', hour: wanted = null, push = false, file,
   renderChatFeed()
   touched()
   writeUrl(push)
-  seedInput.value = String(seed)
   nameInput.value = title
-  for (const button of document.querySelectorAll<HTMLElement>('[data-type]')) button.setAttribute('aria-pressed', String(button.dataset.type === type))
   canvas.setAttribute('aria-label', title)
 }
 
@@ -170,14 +175,38 @@ function touched(): void {
   refresh()
 }
 
+function currentPose(): store.Pose {
+  return {
+    position: body.position.map((v) => Math.round(v * 100) / 100) as Cell,
+    yaw: Math.round(yaw * 1000) / 1000,
+    pitch: Math.round(pitch * 1000) / 1000,
+    flying: body.flying,
+  }
+}
+
 function keep(): void {
   clearTimeout(saveTimer)
   saveTimer = 0
-  if (!world || !storage) return
-  if (!changed && !online.net) { store.forget(storage, world.type, world.seed, slot0); return }
-  const pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
+  if (!world || !storage || gate) return
+  if (!changed && !explicitSave && !online.net) {
+    const moved = Math.hypot(body.position[0] - world.spawn[0], body.position[2] - world.spawn[2])
+    if (moved < 2) { store.forget(storage, world.type, world.seed, slot0); return }
+    explicitSave = true
+  }
+  const pose = currentPose()
   const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now(), name: title, own: ledger.own(), others: ledger.others(world.blocks), net: online.net }, slot0)
-  if (!ok && !warned) { warned = true; toast(online.net ? 'This browser is full, so this world is only on web10.' : 'This browser has no room left. Sign in to keep this on web10.', 6000) }
+  if (ok) lastSavedKey = store.poseSignature(pose, hour, changed, title)
+  else if (!warned) { warned = true; toast(online.net ? 'This browser is full, so this world is only on web10.' : 'This browser has no room left. Sign in to keep this on web10.', 6000) }
+}
+
+/** Periodic autosave: keeps the player's last position, camera, and time of day every few seconds. */
+function autosaveIfMoved(): void {
+  if (!playing || !world || !storage || gate) return
+  if (!changed && !explicitSave && !online.net) {
+    if (Math.hypot(body.position[0] - world.spawn[0], body.position[2] - world.spawn[2]) < 2) return
+    explicitSave = true
+  }
+  if (store.poseSignature(currentPose(), hour, changed, title) !== lastSavedKey) keep()
 }
 
 /** Other people's blocks: shown and kept, but not yours to undo. */
@@ -227,11 +256,13 @@ function refresh(): void {
   page.toggleAttribute('data-gate', !!gate)
   $('#gate').hidden = !gate
   $('#gate').textContent = gate
-  $('#play').textContent = !build ? 'Look around' : changed ? 'Keep building' : 'Play'
+  const typeLabel = NAMES[world.type]
+  $('#current-world').textContent = gate ? '' : title.toLowerCase() === typeLabel.toLowerCase() ? typeLabel : `${title} · ${typeLabel}`
+  $('#play').textContent = !build ? 'Look around' : changed || explicitSave ? 'Keep building' : 'Play'
   const out = status === 'off' || status === 'signed-out' || status === 'unapproved'
   const act = out ? status === 'unapproved' ? 'Allow saving' : 'Sign in to web10' : status === 'trouble' || problem ? 'Try again' : ''
-  const saved = online.saving || net?.pending ? 'Saving to web10…' : net ? 'Saved to web10' : 'Build something and it saves to web10'
-  const where = status === 'connecting' ? 'Connecting to web10…' : problem || (gate ? '' : guest ? `${title}, by ${owner}. ${build ? saved : 'You can look around.'}` : out ? changed ? 'Only saved in this browser.' : 'Keep your worlds and build with friends.' : `${title}. ${saved}.`)
+  const saved = online.saving || net?.pending ? 'Saving to web10…' : net ? 'Saved to web10' : 'Auto-saves as you play'
+  const where = status === 'connecting' ? 'Connecting to web10…' : problem || (gate ? '' : guest ? `${title}, by ${owner}. ${build ? saved : 'You can look around.'}` : out ? changed || explicitSave ? 'Auto-saved in this browser.' : 'Keep your worlds and build with friends.' : `${title}. ${saved}.`)
   for (const [line, button] of [['#where', '#where-act'], ['#account', '#account-act']] as const) {
     const text = line === '#account' && me && !problem ? `Signed in as ${me.username}. ${saved}.` : where
     if ($(line).textContent !== text) $(line).textContent = text
@@ -263,7 +294,7 @@ async function settleIn(): Promise<void> {
     const saved = store.load(storage, item.type, item.seed, item.slot)
     if (!saved) continue
     try {
-      const card = await online.realm.publish({ name: item.name || nameFor(item.type, item.seed), type: item.type, seed: item.seed, blocks: item.blocks })
+      const card = await online.realm.publish({ name: item.name || nameFor(item.type), type: item.type, seed: item.seed, blocks: item.blocks })
       const layer = await online.realm.saveLayer(null, card.gid, saved.own ?? saved.document.edits.map(([start, length, block]) => [start, length, block, 1]))
       store.save(storage, { ...saved, name: card.name, net: { gid: card.gid, account: online.account, layer, pending: false } }, item.slot)
     } catch (error) { console.warn('[worlds] an older world did not reach web10; it will be tried again', error); return }
@@ -273,6 +304,7 @@ async function settleIn(): Promise<void> {
 for (const id of ['#where-act', '#account-act']) $(id).addEventListener('click', () => void signIn())
 addEventListener('pagehide', keep)
 document.addEventListener('visibilitychange', () => { if (document.hidden) keep() })
+setInterval(autosaveIfMoved, AUTOSAVE_MS)
 
 function edited(bounds: Bounds | null): boolean {
   if (!bounds) return false
@@ -532,15 +564,31 @@ undoButton.addEventListener('click', undo)
 redoButton.addEventListener('click', redo)
 for (const id of ['#wand', '#bag']) $(id).addEventListener('click', () => openDialog(kit))
 $('#fly').addEventListener('click', () => setFlying(!body.flying))
-for (const item of document.querySelectorAll<HTMLElement>('[data-type]')) item.addEventListener('click', () => { if (item.dataset.type !== world.type) enter({ type: item.dataset.type as WorldType, seed: world.seed, push: true }) })
-$('#shuffle').addEventListener('click', () => enter({ type: world.type, seed: randomSeed(), push: true }))
-function visitTyped(): void {
-  const seed = seedInput.value.trim() === '' ? NaN : Number(seedInput.value)
-  if (!validSeed(seed)) { seedInput.value = String(world.seed); return }
-  if (seed !== world.seed) enter({ type: world.type, seed, push: true })
+function selectCreateType(next: WorldType): void {
+  createType = next
+  for (const item of document.querySelectorAll<HTMLElement>('[data-create-type]')) {
+    item.setAttribute('aria-pressed', String(item.dataset.createType === next))
+  }
+  createNameInput.placeholder = store.defaultWorldName(next)
 }
-seedInput.addEventListener('change', visitTyped)
-$('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); visitTyped() })
+for (const item of document.querySelectorAll<HTMLElement>('[data-create-type]')) {
+  item.addEventListener('click', () => selectCreateType(item.dataset.createType as WorldType))
+}
+$('#create-cancel').addEventListener('click', () => createDialog.close())
+createForm.addEventListener('submit', (event) => {
+  event.preventDefault()
+  const type = createType
+  const name = cleanName(createNameInput.value) || store.defaultWorldName(type)
+  const seed = randomSeed()
+  const slot = crypto.randomUUID().slice(0, 8)
+  createDialog.close()
+  const cleared = new URL(location.href)
+  cleared.searchParams.delete('panel')
+  if (cleared.href !== location.href) history.replaceState(null, '', cleared)
+  enter({ type, seed, slot, name, push: true, explicit: true })
+  keep()
+  play()
+})
 addEventListener('popstate', () => {
   const gid = invitedTo(), wanted = fromUrl(), time = hourInUrl()
   if (gid) { if (gid !== online.net?.gid) void answerInvite(gid) } else if (wanted && (online.net || wanted.type !== world.type || wanted.seed !== world.seed || wanted.slot !== slot0)) enter(wanted)
@@ -692,9 +740,9 @@ async function fillShelf(): Promise<void> {
       ...local.map((item) => {
         const card = item.gid ? byGroup.get(item.gid) ?? null : null
         if (item.gid) byGroup.delete(item.gid)
-        const name = card?.name ?? (item.name || nameFor(item.type, item.seed)), owner = item.gid ? ownerOf(item.gid) : ''
+        const name = card?.name ?? (item.name || nameFor(item.type)), owner = item.gid ? ownerOf(item.gid) : ''
         const mine = !owner || owner === online.me?.username || !!item.account?.endsWith(`/${owner}`)
-        return { name, about: `${count(item.blocks)} · ${mine ? item.gid ? 'on web10' : 'in this browser' : `by ${owner}`}`, href: item.gid ? `?join=${joinCode(item.gid)}` : `?world=${item.type}&seed=${item.seed}${item.slot && `&save=${item.slot}`}`,
+        return { name, about: `${NAMES[item.type]} · ${count(item.blocks)} · ${mine ? item.gid ? 'on web10' : 'in this browser' : `by ${owner}`}`, href: item.gid ? `?join=${joinCode(item.gid)}` : `?world=${item.type}&seed=${item.seed}${item.slot && `&save=${item.slot}`}`,
           here: item.type === world.type && item.seed === world.seed && item.slot === slot0, go: () => enter({ ...item, push: true, ...card ? { card } : {} }), remove: removal(name, owner, mine, drop(item, card)) }
       }),
       ...[...byGroup.values()].map((card) => ({ name: card.name, about: `${count(card.blocks)} · ${card.owner === online.me?.username ? 'on web10' : `by ${card.owner}${canBuild(card, online.me?.username) ? ', you can build' : ''}`}`, href: `?join=${joinCode(card.gid)}`, here: false, go: () => enterCard(card, true), remove: removal(card.name, card.owner, card.owner === online.me?.username, drop(undefined, card)) })),
@@ -756,7 +804,7 @@ function closeChat(): void {
 }
 
 /** The open panel is part of the address, so back closes it and a refresh keeps it. */
-function setPanel(panel: 'worlds' | 'invite' | 'chat' | null): void {
+function setPanel(panel: 'worlds' | 'create' | 'invite' | 'chat' | null): void {
   const url = new URL(location.href)
   if (panel) url.searchParams.set('panel', panel)
   else url.searchParams.delete('panel')
@@ -766,13 +814,23 @@ function setPanel(panel: 'worlds' | 'invite' | 'chat' | null): void {
 function syncPanel(): void {
   const panel = new URLSearchParams(location.search).get('panel')
   if (panel !== 'worlds' && menu.open) menu.close()
+  if (panel !== 'create' && createDialog.open) createDialog.close()
   if (panel !== 'invite' && inviteDialog.open) inviteDialog.close()
   if (panel !== 'chat' && chatOpen) closeChat()
   if (panel === 'worlds' && !menu.open) { fileStatus.textContent = ''; openDialog(menu); void fillShelf() }
+  if (panel === 'create' && !createDialog.open) {
+    createNameInput.value = ''
+    selectCreateType(world?.type ?? 'skylands')
+    openDialog(createDialog)
+    createNameInput.focus()
+  }
   if (panel === 'invite' && !inviteDialog.open && online.me && online.card?.owner === online.me.username) { openDialog(inviteDialog); void fillPeople() }
   if (panel === 'chat' && !chatOpen) openChat()
 }
+$('#create-open').addEventListener('click', () => setPanel('create'))
+$('#menu-new').addEventListener('click', () => { menu.close(); setPanel('create') })
 $('#menu-open').addEventListener('click', () => { void online.load().catch(() => undefined); setPanel('worlds') })
+createDialog.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'create') setPanel(null) })
 menu.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'worlds') setPanel(null) })
 inviteDialog.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
 $('#chat-open').addEventListener('click', () => setPanel(chatOpen ? null : 'chat'))
@@ -866,12 +924,14 @@ $('#chat-form').addEventListener('submit', async (event) => {
 })
 
 function rename(): void {
-  const next = cleanName(nameInput.value) || nameFor(world.type, world.seed)
+  const next = cleanName(nameInput.value) || nameFor(world.type)
   nameInput.value = next
   if (next === title) return
   title = next
+  explicitSave = true
   if (online.net) { online.net.pending = true; if (online.card) online.card.name = next; online.saveSoon(0) }
   keep()
+  refresh()
   void fillShelf()
 }
 nameInput.addEventListener('change', rename)

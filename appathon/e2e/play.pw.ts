@@ -603,17 +603,19 @@ test('Web10 Worlds: an invitation to a private world asks you to sign in', async
   await expect(page.locator('#gate')).toBeVisible()
 })
 
-test('Web10 Worlds: the address holds the world, and back returns to the last one', async ({ page }) => {
-  await page.goto(WORLD)
-  await page.getByRole('button', { name: 'Island' }).click()
-  await expect(page).toHaveURL(/world=island&seed=7/)
-  await page.getByLabel('World number').fill('99')
-  await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/seed=99/)
-  await page.goBack()
-  await page.goBack()
-  await expect(page.getByRole('button', { name: 'Meadow' })).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.getByLabel('World number')).toHaveValue('7')
+test('Web10 Worlds: create a named world by type, auto-save it, and return to it after reload', async ({ page }) => {
+  await page.goto('/games/web10-worlds/')
+  await page.getByRole('button', { name: 'New world' }).click()
+  await expect(page).toHaveURL(/panel=create/)
+  const dialog = page.getByRole('dialog', { name: 'Create new world' })
+  await dialog.getByRole('button', { name: 'Island' }).click()
+  await dialog.getByLabel('World name').fill('Treehouse Bay')
+  await dialog.getByRole('button', { name: 'Create world' }).click()
+  await expect(page).toHaveURL(/world=island/)
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'play')
+  await page.goto('/games/web10-worlds/')
+  await expect(page.locator('#current-world')).toContainText('Treehouse Bay')
+  await expect(page.locator('#current-world')).toContainText('Island')
 })
 
 test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {

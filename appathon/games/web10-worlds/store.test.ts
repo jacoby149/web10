@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BRICK } from './blocks'
-import { forget, list, load, save, type Saved } from './store'
+import { defaultWorldName, forget, list, load, poseSignature, save, type Saved } from './store'
 import { World } from './world'
 
 function memory(room = Infinity): Storage {
@@ -42,5 +42,28 @@ describe('keeping worlds in this browser', () => {
     expect(list(storage)).toEqual([])
     storage.setItem('web10-worlds:meadow:5', JSON.stringify({ ...built(5, 1), pose: { position: [null, 1, 1] } }))
     expect(load(storage, 'meadow', 5)?.pose).toBeNull()
+  })
+
+  it('gives friendly default names and detects pose changes for continuous autosave', () => {
+    expect(defaultWorldName('skylands')).toBe('My Skylands')
+    expect(defaultWorldName('island')).toBe('My Island')
+    expect(defaultWorldName('meadow')).toBe('My Meadow')
+    const base = { position: [10, 20, 30] as [number, number, number], yaw: 1.2345, pitch: -0.1, flying: false }
+    const same = poseSignature(base, 'morning', 0, 'Treehouse Bay')
+    expect(poseSignature({ ...base, position: [10.004, 20, 30] }, 'morning', 0, 'Treehouse Bay')).toBe(same)
+    expect(poseSignature({ ...base, position: [11, 20, 30] }, 'morning', 0, 'Treehouse Bay')).not.toBe(same)
+    expect(poseSignature({ ...base, flying: true }, 'morning', 0, 'Treehouse Bay')).not.toBe(same)
+    expect(poseSignature(base, 'dusk', 0, 'Treehouse Bay')).not.toBe(same)
+  })
+
+  it('keeps a named empty world with its last pose so reload resumes where you left off', () => {
+    const storage = memory()
+    const world = new World('island', 42)
+    const pose = { position: [14.5, 22, 19.25] as [number, number, number], yaw: 0.75, pitch: -0.2, flying: false }
+    expect(save(storage, { document: world.serialize(), blocks: 0, pose, hour: 'noon', at: 500, name: 'Treehouse Bay' }, 'slot-a')).toBe(true)
+    const loaded = load(storage, 'island', 42, 'slot-a')
+    expect(loaded?.name).toBe('Treehouse Bay')
+    expect(loaded?.pose).toEqual(pose)
+    expect(list(storage)[0]).toMatchObject({ type: 'island', seed: 42, slot: 'slot-a', name: 'Treehouse Bay', blocks: 0 })
   })
 })

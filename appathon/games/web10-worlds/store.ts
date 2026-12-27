@@ -17,6 +17,10 @@ export interface Saved {
 export interface Listing extends Place { blocks: number; at: number; name: string; gid: string | null; account: string | null }
 
 const PREFIX = 'web10-worlds:'
+const WORLD_TYPE_NAMES: Record<WorldType, string> = { skylands: 'Skylands', island: 'Island', meadow: 'Meadow' }
+export const defaultWorldName = (type: WorldType): string => `My ${WORLD_TYPE_NAMES[type]}`
+export const poseSignature = (pose: Pose, hour: Hour | null, blocks: number, name: string): string =>
+  `${name}|${blocks}|${hour ?? ''}|${pose.position.map((v) => Math.round(v * 100) / 100).join(',')}|${Math.round(pose.yaw * 1000) / 1000}|${Math.round(pose.pitch * 1000) / 1000}|${pose.flying}`
 const keyOf = (type: WorldType, seed: number, slot: string): string => `${PREFIX}${type}:${seed}${slot && `:${slot}`}`
 export const validSlot = (slot: string): boolean => /^[a-z0-9-]{0,64}$/.test(slot)
 const finite = (values: unknown[]): boolean => values.every(Number.isFinite)

@@ -1,3 +1,6 @@
+6.66.0 || 27.12.2026
+feat(appathon): replace Web10 Worlds' raw "World number" input with a friendly **Create new world** dialog (pick world type **Skylands** / **Island** / **Meadow** and name the world yourself), display the current world's name and type on the title screen, and add continuous 3-second pose autosave so returning reloads the exact world and last position/camera/time of day — even before placing a block. Existing `?world=&seed=&save=` links and `?join=` invites remain compatible. Added unit (`store.test.ts`) and Playwright E2E coverage (`e2e/play.pw.ts`).
+
 6.65.2 || 27.12.2026
 feat(hub): use the node's branding in the sign-in and consent screens, and add its new fields to Node Settings. Split from the Social and API work so the sign-in changes stay small to review. Standard web10 wording is unchanged.
 
