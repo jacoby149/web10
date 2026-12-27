@@ -964,7 +964,7 @@ No production source edit or new endpoint is authorized.
 aa90341a0795f7f88a622a939f190b6f9d4bf50444a7181785351db3d126d352  api/app/v3/endpoints/groups.py
 74a97f936e16bca0b8b6508ddd40dca20e79986be54f3b9754a96863d51ece20  api/app/v3/services/clickhouse.py
 411c9d51f592e66d33e6e654e1b0665225cd89ec4bbb56d6be2f50aa4da2bf61  api/app/v3/services/safe_query.py
-6e56738d94d9d760ab1f9c2cab2bebf81ebeeede7097de316f52070008f38a93  marketing/web10-social/src/data/feed.ts
+1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
 4dc8a428bca0ce0e86ccbeeb1058d74dc23f808bdcd4434c29f2c6cac462c0de  research/experiments/costfn/evidence/core-feed-wire-v10.json
