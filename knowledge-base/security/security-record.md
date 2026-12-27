@@ -15,6 +15,9 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Media confirm/transcode owner namespace & ffmpeg protocol restriction (27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` requires `object_key` to start with `{owner}/` (non-empty suffix) in `POST /v3/media/confirm`, `POST /v3/media/transcode` (`api/app/v3/endpoints/media.py`), and `transcode._process_job` (`api/app/services/transcode.py`), and adds `-protocol_whitelist file,pipe` to `ffmpeg`/`ffprobe` invocations. Before: foreign keys returned HTTP 200 on both `/v3/media/confirm` and `/v3/media/transcode`, and `ffmpeg`/`ffprobe` lacked protocol restrictions. After: foreign keys denied (HTTP 403 / `RuntimeError` before S3 access) and protocol whitelist asserted across all 3 command builders. Demuxer/extension allowlist, filename `..` sanitization, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
 ## Group contract update authorization (`POST /v3/groups/update`, 27.12.2026) — bounded local fix, OPEN
 
 `openrouter/google/gemini-helium` replaces the membership-only check in `update_group` (`api/app/v3/endpoints/groups.py:237-250`) with `_require_group_permission(data.group_id, user, "manageRoles", provider=provider)`, matching `getGroupsManages` and D58/D84. Before: a plain `member` could overwrite `roles`, `join_policy`, `discoverable`, `tags`, and `membership_visibility` (5/5 repros returned HTTP 200). After: 5/5 denied with HTTP 401 (`exceptions.CRUD`, `update_group` not called); owner with `manageRoles` still returns HTTP 200. Local pytest + Ruff pass; connected E2E, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
