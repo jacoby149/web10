@@ -104,6 +104,11 @@ def read_url(data: ReadUrlRequest):
 def confirm_media(data: ConfirmMedia):
     """Confirm a media upload by storing metadata."""
     user = _user(data)
+    object_key = data.body.get("object_key")
+    if object_key is not None and not (
+        isinstance(object_key, str) and object_key.startswith(f"{user}/") and len(object_key) > len(user) + 1
+    ):
+        raise HTTPException(status_code=403, detail="object_key must be caller-owned")
     return ch.confirm_media_upload(user, data.body)
 
 
@@ -203,6 +208,9 @@ def transcode_media(data: TranscodeRequest):
     video = (doc["body"] or {}).get("video")
     if not (isinstance(video, dict) and video.get("type") == "minio" and video.get("value")):
         raise HTTPException(status_code=400, detail="document has no video minio ref")
+    object_key = video.get("value")
+    if not (isinstance(object_key, str) and object_key.startswith(f"{user}/") and len(object_key) > len(user) + 1):
+        raise HTTPException(status_code=403, detail="object_key must be caller-owned")
     ts = (doc["body"] or {}).get("transcoding_settings") or {}
     if ts.get("status") == "processing":
         return {"doc_id": data.doc_id, "status": "processing"}

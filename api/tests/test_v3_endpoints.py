@@ -1983,7 +1983,7 @@ class TestMediaConfirm:
             "/v3/media/confirm",
             json={
                 "token": token,
-                "body": {"filename": "a.png", "object_key": "alice/a.png", "mime_type": "image/png"},
+                "body": {"filename": "a.png", "object_key": "testuser/a.png", "mime_type": "image/png"},
             },
         )
         assert resp.status_code == 200
@@ -1993,8 +1993,18 @@ class TestMediaConfirm:
         assert data["doc_id"]
         assert data["service"] == "media_metadata"
         assert data["body"]["filename"] == "a.png"
-        assert data["body"]["object_key"] == "alice/a.png"
+        assert data["body"]["object_key"] == "testuser/a.png"
         assert data["created_at"]
+
+    def test_confirm_rejects_foreign_object_key(self, client, token):
+        resp = client.post(
+            "/v3/media/confirm",
+            json={
+                "token": token,
+                "body": {"filename": "a.png", "object_key": "victim/a.png", "mime_type": "image/png"},
+            },
+        )
+        assert resp.status_code == 403
 
 
 class TestMediaList:

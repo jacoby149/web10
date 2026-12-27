@@ -195,7 +195,7 @@ def _ffmpeg_budget(duration_seconds: float | None = None) -> int:
 
 
 def _run_ffmpeg(args: list[str], label: str, duration_seconds: float | None = None) -> None:
-    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *args]
+    cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-protocol_whitelist", "file,pipe", *args]
     timeout = _ffmpeg_budget(duration_seconds)
     logger.info("[transcode] ffmpeg %s — timeout=%ss — %s", label, timeout, " ".join(cmd))
     proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
@@ -212,6 +212,8 @@ def _probe_duration(path: Path) -> float:
                 "ffprobe",
                 "-v",
                 "error",
+                "-protocol_whitelist",
+                "file,pipe",
                 "-show_entries",
                 entries,
                 "-of",
@@ -237,6 +239,8 @@ def _probe_dimensions(path: Path) -> tuple[int, int, float]:
             "ffprobe",
             "-v",
             "error",
+            "-protocol_whitelist",
+            "file,pipe",
             "-select_streams",
             "v:0",
             "-show_entries",
@@ -280,6 +284,8 @@ def _process_job(doc_id: str, author_key: str) -> None:
     body = doc["body"]
     video_ref = _find_video_ref(body)
     object_key = str(video_ref["value"])
+    if not object_key.startswith(f"{author_key}/") or len(object_key) <= len(author_key) + 1:
+        raise RuntimeError(f"refusing to transcode object_key outside owner namespace ({author_key}/)")
     prefix = hls_prefix(object_key)
     renditions = _parse_renditions(settings.HLS_RENDITIONS)
 
