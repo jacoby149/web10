@@ -18,8 +18,14 @@ export interface Web10Client {
   verifyAccess(want: { services: string[]; operations: string[] }): Promise<{ status: string }>
   createGroup(name: string, joinPolicy: string, roles: Record<string, unknown>[], members: { member_key: string; role: string }[], options?: Record<string, unknown>): Promise<unknown>
   create(service: string, body: Record<string, unknown>, options: { groups: string[] }): Promise<{ doc_id: string }>
-  read(service: string, options: { groups: string[]; limit?: number; order?: 'asc' | 'desc' }): Promise<Array<{ doc_id: string; body: unknown }>>
+  read(service: string, options: { groups: string[]; limit?: number; order?: 'asc' | 'desc' }): Promise<Array<{ doc_id: string; author_key?: string; body: unknown }>>
+  readById(docId: string, service: string): Promise<{ doc_id: string; author_key: string; body: unknown }>
   update(docId: string, body: Record<string, unknown>): Promise<unknown>
+  getMyGroups(opts?: { tags?: string[] }): Promise<Array<{ group_id: string }>>
+  getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<Array<{ member_key: string; role?: string }>>
+  addGroupMember(groupId: string, memberKey: string, role: string): Promise<unknown>
+  removeGroupMember(groupId: string, memberKey: string): Promise<unknown>
+  documentAttachment(docId: string, groupId: string, opts?: { attached?: boolean }): Promise<unknown>
 }
 export interface Web10Sdk {
   createV3Client(options: { apiOrigin: string }): Web10Client

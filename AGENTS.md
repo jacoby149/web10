@@ -327,7 +327,8 @@ do not privacy-wash D56 or put content/credentials into events or recordings.
   web10, and Social shows its files inside posts. The score games publish new
   personal bests to `web10_game_scores` automatically once the player has signed
   in and approved (no Save button); DreamCast RPG instead keeps a private world
-  save (localStorage, opt-in sync to `web10_dreamcast_worlds`).
+  save (localStorage, opt-in sync to `web10_dreamcast_worlds`) with opt-in
+  per-world read-only sharing and `?visit=<docId>` visiting.
 - `api/rtc/` — WebRTC signaling (merged into api; used for P2P data
   channels, e.g. the messages demo).
 - `marketing/` — everything that makes web10 accessible:

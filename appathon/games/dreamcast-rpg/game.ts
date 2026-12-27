@@ -19,12 +19,14 @@ import {
   type Item,
   type WorldCell,
 } from './engine'
-import { createCloud, type CloudStatus, type ConflictChoice } from './cloud'
+import { createCloud, type CloudStatus, type ConflictChoice, type ShareState, type SharedWorld } from './cloud'
 import {
   LOCAL_BACKUP_KEY,
   LOCAL_SAVE_KEY,
+  deserializeVisitedWorld,
   deserializeWorld,
   describeSave,
+  parseVisitId,
   readLocalSave,
   serializeWorld,
   writeLocalSave,
@@ -63,6 +65,27 @@ const saveNote = document.querySelector<HTMLElement>('#dc-save-note')!
 const savePrimary = document.querySelector<HTMLButtonElement>('#dc-save-primary')!
 const saveUnlink = document.querySelector<HTMLButtonElement>('#dc-save-unlink')!
 const saveClose = document.querySelector<HTMLButtonElement>('#dc-save-close')!
+const shareOpen = document.querySelector<HTMLButtonElement>('#dc-share-open')!
+const sharedSection = document.querySelector<HTMLElement>('#dc-shared-section')!
+const sharedList = document.querySelector<HTMLUListElement>('#dc-shared-list')!
+const shareDialog = document.querySelector<HTMLDialogElement>('#dc-share-dialog')!
+const shareForm = document.querySelector<HTMLFormElement>('#dc-share-form')!
+const shareInput = document.querySelector<HTMLInputElement>('#dc-share-input')!
+const shareAdd = document.querySelector<HTMLButtonElement>('#dc-share-add')!
+const shareError = document.querySelector<HTMLElement>('#dc-share-error')!
+const sharePeople = document.querySelector<HTMLUListElement>('#dc-share-people')!
+const shareLink = document.querySelector<HTMLInputElement>('#dc-share-link')!
+const shareLinkNote = document.querySelector<HTMLElement>('#dc-share-link-note')!
+const shareCopy = document.querySelector<HTMLButtonElement>('#dc-share-copy')!
+const shareClose = document.querySelector<HTMLButtonElement>('#dc-share-close')!
+const visitChip = document.querySelector<HTMLElement>('#dc-visit-chip')!
+const visitChipText = document.querySelector<HTMLElement>('#dc-visit-chip-text')!
+const visitExit = document.querySelector<HTMLButtonElement>('#dc-visit-exit')!
+const visitDialog = document.querySelector<HTMLDialogElement>('#dc-visit-dialog')!
+const visitTitle = document.querySelector<HTMLElement>('#dc-visit-title')!
+const visitMessage = document.querySelector<HTMLElement>('#dc-visit-message')!
+const visitSignIn = document.querySelector<HTMLButtonElement>('#dc-visit-signin')!
+const visitBack = document.querySelector<HTMLButtonElement>('#dc-visit-back')!
 const conflictDialog = document.querySelector<HTMLDialogElement>('#dc-conflict-dialog')!
 const conflictLocal = document.querySelector<HTMLElement>('#dc-conflict-local')!
 const conflictRemote = document.querySelector<HTMLElement>('#dc-conflict-remote')!
@@ -90,11 +113,20 @@ const endModal = document.querySelector<HTMLElement>('#dc-end-modal')!
 const endSub = document.querySelector<HTMLElement>('#dc-end-sub')!
 
 const params = new URLSearchParams(location.search)
+const visitDocId = parseVisitId(location.search)
 const initialHero: HeroClass = params.get('hero') === 'alien' ? 'alien' : 'saiyan'
 const atlas = getAtlas()
 
-// Resume from the autosave (works signed out). An explicit ?hero= still wins.
-const savedAtLoad = readLocalSave(localStorage)
+/** Non-null when walking through someone else's world read-only (`?visit=<docId>`). */
+let visiting: { docId: string; owner: string } | null = visitDocId ? { docId: visitDocId, owner: '' } : null
+let visitReady = false
+let shareState: ShareState | null = null
+let shareBusy = false
+let shareLinkPending: boolean | null = null
+let shareCopyTimer = 0
+
+// Resume from the autosave (works signed out). When visiting, keep localStorage untouched.
+const savedAtLoad = visitDocId ? null : readLocalSave(localStorage)
 let state: DreamState = savedAtLoad ? deserializeWorld(savedAtLoad) : createInitialState(initialHero, 20150126)
 if (savedAtLoad && params.has('hero')) switchHeroClass(state, initialHero)
 let latestLocal: WorldSave | null = savedAtLoad
@@ -396,11 +428,18 @@ function renderGearDialog(): void {
 
 function stepDir(dx: number, dy: number): void {
   if (dialogOpen() || state.mode !== 'explore') return
+  if (visiting) {
+    if (!visitReady) return
+    movePlayer(state, dx, dy, { readOnly: true })
+    syncUi()
+    return
+  }
   movePlayer(state, dx, dy)
   commit()
 }
 
 function restart(): void {
+  if (visiting) return
   state = createInitialState(state.heroClass, 20150126 + Math.floor(Math.random() * 99999))
   camX = state.playerX * TILE + TILE / 2
   camY = state.playerY * TILE + TILE / 2
@@ -467,6 +506,7 @@ document.querySelector('#dc-loot-salvage')!.addEventListener('click', () => { re
 document.querySelector('#dc-end-restart')!.addEventListener('click', () => restart())
 
 saiyanBtn.addEventListener('click', () => {
+  if (visiting) return
   switchHeroClass(state, 'saiyan')
   const url = new URL(location.href)
   url.searchParams.set('hero', 'saiyan')
@@ -474,6 +514,7 @@ saiyanBtn.addEventListener('click', () => {
   commit()
 })
 alienBtn.addEventListener('click', () => {
+  if (visiting) return
   switchHeroClass(state, 'alien')
   const url = new URL(location.href)
   url.searchParams.set('hero', 'alien')
@@ -481,8 +522,8 @@ alienBtn.addEventListener('click', () => {
   commit()
 })
 gearChipBtn.addEventListener('click', () => { renderGearDialog(); ask(gearDialog) })
-restartBtn.addEventListener('click', () => ask(restartDialog))
-restartDialog.addEventListener('close', () => { if (restartDialog.returnValue === 'restart') restart() })
+restartBtn.addEventListener('click', () => { if (!visiting) ask(restartDialog) })
+restartDialog.addEventListener('close', () => { if (!visiting && restartDialog.returnValue === 'restart') restart() })
 
 // ---------------------------------------------------------------------------
 // Saving: instant localStorage autosave at every safe step, web10 sync on top
@@ -490,6 +531,7 @@ restartDialog.addEventListener('close', () => { if (restartDialog.returnValue ==
 
 /** Re-render, then autosave. Called after every player action. */
 function commit(): void {
+  if (visiting) { syncUi(); return }
   dirty = true
   syncUi()
   persist()
@@ -498,7 +540,7 @@ function commit(): void {
 /** Only explore is a safe save point: a fight or loot prompt is not saved, so a
  * refresh there resumes from the last step and no chest or kill is lost. */
 function persist(): void {
-  if (!dirty || state.mode !== 'explore') return
+  if (visiting || !dirty || state.mode !== 'explore') return
   const save = serializeWorld(state, cloud.user())
   latestLocal = save
   const ok = writeLocalSave(localStorage, save)
@@ -612,13 +654,223 @@ function renderSave(): void {
   savePrimary.hidden = primary === null
   if (primary) savePrimary.textContent = primary
   savePrimary.disabled = st.kind === 'syncing' || st.kind === 'connecting'
+  const synced = st.kind === 'synced'
+  shareOpen.hidden = !synced
+  sharedSection.hidden = !synced
   saveUnlink.hidden = st.kind === 'local' || st.kind === 'connecting'
 }
 
+// ---------------------------------------------------------------------------
+// Sharing & visiting (modeled on appathon/drive/src/ui/ShareDialog.tsx)
+// ---------------------------------------------------------------------------
+
+function setDialogParam(value: string | null): void {
+  const url = new URL(location.href)
+  if (value) url.searchParams.set('dialog', value)
+  else url.searchParams.delete('dialog')
+  history.replaceState(null, '', url)
+}
+
+function visitLinkFor(docId: string): string {
+  const url = new URL(location.href)
+  url.search = ''
+  url.hash = ''
+  url.searchParams.set('visit', docId)
+  return url.toString()
+}
+
+function showShareError(msg: string): void {
+  shareError.textContent = msg
+  shareError.hidden = !msg
+}
+
+function renderShareDialog(): void {
+  const owner = cloud.user()?.username ?? 'you'
+  const people = shareState?.people ?? []
+  const confirmedLink = shareState?.link === true
+  const linkOn = shareLinkPending ?? confirmedLink
+
+  shareAdd.disabled = shareBusy
+  shareLink.disabled = shareBusy
+  shareLink.checked = linkOn
+  shareLinkNote.textContent = confirmedLink
+    ? 'No account needed to walk through read-only.'
+    : 'Off. Only the people above can visit.'
+  shareCopy.disabled = shareBusy || (!shareState?.docId && !latestLocal)
+
+  sharePeople.replaceChildren()
+  const ownerRow = document.createElement('li')
+  const ownerFace = document.createElement('span')
+  ownerFace.className = 'share-face'
+  ownerFace.textContent = owner[0]?.toUpperCase() ?? '?'
+  const ownerName = document.createElement('b')
+  ownerName.textContent = owner
+  const ownerRole = document.createElement('small')
+  ownerRole.textContent = 'Owner'
+  ownerRow.append(ownerFace, ownerName, ownerRole)
+  sharePeople.append(ownerRow)
+
+  if (!shareState) {
+    const loading = document.createElement('li')
+    loading.className = 'shared-empty'
+    loading.textContent = 'Loading access list…'
+    sharePeople.append(loading)
+    return
+  }
+
+  for (const person of people) {
+    const li = document.createElement('li')
+    const face = document.createElement('span')
+    face.className = 'share-face'
+    face.textContent = person.key[0]?.toUpperCase() ?? '?'
+    const name = document.createElement('b')
+    name.textContent = person.key
+    const remove = document.createElement('button')
+    remove.className = 'share-remove'
+    remove.type = 'button'
+    remove.disabled = shareBusy
+    remove.textContent = 'Remove'
+    remove.setAttribute('aria-label', `Remove ${person.key}`)
+    remove.addEventListener('click', () => {
+      void runShareAction(async () => {
+        shareState = await cloud.unshareWith(person.key)
+      })
+    })
+    li.append(face, name, remove)
+    sharePeople.append(li)
+  }
+}
+
+async function runShareAction(work: () => Promise<void>): Promise<void> {
+  shareBusy = true
+  showShareError('')
+  renderShareDialog()
+  try {
+    await work()
+  } catch (error) {
+    console.warn('[dreamcast] share action failed', error)
+    showShareError(error instanceof Error && error.message ? error.message : 'Could not update sharing.')
+  } finally {
+    shareBusy = false
+    shareLinkPending = null
+    renderShareDialog()
+  }
+}
+
+async function openShareDialog(): Promise<void> {
+  if (saveDialog.open) saveDialog.close()
+  showShareError('')
+  shareState = null
+  setDialogParam('share')
+  renderShareDialog()
+  ask(shareDialog)
+  await runShareAction(async () => {
+    shareState = await cloud.getShareState()
+  })
+}
+
+async function refreshSharedList(): Promise<void> {
+  if (cloudStatus.kind !== 'synced') return
+  sharedList.replaceChildren()
+  const loading = document.createElement('li')
+  loading.className = 'shared-empty'
+  loading.textContent = 'Checking shared worlds…'
+  sharedList.append(loading)
+  let worlds: SharedWorld[]
+  try {
+    worlds = await cloud.listShared()
+  } catch (error) {
+    console.warn('[dreamcast] failed to list shared worlds', error)
+    const err = document.createElement('li')
+    err.className = 'shared-empty'
+    err.textContent = 'Could not load shared worlds.'
+    sharedList.replaceChildren(err)
+    return
+  }
+  sharedList.replaceChildren()
+  if (!worlds.length) {
+    const empty = document.createElement('li')
+    empty.className = 'shared-empty'
+    empty.textContent = 'Nothing shared with you yet.'
+    sharedList.append(empty)
+    return
+  }
+  for (const w of worlds) {
+    const li = document.createElement('li')
+    const meta = document.createElement('div')
+    meta.className = 'meta'
+    const title = document.createElement('strong')
+    title.textContent = `@${w.owner}`
+    const sub = document.createElement('small')
+    sub.textContent = describeSave(w.save)
+    meta.append(title, sub)
+    const go = document.createElement('button')
+    go.className = 'btn small'
+    go.type = 'button'
+    go.textContent = 'Visit'
+    go.addEventListener('click', () => location.assign(visitLinkFor(w.docId)))
+    li.append(meta, go)
+    sharedList.append(li)
+  }
+}
+
+function applyVisitChrome(active: boolean, ownerLabel = ''): void {
+  saiyanBtn.hidden = active
+  alienBtn.hidden = active
+  saveChip.hidden = active
+  restartBtn.hidden = active
+  visitChip.hidden = !active
+  visitExit.hidden = !active
+  if (active) {
+    const label = ownerLabel ? `Visiting @${ownerLabel.replace(/^@/, '')}` : 'Loading world…'
+    visitChipText.textContent = label
+  }
+}
+
+function leaveVisit(): void {
+  const url = new URL(location.href)
+  url.searchParams.delete('visit')
+  url.searchParams.delete('dialog')
+  location.assign(url.toString())
+}
+
+async function openVisit(docId: string): Promise<void> {
+  applyVisitChrome(true, '')
+  visitTitle.textContent = 'Opening shared world…'
+  visitMessage.textContent = 'Loading world data from web10.'
+  visitSignIn.hidden = true
+  if (!visitDialog.open) ask(visitDialog)
+
+  const res = await cloud.loadVisit(docId)
+  if (res.ok) {
+    visiting = { docId: res.docId, owner: res.owner }
+    visitReady = true
+    state = deserializeVisitedWorld(res.save, res.owner)
+    camX = state.playerX * TILE + TILE / 2
+    camY = state.playerY * TILE + TILE / 2
+    applyVisitChrome(true, res.owner)
+    if (visitDialog.open) visitDialog.close()
+    syncUi()
+    return
+  }
+
+  visitReady = false
+  visitTitle.textContent = res.kind === 'needs-signin'
+    ? 'Sign in to visit'
+    : res.kind === 'needs-approval'
+      ? 'Approval needed'
+      : 'Can’t open this world'
+  visitMessage.textContent = res.message
+  visitSignIn.hidden = res.kind !== 'needs-signin' && res.kind !== 'needs-approval'
+  if (!visitDialog.open) ask(visitDialog)
+}
+
 saveChip.addEventListener('click', () => {
+  if (visiting) return
   cloud.preload() // fetched on this click so the sign-in popup is not blocked later
   renderSave()
   ask(saveDialog)
+  void refreshSharedList()
 })
 saveClose.addEventListener('click', () => saveDialog.close())
 saveUnlink.addEventListener('click', () => { cloud.disconnect(); saveDialog.close() })
@@ -626,6 +878,57 @@ savePrimary.addEventListener('click', () => {
   const st = cloudStatus
   if (st.kind === 'synced' || st.kind === 'conflict' || (st.kind === 'error' && st.user)) void cloud.syncNow()
   else void cloud.connect()
+})
+
+shareOpen.addEventListener('click', () => { void openShareDialog() })
+shareClose.addEventListener('click', () => shareDialog.close())
+shareDialog.addEventListener('close', () => { if (!visiting) setDialogParam(null) })
+shareForm.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const raw = shareInput.value.trim()
+  if (!raw) return
+  void runShareAction(async () => {
+    shareState = await cloud.shareWith(raw)
+    shareInput.value = ''
+  })
+})
+shareLink.addEventListener('change', () => {
+  const on = shareLink.checked
+  shareLinkPending = on
+  void runShareAction(async () => {
+    shareState = await cloud.setShareLink(on)
+  })
+})
+shareCopy.addEventListener('click', () => {
+  void runShareAction(async () => {
+    const docId = shareState?.docId || (await cloud.getShareState()).docId
+    if (!docId) throw new Error('Sync your world first to get a link.')
+    const link = visitLinkFor(docId)
+    try {
+      await navigator.clipboard.writeText(link)
+      shareCopy.textContent = 'Copied'
+      window.clearTimeout(shareCopyTimer)
+      shareCopyTimer = window.setTimeout(() => { shareCopy.textContent = 'Copy link' }, 2000)
+    } catch {
+      showShareError(link)
+    }
+  })
+})
+
+visitExit.addEventListener('click', leaveVisit)
+visitBack.addEventListener('click', leaveVisit)
+visitSignIn.addEventListener('click', () => {
+  if (!visitDocId) return
+  visitSignIn.disabled = true
+  void cloud.connectForRead().then(() => {
+    visitSignIn.disabled = false
+    return openVisit(visitDocId)
+  })
+})
+// Prevent dismissing the blocking visit error/loading modal by clicking outside with Esc accidentally?
+// Actually leaving it closable would expose a fake empty world — steer Cancel to leaveVisit when not ready.
+visitDialog.addEventListener('cancel', (e) => {
+  if (!visitReady) { e.preventDefault(); leaveVisit() }
 })
 
 function loop(): void {
@@ -636,5 +939,16 @@ function loop(): void {
 
 syncUi()
 renderSave()
-cloud.start() // silent, and only if this device opted in before
+if (visitDocId) {
+  void openVisit(visitDocId)
+} else {
+  cloud.start() // silent, and only if this device opted in before
+  if (params.get('dialog') === 'share') {
+    const wait = window.setInterval(() => {
+      if (cloudStatus.kind === 'synced') { clearInterval(wait); void openShareDialog() }
+      else if (cloudStatus.kind === 'local' || cloudStatus.kind === 'needs-signin' || cloudStatus.kind === 'error') { clearInterval(wait) }
+    }, 150)
+    window.setTimeout(() => clearInterval(wait), 10_000)
+  }
+}
 loop()
