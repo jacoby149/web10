@@ -11,9 +11,14 @@
  *   the row authors' followers groups and lets `prepare.face` mint the avatar
  *   (public profiles — `anyone` readAll on `profile` — resolve even for anon).
  * - Zero network calls until the player opens the Scores dialog (or loads `?scores=...`).
+ * - There is no "Save score" button: once a player has signed in and approved
+ *   this app, a new personal best is published automatically (see `auto-share.ts`).
+ *   Before that — and for anyone who never signs in — nothing is sent.
  */
 
 import './leaderboard.css'
+import { createAutoShare, type GameReading, type ShareSession, type ShareState } from './auto-share'
+import { web10Origins } from './web10-sdk'
 
 export const SCORE_SERVICE = 'web10_game_scores'
 const SAFE_GAME = /^[a-z0-9-]{1,32}$/
@@ -40,7 +45,7 @@ export interface GameScoreConfig {
   direction: 'desc' | 'asc'
   modes?: readonly ScoreModeOption[]
   currentMode?: () => string
-  read: () => { score: number; mode?: string } | null
+  read: () => GameReading | null
 }
 
 function intFrom(selector: string, pattern?: RegExp): number | null {
@@ -161,10 +166,6 @@ export const GAMES: Record<string, GameScoreConfig> = {
       const score = intFrom('#mine-status', /Cleared in (\d+) seconds/)
       return score !== null && score > 0 ? { score, mode: minesweeperMode() } : null
     },
-  },
-  'dreamcast-rpg': {
-    slug: 'dreamcast-rpg', label: 'DreamCast RPG', unit: 'ko', direction: 'desc',
-    read: () => { const score = intFrom('#dc-ko'); return score !== null && score > 0 ? { score } : null },
   },
   'web10-paintball': {
     slug: 'web10-paintball', label: 'web10 paintball', unit: 'pts', direction: 'desc',
@@ -318,15 +319,6 @@ interface SdkGlobal {
   readTokenCookie?: () => string | null
 }
 
-function origins() {
-  const host = location.hostname
-  const local = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost')
-  const dev = host === 'dev.web10.app' || host.endsWith('.dev.web10.app')
-  const at = (sub: string) => local ? `http://${sub}.localhost` : dev ? `https://${sub}.dev.web10.app` : `https://${sub}.web10.app`
-  const api = at('api')
-  return { api, auth: at('auth'), social: at('social'), node: new URL(api).hostname }
-}
-
 function detectGame(): GameScoreConfig | null {
   const match = location.pathname.match(/\/games\/([^/]+)\//)
   const slug = match?.[1]
@@ -386,12 +378,12 @@ export function initLeaderboard(): void {
     </div>
     ${modePickerHtml}
     <div class="lb-save">
-      <div class="lb-save-info"><strong id="lb-current">—</strong><span id="lb-account">Not signed in</span></div>
+      <div class="lb-save-info"><strong id="lb-current">—</strong><span id="lb-account">Not signed in</span><span id="lb-share"></span></div>
       <button class="btn" id="lb-action" type="button">Sign in</button>
     </div>
     <p class="lb-status" id="lb-status" role="status"></p>
     <ol class="lb-list" id="lb-list"></ol>
-    <p class="lb-foot">Scores are public on your node's Discover board. Client-side games aren't cheat-resistant.</p>
+    <p class="lb-foot">Scores are public on your node's Discover board. New personal bests are shared automatically once you sign in and authorize. Client-side games aren't cheat-resistant.</p>
   `
   document.body.append(dialog)
 
@@ -402,16 +394,79 @@ export function initLeaderboard(): void {
   const modeSelect = dialog.querySelector<HTMLSelectElement>('#lb-mode-select')
   const currentEl = dialog.querySelector<HTMLElement>('#lb-current')!
   const accountEl = dialog.querySelector<HTMLElement>('#lb-account')!
+  const shareEl = dialog.querySelector<HTMLElement>('#lb-share')!
   const actionBtn = dialog.querySelector<HTMLButtonElement>('#lb-action')!
   const statusEl = dialog.querySelector<HTMLElement>('#lb-status')!
   const listEl = dialog.querySelector<HTMLOListElement>('#lb-list')!
 
-  const { api, auth, social, node } = origins()
+  const { api, auth, social, node } = web10Origins()
   let sdkPromise: Promise<{ web10: SdkGlobal; client: SdkClient }> | null = null
   let loadedSdk: { web10: SdkGlobal; client: SdkClient } | null = null
   let approved = false
-  let saving = false
   let reqId = 0
+  const store = safeStore()
+  const shareStates = new Map<string, ShareState>()
+  const shares = new Map<string, ReturnType<typeof createAutoShare>>()
+
+  const linkKey = 'web10-games:scores-linked'
+  const isLinked = (): boolean => { try { return localStorage.getItem(linkKey) === '1' } catch { return false } }
+  const setLinked = (): void => { try { localStorage.setItem(linkKey, '1') } catch { /* private mode: share this session only */ } }
+
+  const hasModes = (game.modes?.length ?? 0) > 0
+  const modeKey = (mode: string | undefined): string => (hasModes && mode ? mode : '')
+  const storeKeyFor = (mode: string | undefined): string => {
+    const key = modeKey(mode)
+    return key ? `web10-games:best:${game.slug}:${key}` : `web10-games:best:${game.slug}`
+  }
+
+  function getShare(mode: string | undefined) {
+    const key = modeKey(mode)
+    let entry = shares.get(key)
+    if (!entry) {
+      const bucketMode = key || undefined
+      entry = createAutoShare({
+        direction: game!.direction,
+        read: () => {
+          const reading = game!.read()
+          if (!reading) return null
+          return modeKey(reading.mode) === key ? reading : null
+        },
+        store,
+        storeKey: storeKeyFor(bucketMode),
+        session: () => shareSession(bucketMode),
+        onState: (state) => {
+          shareStates.set(key, state)
+          updateSaveBar(loadedSdk?.client ?? null)
+          if (state.kind === 'shared' && dialog.open) void refresh()
+        },
+      })
+      shares.set(key, entry)
+    }
+    return entry
+  }
+
+  function pollAll(): void {
+    const reading = game!.read()
+    if (!reading) return
+    getShare(reading.mode).poll()
+  }
+
+  async function flushAll(): Promise<void> {
+    pollAll()
+    await Promise.all([...shares.values()].map((s) => s.flush()))
+  }
+
+  function activeShareMode(): string | undefined {
+    if (!hasModes) return undefined
+    return selectedMode()
+  }
+
+  // Ensure the default/live bucket loads any previously stored best on startup.
+  if (hasModes) {
+    for (const m of game.modes!) getShare(m.id)
+  } else {
+    getShare(undefined)
+  }
 
   function loadSdk(): Promise<{ web10: SdkGlobal; client: SdkClient }> {
     sdkPromise ??= import('../../sdk/dist/wapi.js').then(() => {
@@ -455,25 +510,45 @@ export function initLeaderboard(): void {
     if (modeSelect && mode) modeSelect.value = mode
   }
 
+  function shareLine(state: ShareState): string {
+    const unit = (n: number): string => formatScore(n, game!.unit)
+    switch (state.kind) {
+      case 'waiting': return 'New best — sharing once your score settles…'
+      case 'publishing': return `Sharing ${unit(state.score)}…`
+      case 'shared': return `Shared your best: ${unit(state.score)}`
+      case 'error': return 'Could not share your best yet. Retrying.'
+      default: return 'New personal bests share automatically.'
+    }
+  }
+
   function updateSaveBar(client: SdkClient | null): void {
-    const reading = game!.read()
-    const readingLabel = reading ? modeLabel(game!, reading.mode) : null
-    currentEl.textContent = reading
-      ? `Your score${readingLabel ? ` (${readingLabel})` : ''}: ${formatScore(reading.score, game!.unit)}`
-      : 'Play a round to post a score'
+    const mode = activeShareMode()
+    const key = modeKey(mode)
+    const best = getShare(mode).best()
+    const state = shareStates.get(key) ?? { kind: 'idle' as const }
+    const label = modeLabel(game!, mode)
+    currentEl.textContent = best
+      ? `Your best${label ? ` (${label})` : ''}: ${formatScore(best.score, game!.unit)}`
+      : `Play a round${label ? ` (${label})` : ''} to set a score`
+    shareEl.textContent = ''
     const token = client?.readToken()
     if (!token) {
-      accountEl.textContent = 'Sign in to save & see who you follow'
+      accountEl.textContent = 'Sign in to share high scores & see who you follow'
+      actionBtn.hidden = false
       actionBtn.textContent = 'Sign in'
       actionBtn.disabled = false
     } else if (!approved) {
       accountEl.textContent = `@${token.username} · approval needed`
+      actionBtn.hidden = false
       actionBtn.textContent = 'Authorize'
       actionBtn.disabled = false
     } else {
       accountEl.textContent = `Signed in as @${token.username}`
-      actionBtn.textContent = saving ? 'Saving…' : 'Save score'
-      actionBtn.disabled = saving || !reading
+      shareEl.textContent = shareLine(state)
+      actionBtn.hidden = true
+    }
+    if (!token || !approved) {
+      if (best && state.kind === 'signed-out') shareEl.textContent = `Your best of ${formatScore(state.score, game!.unit)} shares once you sign in.`
     }
   }
 
@@ -592,6 +667,12 @@ export function initLeaderboard(): void {
     }
     if (id !== reqId) return
     updateSaveBar(client)
+    if (approved) {
+      // The player has seen this dialog signed in and approved: from here on a
+      // new personal best is shared without asking again.
+      setLinked()
+      for (const s of shares.values()) void s.reconcile()
+    }
 
     const token = client?.readToken()
     const rawToken = web10?.readTokenCookie?.() ?? client?.state.token ?? null
@@ -636,7 +717,7 @@ export function initLeaderboard(): void {
       statusEl.textContent = rows.length
         ? ''
         : tab === 'following'
-          ? `No ${scope} yet from you or people you follow. Play a round and save the first one.`
+          ? `No ${scope} yet from you or people you follow. Play a round to claim the first spot.`
           : `No public ${scope} yet. Be the first on the board.`
     } catch (error) {
       if (id !== reqId) return
@@ -645,12 +726,64 @@ export function initLeaderboard(): void {
     }
   }
 
+  /** A write-capable session for the auto-share, or null (without touching the
+   * network) until the player has signed in and approved this app once. */
+  async function shareSession(mode: string | undefined): Promise<ShareSession | null> {
+    if (!isLinked()) return null
+    const { web10, client } = loadedSdk ?? await loadSdk()
+    const token = client.readToken()
+    if (!token) return null
+    if (!approved) {
+      approved = await client.verifyAccess({ services: [SCORE_SERVICE], operations: ['create', 'readAll'] })
+        .then(({ status }) => status === 'ok', () => false)
+    }
+    if (!approved) return null
+    const discover = `${token.provider}/groups/web10/discover`
+    return {
+      user: `${token.provider}/${token.username}`,
+      async fetchStoredBest() {
+        const payload: Record<string, unknown> = {
+          sql: buildScoreQuery(game!.slug, game!.direction, [token.username], mode),
+          groups: [discover],
+        }
+        const raw = web10.readTokenCookie?.() ?? client.state.token
+        if (raw) payload.token = raw
+        const resp = await fetch(`${api}/v3/query`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(9000),
+        })
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+        const data = await resp.json() as { rows?: LeaderboardRow[] }
+        const top = Array.isArray(data.rows) ? Number(data.rows[0]?.score) : NaN
+        return Number.isFinite(top) ? top : null
+      },
+      async publish(reading) {
+        try {
+          await client.create(SCORE_SERVICE, {
+            game: game!.slug,
+            score: reading.score,
+            ...(reading.mode ? { mode: reading.mode } : {}),
+            ts: new Date().toISOString(),
+          }, { groups: [discover] })
+        } catch (error) {
+          const code = Number((error as { status?: unknown })?.status)
+          if (code === 401 || code === 403) approved = false
+          throw error
+        }
+        console.info('[leaderboard] new personal best shared', { game: game!.slug, score: reading.score, mode: reading.mode ?? null })
+      },
+    }
+  }
+
   let authCleanup: (() => void) | null = null
 
   async function onAction(): Promise<void> {
     const { web10, client } = loadedSdk ?? await loadSdk()
     const token = client.readToken()
-    if (!token || !approved) {
+    if (token && approved) return
+    {
       authCleanup?.()
       statusEl.textContent = 'Waiting for web10 sign-in and approval…'
       try {
@@ -670,6 +803,7 @@ export function initLeaderboard(): void {
           authCleanup = null
           if (ok) {
             approved = true
+            setLinked()
             void refresh()
           } else if (message) {
             statusEl.textContent = message
@@ -708,37 +842,6 @@ export function initLeaderboard(): void {
         console.warn('[leaderboard] auth failed', error)
         statusEl.textContent = 'Could not open sign-in window. Allow popups and try again.'
       }
-      return
-    }
-    const reading = game!.read()
-    if (!reading || saving) return
-    saving = true
-    updateSaveBar(client)
-    statusEl.textContent = 'Saving your score…'
-    try {
-      await client.create(SCORE_SERVICE, {
-        game: game!.slug,
-        score: reading.score,
-        ...(reading.mode ? { mode: reading.mode } : {}),
-        ts: new Date().toISOString(),
-      }, { groups: [`${token.provider}/groups/web10/discover`] })
-      console.info('[leaderboard] score saved', { game: game!.slug, score: reading.score, mode: reading.mode ?? null })
-      const savedLabel = modeLabel(game!, reading.mode)
-      if (reading.mode && reading.mode !== selectedMode()) {
-        setScoresParams(currentTab(), reading.mode, false)
-      }
-      statusEl.textContent = savedLabel ? `Score saved to ${savedLabel}!` : 'Score saved to web10!'
-      await refresh()
-    } catch (error) {
-      console.warn('[leaderboard] save failed', error)
-      const code = Number((error as { status?: unknown })?.status)
-      if (code === 401 || code === 403) approved = false
-      statusEl.textContent = code === 401 || code === 403
-        ? 'Approval was revoked. Click Authorize to try again.'
-        : 'Could not save score. Check your sign-in and try again.'
-    } finally {
-      saving = false
-      updateSaveBar(client)
     }
   }
 
@@ -775,5 +878,22 @@ export function initLeaderboard(): void {
   })
   actionBtn.addEventListener('click', () => { void onAction() })
   window.addEventListener('popstate', syncFromUrl)
+
+  // Watching the score is a DOM read, not a network call: the board is only
+  // contacted when a new personal best has settled (see auto-share.ts).
+  window.setInterval(() => { if (!document.hidden) pollAll() }, 1500)
+  const flushNow = (): void => { void flushAll() }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow() })
+  window.addEventListener('pagehide', flushNow)
   syncFromUrl()
+}
+
+function safeStore(): Pick<Storage, 'getItem' | 'setItem'> {
+  try {
+    void localStorage.length
+    return localStorage
+  } catch {
+    const memory = new Map<string, string>()
+    return { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v) } }
+  }
 }

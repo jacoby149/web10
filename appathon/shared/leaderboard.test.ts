@@ -63,7 +63,6 @@ describe('web10 social leaderboard helpers', () => {
       'mix', '2x', '3x', '4x', '5x', '6x', '7x', '8x', '9x', '10x', '11x', '12x',
     ])
   })
-
   it('builds the profile face query for score-row authors (bare and qualified keys)', () => {
     const sql = buildFaceQuery(['alice', 'bob'])
     expect(sql).toContain('FROM profile')
@@ -92,9 +91,16 @@ describe('web10 social leaderboard helpers', () => {
     expect(safeHttpUrl('https://user:pass@evil.example/')).toBeNull()
   })
 
-  it('covers all 12 games and formats scores cleanly', () => {
-    expect(Object.keys(GAMES)).toHaveLength(12)
+  it('covers the 11 score games and formats scores cleanly', () => {
+    expect(Object.keys(GAMES)).toHaveLength(11)
     expect(formatScore(1240, 'pts')).toBe('1,240 pts')
     expect(formatScore(42, 's')).toBe('42 s')
+  })
+
+  it('keeps DreamCast RPG off the KO leaderboard — it saves a world, not a high score', () => {
+    expect(Object.keys(GAMES)).not.toContain('dreamcast-rpg')
+    expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('dreamcast-rpg')
+    expect(Object.keys(GAMES)).toHaveLength(11)
+    for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key)
   })
 })

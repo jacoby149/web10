@@ -208,7 +208,24 @@
 .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin-bottom: 12px; font-size: 12px; }
 .stat-row { display: flex; justify-content: space-between; border-bottom: 1px solid rgb(255 255 255 / 0.08); padding-bottom: 2px; }
 
+/* Save status chip: a colour dot plus a word, never colour alone. */
+.save-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.save-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--muted); }
+.save-chip[data-state="synced"] .save-dot { background: var(--good); }
+.save-chip[data-state="syncing"] .save-dot, .save-chip[data-state="connecting"] .save-dot { background: var(--gold); animation: save-pulse 1s ease-in-out infinite; }
+.save-chip[data-state="error"] .save-dot, .save-chip[data-state="conflict"] .save-dot { background: var(--bad); }
+@keyframes save-pulse { 50% { opacity: 0.3; } }
+
+.save-line { margin: 0 0 8px; color: var(--ink); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.save-note { margin: 0 0 16px; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.save-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.save-actions .btn[hidden] { display: none; }
+.conflict-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px; }
+
 @media (max-width: 720px) {
+  .conflict-grid { grid-template-columns: 1fr; }
+  #dc-conflict-dialog .save-actions { flex-direction: column; }
+  #dc-conflict-dialog .save-actions .btn { width: 100%; }
   .bar h1 { font-size: 15px; }
   .bar .icon { width: 34px; height: 38px; }
   .hud { grid-template-columns: auto 1.25fr auto auto; gap: 6px 12px; }
