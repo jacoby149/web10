@@ -56,9 +56,8 @@ in Hub's **App Store Approvals** queue. Approve each one in Hub to list it.
 **web10 Drive (`drive/`)** also ships its own `manifest.json`, icons,
 `assistant-contract.json`, `_headers`, and non-embedded `registerStoreApp()`
 ping, but stays excluded from the default `games.web10.app` build
-(`BUILD_DRIVE=1 bun run build` includes it) because it needs separate `drive.`
-and `craft.` origins, the 6.56.1 API revocation fix, and R2/external hosting
-for large ArtCraft binaries. See `drive/README.md`.
+(`BUILD_DRIVE=1 bun run build` includes it) because it runs as two
+separate sites, `drive.web10.app` and `craft.web10.app`. See `drive/README.md`.
 
 ## Social leaderboard (all 12 games)
 

@@ -1,6 +1,6 @@
 # web10 Drive: what is next
 
-Built 25 December 2026 and tested on a local web10 node; not deployed. How it
+Live at https://drive.web10.app since 27 December 2026, with sharing off. How it
 works is in [README.md](README.md).
 
 ## Done
@@ -12,8 +12,9 @@ works is in [README.md](README.md).
 
 ## Before other people use it
 
-1. Deploy the 6.56.1 API fix first, or turning off a link does nothing.
-2. Set up the `drive.` and `craft.` addresses. Confirm the content policy there.
+1. Sign in on the live site, then save and reopen a file in each editor.
+2. Deploy the 6.56.1 API fix to production, then rebuild with `DRIVE_SHARING=1`.
+   Before that, turning off a link may not take access away.
 3. Open and save 20 real files each in Sheets, Slides and Docs. If more than 2
    lose data or look badly wrong, stop and rethink that editor. So far only small
    files made by the tests have been tried.
