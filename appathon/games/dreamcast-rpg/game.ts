@@ -8,6 +8,7 @@ import {
   createInitialState,
   getCellAt,
   getVisibleEntities,
+  heroPose,
   itemPower,
   movePlayer,
   performCombatAction,
@@ -18,6 +19,17 @@ import {
   type Item,
   type WorldCell,
 } from './engine'
+import { createCloud, type CloudStatus, type ConflictChoice } from './cloud'
+import {
+  LOCAL_BACKUP_KEY,
+  LOCAL_SAVE_KEY,
+  deserializeWorld,
+  describeSave,
+  readLocalSave,
+  serializeWorld,
+  writeLocalSave,
+  type WorldSave,
+} from './save'
 import { getAtlas } from './sprites'
 
 // Authentic 16-bit SNES pixel scaling: 16x16 tiles rendered at 3x = 48x48 crisp pixels
@@ -43,6 +55,17 @@ const restartDialog = document.querySelector<HTMLDialogElement>('#dc-restart-dia
 const gearDialog = document.querySelector<HTMLDialogElement>('#dc-gear-dialog')!
 const statGrid = document.querySelector<HTMLElement>('#dc-stat-grid')!
 const gearGrid = document.querySelector<HTMLElement>('#dc-gear-grid')!
+const saveChip = document.querySelector<HTMLButtonElement>('#dc-save-chip')!
+const saveChipText = document.querySelector<HTMLElement>('#dc-save-chip-text')!
+const saveDialog = document.querySelector<HTMLDialogElement>('#dc-save-dialog')!
+const saveLine = document.querySelector<HTMLElement>('#dc-save-line')!
+const saveNote = document.querySelector<HTMLElement>('#dc-save-note')!
+const savePrimary = document.querySelector<HTMLButtonElement>('#dc-save-primary')!
+const saveUnlink = document.querySelector<HTMLButtonElement>('#dc-save-unlink')!
+const saveClose = document.querySelector<HTMLButtonElement>('#dc-save-close')!
+const conflictDialog = document.querySelector<HTMLDialogElement>('#dc-conflict-dialog')!
+const conflictLocal = document.querySelector<HTMLElement>('#dc-conflict-local')!
+const conflictRemote = document.querySelector<HTMLElement>('#dc-conflict-remote')!
 
 const combatModal = document.querySelector<HTMLElement>('#dc-combat-modal')!
 const combatTitle = document.querySelector<HTMLElement>('#dc-combat-title')!
@@ -69,10 +92,17 @@ const endSub = document.querySelector<HTMLElement>('#dc-end-sub')!
 const params = new URLSearchParams(location.search)
 const initialHero: HeroClass = params.get('hero') === 'alien' ? 'alien' : 'saiyan'
 const atlas = getAtlas()
-let state: DreamState = createInitialState(initialHero, 20150126)
+
+// Resume from the autosave (works signed out). An explicit ?hero= still wins.
+const savedAtLoad = readLocalSave(localStorage)
+let state: DreamState = savedAtLoad ? deserializeWorld(savedAtLoad) : createInitialState(initialHero, 20150126)
+if (savedAtLoad && params.has('hero')) switchHeroClass(state, initialHero)
+let latestLocal: WorldSave | null = savedAtLoad
+/** True once the player has acted since the page loaded. Nothing is saved before that. */
+let dirty = false
+let storageOk = true
 let camX = state.playerX * TILE + TILE / 2
 let camY = state.playerY * TILE + TILE / 2
-let walkStep = 0
 let hoverWorld: { x: number; y: number } | null = null
 
 const motes = Array.from({ length: 18 }, (_, i) => ({
@@ -186,7 +216,6 @@ function drawWorld(): void {
   }
 
   const vis = getVisibleEntities(state, minTX, minTY, maxTX, maxTY)
-  const idleFrame = (Math.floor(state.animTick / 26) + walkStep) % 2
   const bob = Math.floor(state.animTick / 26) % 2 === 0 ? 0 : -2
 
   // Draw chests
@@ -249,8 +278,13 @@ function drawWorld(): void {
       const by = state.playerY * TILE - startY + TILE - 2
       ctx.fillStyle = 'rgba(10, 14, 22, 0.34)'
       ctx.fillRect(cx - 14, by - 5, 28, 6)
-      const frame = atlas[state.heroClass][idleFrame]
-      drawSpriteCrisp(ctx, frame, cx, by, 2.75, state.facing === 'left')
+      const pose = heroPose(state)
+      const sheet = pose.sheet === 'side'
+        ? (state.heroClass === 'saiyan' ? atlas.saiyanSide : atlas.alienSide)
+        : atlas[state.heroClass]
+      drawSpriteCrisp(ctx, sheet[pose.frame]!, cx, by, 2.75, pose.flip)
+      const tag = `${pose.sheet}-${pose.frame}${pose.flip ? '-flip' : ''}${pose.walking ? '-walking' : ''}`
+      if (canvas.dataset.pose !== tag) canvas.dataset.pose = tag // test + assistant hook
     },
   })
 
@@ -362,16 +396,15 @@ function renderGearDialog(): void {
 
 function stepDir(dx: number, dy: number): void {
   if (dialogOpen() || state.mode !== 'explore') return
-  const res = movePlayer(state, dx, dy)
-  if (res.moved) walkStep++
-  syncUi()
+  movePlayer(state, dx, dy)
+  commit()
 }
 
 function restart(): void {
   state = createInitialState(state.heroClass, 20150126 + Math.floor(Math.random() * 99999))
   camX = state.playerX * TILE + TILE / 2
   camY = state.playerY * TILE + TILE / 2
-  syncUi()
+  commit()
 }
 
 window.addEventListener('keydown', (e) => {
@@ -383,13 +416,13 @@ window.addEventListener('keydown', (e) => {
     else if (e.code === 'ArrowRight' || e.code === 'KeyD') { e.preventDefault(); stepDir(1, 0) }
     else if (e.code === 'KeyG') { renderGearDialog(); ask(gearDialog) }
   } else if (state.mode === 'combat') {
-    if (e.key === '1') { performCombatAction(state, 'melee'); syncUi() }
-    else if (e.key === '2') { performCombatAction(state, 'magic'); syncUi() }
-    else if (e.key === '3') { performCombatAction(state, 'social'); syncUi() }
-    else if (e.key === '4') { performCombatAction(state, 'run'); syncUi() }
+    if (e.key === '1') { performCombatAction(state, 'melee'); commit() }
+    else if (e.key === '2') { performCombatAction(state, 'magic'); commit() }
+    else if (e.key === '3') { performCombatAction(state, 'social'); commit() }
+    else if (e.key === '4') { performCombatAction(state, 'run'); commit() }
   } else if (state.mode === 'loot') {
-    if (e.code === 'Enter' || e.code === 'Space') { resolveLoot(state, true); syncUi() }
-    else if (e.code === 'KeyS') { resolveLoot(state, false); syncUi() }
+    if (e.code === 'Enter' || e.code === 'Space') { resolveLoot(state, true); commit() }
+    else if (e.code === 'KeyS') { resolveLoot(state, false); commit() }
   }
 })
 
@@ -425,12 +458,12 @@ document.querySelectorAll<HTMLButtonElement>('.dpad button').forEach((btn) => {
   })
 })
 
-document.querySelector('#dc-act-melee')!.addEventListener('click', () => { performCombatAction(state, 'melee'); syncUi() })
-document.querySelector('#dc-act-magic')!.addEventListener('click', () => { performCombatAction(state, 'magic'); syncUi() })
-document.querySelector('#dc-act-social')!.addEventListener('click', () => { performCombatAction(state, 'social'); syncUi() })
-document.querySelector('#dc-act-run')!.addEventListener('click', () => { performCombatAction(state, 'run'); syncUi() })
-document.querySelector('#dc-loot-take')!.addEventListener('click', () => { resolveLoot(state, true); syncUi() })
-document.querySelector('#dc-loot-salvage')!.addEventListener('click', () => { resolveLoot(state, false); syncUi() })
+document.querySelector('#dc-act-melee')!.addEventListener('click', () => { performCombatAction(state, 'melee'); commit() })
+document.querySelector('#dc-act-magic')!.addEventListener('click', () => { performCombatAction(state, 'magic'); commit() })
+document.querySelector('#dc-act-social')!.addEventListener('click', () => { performCombatAction(state, 'social'); commit() })
+document.querySelector('#dc-act-run')!.addEventListener('click', () => { performCombatAction(state, 'run'); commit() })
+document.querySelector('#dc-loot-take')!.addEventListener('click', () => { resolveLoot(state, true); commit() })
+document.querySelector('#dc-loot-salvage')!.addEventListener('click', () => { resolveLoot(state, false); commit() })
 document.querySelector('#dc-end-restart')!.addEventListener('click', () => restart())
 
 saiyanBtn.addEventListener('click', () => {
@@ -438,18 +471,162 @@ saiyanBtn.addEventListener('click', () => {
   const url = new URL(location.href)
   url.searchParams.set('hero', 'saiyan')
   history.replaceState(null, '', url)
-  syncUi()
+  commit()
 })
 alienBtn.addEventListener('click', () => {
   switchHeroClass(state, 'alien')
   const url = new URL(location.href)
   url.searchParams.set('hero', 'alien')
   history.replaceState(null, '', url)
-  syncUi()
+  commit()
 })
 gearChipBtn.addEventListener('click', () => { renderGearDialog(); ask(gearDialog) })
 restartBtn.addEventListener('click', () => ask(restartDialog))
 restartDialog.addEventListener('close', () => { if (restartDialog.returnValue === 'restart') restart() })
+
+// ---------------------------------------------------------------------------
+// Saving: instant localStorage autosave at every safe step, web10 sync on top
+// ---------------------------------------------------------------------------
+
+/** Re-render, then autosave. Called after every player action. */
+function commit(): void {
+  dirty = true
+  syncUi()
+  persist()
+}
+
+/** Only explore is a safe save point: a fight or loot prompt is not saved, so a
+ * refresh there resumes from the last step and no chest or kill is lost. */
+function persist(): void {
+  if (!dirty || state.mode !== 'explore') return
+  const save = serializeWorld(state, cloud.user())
+  latestLocal = save
+  const ok = writeLocalSave(localStorage, save)
+  if (ok !== storageOk) { storageOk = ok; renderSave() }
+  cloud.queuePush()
+}
+
+function applyRemote(save: WorldSave): void {
+  // Keep the replaced device save recoverable.
+  try {
+    const old = localStorage.getItem(LOCAL_SAVE_KEY)
+    if (old) localStorage.setItem(LOCAL_BACKUP_KEY, old)
+  } catch { /* storage unavailable */ }
+  state = deserializeWorld(save)
+  camX = state.playerX * TILE + TILE / 2
+  camY = state.playerY * TILE + TILE / 2
+  latestLocal = save
+  storageOk = writeLocalSave(localStorage, save)
+  dirty = false
+  const url = new URL(location.href)
+  if (url.searchParams.has('hero')) { url.searchParams.set('hero', state.heroClass); history.replaceState(null, '', url) }
+  syncUi()
+}
+
+function chooseConflict(local: WorldSave, remote: WorldSave): Promise<ConflictChoice> {
+  conflictLocal.textContent = describeSave(local)
+  conflictRemote.textContent = describeSave(remote)
+  return new Promise((resolve) => {
+    conflictDialog.addEventListener('close', () => {
+      const v = conflictDialog.returnValue
+      resolve(v === 'remote' || v === 'local' ? v : 'later')
+    }, { once: true })
+    if (saveDialog.open) saveDialog.close()
+    ask(conflictDialog)
+  })
+}
+
+let cloudStatus: CloudStatus = { kind: 'local' }
+const cloud = createCloud({
+  getLocal: () => latestLocal ?? readLocalSave(localStorage),
+  isDirty: () => dirty,
+  applyRemote,
+  resolveConflict: chooseConflict,
+  onStatus: (status) => { cloudStatus = status; renderSave() },
+})
+
+const CHIP_TEXT: Record<CloudStatus['kind'], string> = {
+  local: 'Saved',
+  connecting: 'Connecting…',
+  'needs-signin': 'Sign in',
+  'needs-approval': 'Authorize',
+  syncing: 'Syncing…',
+  synced: 'Synced',
+  conflict: 'Conflict',
+  error: 'Sync error',
+}
+
+function renderSave(): void {
+  const st = cloudStatus
+  const user = 'user' in st && st.user ? `@${st.user.username}` : null
+  saveChip.dataset.state = storageOk ? st.kind : 'error'
+  saveChipText.textContent = storageOk ? CHIP_TEXT[st.kind] : 'Not saved'
+
+  let line = ''
+  let note = 'Nothing is sent anywhere until you sign in.'
+  let primary: string | null = null
+  switch (st.kind) {
+    case 'local':
+      line = 'Saved on this device.'
+      note = 'Your adventure is restored when you refresh. Sign in to keep a copy on your own web10 and pick it up on another device. Nothing is sent until you do.'
+      primary = 'Sign in & sync'
+      break
+    case 'connecting':
+      line = 'Waiting for web10 sign-in…'
+      note = 'Finish in the sign-in window. Your game keeps saving here meanwhile.'
+      break
+    case 'needs-signin':
+      line = 'Saved on this device. Sign in to sync with web10.'
+      primary = 'Sign in & sync'
+      break
+    case 'needs-approval':
+      line = `${user} · approval needed`
+      note = 'Allow DreamCast RPG to keep one private save document on your web10.'
+      primary = 'Authorize'
+      break
+    case 'syncing':
+      line = `Syncing as ${user}…`
+      break
+    case 'synced':
+      line = `Synced to web10 as ${user}.`
+      note = `Last sync ${new Date(st.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}. Saves follow you every few seconds while you play.`
+      primary = 'Sync now'
+      break
+    case 'conflict':
+      line = 'Your saves differ.'
+      note = 'This device and web10 hold different adventures. Choose which to keep; nothing is overwritten until you do.'
+      primary = 'Choose a save'
+      break
+    case 'error':
+      line = st.message
+      note = 'Your progress is still saved on this device. We will retry on the next step.'
+      primary = 'Retry'
+      break
+  }
+  if (!storageOk) {
+    line = 'This browser blocked saving on this device.'
+    note = 'Progress will be lost on refresh unless you sign in and sync to web10.'
+  }
+  saveLine.textContent = line
+  saveNote.textContent = note
+  savePrimary.hidden = primary === null
+  if (primary) savePrimary.textContent = primary
+  savePrimary.disabled = st.kind === 'syncing' || st.kind === 'connecting'
+  saveUnlink.hidden = st.kind === 'local' || st.kind === 'connecting'
+}
+
+saveChip.addEventListener('click', () => {
+  cloud.preload() // fetched on this click so the sign-in popup is not blocked later
+  renderSave()
+  ask(saveDialog)
+})
+saveClose.addEventListener('click', () => saveDialog.close())
+saveUnlink.addEventListener('click', () => { cloud.disconnect(); saveDialog.close() })
+savePrimary.addEventListener('click', () => {
+  const st = cloudStatus
+  if (st.kind === 'synced' || st.kind === 'conflict' || (st.kind === 'error' && st.user)) void cloud.syncNow()
+  else void cloud.connect()
+})
 
 function loop(): void {
   state.animTick++
@@ -458,4 +635,6 @@ function loop(): void {
 }
 
 syncUi()
+renderSave()
+cloud.start() // silent, and only if this device opted in before
 loop()

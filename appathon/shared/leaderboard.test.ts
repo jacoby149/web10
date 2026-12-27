@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   GAMES,
   SCORE_SERVICE,
+  buildFaceQuery,
   buildScoreQuery,
+  followersGroupFor,
   formatScore,
   modeLabel,
   parseFollowedUsers,
@@ -22,7 +24,7 @@ describe('web10 social leaderboard helpers', () => {
     ])).toEqual(['alice', 'bob'])
   })
 
-  it('builds safe D73 queries for Everyone and Following with per-mode separation', () => {
+  it('builds safe D73 score queries for Everyone and Following with per-mode separation (no profile join)', () => {
     const everyone = buildScoreQuery('tetris', 'desc')
     expect(everyone).toContain(`FROM ${SCORE_SERVICE}`)
     expect(everyone).toContain("WHERE JSONExtractString(body, 'game') = 'tetris'")
@@ -30,6 +32,9 @@ describe('web10 social leaderboard helpers', () => {
     expect(everyone).toContain('ORDER BY score DESC')
     expect(everyone).not.toContain('author_key IN')
     expect(everyone).not.toContain("JSONExtractString(body, 'mode') =")
+    // `profile` docs are not on the discover board — identities are a
+    // separate face read, so the score query must never touch the service.
+    expect(everyone).not.toContain('profile')
 
     const expert = buildScoreQuery('minesweeper', 'asc', ['alice', 'bob'], 'expert')
     expect(expert).toContain("WHERE JSONExtractString(body, 'game') = 'minesweeper' AND JSONExtractString(body, 'mode') = 'expert' AND author_key IN ('alice', 'bob')")
@@ -58,6 +63,27 @@ describe('web10 social leaderboard helpers', () => {
       'mix', '2x', '3x', '4x', '5x', '6x', '7x', '8x', '9x', '10x', '11x', '12x',
     ])
   })
+  it('builds the profile face query for score-row authors (bare and qualified keys)', () => {
+    const sql = buildFaceQuery(['alice', 'bob'])
+    expect(sql).toContain('FROM profile')
+    expect(sql).toContain("WHERE author_key IN ('alice', 'bob')")
+    expect(sql).toContain('QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1')
+
+    // Cross-node qualified author keys pass through escaped, single-quoted.
+    const qualified = buildFaceQuery(['api.other.app/users/alice', "bad'name"])
+    expect(qualified).toContain("'api.other.app/users/alice'")
+    expect(qualified).not.toContain("bad'name")
+
+    expect(() => buildFaceQuery([])).toThrow()
+  })
+
+  it('derives followers group IDs for local and cross-node authors', () => {
+    expect(followersGroupFor('jacoby149', 'api.web10.app')).toBe('api.web10.app/groups/users/jacoby149/followers')
+    expect(followersGroupFor('api.other.app/users/alice', 'api.web10.app')).toBe('api.other.app/groups/users/alice/followers')
+    expect(followersGroupFor("bad'/name", 'api.web10.app')).toBeNull()
+    expect(followersGroupFor('alice', 'bad host!')).toBeNull()
+    expect(followersGroupFor(null, 'api.web10.app')).toBeNull()
+  })
 
   it('allows only credential-free http/https URLs', () => {
     expect(safeHttpUrl('https://social.web10.app/u/alice')).toBe('https://social.web10.app/u/alice')
@@ -65,9 +91,16 @@ describe('web10 social leaderboard helpers', () => {
     expect(safeHttpUrl('https://user:pass@evil.example/')).toBeNull()
   })
 
-  it('covers all 12 games and formats scores cleanly', () => {
-    expect(Object.keys(GAMES)).toHaveLength(12)
+  it('covers the 11 score games and formats scores cleanly', () => {
+    expect(Object.keys(GAMES)).toHaveLength(11)
     expect(formatScore(1240, 'pts')).toBe('1,240 pts')
     expect(formatScore(42, 's')).toBe('42 s')
+  })
+
+  it('keeps DreamCast RPG off the KO leaderboard — it saves a world, not a high score', () => {
+    expect(Object.keys(GAMES)).not.toContain('dreamcast-rpg')
+    expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('dreamcast-rpg')
+    expect(Object.keys(GAMES)).toHaveLength(11)
+    for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key)
   })
 })
