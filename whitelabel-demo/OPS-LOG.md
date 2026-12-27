@@ -6,6 +6,15 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 27.12.2026 — deployed 6.56.0 + 6.60.0 (`VITE_CONTENT_PROFILE=torah`) and ran Part 1 + Part 3 on VM 103
+
+- Backed up `stack.env` (`stack.env.bak-20261227`), `node_config` (`node_config-bak-20261227.json`), git HEAD (`pre-6.60.0-backup` at `f6939d8`), and prior social image (`web10-torah-demo-social:pre-6.60.0-backup`).
+- Preserved all seven live Layer 2 whitelabel commits on VM 103 (`/opt/torah-anytime/source` branch `torah-deploy-6.60.0`) by cherry-picking `d512e9720` (`6.56.0` 500 MB audio limit) and `5e0e30678` (`6.60.0` PR #1832) onto `f6939d8` (one conflict in `Layout.tsx` resolved keeping both `activeBottomNavItems` and `displayNavLabel`), plus adding optional `VITE_CONTENT_PROFILE` / `CONTENT_PROFILE` build-arg wiring and setting `CONTENT_PROFILE=torah` in VM 103 `stack.env`.
+- Rebuilt and recreated only `web10-torah-demo-social-1`; restored `ta-logo.svg` and `ta-logo-dark.svg` (`0644`). Verified bundle includes `shiurim-screen`, `content_kind`, `Short videos (under 10 minutes)`, dynamic `Max is ... MB.`, and Layer 2 announcement banner; internal `/`, `/shiurim`, `/ta-logo.svg`, `/ta-logo-dark.svg` return `200`; external gate stays sealed (`torah.web10.app` `302`, `api.torah.web10.app/theme` `401`).
+- Updated `node_config` `brand_nav_labels` from `{"video":"Shiurim","shorts":"Clips","music":"Audio"}` to `{"people":"Speakers","posts":"Feed","video":"Video","shorts":"Shorts","music":"Music"}` so the sidebar reads `Speakers · Feed · Video · Shorts · Shiurim · Music` without a duplicate `Shiurim` label (`/theme` etag `"8bcc4cfb5bb6c89d"`).
+- Ran `whitelabel-demo/scripts/reclassify_and_backdate_demo.py` (fixed `is_demo_author` slug parse, `media_metadata` lookup, `doc_groups` group-name join, `body.tags` update, and twin/em-dash title matching). Saved reversible export at `/opt/torah-anytime/demo-posts-export-20261227.json`. Applied all **91** landed posts (55 new category/kids rows skipped as not yet landed): `Video = 18`, `Shorts = 30`, `Shiurim = 71`, `Music = 0` (`audio=23, video_full=18, shorts=30, text=20`). Spot-checks verified exact dates/offsets/hashtags for Haber `"Don't Compare Me"`, Sperling `"Shovavim Class One"`, and Sperling `"Daily Dose #2,766"`.
+- Verified VM 103 nginx `client_max_body_size`: gate front `550m` on `api.` and `minio.`, edge `0` (unlimited). No production VM 102 changes.
+
 ## 24–25.12.2026 — demo is public on its five torah hostnames
 
 - DNS: seven `*.torah.web10.app` A records (DNS-only) point at the public IP

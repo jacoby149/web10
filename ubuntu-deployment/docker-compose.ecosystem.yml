@@ -170,6 +170,7 @@ services:
         # Optional same-site password-gate mode (DEMO2); empty/unset = off.
         VITE_GATE_CREDENTIALS: ${GATE_CREDENTIALS:-}
         VITE_GATE_MEDIA_ORIGIN: ${GATE_MEDIA_ORIGIN:-}
+        VITE_CONTENT_PROFILE: ${CONTENT_PROFILE:-}
         # Shows Drive in Social's More menu; empty/unset = hidden.
         VITE_DRIVE_URL: ${DRIVE_URL:-}
     environment:
