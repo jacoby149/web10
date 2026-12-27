@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Group contract update authorization (`POST /v3/groups/update`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` replaces the membership-only check in `update_group` (`api/app/v3/endpoints/groups.py:237-250`) with `_require_group_permission(data.group_id, user, "manageRoles", provider=provider)`, matching `getGroupsManages` and D58/D84. Before: a plain `member` could overwrite `roles`, `join_policy`, `discoverable`, `tags`, and `membership_visibility` (5/5 repros returned HTTP 200). After: 5/5 denied with HTTP 401 (`exceptions.CRUD`, `update_group` not called); owner with `manageRoles` still returns HTTP 200. Local pytest + Ruff pass; connected E2E, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
 
 At the API -> ClickHouse boundary, `read_document_by_id` now ranks
