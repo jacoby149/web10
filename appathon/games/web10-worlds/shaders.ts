@@ -220,21 +220,27 @@ layout(location = 0) in vec3 aCorner;
 layout(location = 1) in vec4 aCell;
 uniform mat4 uCamera;
 uniform float uSwell;
+uniform vec3 uSize;
+uniform vec2 uTurn;
 out vec3 vAt;
 flat out int vBlock;
 void main() {
   vAt = aCorner;
   vBlock = int(aCell.w + .5);
-  gl_Position = uCamera * vec4(aCell.xyz + (aCorner - .5) * (1. + uSwell) + .5, 1.);
+  vec3 p = (aCorner - .5) * (1. + uSwell) * uSize;
+  p.xz = vec2(p.x * uTurn.x + p.z * uTurn.y, p.z * uTurn.x - p.x * uTurn.y);
+  gl_Position = uCamera * vec4(aCell.xyz + p + .5, 1.);
 }`
 export const GHOST_FRAG = `${HEAD}
 uniform vec3 uTops[32];
-uniform int uMode; // 0 depth only, 1 build, 2 dig, 3 frame
+uniform int uMode; // 0 depth only, 1 build, 2 dig, 3 frame, 4 a person
+uniform vec3 uTint;
 uniform float uTime;
 in vec3 vAt;
 flat in int vBlock;
 out vec4 color;
 void main() {
+  if (uMode == 4) { vec3 n = abs(vAt - .5); float s = n.y >= max(n.x, n.z) ? (vAt.y > .5 ? 1. : .5) : n.x > n.z ? .74 : .86; color = vec4(uTint * s, 1.); return; }
   vec3 q = abs(vAt - .5);
   float a = max(q.x, max(q.y, q.z)), c = min(q.x, min(q.y, q.z)), b = q.x + q.y + q.z - a - c;
   float edge = smoothstep(.455, .475, b);

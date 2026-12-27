@@ -18,9 +18,9 @@ export default defineConfig({
     browserName: 'chromium',
     launchOptions: {
       args: [
-        '--enable-unsafe-swiftshader', '--use-angle=swiftshader',
+        '--enable-gpu', '--ignore-gpu-blocklist',
         // The apps call http://api.localhost; send that to whichever port the node is on.
-        `--host-resolver-rules=MAP api.localhost:80 127.0.0.1:${web10},MAP auth.localhost:80 127.0.0.1:${web10}`,
+        `--host-resolver-rules=MAP api.localhost:80 127.0.0.1:${web10},MAP auth.localhost:80 127.0.0.1:${web10},MAP rtc.localhost:80 127.0.0.1:${web10}`,
       ],
     },
     screenshot: 'only-on-failure',
