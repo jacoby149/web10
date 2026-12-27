@@ -15,6 +15,8 @@ app's code.
   customizable floating shapes, bots, open lobbies, and web10 WebRTC multiplayer.
 - `hubs/` — ChessHub, MusicHub, GamesHub, StreamHub, and TorahHub: apps for
   bringing user-selected interests and source material into Social.
+- `drive/` — **web10 Drive**: files on your own web10, with Notes, Board and
+  ArtCraft editors. It signs in and writes to web10. See `drive/README.md`.
 - `shared/` — design tokens, TypeScript runtime, and a typed Social-context
   interface/fixture shared by games and hubs.
 

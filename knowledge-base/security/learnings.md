@@ -50,6 +50,15 @@ is correct but does not prune by leading PK prefix; monitor if the table grows
 large. See [`scans/2026-12/repair-h01-pinned-hidden.md`](scans/2026-12/repair-h01-pinned-hidden.md).
 ClickHouse-local, rollout, and three-dry convergence remain OPEN.
 
+### 2026-12-25: Every table in a read gate needs its latest row, not just the document
+
+The 11.11.2026 repair ranked `documents` in `read_document_by_id` but left the
+`group_members` and `doc_groups` join on a raw `deleted = 0`. A removed grant
+therefore kept working for anyone who knew the document ID, while group reads
+denied it. web10 Drive's "turn off link sharing" browser test found it. When
+repairing tombstone handling, check every ReplacingMergeTree table in the query,
+and test the revoke, not only the grant.
+
 ### 2026-12-23: A VM firewall policy is not a rack default
 
 At the guest → management LAN boundary, the Proxmox firewall must be enabled

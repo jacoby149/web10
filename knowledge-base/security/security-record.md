@@ -19,6 +19,18 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 
 `openrouter/google/gemini-helium` (distinct model family from prior OpenAI Sol proof/policy receipts) adds correlated `(pg.doc_id, pg.group_id)` `group_hidden_docs` filtering (`ORDER BY updated_at DESC, deleted DESC`, unhide tombstones winning timestamp ties) to `resolve_pinned_ads` in `api/app/v3/services/clickhouse.py`, matching `safe_query.py:259-261`. Converts 14 `pinned-hidden-*` cases in `api/tests/test_media_read_url_owner.py` to red→green policy gates and adds 4 tie/alternate-group isolation cases (8 red before fix → 40/40 pinned + 25/25 node + 2,163/2,163 other API tests + Ruff pass). See [repair receipt](scans/2026-12/repair-h01-pinned-hidden.md). ClickHouse-local (`H01_AD_CLICKHOUSE=1`), broader `H01-AD-AUTHORITY`, rollout, and three-dry convergence remain OPEN; no L1–L4 pass is claimed.
 
+## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
+
+At the API -> ClickHouse boundary, `read_document_by_id` now ranks
+`group_members` per `(group_id, member_key)` and `doc_groups` per
+`(doc_id, group_id)`, removal winning ties, before filtering removed rows.
+Before: with `anyone` removed from a private group, an anonymous `/v3/read` by
+ID still returned 200 on a local ClickHouse 26.10.4.207 node; after: 404, and
+200 again once re-granted. The change only narrows access. L1 covers this query
+and its `/v3/read` caller. Not covered: the role's per-service permission on
+this path, `detach_doc_from_groups` writing second-precision times, independent
+review, and rollout.
+
 ## Opt-in Google Sign-In (`v3/auth/google/*`) (25.12.2026) — bounded change review, OPEN
 
 Adds opt-in, default-off "Continue with Google" user login/signup (`api/app/v3/endpoints/google_auth.py`, `external_identities` table in `clickhouse.py`, `ui/src/components/CredentialPage/GoogleSignIn.tsx`). Enforces PKCE S256 + HttpOnly/SameSite=Lax signed CSRF state cookie, RS256 JWKS verification of Google ID tokens (issuer/audience/expiry/nonce/`email_verified: true`), immutable `(provider='google', subject=sub)` binding (never auto-merging into existing password accounts by email), username selection for new accounts with unusable random password hash, and single-use signup-ticket replay denial. Repro tests in `api/tests/test_google_auth.py` and `ui/src/__tests__/googleSignIn.test.tsx`. Live Google Cloud OAuth client provisioning and connected browser verification remain OPEN; no L1–L4 pass is claimed.
