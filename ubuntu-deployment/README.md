@@ -71,16 +71,28 @@ MinIO password differs from the existing MinIO container's password, the
 job stops before changing containers. Reconcile the private file to the
 effective credential out of band; deployment must not rotate it.
 
-To enroll Debian for dev first, provision the dedicated clone at
-`/opt/web10-dev`, its private `env.dev` (or `~/web10-ops/env.dev`), Docker
-access for the deployment account, the `proxy` network, and private dev
-ingress. Then configure the four `DEV_` Actions secrets together:
-`DEV_VM_IP`, `DEV_SSH_USER`, `DEV_DEPLOY_SSH_KEY`, and `DEV_SSH_FINGERPRINT`
-(the verified `SHA256:` SSH host fingerprint). `DEV_DEPLOY_PORT` is an optional
-Actions variable; the default is `42422`. Production has the corresponding
-`PROD_` settings and uses `/opt/web10-prod`. Partial dedicated settings fail;
-with none set that branch retains the existing target and `/opt/web10`.
-Do not point both branches at the new host just to test dev.
+Each environment layers `docker-compose.debian-{dev,prod}.yml` over the shared
+Compose file. Those files bind the stack to the data volumes and networks from
+the Debian cutover. The volumes are external, so a missing one stops the deploy
+instead of starting an empty database, and the script refuses to start while
+another stack is still running on the same volume.
+
+To enroll an environment: provision the clone at `/opt/web10-{dev,prod}` and a
+private `~/web10-ops/env.{dev,prod}` for the deployment account, then install
+`scripts/deploy-entry.sh` root-owned at `/usr/local/sbin/web10-deploy`. Pin each
+environment's own key to it in `authorized_keys`:
+
+```
+restrict,command="/usr/local/sbin/web10-deploy dev" ssh-ed25519 AAAA... web10-dev-deploy
+```
+
+The key can then only submit a commit SHA, and only the current tip of its own
+branch deploys. It gets no shell. Set the four Actions secrets together
+(`DEV_VM_IP`, `DEV_SSH_USER`, `DEV_DEPLOY_SSH_KEY`, `DEV_SSH_FINGERPRINT`, the
+last being the verified `SHA256:` ed25519 host fingerprint); `DEV_DEPLOY_PORT` is
+an optional Actions variable, default `42422`. Production uses `PROD_`. The old
+shared `VM_IP` target is retired, and an environment that is not enrolled fails
+with a message saying so.
 
 The first hosted dev deployment must show the exact new commit on the Debian
 dev hostname and pass the private smoke checks. A LAN-only preview or a green

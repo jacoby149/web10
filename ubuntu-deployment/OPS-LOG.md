@@ -3,6 +3,23 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 27.12.2026 — OpenCode (istanbul) — six security fixes on the prod API
+did:
+  - Confirmed all seven affected files in `web10-rehearsal-api-1` matched
+    `4f835f284` plus the 6.56.1 fix, then applied only the `api/app` changes
+    from 6.63.1–6.63.6 (#1820, #1822, #1823, #1824, #1826, #1827). That exact
+    source passed the API suite, apart from an expired test date fixed in
+    `101049581`.
+  - Built `web10-prod-parity-api:security-6636` from `revocation-6561`, saved
+    `prod-parity-images.yml.bak-6636`, and recreated only the API container.
+    Its effective environment, command and networks were compared first.
+state:
+  - All seven running files match the tested hashes. The API was ready within
+    seconds. A public 50-post query returned identical bytes before and after,
+    six public sites returned 200, and a `javascript:` preview URL went from
+    200 to 400. The other five fixes rest on tests, not live exploit attempts.
+  - Rollback: restore `prod-parity-images.yml.bak-6636` and recreate `api`.
+
 ## 27.12.2026 — OpenCode (honiara) — backported 6.56.1 read_document_by_id revocation fix to prod API, turned Drive sharing ON
 did:
   - Verified live `web10-rehearsal-api-1` on Debian VM 102 (`192.168.8.30`)
