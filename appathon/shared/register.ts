@@ -13,12 +13,32 @@ function resolveApiOrigin(hostname: string): string | null {
   return null
 }
 
+function resolveAppUrl(href: string): string {
+  const fallback = href.split(/[?#]/)[0]!.replace(/\/index\.html$/, '/')
+  try {
+    const manifestHref = document.querySelector('link[rel="manifest"]')?.getAttribute('href')?.trim()
+    if (!manifestHref) return fallback
+    const pageUrl = new URL(href)
+    const manifestUrl = new URL(manifestHref, document.baseURI || href)
+    if ((manifestUrl.protocol !== 'http:' && manifestUrl.protocol !== 'https:') || manifestUrl.origin !== pageUrl.origin) {
+      return fallback
+    }
+    manifestUrl.search = ''
+    manifestUrl.hash = ''
+    const lastSlash = manifestUrl.pathname.lastIndexOf('/')
+    manifestUrl.pathname = lastSlash >= 0 ? manifestUrl.pathname.slice(0, lastSlash + 1) : '/'
+    return manifestUrl.href
+  } catch {
+    return fallback
+  }
+}
+
 export function registerStoreApp(): void {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return
   const apiOrigin = resolveApiOrigin(window.location.hostname)
   if (!apiOrigin) return
 
-  const url = window.location.href.split(/[?#]/)[0]!.replace(/\/index\.html$/, '/')
+  const url = resolveAppUrl(window.location.href)
   const rawTitle = document.title.split('·')[0]?.trim() || ''
   const description = document.querySelector<HTMLMetaElement>('meta[name="description"]')?.content.trim() || ''
   const iconUrl = new URL('icon.svg', url).href

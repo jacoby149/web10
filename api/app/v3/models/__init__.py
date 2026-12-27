@@ -1,6 +1,7 @@
 from app.v3.models.appstore import (
     ApproveApp,
     AppsAdmin,
+    ClearUnapprovedApps,
     CreateAppRating,
     GetAppRatings,
     ListStoreApps,
@@ -143,6 +144,7 @@ __all__ = [
     "GetAppRatings",
     "AppsAdmin",
     "ApproveApp",
+    "ClearUnapprovedApps",
     # moderation
     "ModerationFlags",
     "ModerationAutoHide",

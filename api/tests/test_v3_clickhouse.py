@@ -2342,6 +2342,52 @@ class TestRegisterApp:
             assert "metadata_version + 1" in mock_client.command.call_args[0][0]
 
 
+class TestClearUnapprovedApps:
+    """Admin cleanup for pending/unapproved app registrations."""
+
+    def test_get_app_dedups_before_filtering_deleted(self):
+        with _patch_client() as mock_client:
+            mock_client.query.return_value = _mock_result_rows([])
+            assert ch.get_app("https://social.web10.app/u/alice") is None
+            sql = mock_client.query.call_args[0][0]
+            assert "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC)" in sql
+            assert "WHERE rn = 1 AND deleted = 0" in sql
+
+    def test_clear_all_unapproved_tombstones_only_pending(self):
+        with _patch_client() as mock_client:
+            mock_client.query.return_value = _mock_result_rows(
+                [("https://social.web10.app/u/alice/",), ("https://social.web10.app/u/bob/",)]
+            )
+            cleared = ch.clear_unapproved_apps()
+            assert cleared == 2
+            query_sql = mock_client.query.call_args[0][0]
+            assert "WHERE rn = 1 AND deleted = 0 AND approved = 0" in query_sql
+            assert "AND url =" not in query_sql
+            mock_client.command.assert_called_once()
+            cmd_sql = mock_client.command.call_args[0][0]
+            assert "now64(6), 1" in cmd_sql
+            assert "WHERE rn = 1 AND deleted = 0 AND approved = 0" in cmd_sql
+
+    def test_clear_single_unapproved_canonicalizes_url(self):
+        with _patch_client() as mock_client:
+            mock_client.query.return_value = _mock_result_rows([("https://social.web10.app/u/alice/",)])
+            cleared = ch.clear_unapproved_apps("https://www.SOCIAL.web10.app/u/alice?tab=posts")
+            assert cleared == 1
+            params = mock_client.query.call_args[0][1]
+            assert params == {"url": "https://social.web10.app/u/alice/"}
+            query_sql = mock_client.query.call_args[0][0]
+            assert "FROM apps WHERE url = %(url)s" in query_sql
+            cmd_sql, cmd_params = mock_client.command.call_args[0]
+            assert "FROM apps WHERE url = %(url)s" in cmd_sql
+            assert cmd_params == {"url": "https://social.web10.app/u/alice/"}
+
+    def test_clear_when_none_pending_skips_insert(self):
+        with _patch_client() as mock_client:
+            mock_client.query.return_value = _mock_result_rows([])
+            assert ch.clear_unapproved_apps() == 0
+            mock_client.command.assert_not_called()
+
+
 class TestCanonicalAppUrlIndexHtml:
     """D47: the canonicalizer folds a trailing /index.html to the directory.
     #683 covers the bare form; this pins the trailing-slash form (.../index.html/)
