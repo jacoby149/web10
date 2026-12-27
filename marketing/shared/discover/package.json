@@ -14,6 +14,7 @@
     "./mentions": "./src/mentions.ts",
     "./hashtags": "./src/hashtags.ts",
     "./media-recovery": "./src/mediaRecovery.ts",
+    "./drive-embed": "./src/DriveEmbed.tsx",
     "./image": "./src/ReliableImage.tsx",
     "./video": "./src/ReliableVideo.tsx",
     "./source-controls": "./src/sourceControls.ts",

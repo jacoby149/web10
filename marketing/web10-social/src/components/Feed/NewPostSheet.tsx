@@ -31,7 +31,7 @@ export function NewPostSheet() {
   const [params, setParams] = useSearchParams();
   function closeComposer() {
     closeSheet();
-    if (params.has('compose')) { const next = new URLSearchParams(params); next.delete('compose'); setParams(next, { replace: true }); }
+    if (params.has('compose')) { const next = new URLSearchParams(params); next.delete('compose'); next.delete('url'); setParams(next, { replace: true }); }
   }
   const { repostingTo, clearReposting } = useRepost();
   const isEditing = !!editingPost;

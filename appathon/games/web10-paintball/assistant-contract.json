@@ -1,0 +1,21 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "web10 paintball",
+  "status": "playable-game",
+  "purpose": "Throw paintballs at bots or friends as a floating 3D shape, on eight maps, in ten-minute games.",
+  "network_access": "only-when-playing-online",
+  "persistence": "avatar-in-this-browser-only",
+  "capabilities": [
+    { "id": "play_solo", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "change_avatar", "effect": "local-storage", "confirmation_required": false },
+    { "id": "list_open_lobbies", "effect": "public-read", "confirmation_required": false },
+    { "id": "join_lobby", "effect": "web10-login-and-peer-connection", "confirmation_required": true },
+    { "id": "open_lobby", "effect": "public-lobby-notice", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Solo play and avatars never contact web10.",
+    "Playing online asks for one permission: this game's own lobby notices. It reads no profile, follows, groups or messages.",
+    "An open lobby shows its host's username, map and player count to everyone. The host removes it on leaving, and lists ignore it after about a minute without an update.",
+    "Players connect directly to each other, so people in the same game can learn each other's network address."
+  ]
+}

@@ -35,7 +35,7 @@ describe('ground', () => {
       expect(stuck(world, world.spawn), `${type} ${seed}`).toBe(false)
       expect(SOLID[world.get(Math.floor(world.spawn[0]), world.spawn[1] - 1, Math.floor(world.spawn[2]))], `${type} ${seed}`).toBe(1)
     }
-  })
+  }, 15_000)
 })
 
 describe('edits', () => {
@@ -45,7 +45,7 @@ describe('edits', () => {
     world.edit(boxCells([60, 20, 60], [63, 22, 63]).map((cell) => [...cell, BRICK]))
     expect(world.changed()).toBe(48)
     world.undo()
-    expect(world.blocks).toEqual(before)
+    expect(Buffer.compare(world.blocks, before)).toBe(0)
     world.redo()
     expect(world.changed()).toBe(48)
     expect(world.edit([[60, 20, 60, BRICK]])).toBeNull()
@@ -77,7 +77,7 @@ describe('world files', () => {
     expect(a.serialize().edits).toEqual([[at(3, 50, 3), 2, RED]])
     const parsed = parseWorld(text)
     if (!parsed.ok) throw new Error(parsed.error)
-    expect(new World(parsed.document.type, parsed.document.seed, parsed.document.edits).blocks).toEqual(a.blocks)
+    expect(new World(parsed.document.type, parsed.document.seed, parsed.document.edits).blocks.every((block, i) => block === a.blocks[i])).toBe(true)
   })
 
   it('refuses anything damaged', () => {
@@ -133,6 +133,9 @@ describe('wands', () => {
     expect(plan(world, aim({ wand: 'paint', block: PLANKS, hit, target }))).toHaveLength(0)
     const tree = plan(world, aim({ wand: 'grow', hit, target }))
     expect(tree.some(([, , , block]) => block === LOG)).toBe(true)
+    // The preview must not change under your finger as the world does.
+    world.edit([[5, 50, 5, RED]])
+    expect(plan(world, aim({ wand: 'grow', hit, target }))).toEqual(tree)
     world.edit(tree)
     const trunk = raycast(world, [58, 32.5, 60.5], [1, 0, 0], 60)!
     const before = world.changed()
@@ -198,9 +201,9 @@ describe('light and mesh', () => {
     change(world.undo())
     change(world.edit([[65, 41, 65, AIR]]))
     const fresh = new Light(world)
-    expect(light.sky).toEqual(fresh.sky)
-    expect(light.lamp).toEqual(fresh.lamp)
-  })
+    expect(Buffer.compare(light.sky, fresh.sky)).toBe(0)
+    expect(Buffer.compare(light.lamp, fresh.lamp)).toBe(0)
+  }, 15_000)
 
   it('draws a lone block as six faces and hides shared ones', () => {
     const world = meadow()

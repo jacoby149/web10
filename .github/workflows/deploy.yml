@@ -26,38 +26,32 @@ jobs:
         run: |
           command -v flock >/dev/null
           bash -n ubuntu-deployment/scripts/deploy-remote.sh
+          bash -n ubuntu-deployment/scripts/deploy-entry.sh
           bash -n ubuntu-deployment/scripts/smoke.sh
           python3 ubuntu-deployment/scripts/deploy-remote.test.py -q
 
-      - name: Validate separate target settings
+      - name: Deploy to box
         env:
           HOST: ${{ secrets[format('{0}_VM_IP', env.TARGET)] }}
           USER: ${{ secrets[format('{0}_SSH_USER', env.TARGET)] }}
           KEY: ${{ secrets[format('{0}_DEPLOY_SSH_KEY', env.TARGET)] }}
-          HOST_FINGERPRINT: ${{ secrets[format('{0}_SSH_FINGERPRINT', env.TARGET)] }}
-          PORT: ${{ vars[format('{0}_DEPLOY_PORT', env.TARGET)] }}
+          FINGERPRINT: ${{ secrets[format('{0}_SSH_FINGERPRINT', env.TARGET)] }}
+          PORT: ${{ vars[format('{0}_DEPLOY_PORT', env.TARGET)] || '42422' }}
         run: |
-          if [[ -n "$HOST$USER$KEY$HOST_FINGERPRINT$PORT" ]]; then
-            if [[ -z "$HOST" || -z "$USER" || -z "$KEY" || "$HOST_FINGERPRINT" != SHA256:* ]]; then
-              echo "Dedicated $DEPLOY_ENV target requires a host, user, key and SHA256 host fingerprint." >&2
-              exit 1
-            fi
-            if [[ -n "$PORT" ]] && { [[ ! "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( PORT > 65535 )); }; then
-              echo "Invalid dedicated $DEPLOY_ENV SSH port." >&2
-              exit 1
-            fi
+          if [[ -z "$HOST" || -z "$USER" || -z "$KEY" || "$FINGERPRINT" != SHA256:* ]]; then
+            echo "::error::$DEPLOY_ENV is not enrolled: set ${TARGET}_VM_IP, ${TARGET}_SSH_USER, ${TARGET}_DEPLOY_SSH_KEY and ${TARGET}_SSH_FINGERPRINT."
+            exit 1
           fi
-
-      - name: Deploy to box
-        uses: appleboy/ssh-action@v1
-        env:
-          DEPLOY_SHA: ${{ github.sha }}
-          DEPLOY_ROOT: ${{ secrets[format('{0}_VM_IP', env.TARGET)] != '' && format('/opt/web10-{0}', env.DEPLOY_ENV) || '/opt/web10' }}
-        with:
-          host: ${{ secrets[format('{0}_VM_IP', env.TARGET)] || secrets.VM_IP }}
-          username: ${{ secrets[format('{0}_SSH_USER', env.TARGET)] || secrets.SSH_USER }}
-          key: ${{ secrets[format('{0}_DEPLOY_SSH_KEY', env.TARGET)] || secrets.DEPLOY_SSH_KEY }}
-          fingerprint: ${{ secrets[format('{0}_SSH_FINGERPRINT', env.TARGET)] || secrets.SSH_FINGERPRINT }}
-          port: ${{ vars[format('{0}_DEPLOY_PORT', env.TARGET)] || '42422' }}
-          envs: DEPLOY_ENV,DEPLOY_SHA,DEPLOY_ROOT
-          script_path: ubuntu-deployment/scripts/deploy-remote.sh
+          if [[ ! "$PORT" =~ ^[1-9][0-9]{0,4}$ ]] || (( PORT > 65535 )); then
+            echo "::error::Invalid $DEPLOY_ENV SSH port."; exit 1
+          fi
+          umask 077
+          dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$KEY" > "$dir/key"
+          ssh-keyscan -T 20 -t ed25519 -p "$PORT" "$HOST" > "$dir/known" 2>/dev/null || true
+          if [[ "$(ssh-keygen -lf "$dir/known" 2>/dev/null | awk '{print $2}')" != "$FINGERPRINT" ]]; then
+            echo "::error::The $DEPLOY_ENV box is unreachable or its host key does not match."; exit 1
+          fi
+          # The key is pinned to deploy-entry.sh on the box: it accepts a commit SHA only.
+          ssh -i "$dir/key" -p "$PORT" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$dir/known" -o ServerAliveInterval=30 "$USER@$HOST" "$GITHUB_SHA"

@@ -18,10 +18,14 @@ provider = 'api.dev.web10.app' if stack == 'web10-dev' else 'api.web10.app'
 if args[0] == 'inspect':
     current = os.environ.get('CONTAINER_PASSWORD', password)
     print(json.dumps([{'Config': {'Env': ['MINIO_ROOT_PASSWORD=' + current]}}]))
+elif args[0] == 'ps':
+    print(os.environ.get('VOLUME_OWNER', stack + '|' + stack + '-clickhouse-1'))
+elif args[-1] == 'build':
+    sys.exit(int(os.environ.get('BUILD_EXIT', '0')))
 elif args[-3:] == ['ps', '-aq', 'minio']:
     print('synthetic-container')
 elif args[-3:] == ['config', '--format', 'json']:
-    print(json.dumps({'name': stack, 'services': {
+    print(json.dumps({'name': stack, 'volumes': {'clickhouse-data': {'name': 'live-clickhouse'}}, 'services': {
         'minio': {'environment': {'MINIO_ROOT_PASSWORD': password}},
         'api': {'environment': {'PROVIDER': os.environ.get('PROVIDER_OVERRIDE', provider),
                                 'CLICKHOUSE_HOST': stack + '-clickhouse',
@@ -82,7 +86,7 @@ class DeployRemoteTest(unittest.TestCase):
     def assert_refused(self, result, message):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(message, result.stderr)
-        self.assertNotIn(' up ', self.calls.read_text() if self.calls.exists() else '')
+        self.assertNotIn(' up -d', self.calls.read_text() if self.calls.exists() else '')
 
     def test_existing_secret_and_other_environment_are_untouched(self):
         dev = self.deployment / 'env.dev'
@@ -127,6 +131,51 @@ class DeployRemoteTest(unittest.TestCase):
     def test_missing_secrets_do_not_fall_back_to_examples(self):
         (self.ops / 'env.dev').unlink()
         self.assert_refused(self.run_deploy(), 'missing private env.dev')
+
+    def test_volume_held_by_another_stack_is_refused(self):
+        self.assert_refused(self.run_deploy(VOLUME_OWNER='web10-rehearsal|web10-rehearsal-clickhouse-1'),
+                            'live-clickhouse is in use by web10-rehearsal-clickhouse-1')
+
+    def test_failed_build_leaves_running_containers_alone(self):
+        result = self.run_deploy(BUILD_EXIT='1')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn(' up -d', self.calls.read_text())
+
+    def test_each_environment_layers_only_its_own_bindings(self):
+        self.assertEqual(self.run_deploy().returncode, 0)
+        calls = self.calls.read_text()
+        self.assertIn('docker-compose.debian-dev.yml', calls)
+        self.assertNotIn('docker-compose.debian-prod.yml', calls)
+
+    def run_entry(self, command, env='dev'):
+        (self.root / 'web10-dev').exists() or (self.root / 'web10-dev').symlink_to(self.checkout)
+        return subprocess.run(['bash', SCRIPT.with_name('deploy-entry.sh'), env], text=True, capture_output=True,
+                              env={**os.environ, 'PATH': f'{self.bin}:{os.environ["PATH"]}', 'HOME': str(self.home),
+                                   'WEB10_DEPLOY_PARENT': str(self.root), 'SSH_ORIGINAL_COMMAND': command,
+                                   'SYNTHETIC_PASSWORD': 'synthetic sensitive-value +/?=', 'CALLS': str(self.calls)})
+
+    def test_deploy_key_can_only_deploy_the_branch_tip(self):
+        script = self.deployment / 'scripts/deploy-remote.sh'
+        script.write_text(SCRIPT.read_text())
+        self.git('add', '.')
+        self.git('commit', '-qm', 'script')
+        old, tip = self.sha, self.git('rev-parse', 'HEAD').strip()
+        for command in ('', 'bash', f'{tip}; id', f'{tip}\nid', old):
+            self.assertNotEqual(self.run_entry(command).returncode, 0, command)
+        self.assertFalse(self.calls.exists())
+        result = self.run_entry(tip)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('smoke dev', result.stdout)
+
+
+class DebianBindingsTest(unittest.TestCase):
+    def test_data_volumes_are_external_and_never_shared(self):
+        text = {env: SCRIPT.parent.with_name(f'docker-compose.debian-{env}.yml').read_text() for env in ('dev', 'prod')}
+        names = {env: {line.split()[1] for line in body.splitlines() if line.strip().startswith('name:')} for env, body in text.items()}
+        for env, body in text.items():
+            self.assertEqual(len(names[env]), 4)
+            self.assertEqual(body.count('external: true'), 4)
+        self.assertFalse(names['dev'] & names['prod'])
 
 
 class SmokeTest(unittest.TestCase):

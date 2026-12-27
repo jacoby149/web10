@@ -109,7 +109,8 @@ export function plan(world: World, { wand, dig, block, hit, anchor, target }: Ai
     if (dig) return wood(hit.cell) ? fill(flood(hit.cell, SIDES, 1500, 8, wood)) : []
     if (hit.normal[1] !== 1) return []
     const leaf = [LEAVES, BLOSSOM, AMBER].includes(block) ? block : [LEAVES, BLOSSOM, AMBER][Math.floor(hash(target[0], target[2], 77) * 3)]!
-    return treeCells(...target, leaf, world.changed(), false).filter(([x, y, z]) => inside(x, y, z) && SOFT[world.get(x, y, z)])
+    // Seeded by the spot, so the tree in the preview is the tree that grows.
+    return treeCells(...target, leaf, target[1] * 131 + 7, false).filter(([x, y, z]) => inside(x, y, z) && SOFT[world.get(x, y, z)])
   }
   if (PLANT[block] && !dig && (wand !== 'hand' || !SOLID[world.get(target[0], target[1] - 1, target[2])])) return []
   return fill([target])

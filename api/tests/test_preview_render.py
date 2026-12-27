@@ -92,3 +92,30 @@ class TestPreviewRender:
     def test_site_name_is_overridable(self):
         resp = _render(_client(), site_name="MyNode")
         assert 'property="og:site_name" content="MyNode"' in resp.text
+
+    def test_rejects_unsafe_url_schemes(self):
+        client = _client()
+        for bad in [
+            "javascript:alert(1)",
+            "JaVaScRiPt:alert(1)",
+            " javascript:alert(1)",
+            "data:text/html,<script>alert(1)</script>",
+            "vbscript:msgbox(1)",
+            "ftp://example.com/file",
+            "//evil.example/path",
+            "/relative/path",
+        ]:
+            resp = _render(client, url=bad)
+            assert resp.status_code == 400, f"expected 400 for url={bad!r}, got {resp.status_code}"
+            assert "javascript:" not in resp.text.lower()
+
+    def test_rejects_unsafe_image_schemes(self):
+        client = _client()
+        for bad in [
+            "javascript:alert(1)",
+            "data:image/svg+xml,<svg onload=alert(1)>",
+            "vbscript:msgbox(1)",
+            "file:///etc/passwd",
+        ]:
+            resp = _render(client, image=bad)
+            assert resp.status_code == 400, f"expected 400 for image={bad!r}, got {resp.status_code}"

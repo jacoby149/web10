@@ -56,6 +56,7 @@ import { useSave } from '@/context/SaveContext';
 import { VideoPlayer, sourceFromMedia } from './VideoPlayer';
 import { MediaCarousel } from './MediaCarousel';
 import { AudioPlayer, audioArtwork } from '@web10/discover';
+import { audioCardLabel, audioKindTag } from '@/lib/contentProfile';
 import MusicFeedMedia from '@/components/Music/MusicFeedMedia';
 import { FeedMusicQueue } from '@/context/FeedMusicContext';
 import { musicQueueFromPosts } from '@/data/musicTrack';
@@ -117,12 +118,12 @@ function formatTimeAgo(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString();
 }
 
-function MediaItem({ media, audioTitle, audioArtist }: { media: MediaRecord; audioTitle?: string; audioArtist?: string }) {
+function MediaItem({ media, audioTitle, audioArtist, audioArtistAvatarUrl, audioLabel, audioTagLabel }: { media: MediaRecord; audioTitle?: string; audioArtist?: string; audioArtistAvatarUrl?: string; audioLabel?: string; audioTagLabel?: string }) {
   const isVideo = media.mime_type?.startsWith('video/');
   const [measuredRatio, setMeasuredRatio] = useState<number | null>(null);
 
   if (media.mime_type?.startsWith('audio/')) {
-    return <div className="p-4"><AudioPlayer src={media.url} durationSeconds={media.duration_seconds} title={audioTitle} artist={audioArtist} artworkUrl={audioArtwork(media)} /></div>;
+    return <div className="p-4"><AudioPlayer src={media.url} durationSeconds={media.duration_seconds} title={audioTitle} artist={audioArtist} artworkUrl={audioArtwork(media, [], audioArtistAvatarUrl)} label={audioLabel} tagLabel={audioTagLabel} /></div>;
   }
 
   // Video (D44): the shared <VideoPlayer> — transcoded plays the hls.js rack,
@@ -211,9 +212,11 @@ function MediaGrid({ mediaItems, audioTitle, audioArtist, post, readOnlySource }
   // fit="cover": the frame is the first item's natural ratio and every photo
   // FILLS it (crops to one consistent frame) instead of letterboxing — the
   // feed's no-shift guarantee is the reserved frame, not the object-fit.
+  const audioLabel = post ? audioCardLabel(post) : undefined;
+  const audioTagLabel = post ? audioKindTag(post) : undefined;
   const inline = count === 1
-    ? <MediaItem media={first} audioTitle={audioTitle} audioArtist={audioArtist} />
-    : <MediaCarousel items={mediaItems} fit="cover" maxHeight="60vh" testId="media-carousel" audioTitle={audioTitle} audioArtist={audioArtist} />;
+    ? <MediaItem media={first} audioTitle={audioTitle} audioArtist={audioArtist} audioArtistAvatarUrl={post?.avatar_url} audioLabel={audioLabel} audioTagLabel={audioTagLabel} />
+    : <MediaCarousel items={mediaItems} fit="cover" maxHeight="60vh" testId="media-carousel" audioTitle={audioTitle} audioArtist={audioArtist} audioArtistAvatarUrl={post?.avatar_url} audioLabel={audioLabel} audioTagLabel={audioTagLabel} />;
   return post ? <div data-media-session-title={post.title || post.text?.slice(0, 60) || 'Feed media'} data-media-session-artist={audioArtist}>
     <MusicFeedMedia post={post} media={mediaItems} readOnlySource={readOnlySource}>{inline}</MusicFeedMedia>
   </div> : inline;

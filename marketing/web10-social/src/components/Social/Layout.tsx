@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink } from 'lucide-react';
+import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink, HardDrive, Headphones } from 'lucide-react';
+import { isTorahProfile } from '@/lib/contentProfile';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getWapi } from '@/data/wapi';
@@ -23,6 +24,7 @@ import { ThemeMark } from '@/components/shared/ThemeMark';
 import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
 import { useNodeTheme } from '@/lib/nodeTheme';
 import { SocialWordmark } from '@/components/shared/SocialWordmark';
+import { DRIVE_URL } from '@/lib/origins';
 
 interface LayoutProps {
   onLogout: () => void;
@@ -55,6 +57,7 @@ const feedItem = { path: '/feed', icon: Flame, label: 'Posts', testId: 'nav-feed
 // The sidebar owns the nav; the ?view= / ?tab= salad retires.
 const videoItem = { path: '/video', icon: Video, label: 'Video', testId: 'nav-video' };
 const shortsItem = { path: '/shorts', icon: Clapperboard, label: 'Shorts', testId: 'nav-shorts' };
+const shiurimItem = { path: '/shiurim', icon: Headphones, label: 'Shiurim', testId: 'nav-shiurim' };
 const musicItem = { path: '/music', icon: Music, label: 'Music', testId: 'nav-music' };
 const podcastsPath = '/podcasts';
 // One consumption dock for signed-in and signed-out readers; never fork its order.
@@ -90,7 +93,7 @@ const comingSoonItems = [
 
 function HeaderBrand() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 min-[360px]:gap-2">
+    <span className="inline-flex min-w-0 items-center gap-1 min-[360px]:gap-2">
       <ThemeMark className="size-5 min-[360px]:size-6 md:size-7" />
       <SocialWordmark className="text-base text-social-header-ink min-[360px]:text-xl md:text-2xl" accentClassName="text-social-header-accent" />
     </span>
@@ -101,6 +104,20 @@ const aboutLinks = [
   { label: 'What is web10', href: 'https://web10.app', icon: Sparkles },
   { label: 'Rate us on the App Store', href: 'https://web10.app/app-store/app/https%3A%2F%2Fsocial.web10.app%2F', icon: Star },
 ];
+
+function MoreDriveLink({ menu = false }: { menu?: boolean }) {
+  if (!DRIVE_URL) return null;
+  return (
+    <a href={DRIVE_URL} target="_blank" rel="noopener noreferrer" role={menu ? 'menuitem' : undefined}
+      data-testid={menu ? 'nav-drive-desktop' : 'nav-drive-mobile'}
+      className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
+      <HardDrive aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
+      <span className="flex-1">Drive</span>
+      <ExternalLink aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}
 
 function MoreAboutLinks({ menu = false }: { menu?: boolean }) {
   return (
@@ -128,12 +145,17 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // session state used by its routes; direct Layout tests fall back to a token.
   const isAnon = isAnonProp ?? !token;
   const profilePath = token ? `/u/${token.username}` : '/video';
+  const torahMode = isTorahProfile();
+  const primaryFeedItem = torahMode ? { ...feedItem, label: 'Feed' } : feedItem;
+  const activeBottomNavItems = torahMode ? [primaryFeedItem, videoItem, shortsItem, shiurimItem] : bottomNavItems;
+  const surfaceNavItems = torahMode
+    ? [primaryFeedItem, videoItem, shortsItem, shiurimItem, musicItem]
+    : [feedItem, videoItem, shortsItem, musicItem];
   // Desktop retains its existing People-first public sidebar.
-  const anonSidebarNavItems = [peopleItem, feedItem, videoItem, shortsItem, musicItem];
-  // Signed-in: Profile at the top, then the pyramid (People, Posts, Video,
-  // Shorts, Music), then Messages + Monetization. More holds the rest
-  // (Settings, Node Monetization, Node Settings, coming-soon).
-  const sidebarNavItems = isAnon ? anonSidebarNavItems : [profileItem, peopleItem, feedItem, videoItem, shortsItem, musicItem, messagesItem, monetizationItem];
+  const anonSidebarNavItems = [peopleItem, ...surfaceNavItems];
+  // Signed-in: Profile at the top, then the pyramid (People, Posts/Feed, Video,
+  // Shorts, [Shiurim,] Music), then Messages + Monetization. More holds the rest.
+  const sidebarNavItems = isAnon ? anonSidebarNavItems : [profileItem, peopleItem, ...surfaceNavItems, messagesItem, monetizationItem];
   const [moreOpen, setMoreOpen] = useState(false);
   const [moreIdentityOpen, setMoreIdentityOpen] = useState(false);
   const { unread } = useNotifications();
@@ -434,6 +456,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
                   <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
                 </button>
+                <MoreDriveLink menu />
                 <MoreAboutLinks menu />
                 <p className="px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
                   Coming soon
@@ -715,7 +738,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
           )}
         >
           <DockGlass />
-          {bottomNavItems.map(({ path, icon: Icon, label, testId }) => {
+          {activeBottomNavItems.map(({ path, icon: Icon, label, testId }) => {
             const shown = displayNavLabel(path, label);
             return (
             <button
@@ -795,11 +818,19 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   <Users className="w-5 h-5" strokeWidth={1.75} />
                   {displayNavLabel(peopleItem.path, peopleItem.label)}
                 </button>
+                {torahMode && (
+                  <button type="button" data-testid="nav-music-mobile" onClick={() => go(musicItem.path)}
+                    aria-current={isActive(musicItem.path) ? 'page' : undefined}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(musicItem.path) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                    <Music className="h-5 w-5" strokeWidth={1.75} />Music
+                  </button>
+                )}
                 <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
                   aria-current={isActive(podcastsPath) ? 'page' : undefined}
                   className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
                   <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
                 </button>
+                <MoreDriveLink />
                 {/* Messages keeps its route/unread indicator, outside the primary dock. */}
                 {!isAnon && <button
                   data-testid="nav-messages-mobile"

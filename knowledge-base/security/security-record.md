@@ -15,6 +15,41 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Pinned-ad group-hide repair (`PROTOCOL-01/H01-AD-HIDDEN-REPAIR`, 25.12.2026) — bounded local repair, OPEN
+
+`openrouter/google/gemini-helium` (distinct model family from prior OpenAI Sol proof/policy receipts) adds correlated `(pg.doc_id, pg.group_id)` `group_hidden_docs` filtering (`ORDER BY updated_at DESC, deleted DESC`, unhide tombstones winning timestamp ties) to `resolve_pinned_ads` in `api/app/v3/services/clickhouse.py`, matching `safe_query.py:259-261`. Converts 14 `pinned-hidden-*` cases in `api/tests/test_media_read_url_owner.py` to red→green policy gates and adds 4 tie/alternate-group isolation cases (8 red before fix → 40/40 pinned + 25/25 node + 2,163/2,163 other API tests + Ruff pass). See [repair receipt](scans/2026-12/repair-h01-pinned-hidden.md). ClickHouse-local (`H01_AD_CLICKHOUSE=1`), broader `H01-AD-AUTHORITY`, rollout, and three-dry convergence remain OPEN; no L1–L4 pass is claimed.
+## Link-preview URL scheme validation (`POST /v3/preview/render`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` adds `_validate_http_url` (`urllib.parse.urlsplit`, `http`/`https` only, non-empty `netloc`, no control chars/leading-trailing whitespace) for `url` and `image` in `api/app/v3/endpoints/preview.py`. Before: `javascript:alert(1)`, `data:`, and `vbscript:` returned HTTP 200 inside `<a href="...">` (and `og:image`). After: rejected with HTTP 400; valid `http`/`https` cards unchanged (12/12 `test_preview_render.py`, Ruff, `security-gate.sh` pass). Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
+## App-contract delegated-token & Origin hardening (`/v3/app-contracts/*`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` removes the `"/" in user` restriction in `_contract_principal` (`api/app/v3/endpoints/contracts.py`) so local and foreign delegated OAuth tokens are both denied on mutating routes, parses `Origin` with `urllib.parse.urlsplit` (rejecting non-`http(s)` schemes, userinfo, paths, queries, fragments), and excludes `client_id != ''` (carrying `client_id`) in `cleanup_stale_app_contracts` (`api/app/v3/services/clickhouse.py`). Before: 3/3 repros failed (local delegated token returned HTTP 200; path-bearing origin accepted; cleanup omitted `client_id`). After: 25/25 `test_foreign_app_contracts.py` + `test_app_contract_revoke_sql.py` + Ruff pass. Missing-`Origin` semantics for non-browser callers, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+## Media confirm/transcode owner namespace & ffmpeg protocol restriction (27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` requires `object_key` to start with `{owner}/` (non-empty suffix) in `POST /v3/media/confirm`, `POST /v3/media/transcode` (`api/app/v3/endpoints/media.py`), and `transcode._process_job` (`api/app/services/transcode.py`), and adds `-protocol_whitelist file,pipe` to `ffmpeg`/`ffprobe` invocations. Before: foreign keys returned HTTP 200 on both `/v3/media/confirm` and `/v3/media/transcode`, and `ffmpeg`/`ffprobe` lacked protocol restrictions. After: foreign keys denied (HTTP 403 / `RuntimeError` before S3 access) and protocol whitelist asserted across all 3 command builders. Demuxer/extension allowlist, filename `..` sanitization, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+## Group contract update authorization (`POST /v3/groups/update`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` replaces the membership-only check in `update_group` (`api/app/v3/endpoints/groups.py:237-250`) with `_require_group_permission(data.group_id, user, "manageRoles", provider=provider)`, matching `getGroupsManages` and D58/D84. Before: a plain `member` could overwrite `roles`, `join_policy`, `discoverable`, `tags`, and `membership_visibility` (5/5 repros returned HTTP 200). After: 5/5 denied with HTTP 401 (`exceptions.CRUD`, `update_group` not called); owner with `manageRoles` still returns HTTP 200. Local pytest + Ruff pass; connected E2E, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+## ClickHouse string-literal backslash escaping (`safe_query.py` / `clickhouse.py`, 27.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` replaces quote-only `'`→`''` escaping in `_quote_group_ids`, `member_key`, `collection_name` (`api/app/v3/services/safe_query.py`), `read_docs_by_ref` (`refs`, `cursor`), and `read_ref_counts_by_ref` (`refs`) (`api/app/v3/services/clickhouse.py`) with `quote_sql_string()` (`exp.Literal.string(...).sql(dialect=DIALECT)`). Before: trailing `\` broke out of single-quoted ClickHouse literals in `sqlglot`'s tokenizer/parser (2/2 repros failed). After: literals round-trip intact as exact string values. `CreateGroup.name` slug validation, `SETTINGS` rejection, independent review, and live ClickHouse checks remain OPEN; no L1–L4 pass is claimed.
+
+## Read by ID after revocation (25.12.2026) — bounded local fix, OPEN
+
+At the API -> ClickHouse boundary, `read_document_by_id` now ranks
+`group_members` per `(group_id, member_key)` and `doc_groups` per
+`(doc_id, group_id)`, removal winning ties, before filtering removed rows.
+Before: with `anyone` removed from a private group, an anonymous `/v3/read` by
+ID still returned 200 on a local ClickHouse 26.10.4.207 node; after: 404, and
+200 again once re-granted. The change only narrows access. L1 covers this query
+and its `/v3/read` caller. Not covered: the role's per-service permission on
+this path, `detach_doc_from_groups` writing second-precision times, independent
+review, and rollout.
+
+## Opt-in Google Sign-In (`v3/auth/google/*`) (25.12.2026) — bounded change review, OPEN
+
+Adds opt-in, default-off "Continue with Google" user login/signup (`api/app/v3/endpoints/google_auth.py`, `external_identities` table in `clickhouse.py`, `ui/src/components/CredentialPage/GoogleSignIn.tsx`). Enforces PKCE S256 + HttpOnly/SameSite=Lax signed CSRF state cookie, RS256 JWKS verification of Google ID tokens (issuer/audience/expiry/nonce/`email_verified: true`), immutable `(provider='google', subject=sub)` binding (never auto-merging into existing password accounts by email), username selection for new accounts with unusable random password hash, and single-use signup-ticket replay denial. Repro tests in `api/tests/test_google_auth.py` and `ui/src/__tests__/googleSignIn.test.tsx`. Live Google Cloud OAuth client provisioning and connected browser verification remain OPEN; no L1–L4 pass is claimed.
+
 ## Per-deployment demo gate & node theming (25.12.2026) — bounded change review, OPEN
 
 Adds `whitelabel-demo/gate/` (Authelia `v4.39.12` + nginx `auth_request` on subpath `/_gate/`, parameterized per stack with isolated secrets/cookie name/domain refusing bare `web10.app` and public IPs), opt-in default-off home-origin `credentials` forwarding in `sdk/src/`, `@web10/discover/hls-credentials`, `web10-social`, and `ui` (strictly exact configured home origins; foreign federated reads stay `credentials: 'omit'`), and generic D60-clean `GET /theme` + generated `GET /theme.css` backed by validated `node_config` fields (strict `#RRGGBB`, safe `http(s)`/root-relative logo URLs, allowlisted font keys; zero arbitrary CSS, `url()`, `@import`, or secrets). Offline tests cover API validation/non-exposure (`api/tests/test_theme.py`), SDK/HLS/origin credential scoping (`sdk/src/http.test.ts`, `gateCredentials.test.ts`), and multi-demo gate isolation (`whitelabel-demo/gate/test-gate-render.py`). Live VM 103 deployment, secret/hash provisioning, `verify-gate.sh`, and connected browser acceptance remain OPEN; no L1–L4 pass is claimed.

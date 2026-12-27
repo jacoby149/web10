@@ -209,7 +209,7 @@ export function generate(type: WorldType, seed: number): Terrain {
       return { leaf, chance: trees }
     })
     flowers((x, z) => isles[Math.max(0, owner[z * SX + x]!)]!.biome.flower, 0.42)
-    return { blocks, spawn: [63.5, surface(63, 60) + 1, 60.5], yaw: Math.PI + 0.75 }
+    return { blocks, spawn: [61.5, surface(61, 50) + 1, 50.5], yaw: Math.PI + 0.5 }
   }
 
   if (type === 'island') {

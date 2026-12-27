@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0d1118" />
+    <meta name="description" content="Explore an infinite seeded 2D world of villages, biomes, battles, and loot upgrades." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <title>DreamCast RPG · web10 games</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./dreamcast-rpg.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <h1>DreamCast RPG</h1>
+      <div class="actions">
+        <button class="icon" id="dc-restart" type="button" aria-label="Restart" title="New seed">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
+        </button>
+        <button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5v.01"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="hud">
+        <p>HP<strong id="dc-hp">0/0</strong></p>
+        <p>LVL / XP<strong id="dc-lvl">L1 0/60</strong></p>
+        <p>POS<strong id="dc-pos">8,9</strong></p>
+        <p>LOOT / KO<strong id="dc-ko">0</strong></p>
+        <div class="hud-tools">
+          <button class="chip" id="dc-hero-saiyan" type="button" aria-pressed="true">Saiyan</button>
+          <button class="chip" id="dc-hero-alien" type="button" aria-pressed="false">Alien</button>
+          <button class="chip" id="dc-gear-chip" type="button">Gear (10)</button>
+          <button class="chip save-chip" id="dc-save-chip" type="button" data-state="local" aria-haspopup="dialog">
+            <span class="save-dot" aria-hidden="true"></span><span id="dc-save-chip-text">Saved</span>
+          </button>
+          <span class="chip visit-chip" id="dc-visit-chip" hidden>
+            <span class="visit-dot" aria-hidden="true"></span><span id="dc-visit-chip-text">Read-only</span>
+          </span>
+          <button class="chip visit-exit" id="dc-visit-exit" type="button" hidden>My world</button>
+        </div>
+      </div>
+
+      <div class="fit" id="dc-area">
+        <canvas id="dc-canvas" tabindex="0" aria-label="DreamCast RPG infinite world. Use Arrow keys, WASD, or tap any tile to walk."></canvas>
+
+        <div class="modal-card" id="dc-combat-modal" hidden>
+          <div class="panel-box">
+            <h2 id="dc-combat-title">Battle</h2>
+            <div class="versus">
+              <div class="fighter-card">
+                <canvas id="dc-hero-portrait" width="128" height="128" aria-hidden="true"></canvas>
+                <strong id="dc-hero-name">Saiyan</strong>
+                <div class="hp-bar"><span id="dc-hero-bar"></span></div>
+                <span id="dc-hero-hp-label"></span>
+              </div>
+              <strong class="vs-badge">VS</strong>
+              <div class="fighter-card">
+                <canvas id="dc-enemy-portrait" width="128" height="128" aria-hidden="true"></canvas>
+                <strong id="dc-enemy-name">Enemy</strong>
+                <div class="hp-bar enemy"><span id="dc-enemy-bar"></span></div>
+                <span id="dc-enemy-hp-label"></span>
+              </div>
+            </div>
+            <div class="log-box" id="dc-combat-log"></div>
+            <div class="combat-actions">
+              <button class="btn" id="dc-act-melee" type="button">Melee</button>
+              <button class="btn ghost" id="dc-act-magic" type="button">Arcane</button>
+              <button class="btn ghost" id="dc-act-social" type="button">Persuade</button>
+              <button class="btn ghost" id="dc-act-run" type="button">Run</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-card" id="dc-loot-modal" hidden>
+          <div class="panel-box">
+            <h2 id="dc-loot-title">Item Dropped</h2>
+            <div class="loot-compare">
+              <div class="item-box" id="dc-loot-new"></div>
+              <div class="item-box" id="dc-loot-old"></div>
+            </div>
+            <div class="combat-actions">
+              <button class="btn" id="dc-loot-take" type="button">Take &amp; Equip</button>
+              <button class="btn ghost" id="dc-loot-salvage" type="button">Salvage (+XP)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-card" id="dc-end-modal" hidden>
+          <div class="panel-box" style="text-align:center;">
+            <h2 id="dc-end-title">Fallen in the wilds</h2>
+            <p id="dc-end-sub" style="font-size:13px;margin:0 0 14px;"></p>
+            <button class="btn" id="dc-end-restart" type="button">New world</button>
+          </div>
+        </div>
+      </div>
+
+      <p class="banner-bar" id="dc-banner">Emerald Meadow · Nepron Vale</p>
+      <div class="dpad" aria-label="Move controls">
+        <button class="up" data-dir="0,-1" type="button" aria-label="Move up">▲</button>
+        <button class="left" data-dir="-1,0" type="button" aria-label="Move left">◀</button>
+        <button class="down" data-dir="0,1" type="button" aria-label="Move down">▼</button>
+        <button class="right" data-dir="1,0" type="button" aria-label="Move right">▶</button>
+      </div>
+    </main>
+
+    <dialog id="dc-gear-dialog" aria-labelledby="dc-gear-title">
+      <h2 id="dc-gear-title">Equipped Gear &amp; Stats</h2>
+      <div class="stat-grid" id="dc-stat-grid"></div>
+      <div class="gear-grid" id="dc-gear-grid"></div>
+      <form method="dialog"><button class="btn">Close</button></form>
+    </dialog>
+
+    <dialog id="dc-save-dialog" aria-labelledby="dc-save-title">
+      <h2 id="dc-save-title">Your adventure</h2>
+      <p class="save-line" id="dc-save-line" role="status"></p>
+      <p class="save-note" id="dc-save-note"></p>
+      <div class="save-actions">
+        <button class="btn" id="dc-save-primary" type="button">Sign in &amp; sync</button>
+        <button class="btn ghost" id="dc-share-open" type="button" hidden>Share world</button>
+        <button class="btn ghost" id="dc-save-unlink" type="button" hidden>Stop syncing here</button>
+        <button class="btn ghost" id="dc-save-close" type="button">Close</button>
+      </div>
+      <section class="shared-section" id="dc-shared-section" hidden>
+        <h3>Shared with me</h3>
+        <ul class="shared-list" id="dc-shared-list" aria-label="Worlds shared with you"></ul>
+      </section>
+    </dialog>
+
+    <dialog id="dc-share-dialog" aria-labelledby="dc-share-title">
+      <h2 id="dc-share-title">Share your world</h2>
+      <p class="save-note">Viewers can walk through your world read-only. They can’t fight, open chests, or change your save.</p>
+      <form class="share-form" id="dc-share-form">
+        <input class="share-input" id="dc-share-input" type="text" aria-label="web10 username" placeholder="web10 username" autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <button class="btn" id="dc-share-add" type="submit">Share</button>
+      </form>
+      <p class="share-hint">Check the spelling. web10 can’t confirm here that a username exists.</p>
+      <p class="share-error" id="dc-share-error" role="alert" hidden></p>
+      <ul class="share-people" id="dc-share-people" aria-label="People with access"></ul>
+      <label class="share-switch">
+        <span>
+          <strong>Anyone with the link</strong>
+          <small id="dc-share-link-note">Off. Only the people above can visit.</small>
+        </span>
+        <input id="dc-share-link" type="checkbox" role="switch" />
+      </label>
+      <div class="save-actions">
+        <button class="btn ghost" id="dc-share-copy" type="button">Copy link</button>
+        <button class="btn" id="dc-share-close" type="button">Done</button>
+      </div>
+    </dialog>
+
+    <dialog id="dc-visit-dialog" aria-labelledby="dc-visit-title">
+      <h2 id="dc-visit-title">Opening shared world…</h2>
+      <p class="save-note" id="dc-visit-message" role="status">Loading world data from web10.</p>
+      <div class="save-actions">
+        <button class="btn" id="dc-visit-signin" type="button" hidden>Sign in &amp; approve</button>
+        <button class="btn ghost" id="dc-visit-back" type="button">Back to my world</button>
+      </div>
+    </dialog>
+
+    <dialog id="dc-conflict-dialog" aria-labelledby="dc-conflict-title">
+      <h2 id="dc-conflict-title">Two different saves</h2>
+      <p class="save-note">This device and your web10 account have different adventures. Nothing is overwritten until you choose.</p>
+      <div class="conflict-grid">
+        <div class="item-box"><p class="meta">On this device</p><h3 id="dc-conflict-local"></h3></div>
+        <div class="item-box"><p class="meta">On web10</p><h3 id="dc-conflict-remote"></h3></div>
+      </div>
+      <form method="dialog" class="save-actions">
+        <button class="btn" value="remote">Use the web10 save</button>
+        <button class="btn ghost" value="local">Keep this device</button>
+        <button class="btn ghost" value="later">Decide later</button>
+      </form>
+    </dialog>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <ul>
+        <li>Roam forever in any direction — terrain, biomes, and villages generate deterministically from your world seed and stay identical when you return.</li>
+        <li>Step onto villagers to greet them (+XP &amp; heal), cottages or village wells to rest, and chests for rare gear.</li>
+        <li>Step onto enemies to battle: Melee (Attack), Arcane (Magic, ignores armor), Persuade (Speech + Stealth + Alchemy), or Run.</li>
+        <li>Take stronger enemy drops across all 10 equipment slots or salvage them for XP. Stronger foes and rarer loot spawn farther from (0,0).</li>
+        <li>Switch between Saiyan and Alien anytime, or tap Restart for a fresh world seed.</li>
+        <li>Your adventure saves itself on this device at every safe step, so a refresh never loses progress. Sign in from the Saved chip to keep a copy on your own web10, share a read-only link for others to visit, or explore worlds shared with you.</li>
+      </ul>
+      <form method="dialog"><button class="btn">Play</button></form>
+    </dialog>
+
+    <dialog id="dc-restart-dialog" aria-labelledby="dc-restart-title">
+      <h2 id="dc-restart-title">Generate a brand-new world seed?</h2>
+      <form method="dialog">
+        <button class="btn ghost" value="cancel">Keep exploring</button>
+        <button class="btn" value="restart">New world</button>
+      </form>
+    </dialog>
+  </body>
+</html>

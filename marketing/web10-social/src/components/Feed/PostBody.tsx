@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkBreaks from 'remark-breaks';
@@ -6,6 +7,7 @@ import { LinkEmbed, UnfurlLink, PlainExternalLink } from './LinkEmbed';
 import { isEmbeddable, parseEmbed } from '@/lib/linkEmbeds';
 import { isUnfurlCandidate } from '@/lib/unfurl';
 import { cn } from '@/lib/utils';
+import { DriveEmbed, driveFile } from '@web10/discover/drive-embed';
 import { remarkMentions } from '@web10/discover/mentions';
 import { remarkHashtags } from '@web10/discover/hashtags';
 import { Link, useInRouterContext } from 'react-router-dom';
@@ -118,6 +120,8 @@ function BodyLink({ href, children, density = 'full' }: { href?: string; childre
   // A hashtag (D110): the body's `#tag` → the public board route.
   const topic = /^\/tag\/([a-zA-Z0-9_]{1,30})$/.exec(href);
   if (topic) return <HashtagLink tag={topic[1]}>{children}</HashtagLink>;
+  const drive = density === 'full' ? driveFile(href) : null;
+  if (drive) return <DriveEmbed file={drive} />;
   const embed = parseEmbed(href);
   if (embed && isEmbeddable(embed)) {
     return (
@@ -176,7 +180,9 @@ function postUrlTransform(url: string): string {
   return defaultUrlTransform(url);
 }
 
-export function PostBody({ text, density = 'full', className }: PostBodyProps) {
+// Memoized because each render makes new link components, which would reload
+// every embedded player or Drive file whenever the surrounding post updates.
+export const PostBody = memo(function PostBody({ text, density = 'full', className }: PostBodyProps) {
   if (!text) return null;
 
   const light = density === 'light';
@@ -254,7 +260,7 @@ export function PostBody({ text, density = 'full', className }: PostBodyProps) {
       </ReactMarkdown>
     </div>
   );
-}
+});
 
 interface PostBodyInlineProps {
   /** The post's markdown `text`. */

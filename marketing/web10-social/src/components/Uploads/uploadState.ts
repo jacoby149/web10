@@ -1,3 +1,4 @@
+import type { ContentKind } from '@/lib/contentProfile';
 import type { Visibility } from '@/data/types';
 
 /** Composer handoff. Files are in-memory references, never recovery records. */
@@ -12,6 +13,7 @@ export interface MediaPostDraft {
   pinnedAdId?: string;
   markAsMusic: boolean;
   markAsPodcast?: boolean;
+  contentKind?: ContentKind;
   media: {
     file: File;
     width: number;

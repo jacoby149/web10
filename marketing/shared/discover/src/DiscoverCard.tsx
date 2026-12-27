@@ -400,6 +400,9 @@ export function DiscoverCard({
   const firstMedia = mediaItems[0];
   const isVideoMedia = firstMedia?.mime_type?.startsWith('video/');
   const isAudioMedia = firstMedia?.mime_type?.startsWith('audio/');
+  const audioKind = post.content_kind || (post.tags?.includes('shiur') ? 'shiur' : post.tags?.includes('music') ? 'music' : undefined);
+  const audioLabel = audioKind === 'shiur' ? 'Shiur' : audioKind === 'music' ? 'Music' : undefined;
+  const audioTagLabel = audioKind === 'shiur' ? '#shiur' : audioKind === 'music' ? '#music' : undefined;
   const mediaType = mediaItems.length > 0
     ? (isAudioMedia ? 'music' : isVideoMedia ? 'video' : 'image')
     : post.tags?.includes('video') ? 'video' : post.tags?.includes('music') ? 'music' : undefined;
@@ -547,9 +550,12 @@ export function DiscoverCard({
             testId="discover-media-carousel"
             audioTitle={post.title}
             audioArtist={displayName}
+            audioArtistAvatarUrl={authorAvatar}
+            audioLabel={audioLabel}
+            audioTagLabel={audioTagLabel}
           />
         ) : isAudioMedia ? (
-          <div className="p-4"><AudioPlayer src={firstMedia.url} durationSeconds={firstMedia.duration_seconds} title={post.title} artist={displayName} artworkUrl={audioArtwork(firstMedia, mediaItems)} /></div>
+          <div className="p-4"><AudioPlayer src={firstMedia.url} durationSeconds={firstMedia.duration_seconds} title={post.title} artist={displayName} artworkUrl={audioArtwork(firstMedia, mediaItems, authorAvatar)} label={audioLabel} tagLabel={audioTagLabel} /></div>
         ) : isVideoMedia && firstMedia?.url ? (
           <DiscoverVideo media={firstMedia} maxHeight={mediaCap(firstMedia)} />
         ) : mediaType === 'image' && mediaItems.length > 0 ? (

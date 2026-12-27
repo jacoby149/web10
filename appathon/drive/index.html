@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="description" content="Your files, on your own web10." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <title>web10 Drive</title>
+    <script>
+      document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('drive-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+    </script>
+    <script>window.EXCALIDRAW_ASSET_PATH = new URL("./", location.href).href</script>
+    <script src="./wapi.js"></script>
+    <script type="module" src="./src/main.tsx"></script>
+  </head>
+  <body><div id="root"></div></body>
+</html>

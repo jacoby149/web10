@@ -13,8 +13,7 @@ esac
 cd "$DEPLOY_ROOT" || fail 'deployment checkout not provisioned'
 [[ -d .git ]] || fail 'deployment checkout must be a dedicated git clone'
 
-# The legacy target still shares a checkout. Serialize across both branches
-# on that host as well as inside each GitHub Actions concurrency group.
+# Serialize on the host as well as inside each GitHub Actions concurrency group.
 exec 9>.git/web10-deploy.lock
 flock -w 90 9 || fail 'deployment checkout is busy'
 tracked_state=$(git status --porcelain --untracked-files=no)
@@ -34,7 +33,7 @@ if [[ ! -f $env_file ]]; then
   [[ -f $HOME/web10-ops/$env_file ]] || fail "missing private $env_file"
   ( umask 077; set -C; cat "$HOME/web10-ops/$env_file" > "$env_file" )
 fi
-compose=(docker compose -p "$stack" --env-file "$env_file" -f docker-compose.ecosystem.yml)
+compose=(docker compose -p "$stack" --env-file "$env_file" -f docker-compose.ecosystem.yml -f "docker-compose.debian-$DEPLOY_ENV.yml")
 # Compose resolves dotenv quoting and multiline values. Do not print the
 # rendered config, source the shared .env, or generate/rotate secrets in CI.
 existing_minio=$("${compose[@]}" ps -aq minio 2>/dev/null) || fail 'cannot inspect target stack'
@@ -69,7 +68,21 @@ except (ValueError, KeyError, TypeError, IndexError, AttributeError, OSError, su
   fail 'check private environment and reconcile the live MinIO credential without rotating it'
 fi
 
+# Two database servers on one data directory corrupt it. Refuse while any other
+# stack still runs on this stack's volumes.
+volumes=$("${compose[@]}" config --format json 2>/dev/null | python3 -c '
+import json, sys
+print("\n".join(v["name"] for v in json.load(sys.stdin).get("volumes", {}).values()))')
+for volume in $volumes; do
+  owners=$(docker ps --filter "volume=$volume" --format '{{.Label "com.docker.compose.project"}}|{{.Names}}')
+  while IFS='|' read -r project name; do
+    [[ -z $name || $project == "$stack" ]] || fail "$volume is in use by $name"
+  done <<< "$owners"
+done
+
+# Build before touching running containers, so a broken build changes nothing.
+"${compose[@]}" build
 printf 'Deploying %s at %s\n' "$stack" "$DEPLOY_SHA"
-"${compose[@]}" up -d --build
+"${compose[@]}" up -d
 "${compose[@]}" ps
 bash scripts/smoke.sh "$DEPLOY_ENV"

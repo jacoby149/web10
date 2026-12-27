@@ -3,6 +3,101 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 27.12.2026 — OpenCode (istanbul) — prod certificate renewal and nightly database backups
+did:
+  - The certificate copied from the old box covered all prod and dev names,
+    expired 14.02.2027 and had no renewal here. Issued `web10-prod` for the
+    seven prod names by HTTP-01, added the deploy hook
+    `/etc/letsencrypt/renewal-hooks/deploy/web10-prod.sh`, and pointed the prod
+    server block at `tls-torah/web10-prod/` (`v2.default.conf.bak-20261227`).
+  - Installed `scripts/backup-clickhouse.sh` as
+    `/usr/local/sbin/web10-backup-clickhouse` with `web10-backup.timer` (07:30
+    UTC, 14 days kept in `/var/backups/web10`) on VM 102 for prod and on VM 103.
+state: All seven prod names serve the new certificate (27.03.2027) and a renewal
+  dry run passed. The first backup on each VM succeeded.
+next: Dev names still use the old certificate and expire 14.02.2027. They point
+  at a LAN address, so they need a DNS-01 token. Backups sit on the same
+  physical disk as the VMs and exclude media; Proxmox has no backup job. A
+  second disk or off-site target needs an operator decision.
+
+## 27.12.2026 — OpenCode (istanbul) — dev and prod moved to the hosted-deploy stacks at 6.63.8
+did:
+  - Created `web10deploy` (key-only, Docker access), clones at `/opt/web10-dev`
+    and `/opt/web10-prod`, and private env files in its `~/web10-ops`. Added
+    `DRIVE_URL` to the prod file; every existing API setting is unchanged.
+  - Backed up each database to `/home/web10ops/backups` and restored the prod
+    backup into a throwaway container with no network: 27 tables, counts equal
+    to live apart from new request-log rows.
+  - Dev: stopped `web10-dev-parity-*`, started `web10-dev` at `4fadef31` on the
+    same volumes. Prod: merged #1838, stopped `web10-rehearsal-*`, started
+    `web10-prod` at `27b770f2`. The prod switch took 48 seconds.
+  - Installed `/usr/local/sbin/web10-deploy` and one restricted key per
+    environment, and set the `DEV_` and `PROD_` Actions secrets.
+state:
+  - Smoke green on both. Prod data is untouched: row
+    counts match except one new empty table and expired request logs (30-day
+    TTL); 8,697 media objects before and after; the public 50-post query is
+    byte-identical. In a browser, all images in view loaded and a video played.
+  - Over the LAN, the keys refuse a shell, Docker and the other branch's
+    commit, and a real dev deploy through the key passed.
+  - The live stacks are now `web10-dev` and `web10-prod`. DO NOT start
+    `web10-rehearsal-*` or `web10-dev-parity-*` database or MinIO containers
+    while they run: they share the same volumes. Both edge containers with
+    those prefixes stay up.
+  - Rollback: stop all `web10-prod-*` containers, then start the
+    `web10-rehearsal-{clickhouse,minio,api,rtc,social,ui,marketing-ui}-1` set.
+next: GitHub cannot reach the box yet. The operator needs to forward TCP 42422
+  on the router to port 22 on VM 102; until then `deploy` stays red. Backups
+  are on the same VM and need an off-box copy.
+
+## 27.12.2026 — OpenCode (istanbul) — six security fixes on the prod API
+did:
+  - Confirmed all seven affected files in `web10-rehearsal-api-1` matched
+    `4f835f284` plus the 6.56.1 fix, then applied only the `api/app` changes
+    from 6.63.1–6.63.6 (#1820, #1822, #1823, #1824, #1826, #1827). That exact
+    source passed the API suite, apart from an expired test date fixed in
+    `101049581`.
+  - Built `web10-prod-parity-api:security-6636` from `revocation-6561`, saved
+    `prod-parity-images.yml.bak-6636`, and recreated only the API container.
+    Its effective environment, command and networks were compared first.
+state:
+  - All seven running files match the tested hashes. The API was ready within
+    seconds. A public 50-post query returned identical bytes before and after,
+    six public sites returned 200, and a `javascript:` preview URL went from
+    200 to 400. The other five fixes rest on tests, not live exploit attempts.
+  - Rollback: restore `prod-parity-images.yml.bak-6636` and recreate `api`.
+
+## 27.12.2026 — OpenCode (honiara) — backported 6.56.1 read_document_by_id revocation fix to prod API, turned Drive sharing ON
+did:
+  - Verified live `web10-rehearsal-api-1` on Debian VM 102 (`192.168.8.30`)
+    ran `/web10/app/v3/services/clickhouse.py` SHA-256
+    `c7515444f83eefb8b8cf972f073db7a3fec5808719ecdb9f4b76a2fe380de3b6`
+    (exact `4f835f284` / `6.39.3` prod source).
+  - Applied ONLY the 6.56.1 `read_document_by_id` patch from `05dd2cf60`
+    (ranks `doc_groups` and `group_members` latest-first before `deleted = 0`
+    so removed members, removed `anyone` grants, and detached docs stop
+    answering by ID immediately). Patched file SHA-256:
+    `8b8705abd307f0e0b01053a05dcb51248bbdadf3cf5445306e9bce0bff463219`.
+  - Built derived image `web10-prod-parity-api:revocation-6561` from
+    `web10-prod-parity-api:latest` (kept `latest` intact for rollback),
+    backed up `/home/web10ops/rehearsal/prod-parity-images.yml` to
+    `.bak-6561`, updated ONLY the `api` image tag, and ran
+    `docker compose ... up -d --no-deps --no-build api`.
+  - Redeployed Cloudflare Pages `web10-drive` (`https://drive.web10.app`)
+    with `DRIVE_SHARING=1` (deployment `630ce8ab`).
+state:
+  - All 4 prod API workers started cleanly; running container file SHA-256
+    matches `8b8705ab…`; live `read_document_by_id` probe against prod
+    ClickHouse returned `None` with zero SQL errors.
+  - `api.web10.app/openapi.json`, `social.web10.app`, `auth.web10.app`,
+    `web10.app`, and `drive.web10.app/drive/` all returned HTTP 200; live
+    Drive footer shows sharing enabled ("Files are private until you share
+    them.").
+  - Rollback: restore `prod-parity-images.yml.bak-6561`, recreate `api`, and
+    redeploy `web10-drive` without `DRIVE_SHARING=1`.
+  - Live interactive user→viewer revoke check on a real account remains open
+    for the operator's browser pass.
+
 ## 24.12.2026 — OpenCode (ashgabat) — marketing homepage assets 403: build umask, fixed
 did:
   - Reproduced the operator's "spiral and images missing" report: every

@@ -26,9 +26,12 @@ export interface MediaCarouselProps {
   className?: string;
   audioTitle?: string;
   audioArtist?: string;
+  audioArtistAvatarUrl?: string;
+  audioLabel?: string;
+  audioTagLabel?: string;
 }
 
-export function MediaCarousel({ items, fit = 'contain', ratio, maxHeight, testId, className, audioTitle, audioArtist }: MediaCarouselProps) {
+export function MediaCarousel({ items, fit = 'contain', ratio, maxHeight, testId, className, audioTitle, audioArtist, audioArtistAvatarUrl, audioLabel, audioTagLabel }: MediaCarouselProps) {
   const stripRef = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const count = items.length;
@@ -71,7 +74,7 @@ export function MediaCarousel({ items, fit = 'contain', ratio, maxHeight, testId
           return (
             <div key={item._id || i} className="h-full w-full shrink-0 snap-start">
               {item.mime_type?.startsWith('audio/') ? (
-                <div className="flex h-full items-center p-4"><AudioPlayer src={item.url} durationSeconds={item.duration_seconds} title={audioTitle} artist={audioArtist} artworkUrl={audioArtwork(item, items)} /></div>
+                <div className="flex h-full items-center p-4"><AudioPlayer src={item.url} durationSeconds={item.duration_seconds} title={audioTitle} artist={audioArtist} artworkUrl={audioArtwork(item, items, audioArtistAvatarUrl)} label={audioLabel} tagLabel={audioTagLabel} /></div>
               ) : isVideo ? (
                 <VideoPlayer
                   source={source}

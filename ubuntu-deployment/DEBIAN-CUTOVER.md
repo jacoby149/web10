@@ -28,8 +28,8 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 
 ### 1. Prove hosted dev on Debian (may follow the production switch)
 
-- [ ] Review and land the deployment fix through `dev`. Decide how to sequence the merge and dedicated dev enrollment: merging with no dedicated settings still targets Ubuntu. Do not leave partial GitHub secrets in service or retarget the shared legacy secret to test dev.
-- [ ] Provision the dedicated `/opt/web10-dev` checkout, deployment identity and approved SSH path, verified SSH fingerprint, private env and `proxy` network. Follow [GitHub Actions target handoff](README.md#github-actions-target-handoff). Keep credentials out of chat, git, and command output; do not reuse the old OS accounts or SSH keys.
+- [x] Review and land the deployment fix through `dev`. Decide how to sequence the merge and dedicated dev enrollment: merging with no dedicated settings still targets Ubuntu. Do not leave partial GitHub secrets in service or retarget the shared legacy secret to test dev.
+- [x] Provision the dedicated `/opt/web10-dev` checkout, deployment identity and approved SSH path, verified SSH fingerprint, private env and `proxy` network. Follow [GitHub Actions target handoff](README.md#github-actions-target-handoff). Keep credentials out of chat, git, and command output; do not reuse the old OS accounts or SSH keys.
 - [x] Set a separate stable LAN address and persistent dev ingress, reconcile the old dev data under a write fence, and switch the DNS-only dev records. Keep `*.dev.web10.app` LAN/VPN-only.
 - [ ] Set up and verify automatic TLS renewal for the dev hostnames.
 - [ ] Enroll **only** the dev target. Verify a real GitHub `dev` push runs on Debian, its smoke tests hit Debian's dev node, and `/status.json` reports the exact event SHA and version. Capture the run URL, revision, and serving origin. Ubuntu production must remain unchanged throughout.
@@ -41,7 +41,7 @@ Counts and branch revisions above are receipts, not values to hard-code in the c
 - [x] Reserve Debian's LAN address and verify the two existing router web forwards before changing them. Keep Proxmox and storage/admin consoles off public web ingress.
 - [x] Start production listeners with the serving certificate, normal API startup, and the exact scoped media policy. Verify public hostnames and a signed media range after the switch.
 - [ ] Finish certificate renewal, connected browser login/playback, WebSocket/RTC and federation checks. Verify backup/restore, monitoring, CDN/Worker routing where enabled, and third-party integrations as applicable.
-- [ ] Prepare the dedicated `/opt/web10-prod` checkout and pinned deployment settings separately from dev. Run a hosted deploy against Debian and verify the exact served commit. Production deploy automation has not been handed off.
+- [ ] Checkout, settings and keys are in place, and prod runs 6.63.8 from them (27.12.2026). Still open: run a hosted deploy against Debian and verify the exact served commit. It waits on the router port.
 
 **Gate:** private HTTP 200 and a signed range test are evidence, not production readiness by themselves.
 

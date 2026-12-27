@@ -1,55 +1,50 @@
-# Web10 Worlds: notes for picking this up
+# Web10 Worlds
 
-**Status, 25 December 2026: paused, not playable.** The engine underneath is
-written and unit tested. There is no page, renderer, controls, sound or saving
-yet, so nothing links here and nothing has been seen on a screen.
+**Playable, local-first with web10 sync and live WebRTC multiplayer.** Three
+seeded worlds to walk, fly and build in, on desktop and phone. Nothing leaves
+the browser until you sign in or follow a `?join=` world link.
 
-## What exists
+## The pieces
 
 | File | What it does |
 | --- | --- |
 | `blocks.ts` | 31 blocks and how each treats light, feet and faces |
 | `terrain.ts` | 128 x 64 x 128 worlds from a seed: Skylands, Island, Meadow |
-| `world.ts` | Edits, undo and redo, the versioned save file and its checks |
+| `world.ts` | Edits, undo/redo (preserving others' edits), undoable reset, save file format and checks |
+| `ledger.ts` | Per-block last-write-wins timestamp ledger and run packing for multi-person merging |
+| `realm.ts` | Per-world invite-only web10 group (`web10_worlds` + `web10_world_chat`, `owner`/`builder`/`viewer`/`link`) |
+| `chat.ts` | Pure per-world chat cleaning, validation, dedupe/sort, formatting, and teleport spot math |
+| `party.ts` | Live WebRTC peer links via `sdk/dist/rtc/index.js` for positions, block edits, and chat |
+| `online.ts` | Sync loop, debounced layer saves, polling fallback, and builder demotion adoption |
 | `wands.ts` | Aiming, and Hand, Box, Walls, Ball, Line, Stretch, Paint, Grow |
 | `body.ts` | Walking, jumping, swimming, flying, bumping into things |
 | `light.ts` | Daylight and lamp glow, re-solved only near an edit |
 | `mesh.ts` | Turns a 16 x 16 chunk into vertex bytes with corner shading |
-| `engine.test.ts` | 17 tests; run `bunx vitest run games/web10-worlds` |
+| `sky.ts` | Morning, noon, dusk, night, and the fade between them |
+| `shaders.ts`, `renderer.ts` | Raw WebGL2: chunks, sun shadows, water, clouds, wand ghost, other players |
+| `store.ts` | Autosave in this browser, supporting multiple named saves per world seed |
+| `sound.ts` | The knock of a block going down or coming up |
+| `game.ts` | Controls, bar, dialogs, worlds shelf, invite flow, files, address, the frame loop |
 
 ## Rules to keep
 
 - A save file holds the seed plus what changed, so the ground must never drift.
   If terrain output changes on purpose, bump `TERRAIN_VERSION`. A test guards it.
+  Where you start standing is not saved ground and may move freely.
 - Block numbers are part of the save format. Add at the end, never renumber.
-- `plan()` in `wands.ts` should feed both the ghost preview and the real edit.
+  The shaders hold 32 colours and all 32 are used: raise both `[32]` arrays first.
+- `plan()` feeds both the ghost preview and the real edit. Anything random in it
+  must depend only on the spot, or the preview will lie.
+- The mouse may refuse to be captured. Dragging then looks, and clicks still build.
+- Every block edit carries a timestamp (`ledger.ts`); demoting or removing a
+  builder adopts their standing blocks into the owner's layer first so their
+  building stays.
 
-## The intended look and play
+## Not known yet
 
-These are the builder's proposals, not operator decisions.
+- Smooth on an Apple laptop. Not tried on a real phone, Safari, or Firefox.
+  Without a graphics card it lowers its resolution and runs slowly.
+- Tested against a local web10 node (`bun run test:stateful`), not a live
+  public node over TURN/NAT.
 
-- Skylands first: floating islands over a sea of clouds, a cottage, a blossom
-  tree, plank bridges and a stream falling off the edge.
-- Flat colour with soft corner shade and long sun shadows, not pixel textures.
-- Raw WebGL2, no new dependency. Morning, noon, dusk and night, with lamps glowing.
-- A slow orbit of the world behind a small title and Play button.
-- Desktop: mouse look, WASD, right click builds, left click digs, double-tap Space flies.
-- Phone: thumb stick, drag to look, tap to build, a Build/Dig switch.
-- World type and seed in the URL; autosave in this browser only.
-
-## Left to do, in order
-
-1. `renderer.ts`: chunks, sky, shadows, water, wand ghost. Look at it before going on.
-2. `index.html`, `game.ts`, stylesheet: controls, block bar, wand picker, save and open file.
-3. `assistant-contract.json`, the Vite entry, a shelf cover, the tile count in `e2e/play.pw.ts`.
-4. Browser tests, then screenshots at desktop and 375px.
-
-## Known loose ends
-
-- Grow uses `world.changed()` to vary its trees. That scans the whole world, too
-  slow for a live preview. Give it a cheap seed that stays put between preview and click.
-- Terrain has only been checked by tests. Expect to tune it once it is visible.
-- Frame rate and phone performance are unmeasured.
-
-Out of scope until separately agreed: web10 saving, sharing, building together,
-survival mode. No Minecraft name, assets or code.
+Out of scope until separately agreed: survival mode. No Minecraft name, assets or code.

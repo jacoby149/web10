@@ -18,6 +18,8 @@ interface AudioPlayerProps {
   title?: string;
   artist?: string;
   artworkUrl?: string;
+  label?: string;
+  tagLabel?: string;
 }
 
 function AlbumArtwork({ src, title }: { src?: string; title: string }) {
@@ -37,7 +39,7 @@ export function AudioPlayer(props: AudioPlayerProps) {
   return <AudioTransport key={props.src || 'unavailable'} {...props} />;
 }
 
-function AudioTransport({ src, durationSeconds, title = 'Audio recording', artist, artworkUrl }: AudioPlayerProps) {
+function AudioTransport({ src, durationSeconds, title = 'Audio recording', artist, artworkUrl, label = 'Audio', tagLabel }: AudioPlayerProps) {
   const ref = useRef<HTMLAudioElement>(null);
   const live = useRef(true);
   const requested = useRef(false);
@@ -145,7 +147,10 @@ function AudioTransport({ src, durationSeconds, title = 'Audio recording', artis
       <div className="flex items-center gap-3">
         <AlbumArtwork key={artworkUrl || 'no-art'} src={artworkUrl} title={title} />
         <div className="min-w-0 flex-1">
-          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">Audio</p>
+          <div className="mb-1 flex items-center gap-2">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground" data-testid="audio-track-label">{label}</p>
+            {tagLabel && <span className="rounded-full bg-brand-muted px-2 py-0.5 text-[0.6875rem] font-medium text-brand-300" data-testid="audio-track-tag">{tagLabel}</span>}
+          </div>
           <p className="line-clamp-2 text-sm font-semibold leading-snug text-foreground" data-testid="audio-track-title">{title}</p>
           {artist && <p className="mt-1 truncate text-xs text-muted-foreground" data-testid="audio-track-artist">{artist}</p>}
         </div>

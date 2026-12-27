@@ -97,8 +97,8 @@ The tour, in this order:
    `marketing-importing/` (OPS: the headless creator-import pipeline —
     `web10identify` / `web10import` / `web10accountsync`; its README is
     the "how we do it"),
-      `appathon/` (the static TypeScript/Vite suite: `games/`, `art/`, `hubs/`, and
-     `shared/`; fixture-only Social context, no live connectors),
+      `appathon/` (the static TypeScript/Vite suite: `games/`, `art/`, `hubs/`,
+     `shared/`, and `drive/` — web10 Drive, which stores files on web10),
      `knowledge-base/` (the web10 brain — below),
     `ai-pack/` (the AI method cartridge — below),
      `ubuntu-deployment/` (server deploy), `e2e/` + `scripts/` (tests +
@@ -323,7 +323,14 @@ do not privacy-wash D56 or put content/credentials into events or recordings.
 - `appathon/` — static multi-page TypeScript/Vite suite for small games, art
   tools, and assistant-friendly hubs. See its README for routes and prototype
   boundaries;
-  it currently has no live provider or web10 Social adapter.
+  most apps are local-only. `drive/` (web10 Drive) signs in and stores files on
+  web10, and Social shows its files inside posts. The score games publish new
+  personal bests to `web10_game_scores` automatically once the player has signed
+  in and approved (no Save button); DreamCast RPG and Web10 Worlds instead keep
+  stateful worlds on web10 (`web10_dreamcast_worlds` with read-only `?visit=<docId>`,
+  and `web10_worlds` with multiple named saves, per-world `owner`/`builder`/`viewer`/`link`
+  groups, last-write-wins block merging, live WebRTC multiplayer, per-world
+  `web10_world_chat` chat, and teleport to online friends).
 - `api/rtc/` — WebRTC signaling (merged into api; used for P2P data
   channels, e.g. the messages demo).
 - `marketing/` — everything that makes web10 accessible:

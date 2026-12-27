@@ -447,3 +447,64 @@ def test_max_limit_subquery_limit_does_not_count():
         max_limit=1000,
     )
     assert out.rstrip().endswith("LIMIT 1000")
+
+
+# ── Backslash escaping in ClickHouse string literals ─────────────────────────
+
+
+def test_backslash_in_group_id_and_member_key_cannot_break_out():
+    """Repro gate: ClickHouse treats backslash as an escape character inside
+    single-quoted literals; escaping only quotes lets a trailing backslash
+    swallow the closing quote and turn the next token into SQL."""
+    from sqlglot import exp, parse_one
+
+    from app.v3.services.safe_query import DIALECT, _quote_group_ids
+
+    quoted = _quote_group_ids(["a\\", " OR 1=1 --"])
+    expr = parse_one(f"SELECT 1 WHERE group_id IN ({quoted})", read=DIALECT)
+    in_clause = expr.find(exp.In)
+    assert in_clause is not None
+    assert [lit.this for lit in in_clause.expressions] == ["a\\", " OR 1=1 --"]
+
+    compiled = build_safe_query(
+        "SELECT doc_id FROM posts",
+        {"posts": ["a\\", "b"]},
+        member_key="alice\\",
+    )
+    tree = parse_one(compiled, read=DIALECT)
+    literals = {lit.this for lit in tree.find_all(exp.Literal) if lit.is_string}
+    assert "a\\" in literals
+    assert "b" in literals
+    assert "alice\\" in literals
+
+
+def test_backslash_in_ref_and_cursor_cannot_break_out():
+    from unittest.mock import MagicMock, patch
+
+    from sqlglot import exp, parse_one
+
+    from app.v3.services import clickhouse as ch
+    from app.v3.services.safe_query import DIALECT
+
+    mock_client = MagicMock()
+    mock_client.query.return_value = MagicMock(result_rows=[])
+    with patch.object(ch, "client", mock_client):
+        ch.read_docs_by_ref(
+            "posts",
+            ["ref\\", "x"],
+            [DISCOVER],
+            "anon",
+            cursor="2026-01-01\\|doc\\",
+        )
+        compiled_docs = mock_client.query.call_args[0][0]
+        ch.read_ref_counts_by_ref("posts", ["ref\\", "x"], [DISCOVER], "anon")
+        compiled_counts = mock_client.query.call_args[0][0]
+
+    for sql in (compiled_docs, compiled_counts):
+        tree = parse_one(sql, read=DIALECT)
+        lits = {lit.this for lit in tree.find_all(exp.Literal) if lit.is_string}
+        assert "ref\\" in lits and "x" in lits
+    docs_tree = parse_one(compiled_docs, read=DIALECT)
+    docs_lits = {lit.this for lit in docs_tree.find_all(exp.Literal) if lit.is_string}
+    assert "2026-01-01\\" in docs_lits
+    assert "doc\\" in docs_lits

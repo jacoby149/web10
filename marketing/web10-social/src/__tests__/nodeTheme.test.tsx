@@ -52,6 +52,7 @@ describe('shared node theme loader and brand components', () => {
       </>,
     );
     expect(screen.getByTestId('social-header-wordmark')).toHaveTextContent('TorahAnytime');
+    expect(screen.getByTestId('social-header-wordmark')).toHaveClass('truncate', 'min-w-0');
     const lightImg = container.querySelector('[data-brand-variant="dark"]')!;
     const darkImg = container.querySelector('[data-brand-variant="white"]')!;
     expect(lightImg).toHaveAttribute('src', 'https://cdn.example.com/ta-dark.png');
@@ -72,6 +73,7 @@ describe('shared node theme loader and brand components', () => {
       </>,
     );
     expect(screen.getByTestId('social-header-wordmark')).toHaveTextContent(/^web10 social$/);
+    expect(screen.getByTestId('social-header-wordmark')).not.toHaveClass('truncate');
     expect(container.querySelector('[data-brand-variant="dark"]')).toHaveAttribute('src', '/keys-mark-dark.png');
     expect(container.querySelector('[data-brand-variant="white"]')).toHaveAttribute('src', '/keys-mark.png');
   });
