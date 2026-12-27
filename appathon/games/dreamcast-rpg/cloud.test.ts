@@ -85,7 +85,7 @@ function makeMemoryNode(initialUser: WorldOwner | null, opts?: { approved?: bool
         if (!g) return false
         return g.members.has(caller) || g.members.has(ANYONE)
       })
-      if (!canRead) throw Object.assign(new Error('Forbidden'), { status: 403 })
+      if (!canRead) throw Object.assign(new Error('Not found'), { status: 404 }) // what the real node says
       return { doc_id: doc.doc_id, author_key: doc.author_key, body: structuredClone(doc.body) }
     },
     async update(docId, body) {
@@ -93,6 +93,8 @@ function makeMemoryNode(initialUser: WorldOwner | null, opts?: { approved?: bool
       if (doc) doc.body = structuredClone(body) as unknown as WorldSave
       return doc ?? {}
     },
+    async delete(docId) { docs.delete(docId); return {} },
+    async query() { return { rows: [] } },
     async getMyGroups(options) {
       const user = activeUser?.username ?? ''
       const tags = options?.tags ?? []

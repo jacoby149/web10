@@ -925,8 +925,7 @@ visitSignIn.addEventListener('click', () => {
     return openVisit(visitDocId)
   })
 })
-// Prevent dismissing the blocking visit error/loading modal by clicking outside with Esc accidentally?
-// Actually leaving it closable would expose a fake empty world — steer Cancel to leaveVisit when not ready.
+// Escape would leave an empty stand-in world on screen, so it goes home instead.
 visitDialog.addEventListener('cancel', (e) => {
   if (!visitReady) { e.preventDefault(); leaveVisit() }
 })
