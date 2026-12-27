@@ -1159,3 +1159,93 @@ test('Math Run: play flow mode and focus a times table', async ({ page }) => {
   await expect(page).toHaveURL(/table=7/)
   await expect(page).not.toHaveURL(/mode=/)
 })
+
+test('account button appears across shelves, hubs, games, and art with zero network calls when signed out', async ({ page }) => {
+  const calls: string[] = []
+  page.on('request', (request) => {
+    if (/\/v3\//.test(request.url()) || /wapi\.js/.test(request.url())) calls.push(request.url())
+  })
+  for (const path of ['/', '/games/', '/art/', '/hubs/', '/games/tetris/', '/art/art-toys/']) {
+    await page.goto(path)
+    await expect(page.locator('#web10-account-open'), path).toBeVisible()
+  }
+  expect(calls).toEqual([])
+  await page.locator('#web10-account-open').click()
+  const panel = page.locator('#web10-account-panel')
+  await expect(panel).toBeVisible()
+  await expect(panel).toContainText('Your web10 account')
+  await expect(panel.getByRole('button', { name: 'Sign in with web10' })).toBeVisible()
+  for (const app of ['Social', 'Games', 'Art', 'Drive', 'Hubs']) {
+    await expect(panel.getByRole('link', { name: app, exact: true })).toBeVisible()
+  }
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+})
+
+test('account menu shows web10 profile, lazy-loads groups, previews before switching, persists across apps, and signs out', async ({ page }) => {
+  const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  const groupId = 'api.localhost/groups/users/alice/century-club'
+  const calls: string[] = []
+  await page.context().addCookies([{ name: 'token', value: jwt, url: `http://127.0.0.1:${process.env.APPATHON_E2E_PORT ?? 4173}` }])
+  await page.route('https://media.web10.app/alice.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(pixel.split(',')[1]!, 'base64') }))
+  await page.route('https://media.web10.app/club.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(pixel.split(',')[1]!, 'base64') }))
+  await page.route('**/v3/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    calls.push(path)
+    const json = (body: unknown) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+    if (path === '/v3/groups/list') return json([{ group_id: groupId, my_role: 'owner' }])
+    if (path === '/v3/groups/get') return json({ group_id: groupId, roles: [{ name: 'owner', permissions: { '*': ['readAll', 'create'] } }] })
+    if (path === '/v3/query') {
+      const sql = (route.request().postDataJSON() as { sql?: string })?.sql ?? ''
+      if (sql.includes('FROM profile')) {
+        return json({ rows: [{ author_key: 'alice', body: JSON.stringify({ display_name: 'Alice Vance' }), avatar_url: 'https://media.web10.app/alice.jpg' }] })
+      }
+      if (sql.includes('web10-social-group-identity')) {
+        return json({ rows: [{ group_id: groupId, author_key: 'alice', body: JSON.stringify({ name: 'Century Club' }), avatar_url: 'https://media.web10.app/club.jpg' }] })
+      }
+      return json({ rows: [] })
+    }
+    return json({})
+  })
+
+  await page.goto('/games/tetris/')
+  await expect(page.locator('#web10-account-open img.w10-acc-avatar')).toHaveAttribute('src', 'https://media.web10.app/alice.jpg')
+  // Eligible groups are never fetched until the popover opens.
+  expect(calls.filter((p) => p === '/v3/groups/list')).toEqual([])
+
+  await page.locator('#web10-account-open').click()
+  const panel = page.locator('#web10-account-panel')
+  await expect(panel).toContainText('Alice Vance')
+  await expect(panel.getByRole('link', { name: 'View profile on Social' })).toHaveAttribute('href', 'http://social.localhost/u/alice')
+  await expect(panel.getByRole('option', { name: /Century Club/ })).toBeVisible()
+
+  // Previewing does not commit until Use identity is clicked; Escape discards preview.
+  await panel.getByRole('option', { name: /Century Club/ }).click()
+  await expect(panel.getByRole('button', { name: 'Use identity' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+  await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'personal')
+
+  // Reopen, select, and confirm.
+  await page.locator('#web10-account-open').click()
+  await panel.getByRole('option', { name: /Century Club/ }).click()
+  await panel.getByRole('button', { name: 'Use identity' }).click()
+  await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'group')
+  await expect(panel).toContainText('Acting as @century-club')
+  await expect(panel.getByRole('link', { name: 'View group on Social' })).toBeVisible()
+
+  // Persists across navigating to another Appathon app (same origin).
+  await page.goto('/art/art-toys/')
+  await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'group')
+
+  // And across the launcher shelf.
+  await page.goto('/')
+  await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'group')
+
+  // Sign out resets everything.
+  await page.locator('#web10-account-open').click()
+  await panel.getByRole('button', { name: /Sign out @alice/ }).click()
+  await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'none')
+})
