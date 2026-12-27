@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { VideoPlayer, sourceFromMedia } from '@/components/Feed/VideoPlayer';
 import { PostMediaRenewal } from '@/components/Feed/PostMediaRenewal';
 import { AudioPlayer, audioArtwork } from '@web10/discover';
+import { audioCardLabel, audioKindTag } from '@/lib/contentProfile';
 import { musicArtist, musicTitle, musicTrackFromPost } from '@/data/musicTrack';
 
 /** A single frame in the lightbox's swipeable media strip. Video renders
@@ -39,7 +40,7 @@ import { musicArtist, musicTitle, musicTrackFromPost } from '@/data/musicTrack';
  *  is an `<img>` fit to the frame. The strip (below) lays these out as
  *  full-width snap slides so a mobile swipe pages the post's frames (native
  *  scroll-snap, no dep). */
-function LightboxSlide({ media, items, title, artist, testId }: { media: MediaRecord; items: MediaRecord[]; title?: string; artist?: string; testId?: string }) {
+function LightboxSlide({ media, items, title, artist, authorAvatarUrl, audioLabel, audioTagLabel, testId }: { media: MediaRecord; items: MediaRecord[]; title?: string; artist?: string; authorAvatarUrl?: string; audioLabel?: string; audioTagLabel?: string; testId?: string }) {
   const isVideo = media.mime_type?.startsWith('video/');
   const isAudio = media.mime_type?.startsWith('audio/');
   if (isAudio) {
@@ -50,7 +51,9 @@ function LightboxSlide({ media, items, title, artist, testId }: { media: MediaRe
           durationSeconds={media.duration_seconds}
           title={title}
           artist={artist}
-          artworkUrl={audioArtwork(media, items)}
+          artworkUrl={audioArtwork(media, items, authorAvatarUrl)}
+          label={audioLabel}
+          tagLabel={audioTagLabel}
         />
       </div>
     );
@@ -484,7 +487,7 @@ export function PostLightbox({ post, mediaMap, onClose, onReload, postAuthor, po
             )}
           >
             <PostMediaRenewal postId={currentPost._id}>
-              <LightboxSlide media={m} items={media} title={slideTitle} artist={slideArtist} testId={`post-lightbox-media-${i}`} />
+              <LightboxSlide media={m} items={media} title={slideTitle} artist={slideArtist} authorAvatarUrl={currentPost.avatar_url} audioLabel={audioCardLabel(currentPost)} audioTagLabel={audioKindTag(currentPost)} testId={`post-lightbox-media-${i}`} />
             </PostMediaRenewal>
           </div>
         ))}

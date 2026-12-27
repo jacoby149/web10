@@ -1,3 +1,4 @@
+import type { ContentKind } from '@/lib/contentProfile';
 import type { MediaPostDraft, UploadFileHint, UploadPhase } from '@/components/Uploads/uploadState';
 import { identityKey, type UploadIdentity } from './uploadApi';
 
@@ -6,6 +7,7 @@ export interface SavedVideoDraft {
   locationName?: string;
   authorLabel: string; groups: string[]; pinnedAdId?: string; markAsMusic: boolean;
   markAsPodcast?: boolean;
+  contentKind?: ContentKind;
   width: number; height: number; duration: number; altText: string;
 }
 export interface SavedUpload {
@@ -29,6 +31,7 @@ function validate(row: SavedUpload, owner: UploadIdentity) {
     || !row.draft.groups.length || row.draft.groups.some(group => typeof group !== 'string' || !group)
     || typeof row.draft.authorLabel !== 'string' || typeof row.draft.markAsMusic !== 'boolean'
     || row.draft.markAsPodcast !== undefined && typeof row.draft.markAsPodcast !== 'boolean'
+    || row.draft.contentKind !== undefined && !['shiur', 'music', 'general'].includes(row.draft.contentKind)
     || [row.draft.width, row.draft.height, row.draft.duration].some(value => !Number.isFinite(value) || value < 0)
     || !['public', 'friends', 'private'].includes(row.draft.visibility) || !Number.isFinite(row.uploaded_bytes) || row.uploaded_bytes < 0 || row.uploaded_bytes > row.file.size
     || row.checksum_sha256 && !/^[0-9a-f]{64}$/.test(row.checksum_sha256)
@@ -49,6 +52,7 @@ function snapshot(row: SavedUpload, revision: number): SavedUpload {
       ...(draft.locationName ? { locationName: draft.locationName } : {}),
       authorLabel: draft.authorLabel, groups: [...draft.groups], pinnedAdId: draft.pinnedAdId, markAsMusic: draft.markAsMusic,
       ...(draft.markAsPodcast !== undefined ? { markAsPodcast: draft.markAsPodcast } : {}),
+      ...(draft.contentKind !== undefined ? { contentKind: draft.contentKind } : {}),
       width: draft.width, height: draft.height, duration: draft.duration, altText: draft.altText },
     checksum_sha256: row.checksum_sha256, media_doc_id: row.media_doc_id, deferred_admitted: row.deferred_admitted,
     doc_id: row.doc_id, error: row.error,
