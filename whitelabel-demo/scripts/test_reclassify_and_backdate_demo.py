@@ -58,9 +58,9 @@ class ReclassifyAndBackdateTests(unittest.TestCase):
     def test_audio_and_video_pair_offset_by_two_hours_and_reclassified(self) -> None:
         title = "Parshat Vayechi: The Transformation That Occures When You're Not Afraid to Feel Your Pain -- The Seven Times Yosef Cried"
         posts = [
-            make_post("p-audio", "api.torah.web10.app/groups/new-group", title, media_kind="audio", tags=["music"]),
-            make_post("p-video", "api.torah.web10.app/groups/new-group", title, media_kind="video", tags=["short"]),
-            make_post("p-text-1", "api.torah.web10.app/groups/new-group", "Intro note", media_kind="text", created_at="2026-12-25T01:00:00.000Z"),
+            make_post("p-audio", "api.torah.web10.app/groups/users/demo/new-group", title, media_kind="audio", tags=["music"]),
+            make_post("p-video", "api.torah.web10.app/groups/users/demo/new-group", title, media_kind="video", tags=["short"]),
+            make_post("p-text-1", "api.torah.web10.app/groups/users/demo/new-group", "Intro note", media_kind="text", created_at="2026-12-25T01:00:00.000Z"),
         ]
         schedule = mod.load_schedule()
         changes, skipped, warnings = mod.plan_updates(posts, schedule, now=NOW)

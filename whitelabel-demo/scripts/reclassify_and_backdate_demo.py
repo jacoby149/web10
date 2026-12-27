@@ -40,8 +40,18 @@ ISO_MS_FMT = "%Y-%m-%dT%H:%M:%S.%f"
 
 def normalize_title(value: str) -> str:
     """Normalize titles for tolerant exact matching across line wraps / punctuation."""
-    cleaned = value.replace("\\", " ")
+    cleaned = value.replace("\\", " ").replace("—", " ").replace("–", " ").replace("--", " ")
     cleaned = re.sub(r"\s+", " ", cleaned).strip().lower()
+    return cleaned
+
+
+def _loose_title(value: str) -> str:
+    """Stricter normalization for fallback matching (parshat/parashat, leading 'the ', punctuation)."""
+    cleaned = normalize_title(value)
+    cleaned = cleaned.replace("parashat", "parshat")
+    cleaned = re.sub(r"[^\w\s]", " ", cleaned)
+    cleaned = re.sub(r"\bthe\b", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
     return cleaned
 
 
@@ -72,7 +82,7 @@ def is_demo_author(author_key: str, demo_username: str = "demo") -> bool:
     if author_key == demo_username or author_key.endswith(f"/users/{demo_username}"):
         return True
     if "/groups/" in author_key:
-        slug = author_key.rsplit("/groups/", 1)[-1]
+        slug = author_key.rsplit("/", 1)[-1]
         return slug in DEFAULT_DEMO_SLUGS
     return False
 
@@ -138,10 +148,12 @@ def plan_updates(
     warnings: list[str] = []
 
     by_title: dict[str, list[PostSnapshot]] = defaultdict(list)
+    by_loose: dict[str, list[PostSnapshot]] = defaultdict(list)
     for post in eligible:
         title = str(post.body.get("title") or "")
         if title:
             by_title[normalize_title(title)].append(post)
+            by_loose[_loose_title(title)].append(post)
 
     # Index text posts per author for Rule 4 (2 text posts per rabbi group).
     text_by_author: dict[str, list[PostSnapshot]] = defaultdict(list)
@@ -157,7 +169,23 @@ def plan_updates(
 
     for row in schedule:
         norm = normalize_title(row["title"])
-        candidates = by_title.get(norm, [])
+        loose = _loose_title(row["title"])
+        seen_cands: dict[str, PostSnapshot] = {}
+        for p in (*(by_title.get(norm) or ()), *(by_loose.get(loose) or ())):
+            if p.doc_id not in matched_doc_ids:
+                seen_cands[p.doc_id] = p
+        if len(loose) >= 12:
+            # Also collect paired audio/video twins with subtitles or shortened live titles
+            # (e.g. "Shovavim Class One — Listen At Your Own Risk: ..." or "On the Table — Ep #2: ...").
+            for p in eligible:
+                if p.doc_id in matched_doc_ids or p.doc_id in seen_cands or p.media_kind == "text":
+                    continue
+                if p.author_label != row["author"] and row["author"] != "demo":
+                    continue
+                p_loose = _loose_title(str(p.body.get("title") or ""))
+                if p_loose.startswith(loose) or (len(p_loose) >= 12 and loose.startswith(p_loose)):
+                    seen_cands[p.doc_id] = p
+        candidates = list(seen_cands.values())
         if not candidates:
             skipped_rows.append(row)
             continue
@@ -172,6 +200,8 @@ def plan_updates(
         has_video = any(c.media_kind == "video" for c in candidates)
 
         for post in candidates:
+            if post.doc_id in matched_doc_ids:
+                continue
             matched_doc_ids.add(post.doc_id)
             if has_audio and has_video and post.media_kind == "video":
                 new_dt = base_dt + dt.timedelta(hours=2)
@@ -183,15 +213,16 @@ def plan_updates(
             if new_dt > current_time:
                 raise ValueError(f"computed future timestamp {format_iso_utc(new_dt)} for doc {post.doc_id}")
 
-            new_body = dict(post.body)
-            new_body["content_kind"] = content_kind
-            # Keep body.hashtags equal to the row's hashtags (no kind tag mixed into prose hashtags unless separate).
-            new_body["hashtags"] = list(base_hashtags)
-
             # Machine tags: replace legacy `music` on reclassified shiurim with `shiur`; keep non-kind tags (e.g. `short`).
             new_tags = [t for t in post.tags if t not in {"music", "shiur"}]
             if content_kind == "shiur" and "shiur" not in new_tags:
                 new_tags.append("shiur")
+
+            new_body = dict(post.body)
+            new_body["content_kind"] = content_kind
+            new_body["tags"] = list(new_tags)
+            # Keep body.hashtags equal to the row's hashtags (no kind tag mixed into prose hashtags unless separate).
+            new_body["hashtags"] = list(base_hashtags)
 
             changes.append(
                 PlannedChange(
@@ -283,8 +314,8 @@ def export_snapshots(path: Path, snapshots: list[PostSnapshot], *, mode: str) ->
     path.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def _ch_query(url: str, user: str, password: str, sql: str) -> str:
-    params = urllib.parse.urlencode({"user": user, "password": password})
+def _ch_query(url: str, user: str, password: str, database: str, sql: str) -> str:
+    params = urllib.parse.urlencode({"user": user, "password": password, "database": database})
     endpoint = f"{url.rstrip('/')}/?{params}"
     req = urllib.request.Request(endpoint, data=sql.encode("utf-8"), method="POST")
     try:
@@ -295,8 +326,8 @@ def _ch_query(url: str, user: str, password: str, sql: str) -> str:
         raise RuntimeError(f"ClickHouse HTTP {exc.code}: {body}") from exc
 
 
-def _ch_fetch_rows(url: str, user: str, password: str, sql: str) -> list[dict[str, Any]]:
-    raw = _ch_query(url, user, password, f"{sql}\nFORMAT JSONEachRow")
+def _ch_fetch_rows(url: str, user: str, password: str, database: str, sql: str) -> list[dict[str, Any]]:
+    raw = _ch_query(url, user, password, database, f"{sql}\nFORMAT JSONEachRow")
     return [json.loads(line) for line in raw.splitlines() if line.strip()]
 
 
@@ -329,40 +360,49 @@ def fetch_demo_state(
     ch_user: str,
     ch_password: str,
     demo_username: str,
+    ch_database: str = "web10",
 ) -> tuple[list[PostSnapshot], list[PostSnapshot]]:
     """Fetch current latest non-deleted demo posts and comments plus media MIME types."""
     group_rows = _ch_fetch_rows(
         ch_url,
         ch_user,
         ch_password,
+        ch_database,
         """
-        SELECT author_key, body
+        SELECT dg.group_id AS group_id, d.body AS body
         FROM (
-          SELECT author_key, body, deleted,
+          SELECT doc_id, author_key, body, updated_at, deleted,
                  row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn
           FROM documents
           WHERE collection_name = 'web10-social-group-identity'
-        )
-        WHERE rn = 1 AND deleted = 0
+        ) d
+        JOIN (
+          SELECT doc_id, group_id, deleted,
+                 row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC) AS rn
+          FROM doc_groups
+        ) dg ON dg.doc_id = d.doc_id AND dg.rn = 1 AND dg.deleted = 0
+        WHERE d.rn = 1 AND d.deleted = 0
+        ORDER BY d.updated_at ASC
         """,
     )
     author_names: dict[str, str] = {}
     for row in group_rows:
         body = json.loads(row["body"]) if isinstance(row["body"], str) else row["body"]
         if isinstance(body, dict) and body.get("name"):
-            author_names[row["author_key"]] = str(body["name"])
+            author_names[row["group_id"]] = str(body["name"])
 
     media_rows = _ch_fetch_rows(
         ch_url,
         ch_user,
         ch_password,
+        ch_database,
         """
         SELECT doc_id, body
         FROM (
           SELECT doc_id, body, deleted,
                  row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn
           FROM documents
-          WHERE collection_name IN ('media', 'public_media')
+          WHERE collection_name IN ('media_metadata', 'media', 'public_media')
         )
         WHERE rn = 1 AND deleted = 0
         """,
@@ -377,6 +417,7 @@ def fetch_demo_state(
         ch_url,
         ch_user,
         ch_password,
+        ch_database,
         """
         SELECT doc_id, author_key, collection_name, body, ref_value, tags,
                created_at, updated_at, posted_by, ad_mode, ad_target
@@ -419,7 +460,7 @@ def fetch_demo_state(
     return posts, comments
 
 
-def apply_changes(ch_url: str, ch_user: str, ch_password: str, changes: list[PlannedChange]) -> None:
+def apply_changes(ch_url: str, ch_user: str, ch_password: str, ch_database: str, changes: list[PlannedChange]) -> None:
     """Insert newer ReplacingMergeTree versions carrying the updated fields and created_at."""
     now = dt.datetime.now(dt.timezone.utc)
     for idx, change in enumerate(changes):
@@ -434,14 +475,15 @@ def apply_changes(ch_url: str, ch_user: str, ch_password: str, changes: list[Pla
             f"{_sql_str(format_ch_utc(change.new_created_at))}, {_sql_str(format_ch_utc(bump_updated))}, "
             f"0, {_sql_str(s.posted_by)}, {_sql_str(s.ad_mode)}, {_sql_str(s.ad_target)})"
         )
-        _ch_query(ch_url, ch_user, ch_password, sql)
+        _ch_query(ch_url, ch_user, ch_password, ch_database, sql)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ch-url", default=os.environ.get("CLICKHOUSE_URL", "http://127.0.0.1:8123"))
-    parser.add_argument("--ch-user", default=os.environ.get("CLICKHOUSE_USER", "default"))
+    parser.add_argument("--ch-user", default=os.environ.get("CLICKHOUSE_USER", "web10"))
     parser.add_argument("--ch-password", default=os.environ.get("CLICKHOUSE_PASSWORD", ""))
+    parser.add_argument("--ch-database", default=os.environ.get("CLICKHOUSE_DATABASE", "web10"))
     parser.add_argument("--demo-username", default="demo")
     parser.add_argument("--schedule", type=Path, default=DEFAULT_SCHEDULE_PATH)
     parser.add_argument("--export-file", type=Path, help="Where to save reversible pre-change export JSON")
@@ -477,12 +519,12 @@ def main(argv: list[str] | None = None) -> int:
         if not args.apply:
             print("Dry-run only. Re-run with --apply to restore.")
             return 0
-        apply_changes(args.ch_url, args.ch_user, args.ch_password, restores)
+        apply_changes(args.ch_url, args.ch_user, args.ch_password, args.ch_database, restores)
         print(f"Restored {len(restores)} documents.")
         return 0
 
     schedule = load_schedule(args.schedule)
-    posts, comments = fetch_demo_state(args.ch_url, args.ch_user, args.ch_password, args.demo_username)
+    posts, comments = fetch_demo_state(args.ch_url, args.ch_user, args.ch_password, args.demo_username, args.ch_database)
     changes, skipped, warnings = plan_updates(posts, schedule, demo_username=args.demo_username)
     post_new_times = {c.snapshot.doc_id: c.new_created_at for c in changes}
     comment_changes = build_comment_adjustments(comments, post_new_times)
@@ -508,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.apply:
         print("Dry-run complete. Re-run with --apply to write changes.")
         return 0
-    apply_changes(args.ch_url, args.ch_user, args.ch_password, all_changes)
+    apply_changes(args.ch_url, args.ch_user, args.ch_password, args.ch_database, all_changes)
     print(f"Applied {len(all_changes)} updates.")
     return 0
 
