@@ -2,6 +2,7 @@
  *
  * Uses existing universal web10 primitives only:
  * - Scores live in `web10_game_scores` documents attached to `{provider}/groups/web10/discover`.
+ * - Multi-mode games keep separate high-score boards per mode/difficulty (e.g. Beginner/Intermediate/Expert).
  * - "Following" filters by the usernames whose `/followers` group the signed-in reader belongs to.
  * - Display names & avatars join latest `profile` documents via `prepare.face`.
  * - Zero network calls until the player opens the Scores dialog (or loads `?scores=...`).
@@ -11,9 +12,15 @@ import './leaderboard.css'
 
 export const SCORE_SERVICE = 'web10_game_scores'
 const SAFE_GAME = /^[a-z0-9-]{1,32}$/
+const SAFE_MODE = /^[a-z0-9-]{1,32}$/
 const SAFE_USER = /^[a-zA-Z0-9._@+-]{1,64}$/
 const PREPARE_FACE = {
   face: { bodyField: 'profile_body', mediaField: 'avatar_ref', authorColumn: 'author_key', urlField: 'avatar_url' },
+}
+
+export interface ScoreModeOption {
+  id: string
+  label: string
 }
 
 export interface GameScoreConfig {
@@ -21,6 +28,8 @@ export interface GameScoreConfig {
   label: string
   unit: string
   direction: 'desc' | 'asc'
+  modes?: readonly ScoreModeOption[]
+  currentMode?: () => string
   read: () => { score: number; mode?: string } | null
 }
 
@@ -32,13 +41,50 @@ function intFrom(selector: string, pattern?: RegExp): number | null {
   return Number.isFinite(value) ? Math.round(value) : null
 }
 
+function paramValue(name: string): string | null {
+  return typeof location === 'undefined' ? null : new URLSearchParams(location.search).get(name)
+}
+
+const minesweeperMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-difficulty][aria-pressed="true"]')?.dataset.difficulty
+  const raw = pressed ?? paramValue('difficulty')
+  return raw === 'intermediate' || raw === 'expert' ? raw : 'beginner'
+}
+
+const snakeMode = (): string => (paramValue('edges') === 'wrap' ? 'wrap' : 'walls')
+
+const solitaireMode = (): string => (paramValue('draw') === '3' ? 'draw-3' : 'draw-1')
+
+const spiderMode = (): string => {
+  const raw = paramValue('suits')
+  return raw === '2' ? '2-suit' : raw === '4' ? '4-suit' : '1-suit'
+}
+
+const diggityMode = (): string => (paramValue('mode') === 'read' ? 'read' : 'run')
+
+const mathRunMode = (): string => {
+  const num = Number(paramValue('table'))
+  return Number.isInteger(num) && num >= 2 && num <= 12 ? `${num}x` : 'mix'
+}
+
+const MATH_RUN_MODES: readonly ScoreModeOption[] = [
+  { id: 'mix', label: 'Mix' },
+  ...Array.from({ length: 11 }, (_, i) => {
+    const n = i + 2
+    return { id: `${n}x`, label: `${n}×` }
+  }),
+]
+
 export const GAMES: Record<string, GameScoreConfig> = {
   snake: {
     slug: 'snake', label: 'Snake', unit: 'pts', direction: 'desc',
+    modes: [{ id: 'walls', label: 'Walls' }, { id: 'wrap', label: 'Wrap' }],
+    currentMode: snakeMode,
     read: () => {
       const score = intFrom('#snake-score')
-      const mode = new URLSearchParams(location.search).get('edges') === 'wrap' ? 'wrap' : 'walls'
-      return score !== null && score > 0 ? { score, mode } : null
+      return score !== null && score > 0 ? { score, mode: snakeMode() } : null
     },
   },
   tetris: {
@@ -55,25 +101,55 @@ export const GAMES: Record<string, GameScoreConfig> = {
   },
   'diggity-run': {
     slug: 'diggity-run', label: 'Diggity Run', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#diggity-score'); return score !== null && score > 0 ? { score } : null },
+    modes: [{ id: 'run', label: 'Run' }, { id: 'read', label: 'Read' }],
+    currentMode: diggityMode,
+    read: () => {
+      const score = intFrom('#diggity-score')
+      return score !== null && score > 0 ? { score, mode: diggityMode() } : null
+    },
   },
   'math-run': {
     slug: 'math-run', label: 'Math Run', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#math-score'); return score !== null && score > 0 ? { score } : null },
+    modes: MATH_RUN_MODES,
+    currentMode: mathRunMode,
+    read: () => {
+      const score = intFrom('#math-score')
+      return score !== null && score > 0 ? { score, mode: mathRunMode() } : null
+    },
   },
   solitaire: {
     slug: 'solitaire', label: 'Solitaire', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#solitaire-score'); return score !== null && score > 0 ? { score } : null },
+    modes: [{ id: 'draw-1', label: 'Draw 1' }, { id: 'draw-3', label: 'Draw 3' }],
+    currentMode: solitaireMode,
+    read: () => {
+      const score = intFrom('#solitaire-score')
+      return score !== null && score > 0 ? { score, mode: solitaireMode() } : null
+    },
   },
   spider: {
     slug: 'spider', label: 'Spider', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#spider-score'); return score !== null && score > 0 ? { score } : null },
+    modes: [
+      { id: '1-suit', label: '1 Suit' },
+      { id: '2-suit', label: '2 Suits' },
+      { id: '4-suit', label: '4 Suits' },
+    ],
+    currentMode: spiderMode,
+    read: () => {
+      const score = intFrom('#spider-score')
+      return score !== null && score > 0 ? { score, mode: spiderMode() } : null
+    },
   },
   minesweeper: {
     slug: 'minesweeper', label: 'Minesweeper', unit: 's', direction: 'asc',
+    modes: [
+      { id: 'beginner', label: 'Beginner' },
+      { id: 'intermediate', label: 'Intermediate' },
+      { id: 'expert', label: 'Expert' },
+    ],
+    currentMode: minesweeperMode,
     read: () => {
       const score = intFrom('#mine-status', /Cleared in (\d+) seconds/)
-      return score !== null && score > 0 ? { score } : null
+      return score !== null && score > 0 ? { score, mode: minesweeperMode() } : null
     },
   },
   'dreamcast-rpg': {
@@ -116,8 +192,31 @@ export function parseFollowedUsers(groups: ReadonlyArray<{ group_id?: unknown }>
   return [...users]
 }
 
-export function buildScoreQuery(game: string, direction: 'asc' | 'desc', authors?: readonly string[]): string {
+export function modeLabel(game: GameScoreConfig, modeId: string | undefined): string | null {
+  if (!modeId || !game.modes) return null
+  return game.modes.find((m) => m.id === modeId)?.label ?? null
+}
+
+export function resolveScoreMode(game: GameScoreConfig, requested?: string | null): string | undefined {
+  if (!game.modes?.length) return undefined
+  if (requested && game.modes.some((m) => m.id === requested)) return requested
+  const live = game.currentMode?.()
+  if (live && game.modes.some((m) => m.id === live)) return live
+  return game.modes[0]!.id
+}
+
+export function buildScoreQuery(
+  game: string,
+  direction: 'asc' | 'desc',
+  authors?: readonly string[],
+  mode?: string,
+): string {
   if (!SAFE_GAME.test(game)) throw new Error(`Invalid game slug: ${game}`)
+  let modeClause = ''
+  if (mode !== undefined) {
+    if (!SAFE_MODE.test(mode)) throw new Error(`Invalid score mode: ${mode}`)
+    modeClause = ` AND JSONExtractString(body, 'mode') = '${mode}'`
+  }
   const order = direction === 'asc' ? 'ASC' : 'DESC'
   let authorClause = ''
   if (authors) {
@@ -132,8 +231,8 @@ export function buildScoreQuery(game: string, direction: 'asc' | 'desc', authors
 ),
 best_scores AS (
   SELECT doc_id, author_key, body, created_at FROM ${SCORE_SERVICE}
-  WHERE JSONExtractString(body, 'game') = '${game}'${authorClause}
-  QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY JSONExtractInt(body, 'score') ${order}, created_at DESC, doc_id DESC) = 1
+  WHERE JSONExtractString(body, 'game') = '${game}'${modeClause}${authorClause}
+  QUALIFY row_number() OVER (PARTITION BY author_key, JSONExtractString(body, 'mode') ORDER BY JSONExtractInt(body, 'score') ${order}, created_at DESC, doc_id DESC) = 1
 )
 SELECT s.doc_id AS doc_id, s.author_key AS author_key, s.body AS body,
   JSONExtractInt(s.body, 'score') AS score,
@@ -220,6 +319,13 @@ export function initLeaderboard(): void {
   if (helpButton?.parentElement === actions) actions.insertBefore(trophy, helpButton)
   else actions.append(trophy)
 
+  const modes = game.modes ?? []
+  const modePickerHtml = modes.length === 0
+    ? ''
+    : modes.length <= 4
+      ? `<div class="lb-modes" id="lb-modes" role="group" aria-label="Game mode">${modes.map((m) => `<button type="button" data-score-mode="${m.id}" aria-pressed="false">${m.label}</button>`).join('')}</div>`
+      : `<label class="lb-mode-row" for="lb-mode-select"><span>Mode</span><select id="lb-mode-select" aria-label="Game mode">${modes.map((m) => `<option value="${m.id}">${m.label}</option>`).join('')}</select></label>`
+
   const dialog = document.createElement('dialog')
   dialog.id = 'scores-dialog'
   dialog.setAttribute('aria-labelledby', 'scores-dialog-title')
@@ -232,6 +338,7 @@ export function initLeaderboard(): void {
       <button type="button" id="lb-tab-following" role="tab" aria-pressed="true">Following</button>
       <button type="button" id="lb-tab-everyone" role="tab" aria-pressed="false">Everyone</button>
     </div>
+    ${modePickerHtml}
     <div class="lb-save">
       <div class="lb-save-info"><strong id="lb-current">—</strong><span id="lb-account">Not signed in</span></div>
       <button class="btn" id="lb-action" type="button">Sign in</button>
@@ -245,6 +352,8 @@ export function initLeaderboard(): void {
   const closeBtn = dialog.querySelector<HTMLButtonElement>('#lb-close')!
   const tabFollowing = dialog.querySelector<HTMLButtonElement>('#lb-tab-following')!
   const tabEveryone = dialog.querySelector<HTMLButtonElement>('#lb-tab-everyone')!
+  const modeButtons = [...dialog.querySelectorAll<HTMLButtonElement>('[data-score-mode]')]
+  const modeSelect = dialog.querySelector<HTMLSelectElement>('#lb-mode-select')
   const currentEl = dialog.querySelector<HTMLElement>('#lb-current')!
   const accountEl = dialog.querySelector<HTMLElement>('#lb-account')!
   const actionBtn = dialog.querySelector<HTMLButtonElement>('#lb-action')!
@@ -270,18 +379,34 @@ export function initLeaderboard(): void {
     return param === 'everyone' ? 'everyone' : 'following'
   }
 
-  function setScoresParam(value: Tab | null, push: boolean): void {
+  function selectedMode(): string | undefined {
+    return resolveScoreMode(game!, new URLSearchParams(location.search).get('score_mode'))
+  }
+
+  function setScoresParams(tab: Tab | null, mode: string | undefined, push: boolean): void {
     const url = new URL(location.href)
-    if (value) url.searchParams.set('scores', value)
-    else url.searchParams.delete('scores')
+    if (tab) {
+      url.searchParams.set('scores', tab)
+      if (mode) url.searchParams.set('score_mode', mode)
+      else url.searchParams.delete('score_mode')
+    } else {
+      url.searchParams.delete('scores')
+      url.searchParams.delete('score_mode')
+    }
     if (push) history.pushState(null, '', url)
     else history.replaceState(null, '', url)
   }
 
+  function syncModeControls(mode: string | undefined): void {
+    modeButtons.forEach((btn) => btn.setAttribute('aria-pressed', String(btn.dataset.scoreMode === mode)))
+    if (modeSelect && mode) modeSelect.value = mode
+  }
+
   function updateSaveBar(client: SdkClient | null): void {
     const reading = game!.read()
+    const readingLabel = reading ? modeLabel(game!, reading.mode) : null
     currentEl.textContent = reading
-      ? `Your score: ${formatScore(reading.score, game!.unit)}`
+      ? `Your score${readingLabel ? ` (${readingLabel})` : ''}: ${formatScore(reading.score, game!.unit)}`
       : 'Play a round to post a score'
     const token = client?.readToken()
     if (!token) {
@@ -299,7 +424,7 @@ export function initLeaderboard(): void {
     }
   }
 
-  function renderRows(rows: LeaderboardRow[]): void {
+  function renderRows(rows: LeaderboardRow[], filteredMode: string | undefined): void {
     listEl.replaceChildren()
     rows.forEach((row, index) => {
       const author = typeof row.author_key === 'string' ? row.author_key : 'player'
@@ -331,7 +456,9 @@ export function initLeaderboard(): void {
       const strong = document.createElement('strong')
       strong.textContent = displayName
       const link = document.createElement('a')
-      link.textContent = typeof row.mode === 'string' && row.mode ? `@${author} · ${row.mode}` : `@${author}`
+      const rowMode = typeof row.mode === 'string' && row.mode ? row.mode : ''
+      const rowModeText = !filteredMode && rowMode ? (modeLabel(game!, rowMode) ?? rowMode) : ''
+      link.textContent = rowModeText ? `@${author} · ${rowModeText}` : `@${author}`
       const wall = safeHttpUrl(`${social}/u/${encodeURIComponent(author)}`)
       if (wall) {
         link.href = wall
@@ -352,8 +479,11 @@ export function initLeaderboard(): void {
   async function refresh(): Promise<void> {
     const id = ++reqId
     const tab = currentTab()
+    const mode = selectedMode()
+    const activeLabel = modeLabel(game!, mode)
     tabFollowing.setAttribute('aria-pressed', String(tab === 'following'))
     tabEveryone.setAttribute('aria-pressed', String(tab === 'everyone'))
+    syncModeControls(mode)
     listEl.replaceChildren()
     statusEl.textContent = 'Loading scores…'
 
@@ -387,7 +517,7 @@ export function initLeaderboard(): void {
         if (id !== reqId) return
         authors = [...new Set([token.username, ...parseFollowedUsers(groups)])]
       }
-      const sql = buildScoreQuery(game!.slug, game!.direction, authors)
+      const sql = buildScoreQuery(game!.slug, game!.direction, authors, mode)
       const payload: Record<string, unknown> = { sql, groups: [discover], prepare: PREPARE_FACE }
       if (client?.state.token) payload.token = client.state.token
       const resp = await fetch(`${api}/v3/query`, {
@@ -400,12 +530,13 @@ export function initLeaderboard(): void {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
       const data = await resp.json() as { rows?: LeaderboardRow[] }
       const rows = Array.isArray(data.rows) ? data.rows : []
-      renderRows(rows)
+      renderRows(rows, mode)
+      const scope = activeLabel ? `${activeLabel} scores` : 'scores'
       statusEl.textContent = rows.length
         ? ''
         : tab === 'following'
-          ? 'No scores yet from you or people you follow. Play a round and save the first one.'
-          : 'No public scores yet. Be the first on the board.'
+          ? `No ${scope} yet from you or people you follow. Play a round and save the first one.`
+          : `No public ${scope} yet. Be the first on the board.`
     } catch (error) {
       if (id !== reqId) return
       console.warn('[leaderboard] fetch failed', error)
@@ -450,8 +581,12 @@ export function initLeaderboard(): void {
         ...(reading.mode ? { mode: reading.mode } : {}),
         ts: new Date().toISOString(),
       }, { groups: [`${token.provider}/groups/web10/discover`] })
-      console.info('[leaderboard] score saved', { game: game!.slug, score: reading.score })
-      statusEl.textContent = 'Score saved to web10!'
+      console.info('[leaderboard] score saved', { game: game!.slug, score: reading.score, mode: reading.mode ?? null })
+      const savedLabel = modeLabel(game!, reading.mode)
+      if (reading.mode && reading.mode !== selectedMode()) {
+        setScoresParams(currentTab(), reading.mode, false)
+      }
+      statusEl.textContent = savedLabel ? `Score saved to ${savedLabel}!` : 'Score saved to web10!'
       await refresh()
     } catch (error) {
       console.warn('[leaderboard] save failed', error)
@@ -473,15 +608,26 @@ export function initLeaderboard(): void {
   }
 
   trophy.addEventListener('click', () => {
-    setScoresParam(currentTab(), true)
+    setScoresParams(currentTab(), selectedMode(), true)
     syncFromUrl()
   })
   closeBtn.addEventListener('click', () => dialog.close())
   dialog.addEventListener('close', () => {
-    if (new URLSearchParams(location.search).has('scores')) setScoresParam(null, false)
+    const params = new URLSearchParams(location.search)
+    if (params.has('scores') || params.has('score_mode')) setScoresParams(null, undefined, false)
   })
-  tabFollowing.addEventListener('click', () => { setScoresParam('following', true); void refresh() })
-  tabEveryone.addEventListener('click', () => { setScoresParam('everyone', true); void refresh() })
+  tabFollowing.addEventListener('click', () => { setScoresParams('following', selectedMode(), true); void refresh() })
+  tabEveryone.addEventListener('click', () => { setScoresParams('everyone', selectedMode(), true); void refresh() })
+  modeButtons.forEach((btn) => btn.addEventListener('click', () => {
+    const next = btn.dataset.scoreMode
+    if (!next) return
+    setScoresParams(currentTab(), next, true)
+    void refresh()
+  }))
+  modeSelect?.addEventListener('change', () => {
+    setScoresParams(currentTab(), modeSelect.value, true)
+    void refresh()
+  })
   actionBtn.addEventListener('click', () => { void onAction() })
   window.addEventListener('popstate', syncFromUrl)
   syncFromUrl()
