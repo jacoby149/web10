@@ -1,3 +1,4 @@
+import { initAccountButton } from './account'
 import {
   createDemoSocialContextSource,
   loadSelectedSocialContext,
@@ -231,3 +232,4 @@ async function mountSocialContextPicker(): Promise<void> {
 }
 
 void mountSocialContextPicker()
+initAccountButton({ mount: '.header-tools' })

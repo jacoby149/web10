@@ -5253,13 +5253,16 @@ def list_apps_admin() -> list[dict]:
 
 
 def get_app(url: str) -> dict | None:
-    """Get an app by URL (latest row wins). Normalized — rows are stored in
-    canonical form (D49 / hardening #4), so lookups must be too."""
+    """Get an app by URL (latest row wins, dedup-then-filter). Normalized —
+    rows are stored in canonical form (D49 / hardening #4), so lookups must be
+    too. Filtering ``deleted = 0`` after dedup ensures tombstoned rows return
+    None so cleared apps can re-register cleanly."""
     url = _canonical_app_url(url)
     result = client.query(
         "SELECT url, name, description, icon_url, screenshots, approved, review_state, metadata_version, visits, created_at "
-        "FROM apps WHERE url = %(url)s AND deleted = 0 "
-        "ORDER BY updated_at DESC LIMIT 1",
+        "FROM (SELECT url, name, description, icon_url, screenshots, approved, review_state, metadata_version, visits, created_at, deleted, "
+        "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC) AS rn "
+        "FROM apps WHERE url = %(url)s) WHERE rn = 1 AND deleted = 0",
         {"url": url},
     )
     if not result.result_rows:
@@ -5339,6 +5342,47 @@ def approve_app(url: str, approved: bool, review_state: str):
         "FROM apps) WHERE rn = 1 AND deleted = 0 AND url = %(url)s",
         {"url": url, "approved": 1 if approved else 0, "review_state": review_state},
     )
+
+
+def clear_unapproved_apps(url: str | None = None) -> int:
+    """Tombstone live unapproved app registrations (dedup-then-filter).
+
+    When ``url`` is supplied, only that canonical app URL is cleared (and only
+    if it is currently unapproved). Approved rows are never deleted. Next time
+    a cleared app pings ``POST /v3/apps/register``, ``get_app()`` returns None
+    and the app re-registers cleanly as pending.
+    """
+    params: dict[str, str] = {}
+    inner_where = ""
+    if url:
+        params["url"] = _canonical_app_url(url)
+        inner_where = " WHERE url = %(url)s"
+
+    # Dedup-then-filter so a previously tombstoned or newly approved app is
+    # never double-counted or accidentally deleted.
+    result = client.query(
+        "SELECT url FROM ("
+        "SELECT url, approved, deleted, "
+        "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM apps{inner_where}"
+        ") WHERE rn = 1 AND deleted = 0 AND approved = 0",
+        params,
+    )
+    urls = [row[0] for row in result.result_rows]
+    if not urls:
+        return 0
+
+    client.command(
+        "INSERT INTO apps (url, name, description, icon_url, screenshots, visits, approved, review_state, metadata_version, created_at, updated_at, deleted) "
+        "SELECT url, name, description, icon_url, screenshots, visits, approved, review_state, metadata_version, created_at, now64(6), 1 "
+        "FROM (SELECT url, name, description, icon_url, screenshots, visits, approved, review_state, "
+        "metadata_version, created_at, updated_at, deleted, "
+        "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM apps{inner_where}) WHERE rn = 1 AND deleted = 0 AND approved = 0",
+        params,
+    )
+    log.info(f"[v3] cleared {len(urls)} unapproved app(s)")
+    return len(urls)
 
 
 def create_app_rating(author: str, target_app_id: str, rating: int, provider: str, comment: str = "") -> dict:

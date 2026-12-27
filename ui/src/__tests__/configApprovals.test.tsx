@@ -68,4 +68,70 @@ describe('App Store approvals disclosure', () => {
     fireEvent.click(screen.getByTestId('config-appstore-toggle'))
     expect(screen.getByTestId('config-apps-error')).toBeVisible()
   })
+
+  it('clears all unapproved apps after inline confirmation while keeping approved apps', async () => {
+    window.history.replaceState(null, '', '/?mode=config&approvals=open')
+    vi.mocked(axios.post).mockImplementation(async (url) => {
+      if (String(url).endsWith('/v3/apps/admin')) {
+        return {
+          data: {
+            apps: [
+              { url: 'https://social.web10.app/', approved: true },
+              { url: 'https://social.web10.app/u/alice', approved: false },
+              { url: 'https://social.web10.app/u/bob', approved: false },
+            ],
+          },
+        }
+      }
+      if (String(url).endsWith('/v3/apps/clear-unapproved')) {
+        return { data: { status: 'cleared', cleared: 2 } }
+      }
+      return { data: { admins: ['admin'] } }
+    })
+    render(<ConfigPage I={I} />)
+    const clearBtn = await screen.findByTestId('config-apps-clear-button')
+    expect(clearBtn).toHaveTextContent('Clear unapproved (2)')
+    fireEvent.click(clearBtn)
+    fireEvent.click(screen.getByTestId('config-apps-clear-cancel'))
+    expect(vi.mocked(axios.post).mock.calls.some(([url]) => String(url).endsWith('/v3/apps/clear-unapproved'))).toBe(false)
+
+    fireEvent.click(screen.getByTestId('config-apps-clear-button'))
+    fireEvent.click(screen.getByTestId('config-apps-clear-confirm'))
+
+    await waitFor(() => expect(screen.getByTestId('config-apps-message')).toHaveTextContent('Cleared 2 unapproved apps'))
+    expect(screen.getByTestId('config-app-row-https://social.web10.app/')).toBeVisible()
+    expect(screen.queryByTestId('config-app-row-https://social.web10.app/u/alice')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('config-app-row-https://social.web10.app/u/bob')).not.toBeInTheDocument()
+    const clearCall = vi.mocked(axios.post).mock.calls.find(([url]) => String(url).endsWith('/v3/apps/clear-unapproved'))
+    expect(clearCall?.[1]).toEqual({ token: 'synthetic-admin' })
+  })
+
+  it('clears a single pending app row without disturbing other rows', async () => {
+    window.history.replaceState(null, '', '/?mode=config&approvals=open')
+    vi.mocked(axios.post).mockImplementation(async (url) => {
+      if (String(url).endsWith('/v3/apps/admin')) {
+        return {
+          data: {
+            apps: [
+              { url: 'https://social.web10.app/u/alice', approved: false },
+              { url: 'https://social.web10.app/u/bob', approved: false },
+            ],
+          },
+        }
+      }
+      if (String(url).endsWith('/v3/apps/clear-unapproved')) {
+        return { data: { status: 'cleared', cleared: 1 } }
+      }
+      return { data: { admins: ['admin'] } }
+    })
+    render(<ConfigPage I={I} />)
+    const rowClear = await screen.findByTestId('config-app-clear-https://social.web10.app/u/alice')
+    fireEvent.click(rowClear)
+    await waitFor(() => {
+      expect(screen.queryByTestId('config-app-row-https://social.web10.app/u/alice')).not.toBeInTheDocument()
+    })
+    expect(screen.getByTestId('config-app-row-https://social.web10.app/u/bob')).toBeVisible()
+    const clearCall = vi.mocked(axios.post).mock.calls.find(([url]) => String(url).endsWith('/v3/apps/clear-unapproved'))
+    expect(clearCall?.[1]).toEqual({ token: 'synthetic-admin', url: 'https://social.web10.app/u/alice' })
+  })
 })

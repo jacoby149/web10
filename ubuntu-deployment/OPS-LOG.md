@@ -3,6 +3,37 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 27.12.2026 — OpenCode (honiara) — backported 6.56.1 read_document_by_id revocation fix to prod API, turned Drive sharing ON
+did:
+  - Verified live `web10-rehearsal-api-1` on Debian VM 102 (`192.168.8.30`)
+    ran `/web10/app/v3/services/clickhouse.py` SHA-256
+    `c7515444f83eefb8b8cf972f073db7a3fec5808719ecdb9f4b76a2fe380de3b6`
+    (exact `4f835f284` / `6.39.3` prod source).
+  - Applied ONLY the 6.56.1 `read_document_by_id` patch from `05dd2cf60`
+    (ranks `doc_groups` and `group_members` latest-first before `deleted = 0`
+    so removed members, removed `anyone` grants, and detached docs stop
+    answering by ID immediately). Patched file SHA-256:
+    `8b8705abd307f0e0b01053a05dcb51248bbdadf3cf5445306e9bce0bff463219`.
+  - Built derived image `web10-prod-parity-api:revocation-6561` from
+    `web10-prod-parity-api:latest` (kept `latest` intact for rollback),
+    backed up `/home/web10ops/rehearsal/prod-parity-images.yml` to
+    `.bak-6561`, updated ONLY the `api` image tag, and ran
+    `docker compose ... up -d --no-deps --no-build api`.
+  - Redeployed Cloudflare Pages `web10-drive` (`https://drive.web10.app`)
+    with `DRIVE_SHARING=1` (deployment `630ce8ab`).
+state:
+  - All 4 prod API workers started cleanly; running container file SHA-256
+    matches `8b8705ab…`; live `read_document_by_id` probe against prod
+    ClickHouse returned `None` with zero SQL errors.
+  - `api.web10.app/openapi.json`, `social.web10.app`, `auth.web10.app`,
+    `web10.app`, and `drive.web10.app/drive/` all returned HTTP 200; live
+    Drive footer shows sharing enabled ("Files are private until you share
+    them.").
+  - Rollback: restore `prod-parity-images.yml.bak-6561`, recreate `api`, and
+    redeploy `web10-drive` without `DRIVE_SHARING=1`.
+  - Live interactive user→viewer revoke check on a real account remains open
+    for the operator's browser pass.
+
 ## 24.12.2026 — OpenCode (ashgabat) — marketing homepage assets 403: build umask, fixed
 did:
   - Reproduced the operator's "spiral and images missing" report: every

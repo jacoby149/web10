@@ -1,3 +1,4 @@
+import { composerKindChoices, isDurationShortVideo, isTorahProfile, type ContentKind } from '@/lib/contentProfile';
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { ReliableImage } from '@web10/discover/image';
 import { ReliableVideo } from '@web10/discover/video';
@@ -615,6 +616,15 @@ export default function PostComposer({
   // Music tab and the author's profile Music section.
   const [markAsMusic, setMarkAsMusic] = useState(false);
   const [markAsPodcast, setMarkAsPodcast] = useState(false);
+  const torahMode = isTorahProfile();
+  const hasAudioMedia = mediaItems.some((m) => m.isAudio);
+  const hasVideoMedia = mediaItems.some((m) => m.isVideo);
+  const kindMediaType: 'audio' | 'video' | null = hasAudioMedia ? 'audio' : hasVideoMedia ? 'video' : null;
+  const [contentKind, setContentKind] = useState<ContentKind>('shiur');
+  const effectiveContentKind: ContentKind | undefined = torahMode && kindMediaType
+    ? (kindMediaType === 'audio' ? (contentKind === 'music' ? 'music' : 'shiur') : (contentKind === 'general' ? 'general' : 'shiur'))
+    : undefined;
+  const contentKindId = useId();
   const podcastEligible = mediaItems.length === 1 && (mediaItems[0].isAudio || mediaItems[0].isVideo);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragIdRef = useRef<number | null>(null);
@@ -1183,8 +1193,9 @@ export default function PostComposer({
           authorLabel: selectedGroup?.name || profile?.display_name || 'You',
           groups: groups ? [...groups] : undefined,
           pinnedAdId: pinnedAd?._id,
-          markAsMusic: markAsMusic && !isPodcast,
+          markAsMusic: effectiveContentKind ? effectiveContentKind === 'music' : (markAsMusic && !isPodcast),
           ...(isPodcast ? { markAsPodcast: true } : {}),
+          ...(effectiveContentKind ? { contentKind: effectiveContentKind } : {}),
           media: mediaItems.map(item => ({
             file: item.file, width: item.width, height: item.height, duration: item.duration,
             altText: item.altText, edited: item.edited, albumArt: item.albumArt,
@@ -1378,29 +1389,25 @@ export default function PostComposer({
       // creator already signaled it by shooting/cropping vertical — auto-detect,
       // no toggle. The tag is the server-side feed filter; the Shorts feed also
       // re-derives 9:16 at render (the tag alone is client-asserted).
-      const isShort =
-        mediaItems.length === 1 &&
-        mediaItems[0].isVideo &&
-        mediaItems[0].width > 0 &&
-        mediaItems[0].height > 0 &&
-        mediaItems[0].width < mediaItems[0].height;
-      // A music track (music.md): exactly one audio file. Auto-detect, no
-      // toggle — the tag is the server-side feed filter; the Music feed also
-      // re-derives audio/* at render (the tag alone is client-asserted).
-      const isMusic = mediaItems.length === 1 && mediaItems[0].isAudio;
-      // The "mark as music" toggle: a video (or any media) the user explicitly
-      // flagged as music. A video CAN be music — this is opt-in, never
-      // automatic. The same `music` tag puts the post in the Music tab.
+      const isShort = torahMode
+        ? mediaItems.length === 1 && mediaItems[0].isVideo && isDurationShortVideo({ mime_type: mediaItems[0].file.type || 'video/mp4', duration_seconds: mediaItems[0].duration })
+        : (
+          mediaItems.length === 1 &&
+          mediaItems[0].isVideo &&
+          mediaItems[0].width > 0 &&
+          mediaItems[0].height > 0 &&
+          mediaItems[0].width < mediaItems[0].height
+        );
+      // A music track (music.md): on default profile, auto-tag single audio as music.
+      // On the torah profile, the composer's content kind selector decides (`shiur` vs `music` vs `general`).
+      const isMusic = !torahMode && mediaItems.length === 1 && mediaItems[0].isAudio;
       const hasVideo = mediaItems.some((m) => m.isVideo);
-      const isMarkedMusic = markAsMusic && hasVideo;
-      // The doc tags are the machine's vocabulary and they ADD (shorts.md +
-      // music.md): a 9:16 video marked as music ships `['short','music']`, not
-      // `['short']`. The exclusive branch below silently dropped the music tag
-      // from vertical marked videos, so they never reached the Music tab (the
-      // prod report: the Sam Hanks performance videos carry only ['short']).
+      const isMarkedMusic = !torahMode && markAsMusic && hasVideo;
       const composerTags: string[] = [];
       if ((isShort && !cropOnly) || (cropMediaId && cropTarget === 'shorts')) composerTags.push('short');
       if (isPodcast) composerTags.push('podcast');
+      else if (effectiveContentKind === 'shiur') composerTags.push('shiur');
+      else if (effectiveContentKind === 'music') composerTags.push('music');
       else if (isMusic || isMarkedMusic) composerTags.push('music');
       // Keep explicit destinations; otherwise use the group's memberships.
       let targetGroups: string[] | undefined = groups;
@@ -1431,6 +1438,7 @@ export default function PostComposer({
           ...(location.trim() ? { location: { name: location.trim() } } : {}),
           created_at: new Date().toISOString(),
           tags: composerTags.length ? composerTags : undefined,
+          ...(effectiveContentKind ? { content_kind: effectiveContentKind } : {}),
         },
         targetGroups,
         pinnedAd ? { mode: 'pinned', target: pinnedAd._id } : undefined,
@@ -1474,6 +1482,7 @@ export default function PostComposer({
     setHasText(false);
     setMediaItems([]);
     setMarkAsPodcast(false);
+    setContentKind('shiur');
     setPinnedAd(null);
     setError(null);
     setPendingPublish(null);
@@ -1643,12 +1652,35 @@ export default function PostComposer({
                 </div>
               )}
 
+              {torahMode && kindMediaType && !isEditing && !repostingTo && (
+                <fieldset disabled={posting || uploading} className="mt-3 rounded-lg border border-border bg-surface px-3 pb-2" data-testid="content-kind-selector">
+                  <legend className="px-1 text-sm font-medium text-foreground">Content kind</legend>
+                  {composerKindChoices(kindMediaType).map((choice) => (
+                    <label key={choice.value} className="flex min-h-11 cursor-pointer items-center gap-2 px-1 py-1">
+                      <input
+                        type="radio"
+                        name={contentKindId}
+                        value={choice.value}
+                        checked={effectiveContentKind === choice.value}
+                        onChange={() => setContentKind(choice.value)}
+                        className="accent-brand focus-visible:ring-2 focus-visible:ring-ring"
+                        data-testid={`content-kind-${choice.value}`}
+                      />
+                      <span className="flex flex-col">
+                        <span className="text-sm font-medium text-foreground">{choice.label}</span>
+                        <span className="text-xs text-muted-foreground">{choice.hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+
               {/* The "mark as music" toggle (music.md): opt-in, shown when the
                   post has video media. A video CAN be music — checking this
                   sets the same `music` tag the audio flow sets, so the post
                   appears in the Music tab and the author's profile Music
                   section. No audio file, album art, or metadata required. */}
-              {mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
+              {!torahMode && mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
                 <label className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface p-3 cursor-pointer select-none" data-testid="mark-as-music-toggle">
                   <input
                     type="checkbox"

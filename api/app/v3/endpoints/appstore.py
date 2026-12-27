@@ -6,6 +6,7 @@ from app.services.auth import check_admin, decode_token
 from app.v3.models import (
     ApproveApp,
     AppsAdmin,
+    ClearUnapprovedApps,
     CreateAppRating,
     GetAppRatings,
     ListStoreApps,
@@ -94,3 +95,16 @@ def approve_app(data: ApproveApp):
     review_state = "approved" if data.approved else "rejected"
     ch.approve_app(data.url, data.approved, review_state)
     return {"status": "updated", "url": data.url, "approved": data.approved}
+
+
+@router.post("/clear-unapproved", tags=["admin"])
+def clear_unapproved_apps(data: ClearUnapprovedApps):
+    """Tombstone unapproved app registration requests (admin only).
+
+    Pass ``url`` to clear a single unapproved app, or omit it to clear every
+    pending/unapproved entry. Approved apps are never touched. If a cleared app
+    is used again, its next registration ping creates a fresh pending row.
+    """
+    check_admin(Token(token=data.token))
+    cleared = ch.clear_unapproved_apps(url=data.url)
+    return {"status": "cleared", "cleared": cleared}

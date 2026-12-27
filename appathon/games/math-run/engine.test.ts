@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   createInitialState,
   pickFactorPair,
-  setSprintLane,
   startOrJump,
   stepMathRun,
 } from './engine'
@@ -13,38 +12,63 @@ describe('Math Run engine', () => {
     expect(r === 7 || c === 7).toBe(true)
   })
 
-  it('starts from title on first jump and awards flow points on crossing a block', () => {
-    const s = createInitialState({ mode: 'flow', seed: 99 })
+  it('builds blocks whose product equals rows * cols', () => {
+    const s = createInitialState({ focusTable: 6, seed: 42 })
+    expect(s.blocks.length).toBeGreaterThan(1)
+    for (const b of s.blocks) {
+      expect(b.product).toBe(b.rows * b.cols)
+    }
+    for (const b of s.blocks.slice(1)) {
+      expect(b.rows === 6 || b.cols === 6).toBe(true)
+    }
+  })
+
+  it('starts from title on first jump and awards points when landing on a new block', () => {
+    const s = createInitialState({ seed: 99 })
     expect(s.phase).toBe('title')
     startOrJump(s)
     expect(s.phase).toBe('playing')
-    for (let i = 0; i < 60; i++) stepMathRun(s, 0.02)
+
+    let stepped = false
+    for (let i = 0; i < 200; i++) {
+      // Jump once the player nears the right edge of the current starter block
+      const under = s.blocks.find((b) => s.playerX >= b.x && s.playerX <= b.x + b.w)
+      if (s.grounded && under && under.x + under.w - s.playerX < 28) {
+        startOrJump(s)
+      }
+      const ev = stepMathRun(s, 0.02)
+      if (ev.steppedBlock) { stepped = true; break }
+    }
+    expect(stepped).toBe(true)
     expect(s.scrollX).toBeGreaterThan(0)
+    expect(s.blocksVisited).toBe(1)
+    expect(s.streak).toBe(1)
+    expect(s.score).toBeGreaterThan(10)
+    expect(s.bestScore).toBe(s.score)
   })
 
-  it('scores right answers and penalizes wrong answers in Sprint mode', () => {
-    const s = createInitialState({ mode: 'sprint', seed: 123 })
+  it('supports double-jump and loses lives when falling until game over', () => {
+    const s = createInitialState({ seed: 77 })
     startOrJump(s)
-    const correctBlock = s.blocks.find((b) => b.isChoice && b.correct)!
-    setSprintLane(s, correctBlock.lane)
-    // Advance until player hits the trio
-    let hit = false
-    for (let i = 0; i < 160; i++) {
-      const ev = stepMathRun(s, 0.02)
-      if (ev.goodHit) { hit = true; break }
-    }
-    expect(hit).toBe(true)
-    expect(s.correctCount).toBe(1)
-    expect(s.score).toBeGreaterThan(0)
+    startOrJump(s)
+    const firstJump = stepMathRun(s, 0.02)
+    expect(firstJump.jumped).toBe(true)
+    expect(s.jumpsLeft).toBe(1)
 
-    const wrongBlock = s.blocks.find((b) => b.isChoice && !b.chosen && !b.correct)!
-    setSprintLane(s, wrongBlock.lane)
-    let bad = false
-    for (let i = 0; i < 200; i++) {
+    startOrJump(s)
+    const doubleJump = stepMathRun(s, 0.02)
+    expect(doubleJump.jumped).toBe(true)
+    expect(s.jumpsLeft).toBe(0)
+
+    // Remove upcoming blocks so the player falls cleanly and loses all 3 lives
+    s.blocks = []
+    let falls = 0
+    for (let i = 0; i < 600 && s.phase !== 'over'; i++) {
       const ev = stepMathRun(s, 0.02)
-      if (ev.badHit) { bad = true; break }
+      if (ev.fell) falls++
     }
-    expect(bad).toBe(true)
-    expect(s.lives).toBe(2)
+    expect(falls).toBe(3)
+    expect(s.lives).toBe(0)
+    expect(s.phase).toBe('over')
   })
 })

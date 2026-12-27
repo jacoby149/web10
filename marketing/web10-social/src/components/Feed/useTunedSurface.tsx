@@ -7,6 +7,7 @@ import { createMixedFeedReader, type MixedFeedPage } from '@/data/mixedFeed';
 import { fromResolvedMediaRef, type PostRecord } from '@/data/types';
 import { getPreset, PRESETS, type KnobState } from '@/lib/powerMean';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
+import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { KnobRack } from '@/components/Discover/KnobRack';
 import { FeedSourcesEditor } from './FeedSourcesEditor';
 import { useFeedSources } from './useFeedSources';
@@ -21,6 +22,10 @@ export function preparedSurfaceMedia(post: PostRecord) {
 export function tunedShort(post: PostRecord) {
   const refs = shortMediaRefs(post);
   const ref = refs[0];
+  if (isTorahProfile()) {
+    if (refs.length !== 1 || typeof ref !== 'object' || !ref?.read_url || !isDurationShortVideo(ref)) return null;
+    return { post, media: fromResolvedMediaRef(ref) };
+  }
   if (!post.tags?.includes('short') || refs.length !== 1 || typeof ref !== 'object' || !ref?.read_url || !isPostShortMedia(post, ref)) return null;
   return { post, media: fromResolvedMediaRef(ref) };
 }
@@ -103,12 +108,13 @@ export function useTunedSurface(tag: 'short' | ListeningTag) {
     const initialCursor = !restored.current || paging.current.navigated ? paging.current.requested : cursor.current;
     paging.current.navigated = false;
     restored.current = true;
+    const serverTags = tag === 'short' && isTorahProfile() ? undefined : [tag];
     const options = { sources: JSON.parse(destinations), homeOrigin: control.home,
       credential: control.credential, knobState: knobs, actingAuthor: acting || undefined,
-      groupMode: 'discover' as const, tags: [tag],
+      groupMode: 'discover' as const, ...(serverTags ? { tags: serverTags } : {}),
       prepareAds: !trackList,
       isCurrent: () => live.current === captured && control.live() && getActingAuthor() === acting,
-      homeRead: (options: Parameters<typeof readFeedPage>[0]) => readFeedPage({ ...options, groups: [getDiscoverGroupId()], tags: [tag], trackList }),
+      homeRead: (options: Parameters<typeof readFeedPage>[0]) => readFeedPage({ ...options, groups: [getDiscoverGroupId()], ...(serverTags ? { tags: serverTags } : {}), trackList }),
     };
     let active: ReturnType<typeof createMixedFeedReader>;
     try { active = createMixedFeedReader({ ...options, initialCursor }); }
@@ -124,7 +130,7 @@ export function useTunedSurface(tag: 'short' | ListeningTag) {
   const update = (state: KnobState) => setParams(previous => {
     const next = new URLSearchParams(previous); next.set('knobs', keys.map(key => state[key]).join(',')); return next;
   });
-  const panel = <section className="mb-4 rounded-lg bg-background p-3" aria-label={`${tag === 'short' ? 'Shorts' : tag === 'podcast' ? 'Podcasts' : 'Music'} tuning`}>
+  const panel = <section className="mb-4 rounded-lg bg-background p-3" aria-label={`${tag === 'short' ? 'Shorts' : tag === 'podcast' ? 'Podcasts' : tag === 'shiur' ? 'Shiurim' : 'Music'} tuning`}>
     <KnobRack state={knobs} activePreset={PRESETS.find(preset => keys.every(key => preset.state[key] === knobs[key]))?.id || null}
       onChange={(key, value) => update({ ...knobs, [key]: value })} onPreset={id => update(getPreset(id)!.state)}
       expanded={params.get('tune') === '1' || params.get('editServers') === '1'}

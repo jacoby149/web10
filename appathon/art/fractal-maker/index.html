@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#111333" />
+    <meta name="description" content="Draw recursive polyline fractals, zoom in forever, freeze levels, and share wallpapers on web10." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <title>Fractal Maker · web10 art</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./fractal-maker.css" />
+    <script type="module" src="./tool.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 art</a>
+      <h1>Fractal Maker</h1>
+      <div class="actions">
+        <button class="icon" id="fm-export" type="button" aria-label="Save wallpaper" title="Save PNG wallpaper">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>
+        </button>
+        <button class="icon" id="help-open" type="button" aria-label="Help" title="Help">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.200-1.500 2.300M12 18.500v.01"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <canvas id="fractal-canvas" tabindex="0" aria-label="Fractal canvas. In Build mode drag to pan and scroll to zoom. In Design mode click to place points."></canvas>
+
+      <div class="fm-stats" aria-hidden="true">
+        <span id="fm-level-badge">Depth 1</span>
+        <span id="fm-zoom-badge">1.0×</span>
+      </div>
+
+      <div class="fm-dock">
+        <div class="fm-row">
+          <div class="fm-seg" role="group" aria-label="Mode">
+            <button type="button" id="fm-mode-build" aria-pressed="true">Build</button>
+            <button type="button" id="fm-mode-design" aria-pressed="false">Design</button>
+          </div>
+
+          <select id="fm-preset" aria-label="Fractal preset"></select>
+
+          <label class="fm-pill">
+            Sides
+            <select id="fm-sides" aria-label="Polygon sides">
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+              <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+            </select>
+          </label>
+
+          <select id="fm-palette" aria-label="Color ramp">
+            <option value="classic">Classic</option>
+            <option value="ocean">Ocean</option>
+            <option value="ember">Ember</option>
+            <option value="mono">Mono</option>
+          </select>
+        </div>
+
+        <div class="fm-row" id="fm-build-tools">
+          <button type="button" class="fm-btn" id="fm-zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" class="fm-btn" id="fm-zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" class="fm-btn" id="fm-freeze" aria-pressed="false">Freeze</button>
+          <button type="button" class="fm-btn" id="fm-reset">Reset</button>
+        </div>
+
+        <div class="fm-row" id="fm-design-tools" hidden>
+          <button type="button" class="fm-btn" id="fm-undo">Undo point</button>
+          <button type="button" class="fm-btn" id="fm-clear">Clear</button>
+          <button type="button" class="fm-btn accent" id="fm-build-now">Build fractal</button>
+        </div>
+      </div>
+
+      <p class="sr" id="fm-status" role="status"></p>
+    </main>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">Fractal Maker</h2>
+      <ul>
+        <li><b>Build mode:</b> drag to pan, scroll to zoom in forever, or use WASD and I / O.</li>
+        <li><b>Freeze (F):</b> lock the current depth so you can zoom out and inspect the whole skeleton.</li>
+        <li><b>Design mode (B):</b> click to place generator points, Space to undo, then build your own fractal.</li>
+        <li><b>Sides (1–8):</b> wrap any shape into a snowflake or polygon.</li>
+        <li><b>Gallery:</b> save PNG wallpapers anytime, or sign in with web10 to share and remix fractals with friends.</li>
+      </ul>
+      <form method="dialog"><button class="btn">Explore</button></form>
+    </dialog>
+  </body>
+</html>

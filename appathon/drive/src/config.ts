@@ -23,4 +23,7 @@ export const DRIVE_ORIGINS: string[] = env.VITE_DRIVE_ORIGIN
     ? [`${protocol}//drive.localhost${own}`]
     : [`https://drive.${domain}`]
 
+/** Off for a node older than API 6.56.1, where turning sharing off does not take access away. */
+export const SHARING: boolean = env.VITE_DRIVE_SHARING !== '0'
+
 export const MAX_FILE_BYTES = 200 * 1024 * 1024

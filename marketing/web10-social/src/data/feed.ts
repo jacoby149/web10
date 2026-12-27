@@ -4,6 +4,7 @@ import { getDiscoverGroupId, getMyGroups, getFeedGroups, followersGroupId } from
 import { getActingAuthor, matchesActingAuthor, actingPostGroups } from './actingIdentity';
 import { fromV3DocToPost, fromV3DocToProfile, fromV3FeedPost, extractUsername, mediaRefId, dropAdPosts, type PostRecord, type ResolvedMediaRef } from './types';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
+import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { resolveMediaRefs, resolvePostAuthors } from './posts';
 import { readReactionDocuments } from './reactions';
 import type { MediaRecord } from './types';
@@ -137,8 +138,11 @@ export interface ShortsPage {
 export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage> {
   // surface: 'shorts' — the D86 delivery capture for the shorts wall (the
   // on-surface "N views" is the reach over these deliveries).
-  const posts = await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
-  // The board page size (before the 9:16 gate) — the paging signal.
+  // Under the torah profile, Shorts are videos strictly under 10 minutes
+  // (< 600s) of any orientation, so the read cannot require the `short` tag.
+  const torahMode = isTorahProfile();
+  const posts = await readDiscoverFeed(null, limit, torahMode ? undefined : ['short'], offset, 'shorts');
+  // The board page size (before the render-time gate) — the paging signal.
   const hasMore = posts.length >= limit;
   const withMedia = posts.filter((p) => shortMediaRefs(p).length === 1);
   if (!withMedia.length) return { shorts: [], hasMore };
@@ -181,10 +185,13 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
 
   const shorts: ShortPost[] = [];
   for (const p of withMedia) {
-    // The render-time gate (shorts.md): a real 9:16 video, re-derived from the
-    // resolved media — not trusted from the client-asserted `short` tag.
+    // The render-time gate: under the torah profile, any video strictly under
+    // 10 minutes (any orientation); otherwise a real 9:16 video (shorts.md).
     const media = mediaByPost[p._id || ''] || [];
-    if (media.length === 1 && isPostShortMedia(p, media[0])) {
+    const matchesShort = torahMode
+      ? media.length === 1 && isDurationShortVideo(media[0])
+      : media.length === 1 && isPostShortMedia(p, media[0]);
+    if (matchesShort) {
       shorts.push({ post: p, media: media[0] });
     }
   }
@@ -260,11 +267,12 @@ export interface MusicPage {
  */
 export async function readMusicPage(limit = 50, offset = 0, tag: ListeningTag = 'music'): Promise<MusicPage> {
   const docs = await getV3Client().read('posts', {
-    groups: [getDiscoverGroupId()], limit, offset, tags: [tag], ...(tag === 'music' ? { surface: 'music' } : {}),
+    groups: [getDiscoverGroupId()], limit, offset, tags: [tag], ...(tag === 'music' ? { surface: 'music' } : tag === 'shiur' ? { surface: 'shiurim' } : {}),
   });
   const hasMore = docs.length >= limit;
   const nextOffset = offset + docs.length;
-  const posts = await resolvePostAuthors(dropAdPosts(docs.map(fromV3DocToPost)));
+  const resolvedAuthors = await resolvePostAuthors(dropAdPosts(docs.map(fromV3DocToPost)));
+  const posts = await resolveDiscoverProfiles(resolvedAuthors);
   posts.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   const withMedia = posts.filter((p) => p.media_refs?.length);
   if (!withMedia.length) return { tracks: [], hasMore, nextOffset };
