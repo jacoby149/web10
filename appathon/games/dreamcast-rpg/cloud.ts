@@ -8,7 +8,7 @@
  * truth for play; web10 is the copy that follows you to another device.
  */
 
-import { loadWeb10Sdk, web10Origins, type Web10Client, type Web10Sdk } from '../../shared/web10-sdk'
+import { loadWeb10Sdk, readWeb10User, requestWeb10Access, web10Origins, type Web10Client, type Web10Sdk } from '../../shared/web10-sdk'
 import {
   ANYONE,
   SAVE_SERVICE,
@@ -138,16 +138,7 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
     return sdk
   }
 
-  /** Reads the shared sign-in cookie into the client; null when signed out or expired. */
-  function readUser(): WorldOwner | null {
-    if (!sdk || !client) return null
-    const token = sdk.readTokenCookie()
-    if (!token || sdk.isTokenExpired(token)) return null
-    const who = sdk.decodeJwt(token)
-    if (!who?.username || !who.provider) return null
-    if (client.state.token !== token) client.setToken(token)
-    return { username: who.username, provider: who.provider }
-  }
+  const readUser = (): WorldOwner | null => (sdk && client ? readWeb10User(sdk, client) : null)
 
   const approved = (): Promise<boolean> =>
     client!.verifyAccess({ services: [SAVE_SERVICE], operations: ['create', 'readAll'] }).then(({ status }) => status === 'ok', () => false)
@@ -241,26 +232,7 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
 
   async function openAuthAndApprove(): Promise<void> {
     await ensureSdk()
-    const popup = sdk!.openAuthPortal(auth)
-    if (!popup) throw new Error('Your browser blocked the sign-in window. Allow pop-ups and try again.')
-    const consent = new Promise<void>((resolve, reject) => {
-      client!.contractRequest(
-        [{ kind: 'app', app_origin: location.origin, permissions: { [SAVE_SERVICE]: PERMISSIONS } }],
-        auth,
-        (reply) => reply.status === 'approved'
-          ? resolve()
-          : reject(new Error(reply.status === 'denied' ? 'DreamCast needs that permission to keep your world.' : reply.errors?.[0] ?? 'Sign-in did not finish.')),
-      )
-    })
-    const landed = new Promise<void>((resolve) => {
-      const poll = window.setInterval(() => {
-        if (!readUser()) return
-        clearInterval(poll)
-        resolve()
-      }, 250)
-      window.setTimeout(() => clearInterval(poll), 180_000)
-    })
-    await Promise.all([consent, landed])
+    await requestWeb10Access(sdk!, client!, auth, { [SAVE_SERVICE]: PERMISSIONS })
   }
 
   async function connect(): Promise<void> {
@@ -457,7 +429,10 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
         }
         return { ok: false, kind: 'not-found', message: 'This world does not exist, or it is not shared with you.' }
       }
+      // The node answers 404, not 403, for a private world, so a stranger may
+      // simply not be signed in yet.
       if (status === 404) {
+        if (!signedIn) return { ok: false, kind: 'needs-signin', message: 'Sign in to see if this world is shared with you.' }
         return { ok: false, kind: 'not-found', message: 'This world does not exist, or it is not shared with you.' }
       }
       return { ok: false, kind: 'error', message: message(error) }

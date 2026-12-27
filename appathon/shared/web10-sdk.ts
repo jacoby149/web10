@@ -21,6 +21,8 @@ export interface Web10Client {
   read(service: string, options: { groups: string[]; limit?: number; order?: 'asc' | 'desc' }): Promise<Array<{ doc_id: string; author_key?: string; body: unknown }>>
   readById(docId: string, service: string): Promise<{ doc_id: string; author_key: string; body: unknown }>
   update(docId: string, body: Record<string, unknown>): Promise<unknown>
+  delete(docId: string): Promise<unknown>
+  query(sql: string, options: { groups: string[] }): Promise<{ rows: Record<string, unknown>[] }>
   getMyGroups(opts?: { tags?: string[] }): Promise<Array<{ group_id: string }>>
   getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<Array<{ member_key: string; role?: string }>>
   addGroupMember(groupId: string, memberKey: string, role: string): Promise<unknown>
@@ -41,4 +43,55 @@ let sdkLoad: Promise<Web10Sdk> | null = null
 export function loadWeb10Sdk(): Promise<Web10Sdk> {
   sdkLoad ??= import('../../sdk/dist/wapi.js').then(() => (window as unknown as { web10: Web10Sdk }).web10)
   return sdkLoad
+}
+
+export interface Web10User { username: string; provider: string }
+
+/** The signed-in person, or null when signed out or expired. Hands the client its token. */
+export function readWeb10User(sdk: Web10Sdk, client: Web10Client): Web10User | null {
+  const token = sdk.readTokenCookie()
+  if (!token || sdk.isTokenExpired(token)) return null
+  const who = sdk.decodeJwt(token)
+  if (!who?.username || !who.provider) return null
+  if (client.state.token !== token) client.setToken(token)
+  return { username: who.username, provider: who.provider }
+}
+
+/**
+ * Opens the web10 window to sign in and approve `permissions`. Call it from a
+ * click. Resolves once signed in; callers still check access, because the SDK
+ * stops waiting for the approval after 30 seconds while someone may be typing.
+ */
+export function requestWeb10Access(sdk: Web10Sdk, client: Web10Client, auth: string, permissions: Record<string, string[]>): Promise<void> {
+  // Without this listener the token the window sends back is never stored.
+  const stopListening = sdk.authListen(() => undefined)
+  const popup = sdk.openAuthPortal(auth)
+  if (!popup) {
+    stopListening()
+    return Promise.reject(new Error('Your browser blocked the sign-in window. Allow pop-ups and try again.'))
+  }
+  return new Promise((resolve, reject) => {
+    let answered = false
+    let closedFor = 0
+    let ticks = 0
+    const wanted = { services: Object.keys(permissions), operations: [...new Set(Object.values(permissions).flat())] }
+    const finish = (error?: Error): void => {
+      clearInterval(watch)
+      stopListening()
+      if (error) reject(error)
+      else resolve()
+    }
+    const watch = window.setInterval(() => {
+      const user = readWeb10User(sdk, client)
+      if (answered && user) { finish(); return }
+      // Someone who approved this app before is let straight through, and the
+      // window may not say so. Ask the node rather than wait on it.
+      if (user && (ticks += 1) % 6 === 0) void client.verifyAccess(wanted).then(({ status }) => { if (status === 'ok') answered = true }, () => undefined)
+      if (popup.closed && (closedFor += 1) > 8) finish(user ? undefined : new Error('The sign-in window closed before finishing.'))
+    }, 250)
+    client.contractRequest([{ kind: 'app', app_origin: location.origin, permissions }], auth, ({ status }) => {
+      if (status === 'denied') finish(new Error('Nothing was saved to web10, because the request was declined.'))
+      else answered = true
+    })
+  })
 }
