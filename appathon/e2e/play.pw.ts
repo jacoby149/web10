@@ -63,7 +63,7 @@ test('contracts stay available to assistants', async ({ page }) => {
     if (path === '/games/web10-paintball/') {
       expect(contract, path).toMatchObject({ network_access: 'only-when-playing-online', persistence: 'avatar-in-this-browser-only' })
     } else if (path === '/games/web10-worlds/') {
-      expect(contract, path).toMatchObject({ network_access: false, persistence: 'this-browser-only' })
+      expect(contract, path).toMatchObject({ network_access: 'user-initiated', persistence: 'save-in-this-browser-and-optional-web10-sync' })
     } else if (path === '/games/dreamcast-rpg/') {
       expect(contract, path).toMatchObject({ network_access: 'user-initiated', persistence: 'save-in-this-browser-and-optional-web10-sync' })
     } else if (path === '/games/snake/') {
@@ -118,8 +118,8 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
 
   for (const name of GAMES) {
     await page.goto(`/games/${name}/`)
-    // DreamCast RPG keeps a private save, not a score, so it has no leaderboard.
-    await expect(page.locator('#scores-open'), name).toHaveCount(name === 'dreamcast-rpg' ? 0 : 1)
+    // These two keep worlds, not scores, so they have no leaderboard.
+    await expect(page.locator('#scores-open'), name).toHaveCount(['dreamcast-rpg', 'web10-worlds'].includes(name) ? 0 : 1)
   }
 })
 
@@ -442,23 +442,59 @@ test('Web10 Worlds: walking moves you, and flying lifts you', async ({ page }) =
   await page.keyboard.up('Space')
 })
 
-test('Web10 Worlds: a saved file opens again, and asks before replacing a build', async ({ page }) => {
+test('Web10 Worlds: a saved file opens as its own world, and clearing can be undone', async ({ page }) => {
   await enterAndDig(page)
   const count = await built(page)
   await page.getByRole('button', { name: 'Pause' }).click()
-  await page.getByRole('button', { name: 'Save and open' }).click()
-  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save world' }).click()])
+  await page.getByRole('button', { name: 'My worlds' }).click()
+  await page.getByText('Files and sound').click()
+  const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Save world file' }).click()])
   const path = await file.path()
   await page.locator('#open-file').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('nope') })
   await expect(page.locator('#file-status')).toHaveText('That file is not a world.')
-  await page.locator('#open-file').setInputFiles(path)
-  await page.locator('#replace-dialog').getByRole('button', { name: 'Keep mine' }).click()
-  await page.getByRole('button', { name: 'Clear my building' }).click()
+  await page.getByRole('button', { name: 'Clear the building' }).click()
   await page.locator('#clear-dialog').getByRole('button', { name: 'Clear' }).click()
   await expect(page.locator('#world-changed')).toHaveText('0')
-  await page.getByRole('button', { name: 'Save and open' }).click()
-  await page.locator('#open-file').setInputFiles(path)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.keyboard.press('z')
   await expect(page.locator('#world-changed')).toHaveText(String(count))
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'My worlds' }).click()
+  await page.locator('#open-file').setInputFiles(path)
+  await expect(page).toHaveURL(/save=/)
+  await expect(page.locator('#world-changed')).toHaveText(String(count))
+  await page.getByRole('button', { name: 'My worlds' }).click()
+  await expect(page.locator('#worlds li')).toHaveCount(2)
+})
+
+test('Web10 Worlds: signed out, several named saves work and nothing is sent', async ({ page }) => {
+  const calls: string[] = []
+  page.on('request', (request) => { if (/\/v3\//.test(request.url()) && !request.url().endsWith('/apps/register')) calls.push(request.url()) })
+  await enterAndDig(page)
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await expect(page.locator('#where')).toHaveText('Only saved in this browser.')
+  await page.getByRole('button', { name: 'My worlds' }).click()
+  await expect(page).toHaveURL(/panel=worlds/)
+  await page.getByLabel('This world').fill('Castle')
+  await page.keyboard.press('Enter')
+  await page.getByRole('button', { name: 'Save as a new world' }).click()
+  await expect(page.locator('#worlds li')).toHaveCount(2)
+  await expect(page.locator('#worlds [aria-current]')).toContainText('Castle copy')
+  await page.reload()
+  await expect(page.locator('#menu')).toBeVisible() // the panel is part of the address
+  await page.getByRole('button', { name: 'Delete Castle copy' }).click()
+  await page.locator('#delete-yes').click()
+  await expect(page.locator('#worlds li')).toHaveCount(1)
+  expect(calls).toEqual([])
+})
+
+test('Web10 Worlds: an invitation to a private world asks you to sign in', async ({ page }) => {
+  await page.route('**/v3/**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await page.goto('/games/web10-worlds/?join=ada~1234567890')
+  await expect(page.locator('#gate')).toHaveText('This is ada’s world. Sign in to come in.')
+  await expect(page.locator('#play')).toBeHidden()
+  await page.reload()
+  await expect(page.locator('#gate')).toBeVisible()
 })
 
 test('Web10 Worlds: the address holds the world, and back returns to the last one', async ({ page }) => {

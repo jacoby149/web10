@@ -31,6 +31,7 @@ export const LOCAL_SAVE_KEY = 'web10-dreamcast-rpg:save:v1'
 export const LOCAL_BACKUP_KEY = 'web10-dreamcast-rpg:save:v1:replaced'
 export const SHARE_TAG = 'web10-dreamcast-share'
 export const ANYONE = 'anyone'
+export { normalizeUsername } from '../../shared/username'
 
 export interface WorldOwner {
   username: string
@@ -309,14 +310,6 @@ export function shareGroupName(docId: string): string {
 
 export function shareGroupId(owner: WorldOwner, docId: string): string {
   return `${owner.provider}/groups/users/${owner.username}/${shareGroupName(docId)}`
-}
-
-/** Normalize and validate a web10 username for sharing. Returns null when invalid or reserved. */
-export function normalizeUsername(raw: string): string | null {
-  const name = raw.trim().replace(/^@/, '').toLowerCase()
-  if (!/^[a-z0-9](?:[a-z0-9-]{0,28}[a-z0-9])?$/.test(name)) return null
-  if (name === ANYONE || name === 'anon' || name === 'authenticated') return null
-  return name
 }
 
 /** Extract a safe `?visit=<docId>` parameter from a query string. */

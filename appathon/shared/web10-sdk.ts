@@ -5,7 +5,7 @@ export function web10Origins(host: string = location.hostname) {
   const dev = host === 'dev.web10.app' || host.endsWith('.dev.web10.app')
   const at = (sub: string) => local ? `http://${sub}.localhost` : dev ? `https://${sub}.dev.web10.app` : `https://${sub}.web10.app`
   const api = at('api')
-  return { api, auth: at('auth'), social: at('social'), node: new URL(api).hostname }
+  return { api, auth: at('auth'), social: at('social'), rtc: new URL(at('rtc')).host, node: new URL(api).hostname }
 }
 
 /** The slice of the browser SDK (`sdk/dist/wapi.js`) the static games use. */
@@ -18,7 +18,7 @@ export interface Web10Client {
   verifyAccess(want: { services: string[]; operations: string[] }): Promise<{ status: string }>
   createGroup(name: string, joinPolicy: string, roles: Record<string, unknown>[], members: { member_key: string; role: string }[], options?: Record<string, unknown>): Promise<unknown>
   create(service: string, body: Record<string, unknown>, options: { groups: string[] }): Promise<{ doc_id: string }>
-  read(service: string, options: { groups: string[]; limit?: number; order?: 'asc' | 'desc' }): Promise<Array<{ doc_id: string; author_key?: string; body: unknown }>>
+  read(service: string, options: { groups: string[]; limit?: number; order?: 'asc' | 'desc'; tags?: string[] }): Promise<Array<{ doc_id: string; author_key?: string; body: unknown }>>
   readById(docId: string, service: string): Promise<{ doc_id: string; author_key: string; body: unknown }>
   update(docId: string, body: Record<string, unknown>): Promise<unknown>
   delete(docId: string): Promise<unknown>
@@ -27,10 +27,12 @@ export interface Web10Client {
   getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<Array<{ member_key: string; role?: string }>>
   addGroupMember(groupId: string, memberKey: string, role: string): Promise<unknown>
   removeGroupMember(groupId: string, memberKey: string): Promise<unknown>
+  leaveGroup(groupId: string): Promise<unknown>
+  deleteGroup(groupId: string): Promise<unknown>
   documentAttachment(docId: string, groupId: string, opts?: { attached?: boolean }): Promise<unknown>
 }
 export interface Web10Sdk {
-  createV3Client(options: { apiOrigin: string }): Web10Client
+  createV3Client(options: { apiOrigin: string; rtcServer?: string }): Web10Client
   openAuthPortal(origin: string): Window | null
   authListen(done: () => void): () => void
   readTokenCookie(): string | null

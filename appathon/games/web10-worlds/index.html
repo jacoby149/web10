@@ -34,10 +34,14 @@
         <button type="button" data-type="skylands">Skylands</button><button type="button" data-type="island">Island</button><button type="button" data-type="meadow">Meadow</button>
       </div>
       <form class="seed" id="seed-form"><label for="seed">World number</label><input id="seed" inputmode="numeric" maxlength="10" autocomplete="off" /><button type="button" id="shuffle">New world</button></form>
-      <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="menu-open" type="button">Save and open</button></div>
+      <p class="gate" id="gate" role="status" hidden></p>
+      <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="menu-open" type="button">My worlds</button></div>
+      <p class="where"><span id="where" role="status"></span> <button type="button" id="where-act" hidden></button></p>
     </main>
 
+    <div class="names" id="names" aria-hidden="true"></div>
     <div class="hud" id="hud">
+      <p class="here" id="here" role="status"></p>
       <div class="cross" id="cross" aria-hidden="true"></div>
       <div class="stick touch" id="stick" aria-hidden="true"><i></i></div>
       <div class="pad touch"><button type="button" id="rise" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 14 7-7 7 7"/></svg></button><button type="button" id="sink" aria-label="Go down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 10 7 7 7-7"/></svg></button><button type="button" id="fly" aria-pressed="false">Fly</button></div>
@@ -64,22 +68,36 @@
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
     <dialog id="menu" aria-labelledby="menu-title">
-      <h2 id="menu-title">Save and open</h2>
-      <p>Your building is kept in this browser. Save a file to keep it anywhere else.</p>
-      <div class="file"><button class="btn" id="save-file" type="button">Save world</button><label class="btn">Open world<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear my building</button></div>
+      <h2 id="menu-title">My worlds</h2>
+      <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
+      <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
+      <div class="file"><button class="btn sun" id="invite" type="button">Invite people</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
+      <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
+      <details><summary>Files and sound</summary>
+        <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
+      </details>
       <p id="file-status" role="status"></p>
-      <div id="shelf-wrap"><h2>Your worlds</h2><ul class="worlds" id="worlds"></ul></div>
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
+    <dialog id="invite-dialog" aria-labelledby="invite-title">
+      <h2 id="invite-title">Invite people</h2>
+      <p>Everyone you add can walk around in here with you. Builders can change it too.</p>
+      <form class="inviting" id="inviting"><input class="line" id="invite-name" aria-label="web10 username" placeholder="web10 username" autocapitalize="none" autocomplete="off" spellcheck="false" /><select class="line" id="invite-role" aria-label="What they can do"><option value="builder">Can build</option><option value="viewer">Can look</option></select><button class="btn">Add</button></form>
+      <p class="small">Check the spelling. web10 can’t tell us here whether a name exists.</p>
+      <ul class="people" id="people" aria-label="People who can come in"></ul>
+      <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
+      <p id="invite-problem" role="alert"></p>
+      <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn" id="invite-done" type="button">Done</button></div>
+    </dialog>
     <dialog id="clear-dialog" aria-labelledby="clear-title">
-      <h2 id="clear-title">Clear everything you built here?</h2>
-      <p>The ground goes back to how you found it. This cannot be undone.</p>
+      <h2 id="clear-title">Clear everything built here?</h2>
+      <p id="clear-note"></p>
       <form method="dialog"><button class="btn ghost" value="cancel">Keep it</button><button class="btn" value="clear">Clear</button></form>
     </dialog>
-    <dialog id="replace-dialog" aria-labelledby="replace-title">
-      <h2 id="replace-title">You already built in this world</h2>
-      <p>Opening the file replaces that building.</p>
-      <form method="dialog"><button class="btn ghost" value="cancel">Keep mine</button><button class="btn" value="replace">Open the file</button></form>
+    <dialog id="delete-dialog" aria-labelledby="delete-title">
+      <h2 id="delete-title"></h2>
+      <p id="delete-note"></p>
+      <form method="dialog"><button class="btn ghost" value="cancel">Keep it</button><button class="btn" id="delete-yes" value="delete">Delete</button></form>
     </dialog>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
@@ -95,6 +113,7 @@
       </dl>
       <ul class="touch"><li>Left thumb walks. Drag anywhere else to look.</li><li>Tap to build. Switch to Dig to take blocks away.</li><li>Fly lifts you up, and the arrows move you up and down.</li></ul>
       <p>Box, Walls, Ball and Line need two corners: one click for each. Look up to pull the shape higher.</p>
+      <p>Your worlds are kept in this browser, and on your web10 once you sign in. Invite people from My worlds to build together.</p>
       <form method="dialog"><button class="btn">Got it</button></form>
     </dialog>
   </body>

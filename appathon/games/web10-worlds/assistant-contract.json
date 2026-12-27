@@ -2,20 +2,65 @@
   "contract_version": "appathon-local-game-0.1",
   "app": "Web10 Worlds",
   "status": "local-playable-game",
-  "purpose": "Walk, fly and build in a block world with wands, using keyboard and mouse or touch.",
-  "network_access": false,
-  "persistence": "this-browser-only",
+  "purpose": "Walk, fly and build in block worlds with wands, alone or together, using keyboard and mouse or touch.",
+  "network_access": "user-initiated",
+  "persistence": "save-in-this-browser-and-optional-web10-sync",
   "capabilities": [
-    { "id": "read_world", "effect": "read-local-state", "confirmation_required": false },
-    { "id": "build_dig_undo", "effect": "local-gameplay", "confirmation_required": false },
-    { "id": "save_world_file", "effect": "local-download", "confirmation_required": false },
-    { "id": "open_world_file", "effect": "replace-local-world", "confirmation_required": true },
-    { "id": "clear_world", "effect": "replace-local-world", "confirmation_required": true },
-    { "id": "publish_world", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+    {
+      "id": "read_world",
+      "effect": "read-local-state",
+      "confirmation_required": false
+    },
+    {
+      "id": "build_dig_undo",
+      "effect": "local-gameplay",
+      "confirmation_required": false
+    },
+    {
+      "id": "save_world_file",
+      "effect": "local-download",
+      "confirmation_required": false
+    },
+    {
+      "id": "open_world_file",
+      "effect": "add-local-world",
+      "confirmation_required": false
+    },
+    {
+      "id": "clear_world",
+      "effect": "replace-local-world",
+      "confirmation_required": true
+    },
+    {
+      "id": "save_world_to_web10",
+      "effect": "external-write",
+      "service": "web10_worlds",
+      "confirmation_required": true
+    },
+    {
+      "id": "invite_or_remove_people",
+      "effect": "external-write",
+      "service": "web10_worlds",
+      "confirmation_required": true
+    },
+    {
+      "id": "visit_shared_world",
+      "effect": "external-read",
+      "service": "web10_worlds",
+      "confirmation_required": false
+    },
+    {
+      "id": "delete_world",
+      "effect": "external-write",
+      "service": "web10_worlds",
+      "confirmation_required": true
+    }
   ],
   "boundaries": [
-    "Builds are kept in this browser's local storage and in files the person chooses to save.",
-    "No web10 profile, friend, group, provider, or API is accessed.",
-    "Opening a file or clearing a world asks first when it would replace a build."
+    "Worlds are kept in this browser. Nothing is sent to web10 until the person signs in or follows a link to a shared world.",
+    "After signing in, every world with building in it is saved to web10 in its own private group. The owner decides who can come in, who can build, and whether anyone with the link can look.",
+    "Blocks from someone the owner has not made a builder are ignored.",
+    "While people are in the same world their positions and blocks also travel directly between their browsers over WebRTC.",
+    "Web10 Worlds has no leaderboard and never publishes a score."
   ]
 }

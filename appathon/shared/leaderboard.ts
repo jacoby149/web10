@@ -95,15 +95,6 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'web10-paintball', label: 'web10 paintball', unit: 'pts', direction: 'desc',
     read: () => { const score = intFrom('#rank', /·\s*(\d+)/); return score !== null && score > 0 ? { score } : null },
   },
-  'web10-worlds': {
-    slug: 'web10-worlds', label: 'Web10 Worlds', unit: 'blocks', direction: 'desc',
-    read: () => {
-      const counts = [...document.querySelectorAll('#worlds a span')]
-        .map((el) => Number((el.textContent ?? '').replaceAll(',', '').match(/\d+/)?.[0] ?? 0))
-        .filter((n) => Number.isFinite(n) && n > 0)
-      return counts.length ? { score: Math.max(...counts) } : null
-    },
-  },
 }
 
 export function safeHttpUrl(value: unknown): string | null {

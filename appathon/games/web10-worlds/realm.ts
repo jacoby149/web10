@@ -1,0 +1,150 @@
+/**
+ * A world on web10. Each world has its own group, and the group is the door:
+ * its members can come in, and `anyone` opens it to people with the link.
+ * Inside are one world card, written by the owner, and a layer per person and
+ * device holding the blocks they changed. Nobody writes to anyone else's.
+ */
+import type { Web10Client, Web10User } from '../../shared/web10-sdk'
+import { readRuns, type Run } from './ledger'
+import { TERRAIN_VERSION, WORLD_TYPES, type WorldType } from './terrain'
+import { validSeed } from './world'
+
+export const SERVICE = 'web10_worlds'
+export const TAG = 'web10-world'
+export const ANYONE = 'anyone'
+export const OPS = ['readAll', 'create', 'updateOwn', 'deleteOwn']
+const ROLES = [
+  { name: 'owner', permissions: { [SERVICE]: OPS, group: ['manageRoles', 'assignRoles', 'revokeRoles', 'deleteGroup'] } },
+  { name: 'builder', permissions: { [SERVICE]: OPS } },
+  { name: 'viewer', permissions: { [SERVICE]: ['readAll'] } },
+]
+
+export type Role = 'builder' | 'viewer'
+export interface Plan { name: string; type: WorldType; seed: number; blocks: number }
+export interface Card extends Plan { gid: string; doc: string; owner: string; builders: string[]; at: number }
+export interface Row { doc: string; author: string; kind: string; at: string; age: number; label: string }
+export interface Person { name: string; role: Role }
+
+export const ownerOf = (gid: string): string => /\/groups\/users\/([^/]+)\/web10-world-[\w-]+$/.exec(gid)?.[1] ?? ''
+/** `alice~1f3c…` in the address. */
+export const joinCode = (gid: string): string => `${ownerOf(gid)}~${gid.split('/web10-world-')[1] ?? ''}`
+export function groupFrom(code: string | null, node: string): string | null {
+  const [, owner, id] = /^([a-z0-9][a-z0-9-]{0,29})~([a-z0-9-]{8,64})$/.exec(code ?? '') ?? []
+  return owner ? `${node}/groups/users/${owner}/web10-world-${id}` : null
+}
+export const canBuild = (card: Pick<Card, 'owner' | 'builders'>, name: string | undefined): boolean => !!name && (name === card.owner || card.builders.includes(name))
+export const cleanName = (name: string): string => name.replace(/\s+/g, ' ').trim().slice(0, 40)
+
+/** Any member can put records in a group, so a card only counts when the world's owner wrote it. */
+export function readCard(doc: { doc_id: string; author_key?: string; body: unknown }, gid: string): Card | null {
+  const body = doc.body as Record<string, unknown> | null
+  if (!body || body.kind !== 'world' || body.world !== gid || doc.author_key !== ownerOf(gid)) return null
+  if (body.terrain !== TERRAIN_VERSION || !WORLD_TYPES.includes(body.type as WorldType) || !validSeed(body.seed)) return null
+  return {
+    gid, doc: doc.doc_id, owner: doc.author_key, type: body.type as WorldType, seed: body.seed,
+    name: cleanName(typeof body.name === 'string' ? body.name : '') || 'A world', blocks: Number(body.blocks) || 0, at: Number(body.at) || 0,
+    builders: Array.isArray(body.builders) ? body.builders.filter((name): name is string => typeof name === 'string') : [],
+  }
+}
+
+export class Refused extends Error {}
+const status = (error: unknown): number => Number((error as { status?: unknown })?.status)
+
+export class Realm {
+  /** Without `me` this reads as a stranger, which is enough for worlds open to anyone with the link. */
+  constructor(private readonly client: Web10Client | null, readonly me: Web10User | null, private readonly api: string) {}
+
+  private async ask<T>(path: string, body: object): Promise<T> {
+    const response = await fetch(`${this.api}/v3/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(12_000) })
+    if (!response.ok) throw Object.assign(new Error(`web10 answered ${response.status}`), { status: response.status })
+    return response.json() as Promise<T>
+  }
+
+  /** Every world this person made or was let into, newest first. */
+  async list(): Promise<Card[]> {
+    const groups = (await this.client!.getMyGroups({ tags: [TAG] })).map(({ group_id }) => group_id).filter(ownerOf)
+    const found = await Promise.all(groups.map((gid) => this.card(gid).catch(() => null)))
+    return found.filter((card): card is Card => !!card).sort((a, b) => b.at - a.at)
+  }
+
+  /** Null when the world is not there, or not open to this person. The node does not say which. */
+  async card(gid: string): Promise<Card | null> {
+    const ask = { groups: [gid], tags: ['world'], limit: 20 }
+    const docs = this.me ? await this.client!.read(SERVICE, ask).catch((error) => { if (status(error) === 403) return []; throw error })
+      : await this.ask<Array<{ doc_id: string; author_key: string; body: unknown }>>('read', { service: SERVICE, ...ask })
+    for (const doc of docs) { const card = readCard(doc, gid); if (card) return card }
+    return null
+  }
+
+  /** What is in the world and how fresh it is, without the blocks. */
+  async rows(gid: string): Promise<Row[]> {
+    const sql = `SELECT doc_id AS doc, author_key AS author, JSONExtractString(body, 'kind') AS kind, JSONExtractString(body, 'label') AS label, toString(updated_at) AS at, dateDiff('second', updated_at, now64(3, 'UTC')) AS age FROM ${SERVICE} LIMIT 500`
+    const { rows } = this.me ? await this.client!.query(sql, { groups: [gid] }) : await this.ask<{ rows: Record<string, unknown>[] }>('query', { sql, groups: [gid] })
+    return rows.map((row) => ({ doc: String(row.doc), author: String(row.author), kind: String(row.kind), label: String(row.label), at: String(row.at), age: Number(row.age) }))
+  }
+
+  async layer(doc: string, gid: string): Promise<Run[] | null> {
+    const found = this.me ? await this.client!.readById(doc, SERVICE) : await this.ask<{ body: unknown }>('read', { service: SERVICE, doc_id: doc })
+    const body = found.body as { kind?: unknown; world?: unknown; runs?: unknown } | null
+    return body?.kind === 'layer' && body.world === gid ? readRuns(body.runs) : null
+  }
+
+  async publish(plan: Plan): Promise<Card> {
+    const { group_id: gid } = await this.client!.createGroup(`web10-world-${crypto.randomUUID()}`, 'invite', ROLES,
+      [{ member_key: this.me!.username, role: 'owner' }], { discoverable: false, tags: [TAG], membership_visibility: 'hidden' }) as { group_id: string }
+    const card: Card = { ...plan, gid, doc: '', owner: this.me!.username, builders: [], at: Date.now() }
+    card.doc = (await this.client!.create(SERVICE, this.cardBody(card), { groups: [gid] })).doc_id
+    return card
+  }
+
+  private cardBody({ gid, name, type, seed, blocks, builders, at }: Card): Record<string, unknown> {
+    return { kind: 'world', v: 1, tags: ['world'], world: gid, name, type, seed, terrain: TERRAIN_VERSION, blocks, builders, at }
+  }
+  async saveCard(card: Card): Promise<void> { await this.client!.update(card.doc, this.cardBody(card)) }
+
+  async saveLayer(doc: string | null, gid: string, runs: Run[]): Promise<string> {
+    const body = { kind: 'layer', v: 1, world: gid, runs }
+    if (doc) { await this.client!.update(doc, body); return doc }
+    return (await this.client!.create(SERVICE, body, { groups: [gid] })).doc_id
+  }
+
+  /** "I am here, and this is how to reach me." */
+  async beat(doc: string | null, gid: string, label: string): Promise<string> {
+    const body = { kind: 'here', v: 1, world: gid, label, beat: Date.now() }
+    if (doc) { await this.client!.update(doc, body); return doc }
+    return (await this.client!.create(SERVICE, body, { groups: [gid] })).doc_id
+  }
+  async forget(doc: string): Promise<void> { await this.client!.delete(doc) }
+
+  async people(gid: string): Promise<{ people: Person[]; link: boolean }> {
+    const members = await this.client!.getGroupMembers(gid, { limit: 500 })
+    return {
+      people: members.filter(({ member_key }) => member_key !== ANYONE && member_key !== ownerOf(gid)).map(({ member_key, role }) => ({ name: member_key, role: role === 'builder' ? 'builder' : 'viewer' })),
+      link: members.some(({ member_key }) => member_key === ANYONE),
+    }
+  }
+
+  async allow(card: Card, name: string, role: Role): Promise<void> {
+    await this.client!.addGroupMember(card.gid, name, role)
+    // The node lets any member add records, so the owner's card is what says whose blocks count.
+    card.builders = [...card.builders.filter((other) => other !== name), ...role === 'builder' ? [name] : []]
+    await this.saveCard(card)
+  }
+  async remove(card: Card, name: string): Promise<void> {
+    await this.client!.removeGroupMember(card.gid, name)
+    if (!card.builders.includes(name)) return
+    card.builders = card.builders.filter((other) => other !== name)
+    await this.saveCard(card)
+  }
+  async setLink(gid: string, open: boolean): Promise<void> {
+    if (open) await this.client!.addGroupMember(gid, ANYONE, 'viewer')
+    else await this.client!.removeGroupMember(gid, ANYONE)
+  }
+
+  /** The owner takes the world down for everyone; a guest just leaves. */
+  async leave(card: Card): Promise<void> {
+    if (card.owner !== this.me!.username) { await this.client!.leaveGroup(card.gid); return }
+    for (const { doc, author } of await this.rows(card.gid)) if (author === card.owner) await this.forget(doc).catch(() => undefined)
+    await this.client!.deleteGroup(card.gid)
+  }
+}
