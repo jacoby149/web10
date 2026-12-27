@@ -236,14 +236,12 @@ def get_group(data: GetGroup):
 
 @router.post("/update")
 def update_group(data: UpdateGroup):
-    """Update group settings."""
+    """Update group settings (requires group manageRoles permission)."""
     user = _user(data)
-    # D84: member rows live under the canonical principal; legacy rows under
-    # the bare username. Either form counts.
+    # D58/D84: require structural manageRoles permission under canonical or
+    # legacy member key — plain membership must not rewrite roles or policy.
     provider = decode_token(data.token, private_key=False).provider or settings.PROVIDER
-    member = ch.get_group_member(data.group_id, f"{provider}/users/{user}") or ch.get_group_member(data.group_id, user)
-    if not member:
-        raise exceptions.CRUD
+    _require_group_permission(data.group_id, user, "manageRoles", provider=provider)
 
     existing = ch.get_group(data.group_id)
     if not existing:

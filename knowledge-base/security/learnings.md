@@ -35,6 +35,14 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-27: Group contract mutations require `manageRoles`, not bare membership
+
+At the app -> API boundary, `POST /v3/groups/update` checked only
+`ch.get_group_member(...)`, letting any member (including self-joined members of
+an `open` group) overwrite `roles`, `join_policy`, `discoverable`, `tags`, and
+`membership_visibility`. Use `_require_group_permission(..., "manageRoles")`
+for every contract-mutating endpoint so structural authority matches
+`getGroupsManages` (D58/D84).
 ### 2026-12-27: Escaping only `'` is SQL injection in ClickHouse
 
 ClickHouse treats `\` as an escape character inside single-quoted string

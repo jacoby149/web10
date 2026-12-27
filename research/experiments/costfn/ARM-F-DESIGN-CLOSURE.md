@@ -961,7 +961,7 @@ No production source edit or new endpoint is authorized.
 
 ```text
 327e5d7058cc3682433dea659f6779c0bf7bbb99ea3318b835fcde6e94c66b40  api/app/v3/endpoints/documents.py
-aa90341a0795f7f88a622a939f190b6f9d4bf50444a7181785351db3d126d352  api/app/v3/endpoints/groups.py
+99468446cf730e7ba40cadd5258004126c9d08223d989094bc50fe7b9d26a617  api/app/v3/endpoints/groups.py
 036b38d3132376d397fc92ee81b9fd417f1d3b20cd9f4946d125f0fc72ae300e  api/app/v3/services/clickhouse.py
 853a491e24253e1eb1ddd8afa6a0902eef8fe093980fe12136ce4105e54aab7f  api/app/v3/services/safe_query.py
 1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe  marketing/web10-social/src/data/feed.ts
@@ -990,6 +990,8 @@ request or native measurement was run by this recapture.
 27 December source-refresh pin move: `clickhouse.py` and `core-feed-wire-v10.json` re-pin after ordinary `dev` work (user identities, the 6.56.1 read-by-ID revocation fix, App Store clearing; the SDK change is App Store registration only). The six hooked functions in `clickhouse.py` are byte-identical to the previous pin. This moves hashes only and admits no run.
 
 27 December source-refresh pin move: `clickhouse.py` and `safe_query.py` re-pin after the ClickHouse string-literal escaping fix (#1824); compiled boundary SQL is byte-identical for ordinary identifiers. The hooked functions listed above are otherwise unchanged. This moves hashes only and admits no run.
+
+27 December source-refresh pin move: `groups.py` re-pin after the group-update `manageRoles` gate (#1822). The hooked functions listed above are otherwise unchanged. This moves hashes only and admits no run.
 
 25 November source-refresh pin move: `marketing/web10-social/src/data/feed.ts`
 re-pins after the Music Explore trackList option (#1644) — the captured
