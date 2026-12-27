@@ -8,7 +8,8 @@ app's code.
 
 - `games/` — small games, each with its own theme, including the rebuilt
   local picnic-blanket Snake. See `games/README.md`.
-- `art/` — Voxel Painter, Painter and Art Toys. See `art/README.md`.
+- `art/` — Voxel Painter, Painter, Art Toys, and Fractal Maker (each with
+  a web10 social Gallery). See `art/README.md`.
 - **Web10 Worlds** — the separate original voxel game under `games/`, after
   Brick Breaker. Its local building mode is playable; survival is a later mode.
 - **web10 paintball** — playable PG-13 3D ball shooter with eight maps,

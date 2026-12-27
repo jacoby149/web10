@@ -4,7 +4,12 @@
  * - Scores live in `web10_game_scores` documents attached to `{provider}/groups/web10/discover`.
  * - Multi-mode games keep separate high-score boards per mode/difficulty (e.g. Beginner/Intermediate/Expert).
  * - "Following" filters by the usernames whose `/followers` group the signed-in reader belongs to.
- * - Display names & avatars join latest `profile` documents via `prepare.face`.
+ * - Display names & avatars come from a SECOND face read — the canonical D73
+ *   pattern (`marketing/shared/discover/src/face.ts`): `profile` documents live
+ *   in each user's own followers group, never on the discover board, so a
+ *   single discover-scoped query cannot join them. The face read is scoped to
+ *   the row authors' followers groups and lets `prepare.face` mint the avatar
+ *   (public profiles — `anyone` readAll on `profile` — resolve even for anon).
  * - Zero network calls until the player opens the Scores dialog (or loads `?scores=...`).
  */
 
@@ -14,8 +19,13 @@ export const SCORE_SERVICE = 'web10_game_scores'
 const SAFE_GAME = /^[a-z0-9-]{1,32}$/
 const SAFE_MODE = /^[a-z0-9-]{1,32}$/
 const SAFE_USER = /^[a-zA-Z0-9._@+-]{1,64}$/
-const PREPARE_FACE = {
-  face: { bodyField: 'profile_body', mediaField: 'avatar_ref', authorColumn: 'author_key', urlField: 'avatar_url' },
+// Author keys returned by score rows: a bare username (local node) or a
+// cross-node qualified key `{provider}/users/{username}` (D84).
+const SAFE_AUTHOR_KEY = /^[a-zA-Z0-9._@+-]+(?:\/users\/[a-zA-Z0-9._@+-]+)?$/
+// The prepare pass mints the avatar from the profile doc's `avatar_ref`
+// (the same face spec web10-social uses: `facePrepare('avatar_ref', 'avatar_url')`).
+const FACE_PREPARE = {
+  face: { bodyField: 'body', mediaField: 'avatar_ref', authorColumn: 'author_key', urlField: 'avatar_url' },
 }
 
 export interface ScoreModeOption {
@@ -225,23 +235,48 @@ export function buildScoreQuery(
     const list = valid.map((u) => `'${u.replaceAll("'", "''")}'`).join(', ')
     authorClause = ` AND author_key IN (${list})`
   }
-  return `WITH latest_profiles AS (
-  SELECT author_key, body FROM profile
-  QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY updated_at DESC, created_at DESC, doc_id DESC) = 1
-),
-best_scores AS (
+  // Scores only — identities are a separate face read (see buildFaceQuery):
+  // the query engine scopes every service in one query to the same candidate
+  // groups, and `profile` docs are not on the discover board.
+  return `WITH best_scores AS (
   SELECT doc_id, author_key, body, created_at FROM ${SCORE_SERVICE}
   WHERE JSONExtractString(body, 'game') = '${game}'${modeClause}${authorClause}
   QUALIFY row_number() OVER (PARTITION BY author_key, JSONExtractString(body, 'mode') ORDER BY JSONExtractInt(body, 'score') ${order}, created_at DESC, doc_id DESC) = 1
 )
-SELECT s.doc_id AS doc_id, s.author_key AS author_key, s.body AS body,
-  JSONExtractInt(s.body, 'score') AS score,
-  JSONExtractString(s.body, 'mode') AS mode,
-  p.body AS profile_body
-FROM best_scores s
-LEFT JOIN latest_profiles p ON s.author_key = p.author_key
-ORDER BY score ${order}, s.author_key ASC, s.doc_id ASC
+SELECT doc_id AS doc_id, author_key AS author_key, body AS body,
+  JSONExtractInt(body, 'score') AS score,
+  JSONExtractString(body, 'mode') AS mode
+FROM best_scores
+ORDER BY score ${order}, author_key ASC, doc_id ASC
 LIMIT 50`
+}
+
+/** The profile face query — latest `profile` doc per author (the same shape
+ * as `peopleFaceSql` in `marketing/shared/discover/src/face.ts`). Run with
+ * `groups` = each author's followers group (see `followersGroupFor`) and
+ * `prepare` = FACE_PREPARE so the node mints author-scoped avatar URLs.
+ * Public profiles resolve for any reader, including anon (D41). */
+export function buildFaceQuery(authors: readonly string[]): string {
+  const valid = authors.filter((a) => SAFE_AUTHOR_KEY.test(a))
+  if (!valid.length) throw new Error('No valid authors')
+  const list = valid.map((a) => `'${a.replaceAll("'", "''")}'`).join(', ')
+  return `SELECT author_key AS author_key, body AS body FROM profile
+WHERE author_key IN (${list})
+QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1`
+}
+
+/** The followers group ID for a score-row author (group-as-profile:
+ * `{provider}/groups/users/{username}/followers` — the group that holds the
+ * user's `profile` doc + the `anyone` readAll profile grant). A qualified
+ * cross-node author key carries its home provider; a bare username takes the
+ * node's provider. Returns null for anything that isn't a sane author key. */
+export function followersGroupFor(authorKey: unknown, provider: string): string | null {
+  if (typeof authorKey !== 'string') return null
+  const qualified = authorKey.match(/^([a-zA-Z0-9.-]{1,253})\/users\/([^/]+)$/)
+  const host = qualified ? qualified[1] : provider
+  const username = qualified ? qualified[2] : authorKey
+  if (!SAFE_USER.test(username) || !/^[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$/.test(host)) return null
+  return `${host}/groups/users/${username}/followers`
 }
 
 export function formatScore(value: number, unit: string): string {
@@ -253,7 +288,17 @@ interface LeaderboardRow {
   author_key?: unknown
   score?: unknown
   mode?: unknown
-  profile_body?: unknown
+}
+
+/** What the face read contributes for one author (absent → initial fallback). */
+interface Face {
+  display_name?: string
+  avatar_url?: string | null
+}
+
+interface FaceRow {
+  author_key?: unknown
+  body?: unknown
   avatar_url?: unknown
 }
 
@@ -262,14 +307,15 @@ interface SdkClient {
   readToken(): { provider: string; username: string } | null
   contractRequest(contracts: unknown[], origin: string, done: (answer: { status: string }) => void): unknown
   verifyAccess(want: { services: string[]; operations: string[] }): Promise<{ status: string }>
-  listMyGroups(): Promise<Array<{ group_id: string }>>
+  getMyGroups(): Promise<Array<{ group_id: string }>>
   create(service: string, body: object, options: { groups: string[] }): Promise<{ doc_id: string }>
   signOut(): void
 }
 interface SdkGlobal {
   createV3Client(options: { apiOrigin: string }): SdkClient
   openAuthPortal(origin: string): Window | null
-  authListen(done: () => void): () => void
+  authListen(done: (signedIn: boolean) => void): () => void
+  readTokenCookie?: () => string | null
 }
 
 function origins() {
@@ -362,6 +408,7 @@ export function initLeaderboard(): void {
 
   const { api, auth, social, node } = origins()
   let sdkPromise: Promise<{ web10: SdkGlobal; client: SdkClient }> | null = null
+  let loadedSdk: { web10: SdkGlobal; client: SdkClient } | null = null
   let approved = false
   let saving = false
   let reqId = 0
@@ -369,7 +416,13 @@ export function initLeaderboard(): void {
   function loadSdk(): Promise<{ web10: SdkGlobal; client: SdkClient }> {
     sdkPromise ??= import('../../sdk/dist/wapi.js').then(() => {
       const { web10 } = window as unknown as { web10: SdkGlobal }
-      return { web10, client: web10.createV3Client({ apiOrigin: api }) }
+      const client = web10.createV3Client({ apiOrigin: api })
+      // Keep listening for popup sign-in messages so the SDK stores the token cookie.
+      web10.authListen(() => {
+        if (dialog.open) void refresh()
+      })
+      loadedSdk = { web10, client }
+      return loadedSdk
     })
     return sdkPromise
   }
@@ -424,12 +477,12 @@ export function initLeaderboard(): void {
     }
   }
 
-  function renderRows(rows: LeaderboardRow[], filteredMode: string | undefined): void {
+  function renderRows(rows: LeaderboardRow[], faces: Map<string, Face>, filteredMode: string | undefined): void {
     listEl.replaceChildren()
     rows.forEach((row, index) => {
       const author = typeof row.author_key === 'string' ? row.author_key : 'player'
-      const profile = parseJson(row.profile_body)
-      const displayName = typeof profile.display_name === 'string' && profile.display_name.trim() ? profile.display_name.trim() : author
+      const face = faces.get(author)
+      const displayName = face?.display_name ?? author
       const li = document.createElement('li')
       li.className = 'lb-row'
 
@@ -441,7 +494,7 @@ export function initLeaderboard(): void {
       fallback.className = 'lb-avatar'
       fallback.setAttribute('aria-hidden', 'true')
       fallback.textContent = displayName.slice(0, 1).toUpperCase()
-      const avatarUrl = safeHttpUrl(row.avatar_url)
+      const avatarUrl = safeHttpUrl(face?.avatar_url)
       if (avatarUrl) {
         const img = document.createElement('img')
         img.className = 'lb-avatar'
@@ -476,6 +529,40 @@ export function initLeaderboard(): void {
     })
   }
 
+  /** The second, identity read: latest `profile` doc per score-row author,
+   * scoped to their followers groups, with `prepare.face` minting the avatar.
+   * Degrades to nothing (initial fallbacks) — it never fails the board. */
+  async function loadFaces(rows: LeaderboardRow[], opts: { provider: string; rawToken: string | null }): Promise<Map<string, Face>> {
+    const out = new Map<string, Face>()
+    const authors = [...new Set(rows
+      .map((r) => (typeof r.author_key === 'string' ? r.author_key : null))
+      .filter((a): a is string => !!a && SAFE_AUTHOR_KEY.test(a)))]
+    const groups = [...new Set(authors
+      .map((a) => followersGroupFor(a, opts.provider))
+      .filter((g): g is string => !!g))]
+    if (!authors.length || !groups.length) return out
+    const payload: Record<string, unknown> = { sql: buildFaceQuery(authors), groups, prepare: FACE_PREPARE }
+    if (opts.rawToken) payload.token = opts.rawToken
+    const resp = await fetch(`${api}/v3/query`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(9000),
+    })
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+    const data = await resp.json() as { rows?: FaceRow[] }
+    for (const row of Array.isArray(data.rows) ? data.rows : []) {
+      if (!row || typeof row.author_key !== 'string') continue
+      const body = parseJson(row.body)
+      const face: Face = {}
+      if (typeof body.display_name === 'string' && body.display_name.trim()) face.display_name = body.display_name.trim()
+      const url = safeHttpUrl(row.avatar_url)
+      if (url) face.avatar_url = url
+      out.set(row.author_key, face)
+    }
+    return out
+  }
+
   async function refresh(): Promise<void> {
     const id = ++reqId
     const tab = currentTab()
@@ -487,13 +574,16 @@ export function initLeaderboard(): void {
     listEl.replaceChildren()
     statusEl.textContent = 'Loading scores…'
 
+    let web10: SdkGlobal | null = null
     let client: SdkClient | null = null
     try {
-      client = (await loadSdk()).client
+      const loaded = await loadSdk()
+      web10 = loaded.web10
+      client = loaded.client
       const token = client.readToken()
       if (token) {
         approved = await client.verifyAccess({ services: [SCORE_SERVICE], operations: ['create', 'readAll'] })
-          .then(({ status }) => status === 'ok', () => false)
+          .then(({ status }) => status === 'ok', () => approved)
       } else {
         approved = false
       }
@@ -504,7 +594,9 @@ export function initLeaderboard(): void {
     updateSaveBar(client)
 
     const token = client?.readToken()
-    const discover = `${(token?.provider || node)}/groups/web10/discover`
+    const rawToken = web10?.readTokenCookie?.() ?? client?.state.token ?? null
+    const provider = token?.provider || node
+    const discover = `${provider}/groups/web10/discover`
 
     try {
       let authors: string[] | undefined
@@ -513,13 +605,13 @@ export function initLeaderboard(): void {
           statusEl.textContent = 'Sign in to see high scores from people you follow, or switch to Everyone.'
           return
         }
-        const groups = await client.listMyGroups()
+        const groups = await client.getMyGroups()
         if (id !== reqId) return
         authors = [...new Set([token.username, ...parseFollowedUsers(groups)])]
       }
       const sql = buildScoreQuery(game!.slug, game!.direction, authors, mode)
-      const payload: Record<string, unknown> = { sql, groups: [discover], prepare: PREPARE_FACE }
-      if (client?.state.token) payload.token = client.state.token
+      const payload: Record<string, unknown> = { sql, groups: [discover] }
+      if (rawToken) payload.token = rawToken
       const resp = await fetch(`${api}/v3/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -529,8 +621,17 @@ export function initLeaderboard(): void {
       if (id !== reqId) return
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
       const data = await resp.json() as { rows?: LeaderboardRow[] }
-      const rows = Array.isArray(data.rows) ? data.rows : []
-      renderRows(rows, mode)
+      const rows = Array.isArray(data.rows) ? data.rows.filter((r): r is LeaderboardRow => !!r && typeof r === 'object') : []
+      let faces = new Map<string, Face>()
+      try {
+        faces = await loadFaces(rows, { provider, rawToken })
+      } catch (error) {
+        // A face failure degrades (scores stay, initial fallbacks), it never
+        // blanks the board — the same rule web10-social's feed applies.
+        console.warn('[leaderboard] face read failed', error)
+      }
+      if (id !== reqId) return
+      renderRows(rows, faces, mode)
       const scope = activeLabel ? `${activeLabel} scores` : 'scores'
       statusEl.textContent = rows.length
         ? ''
@@ -544,23 +645,63 @@ export function initLeaderboard(): void {
     }
   }
 
+  let authCleanup: (() => void) | null = null
+
   async function onAction(): Promise<void> {
-    const { web10, client } = await loadSdk()
+    const { web10, client } = loadedSdk ?? await loadSdk()
     const token = client.readToken()
     if (!token || !approved) {
+      authCleanup?.()
       statusEl.textContent = 'Waiting for web10 sign-in and approval…'
       try {
-        web10.openAuthPortal(auth)
+        const popup = web10.openAuthPortal(auth)
+        if (!popup) {
+          statusEl.textContent = 'Could not open sign-in window. Allow popups and try again.'
+          return
+        }
+        let gotApproval = false
+        let settled = false
+        let closedTicks = 0
+        const finish = (ok: boolean, message?: string): void => {
+          if (settled) return
+          settled = true
+          stop()
+          clearInterval(watch)
+          authCleanup = null
+          if (ok) {
+            approved = true
+            void refresh()
+          } else if (message) {
+            statusEl.textContent = message
+          }
+        }
+        const check = (): void => {
+          if (gotApproval && client.readToken()) finish(true)
+          else if (client.readToken()) updateSaveBar(client)
+        }
+        const stop = web10.authListen(() => check())
+        const watch = window.setInterval(() => {
+          check()
+          if (popup.closed && (closedTicks += 1) > 6) {
+            if (client.readToken()) {
+              finish(false, 'Signed in — click Authorize to finish.')
+              void refresh()
+            } else {
+              finish(false, 'Sign-in window closed before finishing.')
+            }
+          }
+        }, 400)
+        authCleanup = () => finish(false)
         client.contractRequest([{
           kind: 'app',
           app_origin: location.origin,
           permissions: { [SCORE_SERVICE]: ['create', 'readAll'], profile: ['readAll'] },
         }], auth, (answer) => {
           if (answer.status === 'approved') {
-            approved = true
-            void refresh()
+            gotApproval = true
+            check()
           } else {
-            statusEl.textContent = 'Approval was cancelled or denied.'
+            finish(false, 'Approval was cancelled or denied.')
           }
         })
       } catch (error) {
@@ -590,7 +731,11 @@ export function initLeaderboard(): void {
       await refresh()
     } catch (error) {
       console.warn('[leaderboard] save failed', error)
-      statusEl.textContent = 'Could not save score. Check your sign-in and try again.'
+      const code = Number((error as { status?: unknown })?.status)
+      if (code === 401 || code === 403) approved = false
+      statusEl.textContent = code === 401 || code === 403
+        ? 'Approval was revoked. Click Authorize to try again.'
+        : 'Could not save score. Check your sign-in and try again.'
     } finally {
       saving = false
       updateSaveBar(client)

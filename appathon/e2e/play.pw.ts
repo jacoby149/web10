@@ -1,13 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const GAMES = ['snake', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
-const ART = ['voxel-painter', 'painter-studio', 'art-toys']
+const ART = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
   snake: '#snake-canvas', tetris: '#tetris-canvas', minesweeper: '#mine-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
   'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'dreamcast-rpg': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
-  'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas',
+  'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas', 'fractal-maker': '#fractal-canvas',
 }
 
 for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 812 }, { width: 1280, height: 720 }]) {
@@ -51,7 +51,7 @@ test('the shelf links to every game and tool', async ({ page }) => {
   await expect(page).toHaveURL(/games\/minesweeper/)
   await page.getByRole('link', { name: 'web10 games' }).click()
   await page.getByRole('link', { name: 'Art', exact: true }).click()
-  await expect(page.locator('.tile')).toHaveCount(3)
+  await expect(page.locator('.tile')).toHaveCount(4)
 })
 
 test('contracts stay available to assistants', async ({ page }) => {
@@ -73,18 +73,31 @@ test('contracts stay available to assistants', async ({ page }) => {
 })
 
 test('every game exposes a URL-backed web10 social leaderboard', async ({ page }) => {
+  // Two real reads: the score query (discover) and the face query (each
+  // author's followers group, `FROM profile`). The mock splits on the SQL.
   await page.route('**/v3/query', async (route) => {
+    const body = (await route.request().postDataJSON()) as { sql?: string }
+    const isFaceQuery = !!body.sql?.includes('FROM profile')
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        rows: [
-          { author_key: 'alice', score: 1240, mode: 'wrap', profile_body: JSON.stringify({ display_name: 'Alice' }) },
-          { author_key: 'bob', score: 880, mode: 'wrap', profile_body: JSON.stringify({ display_name: 'Bob' }) },
-        ],
+        rows: isFaceQuery
+          ? [
+              { author_key: 'alice', body: JSON.stringify({ display_name: 'Alice' }), avatar_url: 'https://media.web10.app/alice.jpg' },
+              { author_key: 'bob', body: JSON.stringify({ display_name: 'Bob' }) },
+            ]
+          : [
+              { author_key: 'alice', score: 1240, mode: 'wrap' },
+              { author_key: 'bob', score: 880, mode: 'wrap' },
+            ],
       }),
     })
   })
+  await page.route('**/v3/groups/list**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
+  // The avatar img is only inserted on load — serve a 1×1 pixel so it lands.
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
+  await page.route('https://media.web10.app/alice.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(pixel.split(',')[1]!, 'base64') }))
   await page.goto('/games/snake/')
   await page.getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page).toHaveURL(/scores=following/)
@@ -95,6 +108,7 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   await expect(page.locator('.lb-row')).toHaveCount(2)
   await expect(page.locator('.lb-row').first()).toContainText('Alice')
   await expect(page.locator('.lb-row').first()).toContainText('1,240 pts')
+  await expect(page.locator('.lb-row').first().locator('img.lb-avatar')).toHaveAttribute('src', 'https://media.web10.app/alice.jpg')
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#scores-dialog')).toBeHidden()
   await expect(page).not.toHaveURL(/scores=/)
@@ -112,9 +126,15 @@ test('multi-mode games separate leaderboard scores per mode', async ({ page }) =
     const body = route.request().postDataJSON() as { sql?: string }
     const sql = body.sql ?? ''
     seenSql.push(sql)
-    const rows = sql.includes("'expert'")
-      ? [{ author_key: 'alice', score: 95, mode: 'expert', profile_body: JSON.stringify({ display_name: 'Alice' }) }]
-      : [{ author_key: 'bob', score: 12, mode: 'beginner', profile_body: JSON.stringify({ display_name: 'Bob' }) }]
+    const isFace = sql.includes('FROM profile')
+    const rows = isFace
+      ? [
+          { author_key: 'alice', body: JSON.stringify({ display_name: 'Alice' }) },
+          { author_key: 'bob', body: JSON.stringify({ display_name: 'Bob' }) },
+        ]
+      : sql.includes("'expert'")
+        ? [{ author_key: 'alice', score: 95, mode: 'expert' }]
+        : [{ author_key: 'bob', score: 12, mode: 'beginner' }]
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows }) })
   })
   await page.goto('/games/minesweeper/?difficulty=expert&scores=everyone')
@@ -128,6 +148,68 @@ test('multi-mode games separate leaderboard scores per mode', async ({ page }) =
   await expect(page.locator('.lb-row').first()).toContainText('12 s')
   expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'expert'"))).toBe(true)
   expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'beginner'"))).toBe(true)
+})
+
+test('every art app exposes a URL-backed web10 social gallery', async ({ page }) => {
+  const thumb = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=='
+  await page.route('**/v3/query', (r) => {
+    const body = r.request().postDataJSON() as { sql?: string }
+    const isFace = !!body.sql?.includes('FROM profile')
+    return r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        rows: isFace
+          ? [{ author_key: 'alice', body: JSON.stringify({ display_name: 'Alice' }) }]
+          : [{ author_key: 'alice', body: JSON.stringify({ tool: 'art-toys', title: 'SpiralBloom', thumb }) }],
+      }),
+    })
+  })
+  for (const name of ART) {
+    await page.goto(`/art/${name}/`)
+    await expect(page.locator('#gallery-open'), name).toBeVisible()
+  }
+  await page.goto('/art/art-toys/')
+  await page.getByRole('button', { name: 'Gallery' }).click()
+  await expect(page).toHaveURL(/gallery=following/)
+  await expect(page.locator('#gallery-dialog')).toBeVisible()
+  await page.getByRole('tab', { name: 'Everyone' }).click()
+  await expect(page).toHaveURL(/gallery=everyone/)
+  await expect(page.locator('.gl-card')).toHaveCount(1)
+  await expect(page.locator('.gl-card').first()).toContainText('SpiralBloom')
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#gallery-dialog')).toBeHidden()
+})
+
+test('leaderboard Sign in stores the popup token and updates the account UI', async ({ page }) => {
+  const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
+  await page.addInitScript(() => {
+    const fakePopup = { closed: false, postMessage() {}, close() { this.closed = true }, focus() {} }
+    ;(window as unknown as { __fakePopup: typeof fakePopup }).__fakePopup = fakePopup
+    window.open = () => fakePopup as unknown as Window
+  })
+  await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
+  await page.route('**/v3/groups/list**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }))
+  await page.route('**/v3/access/verify', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) }))
+  await page.route('**/v3/read', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ allowed_origin: location.origin }]) }))
+  await page.goto('/games/minesweeper/?scores=following')
+  await expect(page.locator('#lb-action')).toHaveText('Sign in')
+  await page.locator('#lb-action').click()
+  await page.waitForTimeout(100)
+  await page.evaluate((token) => {
+    const src = (window as unknown as { __fakePopup: Window }).__fakePopup
+    const emit = (data: object) => {
+      const event = new MessageEvent('message', { origin: 'http://auth.localhost', data })
+      Object.defineProperty(event, 'source', { value: src })
+      window.dispatchEvent(event)
+    }
+    emit({ type: 'auth_ready' })
+    emit({ type: 'auth', token })
+    emit({ type: 'contract_response', status: 'approved' })
+  }, jwt)
+  await expect(page.locator('#lb-account')).toContainText('@alice')
+  await expect(page.locator('#lb-action')).toHaveText('Save score')
 })
 
 test('every game and art tool exposes an App Store manifest and icons', async ({ page }) => {
@@ -484,6 +566,20 @@ test('Art Toys: modes live in the URL', async ({ page }) => {
   await expect(page).toHaveURL(/mode=waves/)
   await page.getByRole('button', { name: 'Pause' }).click()
   await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeVisible()
+})
+
+test('Fractal Maker: presets, design mode, freeze, and palette live in the URL', async ({ page }) => {
+  await page.goto('/art/fractal-maker/')
+  await page.locator('#fm-preset').selectOption('snowflake')
+  await expect(page.locator('#fm-sides')).toHaveValue('3')
+  await page.locator('#fm-palette').selectOption('ocean')
+  await expect(page).toHaveURL(/palette=ocean/)
+  await page.getByRole('button', { name: 'Freeze' }).click()
+  await expect(page.locator('#fm-level-badge')).toContainText('Frozen')
+  await page.getByRole('button', { name: 'Design' }).click()
+  await expect(page).toHaveURL(/mode=design/)
+  await page.getByRole('button', { name: 'Build fractal' }).click()
+  await expect(page).toHaveURL(/mode=build/)
 })
 
 test.describe('touch', () => {
