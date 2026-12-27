@@ -1,8 +1,15 @@
-/** Dark ink on light surfaces, white ink on dark. Never a black backing tile. */
+import { useState } from 'react';
+import { useNodeTheme } from '@/lib/nodeTheme';
+
+/** Dark ink on light surfaces, white ink on dark. Falls back to the default keys mark on error. */
 export function ThemeMark({ className }: { className: string }) {
+  const { logoDark, logoLight } = useNodeTheme();
+  const [failed, setFailed] = useState<Record<string, boolean>>({});
+  const darkSrc = logoDark && !failed[logoDark] ? logoDark : '/keys-mark.png';
+  const lightSrc = logoLight && !failed[logoLight] ? logoLight : '/keys-mark-dark.png';
   return <span className={`inline-flex shrink-0 ${className}`} aria-hidden="true" data-testid="theme-key-mark">
-    <img src="/keys-mark.png" alt="" className="hidden h-full w-full object-contain dark:block" data-brand-variant="white" />
-    <img src="/keys-mark-dark.png" alt="" className="h-full w-full object-contain dark:hidden" data-brand-variant="dark" />
+    <img src={darkSrc} alt="" onError={() => { if (darkSrc !== '/keys-mark.png') setFailed(f => ({ ...f, [darkSrc]: true })); }} className="hidden h-full w-full object-contain dark:block" data-brand-variant="white" />
+    <img src={lightSrc} alt="" onError={() => { if (lightSrc !== '/keys-mark-dark.png') setFailed(f => ({ ...f, [lightSrc]: true })); }} className="h-full w-full object-contain dark:hidden" data-brand-variant="dark" />
   </span>;
 }
 

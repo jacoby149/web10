@@ -1,0 +1,63 @@
+# Parameterized edge password gate for one isolated web10 demo deployment.
+# Run one instance per business demo on the R630 (each with its own STACK,
+# DEMO_DOMAIN, DEMO_LAN_IP, secrets, password hash, and Authelia cookie domain):
+#
+#   ./init-demo-gate.sh --stack web10-torah-demo --domain torah.web10.app --lan-ip <VM_LAN_IP>
+#   docker compose -p web10-torah-demo-gate \
+#     --env-file instances/web10-torah-demo/.env \
+#     -f docker-compose.gate.yml up -d
+#
+# No host ports are published by Authelia; only this deployment's front nginx
+# reaches it over the proxy network. Unlocking one demo never unlocks another.
+
+services:
+  authelia:
+    image: authelia/authelia:4.39.12
+    container_name: ${STACK:?set STACK, e.g. web10-torah-demo}-authelia
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      X_AUTHELIA_CONFIG: /config/configuration.yml
+      AUTHELIA_SESSION_SECRET_FILE: /run/secrets/session_secret
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /run/secrets/storage_key
+      AUTHELIA_IDENTITY_VALIDATION_RESET_PASSWORD_JWT_SECRET_FILE: /run/secrets/reset_jwt_secret
+    volumes:
+      - ${GATE_INSTANCE_DIR:?set GATE_INSTANCE_DIR}/authelia-configuration.yml:/config/configuration.yml:ro
+      - ${GATE_INSTANCE_DIR}/users_database.yml:/config/users_database.yml:ro
+      - ${GATE_INSTANCE_DIR}/data:/data
+    secrets:
+      - session_secret
+      - storage_key
+      - reset_jwt_secret
+    networks:
+      proxy:
+        aliases:
+          - ${STACK}-authelia
+
+  demo-front:
+    image: nginx:alpine
+    container_name: ${STACK}-front
+    restart: unless-stopped
+    depends_on:
+      - authelia
+    ports:
+      # LAN-only bind on this demo's VM/IP (never expose directly on WAN).
+      - "${DEMO_LAN_IP:?set DEMO_LAN_IP to this demo VM's LAN IPv4}:80:80"
+    volumes:
+      - ${GATE_INSTANCE_DIR}/nginx-demo-front.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      proxy:
+        aliases:
+          - ${STACK}-front
+
+secrets:
+  session_secret:
+    file: ${GATE_INSTANCE_DIR}/secrets/session_secret
+  storage_key:
+    file: ${GATE_INSTANCE_DIR}/secrets/storage_key
+  reset_jwt_secret:
+    file: ${GATE_INSTANCE_DIR}/secrets/reset_jwt_secret
+
+networks:
+  proxy:
+    external: true

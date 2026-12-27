@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTheme } from '@/lib/theme';
+import { useNodeTheme } from '@/lib/nodeTheme';
 
 interface BrandingProps {
   I: Record<string, any>;
@@ -10,14 +11,19 @@ interface BrandingProps {
 }
 
 function Branding({ I, size = 'lg', tagline = true, hubHeader = false }: BrandingProps) {
-  // Defaults are the canonical theme pair; a node may configure its own.
+  // Defaults are the canonical theme pair; a node may configure its own via
+  // GET /theme (saved in Node Settings) or build-time env vars.
   // Custom artwork can be missing on a deploy — never show a broken
   // <img>. If it fails to load, drop it and let the wordmark carry the brand
   // (design.md §1: "no broken image icons").
   const { resolved } = useTheme();
+  const nodeTheme = useNodeTheme();
   const light = resolved === 'light';
+  const savedLogo = light ? nodeTheme.logoLight : nodeTheme.logoDark;
   const configuredLogo = light ? I.config?.REACT_APP_LOGO_LIGHT : I.config?.REACT_APP_LOGO_DARK;
-  const logo = configuredLogo || (hubHeader ? (light ? '/keys-mark-dark.png' : '/keys-mark.png') : I.logo);
+  const fallbackLogo = hubHeader ? (light ? '/keys-mark-dark.png' : '/keys-mark.png') : I.logo;
+  const logo = savedLogo || configuredLogo || fallbackLogo;
+  const brandLabel = nodeTheme.brandName && nodeTheme.brandName !== 'web10' ? nodeTheme.brandName : 'web10';
   const [failedLogo, setFailedLogo] = useState<string | null>(null);
   const showLogo = logo && failedLogo !== logo;
 
@@ -38,7 +44,7 @@ function Branding({ I, size = 'lg', tagline = true, hubHeader = false }: Brandin
           />
         )}
         <span className={`whitespace-nowrap font-display font-semibold tracking-tight ${hubHeader ? 'text-hub-ink' : 'text-foreground'} ${wordSize}`}>
-          web10{hubHeader && ' hub'}
+          {brandLabel}{hubHeader && brandLabel === 'web10' && ' hub'}
         </span>
       </div>
       {tagline && large && (

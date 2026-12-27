@@ -1,6 +1,7 @@
 import { fetchPeoplePage, filterPeople, type PersonCard } from './people';
 import { readGroupDirectory, type GroupDirectoryEntry } from './groups';
 import { readDiscoverFeed, readShortsFeed, type ShortPost } from './feed';
+import { getV3Client, readTokenCookie } from './v3';
 import type { PostRecord } from './types';
 
 const LOG = (...args: unknown[]) => console.log('[social:search]', ...args);
@@ -11,6 +12,38 @@ const DEFAULT_LIMIT = 5;
 // the filter has something to work with; small enough to stay cheap (v1 floor
 // — the node multi-entity search endpoint is the scale fix, not v1).
 const POOL_SIZE = 50;
+
+// In-flight coalescing only (V2-06): searchPosts and searchVideo read the exact
+// same discover board pool concurrently. Keyed by credential/origin scope and
+// pool size so account/token switches never share a request; cleared on settle
+// so subsequent searches always read fresh data.
+const inFlightBoardPools = new Map<string, Promise<PostRecord[]>>();
+
+function boardPoolScopeKey(limit: number): string {
+  const client = typeof getV3Client === 'function' ? getV3Client() : undefined;
+  const apiOrigin = client?.state?.apiOrigin ?? '';
+  const stateToken = client?.state?.token ?? '';
+  const cookieToken = typeof readTokenCookie === 'function' ? (readTokenCookie() ?? '') : '';
+  return JSON.stringify([apiOrigin, stateToken, cookieToken, limit]);
+}
+
+function readSharedDiscoverPool(limit = POOL_SIZE): Promise<PostRecord[]> {
+  const key = boardPoolScopeKey(limit);
+  const existing = inFlightBoardPools.get(key);
+  if (existing) {
+    LOG('readSharedDiscoverPool — reusing in-flight pool', { limit });
+    return existing;
+  }
+  LOG('readSharedDiscoverPool — starting board pool read', { limit });
+  const pending = readDiscoverFeed(null, limit).finally(() => {
+    if (inFlightBoardPools.get(key) === pending) {
+      inFlightBoardPools.delete(key);
+    }
+    LOG('readSharedDiscoverPool — cleared in-flight pool', { limit });
+  });
+  inFlightBoardPools.set(key, pending);
+  return pending;
+}
 
 export interface SearchResults {
   people: PersonCard[];
@@ -100,7 +133,7 @@ function postMatches(post: PostRecord, q: string): boolean {
 export async function searchPosts(query: string, limit = DEFAULT_LIMIT): Promise<PostRecord[]> {
   const q = normalize(query);
   if (!q) return [];
-  const pool = await readDiscoverFeed(null, POOL_SIZE);
+  const pool = await readSharedDiscoverPool(POOL_SIZE);
   const filtered = pool.filter((p) => postMatches(p, q));
   LOG('searchPosts —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);
@@ -116,7 +149,7 @@ export async function searchPosts(query: string, limit = DEFAULT_LIMIT): Promise
 export async function searchVideo(query: string, limit = DEFAULT_LIMIT): Promise<PostRecord[]> {
   const q = normalize(query);
   if (!q) return [];
-  const pool = await readDiscoverFeed(null, POOL_SIZE);
+  const pool = await readSharedDiscoverPool(POOL_SIZE);
   const filtered = pool.filter(
     (p) => postHasVideo(p) && postMatches(p, q),
   );

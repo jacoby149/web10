@@ -1,0 +1,20 @@
+{
+  "contract_version": "appathon-static-preview-0.1",
+  "app": "TorahHub",
+  "status": "static-prototype-only",
+  "purpose": "Organize user-selected Torah resources, video links, and personal study ideas.",
+  "web10_api_calls": false,
+  "external_content_fetches": false,
+  "external_side_effects": false,
+  "capabilities": [
+    { "id": "list_demo_resources", "effect": "read", "status": "fixture-only", "confirmation_required": false, "source_attribution_required": true },
+    { "id": "prepare_idea_draft", "effect": "draft-only", "status": "local-preview-only", "confirmation_required": true },
+    { "id": "publish_social_post", "effect": "public-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Do not scrape or copy full source texts or videos.",
+    "Keep attribution and links to the original source.",
+    "A study idea is private until the person chooses an audience and confirms a share.",
+    "No source or Social account is connected by this prototype."
+  ]
+}

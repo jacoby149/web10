@@ -61,6 +61,11 @@ Once the pyramid is built, every file-modifying task follows the same process. T
 
 The flow works in four phases: **orient, generate, compare, repair.** Each phase has branching paths — the AI can take different actions depending on what it finds.
 
+For the Luna-only PCOT trace used to compare implementation ideas and make the
+choice easier to debug, see [Luna-Only PCOT: Working-Idea Trace](./luna-pcot-decision-trace.md).
+It is a separate, model-gated companion—not a requirement for every model using
+this four-phase flow.
+
 ### Phase 1: Orient — knowledge base ↔ Code ↔ Changelog alignment
 
 ```mermaid

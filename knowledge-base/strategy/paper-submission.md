@@ -1,5 +1,9 @@
 # Paper submission target — D121 (DECIDED)
 
+**11 December 2026 — shelved by the operator.** No SIGMOD or fallback
+submission, and no paid continuation. The dates and venue choices below are
+historical. See the [research closeout and product handoff](research-closeout-2026-12-11.md).
+
 **Jacob Hoffman, 19 November 2026:** target the **SIGMOD RESEARCH track**, in the
 January round of the **SIGMOD 2028 cycle**. The higher research-track bar is a
 deliberate choice. The industrial-track/CIDR ladder in older plans is historical,

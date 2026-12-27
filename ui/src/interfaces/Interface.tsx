@@ -1,6 +1,6 @@
 import React from 'react';
 import web10AuthAdapterInit from './authAdapter'
-import { config } from '../config';
+import { config, gateFetchInit, isGateOrigin } from '../config';
 import { rememberAccount, getRememberedAccounts } from '../lib/rememberedAccounts';
 import { vaultToken, getVaultedToken, vaultedAccountsFor, removeVaultedToken } from '../lib/tokenVault';
 import { acquisitionTicket, identifyAnalytics, resetAnalytics } from '../lib/analytics';
@@ -32,11 +32,12 @@ async function v3Post(action: string, body: Record<string, any>) {
     const origin = v3ApiOrigin(decoded);
     const token = window.I?.v3?.state?.token;
     if (!token) throw new Error('No token available for v3 API');
-    const res = await fetch(`${origin}/v3/${action}`, {
+    const url = `${origin}/v3/${action}`;
+    const res = await fetch(url, gateFetchInit(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...body, token }),
-    });
+    }));
     if (!res.ok) {
         const text = await res.text().catch(() => '');
         // Surface the API's `detail` (FastAPI `{"detail": "…"}`) as the message
@@ -85,11 +86,12 @@ function extractDetail(text: string): string | null {
 async function v3PostAnon(action: string, body: Record<string, any>, pinnedOrigin?: string) {
     const decoded = (window.I?.v3?.readToken?.()) as { provider?: string } | null;
     const origin = pinnedOrigin || v3ApiOrigin(decoded);
-    const res = await fetch(`${origin}/v3/${action}`, {
+    const url = `${origin}/v3/${action}`;
+    const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
-        credentials: 'omit',
+        credentials: isGateOrigin(url) ? 'include' : 'omit',
         redirect: 'error',
     });
     if (!res.ok) {
@@ -628,11 +630,12 @@ function useInterface() {
             _checkAdminTimer.current = null;
             if (!owns()) return;
             console.log('[auth-ui] admin read started');
-            fetch(`${origin}/am_admin`, {
+            const adminUrl = `${origin}/am_admin`;
+            fetch(adminUrl, gateFetchInit(adminUrl, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token }),
-            })
+            }))
                 .then(async (r) => {
                     const data = r.ok ? await r.json() : null;
                     if (!owns()) return;

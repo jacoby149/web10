@@ -3,6 +3,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 // Mock the three data reads that search.ts fans out to.
 // For people, keep the REAL `filterPeople` (the D2 canonical filter) and mock
 // only `fetchPeoplePage` (the D0 read) so the test exercises the real filter.
+const { v3Client, readTokenCookie } = vi.hoisted(() => ({
+  v3Client: { state: { apiOrigin: 'https://home.test', token: 'tok-a' } },
+  readTokenCookie: vi.fn(() => 'cookie-a'),
+}));
+vi.mock('@/data/v3', () => ({
+  getV3Client: () => v3Client,
+  readTokenCookie: () => readTokenCookie(),
+}));
 vi.mock('@/data/people', async (importOriginal) => {
   const original = await importOriginal() as Record<string, unknown>;
   return {
@@ -276,9 +284,14 @@ describe('searchShorts', () => {
 // ── globalSearch (the fan-out) ────────────────────────────────────────────────
 
 describe('globalSearch', () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    v3Client.state.apiOrigin = 'https://home.test';
+    v3Client.state.token = 'tok-a';
+    readTokenCookie.mockReturnValue('cookie-a');
+  });
 
-  it('fans out to all five reads and merges the results', async () => {
+  it('fans out to all five reads and shares one discover board pool between video and posts', async () => {
     vi.mocked(fetchPeoplePage).mockResolvedValue({ people: peoplePool, hasMore: false } as any);
     vi.mocked(readGroupDirectory).mockResolvedValue(groupsPool as any);
     vi.mocked(readDiscoverFeed).mockResolvedValue(postsPool as any);
@@ -292,8 +305,51 @@ describe('globalSearch', () => {
     expect(results.posts.length).toBeGreaterThan(0);
     expect(fetchPeoplePage).toHaveBeenCalledTimes(1);
     expect(readGroupDirectory).toHaveBeenCalledTimes(1);
-    expect(readDiscoverFeed).toHaveBeenCalledTimes(2);
+    expect(readDiscoverFeed).toHaveBeenCalledTimes(1);
     expect(readShortsFeed).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the in-flight board pool after settle and fences by credentials', async () => {
+    let resolveFirst!: (rows: typeof postsPool) => void;
+    let resolveSecond!: (rows: typeof postsPool) => void;
+    vi.mocked(readDiscoverFeed)
+      .mockImplementationOnce(() => new Promise((r) => { resolveFirst = r; }))
+      .mockImplementationOnce(() => new Promise((r) => { resolveSecond = r; }))
+      .mockResolvedValueOnce(postsPool as any);
+
+    const p1 = searchPosts('synthwave');
+    const v1 = searchVideo('synthwave');
+    // Switching credentials while first pool is in-flight must NOT share it.
+    v3Client.state.token = 'tok-b';
+    readTokenCookie.mockReturnValue('cookie-b');
+    const p2 = searchPosts('synthwave');
+
+    expect(readDiscoverFeed).toHaveBeenCalledTimes(2);
+    resolveFirst(postsPool as any);
+    resolveSecond(postsPool as any);
+    const [posts1, video1, posts2] = await Promise.all([p1, v1, p2]);
+    expect(posts1.map((r) => r._id).sort()).toEqual(['p1', 'p3', 'v1']);
+    expect(video1.map((r) => r._id)).toEqual(['v1']);
+    expect(posts2.map((r) => r._id).sort()).toEqual(['p1', 'p3', 'v1']);
+
+    // Sequential call after settle reads fresh (no persistent cache).
+    await searchPosts('synthwave');
+    expect(readDiscoverFeed).toHaveBeenCalledTimes(3);
+  });
+
+  it('clears the in-flight board pool after rejection so retries run fresh', async () => {
+    vi.mocked(readDiscoverFeed)
+      .mockRejectedValueOnce(new Error('network down'))
+      .mockResolvedValueOnce(postsPool as any);
+
+    const first = Promise.allSettled([searchPosts('synthwave'), searchVideo('synthwave')]);
+    const settled = await first;
+    expect(settled.every((r) => r.status === 'rejected')).toBe(true);
+    expect(readDiscoverFeed).toHaveBeenCalledTimes(1);
+
+    const retry = await searchPosts('synthwave');
+    expect(retry.map((r) => r._id).sort()).toEqual(['p1', 'p3', 'v1']);
+    expect(readDiscoverFeed).toHaveBeenCalledTimes(2);
   });
 
   it('caps each section independently', async () => {

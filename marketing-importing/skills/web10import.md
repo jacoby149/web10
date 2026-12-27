@@ -65,5 +65,5 @@ state makes it safe to stop and start anywhere.
 ## Limits (the node's, not ours)
 
 Video ≤ 500 MB, ≤ 3 h; images ≤ 20 MB (re-encoded to ≤ 2048px by the client);
-audio ≤ 50 MB. An Instagram post that exceeds these stops the run — report it
+audio ≤ 500 MB. An Instagram post that exceeds these stops the run — report it
 to the operator (trim/skip decision is theirs).

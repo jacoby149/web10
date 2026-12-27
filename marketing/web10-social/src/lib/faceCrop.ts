@@ -1,3 +1,5 @@
+import { gateFetchInit } from './origins';
+
 // Client-side face cropping for the profile avatar / banner — the
 // Facebook-style "how it will display" step. The picker shows the image in
 // the actual display frame (a circle for the avatar, a wide band for the
@@ -155,7 +157,7 @@ export async function cropFaceImage(
   frameH: number,
   out: { size?: number; w?: number; h?: number },
 ): Promise<{ blob: Blob; width: number; height: number; mimeType: string }> {
-  const res = await fetch(url);
+  const res = await fetch(url, gateFetchInit(url));
   if (!res.ok) throw new Error(`Failed to load image: ${res.status}`);
   const { source, width, height, cleanup } = await decodeSource(await res.blob());
   try {

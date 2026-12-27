@@ -24,7 +24,17 @@ def main():
         if admission['dau_query_cache'] != TAG:
             raise ValueError('unknown shared cache treatment')
         # One supervisor initializes the file before any workers can contend.
-        SharedCache(parent / 'dau-derived-cache.sqlite3').conn().close()
+        if admission.get('dau_valkey_cache') is True:
+            from dau_valkey_cache import Connection
+
+            client = Connection()
+            try:
+                if client.command('PING') != b'PONG':
+                    raise ValueError('private Valkey is not ready')
+            finally:
+                client.close()
+        else:
+            SharedCache(parent / 'dau-derived-cache.sqlite3').conn().close()
     workers = []
 
     def stop(signum, frame):

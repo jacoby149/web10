@@ -104,37 +104,38 @@ def stored_write_finish(writer, label, identity):
     return native
 
 
-def independent_key_source():
+def independent_key_source(reference_ids=REFERENCE_IDS, raw_keys=RAW_KEYS):
     """Scan raw canonical versions once; do not consult pairs or tally state."""
-    return (f'INSERT INTO {RAW_KEYS} SELECT DISTINCT collection_name, target,author_key,doc_id FROM ('
+    return (f'INSERT INTO {raw_keys} SELECT DISTINCT collection_name, target,author_key,doc_id FROM ('
         "SELECT collection_name,author_key,doc_id,arrayJoin(arrayDistinct([ref_value,multiIf("
         "collection_name='reactions',JSONExtractString(body,'target_id'),"
         "collection_name='comments',JSONExtractString(body,'parent_id'),'')])) AS target "
         "FROM engagement_documents WHERE collection_name IN ('posts','comments','reactions')) "
-        f'WHERE target IN (SELECT doc_id FROM {REFERENCE_IDS})')
+        f'WHERE target IN (SELECT doc_id FROM {reference_ids})')
 
 
-def prepare_independent_keys(writer, ids):
+def prepare_independent_keys(writer, ids, *, namespace='dau_oracle'):
     if not ids or len(ids) != len(set(ids)):
         raise ValueError('distinct complete independent oracle target domain required')
-    writer.query('dau_oracle_targets_ddl', f'CREATE TABLE {REFERENCE_IDS} (doc_id String) ENGINE=MergeTree ORDER BY doc_id')
+    reference_ids, raw_keys = namespace + '_targets', namespace + '_ref_keys'
+    writer.query(namespace + '_targets_ddl', f'CREATE TABLE {reference_ids} (doc_id String) ENGINE=MergeTree ORDER BY doc_id')
     for offset in range(0, len(ids), 128):
         raw = ','.join('(' + q(doc) + ')' for doc in ids[offset:offset + 128])
-        writer.query(f'dau_oracle_targets_{offset}', f'INSERT INTO {REFERENCE_IDS} VALUES ' + raw)
-    rows, ident = writer.rows('dau_oracle_target_check', f'SELECT doc_id FROM {REFERENCE_IDS} ORDER BY doc_id')
+        writer.query(f'{namespace}_targets_{offset}', f'INSERT INTO {reference_ids} VALUES ' + raw)
+    rows, ident = writer.rows(namespace + '_target_check', f'SELECT doc_id FROM {reference_ids} ORDER BY doc_id')
     if [row['doc_id'] for row in rows] != ids:
         raise ValueError('independent key scan does not cover the exact oracle target domain')
-    writer.query('dau_oracle_keys_ddl', f'CREATE TABLE {RAW_KEYS} (service String, target String, author_key String,doc_id String) '
+    writer.query(namespace + '_keys_ddl', f'CREATE TABLE {raw_keys} (service String, target String, author_key String,doc_id String) '
         'ENGINE=MergeTree ORDER BY (service,target,author_key,doc_id)')
-    _, complete = writer.query('dau_oracle_keys_scan', independent_key_source())
+    _, complete = writer.query(namespace + '_keys_scan', independent_key_source(reference_ids, raw_keys))
     return dict(targets=len(ids), target_census=native_finish(writer, ident), canonical_scan=native_finish(writer, complete))
 
 
-def bounded_independent_oracle(service, groups, reader, ids):
+def bounded_independent_oracle(service, groups, reader, ids, *, raw_keys=RAW_KEYS):
     """Restrict only complete history partitions of the independent raw oracle."""
     statement = sql.oracle(service, groups, reader, ids)
     tree = sqlglot.parse_one(statement, read='clickhouse')
-    destination = f'SELECT author_key,doc_id FROM {RAW_KEYS} WHERE service=' + q(service) + ' AND target IN (' + targets(ids) + ')'
+    destination = f'SELECT author_key,doc_id FROM {raw_keys} WHERE service=' + q(service) + ' AND target IN (' + targets(ids) + ')'
     seen = set()
     for table in list(tree.find_all(exp.Table)):
         if table.name == 'engagement_documents':
@@ -230,7 +231,8 @@ def prepare(root, session, oracle_index, *, directory='dau-scopes', source_direc
 
 def prepare_routes(proof, packet_binding, original, session, writer, banked, packets, all_ids, source_generation, copy_hash,
                    *, prior=None, prior_scopes=None):
-    independent = prepare_independent_keys(writer, all_ids)
+    namespace = 'dau_900_oracle' if prior else 'dau_oracle'
+    independent = prepare_independent_keys(writer, all_ids, namespace=namespace)
     seed = {**dict(banked['scopes']), **(prior_scopes or {})}
     record_file = proof.parent / 'scope-ledger.json'
     if record_file.exists():
@@ -253,7 +255,7 @@ def prepare_routes(proof, packet_binding, original, session, writer, banked, pac
                 route['routes'].setdefault(label, {})[service] = item
                 continue
             found, native_id = session.rows('dau_exact_independent_' + key[:12],
-                bounded_independent_oracle(service, groups, reader, ids))
+                bounded_independent_oracle(service, groups, reader, ids, raw_keys=namespace + '_ref_keys'))
             expected = {(row['doc_id'], row['counter_name']): int(row['value']) for row in found}
             observed, stored_id = tally.stored(session, key, ids)
             if len(found) != len(expected) or observed != expected:

@@ -12,6 +12,14 @@ Read it fully before your first SSH — connection procedure, diagnosis
 sequence, current known breakage, and the rules. Log every session in
 `OPS-LOG.md`.
 
+**Required for every rack app VM:** pass the [network isolation gate](AGENT-OPS.md#rack-vm-network-isolation-required)
+before starting the real workload, loading real data or credentials, or
+opening public ingress. This includes demo VMs and clones/restores.
+
+For the rack migration status and go/no-go checklist, see the
+[Debian cutover plan](DEBIAN-CUTOVER.md). Production and private dev now serve
+from Debian; the hosted deployment handoff remains separate follow-up work.
+
 ## Files
 
 | File | Purpose |
@@ -24,6 +32,7 @@ sequence, current known breakage, and the rules. Log every session in
 | `docker-compose.ecosystem.yml` | THE stack file — one parameterized compose, deployed as two Portainer stacks (dev / prod) |
 | `env.dev.example` / `env.prod.example` | Per-stack env vars to paste into Portainer (one file per environment) |
 | `.env.example` | Template for the box secrets. The real file lives at `~/web10-ops/.env` ON the box (outside the repo — survives re-clones); `ubuntu-deployment/.env` is a symlink to it. See §Secrets |
+| `CLOUDFLARE.md` | **The Cloudflare standard** — rack holds no Cloudflare control-plane credentials; DNS and DNS-01 use a session-scoped zone token from the operator workstation |
 | `DEPLOYMENT-PLAN.md` | Architecture rationale (why Portainer + NPM + Cloudflare) |
 
 ## The two environments
@@ -51,6 +60,44 @@ Env vars per stack are documented in `env.dev.example` / `env.prod.example`.
 The current SSH-deploy workflow uses private `env.dev` / `env.prod` with
 `docker compose --env-file`; required `${VAR:?}` values fail loudly.
 Optional protected-media settings below default to disabled delivery.
+
+### GitHub Actions target handoff
+
+The `dev` push deploys only `web10-dev`; the `main` push deploys only
+`web10-prod`. Each deploy requires the exact event commit still to be the
+branch tip, checks the selected stack without printing its configuration,
+and verifies the selected hostname serves that commit. If the resolved
+MinIO password differs from the existing MinIO container's password, the
+job stops before changing containers. Reconcile the private file to the
+effective credential out of band; deployment must not rotate it.
+
+Each environment layers `docker-compose.debian-{dev,prod}.yml` over the shared
+Compose file. Those files bind the stack to the data volumes and networks from
+the Debian cutover. The volumes are external, so a missing one stops the deploy
+instead of starting an empty database, and the script refuses to start while
+another stack is still running on the same volume.
+
+To enroll an environment: provision the clone at `/opt/web10-{dev,prod}` and a
+private `~/web10-ops/env.{dev,prod}` for the deployment account, then install
+`scripts/deploy-entry.sh` root-owned at `/usr/local/sbin/web10-deploy`. Pin each
+environment's own key to it in `authorized_keys`:
+
+```
+restrict,command="/usr/local/sbin/web10-deploy dev" ssh-ed25519 AAAA... web10-dev-deploy
+```
+
+The key can then only submit a commit SHA, and only the current tip of its own
+branch deploys. It gets no shell. Set the four Actions secrets together
+(`DEV_VM_IP`, `DEV_SSH_USER`, `DEV_DEPLOY_SSH_KEY`, `DEV_SSH_FINGERPRINT`, the
+last being the verified `SHA256:` ed25519 host fingerprint); `DEV_DEPLOY_PORT` is
+an optional Actions variable, default `42422`. Production uses `PROD_`. The old
+shared `VM_IP` target is retired, and an environment that is not enrolled fails
+with a message saying so.
+
+The first hosted dev deployment must show the exact new commit on the Debian
+dev hostname and pass the private smoke checks. A LAN-only preview or a green
+run against the previous host is not that acceptance. Production route,
+runtime startup, and final write sync remain separate gates.
 
 ### Protected media deployment wiring (off by default)
 
@@ -170,8 +217,14 @@ sudo bash prep-vm.sh     # Docker + Portainer + "proxy" network
 All records are **DNS only** (proxy off — WebRTC and auth need direct
 connections; the CDN is not useful for backend services).
 
+**How to get `CF_API_TOKEN`:** see [`CLOUDFLARE.md`](CLOUDFLARE.md). It is a
+session-scoped, zone-only "Edit zone DNS" token held on the operator's
+workstation — **never persisted on the rack**. For a one-off run you may export
+it into the shell for the duration of the command; do not write it into the box
+`.env`.
+
 ```bash
-export CF_API_TOKEN="your-token"   # from ubuntu-deployment/.env
+export CF_API_TOKEN="from-the-session"   # see CLOUDFLARE.md — not from .env
 ZONE="your-zone"
 PUBLIC_IP="the box's public IP"    # VM_PUBLIC_IP in .env
 LAN_IP="the box's LAN IP"          # VM_IP in .env — dev records only
@@ -500,7 +553,10 @@ GitOps conversion re-cloned `/opt/web10` and wiped the gitignored
 - **Minio credentials**: `minioadmin` / `MINIO_PASSWORD` stack env var
   (required at deploy; fresh value per environment)
 - **Stripe/Twilio**: Mocked or test keys only outside prod
-- **Cloudflare API token**: Stored in NPM settings (DNS edit scope only)
+- **Cloudflare**: see `CLOUDFLARE.md`. The rack holds no Cloudflare
+  control-plane credential. NPM's DNS-01 provider historically took the token
+  in its settings; going forward a session-scoped, zone-only token is supplied
+  from the operator's workstation per issuance and never left on the box.
 - No secrets in git
 
 ## Architecture

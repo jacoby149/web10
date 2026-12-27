@@ -7,6 +7,7 @@ import sqlite3
 from pathlib import Path
 from types import SimpleNamespace
 import tempfile
+import threading
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -24,6 +25,41 @@ from arm_f_run import save
 
 
 class ReadFirstTests(unittest.TestCase):
+    def test_generic_only_burst_decodes_off_loop_and_retains_exact_http_metadata(self):
+        from dau_slot_ledger import traffic_phase
+
+        async def scenario(root):
+            save(root / 'input/manifest.json', {})
+            session = SimpleNamespace(operation={'dau_slot_ledger': True, 'dau_forms_only': True})
+            http = HTTP(root, session, root / 'http')
+            await http.client.aclose()
+            http.client = httpx.AsyncClient(base_url='http://127.0.0.1:6098', transport=httpx.MockTransport(
+                lambda request: httpx.Response(200, json={'fixture': 'synthetic'},
+                    headers={'x-research-id': request.headers['x-research-id']})))
+            decoded, original = [], httpx.Response.json
+
+            def decode(response):
+                decoded.append(threading.get_ident())
+                return original(response)
+
+            phase = traffic_phase.set('CAL-BURST')
+            log = http.output / 'requests.jsonl'
+            try:
+                with patch.object(httpx.Response, 'json', decode):
+                    body, receipt = await http.post('/v3/query', {'token': 'synthetic-token'})
+                self.assertEqual(body, {'fixture': 'synthetic'})
+                self.assertEqual(len(decoded), 1)
+                self.assertNotEqual(decoded[0], threading.get_ident())
+                self.assertFalse(log.exists())
+            finally:
+                traffic_phase.reset(phase)
+                await http.close()
+            self.assertEqual(json.loads(log.read_text())['request_id'], receipt['request_id'])
+            self.assertNotIn('synthetic', log.read_text())
+
+        with tempfile.TemporaryDirectory() as directory:
+            asyncio.run(scenario(Path(directory)))
+
     def test_independent_views_scope_does_not_confuse_private_delivery_with_discover_visibility(self):
         db = sqlite3.connect(':memory:')
         class Unique:

@@ -55,6 +55,34 @@ describe('validateMedia', () => {
     const file = new File(['x'.repeat(500 * 1024 * 1024)], 'large.mp4', { type: 'video/mp4' });
     expect(validateMedia(file)).toBeNull();
   });
+
+  it('accepts valid audio types', () => {
+    ['audio/mpeg', 'audio/mp3'].forEach((type) => {
+      const file = new File(['x'], 'shiur.mp3', { type });
+      expect(validateMedia(file)).toBeNull();
+    });
+  });
+
+  it('accepts a 60 MB audio file', () => {
+    const file = new File(['x'], 'shiur-60mb.mp3', { type: 'audio/mpeg' });
+    Object.defineProperty(file, 'size', { value: 60 * 1024 * 1024 });
+    expect(validateMedia(file)).toBeNull();
+  });
+
+  it('accepts audio up to 500 MB', () => {
+    const file = new File(['x'], 'shiur-500mb.mp3', { type: 'audio/mpeg' });
+    Object.defineProperty(file, 'size', { value: 500 * 1024 * 1024 });
+    expect(validateMedia(file)).toBeNull();
+  });
+
+  it('rejects a 501 MB audio file with the 500 MB size error', () => {
+    const file = new File(['x'], 'shiur-501mb.mp3', { type: 'audio/mpeg' });
+    Object.defineProperty(file, 'size', { value: 501 * 1024 * 1024 });
+    const err = validateMedia(file);
+    expect(err).not.toBeNull();
+    expect(err?.field).toBe('size');
+    expect(err?.message).toBe('Audio is too large (501.0 MB). Max is 500 MB.');
+  });
 });
 
 describe('validateVideoDuration', () => {

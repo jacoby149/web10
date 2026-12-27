@@ -2,6 +2,7 @@ import Password from "./FormInputs/Password";
 import Provider from "./FormInputs/Provider";
 import Username from "./FormInputs/Username";
 import CredentialStatus from "./CredentialStatus";
+import GoogleSignIn from "./GoogleSignIn";
 import { Button } from '@/components/ui/button';
 import { isTokenExpired } from 'web10-npm';
 import { ArrowRight, ChevronRight, Mail, Plus, Smartphone, UserRoundPlus } from 'lucide-react';
@@ -81,6 +82,7 @@ function LoginForm({ I, embedded = false, continueAction }: { I: Record<string, 
         </>
       )}
 
+      <GoogleSignIn I={I} />
       {createAccount}
 
       {/* Remembered-accounts picker — the fast path for a returning user.

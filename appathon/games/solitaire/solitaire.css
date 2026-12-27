@@ -1,0 +1,35 @@
+:root {
+  --bg-solid: #0a4f2c;
+  --bg:
+    repeating-linear-gradient(47deg, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(-43deg, rgb(0 0 0 / 0.035) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 50% 32%, #17834a, #0a4f2c 72%, #073a20);
+  --ink: #f4efdd;
+  --font: Optima, Candara, "Gill Sans", system-ui, sans-serif;
+  --title: 700 21px/1 "Playfair Display", Georgia, serif;
+  --focus: #ffd86b;
+  --hover: rgb(0 0 0 / 0.2);
+  --dialog-bg: #fbf7ea;
+  --dialog-ink: #22301f;
+  --btn: #e2b84c;
+  --btn-ink: #2b2005;
+  --card-face: #fffdf6;
+  --card-black: #1c1b1a;
+  --card-red: #c4161c;
+  --card-court: #f6e9c4;
+  --card-back: repeating-linear-gradient(45deg, transparent 0 5px, rgb(255 255 255 / 0.28) 5px 6px), repeating-linear-gradient(-45deg, #a5222a 0 5px, #c14a4d 5px 6px);
+  --slot: rgb(0 0 0 / 0.1);
+  --slot-line: rgb(255 255 255 / 0.2);
+  --slot-ink: rgb(255 255 255 / 0.26);
+}
+.stage { padding-inline: 8px; }
+.table { display: grid; grid-template: auto minmax(0, 1fr) / repeat(7, var(--card-w)); justify-content: space-evenly; row-gap: calc(var(--card-w) * 0.2); padding-top: 6px; }
+.stock { cursor: pointer; }
+.waste { position: relative; }
+.waste .card { position: absolute; }
+.f0 { grid-column: 4; }
+.nope { animation: nope 0.22s; }
+@keyframes nope { 25% { translate: -5px; } 75% { translate: 5px; } }
+#solitaire-cascade { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; }
+#solitaire-won { background: none; }
+#solitaire-won strong { color: #fff; text-shadow: 0 4px 24px #000; }

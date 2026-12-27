@@ -1,0 +1,18 @@
+{
+  "contract_version": "appathon-local-art-0.1",
+  "app": "Painter Studio",
+  "status": "local-art-tool",
+  "purpose": "Draw locally with brush, eraser, line, rectangle, circle, and flood-fill tools plus undo/redo and deliberate PNG export.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "draw_local", "effect": "local-art-edit", "confirmation_required": false },
+    { "id": "clear_canvas", "effect": "replace-local-canvas", "confirmation_required": true },
+    { "id": "export_png", "effect": "local-download", "confirmation_required": false },
+    { "id": "publish_to_social", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Artwork stays in memory until explicitly exported as a PNG.",
+    "No web10 account, provider, or API is accessed."
+  ]
+}

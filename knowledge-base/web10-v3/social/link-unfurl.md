@@ -54,6 +54,15 @@ documented provider floor: **Instagram Reels have no inline playback** — no
 keyless oEmbed + `x-frame-options: DENY` on their own `/embed` pages (the
 D101 evidence); the rich card is the honest end state there.
 
+## web10 Drive files
+
+A Drive link is not unfurled. At full density, Social frames Drive's read-only
+view (`DriveEmbed`), and Drive applies the viewer's own access, so a file whose
+sharing is turned off closes in every post. Only exact Drive addresses are
+framed; look-alikes take the normal path above. Drive's **Post to Social** opens
+`/feed?compose=1&url=<link>`, which accepts one http(s) link and never posts by
+itself.
+
 ## The endpoint
 
 `GET /preview/unfurl?url=<encoded>` on the social app's origin. nginx proxies

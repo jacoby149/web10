@@ -407,7 +407,7 @@ class TestTokenRefresh:
             # secret check → client; get_refresh_token → active row (not deleted).
             mock_client.query.side_effect = [
                 _mock_result_rows([_client_row()]),
-                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2026, 12, 1), 0)]),
+                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2027, 1, 1), 0)]),
             ]
             resp = client.post(
                 "/v3/oauth/token",
@@ -430,7 +430,7 @@ class TestTokenRefresh:
         with _patch_client() as mock_client:
             mock_client.query.side_effect = [
                 _mock_result_rows([_client_row()]),
-                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2026, 12, 1), 1)]),  # deleted=1
+                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2027, 1, 1), 1)]),  # deleted=1
             ]
             resp = client.post(
                 "/v3/oauth/token",

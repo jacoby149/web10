@@ -1,0 +1,42 @@
+{
+  "contract_version": "appathon-static-preview-0.1",
+  "app": "GamesHub",
+  "status": "static-prototype-only",
+  "purpose": "Explore a user-curated bridge between game libraries, favorite streamers, and web10 Social.",
+  "available_data": "Clearly labeled local fixtures only.",
+  "provider_connections": "not implemented",
+  "web10_api_calls": false,
+  "external_side_effects": false,
+  "capabilities": [
+    {
+      "id": "list_demo_games",
+      "effect": "read",
+      "status": "fixture-only",
+      "confirmation_required": false
+    },
+    {
+      "id": "list_user_curated_streamers",
+      "effect": "read",
+      "status": "fixture-only",
+      "confirmation_required": false
+    },
+    {
+      "id": "prepare_social_share",
+      "effect": "draft-only",
+      "status": "local-preview-only",
+      "confirmation_required": true
+    },
+    {
+      "id": "publish_social_post",
+      "effect": "public-write",
+      "status": "not-implemented",
+      "confirmation_required": true
+    }
+  ],
+  "boundaries": [
+    "Do not infer preferences from playtime or viewing activity.",
+    "Only show games and streamers explicitly curated by the person.",
+    "Provider links open public homepages; no game launches or account actions occur.",
+    "No Social post is published by this prototype."
+  ]
+}

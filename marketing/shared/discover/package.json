@@ -14,6 +14,7 @@
     "./mentions": "./src/mentions.ts",
     "./hashtags": "./src/hashtags.ts",
     "./media-recovery": "./src/mediaRecovery.ts",
+    "./drive-embed": "./src/DriveEmbed.tsx",
     "./image": "./src/ReliableImage.tsx",
     "./video": "./src/ReliableVideo.tsx",
     "./source-controls": "./src/sourceControls.ts",
@@ -23,7 +24,8 @@
     "./source-models": "./src/sourceModels.ts",
     "./mixed-feed": "./src/mixedFeed.ts",
     "./feed-query": "./src/feedQuery.ts",
-    "./video-source": "./src/videoSource.ts"
+    "./video-source": "./src/videoSource.ts",
+    "./hls-credentials": "./src/hlsCredentials.ts"
   },
   "peerDependencies": {
     "react": "^19.0.0",

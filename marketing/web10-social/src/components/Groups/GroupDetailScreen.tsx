@@ -577,7 +577,7 @@ export default function GroupDetailScreen({ groupId }: { groupId: string }) {
         setMediaGridMap((prev) => ({ ...prev, ...map }));
       }
       setMediaPosts((prev) => (append ? [...prev, ...page.posts] : page.posts));
-      setMediaTotal(page.total);
+      if (typeof page.total === 'number') setMediaTotal(page.total);
       setMediaHasMore(page.hasMore);
       mediaOffsetRef.current = offset + page.posts.length;
       LOG('loadMediaPage — got', page.posts.length, 'posts, total:', page.total, 'hasMore:', page.hasMore);

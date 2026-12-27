@@ -1,0 +1,362 @@
+# Parameterized per-deployment nginx front template (DEMO2 / multi-demo R630).
+# Rendered per instance by `init-demo-gate.sh` into `instances/<stack>/nginx-demo-front.conf`
+# (gitignored). Only `${STACK}` and `${DEMO_DOMAIN}` are substituted; nginx `$...`
+# variables stay untouched.
+#
+# Each demo deployment runs its own Authelia instance + cookie domain
+# (`${DEMO_DOMAIN}`), so unlocking one business demo never unlocks another.
+# Internal container-to-container calls (rtc -> api /certify, preview -> api)
+# bypass this front proxy on the Docker network and continue to work untouched.
+
+# Public TLS terminates at the edge and forwards HTTP to the demo VM. Default
+# to https when X-Forwarded-Proto is absent so Authelia validates/emits https URLs.
+map $http_x_forwarded_proto $gate_proto {
+    default $http_x_forwarded_proto;
+    ""      https;
+}
+
+# Exact CORS origin allowlist for THIS deployment only. NEVER combine
+# `Access-Control-Allow-Origin: *` with `Access-Control-Allow-Credentials: true`.
+map $http_origin $gate_cors_origin {
+    default                         "";
+    "https://${DEMO_DOMAIN}"        $http_origin;
+    "https://auth.${DEMO_DOMAIN}"   $http_origin;
+}
+
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ""      close;
+}
+
+# Reject unknown Host headers.
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+# ── Social UI + Authelia portal (`${DEMO_DOMAIN}`) ───────────────────────────
+server {
+    listen 80;
+    server_name ${DEMO_DOMAIN};
+
+    proxy_buffers 4 32k;
+    proxy_buffer_size 16k;
+    client_max_body_size 50m;
+
+    location = /internal/authelia/authz {
+        internal;
+        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Content-Length "";
+        proxy_pass_request_body off;
+    }
+
+    location /_gate/ {
+        proxy_pass http://${STACK}-authelia:9091/_gate/;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Cache-Control "no-store" always;
+    }
+
+    location @gate_login {
+        return 302 $gate_proto://${DEMO_DOMAIN}/_gate/?rd=$gate_proto://$http_host$request_uri;
+    }
+
+    location @gate_unauthorized {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 401 '{"detail":"access_password_required"}';
+    }
+
+    location = /preview/unfurl {
+        auth_request /internal/authelia/authz;
+        error_page 401 = @gate_unauthorized;
+
+        proxy_pass http://${STACK}-social:80;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+        add_header Cache-Control "private, no-store" always;
+    }
+
+    location / {
+        auth_request /internal/authelia/authz;
+        error_page 401 = @gate_login;
+
+        proxy_pass http://${STACK}-social:80;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+        add_header Cache-Control "private, no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+}
+
+# ── Authenticator UI (`auth.${DEMO_DOMAIN}`) ─────────────────────────────────
+server {
+    listen 80;
+    server_name auth.${DEMO_DOMAIN};
+
+    proxy_buffers 4 32k;
+    proxy_buffer_size 16k;
+
+    location = /internal/authelia/authz {
+        internal;
+        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Content-Length "";
+        proxy_pass_request_body off;
+    }
+
+    location @gate_login {
+        return 302 $gate_proto://${DEMO_DOMAIN}/_gate/?rd=$gate_proto://$http_host$request_uri;
+    }
+
+    location / {
+        auth_request /internal/authelia/authz;
+        error_page 401 = @gate_login;
+
+        proxy_pass http://${STACK}-ui:80;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+        add_header Cache-Control "private, no-cache" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+}
+
+# ── Node API (`api.${DEMO_DOMAIN}`) ──────────────────────────────────────────
+server {
+    listen 80;
+    server_name api.${DEMO_DOMAIN};
+
+    proxy_buffers 4 32k;
+    proxy_buffer_size 16k;
+    client_max_body_size 550m;
+
+    location = /internal/authelia/authz {
+        internal;
+        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Content-Length "";
+        proxy_pass_request_body off;
+    }
+
+    location @cors_preflight {
+        add_header Access-Control-Allow-Origin $gate_cors_origin always;
+        add_header Access-Control-Allow-Credentials "true" always;
+        add_header Access-Control-Allow-Methods "GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS" always;
+        add_header Access-Control-Allow-Headers "Content-Type, Accept, Authorization, Range, X-Requested-With" always;
+        add_header Access-Control-Max-Age "600" always;
+        add_header Vary "Origin" always;
+        add_header Content-Length 0;
+        add_header Content-Type "text/plain; charset=utf-8";
+        return 204;
+    }
+
+    location @gate_unauthorized {
+        default_type application/json;
+        add_header Access-Control-Allow-Origin $gate_cors_origin always;
+        add_header Access-Control-Allow-Credentials "true" always;
+        add_header Vary "Origin" always;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 401 '{"detail":"access_password_required"}';
+    }
+
+    location / {
+        error_page 418 = @cors_preflight;
+        if ($request_method = OPTIONS) {
+            return 418;
+        }
+
+        auth_request /internal/authelia/authz;
+        error_page 401 = @gate_unauthorized;
+
+        proxy_pass http://${STACK}-api:80;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        proxy_hide_header Access-Control-Allow-Methods;
+        proxy_hide_header Access-Control-Allow-Headers;
+        proxy_hide_header Access-Control-Expose-Headers;
+
+        add_header Access-Control-Allow-Origin $gate_cors_origin always;
+        add_header Access-Control-Allow-Credentials "true" always;
+        add_header Access-Control-Expose-Headers "Content-Length, Content-Range, Accept-Ranges" always;
+        add_header Vary "Origin" always;
+        add_header Cache-Control "private, no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+}
+
+# ── MinIO S3 media (`minio.${DEMO_DOMAIN}`) ──────────────────────────────────
+server {
+    listen 80;
+    server_name minio.${DEMO_DOMAIN};
+
+    proxy_buffers 4 32k;
+    proxy_buffer_size 16k;
+    client_max_body_size 550m;
+    proxy_request_buffering off;
+
+    location = /internal/authelia/authz {
+        internal;
+        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Content-Length "";
+        proxy_pass_request_body off;
+    }
+
+    location @cors_preflight {
+        add_header Access-Control-Allow-Origin $gate_cors_origin always;
+        add_header Access-Control-Allow-Credentials "true" always;
+        add_header Access-Control-Allow-Methods "GET, HEAD, POST, PUT, DELETE, OPTIONS" always;
+        add_header Access-Control-Allow-Headers "Content-Type, Accept, Range, Authorization, X-Amz-Date, X-Amz-Content-Sha256, X-Amz-Security-Token" always;
+        add_header Access-Control-Max-Age "600" always;
+        add_header Vary "Origin" always;
+        add_header Content-Length 0;
+        add_header Content-Type "text/plain; charset=utf-8";
+        return 204;
+    }
+
+    location @gate_unauthorized {
+        default_type application/json;
+        add_header Access-Control-Allow-Origin $gate_cors_origin always;
+        add_header Access-Control-Allow-Credentials "true" always;
+        add_header Vary "Origin" always;
+        add_header Cache-Control "no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        return 401 '{"detail":"access_password_required"}';
+    }
+
+    location / {
+        error_page 418 = @cors_preflight;
+        if ($request_method = OPTIONS) {
+            return 418;
+        }
+
+        auth_request /internal/authelia/authz;
+        error_page 401 = @gate_unauthorized;
+
+        proxy_pass http://${STACK}-minio:9000;
+        # Preserve Host verbatim so S3 SigV4 presigned URLs remain valid.
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_http_version 1.1;
+        proxy_no_cache 1;
+        proxy_cache_bypass 1;
+
+        proxy_hide_header Access-Control-Allow-Origin;
+        proxy_hide_header Access-Control-Allow-Credentials;
+        proxy_hide_header Access-Control-Allow-Methods;
+        proxy_hide_header Access-Control-Allow-Headers;
+        proxy_hide_header Access-Control-Expose-Headers;
+
+        add_header Access-Control-Allow-Origin $gate_cors_origin always;
+        add_header Access-Control-Allow-Credentials "true" always;
+        add_header Access-Control-Expose-Headers "ETag, Content-Length, Content-Range, Accept-Ranges" always;
+        add_header Vary "Origin" always;
+        add_header Cache-Control "private, no-store" always;
+        add_header X-Content-Type-Options "nosniff" always;
+    }
+}
+
+# ── RTC signaling WebSocket (`rtc.${DEMO_DOMAIN}`) ───────────────────────────
+server {
+    listen 80;
+    server_name rtc.${DEMO_DOMAIN};
+
+    proxy_buffers 4 32k;
+    proxy_buffer_size 16k;
+
+    location = /internal/authelia/authz {
+        internal;
+        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_set_header X-Original-Method $request_method;
+        proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
+        proxy_set_header X-Forwarded-Method $request_method;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-Host $http_host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Content-Length "";
+        proxy_pass_request_body off;
+    }
+
+    location @gate_unauthorized {
+        default_type application/json;
+        add_header Cache-Control "no-store" always;
+        return 401 '{"detail":"access_password_required"}';
+    }
+
+    location / {
+        auth_request /internal/authelia/authz;
+        error_page 401 = @gate_unauthorized;
+
+        proxy_pass http://${STACK}-rtc:80;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Forwarded-Proto $gate_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_read_timeout 3600s;
+    }
+}

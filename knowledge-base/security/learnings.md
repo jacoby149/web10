@@ -35,6 +35,82 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-25: Pinned-ad enrichment must filter correlated `(doc_id, group_id)` hide history
+
+At the API -> ClickHouse boundary, `resolve_pinned_ads` ranked current
+`documents`, `doc_groups`, and `group_members` versions but omitted
+`group_hidden_docs`. A moderator-hidden creative still delivered inline (same
+or cross-group carrier) and minted fresh synthetic SigV4 capabilities. Filtering
+the joined `(pg.doc_id, pg.group_id)` pair against ranked `group_hidden_docs`
+(`ORDER BY updated_at DESC, deleted DESC`, where unhide tombstones `deleted = 1`
+win timestamp ties) enforces the approved group-curation rule without creating
+a global hide veto or allowing crossed grants across unrelated groups.
+Note: `group_hidden_docs` PK is `(group_id, doc_id)`, so `WHERE doc_id IN (...)`
+is correct but does not prune by leading PK prefix; monitor if the table grows
+large. See [`scans/2026-12/repair-h01-pinned-hidden.md`](scans/2026-12/repair-h01-pinned-hidden.md).
+ClickHouse-local, rollout, and three-dry convergence remain OPEN.
+### 2026-12-27: Group contract mutations require `manageRoles`, not bare membership
+
+At the app -> API boundary, `POST /v3/groups/update` checked only
+`ch.get_group_member(...)`, letting any member (including self-joined members of
+an `open` group) overwrite `roles`, `join_policy`, `discoverable`, `tags`, and
+`membership_visibility`. Use `_require_group_permission(..., "manageRoles")`
+for every contract-mutating endpoint so structural authority matches
+`getGroupsManages` (D58/D84).
+### 2026-12-27: Escaping only `'` is SQL injection in ClickHouse
+
+ClickHouse treats `\` as an escape character inside single-quoted string
+literals, so `s.replace("'", "''")` lets a trailing backslash swallow the
+closing quote. Always emit interpolated ClickHouse literals through
+`quote_sql_string()` (`exp.Literal.string(val).sql(dialect=DIALECT)`) or bound
+parameters — never hand-rolled quote doubling.
+
+### 2026-12-25: Every table in a read gate needs its latest row, not just the document
+
+The 11.11.2026 repair ranked `documents` in `read_document_by_id` but left the
+`group_members` and `doc_groups` join on a raw `deleted = 0`. A removed grant
+therefore kept working for anyone who knew the document ID, while group reads
+denied it. web10 Drive's "turn off link sharing" browser test found it. When
+repairing tombstone handling, check every ReplacingMergeTree table in the query,
+and test the revoke, not only the grant.
+
+### 2026-12-23: A VM firewall policy is not a rack default
+
+At the guest → management LAN boundary, the Proxmox firewall must be enabled
+on both the guest and its NIC. Check live rule order as well as rule contents:
+an allowance for router DNS must come before the LAN deny. Test both denials
+and required outbound traffic from guest and container; clone templates reduce
+operator error but are not a network boundary. See the
+[rack receipt](scans/2026-12/rack-network-isolation.md).
+
+### 2026-12-23: WAN forwarding is not guest isolation
+
+At the guest -> rack management boundary, a router with WAN administration
+disabled still accepted the web10 guest's LAN connections. The VM-specific
+hypervisor firewall denied the same guest and container connections while
+preserving port-specific DNS/DHCP and verifying normal web traffic. This
+blocks the tested private path, not arbitrary Internet egress. See the
+[rack receipt](scans/2026-12/rack-network-isolation.md).
+
+### 2026-12-23: Deploy configuration is not a credential rotation mechanism
+
+At the GitHub Actions -> deployment host boundary, source deploys now bind a
+branch-tip commit and require a pinned SSH host key for a dedicated target.
+At the deploy script -> MinIO container boundary, it compares resolved
+credentials with the existing container without printing them. A wrong stack,
+missing private config, or mismatch refuses rather than rotating storage
+credentials or using example settings. Isolated controls ran on Debian; no
+hosted deployment to Debian, route change, or credential rotation is claimed.
+
+### 2026-12-08: A logical tally source is not a grant to read the satellite
+
+The opt-in DAU compiler admits one exact app-authored query. At the API ->
+ClickHouse boundary, the API supplies bound document sources and a CTE pairing
+verified tally scopes with their counter names and document IDs. Local controls
+verify that the authored query is preserved outside those CTEs and that an
+unverified result is refused. Live HTTP/native parity stays open.
+[Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
+
 ### 2026-11-30: Share canonical SQL syntax, not authorization
 
 The DAU-only form compiler matches exact captured SQL or server-owned binder

@@ -4,7 +4,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { AlertTriangle, Bug, Send, X, CheckCircle, Camera } from 'lucide-react';
 import { useErrorBoundaryContext } from '@/components/shared/ErrorBoundary';
-import { API_ORIGIN } from '@/lib/origins';
+import { API_ORIGIN, gateFetchInit } from '@/lib/origins';
 
 const APP_NAME = 'web10-social';
 const APP_VERSION = import.meta.env?.VITE_GIT_COMMIT || '0.1.0';
@@ -101,7 +101,8 @@ export function ReportBug({ trigger, onClose }: ReportBugProps) {
     setSending(true);
     setError(null);
     try {
-      const res = await fetch(`${getApiUrl()}/bug_report`, {
+      const reportUrl = `${getApiUrl()}/bug_report`;
+      const res = await fetch(reportUrl, gateFetchInit(reportUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -113,7 +114,7 @@ export function ReportBug({ trigger, onClose }: ReportBugProps) {
           error_message: stackTrace || '',
           screenshots: screenshots,
         }),
-      });
+      }));
       if (!res.ok) {
         const text = await res.text().catch(() => '');
         let detail: string | null = null;

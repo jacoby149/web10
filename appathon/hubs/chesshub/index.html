@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <title>ChessHub — web10</title>
+    <link rel="stylesheet" href="../../shared/tokens.css" />
+    <script type="module" src="../../shared/app.ts"></script>
+  </head>
+  <body data-app="chesshub">
+    <header class="site-header">
+      <a class="wordmark" href="../../">web10</a>
+      <div class="header-tools">
+        <span class="status-pill"><span class="status-dot"></span> Static demo · no accounts connected</span>
+        <label class="theme-control" for="theme-select">Appearance
+          <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select>
+        </label>
+      </div>
+    </header>
+    <main class="page-shell">
+      <header class="app-header">
+        <div class="app-heading"><span class="app-mark-small" aria-hidden="true">CH</span><h1>ChessHub</h1></div>
+        <div class="app-header-tools"><a class="button button-quiet button-small" href="assistant-contract.json">Assistant contract</a><a class="back-link" href="../../">Back to Appathon</a></div>
+      </header>
+      <section class="app-hero">
+        <div>
+          <p class="eyebrow">YOUR CHESS · YOUR WEB10 IDENTITY</p>
+          <h1>One home for your chess across services.</h1>
+          <p class="lede">ChessHub brings provider-qualified identities and game records together. Muse can use the app with you; it does not need to build it or act without your approval.</p>
+        </div>
+        <div class="identity-card">
+          <div class="avatar" aria-hidden="true">Y</div>
+          <div class="identity-meta"><strong>Your web10 Social profile</strong><span>Demo identity · profile access not connected</span></div>
+        </div>
+      </section>
+      <div class="notice notice-neutral" role="note"><strong>Fixture mode.</strong> Provider names and game rows are examples only. No sign-in, API call, web10 read/write, or Social post occurs here.</div>
+      <nav class="view-tabs" aria-label="ChessHub sections">
+        <a data-view-link href="?view=overview">Overview</a><a data-view-link href="?view=accounts">Accounts</a><a data-view-link href="?view=games">Games</a><a data-view-link href="?view=share">Share a game</a><a data-view-link href="?view=assistant">For assistants</a>
+      </nav>
+
+      <section data-view-panel="overview">
+        <div class="content-grid">
+          <article class="panel">
+            <div class="panel-header"><div><h2>Provider identities</h2><p>Separate sources, one app view.</p></div><span class="tag">Demo fixtures</span></div>
+            <div class="source-list">
+              <div class="account-card"><div class="item-main"><span class="item-mark">LI</span><div class="item-copy"><strong>Lichess · sample handle</strong><span>Public profile example · ownership unverified</span></div></div><a class="button button-quiet button-small" href="https://lichess.org/" target="_blank" rel="noopener noreferrer">Open Lichess</a></div>
+              <div class="account-card"><div class="item-main"><span class="item-mark">CH</span><div class="item-copy"><strong>Chess.com · sample account A</strong><span>Public archive example · not connected</span></div></div><a class="button button-quiet button-small" href="https://www.chess.com/" target="_blank" rel="noopener noreferrer">Open Chess.com</a></div>
+              <div class="account-card"><div class="item-main"><span class="item-mark">CH</span><div class="item-copy"><strong>Chess.com · sample account B</strong><span>Second handle example · not connected</span></div></div><button class="button button-secondary button-small" type="button" data-demo-message="Demo only. No account was connected or verified.">Preview link flow</button></div>
+            </div>
+          </article>
+          <aside class="panel assistant-card">
+            <p class="eyebrow">ASSISTANT-READY BY DESIGN</p><h2>Muse can use the app.</h2>
+            <p>Read the supported actions, check what data is available, and prepare a share draft for you to review.</p>
+            <ul class="capability-list"><li>List provider-qualified sample accounts</li><li>Read fixture game records with source labels</li><li>Prepare a Social share draft; never publish automatically</li></ul>
+            <p class="fine-print">The listed actions are descriptive only. No assistant API is implemented in this static demo.</p>
+          </aside>
+        </div>
+        <p class="fine-print">Game access and account ownership are separate questions. A public profile handle does not prove that you control that account.</p>
+      </section>
+
+      <section data-view-panel="accounts" hidden>
+        <div class="panel"><div class="panel-header"><div><h2>Accounts</h2><p>Link each provider identity separately. Never merge equal handles by guesswork.</p></div><span class="tag">No provider auth</span></div>
+          <div class="source-list">
+            <div class="account-card"><div class="item-main"><span class="item-mark">LI</span><div class="item-copy"><strong>Lichess</strong><span>Public profile data can differ from authenticated private data.</span></div></div><button class="button button-secondary" type="button" data-demo-message="Static demo only. Lichess authorization is not connected.">Link Lichess</button></div>
+            <div class="account-card"><div class="item-main"><span class="item-mark">CH</span><div class="item-copy"><strong>Chess.com</strong><span>Public Published-Data API only in this concept; no account sign-in.</span></div></div><button class="button button-secondary" type="button" data-demo-message="Static demo only. Chess.com account linking is not connected.">Add Chess.com account</button></div>
+          </div>
+          <p class="fine-print">A real connection must explain its permissions, what it can read, how to disconnect, and whether the provider has verified account ownership.</p>
+        </div>
+      </section>
+
+      <section data-view-panel="games" hidden>
+        <div class="panel"><div class="panel-header"><div><h2>Game library</h2><p>Sample records with their source kept visible.</p></div><span class="tag">2 fixture games</span></div>
+          <div class="data-list">
+            <article class="game-card"><div class="item-main"><span class="item-mark">01</span><div class="item-copy"><strong>Fixture game 01</strong><span>Lichess · Rapid · sample PGN · ownership not verified</span></div></div><a class="button button-secondary button-small" href="?view=share&amp;game=fixture-01">Prepare share</a></article>
+            <article class="game-card"><div class="item-main"><span class="item-mark">02</span><div class="item-copy"><strong>Fixture game 02</strong><span>Chess.com · Blitz · sample PGN · imported data is not verification</span></div></div><a class="button button-secondary button-small" href="?view=share&amp;game=fixture-02">Prepare share</a></article>
+          </div>
+          <p class="fine-print">No game content is fetched or saved. Real records would need provider/account/game provenance and user-controlled export.</p>
+        </div>
+      </section>
+
+      <section data-view-panel="share" hidden>
+        <div class="share-layout">
+          <article class="panel"><p class="eyebrow">DRAFT · NOT PUBLISHED</p><h2>Prepare a game share</h2><p class="lede">This is a local preview of the action Muse could prepare. You choose the destination and visibility.</p><div class="field"><label for="chess-audience">Who can see the Social post?</label><select id="chess-audience"><option value="private">Only me</option><option value="group">A group I choose</option><option value="public">Public</option></select><span class="field-help">The prototype never sends this selection to web10.</span></div><div class="action-row"><button class="button button-primary" type="button" data-demo-message="Static demo only. No Social post was created or sent.">Confirm demo post</button></div></article>
+          <aside class="panel share-preview"><p class="eyebrow">WHAT WOULD BE SHARED</p><h2>Fixture game</h2><div class="preview-lines"><div class="preview-line"><span>Source</span><strong>Provider-labelled sample</strong></div><div class="preview-line"><span>Identity</span><strong>Your web10 Social profile</strong></div><div class="preview-line"><span>Audience</span><strong id="chess-audience-summary">Only me</strong></div></div><p class="fine-print">A real app should show the final game, source, profile identity, and audience before asking for confirmation.</p></aside>
+        </div>
+      </section>
+
+      <section data-view-panel="assistant" hidden>
+        <div class="content-grid">
+          <article class="panel"><p class="eyebrow">CAPABILITY CONTRACT · EXAMPLE</p><h2>Supported actions</h2><ul class="capability-list"><li>Read public or user-authorized account metadata</li><li>Retrieve permitted game records with source provenance</li><li>Prepare a Social share draft</li><li>Publish only after explicit user confirmation</li></ul><p class="fine-print">No private account access, live tool endpoint, or web10 API permission is implemented.</p></article>
+          <aside class="panel"><h2>Machine-readable draft</h2><p class="lede">The JSON is an example contract for this prototype—not a standard or callable API.</p><a class="button button-secondary" href="assistant-contract.json">Open assistant-contract.json</a></aside>
+        </div>
+      </section>
+      <footer class="site-footer"><span>ChessHub · Appathon fixture</span><a class="back-link" href="../../">Back to Appathon</a></footer>
+    </main>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

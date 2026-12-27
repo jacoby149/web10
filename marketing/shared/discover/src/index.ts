@@ -8,6 +8,7 @@
 export { DiscoverCard, type DiscoverCardProps } from './DiscoverCard';
 export { SourcePostCard } from './SourcePostCard';
 export { MarkdownText } from './MarkdownText';
+export { DriveEmbed, driveFile } from './DriveEmbed';
 export { UnfurlLink, YouTubeEmbed, VimeoEmbed, DeterministicEmbed, PlainExternalLink, type LinkEmbedProps } from './UnfurlLink';
 export {
   fetchUnfurl,
@@ -33,6 +34,7 @@ export { PersonCard, PersonCardSkeleton, type PersonCardProps, type DiscoverPers
 export { GroupCard, GroupCardSkeleton, JoinPolicyBadge, type GroupCardProps, type DiscoverGroup, type DiscoverGroupFace, type GroupJoinState } from './GroupCard';
 export { VideoPlayer, sourceFromMedia, ImmersiveHls, InlineVideo, type VideoSource, type VideoPlayerProps } from './VideoPlayer';
 export { HlsVideoPlayer, HlsRenewalContext } from './HlsVideoPlayer';
+export { configureHlsGateOrigins, createHlsInstance, isHlsGateOrigin } from './hlsCredentials';
 export { useVideoSound, getVideoMuted, setVideoMuted } from './videoSound';
 export { MediaCarousel, type MediaCarouselProps } from './MediaCarousel';
 export { PostActions, type PostActionsProps, type PostActionMode, type ReactionKind } from './PostActions';

@@ -413,7 +413,7 @@ class TestGroupJoinRequestTombstone:
 
 class TestAppTombstone:
     def test_get_app_returns_latest(self):
-        """get_app must return the latest version."""
+        """get_app must dedup before filtering deleted = 0 so tombstoned apps stay hidden."""
         with _patch_client() as mock_client:
             mock_client.query.return_value = _mock_result_rows(
                 [
@@ -424,7 +424,8 @@ class TestAppTombstone:
             assert result["name"] == "MyApp"
             assert result["visits"] == 47
             call_args = mock_client.query.call_args[0][0]
-            assert "ORDER BY updated_at DESC LIMIT 1" in call_args
+            assert "row_number() OVER (PARTITION BY url ORDER BY updated_at DESC, deleted DESC)" in call_args
+            assert "WHERE rn = 1 AND deleted = 0" in call_args
 
 
 # ---------------------------------------------------------------------------

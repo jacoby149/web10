@@ -1,0 +1,39 @@
+# Debian VM 102 bindings for the prod stack, layered over docker-compose.ecosystem.yml.
+# The names come from the 23-24.12.2026 cutover and hold the live data. External
+# volumes make a deploy fail when they are missing instead of starting empty.
+services:
+  clickhouse:
+    image: ghcr.io/jacoby149/base-clickhouse@sha256:4f491abc44d9f4a1747c033c35ddd5bc385521305d85ca8251ba0824ff597035
+    environment:
+      CLICKHOUSE_DB: default
+    volumes: !override
+      - clickhouse-data:/var/lib/clickhouse
+  minio:
+    image: ghcr.io/jacoby149/base-minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+  api:
+    networks:
+      live-egress: {}
+  rtc:
+    networks:
+      live-egress: {}
+  social:
+    networks:
+      live-egress: {}
+
+volumes:
+  clickhouse-data:
+    external: true
+    name: web10-prod-final-clickhouse-data-r3
+  minio-data:
+    external: true
+    name: web10-rehearsal_minio-data
+
+networks:
+  internal:
+    internal: true
+  proxy:
+    external: true
+    name: web10-rehearsal-proxy
+  live-egress:
+    external: true
+    name: web10-prod-live-egress

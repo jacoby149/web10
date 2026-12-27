@@ -11,7 +11,7 @@
 //
 // KB: knowledge-base/web10-v3/social/content-moderation.md
 
-import { API_ORIGIN } from '../lib/origins';
+import { API_ORIGIN, gateFetchInit } from '../lib/origins';
 import { getDiscoverGroupId } from './groups';
 import { readUserPublicProfile } from './posts';
 import type { PostRecord } from './types';
@@ -57,11 +57,12 @@ function readRawToken(): string | null {
 async function adminPost<T>(path: string, body: Record<string, unknown>): Promise<T> {
   const raw = readRawToken();
   if (!raw) throw new Error('not signed in');
-  const resp = await fetch(`${API_ORIGIN}${path}`, {
+  const url = `${API_ORIGIN}${path}`;
+  const resp = await fetch(url, gateFetchInit(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ ...body, token: raw }),
-  });
+  }));
   if (!resp.ok) {
     let detail = `${path} ${resp.status}`;
     try {
@@ -106,11 +107,12 @@ export async function saveModerationConfig(
 ): Promise<void> {
   const raw = readRawToken();
   if (!raw) throw new Error('not signed in');
-  const resp = await fetch(`${API_ORIGIN}/config/update`, {
+  const url = `${API_ORIGIN}/config/update`;
+  const resp = await fetch(url, gateFetchInit(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: { token: raw }, update }),
-  });
+  }));
   if (!resp.ok) {
     let detail = `config/update ${resp.status}`;
     try {

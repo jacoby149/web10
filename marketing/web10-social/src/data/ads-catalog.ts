@@ -13,7 +13,7 @@
 
 import { getV3Client } from './v3';
 import { followersGroupId, getDiscoverGroupId } from './groups';
-import { API_ORIGIN } from '../lib/origins';
+import { API_ORIGIN, gateFetchInit } from '../lib/origins';
 import type { V3Document } from 'web10-npm';
 import { parseProduct, parseProductDoc, type AdOffer, type AdProduct } from './types';
 
@@ -552,11 +552,12 @@ export async function checkNodeAdmin(): Promise<boolean> {
   const raw = readRawToken();
   if (!raw) return false;
   try {
-    const resp = await fetch(`${API_ORIGIN}/am_admin`, {
+    const url = `${API_ORIGIN}/am_admin`;
+    const resp = await fetch(url, gateFetchInit(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: raw }),
-    });
+    }));
     if (!resp.ok) return false;
     const data = (await resp.json()) as { admin?: boolean };
     return !!data?.admin;
@@ -570,11 +571,12 @@ export async function getNodeConfig(): Promise<Record<string, unknown>> {
   const w = getV3Client();
   const raw = readRawToken();
   if (!raw) throw new Error('not signed in');
-  const resp = await fetch(`${API_ORIGIN}/config`, {
+  const url = `${API_ORIGIN}/config`;
+  const resp = await fetch(url, gateFetchInit(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: raw }),
-  });
+  }));
   if (!resp.ok) throw new Error(`config ${resp.status}`);
   return (await resp.json()) as Record<string, unknown>;
 }
@@ -583,11 +585,12 @@ export async function getNodeConfig(): Promise<Record<string, unknown>> {
 export async function saveNodeAdPercentage(pct: number): Promise<void> {
   const raw = readRawToken();
   if (!raw) throw new Error('not signed in');
-  const resp = await fetch(`${API_ORIGIN}/config/update`, {
+  const url = `${API_ORIGIN}/config/update`;
+  const resp = await fetch(url, gateFetchInit(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: { token: raw }, update: { node_ad_percentage: pct } }),
-  });
+  }));
   if (!resp.ok) {
     let detail = `config/update ${resp.status}`;
     try {
@@ -606,11 +609,12 @@ export async function saveNodeAdPercentage(pct: number): Promise<void> {
 export async function saveNodeAdOverwrite(overwrite: boolean): Promise<void> {
   const raw = readRawToken();
   if (!raw) throw new Error('not signed in');
-  const resp = await fetch(`${API_ORIGIN}/config/update`, {
+  const url = `${API_ORIGIN}/config/update`;
+  const resp = await fetch(url, gateFetchInit(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token: { token: raw }, update: { node_ad_overwrite: overwrite } }),
-  });
+  }));
   if (!resp.ok) {
     let detail = `config/update ${resp.status}`;
     try {
@@ -655,11 +659,12 @@ export async function readNodeAdPerformance(days: number): Promise<{
   const raw = readRawToken();
   if (!raw) throw new Error('not signed in');
   try {
-    const resp = await fetch(`${API_ORIGIN}/admin/analytics`, {
+    const url = `${API_ORIGIN}/admin/analytics`;
+    const resp = await fetch(url, gateFetchInit(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ token: raw, days }),
-    });
+    }));
     if (!resp.ok) return null;
     const data = (await resp.json()) as { node_ads?: { impressions: number; clicks: number; ctr: number; ads: NodeAdPerformanceRow[] } | null };
     return data.node_ads ?? null;

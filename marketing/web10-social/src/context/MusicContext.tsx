@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createHlsInstance } from '@web10/discover/hls-credentials';
 import { claimMediaPlayback } from '@web10/discover/media-recovery';
 import { sourceFromMedia, resolveManifestHref } from '@web10/discover/video-source';
 import type { MusicTrack } from '@/data/feed';
@@ -101,10 +102,10 @@ export function MusicProvider({ children, sessionKey }: { children: ReactNode; s
     detachVideoSource();
     const source = sourceFromMedia(media);
     if (source.type === 'hls') {
-      const Hls = (window as unknown as { Hls?: { isSupported: () => boolean; new (): { loadSource: (u: string) => void; attachMedia: (el: HTMLVideoElement) => void; destroy: () => void } } }).Hls;
+      const Hls = (window as unknown as { Hls?: { isSupported: () => boolean; new (config?: Record<string, unknown>): { loadSource: (u: string) => void; attachMedia: (el: HTMLVideoElement) => void; destroy: () => void } } }).Hls;
       const manifest = resolveManifestHref(source.manifestUrl);
       if (Hls && Hls.isSupported()) {
-        const instance = new Hls();
+        const instance = createHlsInstance(Hls);
         hls.current = { destroy: () => instance.destroy() };
         instance.loadSource(manifest);
         instance.attachMedia(element);

@@ -829,16 +829,20 @@ def diverse_host_admission(approval):
 
         compact = cloud.memory_capped(approval)
         capped32 = cloud.ram_ceiling(approval)
+        shape = cloud.sizing(approval)
         if (not cloud.portable_replay(dict(approval, portable_snapshot_id=approval.get('dau_prepared_snapshot_id'))) or len(portable) != 64
-                or host['size'] != (cloud.DAU_CAPPED_SKU if capped32 else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU)
-                or host.get('expected_guest_logical_cpus') != (32 if capped32 else 16 if compact else 64)):
+                or host['size'] != (shape.slug if shape else cloud.DAU_CAPPED_SKU if capped32 else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU)
+                or host.get('expected_guest_logical_cpus') != (shape.cpus if shape else 32 if capped32 else 16 if compact else 64)):
             raise ValueError('exact verified portable guest admission required')
     elif host['size'] != 'c-32' or host.get('expected_guest_logical_cpus') != 32:
         raise ValueError('diverse-reader admission requires c-32 with 32 guest-visible logical CPUs')
-    from dau_serving_bundle import COMPACT_CAPS, expanded_slot_memory
+    from dau_serving_bundle import compact_caps, expanded_slot_memory
 
-    if portable and compact:
-        if any(envelope.get(key) != value for key, value in COMPACT_CAPS.items()):
+    if portable and shape is not None:
+        if any(envelope.get(key) != value for key, value in shape.caps.items()):
+            raise ValueError('sizing guest requires its explicit memory envelope')
+    elif portable and compact:
+        if any(envelope.get(key) != value for key, value in compact_caps(approval).items()):
             raise ValueError('compact guest requires its explicit memory envelope')
     elif not expanded_slot_memory(approval) and (envelope['container_bytes'], envelope['server_bytes']) != (28 * 1024**3, 22 * 1024**3):
         raise ValueError('diverse-reader admission retains the 28/22 GiB ClickHouse envelope')

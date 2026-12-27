@@ -3,7 +3,7 @@
 from pathlib import Path
 import json
 
-from dau_serving_bundle import COMPACT_CAPS, GIB, SLOT_EXPANDED_CAPS
+from dau_serving_bundle import compact_caps, GIB, SLOT_EXPANDED_CAPS
 
 DAU_API_NOFILE = 65536
 
@@ -69,17 +69,33 @@ def expand_portable_overlay(root, *, proc=Path('/proc')):
     return budget
 
 
-def compact_budget(usable_bytes, *, capped32=False):
-    reserved = sum(COMPACT_CAPS[key] for key in ('api_bytes', 'container_bytes', 'minio_bytes'))
+def compact_budget(usable_bytes, *, capped32=False, rebalance=False):
+    if rebalance and not capped32:
+        raise ValueError('the rebalanced envelope requires capped 32-vCPU memory')
+    caps = compact_caps({'dau_memory_rebalance': rebalance})
+    reserved = sum(caps[key] for key in ('api_bytes', 'container_bytes', 'minio_bytes'))
     minimum_reserve = 15 * GIB // 4 if capped32 else 4 * GIB
     if usable_bytes - reserved < minimum_reserve:
         raise ValueError('compact caps require the declared unassigned guest RAM')
-    return dict(**COMPACT_CAPS, guest_usable_bytes=usable_bytes, unassigned_bytes=usable_bytes - reserved)
+    return dict(**caps, guest_usable_bytes=usable_bytes, unassigned_bytes=usable_bytes - reserved)
 
 
-def compact_portable_overlay(root, *, proc=Path('/proc'), capped32=False):
+def compact_portable_overlay(root, *, proc=Path('/proc'), capped32=False, rebalance=False):
+    budget = compact_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'], capped32=capped32, rebalance=rebalance)
+    return unopened_overlay(root, budget)
+
+
+def sizing_portable_overlay(root, lease, *, proc=Path('/proc')):
+    from dau_sizing import for_record
+
+    shape = for_record(lease)
+    if shape is None or any(item.startswith('mem=') for item in (proc / 'cmdline').read_text().split()):
+        raise ValueError('admitted uncapped sizing guest required')
+    return unopened_overlay(root, shape.budget(meminfo((proc / 'meminfo').read_text())['MemTotal']))
+
+
+def unopened_overlay(root, budget):
     root = Path(root).resolve()
-    budget = compact_budget(meminfo((proc / 'meminfo').read_text())['MemTotal'], capped32=capped32)
     work = json.loads((root.parent / 'portable-work.json').read_bytes())
     overlay_path = root / 'portable.overlay.json'
     if (root.parent.name != 'writer-arm' or work.get('state_root') != str(root)

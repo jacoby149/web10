@@ -16,7 +16,8 @@ const config = {
   REACT_APP_PAY_REQUIRED: false,
   REACT_APP_LOGO_DARK: "/keys-mark.png",
   REACT_APP_LOGO_LIGHT: "/keys-mark-dark.png",
-  REACT_APP_BRAND_TEXT: "app store"
+  REACT_APP_BRAND_TEXT: "app store",
+  REACT_APP_GATE_CREDENTIALS: false
 }
 
 // prioritizes the env vars if they exist — REACT_APP_FOO or its VITE_FOO
@@ -27,4 +28,45 @@ for (let key in config) {
   config[key] = env[key] ? env[key] : (viteAlias && env[viteAlias] ? env[viteAlias] : config[key])
 }
 
-export { config }
+const rawGateCredentials: unknown = config.REACT_APP_GATE_CREDENTIALS
+const gateCredentialsEnabled =
+  rawGateCredentials === true ||
+  rawGateCredentials === 'true' ||
+  rawGateCredentials === '1'
+
+function gateOrigin(raw: string): string | null {
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null
+    return parsed.origin
+  } catch {
+    return null
+  }
+}
+
+const gateAllowedOrigins: readonly string[] = gateCredentialsEnabled
+  ? [config.REACT_APP_API_ORIGIN, config.REACT_APP_AUTH_ORIGIN]
+      .map(gateOrigin)
+      .filter((v): v is string => v !== null)
+  : []
+
+function isGateOrigin(url: string): boolean {
+  if (!gateCredentialsEnabled || gateAllowedOrigins.length === 0) return false
+  try {
+    const parsed = new URL(url)
+    return gateAllowedOrigins.includes(parsed.origin)
+  } catch {
+    return false
+  }
+}
+
+function gateFetchInit(url: string, init?: RequestInit): RequestInit | undefined {
+  if (!isGateOrigin(url)) return init
+  return { ...init, credentials: 'include' }
+}
+
+function gateCredentialsOption(): RequestCredentials | undefined {
+  return gateCredentialsEnabled ? 'include' : undefined
+}
+
+export { config, gateCredentialsOption, gateFetchInit, isGateOrigin }

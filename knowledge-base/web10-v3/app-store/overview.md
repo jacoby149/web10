@@ -31,9 +31,14 @@ the SDK, it does CRUD, it has a PWA manifest — it belongs in the store.
 The identity is stored in **canonical form** (hardening #4, folded into
 D49): lowercase host, `www.` stripped, exactly one trailing slash, no
 query or fragment, and a trailing directory-index file collapsed to its
-directory. `APP.com`, `app.com`, `www.app.com/`, `app.com?x=1`, and
-`/docs/notes/index.html` are all the same app as their directory form:
-`https://app.com/` and `https://dev.web10.app/docs/notes/`. The index-file
+directory. In the browser, the SDK (and `appathon/shared/register.ts`)
+resolve the app root from a same-origin `<link rel="manifest">` directory
+when one is present — so SPA routes like `https://social.web10.app/u/alice`
+register as `https://social.web10.app/`, while subpath apps like
+`https://web10.app/docs/notes/` keep their own path. `APP.com`, `app.com`,
+`www.app.com/`, `app.com?x=1`, and `/docs/notes/index.html` are all the same
+app as their directory form: `https://app.com/` and
+`https://dev.web10.app/docs/notes/`. The index-file
 collapse is the file-URL version of D47's "a path is an app" — a demo
 served at `/docs/notes/index.html` IS the `/docs/notes/` app (same content,
 same `manifest.json`); without the fold, loading a demo via its explicit
@@ -94,8 +99,12 @@ sequenceDiagram
   visit happens the moment they authenticate — the metric is "users",
   not "returning users".
 - **Approval** — the node operator reviews pending apps
-  (`POST /v3/apps/admin`) and approves or rejects
-  (`POST /v3/apps/approve`). The public store lists **approved only.**
+  (`POST /v3/apps/admin`), approves or rejects
+  (`POST /v3/apps/approve`), or clears stale unapproved requests
+  (`POST /v3/apps/clear-unapproved` — tombstones only `approved = 0` rows;
+  approved apps stay, and a cleared app re-registers cleanly as pending the
+  next time it is used because `get_app` dedups before filtering
+  `deleted = 0`). The public store lists **approved only.**
 
 Registration is **anonymous by design.** The store is a public surface;
 gating "this app exists" behind a user token is what left the v3 store

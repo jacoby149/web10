@@ -12,6 +12,7 @@ from . import (
     deferred,
     documents,
     domains,
+    google_auth,
     groups,
     logs,
     media,
@@ -28,6 +29,7 @@ router = APIRouter(prefix="/v3")
 
 # Auth first — signup, login
 router.include_router(auth.router, prefix="")
+router.include_router(google_auth.router, prefix="/auth")
 
 # Account management — profile, password, phone, email
 router.include_router(account.router, prefix="")

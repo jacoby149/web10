@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <title>Shared Social context — web10</title>
+    <link rel="stylesheet" href="../shared/tokens.css" />
+    <script type="module" src="../shared/app.ts"></script>
+  </head>
+  <body data-app="social-context">
+    <header class="site-header">
+      <a class="wordmark" href="../">web10</a>
+      <div class="header-tools"><span class="status-pill"><span class="status-dot"></span> Fixture data only</span><label class="theme-control" for="theme-select">Appearance <select id="theme-select" aria-label="Appearance"><option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select></label></div>
+    </header>
+    <main class="page-shell narrow">
+      <header class="app-header"><div><p class="eyebrow">SHARED · USER-SELECTED</p><h1>Choose what an app may use.</h1></div><a class="back-link" href="../">Back to Appathon</a></header>
+      <p class="lede">Apps should request the Social context they need—not silently copy your whole profile, friend graph, or every group.</p>
+      <div class="notice notice-neutral" role="note"><strong>Fixture mode.</strong> The choices below are sample data. No profile, friend, or group reads go to web10.</div>
+
+      <section class="panel context-picker" aria-labelledby="context-title">
+        <div class="panel-header"><div><h2 id="context-title">Social context for an app</h2><p>Nothing is selected by default.</p></div><span class="tag">Selective reads</span></div>
+        <label class="check-row context-option"><input id="social-include-profile" type="checkbox" /><span><strong>Use my Social profile</strong><br /><span class="field-help">Display name and profile-image reference, if available.</span></span></label>
+        <fieldset class="context-fieldset"><legend>People</legend><p class="field-help">Select specific people. The app should not infer a friend list from unrelated activity.</p><div class="stack" id="social-person-options"></div></fieldset>
+        <fieldset class="context-fieldset"><legend>Groups</legend><p class="field-help">Select only groups this app needs. Hidden groups should never be enumerated as a shortcut.</p><div class="stack" id="social-group-options"></div></fieldset>
+        <div class="action-row"><button class="button button-primary" id="load-social-context" type="button">Preview selected context</button></div>
+      </section>
+
+      <section class="panel context-result" aria-labelledby="context-result-title">
+        <p class="eyebrow">PREVIEW</p><h2 id="context-result-title">No Social data read yet.</h2>
+        <div id="social-context-result" role="status" aria-live="polite">Nothing selected; no Social context was read.</div>
+      </section>
+      <footer class="site-footer"><span>Shared context · illustrative contract, not a live SDK adapter</span><a class="back-link" href="../">Appathon home</a></footer>
+    </main>
+    <div class="toast" role="status" aria-live="polite" hidden></div>
+  </body>
+</html>

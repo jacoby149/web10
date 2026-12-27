@@ -181,6 +181,9 @@ def effective_config() -> dict:
         "brand_text": "web10",
         "logo_dark": "",
         "logo_light": "",
+        "theme_light": {},
+        "theme_dark": {},
+        "theme_fonts": {},
     }
     saved = get_config()
     for key, value in saved.items():

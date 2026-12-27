@@ -122,11 +122,14 @@ class UnsafeQueryError(Exception):
     rejected and nothing is executed."""
 
 
+def quote_sql_string(value: str) -> str:
+    """Quote a string literal for ClickHouse (escapes quotes, backslashes, and control chars)."""
+    return exp.Literal.string(value).sql(dialect=DIALECT)
+
+
 def _quote_group_ids(group_ids: list[str]) -> str:
-    """Quote group IDs into a SQL ``IN`` list. Group IDs are node-generated
-    (never caller input), so this is safe; the quoting is defense-in-depth
-    against a stray quote."""
-    return ", ".join(f"'{g.replace(chr(39), chr(39) * 2)}'" for g in group_ids)
+    """Quote group IDs into a SQL ``IN`` list using ClickHouse string escaping."""
+    return ", ".join(quote_sql_string(g) for g in group_ids)
 
 
 _IDENT_SAFE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -202,7 +205,7 @@ def _boundary_cte_sql(
         f"SELECT {_CTE_COLUMNS} FROM ("
         f"SELECT {_CTE_COLUMNS}, deleted, "
         f"row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn "
-        f"FROM documents WHERE collection_name = '{service}'{exact_ids}"
+        f"FROM documents WHERE collection_name = {quote_sql_string(service)}{exact_ids}"
         f") WHERE rn = 1 AND deleted = 0"
     )
     # group_id is a partition key: remove whole unreadable histories before
@@ -222,8 +225,8 @@ def _boundary_cte_sql(
         # String) with CANNOT_CONVERT_TYPE (verified on the e2e node).
         return f"SELECT {_CTE_COLUMNS}, CAST(NULL AS Nullable(String)) AS group_id FROM ({dedup_docs}) d WHERE 1 = 0"
     # member_key is node-generated (from the token / "anon"), never caller
-    # input; the quoting is defense-in-depth against a stray quote.
-    mk = member_key.replace(chr(39), chr(39) * 2)
+    # input; quote with ClickHouse escaping (quotes AND backslashes).
+    mk = quote_sql_string(member_key)
     # Block/sharing/hidden filters — ported from _board_base_sql (the same
     # visibility rules as the existing read path), expressed as NOT IN /
     # tuple-NOT IN subqueries so the CTE inlines (see the docstring).
@@ -244,15 +247,15 @@ def _boundary_cte_sql(
         # user_blacklist: hide docs by authors the reader blocked (user-wide).
         f"d.author_key NOT IN (SELECT user_key FROM (SELECT user_key, blocked_key, deleted, "
         f"row_number() OVER (PARTITION BY user_key, blocked_key ORDER BY updated_at DESC, deleted DESC) AS rn "
-        f"FROM user_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = '{mk}') "
+        f"FROM user_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = {mk}) "
         # group_blacklist: hide docs by authors the reader blocked in THIS group.
         f"AND (d.author_key, dg.group_id) NOT IN (SELECT user_key, group_id FROM (SELECT user_key, group_id, blocked_key, deleted, "
         f"row_number() OVER (PARTITION BY user_key, group_id, blocked_key ORDER BY updated_at DESC, deleted DESC) AS rn "
-        f"FROM group_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = '{mk}') "
+        f"FROM group_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = {mk}) "
         # user_group_sharing: hide docs by authors who paused sharing in THIS
         # group (the author's own reads are exempt — "pause sharing without
         # leaving").
-        f"AND NOT (d.author_key != '{mk}' AND (d.author_key, dg.group_id) IN (SELECT user_key, group_id FROM (SELECT user_key, group_id, sharing_enabled, deleted, "
+        f"AND NOT (d.author_key != {mk} AND (d.author_key, dg.group_id) IN (SELECT user_key, group_id FROM (SELECT user_key, group_id, sharing_enabled, deleted, "
         f"row_number() OVER (PARTITION BY user_key, group_id ORDER BY updated_at DESC) AS rn "
         f"FROM user_group_sharing) WHERE rn = 1 AND deleted = 0 AND sharing_enabled = 0)) "
         # group_hidden_docs: hide docs a moderator hid in THIS group.

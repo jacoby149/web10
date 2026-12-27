@@ -18,6 +18,10 @@ __pycache__/
 ui/dist/
 marketing/marketing-ui/dist/
 marketing/web10-social/dist/
+appathon/dist/
+appathon/dist-sites/
+appathon/test-results/
+appathon/playwright-report/
 
 # vite dependency-optimization cache (regenerates on every dev run)
 .vite/
@@ -47,3 +51,6 @@ ui/public/YourOrgsLogo/*
 
 # yt-export
 yt-export/
+
+# pinned ArtCraft web builds (appathon/drive/scripts/fetch-craft.mjs)
+appathon/.craft/

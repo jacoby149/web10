@@ -1,0 +1,35 @@
+@import "@fontsource/gochi-hand";
+
+:root {
+  --bg-solid: #c99a62;
+  --bg:
+    repeating-linear-gradient(92deg, rgb(90 50 15 / 0.07) 0 2px, transparent 2px 9px, rgb(255 235 200 / 0.08) 9px 11px, transparent 11px 23px),
+    linear-gradient(90deg, transparent 49.700%, rgb(70 35 5 / 0.35) 49.800% 50.100%, transparent 50.200%) 0 0 / 420px 100%,
+    linear-gradient(#d3a670, #bb8549);
+  --ink: #3a2411;
+  --font: "Gochi Hand", "Comic Sans MS", cursive;
+  --title: 400 25px/1 var(--font);
+  --focus: #1b62c4;
+  --hover: rgb(255 255 255 / 0.3);
+  --dialog-bg: #fffef8;
+  --dialog-radius: 3px;
+  --dialog-size: 19px;
+  --btn: #1b62c4;
+  --btn-ink: #fff;
+  --btn-radius: 14px 10px 16px 9px;
+}
+.btn { font-size: 19px; }
+#paint-canvas { max-width: 100cqw; max-height: 100cqh; background: #fff; box-shadow: 0 1px 2px rgb(50 25 0 / 0.5), 0 10px 26px rgb(50 25 0 / 0.35); cursor: crosshair; }
+.desk { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 22px; padding-top: 12px; }
+.tools { display: flex; align-items: center; gap: 2px; }
+.tools button { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 12px 9px 13px 8px; background: none; }
+.tools button:hover { background: var(--hover); }
+.tools button[aria-pressed="true"] { background: #fffef8; box-shadow: 0 2px 5px rgb(50 25 0 / 0.35); }
+.tools svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.900; }
+.tools input { width: 76px; height: 44px; margin: 0 0 0 6px; accent-color: var(--ink); }
+.paints { display: grid; padding: 5px 7px; border-radius: 14px; background: #f5f2ea; box-shadow: inset 0 2px 4px rgb(80 50 20 / 0.35), 0 3px 8px rgb(50 25 0 / 0.35); grid-template-columns: repeat(12, auto); gap: 4px; }
+.paints > * { position: relative; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 48% 52% 50% 50% / 52% 47% 53% 48%; background: var(--c); box-shadow: inset 3px 4px 5px rgb(255 255 255 / 0.4), inset -2px -3px 5px rgb(0 0 0 / 0.22); }
+.paints > [aria-pressed="true"] { outline: 3px solid var(--ink); outline-offset: 1px; }
+.paints label { background: conic-gradient(#e33, #ec3, #3b4, #2bd, #34d, #c3c, #e33); cursor: pointer; }
+.paints label input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+@media (max-width: 640px) { .paints { grid-template-columns: repeat(6, 1fr); width: 100%; justify-items: center; } .paints > * { width: 46px; height: 40px; } }

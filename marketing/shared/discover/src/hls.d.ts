@@ -42,7 +42,7 @@ export interface HlsInstance {
 }
 
 export interface HlsStatic {
-  new (): HlsInstance;
+  new (config?: Record<string, unknown>): HlsInstance;
   isSupported(): boolean;
   Events: {
     MANIFEST_PARSED: HlsEventType;

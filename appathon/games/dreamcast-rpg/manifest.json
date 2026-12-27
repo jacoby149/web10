@@ -1,0 +1,29 @@
+{
+  "name": "DreamCast RPG · web10 games",
+  "short_name": "DreamCast RPG",
+  "description": "Explore an infinite seeded 2D world of villages, biomes, battles, and loot upgrades.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0d1118",
+  "theme_color": "#0d1118",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

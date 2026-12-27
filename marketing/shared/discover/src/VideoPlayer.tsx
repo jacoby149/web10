@@ -9,6 +9,7 @@ import { cn } from './utils';
 import { HlsVideoPlayer, HlsRenewalContext, RackMenu, type ManifestRefresh } from './HlsVideoPlayer';
 import { IconBtn } from './ui';
 import { API_ORIGIN, resolveManifestHref } from './config';
+import { createHlsInstance } from './hlsCredentials';
 import type { HlsInstance } from './hls';
 import type { MediaItem } from './types';
 
@@ -336,7 +337,7 @@ export function ImmersiveHls({ manifestUrl, poster, width, height, active = fals
 
     if (window.Hls && window.Hls.isSupported()) {
       const Hls = window.Hls;
-      hls = new Hls();
+      hls = createHlsInstance(Hls);
       hlsRef.current = hls;
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!live) return;

@@ -30,6 +30,23 @@ you from reimplementation due to misalignment. The KB is the root of trust — k
  (answering questions, explaining code, searching), this protocol does not
  apply.
 
+**Luna-only PCOT decision brief:** when the active model identity supplied by
+the harness/session explicitly identifies Luna, and the task modifies files,
+follow `ai-pack/ai-use-theory/luna-pcot-decision-trace.md`: capture the diagnosis
+or hypothesis, compare genuinely viable approaches and their tradeoffs before
+editing, state the choice and expected behavior, and compare actual behavior
+with the original expectation at closeout. This rule does not trigger for Sol,
+Astra, any other model identity, or an unclear/unavailable identity; being a
+GPT/OpenAI model alone is not sufficient. It asks for a concise, user-visible
+PCOT decision summary in an italicized blockquote with a short PCOT activity
+label (for example, “PCOT · comparing approaches”), then put the answer in
+ordinary text with no “Answer” heading; never private step-by-step reasoning or
+routine tool-call narration. For complex decisions, append brief updates as the
+interpretation changes. Keep operator-stated facts, your inferences, decisions,
+and granted authorization distinct; a new related remark does not cancel an
+explicit hold. `AGENTS.md` is declarative, not a runtime model detector: if the
+harness/session does not expose model identity, leave this procedure off.
+
 **Load `ai-pack/ai-security-theory/README.md` before doing security work**
 (hardening, scanning, or a PR changing app -> API credentials or API -> ClickHouse authority — auth, tokens,
 the DB read gate, federation, the SDK's credential surface). Security is
@@ -80,7 +97,9 @@ The tour, in this order:
    `marketing-importing/` (OPS: the headless creator-import pipeline —
     `web10identify` / `web10import` / `web10accountsync`; its README is
     the "how we do it"),
-    `knowledge-base/` (the web10 brain — below),
+      `appathon/` (the static TypeScript/Vite suite: `games/`, `art/`, `hubs/`,
+     `shared/`, and `drive/` — web10 Drive, which stores files on web10),
+     `knowledge-base/` (the web10 brain — below),
     `ai-pack/` (the AI method cartridge — below),
      `ubuntu-deployment/` (server deploy), `e2e/` + `scripts/` (tests +
      helpers).
@@ -94,6 +113,10 @@ The tour, in this order:
     - `changelogs/` — what shipped and why, newest first.
     - `security/` — written security (WS): the invariants (I1–I6), the security
       record, the big-picture backlog, and the scan records.
+    - `scale/` — Scale V2: the two shared request-path wins, a short measured
+      cleanup queue, baselines/receipts/harness. The detailed V1 surface
+      contracts and architecture proposals are archived under `scale/archive/v1/`;
+      the active plan is `strategy/scalability-gains.md`.
  3. **The AI method (the cartridge)** — `ai-pack/`. The portable operating
     method that travels to any repo:
      - `ai-use-theory/` — KB is the root of trust; the pyramid (KB → logs →
@@ -297,6 +320,17 @@ do not privacy-wash D56 or put content/credentials into events or recordings.
   `endpoints/` routers; `settings.py` config.
 - `ui/` — React admin/consent UI.
 - `sdk/` — `wapi.js`, the frontend library apps are built with.
+- `appathon/` — static multi-page TypeScript/Vite suite for small games, art
+  tools, and assistant-friendly hubs. See its README for routes and prototype
+  boundaries;
+  most apps are local-only. `drive/` (web10 Drive) signs in and stores files on
+  web10, and Social shows its files inside posts. The score games publish new
+  personal bests to `web10_game_scores` automatically once the player has signed
+  in and approved (no Save button); DreamCast RPG and Web10 Worlds instead keep
+  stateful worlds on web10 (`web10_dreamcast_worlds` with read-only `?visit=<docId>`,
+  and `web10_worlds` with multiple named saves, per-world `owner`/`builder`/`viewer`/`link`
+  groups, last-write-wins block merging, live WebRTC multiplayer, per-world
+  `web10_world_chat` chat, and teleport to online friends).
 - `api/rtc/` — WebRTC signaling (merged into api; used for P2P data
   channels, e.g. the messages demo).
 - `marketing/` — everything that makes web10 accessible:

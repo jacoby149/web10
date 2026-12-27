@@ -64,7 +64,10 @@ DAU_CAPPED_TASK = 'dau-cache-pair-32-atl1-20261202'
 DAU_CAPPED_SKU = 'g5-32vcpu-64gb-80gb'
 DAU_CAPPED_HOURLY = 1.16559
 DAU_DIVERSE_TASK = 'dau-diverse-900-atl1-20261203'
-DAU_LEDGER_TASKS = (DAU_SLOT_LEDGER_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK, DAU_DIRECT_TASK, DAU_STDOUT_TASK, DAU_LOG_WRITER_TASK, DAU_COMPACT_TASK, DAU_CAPPED_TASK, DAU_DIVERSE_TASK)
+from dau_sizing import TASK as DAU_SIZING_TASK, for_record as sizing  # noqa: E402
+
+DAU_DIVERSE_TASKS = (DAU_DIVERSE_TASK, DAU_SIZING_TASK)
+DAU_LEDGER_TASKS = (DAU_SLOT_LEDGER_TASK, DAU_ATL_LEDGER_TASK, DAU_ASYNC_LEDGER_TASK, DAU_INGRESS_TASK, DAU_DIRECT_TASK, DAU_STDOUT_TASK, DAU_LOG_WRITER_TASK, DAU_COMPACT_TASK, DAU_CAPPED_TASK, *DAU_DIVERSE_TASKS)
 DAU_EXPORT_TASK = 'dau-prepared-store-export'
 DAU_PORTABLE64_TASK = 'dau-portable-64-atl1'
 DAU_PORTABLE64_SKU = 'g5-64vcpu-128gb-80gb'
@@ -99,6 +102,18 @@ def portable_replay(lease):
 
 
 def validate(lease):
+    shape = sizing(lease)
+    if lease.get('dau_memory_rebalance') is not None and (
+            lease.get('dau_memory_rebalance') is not True or lease.get('dau_reader_scale') is not True):
+        raise ValueError('memory rebalance requires the exact scaled reader replay')
+    if lease.get('dau_reader_scale') is not None and (
+            lease.get('dau_reader_scale') is not True or lease.get('dau_peak_only') is not True
+            or lease.get('costfn_task_id') not in DAU_DIVERSE_TASKS or not portable_replay(lease)):
+        raise ValueError('reader scaling requires the exact portable peak replay')
+    if lease.get('dau_peak_only') is not None and (
+            lease.get('dau_peak_only') is not True or lease.get('costfn_task_id') not in DAU_DIVERSE_TASKS
+            or not portable_replay(lease)):
+        raise ValueError('peak-only requires the exact portable 900-reader lease')
     legacy = (lease.get('max_usd') == 2
         and lease.get('deadline', 0) - lease.get('created_epoch', 0) == 14400)
     if task(lease):
@@ -126,6 +141,10 @@ def validate(lease):
             DAU_CAPPED_TASK: (DAU_CAPPED_SKU, DAU_CAPPED_HOURLY),
             DAU_DIVERSE_TASK: (DAU_CAPPED_SKU, DAU_CAPPED_HOURLY)}.get(lease['costfn_task_id'], (DAU_PORTABLE64_SKU, DAU_PORTABLE64_HOURLY))
         budget = DAU_DIVERSE_SECONDS if lease['costfn_task_id'] == DAU_DIVERSE_TASK else DAU_PORTABLE64_SECONDS
+        if shape is not None:
+            sku, hourly = shape.slug, shape.hourly
+            if lease.get('dau_memory_rebalance') is not True or lease.get('dau_reader_scale') is not True:
+                raise ValueError('sizing requires explicit scaled reader and memory admissions')
         hardware = (lease.get('size') == sku and lease.get('hourly_usd') == hourly
             and lease.get('max_usd') == 25 and task(lease)
             and lease.get('budget_deadline') == lease['created_epoch'] + budget)

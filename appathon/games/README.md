@@ -1,0 +1,36 @@
+# Games sequence
+
+These are separate, small web apps in one Appathon workspace. Shared code lives
+in `../shared/`; each game's rules and state stay in its own folder.
+
+## Sequence
+
+1. **Snake** — playable local picnic-blanket game with wrap-edges mode,
+   timed bonus pie, keyboard/touch/swipe controls, pause, restart confirmation,
+   local best score, and tests. (The older connected score demo remains
+   separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
+2. **Bubble Shooter** — playable local hex-grid game with unit and browser tests.
+3. **Tetris** — playable with keyboard/touch, pause, restart confirmation, line scoring, and a local profile link.
+4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.
+5. **Solitaire (Klondike)** — playable with Draw-1/Draw-3 modes, legal moves, undo, auto-complete, and win detection.
+6. **Spider Solitaire** — playable with 1/2/4 suit presets, same-suit sequence moves, hints, undo, and automatic K–A run clears.
+7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, lives, pause, and restart confirmation.
+8. **Diggity Run** — playable Pop-Tart Kitty/Dog audiobook platformer inspired by the 2017 `DiggityDog` project, with word platforms, Web Speech narration, built-in excerpts, custom text, Run/Read modes, and double-jump.
+9. **DreamCast RPG** — playable top-down pixel RPG inspired by the 2015 `DreamCast` repo and `Infinity Boxer` pixel art (Saiyan & Alien), with 4 realms, 10 equipment slots, 10 stats, melee/magic/social combat, and loot-compare upgrades.
+10. **Math Run** — playable multiplication grid runner inspired by the original `Math Run` concept, in Flow mode (passively learning multiplication tables across `R × C` tiled rectangles) with per-table focus (2×–12×).
+11. **Web10 Worlds** — playable voxel building: three seeded worlds, eight wands, day and night,
+    autosave in this browser, world files. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).
+12. **web10 paintball** — playable PG-13 3D ball shooter: eight arenas, customizable floating shapes, bots,
+    ten-minute rounds, invite links, discover-board open lobbies, and web10 WebRTC multiplayer.
+    See [`web10-paintball/NOTES.md`](web10-paintball/NOTES.md).
+
+The separate [`../art/`](../art/) lane holds Voxel Painter, Painter Studio, and
+generative Art Toys. Voxel Painter is a creation tool; Web10 Worlds is the game.
+They have separate formats, folders, and acceptance gates.
+
+Each game has its own look and fills the screen; see `design.md` section 10. Shared
+structure is in `../shared/play.css`, shared behaviour in `../shared/play.ts`.
+
+Each game provides keyboard and touch controls, URL-backed meaningful views, an
+assistant capability contract, and tested restart/empty/error states. Game
+state stays local until the person explicitly chooses to save or share.

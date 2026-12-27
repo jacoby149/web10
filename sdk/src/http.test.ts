@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { authPost, Web10Error } from './http'
+import { authGet, authPost, Web10Error } from './http'
 
 /** Build a Response-like object for a non-2xx API reply. */
 function badResponse(status: number, statusText: string, body: string) {
@@ -82,5 +82,25 @@ describe('authPost error surfacing', () => {
       ),
     )
     await expect(authPost('http://api/v3/signup', {})).rejects.toThrow('field required')
+  })
+
+  it('omits credentials by default and forwards explicit opt-in credentials', async () => {
+    const fetchSpy = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ ok: true }),
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    await authPost('https://api.example.com/v3/read', { service: 'posts' })
+    expect('credentials' in (fetchSpy.mock.calls[0][1] as object)).toBe(false)
+
+    await authPost('https://api.torah.web10.app/v3/read', { service: 'posts' }, 'include')
+    expect(fetchSpy.mock.calls[1][1]).toMatchObject({ credentials: 'include' })
+
+    await authGet('https://api.example.com/v3/groups/by-user', { user: 'alice' })
+    expect('credentials' in (fetchSpy.mock.calls[2][1] as object)).toBe(false)
+
+    await authGet('https://api.torah.web10.app/v3/groups/by-user', { user: 'alice' }, 'include')
+    expect(fetchSpy.mock.calls[3][1]).toMatchObject({ credentials: 'include' })
   })
 })

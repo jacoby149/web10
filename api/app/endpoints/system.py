@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import urllib3
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel, Field
 
 import app.exceptions as exceptions
@@ -217,6 +217,43 @@ def telemetry_config():
         "posthog_replay_enabled": cfg.get("posthog_replay_enabled") is True,
         "posthog_identity_ready": len(settings.POSTHOG_IDENTITY_SECRET) >= 32,
     }
+
+
+@router.get("/theme", tags=["system"])
+def theme_config(request: Request):
+    """Public, read-only, versioned node branding/theme JSON (D60-clean).
+
+    Presentation metadata only — zero credentials or general config. Consumed
+    by Node Settings, logos, titles, and non-CSS clients.
+    """
+    from app.services.theme import build_theme_payload
+
+    payload = build_theme_payload(config_svc.effective_config())
+    etag = payload["etag"]
+    headers = {"ETag": etag, "Cache-Control": "public, max-age=60"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return JSONResponse(content=payload, headers=headers)
+
+
+@router.get("/theme.css", tags=["system"])
+def theme_stylesheet(request: Request):
+    """Public, server-generated CSS custom properties from validated node theme config.
+
+    Emits only allowlisted `--color-*` and `--font-*` custom properties for
+    light and dark modes — never arbitrary CSS, selectors, url(), or @import.
+    Load directly via `<link rel="stylesheet" href="https://api.<node>/theme.css">`
+    for zero-flash white-labeling across any web10 app.
+    """
+    from app.services.theme import build_theme_payload, render_theme_css
+
+    payload = build_theme_payload(config_svc.effective_config())
+    etag = payload["etag"]
+    headers = {"ETag": etag, "Cache-Control": "public, max-age=60"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    css = render_theme_css(payload)
+    return Response(content=css, media_type="text/css; charset=utf-8", headers=headers)
 
 
 class AcquisitionContext(BaseModel):

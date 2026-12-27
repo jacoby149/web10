@@ -1,0 +1,42 @@
+{
+  "contract_version": "appathon-static-preview-0.1",
+  "app": "MusicHub",
+  "status": "static-prototype-only",
+  "purpose": "Explore an assistant-friendly bridge from external music identities to web10 Social.",
+  "available_data": "Clearly labeled local fixtures only.",
+  "provider_connections": "not implemented",
+  "web10_api_calls": false,
+  "external_side_effects": false,
+  "capabilities": [
+    {
+      "id": "list_demo_music_sources",
+      "effect": "read",
+      "status": "fixture-only",
+      "confirmation_required": false
+    },
+    {
+      "id": "list_demo_tracks",
+      "effect": "read",
+      "status": "fixture-only",
+      "provenance_required": true
+    },
+    {
+      "id": "prepare_social_share",
+      "effect": "draft-only",
+      "status": "local-preview-only",
+      "confirmation_required": true
+    },
+    {
+      "id": "publish_social_post",
+      "effect": "public-write",
+      "status": "not-implemented",
+      "confirmation_required": true
+    }
+  ],
+  "boundaries": [
+    "Provider APIs, scopes, and export rights are not assumed equivalent.",
+    "No external music account is connected.",
+    "No listening history is fetched or imported.",
+    "No track or playlist is published by this prototype."
+  ]
+}

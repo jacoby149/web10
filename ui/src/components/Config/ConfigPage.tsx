@@ -8,8 +8,11 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { SecretInput } from '@/components/ui/secret-input';
 import ContactDelivery from './ContactDelivery';
+import BrandingThemeCard from './BrandingThemeCard';
 import ProviderSetupLink, { TwilioCredentialHelp } from './ProviderSetupLink';
-import { Lock, UserPlus, X, Check, Store, ChevronDown } from 'lucide-react';
+import { installNodeTheme } from '@/lib/nodeTheme';
+import { isGateOrigin } from '../../config';
+import { Lock, UserPlus, X, Check, Store, ChevronDown, Trash2 } from 'lucide-react';
 
 function ToggleRow({ label, description, checked, onChange, testId }: {
   label: string; description: string; checked: boolean; onChange: () => void; testId: string;
@@ -70,7 +73,10 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
   const [apps, setApps] = React.useState<AdminApp[]>([]);
   const [appsLoading, setAppsLoading] = React.useState(true);
   const [appsError, setAppsError] = React.useState<string | null>(null);
+  const [appsMessage, setAppsMessage] = React.useState<string | null>(null);
   const [approvingUrl, setApprovingUrl] = React.useState<string | null>(null);
+  const [clearingApps, setClearingApps] = React.useState(false);
+  const [confirmClearUnapproved, setConfirmClearUnapproved] = React.useState(false);
   const [appsExpanded, setAppsExpanded] = React.useState(() =>
     new URLSearchParams(window.location.search).get('approvals') === 'open');
 
@@ -101,8 +107,10 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
     // non-80 port; the origin must carry the same port (mirrors v3ApiOrigin in
     // Interface.tsx). Empty on :80 — the default CI/dev port.
     const port = window.location.port ? `:${window.location.port}` : '';
-    return axios.post(`${protocol}//${provider}${port}${path}`, body, {
+    const targetUrl = `${protocol}//${provider}${port}${path}`;
+    return axios.post(targetUrl, body, {
       headers: { "Content-Type": "application/json" },
+      ...(isGateOrigin(targetUrl) ? { withCredentials: true } : {}),
     });
   };
 
@@ -199,6 +207,16 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
       }
       await configUpdate(update);
       setLoadedConfig({ ...config });
+      if (
+        'brand_text' in update ||
+        'logo_light' in update ||
+        'logo_dark' in update ||
+        'theme_light' in update ||
+        'theme_dark' in update ||
+        'theme_fonts' in update
+      ) {
+        installNodeTheme(Date.now());
+      }
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e: any) {
@@ -210,13 +228,50 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
 
   const setApproval = async (url: string, approved: boolean) => {
     setApprovingUrl(url);
+    setAppsError(null);
+    setAppsMessage(null);
     try {
       await nodePost("/v3/apps/approve", { token: I.v3.state.token, url, approved });
       setApps(prev => prev.map(a => a.url === url ? { ...a, approved } : a));
+      setConfirmClearUnapproved(false);
     } catch (e: any) {
       setAppsError(e.response?.data?.detail || "Failed to update approval.");
     } finally {
       setApprovingUrl(null);
+    }
+  };
+
+  const clearUnapproved = async (targetUrl?: string) => {
+    if (targetUrl) {
+      setApprovingUrl(targetUrl);
+    } else {
+      setClearingApps(true);
+    }
+    setAppsError(null);
+    setAppsMessage(null);
+    try {
+      const payload = targetUrl
+        ? { token: I.v3.state.token, url: targetUrl }
+        : { token: I.v3.state.token };
+      const resp = await nodePost("/v3/apps/clear-unapproved", payload);
+      const cleared = Number(resp.data?.cleared ?? (targetUrl ? 1 : pendingCount));
+      console.log('[auth-ui] cleared unapproved apps', { scope: targetUrl ? 'single' : 'all', cleared });
+      if (targetUrl) {
+        setApps(prev => prev.filter(a => a.url !== targetUrl));
+        setAppsMessage(cleared > 0 ? "Cleared unapproved request. It will re-request next time the app is used." : "No unapproved request found to clear.");
+      } else {
+        setApps(prev => prev.filter(a => a.approved));
+        setConfirmClearUnapproved(false);
+        setAppsMessage(`Cleared ${cleared} unapproved ${cleared === 1 ? "app" : "apps"}. Active apps will re-request next time they are used.`);
+      }
+    } catch (e: any) {
+      setAppsError(e.response?.data?.detail || "Failed to clear unapproved apps.");
+    } finally {
+      if (targetUrl) {
+        setApprovingUrl(null);
+      } else {
+        setClearingApps(false);
+      }
     }
   };
 
@@ -379,6 +434,64 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
                 </div>
               )}
 
+              {appsMessage && (
+                <div className="rounded border border-border bg-elevated p-3 text-xs text-muted-foreground" role="status" data-testid="config-apps-message">
+                  {appsMessage}
+                </div>
+              )}
+
+              {!appsLoading && pendingCount > 0 && (
+                <div className="flex flex-col gap-2 rounded-sm border border-border bg-card/60 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+                  {confirmClearUnapproved ? (
+                    <>
+                      <p className="min-w-0 text-xs text-foreground">
+                        Clear {pendingCount} unapproved {pendingCount === 1 ? "app" : "apps"}? Approved apps stay, and active apps will re-request next time they are used.
+                      </p>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={clearingApps}
+                          onClick={() => setConfirmClearUnapproved(false)}
+                          data-testid="config-apps-clear-cancel"
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="destructive"
+                          size="sm"
+                          disabled={clearingApps}
+                          onClick={() => clearUnapproved()}
+                          data-testid="config-apps-clear-confirm"
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" strokeWidth={1.5} />
+                          {clearingApps ? "Clearing…" : `Clear ${pendingCount}`}
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="min-w-0 text-xs text-muted-foreground">
+                        Remove stale pending requests. Apps re-request automatically next time they are opened.
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={clearingApps || approvingUrl !== null}
+                        onClick={() => {
+                          setAppsMessage(null);
+                          setConfirmClearUnapproved(true);
+                        }}
+                        data-testid="config-apps-clear-button"
+                      >
+                        <Trash2 className="mr-1 h-3.5 w-3.5" strokeWidth={1.5} />
+                        Clear unapproved ({pendingCount})
+                      </Button>
+                    </>
+                  )}
+                </div>
+              )}
+
               {appsLoading ? (
                 <Skeleton className="h-20 w-full" />
               ) : apps.length === 0 ? (
@@ -388,19 +501,22 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
                   {apps.map((app) => (
                     <div
                       key={app.url}
-                      className="flex items-center justify-between rounded-sm border border-border bg-elevated px-3 py-2"
+                      className="flex flex-col gap-2 rounded-sm border border-border bg-elevated px-3 py-2 sm:flex-row sm:items-center sm:justify-between"
                       data-testid={`config-app-row-${app.url}`}
                     >
                       <div className="min-w-0">
-                        <div className="truncate font-mono text-sm text-foreground">
+                        <div className="break-all font-mono text-sm text-foreground">
                           {app.name || app.url}
                         </div>
-                        <div className="truncate text-xs text-muted-foreground">
-                          {app.url}
-                          {app.rating_count ? ` · ${app.rating_average}★ (${app.rating_count})` : ''}
-                        </div>
+                        {(app.name || app.rating_count) ? (
+                          <div className="break-all text-xs text-muted-foreground">
+                            {app.name ? app.url : ''}
+                            {app.name && app.rating_count ? ' · ' : ''}
+                            {app.rating_count ? `${app.rating_average}★ (${app.rating_count})` : ''}
+                          </div>
+                        ) : null}
                       </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center justify-end gap-2">
                         {app.approved ? (
                           <>
                             <span className="text-xs text-success" data-testid={`config-app-status-${app.url}`}>
@@ -409,7 +525,7 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
                             <Button
                               variant="outline"
                               size="sm"
-                              disabled={approvingUrl === app.url}
+                              disabled={approvingUrl === app.url || clearingApps}
                               onClick={() => setApproval(app.url, false)}
                               data-testid={`config-app-unapprove-${app.url}`}
                             >
@@ -422,9 +538,20 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
                               Pending
                             </span>
                             <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={approvingUrl === app.url || clearingApps}
+                              onClick={() => clearUnapproved(app.url)}
+                              aria-label={`Clear ${app.url}`}
+                              data-testid={`config-app-clear-${app.url}`}
+                            >
+                              <Trash2 className="mr-1 h-3.5 w-3.5" strokeWidth={1.5} />
+                              Clear
+                            </Button>
+                            <Button
                               variant="brand"
                               size="sm"
-                              disabled={approvingUrl === app.url}
+                              disabled={approvingUrl === app.url || clearingApps}
                               onClick={() => setApproval(app.url, true)}
                               data-testid={`config-app-approve-${app.url}`}
                             >
@@ -458,6 +585,8 @@ function ConfigPage({ I }: { I: Record<string, any> }) {
               </Field>
             </CardContent>
           </Card>
+
+          <BrandingThemeCard config={config || {}} updateField={updateField} />
 
           <Card data-testid="config-telemetry-card">
             <CardHeader>

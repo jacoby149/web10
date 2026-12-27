@@ -1,3 +1,4 @@
+import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { MediaPostDraft, UploadAction, UploadTask } from '@/components/Uploads/uploadState';
@@ -10,7 +11,7 @@ import { ensureCloseFriends, ensureFollowers, getDiscoverGroupId } from '@/data/
 import { actingPostGroups } from '@/data/actingIdentity';
 import type { resumableTransfer as TransferFactory } from '@/lib/resumableTransfer';
 import { uploadAttempt } from '@/lib/uploadSession';
-import { API_ORIGIN } from '@/lib/origins';
+import { API_ORIGIN, gateFetchInit } from '@/lib/origins';
 import { useComposer } from './ComposerContext';
 import { toast } from '@/components/shared/Toast';
 import { mentionedUsernames } from '@/data/mentions';
@@ -33,16 +34,32 @@ function createIntent(row: SavedUpload): DeferredIntent {
   // videos, so they never reached the Music tab. Same rule as the composer's
   // standard path (PostComposer's composerTags).
   const tags: string[] = [];
-  if (draft.width < draft.height) tags.push('short');
-  if (draft.markAsPodcast) tags.push('podcast');
-  else if (draft.markAsMusic) tags.push('music');
+  if (isTorahProfile()) {
+    if (isDurationShortVideo({ mime_type: row.file.type || 'video/mp4', duration_seconds: draft.duration })) tags.push('short');
+    if (draft.markAsPodcast) tags.push('podcast');
+    else if (draft.contentKind === 'shiur') tags.push('shiur');
+    else if (draft.contentKind === 'music') tags.push('music');
+  } else {
+    if (draft.width < draft.height) tags.push('short');
+    if (draft.markAsPodcast) tags.push('podcast');
+    else if (draft.markAsMusic) tags.push('music');
+  }
   return { service: 'posts', groups: [...draft.groups], author_as: draft.authorAs,
     body: { title: draft.title || undefined, text: draft.text, mention_usernames: mentionedUsernames(draft.text), visibility: draft.visibility,
       ...(draft.locationName ? { location: { name: draft.locationName } } : {}),
+      ...(draft.contentKind ? { content_kind: draft.contentKind } : {}),
       media_refs: row.media_doc_id ? [row.media_doc_id] : [], tags: tags.length ? tags : undefined },
     ad_preference: draft.pinnedAdId ? { mode: 'pinned', target: draft.pinnedAdId } : { mode: 'none' } };
 }
 function service(row: SavedUpload) { return row.draft.visibility === 'public' ? 'public_media' : 'media'; }
+
+/** `/feed?compose=1&url=…` lets another web10 app start a post. The person still reviews and posts it. */
+export function sharedLink(value: string | null): string | undefined {
+  try {
+    const url = new URL(value ?? '');
+    return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && url.href.length <= 2000 ? url.href : undefined;
+  } catch { return undefined; }
+}
 
 export function UploadProvider({ children, sessionKey }: { children: ReactNode; sessionKey: string }) {
   const navigate = useNavigate();
@@ -222,7 +239,8 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
       discovering = true;
       console.log('[upload] capability discovery started');
       try {
-        const response = await fetch(`${API_ORIGIN}/v3/media/uploads/capabilities`);
+        const capabilitiesUrl = `${API_ORIGIN}/v3/media/uploads/capabilities`;
+        const response = await fetch(capabilitiesUrl, gateFetchInit(capabilitiesUrl));
         if (!response.ok) throw new Error('Upload capability discovery unavailable');
         const capability = await response.json();
         if (cancelled) return;
@@ -250,7 +268,8 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
     if (key !== lastOwner.current) { lastOwner.current = key; if (available.current) void hydrate(true); }
   }, [sessionKey]);
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('compose') === '1' && currentUploadIdentity()) openComposer();
+    const params = new URLSearchParams(location.search);
+    if (params.get('compose') === '1' && currentUploadIdentity()) openComposer({ draftText: sharedLink(params.get('url')) });
   }, [location.search, sessionKey]);
   useEffect(() => {
     const changed = () => {

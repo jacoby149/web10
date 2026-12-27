@@ -3,6 +3,7 @@ import { hasMediaRecovery, mayStartPreview, recoverMediaUrl } from './mediaRecov
 import { useMediaPlaybackBudget } from './mediaVisibility';
 import { getVideoMuted, useVideoSound } from './videoSound';
 import { useEffect, useRef, useState } from 'react';
+import { createHlsInstance } from './hlsCredentials';
 import { Volume2, VolumeX } from 'lucide-react';
 import { cn } from './utils';
 import { IconBtn } from './ui';
@@ -382,7 +383,7 @@ export function HoverVideo({ media, poster, testId, className, onTime, onPlaying
       LOG('attach — hls');
       if (window.Hls && window.Hls.isSupported()) {
         const Hls = window.Hls;
-        hls = new Hls();
+        hls = createHlsInstance(Hls);
         hlsRef.current = hls;
         hls.on(Hls.Events.ERROR, (_e, data) => {
           if (!live) return;

@@ -1,6 +1,7 @@
 """Provision the one admitted private destination for the DAU portable trial."""
 import argparse
 from datetime import UTC, datetime
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import uuid
 
 import arm_f_cloud as cloud
 from dau_serving_bundle import SLOT_COMPARISON
+from dau_sizing import ARMS
 from engagement_window import TASK_RULES, SECONDS
 
 RETAINED_VOLUME = 'bbd0d48e-ec81-11f1-a890-cef675e63d49'
@@ -22,15 +24,30 @@ def one(*args):
 
 
 def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, async_ledger=False, ingress_ledger=False,
-            direct_ingress=False, defer_stdout=False, log_writer=False, compact=False, capped32=False, diverse=False):
+            direct_ingress=False, defer_stdout=False, log_writer=False, compact=False, capped32=False, diverse=False,
+            diverse_replay=False, reader_scale=False, memory_rebalance=False, sizing_arm=None, sizing_preflight_only=False):
+    if bool(sizing_arm) != sizing_preflight_only:
+        raise ValueError('a fresh sizing lease is limited to HTTP/native preflight')
     source = json.loads(source_file.read_bytes())
     cloud.validate(source)
     cloud.account(source)
-    successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress or defer_stdout or log_writer or compact or capped32 or diverse
+    if diverse_replay and (not diverse or source.get('costfn_task_id') != cloud.DAU_DIVERSE_TASK):
+        raise ValueError('peak-only replay requires the closed 900-reader predecessor')
+    if reader_scale and not diverse_replay:
+        raise ValueError('reader scaling requires peak-only replay')
+    if memory_rebalance and (not reader_scale or source.get('dau_reader_scale') is not True):
+        raise ValueError('memory rebalance requires the stopped scaled-reader predecessor')
+    successor = slot_comparison or handler_ledger or async_ledger or ingress_ledger or direct_ingress or defer_stdout or log_writer or compact or capped32 or diverse or sizing_arm
     if successor:
-        previous = (625731343 if diverse else 625625746 if capped32 else 625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
+        previous = (626985935 if memory_rebalance else 626237680 if reader_scale else 625965033 if diverse_replay else 625731343 if diverse else 625625746 if capped32 else 625601882 if compact else 625380910 if log_writer else 625242667 if defer_stdout else 625223141 if direct_ingress else 625114403 if ingress_ledger
             else 625037518 if async_ledger else 624860780 if handler_ledger else 624785188)
-        if not (cloud.portable_replay(source) and source.get('droplet_id') == previous and source.get('cleanup_verified')):
+        if sizing_arm == '500k':
+            predecessor = source.get('droplet_id') == 627423160 and source.get('dau_memory_rebalance') is True
+        elif sizing_arm == '1m':
+            predecessor = source.get('costfn_task_id') == cloud.DAU_SIZING_TASK and source.get('dau_sizing_arm') == '500k'
+        else:
+            predecessor = source.get('droplet_id') == previous
+        if not (cloud.portable_replay(source) and predecessor and source.get('cleanup_verified')):
             raise ValueError('closed Atlanta predecessor required for the slot comparison')
         volume = one('compute', 'volume', 'get', RETAINED_VOLUME)
         if (volume['id'], volume['name'], volume['region']['slug'], volume['size_gigabytes']) != (
@@ -42,13 +59,15 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
     if any(successor or not cloud.owned(row, source) for row in rows):
         raise ValueError('unexpected existing droplet; refusing to start another trial')
     sizes = cloud.api('compute', 'size', 'list')
-    sku = cloud.DAU_CAPPED_SKU if (capped32 or diverse) else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU
+    sku = ARMS[sizing_arm].slug if sizing_arm else cloud.DAU_CAPPED_SKU if (capped32 or diverse) else cloud.DAU_COMPACT_SKU if compact else cloud.DAU_PORTABLE64_SKU
     spec = {cloud.DAU_CAPPED_SKU: (32, 65536, 80, cloud.DAU_CAPPED_HOURLY),
         cloud.DAU_COMPACT_SKU: (16, 32768, 80, cloud.DAU_COMPACT_HOURLY)}.get(sku, (64, 131072, 80, cloud.DAU_PORTABLE64_HOURLY))
+    if sizing_arm:
+        spec = ARMS[sizing_arm].provider_spec
     shape, = [item for item in sizes if item['slug'] == sku]
     if (shape['vcpus'], shape['memory'], shape['disk'], shape['price_hourly']) != spec or (
             not shape['available'] or 'atl1' not in shape['regions']):
-        raise ValueError('admitted Atlanta 64-vCPU SKU differs from provider offer')
+        raise ValueError('admitted Atlanta SKU differs from the provider offer')
     name = 'web10-fanout-f-' + uuid.uuid4().hex[:12]
     private = Path.home() / '.local/state/web10-research' / name
     private.mkdir(mode=0o700)
@@ -81,6 +100,25 @@ def prepare(source_file, state, *, slot_comparison=False, handler_ledger=False, 
         lease['cache_arm'] = 'on'
     if diverse:
         lease['costfn_task_id'] = cloud.DAU_DIVERSE_TASK
+    if diverse_replay:
+        from dau_slot_portable import MANIFEST
+
+        lease.update(dau_peak_only=True, export_sha256=MANIFEST)
+    if reader_scale:
+        lease['dau_reader_scale'] = True
+    if memory_rebalance:
+        address = subprocess.check_output(['curl', '-4fsS', '--max-time', '10',
+            'https://checkip.amazonaws.com'], text=True).strip()
+        lease.update(dau_memory_rebalance=True, ssh_source_cidr=str(ipaddress.IPv4Address(address)) + '/32')
+    if sizing_arm:
+        from dau_slot_portable import MANIFEST
+
+        address = subprocess.check_output(['curl', '-4fsS', '--max-time', '10',
+            'https://checkip.amazonaws.com'], text=True).strip()
+        lease.update(costfn_task_id=cloud.DAU_SIZING_TASK, dau_sizing_arm=sizing_arm,
+            dau_sizing_preflight_only=True,
+            dau_peak_only=True, dau_reader_scale=True, dau_memory_rebalance=True, export_sha256=MANIFEST,
+            ssh_source_cidr=str(ipaddress.IPv4Address(address)) + '/32')
     cloud.validate(lease)
     cloud.save(private / 'lease.json', lease)
     cloud.save(state, dict(root=str(private), lease=str(private / 'lease.json')))
@@ -146,8 +184,23 @@ def main():
     parser.add_argument('--compact', action='store_true')
     parser.add_argument('--capped32', action='store_true')
     parser.add_argument('--diverse', action='store_true')
+    parser.add_argument('--diverse-replay', action='store_true')
+    parser.add_argument('--reader-scale', action='store_true')
+    parser.add_argument('--memory-rebalance', action='store_true')
+    parser.add_argument('--sizing-arm', choices=tuple(ARMS))
+    parser.add_argument('--sizing-preflight-only', action='store_true')
     args = parser.parse_args()
-    if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger, args.direct_ingress, args.defer_stdout, args.log_writer, args.compact, args.capped32, args.diverse)) > 1:
+    if bool(args.sizing_arm) != args.sizing_preflight_only:
+        from dau_sizing import PAUSED
+
+        parser.error(PAUSED)
+    if args.memory_rebalance:
+        args.reader_scale = True
+    if args.reader_scale:
+        args.diverse_replay = True
+    if args.diverse_replay:
+        args.diverse = True
+    if sum((args.slot_comparison, args.handler_ledger, args.async_ledger, args.ingress_ledger, args.direct_ingress, args.defer_stdout, args.log_writer, args.compact, args.capped32, args.diverse, bool(args.sizing_arm))) > 1:
         parser.error('choose one experiment')
     os.umask(0o077)
     if args.state.exists():
@@ -157,7 +210,12 @@ def main():
         private, lease = prepare(args.source_lease, args.state, slot_comparison=args.slot_comparison,
             handler_ledger=args.handler_ledger, async_ledger=args.async_ledger, ingress_ledger=args.ingress_ledger,
             direct_ingress=args.direct_ingress, defer_stdout=args.defer_stdout, log_writer=args.log_writer, compact=args.compact,
-            capped32=args.capped32, diverse=args.diverse)
+            capped32=args.capped32, diverse=args.diverse, diverse_replay=args.diverse_replay,
+            reader_scale=args.reader_scale, memory_rebalance=args.memory_rebalance, sizing_arm=args.sizing_arm,
+            sizing_preflight_only=args.sizing_preflight_only)
+    from dau_sizing import require_preflight_only
+
+    require_preflight_only(lease, args.sizing_preflight_only)
     cloud.validate(lease)
     cloud.account(lease)
     if not cloud.portable_replay(lease) or lease.get('cancelled'):
@@ -182,6 +240,14 @@ def main():
         raise ValueError('stored lease does not match the requested cache pair')
     if (lease.get('costfn_task_id') == cloud.DAU_DIVERSE_TASK) != args.diverse:
         raise ValueError('stored lease does not match the requested distinct-reader experiment')
+    if lease.get('dau_sizing_arm') != args.sizing_arm:
+        raise ValueError('stored lease does not match the named sizing arm')
+    if bool(lease.get('dau_peak_only')) != (args.diverse_replay or bool(args.sizing_arm)):
+        raise ValueError('stored lease does not match peak-only replay')
+    if bool(lease.get('dau_reader_scale')) != (args.reader_scale or bool(args.sizing_arm)):
+        raise ValueError('stored lease does not match reader scaling')
+    if bool(lease.get('dau_memory_rebalance')) != (args.memory_rebalance or bool(args.sizing_arm)):
+        raise ValueError('stored lease does not match memory rebalance')
     if not lease.get('droplet_id'):
         create(private, lease)
     if not (private / 'host.json').exists():

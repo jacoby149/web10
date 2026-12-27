@@ -26,12 +26,26 @@ ARG VITE_API_ORIGIN
 ARG VITE_AUTH_ORIGIN
 ARG VITE_RTC_ORIGIN
 ARG VITE_GIT_COMMIT
+ARG VITE_GATE_CREDENTIALS
+ARG VITE_GATE_MEDIA_ORIGIN
+ARG VITE_CONTENT_PROFILE
+ARG VITE_DRIVE_URL
 ENV VITE_API_ORIGIN=$VITE_API_ORIGIN \
     VITE_AUTH_ORIGIN=$VITE_AUTH_ORIGIN \
     VITE_RTC_ORIGIN=$VITE_RTC_ORIGIN \
-    VITE_GIT_COMMIT=$VITE_GIT_COMMIT
+    VITE_GIT_COMMIT=$VITE_GIT_COMMIT \
+    VITE_GATE_CREDENTIALS=$VITE_GATE_CREDENTIALS \
+    VITE_GATE_MEDIA_ORIGIN=$VITE_GATE_MEDIA_ORIGIN \
+    VITE_CONTENT_PROFILE=$VITE_CONTENT_PROFILE \
+    VITE_DRIVE_URL=$VITE_DRIVE_URL
 
 RUN bun run build
+
+# Vite copies public/ file modes from the build environment. A private umask
+# (ops boxes run 077) leaves dist files owner-only, and the non-root nginx
+# worker then 403s every static asset. Normalize before the runtime stage.
+RUN find dist -type d -exec chmod 0755 {} + && \
+    find dist -type f -exec chmod 0644 {} +
 
 FROM ghcr.io/jacoby149/base-nginx:alpine
 # The link-preview server (the social-specific tail of the generic

@@ -1478,7 +1478,6 @@ describe('GroupDetailScreen', () => {
           { _id: 'mp4', text: 'p4', author_username: 'carol', created_at: new Date().toISOString(), media_refs: ['m4'] },
         ],
         hasMore: false,
-        total: 4,
       } as never);
     vi.mocked(resolveMediaRefs).mockResolvedValue([
       { _id: 'm1', url: 'http://x/m1.png', mime_type: 'image/png', created_at: '' },
@@ -1503,8 +1502,9 @@ describe('GroupDetailScreen', () => {
     await waitFor(() => {
       expect(screen.getAllByTestId('group-media-cell').length).toBe(4);
     });
-    // Page 2 was fetched at offset 2 (page one's length).
+    // Page 2 was fetched at offset 2 (page one's length) and keeps page 1's total.
     expect(readGroupMediaPage).toHaveBeenLastCalledWith(GROUP_ID, 24, 2);
+    expect(screen.getByTestId('group-media-count')).toHaveTextContent('4 photos');
   });
 
   it('the media grid shows the empty state when the group has no media posts', async () => {

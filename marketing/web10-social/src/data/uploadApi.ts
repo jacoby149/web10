@@ -1,5 +1,5 @@
 import { decodeJwt, readTokenCookie, type V3Document } from 'web10-npm';
-import { API_ORIGIN } from '@/lib/origins';
+import { API_ORIGIN, gateFetchInit } from '@/lib/origins';
 import { uploadAttempt } from '@/lib/uploadSession';
 
 export interface UploadIdentity { node: string; provider: string; username: string }
@@ -59,10 +59,11 @@ export function createUploadApi(owner: UploadIdentity, attempt: ReturnType<typeo
   async function call<T>(operation: string, body: Record<string, unknown>, family = 'media/uploads'): Promise<T> {
     const token = credential();
     console.log('[upload] request started', { operation });
-    const response = await fetch(`${configuredNode}/v3/${family}/${operation}`, {
+    const url = `${configuredNode}/v3/${family}/${operation}`;
+    const response = await fetch(url, gateFetchInit(url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ ...body, token }), signal: attempt.signal,
-    });
+    }));
     check();
     const payload = await response.json();
     check();

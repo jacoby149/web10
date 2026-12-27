@@ -1,0 +1,22 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Spider Solitaire",
+  "status": "local-playable-game",
+  "purpose": "Play Spider Solitaire with 1, 2, or 4 suit presets, sequence moves, hints, and undo locally.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_deal", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "move_sequence", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "deal_row", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "hint", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "undo_move", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "restart_deal", "effect": "replace-local-deal", "confirmation_required": true },
+    { "id": "publish_result", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Cards, moves, and score exist only in the current page session.",
+    "No web10 profile, friend, group, provider, or API is accessed.",
+    "Starting a new deal discards an active deal only after confirmation."
+  ]
+}
