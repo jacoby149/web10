@@ -4,22 +4,22 @@
   "sources": {
     "feed": {
       "path": "marketing/web10-social/src/data/feed.ts",
-      "sha256": "6e56738d94d9d760ab1f9c2cab2bebf81ebeeede7097de316f52070008f38a93"
+      "sha256": "1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe"
     },
     "sdk": {
       "path": "sdk/src/v3.ts",
-      "sha256": "aad8e959040f3bdb813166eb00071225441f8e5acf1a146ac0175254e5a191f1"
+      "sha256": "7351f2fef412ec9a58e92d5cbe3e70932a82e208ac72ce9f2e84d66a69fa9177"
     },
     "posts": {
       "path": "marketing/web10-social/src/data/posts.ts",
-      "sha256": "150ceeb310a3cc2fd82c869e97e4620e7c15d1e9c56680da6f6e80786a48b7b4"
+      "sha256": "3836ff9e72e53a3fef28303a3c21e557e76d108462543ce9c3850ae5ff0ec145"
     },
     "types": {
       "path": "marketing/web10-social/src/data/types.ts",
-      "sha256": "571714fc5d3bf89b576394ca9b614ce7959e3ff564932c9973dc2e220c3587cb"
+      "sha256": "fc4e0bdcca0510c12d8a17c9f72ab7ccc2a4ec392db1956088c2fb34813acfe2"
     }
   },
-  "capture_sha256": "59a5ade8e797f684c0d20f72fa79c231992c622ec67d827cbaae2a91d6e7bd9d",
+  "capture_sha256": "e94684afac12cbab9d626f45f8e03a5f160aab9d15c03398d094327a9ddbc87e",
   "preset": "Newest",
   "cursor": null,
   "display_limit": 20,

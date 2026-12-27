@@ -1,3 +1,4 @@
+import { isTorahProfile } from '@/lib/contentProfile';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Play, Search, X, Loader2 } from 'lucide-react';
@@ -183,7 +184,7 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
         <div className="flex flex-col items-center gap-2 text-center px-6">
           <p className="text-sm font-medium text-foreground">No shorts yet</p>
           <p className="text-xs text-muted-foreground max-w-52">
-            Vertical videos (9:16) you post will appear here.
+            {isTorahProfile() ? 'Short videos (under 10 minutes) you post will appear here.' : 'Vertical videos (9:16) you post will appear here.'}
           </p>
           {tuned.enabled && tuned.hasMore && <button type="button" disabled={tuned.loading} onClick={tuned.next} className="min-h-11 rounded border border-border px-4 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring">Look for more shorts</button>}
         </div>
@@ -240,7 +241,9 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
           shrinks. Explicit breakpoints (not auto-fill) so the desktop always
           lands on 4 columns regardless of the gap math. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {visibleShorts.map((short) => (
+        {visibleShorts.map((short) => {
+          const isLandscapeShort = isTorahProfile() && !!short.media.width && !!short.media.height && short.media.width >= short.media.height;
+          return (
           <button
             key={surfaceKey(short.post)}
             type="button"
@@ -248,7 +251,7 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
             data-replay-private={short.post.visibility !== 'public' ? '' : undefined}
             aria-label={`Watch short by ${postAuthor(short.post).name}`}
             onClick={() => { const next = new URLSearchParams(searchParams); if (short.post.source_origin) next.set('source', short.post.source_origin); navigate({ pathname: `/shorts/${encodeURIComponent(short.post._id || '')}`, search: next.toString() }); }}
-            className="relative aspect-[9/16] w-full bg-elevated overflow-hidden rounded-lg group cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-left"
+            className={`relative ${isLandscapeShort ? 'aspect-video' : 'aspect-[9/16]'} w-full bg-elevated overflow-hidden rounded-lg group cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-left`}
           >
             {/* The hover preview (the Video wall's "best of both worlds",
                 applied to the 9:16 wall): the poster at rest, the clip playing
@@ -297,7 +300,8 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
               )}
             </div>
           </button>
-        ))}
+          );
+        })}
       </div>
       {/* The infinite-scroll sentinel (triggers loadMore when it scrolls in).
           Only rendered for the plain wall browse (no active ?q=) — with a

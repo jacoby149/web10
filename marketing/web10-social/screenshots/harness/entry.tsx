@@ -169,6 +169,7 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
       : screen === 'discover' ? discoverUrl('/discover')
       : screen === 'video' ? '/video'
        : screen === 'music' ? '/music'
+       : screen === 'shiurim' ? '/shiurim'
        : screen === 'podcasts' ? '/podcasts'
        : screen === 'podcasts-player' ? '/podcasts?track=episode-1&panel=player'
       : screen === 'music-saved' ? '/music?view=saved'
@@ -254,6 +255,7 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
           <Route path="/discover" element={<DiscoverScreen />} />
           <Route path="/video" element={<DiscoverScreen />} />
           <Route path="/music" element={<MusicScreen />} />
+          <Route path="/shiurim" element={<MusicScreen key="shiur" tag="shiur" />} />
           <Route path="/podcasts" element={<MusicScreen key="podcast" tag="podcast" />} />
           <Route path="/hot-gossip" element={<DiscoverScreen />} />
           <Route path="/watch/:postId" element={<WatchScreen />} />

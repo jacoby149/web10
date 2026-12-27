@@ -1,3 +1,4 @@
+import { parseContentKind, type ContentKind } from '../lib/contentProfile';
 import type { V3Document, V3FeedPost } from './v3';
 import type { KnobState } from '@/lib/powerMean';
 import { partitionShortMedia } from '@web10/discover/feed-query';
@@ -65,6 +66,8 @@ export interface PostRecord {
    * filter on it. Absent on pre-D110 posts (the empty set of syntax).
    */
   hashtags?: string[];
+  /** Optional content kind stored on media posts (`shiur` | `music` | `general`). */
+  content_kind?: ContentKind;
   mentions?: PostMention[];
   encrypted?: boolean;
   /**
@@ -176,6 +179,7 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
     // parsed the markdown), opaque to the node — mapped exactly like the
     // body-carried fields (never from the doc `tags` column).
     hashtags: Array.isArray(body.hashtags) ? body.hashtags.filter((tag): tag is string => typeof tag === 'string' && /^[a-z0-9_]{1,30}$/.test(tag)) : undefined,
+    content_kind: parseContentKind(body.content_kind),
     mentions: (body.mentions as PostMention[]) || undefined,
     encrypted: body.encrypted as boolean,
     // A repost (reposts.md): the doc_id of the post this one reposts. Absent

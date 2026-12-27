@@ -748,24 +748,50 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     return post<T>(`${apiOrigin}/v3/${action}`, { ...body, token })
   }
 
+  // Resolve the canonical app root for App Store registration (D47/D49).
+  // When the page declares a same-origin `<link rel="manifest">`, its
+  // directory IS the app root — so SPA routes like `/u/alice/p/123` collapse
+  // to `/` while subpath apps like `/docs/notes/manifest.json` stay at
+  // `/docs/notes/`. Without a manifest link (or if cross-origin/invalid), fall
+  // back to the current URL minus query/fragment with trailing `/index.html`
+  // collapsed to its directory.
+  function resolveAppRegisterUrl(): string {
+    const rawUrl = window.location.href.split(/[?#]/)[0]
+    const fallback = rawUrl.replace(/\/index\.html$/, '/')
+    if (typeof document === 'undefined' || typeof document.querySelector !== 'function') {
+      return fallback
+    }
+    try {
+      const manifestHref = document.querySelector('link[rel="manifest"]')?.getAttribute('href')?.trim()
+      if (!manifestHref) return fallback
+      const pageUrl = new URL(window.location.href)
+      const base = document.baseURI || window.location.href
+      const manifestUrl = new URL(manifestHref, base)
+      if ((manifestUrl.protocol !== 'http:' && manifestUrl.protocol !== 'https:') || manifestUrl.origin !== pageUrl.origin) {
+        return fallback
+      }
+      manifestUrl.search = ''
+      manifestUrl.hash = ''
+      const lastSlash = manifestUrl.pathname.lastIndexOf('/')
+      manifestUrl.pathname = lastSlash >= 0 ? manifestUrl.pathname.slice(0, lastSlash + 1) : '/'
+      return manifestUrl.href
+    } catch {
+      return fallback
+    }
+  }
+
   // D49: register this app with the node's app store (best-effort). The
-  // identity is the full URL, path included (a path is an app, D47) — query
-  // and fragment stripped. The token rides along when present so the node can
-  // attribute the visit to a real user (anon pings are dropped at ingest).
-  // Fire-and-forget: registration must never block or break app init. The
-  // node gates to 1 counted visit per (app, user) per 3h, so re-firing on
-  // sign-in is safe (the server dedupes).
+  // identity is the app's canonical URL (derived from `<link rel="manifest">`
+  // when present, D47) — query and fragment stripped. The token rides along
+  // when present so the node can attribute the visit to a real user (anon
+  // pings are dropped at ingest). Fire-and-forget: registration must never
+  // block or break app init. The node gates to 1 counted visit per (app, user)
+  // per 3h, so re-firing on sign-in is safe (the server dedupes).
   function pingAppRegister(): void {
     if (typeof window === 'undefined' || typeof window.location?.href !== 'string') return
     try {
       const token = state.token ?? readTokenCookie()
-      // Canonical app identity (D47): the full URL minus query/fragment,
-      // with a trailing /index.html collapsed to the directory — the
-      // directory IS the app (index.html is just how the server serves it).
-      // Without the collapse, loading a demo via its /index.html link forks
-      // the identity into a second store entry whose manifest lookup 404s.
-      const rawUrl = window.location.href.split(/[?#]/)[0]
-      const url = rawUrl.replace(/\/index\.html$/, '/')
+      const url = resolveAppRegisterUrl()
       const body: Record<string, unknown> = { url }
       if (token) body.token = token
       fetch(`${apiOrigin}/v3/apps/register`, {

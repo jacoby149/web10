@@ -8,7 +8,7 @@ import { driveFiles } from './drive/vite-plugin.ts'
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
 const gameContracts = ['snake', 'bubble-shooter', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
-const artContracts = ['voxel-painter', 'painter-studio', 'art-toys']
+const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
 
 export default defineConfig({
@@ -19,7 +19,7 @@ export default defineConfig({
     enforce: 'post',
     generateBundle(_options, bundle) {
       for (const [fileName, chunk] of Object.entries(bundle)) {
-        if (chunk.type === 'asset' && /^(games|art)\/[^/]+\/index\.html$/.test(fileName) && typeof chunk.source === 'string') {
+        if (chunk.type === 'asset' && /^(?:(?:games|art)\/[^/]+|drive)\/index\.html$/.test(fileName) && typeof chunk.source === 'string') {
           chunk.source = chunk.source
             .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="manifest.json" />')
             .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="icon.svg" type="image/svg+xml" />')
@@ -95,6 +95,7 @@ export default defineConfig({
         voxelPainter: resolve(root, 'art/voxel-painter/index.html'),
         painterStudio: resolve(root, 'art/painter-studio/index.html'),
         artToys: resolve(root, 'art/art-toys/index.html'),
+        fractalMaker: resolve(root, 'art/fractal-maker/index.html'),
         ...(process.env.BUILD_DRIVE === '1' ? { drive: resolve(root, 'drive/index.html'), driveHolder: resolve(root, 'drive/holder.html') } : {}),
         hubs: resolve(root, 'hubs/index.html'),
         chesshub: resolve(root, 'hubs/chesshub/index.html'),
