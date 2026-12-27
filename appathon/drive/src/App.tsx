@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ChevronRight, Clock, Copy, Download, ExternalLink, FolderInput, FolderPlus, HardDrive, LayoutGrid, List, LogOut, Moon,
-  MoreVertical, Pencil, Plus, RotateCcw, Search, Share2, Sparkles, Star, Sun, Trash2, Upload, UserMinus, Users, X, type LucideIcon,
+  ChevronRight, Clock, Copy, Download, ExternalLink, FolderInput, FolderPlus, HardDrive, LayoutGrid, List,
+  MoreVertical, Pencil, Plus, RotateCcw, Search, Share2, Sparkles, Star, Trash2, Upload, UserMinus, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { appInfo, apps, studio } from './apps.ts'
 import { currentUser, getClient, listenForSignIn, signIn, signOut } from './auth.ts'
@@ -10,6 +10,7 @@ import { ago, bytesText, download, inTrash, insideOf, pathTo, readUpload, visibl
 import { go, useRoute, type Sort, type View } from './route.ts'
 import { DriveStore, errorText, needsApproval } from './store.ts'
 import type { DriveFile, Payload } from './types.ts'
+import { AccountMenu } from './ui/AccountMenu.tsx'
 import { AppIcon, Dialog, Menu, NameDialog, type MenuItem } from './ui/bits.tsx'
 import { FileScreen } from './ui/FileScreen.tsx'
 import { ShareDialog } from './ui/ShareDialog.tsx'
@@ -175,14 +176,15 @@ export function App() {
         <a className="brand" href="./" onClick={(e) => { e.preventDefault(); go({ view: 'mine', folder: null, q: '', app: '' }) }}><HardDrive size={22} aria-hidden /><span>web10 <b>Drive</b></span></a>
         <label className="search"><Search size={18} aria-hidden /><input type="search" aria-label="Search Drive" placeholder="Search Drive" value={route.q}
           onChange={(e) => go({ q: e.target.value, ...(route.view === 'studio' ? { view: 'mine' as const } : {}) }, true)} /></label>
-        <Menu label={`Account: ${me.username}`} className="face" trigger={me.username[0]!.toUpperCase()} items={[
-          { label: document.documentElement.dataset.theme === 'light' ? 'Dark theme' : 'Light theme', icon: document.documentElement.dataset.theme === 'light' ? Moon : Sun, run: () => {
+        <AccountMenu
+          onToggleTheme={() => {
             const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
             document.documentElement.dataset.theme = next
             localStorage.setItem('drive-theme', next)
-          } },
-          { label: `Sign out ${me.username}`, icon: LogOut, run: () => { signOut(); setMine(null); setShared(null); setMe(null) } },
-        ]} />
+          }}
+          onSignOut={() => { signOut(); setMine(null); setShared(null); setMe(null) }}
+          onSignIn={() => { setMine(null); setShared(null); setMe(currentUser()) }}
+        />
       </header>
 
       <nav className="side" aria-label="Drive">
