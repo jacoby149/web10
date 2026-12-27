@@ -89,12 +89,12 @@ wrangler pages deploy dist-sites/craft --project-name web10-craft --branch main
 
 Key guardrails:
 
-1. **Sharing safety switch (`VITE_DRIVE_SHARING`):** `build-sites.mjs` builds
-   with **sharing OFF** by default (`VITE_DRIVE_SHARING=0`) because production
-   `api.web10.app` does not yet run the **6.56.1** `read_document_by_id`
-   revocation fix. When off, Drive hides Share buttons and refuses `setLink` /
-   `shareWith` calls. Re-build with `DRIVE_SHARING=1` only after 6.56.1 lands
-   on production.
+1. **Sharing safety switch (`VITE_DRIVE_SHARING`):** `build-sites.mjs` still
+   defaults to **sharing OFF** (`VITE_DRIVE_SHARING=0`) so a fresh node without
+   the **6.56.1** `read_document_by_id` revocation fix stays safe. Production
+   `api.web10.app` received the targeted 6.56.1 backport on 27.12.2026, and
+   `https://drive.web10.app` is deployed with **`DRIVE_SHARING=1`**. When off,
+   Drive hides Share buttons and refuses `setLink` / `shareWith` calls.
 2. **25 MiB Pages limit:** `build-sites.mjs` brotli-compresses and splits every
    ArtCraft file >25 MiB into 20 MiB chunks; `craft-worker.js` streams them back
    with `Content-Type: application/wasm`, `Content-Encoding: br`, `ETag`/304,
