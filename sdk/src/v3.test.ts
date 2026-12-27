@@ -255,6 +255,70 @@ describe('v3 client', () => {
       }
     })
 
+    it('auto-register identity resolves root-relative manifest link on SPA sub-routes', () => {
+      // SPAs like web10-social declare `<link rel="manifest" href="/manifest.json">`.
+      // Navigating to /u/alice/p/123 must register the app root (/), not each route.
+      const link = document.createElement('link')
+      link.rel = 'manifest'
+      link.setAttribute('href', '/manifest.json?v=2')
+      document.head.appendChild(link)
+      window.history.replaceState(null, '', '/u/alice/p/123?tab=posts#top')
+      try {
+        createV3Client({ apiOrigin: 'http://api.localhost' })
+        const registerCalls = vi
+          .mocked(fetch)
+          .mock.calls.filter(([url]) => String(url).includes('/v3/apps/register'))
+        const last = registerCalls[registerCalls.length - 1]
+        const body = JSON.parse(last[1].body as string)
+        expect(body.body.url).toBe('http://localhost:3000/')
+      } finally {
+        link.remove()
+        window.history.replaceState(null, '', '/')
+      }
+    })
+
+    it('auto-register identity preserves subpath apps declared by manifest location (D47)', () => {
+      // A subpath app declaring manifest.json inside /docs/notes/ stays at /docs/notes/,
+      // even when loaded from /docs/notes/index.html or a nested /docs/notes/edit/1 route.
+      const link = document.createElement('link')
+      link.rel = 'manifest'
+      link.setAttribute('href', '/docs/notes/manifest.json')
+      document.head.appendChild(link)
+      window.history.replaceState(null, '', '/docs/notes/edit/1?draft=yes')
+      try {
+        createV3Client({ apiOrigin: 'http://api.localhost' })
+        const registerCalls = vi
+          .mocked(fetch)
+          .mock.calls.filter(([url]) => String(url).includes('/v3/apps/register'))
+        const last = registerCalls[registerCalls.length - 1]
+        const body = JSON.parse(last[1].body as string)
+        expect(body.body.url).toBe('http://localhost:3000/docs/notes/')
+      } finally {
+        link.remove()
+        window.history.replaceState(null, '', '/')
+      }
+    })
+
+    it('auto-register ignores cross-origin manifest links', () => {
+      const link = document.createElement('link')
+      link.rel = 'manifest'
+      link.setAttribute('href', 'https://evil.example/manifest.json')
+      document.head.appendChild(link)
+      window.history.replaceState(null, '', '/docs/notes/')
+      try {
+        createV3Client({ apiOrigin: 'http://api.localhost' })
+        const registerCalls = vi
+          .mocked(fetch)
+          .mock.calls.filter(([url]) => String(url).includes('/v3/apps/register'))
+        const last = registerCalls[registerCalls.length - 1]
+        const body = JSON.parse(last[1].body as string)
+        expect(body.body.url).toBe('http://localhost:3000/docs/notes/')
+      } finally {
+        link.remove()
+        window.history.replaceState(null, '', '/')
+      }
+    })
+
     it('sign-in (setToken) re-fires the register ping with the token (D49)', () => {
       // The init ping may be anon (pre-sign-in) and dropped at ingest. On
       // sign-in the SDK re-pings with the token so the visit is attributed

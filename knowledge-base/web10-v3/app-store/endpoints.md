@@ -61,6 +61,7 @@ system router).
 | `POST /v3/apps/ratings` | anonymous | product page, SDK `getAppRatings()` | the rating list for an app |
 | `POST /v3/apps/admin` | admin | the node console | every app with approval state + rating aggregate |
 | `POST /v3/apps/approve` | admin | the node console | approve / reject |
+| `POST /v3/apps/clear-unapproved` | admin | the node console | tombstone one (`url`) or all unapproved registration rows; cleared apps re-register on next use |
 | `GET /pwa_listing?url=` | anonymous | the store grid, the product page | PWA manifest proxy |
 | `POST /v3/stats` | anonymous | the store page, the homepage | the node macro: users, documents, groups, app_count, app_visits, active_users, storage |
 
