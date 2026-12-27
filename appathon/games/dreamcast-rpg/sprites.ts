@@ -178,6 +178,150 @@ const ALIEN_ROWS_B: string[] = [
 ]
 
 // ---------------------------------------------------------------------------
+// Side-profile walk cycle — same 16×22 grids and palettes, drawn facing RIGHT.
+// The renderer mirrors them for left. Cycle: contact A → passing → contact B →
+// passing, with the head dipping one pixel on the contact frames (the weight
+// drop of a real step). Idle is the passing pose. Feet stay on the last row.
+// ---------------------------------------------------------------------------
+
+export const HERO_W = 16
+export const HERO_H = 22
+const BLANK_ROW = '................'
+
+const SAIYAN_SIDE_HEAD: string[] = [
+  '....o..o..o.....',
+  '...oHo.oHoHo....',
+  '..oHhooHhhHho...',
+  '.oHhhhhhhhhhhdo.',
+  'oHhhhhhhhhhhhddo',
+  'ohhhhhhhhhhhhddo',
+  'oPPppppppppppppo',
+  '.ohhdsssssssssso',
+  '.ohdSssssssewso.',
+  '..oSssssssssssso',
+  '..ooSSssssSsso..',
+  '....ooSSSSSoo...',
+]
+
+// Near arm hangs, legs together.
+const SAIYAN_SIDE_TORSO_PASS: string[] = [
+  '.....oSSSo......',
+  '....orrbbBRo....',
+  '....orRbbBRo....',
+  '....orRBBBRo....',
+  '....osRggggo....',
+  '....oRrrrrRo....',
+]
+// Near arm swings back, far arm forward (contact A).
+const SAIYAN_SIDE_TORSO_A: string[] = [
+  '.....oSSSo......',
+  '....orrbbBRo....',
+  '...orRrbbBRoRo..',
+  '..orRrRBBBBRoRRo',
+  '.osoRRggggRo.oso',
+  '..o.oRrrrrRo.o..',
+]
+// Contact B swaps the arms: the same torso mirrored (the neck stays under the head).
+const SAIYAN_SIDE_TORSO_B: string[] = [
+  SAIYAN_SIDE_TORSO_A[0]!,
+  ...SAIYAN_SIDE_TORSO_A.slice(1).map((row) => [...row].reverse().join('')),
+]
+
+const SAIYAN_SIDE_LEGS_PASS: string[] = [
+  '.....oRrrRo.....',
+  '.....okKKo......',
+  '.....oKKKKo.....',
+  '......oooooo....',
+]
+// Front (near) leg reaches right, back leg trails left.
+const SAIYAN_SIDE_LEGS_A: string[] = [
+  '....oRrRoRrRo...',
+  '...okKo..okKKo..',
+  '..oKKKo...oKKKKo',
+]
+// Mirror of A: near leg back, far leg forward.
+const SAIYAN_SIDE_LEGS_B: string[] = [
+  '....oRrRoRrRo...',
+  '..okKo...okKKo..',
+  '.oKKKo....oKKKKo',
+]
+
+const ALIEN_SIDE_HEAD: string[] = [
+  '....ooooooo.....',
+  '..ooGGgggggoo...',
+  '.oGGgggggggggo..',
+  '.oGgggggggggggo.',
+  '.ogggggggeeeggdo',
+  '.odgggggggewegdo',
+  '.odgggggggeeeggo',
+  '..odgggggggggDo.',
+  '..odddgggggggDo.',
+  '...oddddggggdDo.',
+  '....oodddDDDDo..',
+]
+
+const ALIEN_SIDE_TORSO_PASS: string[] = [
+  '....oBBBBBBo....',
+  '...ogBbbccBBo...',
+  '...ogbBbCCBBo...',
+  '...oDBBBBBBnPo..',
+  '...onBBBBBBnpPo.',
+  '...onBnnnnnno.P.',
+  '...oBBBooBBBo...',
+]
+const ALIEN_SIDE_TORSO_A: string[] = [
+  '....oBBBBBBo....',
+  '..ogbBbbccBBo...',
+  '..ogbbBbCCBBo.P.',
+  '..oDgBBBBBBnPpo.',
+  '...ogBBBBBBnoPo.',
+  '...onBnnnnnno...',
+  '...oBBBooBBBo...',
+]
+const ALIEN_SIDE_TORSO_B: string[] = [
+  '....oBBBBBBo....',
+  '...ogBbbccBBgo..',
+  '...ogbBbCCBBgo..',
+  '...oDBBBBBBnogo.',
+  '...onBBBBBBnPpo.',
+  '...onBnnnnnno.P.',
+  '...oBBBooBBBo...',
+]
+
+const ALIEN_SIDE_LEGS_PASS: string[] = [
+  '.....okKKKo.....',
+  '.....okKKKo.....',
+  '.....oKKKKKo....',
+  '......ooooo.....',
+]
+const ALIEN_SIDE_LEGS_A: string[] = [
+  '...okKo...okKo..',
+  '..okKo.....oKKKo',
+  '.oKKKo......oooo',
+]
+const ALIEN_SIDE_LEGS_B: string[] = [
+  '...okKo...okKo..',
+  '..oKKo....okKKo.',
+  '.oKKKo....oKKKKo',
+]
+
+const stride = (head: string[], torso: string[], legs: string[], dip: boolean): string[] =>
+  dip ? [BLANK_ROW, ...head, ...torso, ...legs] : [...head, ...torso, ...legs]
+
+/** Frames in cycle order: [contact A, passing/idle, contact B]. */
+export const SAIYAN_SIDE_ROWS: string[][] = [
+  stride(SAIYAN_SIDE_HEAD, SAIYAN_SIDE_TORSO_A, SAIYAN_SIDE_LEGS_A, true),
+  stride(SAIYAN_SIDE_HEAD, SAIYAN_SIDE_TORSO_PASS, SAIYAN_SIDE_LEGS_PASS, false),
+  stride(SAIYAN_SIDE_HEAD, SAIYAN_SIDE_TORSO_B, SAIYAN_SIDE_LEGS_B, true),
+]
+export const ALIEN_SIDE_ROWS: string[][] = [
+  stride(ALIEN_SIDE_HEAD, ALIEN_SIDE_TORSO_A, ALIEN_SIDE_LEGS_A, true),
+  stride(ALIEN_SIDE_HEAD, ALIEN_SIDE_TORSO_PASS, ALIEN_SIDE_LEGS_PASS, false),
+  stride(ALIEN_SIDE_HEAD, ALIEN_SIDE_TORSO_B, ALIEN_SIDE_LEGS_B, true),
+]
+export const SIDE_PALETTES: Record<'saiyan' | 'alien', Palette> = { saiyan: SAIYAN_PAL, alien: ALIEN_PAL }
+
+// ---------------------------------------------------------------------------
 // Enemies — authentic 16-bit monster design
 // ---------------------------------------------------------------------------
 
@@ -738,6 +882,9 @@ function makeChest(opened: boolean): HTMLCanvasElement {
 export interface SpriteAtlas {
   saiyan: [HTMLCanvasElement, HTMLCanvasElement]
   alien: [HTMLCanvasElement, HTMLCanvasElement]
+  /** Side-profile stride frames [contact A, passing/idle, contact B], facing right. */
+  saiyanSide: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
+  alienSide: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
   enemies: Record<'slime' | 'bandit' | 'cultist' | 'knight' | 'warden', HTMLCanvasElement>
   villagers: Record<'Elder' | 'Smith' | 'Healer' | 'Scout', HTMLCanvasElement>
   biomes: Record<'meadow' | 'ember' | 'frost' | 'dream', BiomeTileSet>
@@ -793,6 +940,8 @@ export function getAtlas(): SpriteAtlas {
       bakeMatrix({ rows: ALIEN_ROWS_A, palette: ALIEN_PAL }),
       bakeMatrix({ rows: ALIEN_ROWS_B, palette: ALIEN_PAL }),
     ],
+    saiyanSide: SAIYAN_SIDE_ROWS.map((rows) => bakeMatrix({ rows, palette: SAIYAN_PAL })) as SpriteAtlas['saiyanSide'],
+    alienSide: ALIEN_SIDE_ROWS.map((rows) => bakeMatrix({ rows, palette: ALIEN_PAL })) as SpriteAtlas['alienSide'],
     enemies: {
       slime: bakeMatrix({ rows: SLIME_ROWS, palette: SLIME_PAL }),
       bandit: bakeMatrix({ rows: BANDIT_ROWS, palette: BANDIT_PAL }),

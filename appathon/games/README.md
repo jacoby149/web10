@@ -17,7 +17,7 @@ in `../shared/`; each game's rules and state stay in its own folder.
 7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, lives, pause, and restart confirmation.
 8. **Diggity Run** — playable Pop-Tart Kitty/Dog audiobook platformer inspired by the 2017 `DiggityDog` project, with word platforms, Web Speech narration, built-in excerpts, custom text, Run/Read modes, and double-jump.
 9. **DreamCast RPG** — playable top-down pixel RPG inspired by the 2015 `DreamCast` repo and `Infinity Boxer` pixel art (Saiyan & Alien), with 4 realms, 10 equipment slots, 10 stats, melee/magic/social combat, and loot-compare upgrades.
-10. **Math Run** — playable multiplication grid runner inspired by the original `Math Run` concept, with `R × C` tiled rectangles in Sprint and Flow modes plus per-table focus (2×–12×).
+10. **Math Run** — playable multiplication grid runner inspired by the original `Math Run` concept, in Flow mode (passively learning multiplication tables across `R × C` tiled rectangles) with per-table focus (2×–12×).
 11. **Web10 Worlds** — playable voxel building: three seeded worlds, eight wands, day and night,
     autosave in this browser, world files. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).
 12. **web10 paintball** — playable PG-13 3D ball shooter: eight arenas, customizable floating shapes, bots,

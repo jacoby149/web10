@@ -35,6 +35,22 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-27: Group contract mutations require `manageRoles`, not bare membership
+
+At the app -> API boundary, `POST /v3/groups/update` checked only
+`ch.get_group_member(...)`, letting any member (including self-joined members of
+an `open` group) overwrite `roles`, `join_policy`, `discoverable`, `tags`, and
+`membership_visibility`. Use `_require_group_permission(..., "manageRoles")`
+for every contract-mutating endpoint so structural authority matches
+`getGroupsManages` (D58/D84).
+### 2026-12-27: Escaping only `'` is SQL injection in ClickHouse
+
+ClickHouse treats `\` as an escape character inside single-quoted string
+literals, so `s.replace("'", "''")` lets a trailing backslash swallow the
+closing quote. Always emit interpolated ClickHouse literals through
+`quote_sql_string()` (`exp.Literal.string(val).sql(dialect=DIALECT)`) or bound
+parameters — never hand-rolled quote doubling.
+
 ### 2026-12-25: Every table in a read gate needs its latest row, not just the document
 
 The 11.11.2026 repair ranked `documents` in `read_document_by_id` but left the

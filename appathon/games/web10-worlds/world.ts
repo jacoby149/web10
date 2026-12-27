@@ -20,6 +20,8 @@ export class World {
   private readonly ground: Uint8Array
   private past: Step[] = []
   private future: Step[] = []
+  /** Told about every block this person changes, undo and redo included. */
+  onWrite: ((cells: Uint32Array, values: Uint8Array) => void) | null = null
 
   constructor(readonly type: WorldType, readonly seed: number, edits: Cell[] = []) {
     const terrain = generate(type, seed)
@@ -53,20 +55,49 @@ export class World {
   }
 
   undo(): Bounds | null {
-    const step = this.past.pop()
+    const step = this.untouched(this.past.pop(), 'after')
     if (!step) return null
     this.future.push(step)
     return this.apply(step, step.before)
   }
 
   redo(): Bounds | null {
-    const step = this.future.pop()
+    const step = this.untouched(this.future.pop(), 'before')
     if (!step) return null
     this.past.push(step)
     return this.apply(step, step.after)
   }
 
+  /** Someone else may have built over part of a step since; their blocks stay. */
+  private untouched(step: Step | undefined, expected: 'before' | 'after'): Step | null {
+    if (!step) return null
+    const keep = [...step.cells.keys()].filter((i) => this.blocks[step.cells[i]!] === step[expected][i])
+    return keep.length ? { cells: Uint32Array.from(keep, (i) => step.cells[i]!), before: Uint8Array.from(keep, (i) => step.before[i]!), after: Uint8Array.from(keep, (i) => step.after[i]!) } : null
+  }
+
+  /** Puts the ground back as one undoable step. */
+  reset(): Bounds | null {
+    const cells = [...this.blocks.keys()].filter((i) => this.blocks[i] !== this.ground[i])
+    if (!cells.length) return null
+    const step: Step = { cells: Uint32Array.from(cells), before: Uint8Array.from(cells, (i) => this.blocks[i]!), after: Uint8Array.from(cells, (i) => this.ground[i]!) }
+    this.past.push(step)
+    this.future = []
+    return this.apply(step, step.after)
+  }
+
+  /** Blocks other people changed. They are not this person's to undo. */
+  patch(changes: Array<[number, number]>): Bounds | null {
+    if (!changes.length) return null
+    return this.place(Uint32Array.from(changes, ([i]) => i), Uint8Array.from(changes, ([, block]) => block))
+  }
+
   private apply({ cells }: Step, values: Uint8Array): Bounds {
+    const bounds = this.place(cells, values)
+    this.onWrite?.(cells, values)
+    return bounds
+  }
+
+  private place(cells: Uint32Array, values: Uint8Array): Bounds {
     const min: Cell = [SX, SY, SZ], max: Cell = [0, 0, 0]
     cells.forEach((index, i) => {
       this.blocks[index] = values[i]!

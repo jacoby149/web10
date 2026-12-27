@@ -8,7 +8,8 @@ app's code.
 
 - `games/` — small games, each with its own theme, including the rebuilt
   local picnic-blanket Snake. See `games/README.md`.
-- `art/` — Voxel Painter, Painter and Art Toys. See `art/README.md`.
+- `art/` — Voxel Painter, Painter, Art Toys, and Fractal Maker (each with
+  a web10 social Gallery). See `art/README.md`.
 - **Web10 Worlds** — the separate original voxel game under `games/`, after
   Brick Breaker. Its local building mode is playable; survival is a later mode.
 - **web10 paintball** — playable PG-13 3D ball shooter with eight maps,
@@ -53,24 +54,94 @@ Every game and art tool ships `manifest.json`, `icon.svg`, `icon-192.png`, and
 anonymous `POST /v3/apps/register` with public metadata only so each app lands
 in Hub's **App Store Approvals** queue. Approve each one in Hub to list it.
 
-## Social leaderboard (all 12 games)
+**web10 Drive (`drive/`)** also ships its own `manifest.json`, icons,
+`assistant-contract.json`, `_headers`, and non-embedded `registerStoreApp()`
+ping, but stays excluded from the default `games.web10.app` build
+(`BUILD_DRIVE=1 bun run build` includes it) because it runs as two
+separate sites, `drive.web10.app` and `craft.web10.app`. See `drive/README.md`.
 
-Every game includes a Trophy button (`shared/leaderboard.ts`) backed by URL
+## Shared web10 account & identity picker
+
+Every surface in Appathon — launcher shelves (`/`, `/games/`, `/art/`), all 12 games, all 4 art tools, all 5 hubs, and **web10 Drive** — shares one Google-Account-style profile button and identity picker (`shared/account.ts`, `shared/account.css`, `drive/src/ui/AccountMenu.tsx`).
+
+- **Zero calls signed out:** checks the `token` cookie synchronously (`readTokenFromCookie()`); never loads `sdk/dist/wapi.js` or hits the API until signed in or opened.
+- **Lazy group identities:** personal `profile` resolves when signed in; eligible group identities (`web10-social-group-identity`) load only when the menu opens.
+- **Safe switching:** uses web10-social's `social:acting:${provider}:${username}` key with tab-local `sessionStorage` snapshots and preview-then-confirm **Use identity** (`Cancel` / `Escape` discards the preview).
+- **Suite switcher:** jumps straight between **Social**, **Games**, **Art**, **Drive**, and **Hubs**.
+
+## Social leaderboard (the 10 score games)
+
+Every score game includes a Trophy button (`shared/leaderboard.ts`) backed by URL
 state (`?scores=following` / `?scores=everyone`). It loads `sdk/dist/wapi.js`
 lazily only when opened, queries `web10_game_scores` on the node's public
-`discover` board joined with latest `profile` names/avatars (`prepare.face`),
-and filters **Following** by the `/followers` groups the signed-in reader
-belongs to. Saving is explicit, opt-in, and requests only `web10_game_scores`
-(`create`, `readAll`) plus `profile` (`readAll`).
+`discover` board, reads names/avatars with a second `profile` face read, and
+filters **Following** by the `/followers` groups the signed-in reader belongs to.
+DreamCast RPG and Web10 Worlds are not on the board: they save worlds, not high scores.
+
+There is no "Save score" button. The dialog keeps **Sign in / Authorize**; once a
+player has signed in and approved `web10_game_scores` (`create`, `readAll`) plus
+`profile` (`readAll`) once, `shared/auto-share.ts` publishes a new personal best
+by itself. It watches the on-screen score every 1.5s (a DOM read, no network),
+records the best on the device, waits for the score to hold still for 6s, reads
+the player's best on the board once per session, and writes only when the new
+score is strictly better (higher for points, lower for Minesweeper seconds).
+Signed-out players only keep the best on their device and send nothing.
+
+## DreamCast RPG save
+
+`games/dreamcast-rpg/save.ts` serializes the run as one versioned JSON document
+(`schema_version`, `world_id`, `seed`, `owner`, `hero`, `world_deltas`,
+`updated_at`). The active fight, pending loot, combat log, banner, animation
+clock and chunk cache are never saved; terrain regenerates from `seed`. It
+autosaves to `localStorage` at every explore step, so a refresh never loses
+progress, signed in or not, and zero network calls happen until the player taps
+the **Saved** chip and signs in. Then `cloud.ts` keeps one document per world in
+the player's private `web10-dreamcast` group in the generic
+`web10_dreamcast_worlds` service, debounced to one write every few seconds. If
+this device and web10 hold different saves the game asks which to keep; it never
+replaces a newer web10 world silently, and a replaced device save is kept under
+`web10-dreamcast-rpg:save:v1:replaced`.
+
+## DreamCast RPG sharing & visiting
+
+Modeled on `appathon/drive/src/store.ts`, sharing never opens the player's
+private `web10-dreamcast` group. Sharing a world creates a separate invite-only
+per-world group (`dreamcast-<docId>`, tagged `web10-dreamcast-share`, hidden
+membership) with a read-only `viewer` role (`web10_dreamcast_worlds: readAll`)
+and attaches only that world document to it. Owners can add or remove viewer
+usernames and explicitly toggle **Anyone with the link** (`anyone` viewer).
+Copying a link (`?visit=<docId>`) never makes a private world public. Visiting a
+world loads the owner's `seed` and `world_deltas` in strict read-only mode — no
+combat, no chest opening, no XP/shrine mutations, no `localStorage` changes, and
+no writes to web10.
+
+## Web10 Worlds saves, groups & multiplayer
+
+`games/web10-worlds/` is off the high-score leaderboard and supports multiple
+named saves per world seed (`store.ts`). After signing in (or opening a `?join=`
+invitation link), each world lives in its own invite-only group
+(`web10-world-<id>`, tag `web10-world`, hidden membership) in the generic
+`web10_worlds` service with `owner`, `builder`, and `viewer` roles plus an
+opt-in **Anyone with the link can look around** (`anyone` viewer) switch. Each
+author writes their own timestamped block-run layer (`ledger.ts`); last-write-wins
+merges edits regardless of order, and undo/redo leaves other players' edits
+alone. While multiple people are in the same world, positions, block edits, and
+per-world chat messages (`web10_world_chat`) also travel directly over WebRTC
+(`party.ts` via `sdk/dist/rtc/index.js`), with polling fallback. Invited
+viewers can chat while staying read-only on blocks; `anyone`-with-the-link uses
+a separate `link` role that is read-only on both blocks and chat. Open chat
+with `M` or the header icon (`?panel=chat`) to message the world or jump beside
+online friends. Run the connected local-node suite with `bun run test:stateful`.
 
 ## Prototype boundaries
 
 - Hub surfaces and the Social-context picker use fixtures. Games and art tools
   are locally playable; on public `*.web10.app` hosts they send an anonymous
   App Store registration ping (`POST /v3/apps/register`), and opening the
-  leaderboard queries/saves `web10_game_scores` on your node (explicit opt-in
-  for writes; Discover scores are public and client-side games aren't
-  cheat-resistant). The shared Social-context module defines a typed
+  leaderboard queries `web10_game_scores` on your node, and after you sign in
+  and approve once it publishes new personal bests automatically (Discover
+  scores are public and client-side games aren't cheat-resistant). DreamCast RPG
+  syncs its save to your own web10 only after you sign in from its Saved chip. The shared Social-context module defines a typed
   selective-data interface with a demo source; it is not yet wired to live
   web10 auth or provider APIs.
 - Each hub's `assistant-contract.json` is illustrative, not a live API, MCP

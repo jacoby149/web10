@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from fastapi import APIRouter, HTTPException, Request
 
 from app import settings
@@ -11,9 +13,9 @@ router = APIRouter(tags=["app-contracts"])
 
 def _contract_principal(data, *, mutate=False):
     user = principal(data)
-    if mutate and "/" in user and client_id_of(data):
-        # A delegated foreign app cannot approve its own broader access.
-        raise HTTPException(status_code=403, detail="Use the home account session to manage foreign app grants.")
+    if mutate and client_id_of(data):
+        # A delegated OAuth app (local or foreign) cannot approve or revoke app grants.
+        raise HTTPException(status_code=403, detail="Use the home account session to manage app grants.")
     return user
 
 
@@ -23,7 +25,12 @@ def _is_authenticator_origin(request: Request) -> bool:
     if not origin:
         return True  # same-origin or direct API call — allow
     try:
-        host = origin.replace("https://", "").replace("http://", "").split("/")[0].split(":")[0]
+        parsed = urlsplit(origin)
+        if parsed.scheme.lower() not in {"http", "https"} or not parsed.hostname:
+            return False
+        if parsed.username or parsed.password or parsed.path or parsed.query or parsed.fragment:
+            return False
+        host = parsed.hostname
     except Exception:
         return False
     return host in settings.CORS_SERVICE_MANAGERS

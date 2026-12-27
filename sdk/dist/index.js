@@ -275,13 +275,37 @@ function createV3Client(options = {}) {
     }
     return post(`${apiOrigin}/v3/${action}`, { ...body, token });
   }
+  function resolveAppRegisterUrl() {
+    const rawUrl = window.location.href.split(/[?#]/)[0];
+    const fallback = rawUrl.replace(/\/index\.html$/, "/");
+    if (typeof document === "undefined" || typeof document.querySelector !== "function") {
+      return fallback;
+    }
+    try {
+      const manifestHref = document.querySelector('link[rel="manifest"]')?.getAttribute("href")?.trim();
+      if (!manifestHref)
+        return fallback;
+      const pageUrl = new URL(window.location.href);
+      const base = document.baseURI || window.location.href;
+      const manifestUrl = new URL(manifestHref, base);
+      if (manifestUrl.protocol !== "http:" && manifestUrl.protocol !== "https:" || manifestUrl.origin !== pageUrl.origin) {
+        return fallback;
+      }
+      manifestUrl.search = "";
+      manifestUrl.hash = "";
+      const lastSlash = manifestUrl.pathname.lastIndexOf("/");
+      manifestUrl.pathname = lastSlash >= 0 ? manifestUrl.pathname.slice(0, lastSlash + 1) : "/";
+      return manifestUrl.href;
+    } catch {
+      return fallback;
+    }
+  }
   function pingAppRegister() {
     if (typeof window === "undefined" || typeof window.location?.href !== "string")
       return;
     try {
       const token = state.token ?? readTokenCookie();
-      const rawUrl = window.location.href.split(/[?#]/)[0];
-      const url = rawUrl.replace(/\/index\.html$/, "/");
+      const url = resolveAppRegisterUrl();
       const body = { url };
       if (token)
         body.token = token;

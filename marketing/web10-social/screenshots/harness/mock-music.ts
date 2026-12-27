@@ -119,8 +119,42 @@ export async function toggleMusicReaction(id: string, kind: 'like' | 'dislike') 
   if (songReactions.get(id) === kind) { songReactions.delete(id); return null; }
   songReactions.set(id, kind); return kind;
 }
+const SHIURIM: MusicTrack[] = [
+  ['Daily Dose #2,766: Our Darkest Roads', 'Rabbi Meir Simcha Sperling', 'new-group-9', '#1e3a8a', 195, 'audio/mpeg'],
+  ['Shovavim Class One', 'Rabbi Meir Simcha Sperling', 'new-group-9', '#134e4a', 2640, 'video/mp4'],
+  ['Parashat Vayechi: Do We Deserve?', 'Rabbi Joey Haber', 'new-group-4', '#312e81', 3120, 'audio/mpeg'],
+].map(([title, artist, slug, color, duration, mime], index) => {
+  const avatar = artwork(String(artist).split(' ').pop() || 'R', String(color), index);
+  return {
+    post: {
+      _id: `shiur-${index + 1}`,
+      title: String(title),
+      text: `${artist} shiur fixture.`,
+      author_username: 'demo',
+      author_key: `web10/groups/${slug}`,
+      author_provider: 'web10',
+      group_identity: { name: String(artist) },
+      avatar_url: avatar,
+      content_kind: 'shiur',
+      tags: ['shiur'],
+      hashtags: index === 0 ? ['dailydose'] : ['parasha'],
+      media_refs: [`shiur-media-${index + 1}`],
+      created_at: `2026-12-2${index}T10:00:00Z`,
+      visibility: 'public',
+    },
+    media: {
+      _id: `shiur-media-${index + 1}`,
+      url: audio,
+      mime_type: String(mime),
+      duration_seconds: Number(duration),
+      created_at: '',
+    },
+    artworkUrl: avatar,
+  };
+});
+
 export async function readMusicPage(limit = 30, offset = 0, tag: ListeningTag = 'music') {
-  const catalog = tag === 'podcast' ? EPISODES : MUSIC_TRACKS;
+  const catalog = tag === 'podcast' ? EPISODES : tag === 'shiur' ? SHIURIM : MUSIC_TRACKS;
   const tracks = catalog.slice(offset, offset + limit);
   if (new URLSearchParams(window.location.search).has('music-regression') && offset === 0) {
     tracks[0] = { ...tracks[0], post: { ...tracks[0].post, title: undefined }, media: { ...tracks[0].media, url: '/music-regression/expired.mp3', thumbnail_url: '/music-regression/missing.webp' }, artworkUrl: '/music-regression/missing.webp' };
@@ -133,7 +167,7 @@ export async function readMusicTrack(postId: string, tag: ListeningTag = 'music'
   // stays on screen. Keyed on the harness screen param (?screen=…), not the
   // in-app route (MemoryRouter). Never the default.
   if (new URLSearchParams(window.location.search).get('screen') === 'music-track-pending') return new Promise<never>(() => {});
-  const track = (tag === 'podcast' ? EPISODES : MUSIC_TRACKS).find(track => track.post._id === postId) ?? null;
+  const track = (tag === 'podcast' ? EPISODES : tag === 'shiur' ? SHIURIM : MUSIC_TRACKS).find(track => track.post._id === postId) ?? null;
   if (track && new URLSearchParams(window.location.search).has('music-regression')) {
     return { ...track, post: { ...track.post, title: undefined }, media: { ...track.media, url: '/music-regression/fresh.mp3' } };
   }
