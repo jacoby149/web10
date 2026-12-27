@@ -54,13 +54,20 @@
       "effect": "external-write",
       "service": "web10_worlds",
       "confirmation_required": true
+    },
+    {
+      "id": "world_chat",
+      "effect": "external-write",
+      "service": "web10_world_chat",
+      "confirmation_required": true
     }
   ],
   "boundaries": [
     "Worlds are kept in this browser. Nothing is sent to web10 until the person signs in or follows a link to a shared world.",
     "After signing in, every world with building in it is saved to web10 in its own private group. The owner decides who can come in, who can build, and whether anyone with the link can look.",
     "Blocks from someone the owner has not made a builder are ignored.",
-    "While people are in the same world their positions and blocks also travel directly between their browsers over WebRTC.",
+    "While people are in the same world their positions, blocks, and chat messages also travel directly between their browsers over WebRTC.",
+    "Each world has its own chat (web10_world_chat) inside the world's group: owner, builders, and invited viewers can send messages; anyone-with-the-link visitors stay read-only.",
     "Web10 Worlds has no leaderboard and never publishes a score."
   ]
 }

@@ -22,6 +22,7 @@
       <div class="actions">
         <button class="icon playing" id="undo" type="button" aria-label="Undo" title="Undo (Z)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
         <button class="icon playing" id="redo" type="button" aria-label="Redo" title="Redo (Y)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/></svg></button>
+        <button class="icon playing chat-btn" id="chat-open" type="button" aria-label="World chat" title="Chat (M)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4V5z"/></svg><span class="chat-badge" id="chat-badge" hidden>0</span></button>
         <button class="icon" id="hour" type="button" aria-label="Change the time of day" title="Time of day (T)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10M12 1.500v2M12 20.500v2M1.500 12h2M20.500 12h2M4.600 4.600 6 6M18 18l1.400 1.400M4.600 19.400 6 18M18 6l1.400-1.400"/></svg></button>
         <button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 9a3.500 3.500 0 1 1 5 3.200c-1 .5-1.500 1.200-1.500 2.300M12 18.500v.01"/></svg></button>
         <button class="icon playing" id="pause" type="button" aria-label="Pause" title="Pause (Esc)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -41,7 +42,10 @@
 
     <div class="names" id="names" aria-hidden="true"></div>
     <div class="hud" id="hud">
-      <p class="here" id="here" role="status"></p>
+      <div class="chat-corner">
+        <p class="here" id="here" role="status"></p>
+        <ul class="chat-feed" id="chat-feed" aria-live="polite"></ul>
+      </div>
       <div class="cross" id="cross" aria-hidden="true"></div>
       <div class="stick touch" id="stick" aria-hidden="true"><i></i></div>
       <div class="pad touch"><button type="button" id="rise" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 14 7-7 7 7"/></svg></button><button type="button" id="sink" aria-label="Go down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 10 7 7 7-7"/></svg></button><button type="button" id="fly" aria-pressed="false">Fly</button></div>
@@ -89,6 +93,19 @@
       <p id="invite-problem" role="alert"></p>
       <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn" id="invite-done" type="button">Done</button></div>
     </dialog>
+    <dialog id="chat-dialog" aria-labelledby="chat-title">
+      <div class="chat-head">
+        <h2 id="chat-title">World chat</h2>
+        <button class="btn ghost" id="chat-close" type="button">Close</button>
+      </div>
+      <div class="chat-players" id="chat-players" aria-label="Players here"></div>
+      <ul class="chat-list" id="chat-list" aria-label="Messages"></ul>
+      <p id="chat-status" role="status"></p>
+      <form class="chat-form" id="chat-form">
+        <input class="line" id="chat-input" type="text" maxlength="300" aria-label="Message" placeholder="Message this world…" autocomplete="off" />
+        <button class="btn sun" id="chat-send" type="submit">Send</button>
+      </form>
+    </dialog>
     <dialog id="clear-dialog" aria-labelledby="clear-title">
       <h2 id="clear-title">Clear everything built here?</h2>
       <p id="clear-note"></p>
@@ -109,6 +126,7 @@
         <div><dt>E</dt><dd>All blocks and wands. Q takes the next wand.</dd></div>
         <div><dt>1 to 9</dt><dd>Pick a block. Middle click copies one.</dd></div>
         <div><dt>Z, Y</dt><dd>Undo, redo</dd></div>
+        <div><dt>M</dt><dd>Open this world’s chat and jump to friends.</dd></div>
         <div><dt>Arrows</dt><dd>Look. Enter builds, Backspace digs.</dd></div>
       </dl>
       <ul class="touch"><li>Left thumb walks. Drag anywhere else to look.</li><li>Tap to build. Switch to Dig to take blocks away.</li><li>Fly lifts you up, and the arrows move you up and down.</li></ul>

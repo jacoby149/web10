@@ -76,7 +76,7 @@ export function requestWeb10Access(sdk: Web10Sdk, client: Web10Client, auth: str
     let answered = false
     let closedFor = 0
     let ticks = 0
-    const wanted = { services: Object.keys(permissions), operations: [...new Set(Object.values(permissions).flat())] }
+    const checks = Object.entries(permissions)
     const finish = (error?: Error): void => {
       clearInterval(watch)
       stopListening()
@@ -88,7 +88,10 @@ export function requestWeb10Access(sdk: Web10Sdk, client: Web10Client, auth: str
       if (answered && user) { finish(); return }
       // Someone who approved this app before is let straight through, and the
       // window may not say so. Ask the node rather than wait on it.
-      if (user && (ticks += 1) % 6 === 0) void client.verifyAccess(wanted).then(({ status }) => { if (status === 'ok') answered = true }, () => undefined)
+      if (user && (ticks += 1) % 6 === 0) {
+        void Promise.all(checks.map(([service, operations]) => client.verifyAccess({ services: [service], operations })))
+          .then((results) => { if (results.every(({ status }) => status === 'ok')) answered = true }, () => undefined)
+      }
       if (popup.closed && (closedFor += 1) > 8) finish(user ? undefined : new Error('The sign-in window closed before finishing.'))
     }, 250)
     client.contractRequest([{ kind: 'app', app_origin: location.origin, permissions }], auth, ({ status }) => {

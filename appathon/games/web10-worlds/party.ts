@@ -1,11 +1,12 @@
 /** Live links between people in the same world. web10 introduces them; after that they talk directly. */
 import type { DataConnection, Peer as PeerType } from 'peerjs'
 import type { Web10Client } from '../../shared/web10-sdk'
+import { parseChatWire, type ChatWire } from './chat'
 import { readMarks, type Mark } from './ledger'
 
 export interface Pose { at: [number, number, number]; yaw: number; pitch: number }
 export interface Friend extends Pose { name: string; seen: number }
-interface Hooks { marks(from: string, marks: Mark[]): void; changed(): void; stranger(): void }
+interface Hooks { marks(from: string, marks: Mark[]): void; chat(from: string, message: ChatWire): void; changed(): void; stranger(): void }
 
 const MARKS_AT_ONCE = 2000
 /** More people than this still share the world, a few seconds behind. */
@@ -74,8 +75,12 @@ export class Party {
   private hear(id: string, data: unknown): void {
     const name = this.names.get(id)
     if (!name || !data || typeof data !== 'object') return
-    const message = data as { t?: unknown; p?: unknown; m?: unknown }
+    const message = data as { t?: unknown; p?: unknown; m?: unknown; c?: unknown }
     if (message.t === 'marks') this.hooks.marks(name, readMarks(message.m))
+    if (message.t === 'chat') {
+      const chat = parseChatWire(message.c)
+      if (chat) this.hooks.chat(name, chat)
+    }
     if (message.t === 'pose' && Array.isArray(message.p) && message.p.length === 5 && message.p.every((v) => Number.isFinite(v) && Math.abs(v as number) < 10_000)) {
       const [x, y, z, yaw, pitch] = message.p as number[]
       const fresh = !this.friends.has(id)
@@ -89,5 +94,6 @@ export class Party {
   }
   pose({ at, yaw, pitch }: Pose): void { if (this.roads.size) this.send({ t: 'pose', p: [...at, yaw, pitch].map((v) => Math.round(v * 100) / 100) }, true) }
   marks(marks: Mark[]): void { for (let i = 0; i < marks.length; i += MARKS_AT_ONCE) this.send({ t: 'marks', m: marks.slice(i, i + MARKS_AT_ONCE) }, false) }
+  chat(message: ChatWire): void { if (this.roads.size) this.send({ t: 'chat', c: message }, false) }
   close(): void { this.closed = true; this.roads.clear(); this.friends.clear(); this.peer.destroy() }
 }

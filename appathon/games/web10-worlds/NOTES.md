@@ -12,8 +12,9 @@ the browser until you sign in or follow a `?join=` world link.
 | `terrain.ts` | 128 x 64 x 128 worlds from a seed: Skylands, Island, Meadow |
 | `world.ts` | Edits, undo/redo (preserving others' edits), undoable reset, save file format and checks |
 | `ledger.ts` | Per-block last-write-wins timestamp ledger and run packing for multi-person merging |
-| `realm.ts` | Per-world invite-only web10 group (`web10_worlds`, `owner`/`builder`/`viewer`, optional `anyone` link) |
-| `party.ts` | Live WebRTC peer links via `sdk/dist/rtc/index.js` for positions and block edits |
+| `realm.ts` | Per-world invite-only web10 group (`web10_worlds` + `web10_world_chat`, `owner`/`builder`/`viewer`/`link`) |
+| `chat.ts` | Pure per-world chat cleaning, validation, dedupe/sort, formatting, and teleport spot math |
+| `party.ts` | Live WebRTC peer links via `sdk/dist/rtc/index.js` for positions, block edits, and chat |
 | `online.ts` | Sync loop, debounced layer saves, polling fallback, and builder demotion adoption |
 | `wands.ts` | Aiming, and Hand, Box, Walls, Ball, Line, Stretch, Paint, Grow |
 | `body.ts` | Walking, jumping, swimming, flying, bumping into things |

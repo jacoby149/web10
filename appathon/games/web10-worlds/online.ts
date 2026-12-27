@@ -1,8 +1,9 @@
 /** Keeps the world on screen and the world on web10 the same, and says who else is in it. */
 import { loadWeb10Sdk, readWeb10User, requestWeb10Access, web10Origins, type Web10Client, type Web10Sdk, type Web10User } from '../../shared/web10-sdk'
+import { cleanChatText, mergeChats, type ChatMessage } from './chat'
 import { unpack, type Mark, type Run } from './ledger'
 import { Party, type Friend, type Pose } from './party'
-import { canBuild, OPS, Realm, SERVICE, type Card, type Plan } from './realm'
+import { canBuild, CHAT_OPS, CHAT_SERVICE, OPS, Realm, SERVICE, TAG, type Card, type Plan } from './realm'
 
 const LINK_KEY = 'web10-worlds-linked'
 const SAVE_MS = 2500, LIVE_POLL_MS = 4000, QUIET_POLL_MS = 15_000, BEAT_MS = 15_000, GONE_S = 40
@@ -18,6 +19,7 @@ export interface Stage {
   plan(): Plan
   /** The world gained a home on web10, or something about that home changed. */
   settled(net: Net, card: Card): void
+  chat(fresh: ChatMessage[]): void
   changed(): void
 }
 
@@ -32,6 +34,7 @@ export class Online {
   me: Web10User | null = null
   realm: Realm
   party: Party | null = null
+  messages: ChatMessage[] = []
   private readonly origins = web10Origins()
   private sdk: Web10Sdk | null = null
   private client: Web10Client | null = null
@@ -57,6 +60,12 @@ export class Online {
   get friends(): Friend[] { return [...this.party?.friends.values() ?? []] }
   /** Your own worlds always; someone else's only when they said so. */
   get mayBuild(): boolean { return !this.net || (this.card ? canBuild(this.card, this.me?.username) : this.net.account !== null && this.net.account === (this.account ?? this.net.account)) }
+  /** Owner, builders, and invited viewers can chat; link-only passersby stay read-only. */
+  get mayChat(): boolean {
+    if (this.status !== 'ready' || !this.me || !this.net || !this.card) return false
+    return this.isInvitedMember
+  }
+  private isInvitedMember = false
 
   private say(status: Status, problem = ''): void { this.status = status; this.problem = problem; this.stage.changed() }
 
@@ -72,8 +81,11 @@ export class Online {
       await this.load()
       const me = readWeb10User(this.sdk!, this.client!)
       if (!me) { this.say('signed-out'); return }
-      const { status } = await this.client!.verifyAccess({ services: [SERVICE], operations: OPS })
-      if (status !== 'ok') { this.say('unapproved'); return }
+      const [worldCheck, chatCheck] = await Promise.all([
+        this.client!.verifyAccess({ services: [SERVICE], operations: OPS }),
+        this.client!.verifyAccess({ services: [CHAT_SERVICE], operations: CHAT_OPS }),
+      ])
+      if (worldCheck.status !== 'ok' || chatCheck.status !== 'ok') { this.say('unapproved'); return }
       this.me = me
       this.realm = new Realm(this.client, me, this.origins.api)
       this.say('ready')
@@ -87,7 +99,7 @@ export class Online {
     this.say('connecting')
     try {
       await this.load()
-      await requestWeb10Access(this.sdk!, this.client!, this.origins.auth, { [SERVICE]: OPS })
+      await requestWeb10Access(this.sdk!, this.client!, this.origins.auth, { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS })
       try { localStorage.setItem(LINK_KEY, '1') } catch { /* Lasts until the page closes. */ }
       await this.resume()
     } catch (error) { this.say(this.me ? 'ready' : 'signed-out', message(error)) }
@@ -100,6 +112,8 @@ export class Online {
     this.net = net
     this.card = card
     this.seen.clear()
+    this.messages = []
+    this.isInvitedMember = false
     this.edits = 0
     this.company = false
     clearTimeout(this.saveTimer)
@@ -173,6 +187,17 @@ export class Online {
     if (visit !== this.visit) return
     if (!card) return
     this.card = card
+    if (this.me) {
+      if (card.owner === this.me.username || card.builders.includes(this.me.username)) {
+        this.isInvitedMember = true
+      } else if (this.status === 'ready') {
+        const mine = await this.client!.getMyGroups({ tags: [TAG] }).catch(() => [])
+        if (visit !== this.visit) return
+        this.isInvitedMember = mine.some((g) => g.group_id === net.gid)
+      }
+    } else {
+      this.isInvitedMember = false
+    }
     const rows = await this.realm.rows(net.gid)
     for (const row of rows) {
       if (row.kind !== 'layer' || row.doc === net.layer || this.seen.get(row.doc) === row.at || !canBuild(card, row.author)) continue
@@ -181,11 +206,36 @@ export class Online {
       this.seen.set(row.doc, row.at)
       if (runs) this.stage.incoming([...unpack(runs)])
     }
+    const chats = await this.realm.chats(net.gid).catch(() => [])
+    if (visit !== this.visit) return
+    this.absorbChats(chats, false)
     this.company = rows.some(({ kind, author, doc, age }) => (kind === 'here' && doc !== this.note && age < GONE_S) || (kind === 'layer' && author !== this.me?.username))
     if (this.playing && this.me && visit === this.visit) await this.attend(net.gid, visit)
     const present = rows.filter(({ kind, age, doc }) => kind === 'here' && age < GONE_S && doc !== this.note).map(({ author, label }) => ({ name: author, label }))
     this.party?.meet(present)
     this.stage.changed()
+  }
+
+  private absorbChats(incoming: ChatMessage[], announce: boolean): void {
+    if (!incoming.length) return
+    const had = new Set(this.messages.map((m) => m.id))
+    const next = mergeChats(this.messages, incoming)
+    const fresh = next.filter((m) => !had.has(m.id))
+    if (!fresh.length) return
+    this.messages = next
+    this.stage.chat(announce || had.size > 0 ? fresh : [])
+  }
+
+  async sendChat(raw: string): Promise<void> {
+    const text = cleanChatText(raw)
+    if (!text) return
+    if (this.status !== 'ready' || !this.me) throw new Error('Sign in from My worlds to chat.')
+    if (!this.net || !this.card) throw new Error('Build a block first to start this world’s chat.')
+    if (!this.isInvitedMember) throw new Error('Only people invited to this world can send messages.')
+    const msg: ChatMessage = { id: crypto.randomUUID(), author: this.me.username, text, at: Date.now(), mine: true }
+    this.absorbChats([msg], false)
+    this.party?.chat({ id: msg.id, text: msg.text, at: msg.at })
+    await this.realm.sendChat(this.net.gid, msg.id, msg.text, msg.at)
   }
 
   private async attend(gid: string, visit: number): Promise<void> {
@@ -199,6 +249,10 @@ export class Online {
       const party = await Party.open(this.client!, this.label, this.origins.api.startsWith('https'), {
         // Live blocks are held to the same rule as saved ones.
         marks: (from, marks) => { if (visit === this.visit && this.card && canBuild(this.card, from)) this.stage.incoming(marks) },
+        chat: (from, msg) => {
+          if (visit !== this.visit || !this.card) return
+          this.absorbChats([{ ...msg, author: from, mine: from === this.me?.username }], true)
+        },
         changed: () => this.stage.changed(),
         stranger: () => { if (visit === this.visit) this.poll(0) },
       })

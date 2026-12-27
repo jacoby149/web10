@@ -109,9 +109,13 @@ invitation link), each world lives in its own invite-only group
 opt-in **Anyone with the link can look around** (`anyone` viewer) switch. Each
 author writes their own timestamped block-run layer (`ledger.ts`); last-write-wins
 merges edits regardless of order, and undo/redo leaves other players' edits
-alone. While multiple people are in the same world, positions and block edits
-also travel directly over WebRTC (`party.ts` via `sdk/dist/rtc/index.js`), with
-polling fallback. Run the connected local-node suite with `bun run test:stateful`.
+alone. While multiple people are in the same world, positions, block edits, and
+per-world chat messages (`web10_world_chat`) also travel directly over WebRTC
+(`party.ts` via `sdk/dist/rtc/index.js`), with polling fallback. Invited
+viewers can chat while staying read-only on blocks; `anyone`-with-the-link uses
+a separate `link` role that is read-only on both blocks and chat. Open chat
+with `M` or the header icon (`?panel=chat`) to message the world or jump beside
+online friends. Run the connected local-node suite with `bun run test:stateful`.
 
 ## Prototype boundaries
 

@@ -197,6 +197,26 @@ test('Web10 Worlds: two people build in one world, live, and the group decides w
   await a.screenshot({ path: '../.context/shots/worlds-live-a.png' })
   await b.screenshot({ path: '../.context/shots/worlds-live-b.png' })
 
+  // Per-world chat travels live over WebRTC and persists in the world's group.
+  await a.keyboard.press('m')
+  await expect(a.locator('#chat-dialog')).toBeVisible()
+  await expect(a.locator('#chat-players')).toContainText(bob.username)
+  await a.locator('#chat-input').fill('hey from the castle')
+  await a.locator('#chat-send').click()
+  await expect(a.locator('#chat-input')).toHaveValue('')
+  await expect(a.locator('#chat-list')).toContainText('hey from the castle')
+  await expect(b.locator('#chat-feed')).toContainText('hey from the castle', { timeout: 10_000 })
+  await b.keyboard.press('m')
+  await expect(b.locator('#chat-dialog')).toBeVisible()
+  await b.locator('#chat-input').fill('on my way!')
+  await b.locator('#chat-send').click()
+  await expect(a.locator('#chat-list')).toContainText('on my way!', { timeout: 10_000 })
+  await a.screenshot({ path: '../.context/shots/worlds-chat-desktop.png' })
+  await a.locator('#chat-players').getByRole('button', { name: `Go to ${bob.username}` }).click()
+  await expect(a.locator('#chat-dialog')).toBeHidden()
+  await expect(a.locator('#toast')).toContainText(`Jumped to ${bob.username}`)
+  await b.locator('#chat-close').click()
+
   // It outlives both of them: the world is on web10, not on anyone's computer.
   await pause(a)
   await pause(b)
@@ -209,7 +229,7 @@ test('Web10 Worlds: two people build in one world, live, and the group decides w
   await approve(later, () => later.locator('#where-act').click())
   await expect.poll(() => built(later)).toBe(final)
 
-  // Down to looking: Bob's blocks stay, but he adds no more.
+  // Down to looking: Bob's blocks stay, he adds no more, and as an invited viewer he can still chat.
   await a.getByRole('button', { name: 'My worlds' }).click()
   await a.getByRole('button', { name: 'Invite people' }).click()
   await a.getByLabel(`What ${bob.username} can do`).selectOption('viewer')
@@ -220,15 +240,26 @@ test('Web10 Worlds: two people build in one world, live, and the group decides w
   await later.locator('#play').click()
   await later.keyboard.press('Backspace')
   await expect(later.locator('#toast')).toContainText('Only looking')
+  await later.keyboard.press('m')
+  await expect(later.locator('#chat-list')).toContainText('hey from the castle')
+  await later.locator('#chat-input').fill('viewer says hi')
+  await later.locator('#chat-send').click()
+  await expect(later.locator('#chat-list')).toContainText('viewer says hi')
+  await later.locator('#chat-close').click()
 
   await later.context().close()
 
-  // The link lets anyone look, until it is turned off.
+  // The link lets anyone look (and read chat, not send), until it is turned off.
   await a.locator('#link-open').click()
   await expect(a.locator('#link-note')).toContainText('No account needed')
   await stranger.reload()
   await expect.poll(() => built(stranger)).toBe(final)
   await expect(stranger.locator('#play')).toHaveText('Look around')
+  await stranger.locator('#play').click()
+  await stranger.keyboard.press('m')
+  await expect(stranger.locator('#chat-list')).toContainText('viewer says hi')
+  await expect(stranger.locator('#chat-send')).toBeDisabled()
+  await stranger.locator('#chat-close').click()
   await a.getByRole('button', { name: `Remove ${bob.username}` }).click()
   await expect(a.locator('#people li')).toHaveCount(0)
   await a.locator('#link-open').click()

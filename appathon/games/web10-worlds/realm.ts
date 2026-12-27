@@ -5,18 +5,23 @@
  * device holding the blocks they changed. Nobody writes to anyone else's.
  */
 import type { Web10Client, Web10User } from '../../shared/web10-sdk'
+import { parseChatWire, type ChatMessage } from './chat'
 import { readRuns, type Run } from './ledger'
 import { TERRAIN_VERSION, WORLD_TYPES, type WorldType } from './terrain'
 import { validSeed } from './world'
 
 export const SERVICE = 'web10_worlds'
+export const CHAT_SERVICE = 'web10_world_chat'
 export const TAG = 'web10-world'
 export const ANYONE = 'anyone'
 export const OPS = ['readAll', 'create', 'updateOwn', 'deleteOwn']
+export const CHAT_OPS = ['readAll', 'create', 'deleteOwn']
 const ROLES = [
-  { name: 'owner', permissions: { [SERVICE]: OPS, group: ['manageRoles', 'assignRoles', 'revokeRoles', 'deleteGroup'] } },
-  { name: 'builder', permissions: { [SERVICE]: OPS } },
-  { name: 'viewer', permissions: { [SERVICE]: ['readAll'] } },
+  { name: 'owner', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS, group: ['manageRoles', 'assignRoles', 'revokeRoles', 'deleteGroup'] } },
+  { name: 'builder', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS } },
+  { name: 'viewer', permissions: { [SERVICE]: ['readAll'], [CHAT_SERVICE]: CHAT_OPS } },
+  // Public-link passersby stay strictly read-only on both blocks and chat.
+  { name: 'link', permissions: { [SERVICE]: ['readAll'], [CHAT_SERVICE]: ['readAll'] } },
 ]
 
 export type Role = 'builder' | 'viewer'
@@ -116,6 +121,28 @@ export class Realm {
   }
   async forget(doc: string): Promise<void> { await this.client!.delete(doc) }
 
+  /** Recent chat messages inside this world's group, author pinned by the node. */
+  async chats(gid: string): Promise<ChatMessage[]> {
+    const ask = { groups: [gid], limit: 100, order: 'desc' as const }
+    const docs = this.me
+      ? await this.client!.read(CHAT_SERVICE, ask).catch((error) => { if (status(error) === 403 || status(error) === 404) return []; throw error })
+      : await this.ask<Array<{ doc_id: string; author_key?: string; body: unknown }>>('read', { service: CHAT_SERVICE, ...ask }).catch((error) => { if (status(error) === 403 || status(error) === 404) return []; throw error })
+    const out: ChatMessage[] = []
+    for (const doc of docs) {
+      const body = doc.body as Record<string, unknown> | null
+      if (!body || body.kind !== 'chat' || body.world !== gid || typeof doc.author_key !== 'string') continue
+      const wire = parseChatWire(body)
+      if (!wire) continue
+      out.push({ ...wire, author: doc.author_key, mine: doc.author_key === this.me?.username })
+    }
+    return out
+  }
+
+  async sendChat(gid: string, id: string, text: string, at: number): Promise<string> {
+    const body = { kind: 'chat', v: 1, world: gid, id, text, at }
+    return (await this.client!.create(CHAT_SERVICE, body, { groups: [gid] })).doc_id
+  }
+
   async people(gid: string): Promise<{ people: Person[]; link: boolean }> {
     const members = await this.client!.getGroupMembers(gid, { limit: 500 })
     return {
@@ -137,7 +164,7 @@ export class Realm {
     await this.saveCard(card)
   }
   async setLink(gid: string, open: boolean): Promise<void> {
-    if (open) await this.client!.addGroupMember(gid, ANYONE, 'viewer')
+    if (open) await this.client!.addGroupMember(gid, ANYONE, 'link')
     else await this.client!.removeGroupMember(gid, ANYONE)
   }
 
@@ -145,6 +172,8 @@ export class Realm {
   async leave(card: Card): Promise<void> {
     if (card.owner !== this.me!.username) { await this.client!.leaveGroup(card.gid); return }
     for (const { doc, author } of await this.rows(card.gid)) if (author === card.owner) await this.forget(doc).catch(() => undefined)
+    const chatDocs = await this.client!.read(CHAT_SERVICE, { groups: [card.gid], limit: 200 }).catch(() => [])
+    for (const doc of chatDocs) if (doc.author_key === card.owner) await this.forget(doc.doc_id).catch(() => undefined)
     await this.client!.deleteGroup(card.gid)
   }
 }
