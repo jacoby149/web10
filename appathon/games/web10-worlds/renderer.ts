@@ -6,7 +6,14 @@ import { linearColor, unit, type Sky, type V3 } from './sky'
 import { at, SX, SY, SZ } from './terrain'
 import type { Change } from './wands'
 
-export interface View { eye: V3; yaw: number; pitch: number; sky: Sky; sea: boolean; wet: boolean; time: number; frame: V3 | null }
+export interface Figure { at: V3; yaw: number; tint: V3 }
+export interface View { eye: V3; yaw: number; pitch: number; sky: Sky; sea: boolean; wet: boolean; time: number; frame: V3 | null; people?: Figure[] }
+/** A blocky person facing -z, feet at zero: size, middle, and how dark. */
+const FIGURE: Array<[size: V3, middle: V3, shade: number]> = [
+  [[0.2, 0.7, 0.24], [-0.13, 0.35, 0], 0.42], [[0.2, 0.7, 0.24], [0.13, 0.35, 0], 0.42],
+  [[0.52, 0.62, 0.3], [0, 1.01, 0], 1], [[0.14, 0.58, 0.2], [-0.33, 1.02, 0], 0.8], [[0.14, 0.58, 0.2], [0.33, 1.02, 0], 0.8],
+  [[0.46, 0.44, 0.44], [0, 1.54, 0], 1.25], [[0.08, 0.1, 0.04], [-0.11, 1.57, -0.22], 0], [[0.08, 0.1, 0.04], [0.11, 1.57, -0.22], 0],
+]
 type Mat = Float32Array
 interface Part { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; quads: number }
 interface Program { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
@@ -192,7 +199,14 @@ export class Renderer {
     this.gl.drawElements(this.gl.TRIANGLES, quads * 6, this.gl.UNSIGNED_INT, 0)
   }
 
-  draw({ eye, yaw, pitch, sky, sea, wet, time, frame }: View): void {
+  /** Where a point in the world lands on screen in -1..1, or null when it is behind you. */
+  static onScreen([x, y, z]: V3, eye: V3, yaw: number, pitch: number, aspect: number): [number, number] | null {
+    const { forward, right, up } = basis(yaw, pitch), [wide, tall] = spread(aspect)
+    const to: V3 = [x - eye[0], y - eye[1], z - eye[2]], ahead = dot(to, forward)
+    return ahead < 0.3 ? null : [dot(to, right) / ahead / wide, dot(to, up) / ahead / tall]
+  }
+
+  draw({ eye, yaw, pitch, sky, sea, wet, time, frame, people = [] }: View): void {
     const { gl, canvas } = this
     if (gl.isContextLost()) return
     const ratio = Math.min(devicePixelRatio || 1, 2) * this.scale
@@ -254,6 +268,27 @@ export class Renderer {
     gl.uniform1f(this.ghost.at('uTime'), time)
     gl.enable(gl.CULL_FACE)
     gl.bindVertexArray(this.ghostVao)
+    if (people.length) {
+      gl.disableVertexAttribArray(1)
+      gl.disable(gl.BLEND)
+      gl.depthMask(true)
+      gl.uniform1i(this.ghost.at('uMode'), 4)
+      gl.uniform1f(this.ghost.at('uSwell'), 0)
+      const light = 0.35 + 0.65 * Math.min(1, dot(sky.ambient, [0.4, 0.4, 0.4]) + dot(sky.direct, [0.2, 0.2, 0.2]))
+      for (const { at: feet, yaw: turn, tint } of people) for (const [size, [x, y, z], shade] of FIGURE) {
+        const c = Math.cos(turn), s = Math.sin(turn)
+        gl.uniform3fv(this.ghost.at('uSize'), size)
+        gl.uniform2f(this.ghost.at('uTurn'), c, s)
+        gl.uniform3fv(this.ghost.at('uTint'), tint.map((v) => Math.min(1, v * shade * light + (shade ? 0 : 0.05))))
+        gl.vertexAttrib4f(1, feet[0] + x * c + z * s - 0.5, feet[1] + y - 0.5, feet[2] + z * c - x * s - 0.5, 0)
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, 1)
+      }
+      gl.enable(gl.BLEND)
+      gl.depthMask(false)
+      gl.enableVertexAttribArray(1)
+    }
+    gl.uniform3f(this.ghost.at('uSize'), 1, 1, 1)
+    gl.uniform2f(this.ghost.at('uTurn'), 1, 0)
     if (this.ghosts) {
       gl.uniform1f(this.ghost.at('uSwell'), this.digging ? 0.02 : -0.004)
       gl.depthMask(true)

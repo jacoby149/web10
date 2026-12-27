@@ -54,14 +54,14 @@ Every game and art tool ships `manifest.json`, `icon.svg`, `icon-192.png`, and
 anonymous `POST /v3/apps/register` with public metadata only so each app lands
 in Hub's **App Store Approvals** queue. Approve each one in Hub to list it.
 
-## Social leaderboard (the 11 score games)
+## Social leaderboard (the 10 score games)
 
 Every score game includes a Trophy button (`shared/leaderboard.ts`) backed by URL
 state (`?scores=following` / `?scores=everyone`). It loads `sdk/dist/wapi.js`
 lazily only when opened, queries `web10_game_scores` on the node's public
 `discover` board, reads names/avatars with a second `profile` face read, and
 filters **Following** by the `/followers` groups the signed-in reader belongs to.
-DreamCast RPG is not on the board: it keeps a private save, not a high score.
+DreamCast RPG and Web10 Worlds are not on the board: they save worlds, not high scores.
 
 There is no "Save score" button. The dialog keeps **Sign in / Authorize**; once a
 player has signed in and approved `web10_game_scores` (`create`, `readAll`) plus
@@ -99,6 +99,24 @@ Copying a link (`?visit=<docId>`) never makes a private world public. Visiting a
 world loads the owner's `seed` and `world_deltas` in strict read-only mode — no
 combat, no chest opening, no XP/shrine mutations, no `localStorage` changes, and
 no writes to web10.
+
+## Web10 Worlds saves, groups & multiplayer
+
+`games/web10-worlds/` is off the high-score leaderboard and supports multiple
+named saves per world seed (`store.ts`). After signing in (or opening a `?join=`
+invitation link), each world lives in its own invite-only group
+(`web10-world-<id>`, tag `web10-world`, hidden membership) in the generic
+`web10_worlds` service with `owner`, `builder`, and `viewer` roles plus an
+opt-in **Anyone with the link can look around** (`anyone` viewer) switch. Each
+author writes their own timestamped block-run layer (`ledger.ts`); last-write-wins
+merges edits regardless of order, and undo/redo leaves other players' edits
+alone. While multiple people are in the same world, positions, block edits, and
+per-world chat messages (`web10_world_chat`) also travel directly over WebRTC
+(`party.ts` via `sdk/dist/rtc/index.js`), with polling fallback. Invited
+viewers can chat while staying read-only on blocks; `anyone`-with-the-link uses
+a separate `link` role that is read-only on both blocks and chat. Open chat
+with `M` or the header icon (`?panel=chat`) to message the world or jump beside
+online friends. Run the connected local-node suite with `bun run test:stateful`.
 
 ## Prototype boundaries
 

@@ -93,6 +93,8 @@ function makeMemoryNode(initialUser: WorldOwner | null, opts?: { approved?: bool
       if (doc) doc.body = structuredClone(body) as unknown as WorldSave
       return doc ?? {}
     },
+    async leaveGroup() { return {} },
+    async deleteGroup() { return {} },
     async delete(docId) { docs.delete(docId); return {} },
     async query() { return { rows: [] } },
     async getMyGroups(options) {
