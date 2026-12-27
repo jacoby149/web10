@@ -60,5 +60,5 @@ export interface Payload {
 }
 
 export interface Person { key: string; role: string }
-export interface SearchPerson { username: string; displayName: string }
+export interface SearchPerson { username: string; displayName: string; avatarUrl?: string | null }
 export interface SearchGroup { groupId: string; name: string; owner: string; memberCount: number }

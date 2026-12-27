@@ -23,7 +23,7 @@ const PAGE = 200
 export type Client = Pick<V3Client,
   'read' | 'readById' | 'create' | 'update' | 'delete' | 'documentAttachment' |
   'createGroup' | 'getMyGroups' | 'getGroupMembers' | 'addGroupMember' | 'removeGroupMember' | 'leaveGroup' |
-  'listPeopleDirectory' | 'requestMediaUploadUrl'>
+  'listPeopleDirectory' | 'requestMediaUploadUrl'> & Partial<Pick<V3Client, 'query'>>
 
 export interface Me { username: string; provider: string }
 
@@ -301,15 +301,43 @@ export class DriveStore {
 
   // ── Sharing ───────────────────────────────────────────────────────────
 
-  /** Public web10 people directory, cached per dialog open by caller. */
+  /** Public web10 people directory with best-effort profile avatars. */
   async listDirectoryPeople(): Promise<SearchPerson[]> {
     const page = await this.client.listPeopleDirectory({ limit: 50, offset: 0 })
-    return page.users
+    const people: SearchPerson[] = page.users
       .filter((u) => typeof u.username === 'string' && u.username.length > 0)
       .map((u) => ({
         username: u.username,
         displayName: typeof u.profile?.display_name === 'string' && u.profile.display_name.trim() ? u.profile.display_name.trim() : u.username,
+        avatarUrl: null,
       }))
+    if (people.length && this.me?.provider && typeof this.client.query === 'function') {
+      try {
+        const provider = this.me.provider
+        const safe = people.filter((p) => /^[a-zA-Z0-9._@+-]{1,64}$/.test(p.username))
+        if (safe.length) {
+          const inList = safe.map((p) => `'${p.username.replaceAll("'", "''")}'`).join(', ')
+          const groups = safe.map((p) => `${provider}/groups/users/${p.username}/followers`)
+          const res = await this.client.query(
+            `SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN (${inList}) QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1`,
+            { groups, prepare: { face: { bodyField: 'body', mediaField: 'avatar_ref', authorColumn: 'author_key', urlField: 'avatar_url' } } },
+          )
+          const avatars = new Map<string, string>()
+          for (const row of Array.isArray(res.rows) ? res.rows : []) {
+            if (typeof row.author_key === 'string' && typeof row.avatar_url === 'string' && /^https?:\/\//.test(row.avatar_url)) {
+              avatars.set(row.author_key, row.avatar_url)
+            }
+          }
+          for (const p of people) {
+            const url = avatars.get(p.username)
+            if (url) p.avatarUrl = url
+          }
+        }
+      } catch (error) {
+        log('directory avatars skipped:', error)
+      }
+    }
+    return people
   }
 
   /** Social groups the signed-in user belongs to, enriched with public names when listed. */

@@ -37,6 +37,8 @@ button { color: inherit; background: none; border: 0; }
 .icon { display: inline-grid; width: 40px; min-height: 40px; flex: none; place-items: center; border-radius: var(--radius-sm); color: var(--color-muted-foreground); }
 .icon:hover, .icon[aria-pressed="true"], .icon[aria-expanded="true"] { color: var(--color-foreground); background: var(--color-elevated); }
 .face { display: grid; width: 36px; height: 36px; min-height: 36px; flex: none; place-items: center; border-radius: 50%; color: #fff; background: var(--color-brand-600); font-weight: 700; }
+.face-img { display: block; object-fit: cover; background: var(--color-elevated); }
+.drive-account-slot { display: inline-flex; flex: none; align-items: center; margin-left: 2px; }
 .app-icon { display: inline-grid; flex: none; place-items: center; color: var(--tint, var(--color-muted-foreground)); }
 .spinner { width: 28px; height: 28px; border: 3px solid var(--color-border); border-top-color: var(--color-brand); border-radius: 50%; animation: spin 0.8s linear infinite; }
 .spinner.small { width: 16px; height: 16px; border-width: 2px; }

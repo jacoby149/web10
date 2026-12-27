@@ -8,6 +8,7 @@ import type { EditorHandle } from '../editors/types.ts'
 import { go, setLeaveGuard, type Route } from '../route.ts'
 import { errorText, StaleError, type DriveStore } from '../store.ts'
 import type { DriveFile, DriveVersion, Payload } from '../types.ts'
+import { AccountMenu } from './AccountMenu.tsx'
 import { AppIcon, Dialog } from './bits.tsx'
 import { ShareDialog } from './ShareDialog.tsx'
 
@@ -21,13 +22,15 @@ interface Props {
   onChange(file: DriveFile): void
   say(text: string): void
   onSignIn(): void
+  onToggleTheme(): void
+  onSignOut(): void
 }
 
 interface Opened { file: DriveFile; version: DriveVersion | null; payload: Payload | null; key: number }
 
 let opens = 0
 
-export function FileScreen({ store, route, onChange, say, onSignIn }: Props) {
+export function FileScreen({ store, route, onChange, say, onSignIn, onToggleTheme, onSignOut }: Props) {
   const id = route.file!
   const [opened, setOpened] = useState<Opened | null>(null)
   const [problem, setProblem] = useState('')
@@ -202,6 +205,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn }: Props) {
           {SHARING && file.mine && <button className="btn" onClick={() => go({ panel: 'share' }, true)}><Share2 size={16} /><span>Share</span></button>}
           {!readOnly && Editor && <button className="btn primary" disabled={!handle || saving} onClick={() => void save()}>{saving ? <span className="spinner small" /> : dirty || craft ? <Save size={16} /> : <Check size={16} />}<span>Save</span></button>}
           {!store.me && <button className="btn primary" onClick={onSignIn}>Sign in</button>}
+          <AccountMenu onToggleTheme={onToggleTheme} onSignOut={() => { onSignOut(); close() }} onSignIn={onSignIn} />
         </div>
       </header>
 

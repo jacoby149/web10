@@ -5,7 +5,7 @@ import {
 } from 'lucide-react'
 import { appInfo, apps, studio } from './apps.ts'
 import { currentUser, getClient, listenForSignIn, signIn, signOut } from './auth.ts'
-import { CRAFT_ORIGIN, SHARING, SOCIAL_ORIGIN } from './config.ts'
+import { CRAFT_ORIGIN, SHARING } from './config.ts'
 import { ago, bytesText, download, inTrash, insideOf, pathTo, readUpload, visible } from './files.ts'
 import { go, useRoute, type Sort, type View } from './route.ts'
 import { DriveStore, errorText, needsApproval } from './store.ts'
@@ -157,7 +157,20 @@ export function App() {
 
   const toastView = toast && <div className="toast" role="status"><span>{toast.text}</span>{toast.undo && <button onClick={() => { toast.undo!(); setToast(null) }}>Undo</button>}<button aria-label="Dismiss" onClick={() => setToast(null)}><X size={16} /></button></div>
 
-  if (route.file) return <><FileScreen key={`${route.file}|${me?.username ?? ''}`} store={store} route={route} onChange={put} say={say} onSignIn={login} />{toastView}</>
+  const toggleTheme = useCallback(() => {
+    const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
+    document.documentElement.dataset.theme = next
+    localStorage.setItem('drive-theme', next)
+  }, [])
+
+  const handleSignOut = useCallback(() => {
+    signOut()
+    setMine(null)
+    setShared(null)
+    setMe(null)
+  }, [])
+
+  if (route.file) return <><FileScreen key={`${route.file}|${me?.username ?? ''}`} store={store} route={route} onChange={put} say={say} onSignIn={login} onToggleTheme={toggleTheme} onSignOut={handleSignOut} />{toastView}</>
   if (!me) return <Welcome busy={signing} problem={signProblem} onSignIn={login} />
 
   const files = mine ?? []
@@ -177,12 +190,8 @@ export function App() {
         <label className="search"><Search size={18} aria-hidden /><input type="search" aria-label="Search Drive" placeholder="Search Drive" value={route.q}
           onChange={(e) => go({ q: e.target.value, ...(route.view === 'studio' ? { view: 'mine' as const } : {}) }, true)} /></label>
         <AccountMenu
-          onToggleTheme={() => {
-            const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'
-            document.documentElement.dataset.theme = next
-            localStorage.setItem('drive-theme', next)
-          }}
-          onSignOut={() => { signOut(); setMine(null); setShared(null); setMe(null) }}
+          onToggleTheme={toggleTheme}
+          onSignOut={handleSignOut}
           onSignIn={() => { setMine(null); setShared(null); setMe(currentUser()) }}
         />
       </header>

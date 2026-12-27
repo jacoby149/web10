@@ -1,13 +1,24 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Link2, Search, Send, UserPlus, Users } from 'lucide-react'
+import { getAccountSnapshot, onAccountChange, type AccountSnapshot } from '../../../shared/account.ts'
 import { SOCIAL_ORIGIN } from '../config.ts'
 import { errorText, groupCreator, groupLabel, type DriveStore } from '../store.ts'
 import type { DriveFile, Person, SearchGroup, SearchPerson } from '../types.ts'
 import { Dialog } from './bits.tsx'
 
+function Face({ label, src, group = false }: { label: string; src?: string | null; group?: boolean }) {
+  const [broken, setBroken] = useState(false)
+  if (group) return <span className="face group-face" aria-hidden><Users size={15} /></span>
+  if (src && !broken) {
+    return <img className="face face-img" src={src} alt="" referrerPolicy="no-referrer" onError={() => setBroken(true)} />
+  }
+  return <span className="face" aria-hidden>{(label[0] ?? '?').toUpperCase()}</span>
+}
+
 export function ShareDialog({ store, file, onChange, onClose }: {
   store: DriveStore; file: DriveFile; onChange(file: DriveFile): void; onClose(): void
 }) {
+  const [account, setAccount] = useState<AccountSnapshot>(() => getAccountSnapshot())
   const [people, setPeople] = useState<Person[] | null>(null)
   const [dirPeople, setDirPeople] = useState<SearchPerson[]>([])
   const [myGroups, setMyGroups] = useState<SearchGroup[]>([])
@@ -16,6 +27,8 @@ export function ShareDialog({ store, file, onChange, onClose }: {
   const [problem, setProblem] = useState('')
   const [copied, setCopied] = useState(false)
   const link = `${location.origin}${location.pathname}?file=${encodeURIComponent(file.id)}`
+
+  useEffect(() => onAccountChange(setAccount), [])
 
   useEffect(() => {
     store.people(file).then(setPeople, (e) => { setPeople([]); setProblem(errorText(e)) })
@@ -49,8 +62,15 @@ export function ShareDialog({ store, file, onChange, onClose }: {
 
   const sharedGroupIds = file.shared_groups ?? []
   const groupMeta = useMemo(() => new Map(myGroups.map((g) => [g.groupId, g])), [myGroups])
+  const peopleMeta = useMemo(() => new Map(dirPeople.map((p) => [p.username, p])), [dirPeople])
   const addedPeople = useMemo(() => new Set([file.owner, ...(people ?? []).map((p) => p.key)]), [file.owner, people])
   const addedGroups = useMemo(() => new Set(sharedGroupIds), [sharedGroupIds])
+
+  const ownerIsMe = account.user?.username === file.owner
+  const ownerProfile = ownerIsMe ? account.profile : undefined
+  const ownerDir = peopleMeta.get(file.owner)
+  const ownerName = ownerProfile?.displayName || ownerDir?.displayName || file.owner
+  const ownerAvatar = ownerProfile?.avatarUrl ?? ownerDir?.avatarUrl ?? null
 
   const trimmed = query.trim().replace(/^@/, '').toLowerCase()
   const matchedPeople = useMemo(() => {
@@ -102,7 +122,7 @@ export function ShareDialog({ store, file, onChange, onClose }: {
               <ul>{matchedPeople.map((p) => (
                 <li key={p.username}>
                   <button type="button" disabled={busy} onClick={() => sharePerson(p.username)}>
-                    <span className="face">{(p.displayName[0] ?? p.username[0] ?? '?').toUpperCase()}</span>
+                    <Face label={p.displayName} src={p.avatarUrl} />
                     <span className="share-item-text"><b>{p.displayName}</b><small>@{p.username}</small></span>
                     <span className="share-add">Add</span>
                   </button>
@@ -116,7 +136,7 @@ export function ShareDialog({ store, file, onChange, onClose }: {
               <ul>{matchedGroups.map((g) => (
                 <li key={g.groupId}>
                   <button type="button" disabled={busy} onClick={() => shareGroup(g.groupId)}>
-                    <span className="face group-face"><Users size={15} aria-hidden /></span>
+                    <Face label={g.name} group />
                     <span className="share-item-text"><b>{g.name}</b><small>{[g.owner ? `by @${g.owner}` : '', g.memberCount ? `${g.memberCount} members` : ''].filter(Boolean).join(' · ') || 'Group'}</small></span>
                     <span className="share-add">Add</span>
                   </button>
@@ -127,7 +147,7 @@ export function ShareDialog({ store, file, onChange, onClose }: {
           {trimmed && exactUsername && (
             <ul><li>
               <button type="button" disabled={busy} onClick={() => sharePerson(trimmed)}>
-                <span className="face">{trimmed[0]!.toUpperCase()}</span>
+                <Face label={trimmed} />
                 <span className="share-item-text"><b>Share with @{trimmed}</b><small>Direct web10 username</small></span>
                 <span className="share-add">Add</span>
               </button>
@@ -137,14 +157,21 @@ export function ShareDialog({ store, file, onChange, onClose }: {
       )}
       {problem && <p className="problem" role="alert">{problem}</p>}
       <ul className="people" aria-label="People and groups with access">
-        <li><span className="face">{file.owner[0]?.toUpperCase()}</span><b>{file.owner}</b><small>Owner</small></li>
+        <li>
+          <Face label={ownerName} src={ownerAvatar} />
+          <span className="share-item-text">
+            <b>{ownerName}{ownerIsMe ? ' (you)' : ''}</b>
+            <small>@{file.owner}</small>
+          </span>
+          <small>Owner</small>
+        </li>
         {sharedGroupIds.map((groupId) => {
           const meta = groupMeta.get(groupId)
           const label = meta?.name || groupLabel(groupId)
           const owner = meta?.owner || groupCreator(groupId)
           return (
             <li key={groupId}>
-              <span className="face group-face"><Users size={15} aria-hidden /></span>
+              <Face label={label} group />
               <span className="share-item-text"><b>{label}</b><small>Group{owner ? ` · @${owner}` : ''} · View only</small></span>
               <button className="btn small" disabled={busy} aria-label={`Remove group ${label}`} onClick={() => void run(async () => {
                 onChange(await store.unshareGroup(file, groupId))
@@ -152,13 +179,20 @@ export function ShareDialog({ store, file, onChange, onClose }: {
             </li>
           )
         })}
-        {people?.map((p) => (
-          <li key={p.key}><span className="face">{p.key[0]?.toUpperCase()}</span><span className="share-item-text"><b>{p.key}</b><small>View only</small></span>
-            <button className="btn small" disabled={busy} aria-label={`Remove ${p.key}`} onClick={() => void run(async () => {
-              await store.unshareWith(file, p.key)
-              setPeople(people.filter((x) => x.key !== p.key))
-            })}>Remove</button></li>
-        ))}
+        {people?.map((p) => {
+          const meta = peopleMeta.get(p.key)
+          const name = meta?.displayName || p.key
+          return (
+            <li key={p.key}>
+              <Face label={name} src={meta?.avatarUrl} />
+              <span className="share-item-text"><b>{name}</b><small>@{p.key} · View only</small></span>
+              <button className="btn small" disabled={busy} aria-label={`Remove ${p.key}`} onClick={() => void run(async () => {
+                await store.unshareWith(file, p.key)
+                setPeople(people.filter((x) => x.key !== p.key))
+              })}>Remove</button>
+            </li>
+          )
+        })}
         {people === null && <li className="muted">Loading people…</li>}
       </ul>
       <label className="switch">

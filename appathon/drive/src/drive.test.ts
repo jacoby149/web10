@@ -201,8 +201,9 @@ describe('sharing switch', () => {
     } as never)
     client.getMyGroups.mockResolvedValue([{ group_id: team, member_count: 4 }])
     const http = vi.fn(async () => new Response(JSON.stringify({ groups: [{ group_id: team, name: 'Weekend Crew', owner: 'ada', member_count: 5 }] })))
+    client.query = vi.fn(async () => ({ rows: [{ author_key: 'bob', avatar_url: 'https://cdn.example/bob.webp' }], count: 1 }))
     const store = new DriveStore(client, me, http as unknown as typeof fetch)
-    expect(await store.listDirectoryPeople()).toEqual([{ username: 'bob', displayName: 'Bob Builder' }])
+    expect(await store.listDirectoryPeople()).toEqual([{ username: 'bob', displayName: 'Bob Builder', avatarUrl: 'https://cdn.example/bob.webp' }])
     expect(await store.listMySocialGroups()).toEqual([{ groupId: team, name: 'Weekend Crew', owner: 'ada', memberCount: 5 }])
   })
 
