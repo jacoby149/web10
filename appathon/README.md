@@ -60,6 +60,15 @@ ping, but stays excluded from the default `games.web10.app` build
 (`BUILD_DRIVE=1 bun run build` includes it) because it runs as two
 separate sites, `drive.web10.app` and `craft.web10.app`. See `drive/README.md`.
 
+## Shared web10 account & identity picker
+
+Every surface in Appathon — launcher shelves (`/`, `/games/`, `/art/`), all 12 games, all 4 art tools, all 5 hubs, and **web10 Drive** — shares one Google-Account-style profile button and identity picker (`shared/account.ts`, `shared/account.css`, `drive/src/ui/AccountMenu.tsx`).
+
+- **Zero calls signed out:** checks the `token` cookie synchronously (`readTokenFromCookie()`); never loads `sdk/dist/wapi.js` or hits the API until signed in or opened.
+- **Lazy group identities:** personal `profile` resolves when signed in; eligible group identities (`web10-social-group-identity`) load only when the menu opens.
+- **Safe switching:** uses web10-social's `social:acting:${provider}:${username}` key with tab-local `sessionStorage` snapshots and preview-then-confirm **Use identity** (`Cancel` / `Escape` discards the preview).
+- **Suite switcher:** jumps straight between **Social**, **Games**, **Art**, **Drive**, and **Hubs**.
+
 ## Social leaderboard (the 10 score games)
 
 Every score game includes a Trophy button (`shared/leaderboard.ts`) backed by URL

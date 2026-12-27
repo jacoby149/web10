@@ -8,6 +8,7 @@
  */
 
 import './gallery.css'
+import { onAccountChange } from './account'
 import { buildFaceQuery, followersGroupFor, parseFollowedUsers, safeHttpUrl } from './leaderboard'
 
 export const ART_SERVICE = 'web10_artworks'
@@ -482,5 +483,9 @@ export function initGallery(): void {
   tabEveryone.addEventListener('click', () => { setGalleryParam('everyone', true); void refresh() })
   actionBtn.addEventListener('click', () => { void onAction() })
   window.addEventListener('popstate', syncFromUrl)
+  onAccountChange(() => {
+    if (dialog.open) void refresh()
+    else updatePublishBar(loadedSdk?.client ?? null)
+  })
   syncFromUrl()
 }

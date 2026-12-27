@@ -17,6 +17,7 @@
  */
 
 import './leaderboard.css'
+import { onAccountChange } from './account'
 import { createAutoShare, type GameReading, type ShareSession, type ShareState } from './auto-share'
 import { web10Origins } from './web10-sdk'
 
@@ -869,6 +870,10 @@ export function initLeaderboard(): void {
   })
   actionBtn.addEventListener('click', () => { void onAction() })
   window.addEventListener('popstate', syncFromUrl)
+  onAccountChange(() => {
+    if (dialog.open) void refresh()
+    else updateSaveBar(loadedSdk?.client ?? null)
+  })
 
   // Watching the score is a DOM read, not a network call: the board is only
   // contacted when a new personal best has settled (see auto-share.ts).
