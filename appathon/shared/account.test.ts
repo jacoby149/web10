@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   actingStorageKey,
   buildGroupFaceQuery,
@@ -7,6 +7,7 @@ import {
   getActingIdentity,
   isGroupEligible,
   profileSocialUrl,
+  refreshProfile,
   setActingIdentity,
   userFollowersGroup,
 } from './account'
@@ -157,5 +158,34 @@ describe('group identity helpers', () => {
       .toBe('https://social.web10.app/u/alice')
     expect(profileSocialUrl('https://social.web10.app/', { username: 'alice' }, 'api.web10.app/groups/users/alice/club'))
       .toBe('https://social.web10.app/groups/api.web10.app%2Fgroups%2Fusers%2Falice%2Fclub')
+  })
+})
+
+describe('public profile face queries', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('omits the app token when reading a public /followers profile face', async () => {
+    const token = fakeJwt({ username: 'alice', provider: 'api.web10.app', expires: '2099-01-01T00:00:00Z' })
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({
+      rows: [{
+        author_key: 'alice',
+        body: { display_name: 'Alice Vance' },
+        avatar_url: 'https://media.web10.app/alice.jpg',
+      }],
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+    vi.stubGlobal('location', { hostname: 'drive.web10.app' })
+    vi.stubGlobal('document', { cookie: `token=${encodeURIComponent(token)}` })
+    vi.stubGlobal('fetch', fetcher)
+
+    const profile = await refreshProfile({ username: 'alice', provider: 'api.web10.app', token })
+    expect(profile).toEqual({ displayName: 'Alice Vance', avatarUrl: 'https://media.web10.app/alice.jpg' })
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    const [url, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://api.web10.app/v3/query')
+    const payload = JSON.parse(String(init.body)) as Record<string, unknown>
+    expect(payload.token).toBeUndefined()
+    expect(payload.groups).toEqual(['api.web10.app/groups/users/alice/followers'])
   })
 })

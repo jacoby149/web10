@@ -200,10 +200,21 @@ describe('sharing switch', () => {
       limit: 50, offset: 0,
     } as never)
     client.getMyGroups.mockResolvedValue([{ group_id: team, member_count: 4 }])
-    const http = vi.fn(async () => new Response(JSON.stringify({ groups: [{ group_id: team, name: 'Weekend Crew', owner: 'ada', member_count: 5 }] })))
-    client.query = vi.fn(async () => ({ rows: [{ author_key: 'bob', avatar_url: 'https://cdn.example/bob.webp' }], count: 1 }))
+    const http = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/v3/query')) {
+        const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>
+        // Public /followers profile reads must omit Drive's app token so nodes
+        // do not reject them with 403 for lacking profile in Drive's contract.
+        expect(body.token).toBeUndefined()
+        expect(body.groups).toEqual(['node/groups/users/bob/followers'])
+        return new Response(JSON.stringify({ rows: [{ author_key: 'bob', avatar_url: 'https://cdn.example/bob.webp' }], count: 1 }))
+      }
+      return new Response(JSON.stringify({ groups: [{ group_id: team, name: 'Weekend Crew', owner: 'ada', member_count: 5 }] }))
+    })
+    client.query = vi.fn(async () => { throw new Error('must not send Drive token for public profile faces') })
     const store = new DriveStore(client, me, http as unknown as typeof fetch)
     expect(await store.listDirectoryPeople()).toEqual([{ username: 'bob', displayName: 'Bob Builder', avatarUrl: 'https://cdn.example/bob.webp' }])
+    expect(client.query).not.toHaveBeenCalled()
     expect(await store.listMySocialGroups()).toEqual([{ groupId: team, name: 'Weekend Crew', owner: 'ada', memberCount: 5 }])
   })
 

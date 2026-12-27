@@ -1,3 +1,6 @@
+6.65.4 || 27.12.2026
+fix(appathon,drive): stop sending app-scoped tokens on public Social profile and group face queries (`appathon/shared/account.ts`, `appathon/drive/src/store.ts`). Drive (and other Appathon apps) only hold app contracts for their own services, so cross-origin `POST /v3/query` with `token` for `profile` or `web10-social-group-identity` was rejected with HTTP `403` and silently fell back to initials. Omitting `token` reads only `anyone`-readable `/followers` profile faces and public group identity faces (D58 point 7; private groups stay on slug fallbacks, zero API/contract change). Added red→green regression tests in `appathon/shared/account.test.ts` and `appathon/drive/src/drive.test.ts`. Verified live against `https://api.web10.app/v3/query` with `Origin: https://drive.web10.app` (`200 OK` + `media.web10.app` `200 image/webp`).
+
 6.65.2 || 27.12.2026
 feat(hub): use the node's branding in the sign-in and consent screens, and add its new fields to Node Settings. Split from the Social and API work so the sign-in changes stay small to review. Standard web10 wording is unchanged.
 
