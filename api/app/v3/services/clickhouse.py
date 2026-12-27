@@ -2446,10 +2446,10 @@ def cleanup_stale_app_contracts(user_key: str) -> int:
     Returns the number of contracts tombstoned.
     """
     result = client.command(
-        "INSERT INTO app_contracts (user_key, allowed_origin, permissions, created_at, updated_at, deleted) "
-        "SELECT user_key, allowed_origin, permissions, created_at, now64(6), 1 "
+        "INSERT INTO app_contracts (user_key, allowed_origin, permissions, created_at, updated_at, deleted, client_id) "
+        "SELECT user_key, allowed_origin, permissions, created_at, now64(6), 1, client_id "
         "FROM app_contracts "
-        "WHERE user_key = %(user_key)s AND deleted = 0 "
+        "WHERE user_key = %(user_key)s AND deleted = 0 AND client_id = '' "
         "AND allowed_origin NOT LIKE 'http://%%' AND allowed_origin NOT LIKE 'https://%%'",
         {"user_key": user_key},
     )
@@ -3174,32 +3174,27 @@ def read_docs_by_ref(
     makes paging exact when many rows share a ``created_at`` (a bare
     ``created_at > c`` would skip them).
     """
-    from app.v3.services.safe_query import build_safe_query
+    from app.v3.services.safe_query import build_safe_query, quote_sql_string
 
     refs = [ref_values] if isinstance(ref_values, str) else list(ref_values)
     if not refs:
         return []
-    # ref values are node-generated doc_ids (never caller input); the quoting
-    # is defense-in-depth against a stray quote.
-    quoted = ", ".join(f"'{r.replace(chr(39), chr(39) * 2)}'" for r in refs)
+    quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
 
     direction = "DESC" if str(order).lower() == "desc" else "ASC"
-    # The keyset cursor: "created_at|doc_id" of the previous page's last row.
-    # Both halves are node-generated (created_at is the server's now64, doc_id
-    # is the server's id) — the split + re-quote is defense-in-depth.
     cursor_clause = ""
     if cursor:
         cur_created, _, cur_doc = str(cursor).partition("|")
-        cur_created = cur_created.replace("'", "''")
-        cur_doc = cur_doc.replace("'", "''")
+        cur_created_sql = quote_sql_string(cur_created)
+        cur_doc_sql = quote_sql_string(cur_doc)
         if direction == "ASC":
             cursor_clause = (
-                f" AND (created_at > '{cur_created}' OR (created_at = '{cur_created}' AND doc_id > '{cur_doc}'))"
+                f" AND (created_at > {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id > {cur_doc_sql}))"
             )
         else:
             cursor_clause = (
-                f" AND (created_at < '{cur_created}' OR (created_at = '{cur_created}' AND doc_id < '{cur_doc}'))"
+                f" AND (created_at < {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id < {cur_doc_sql}))"
             )
 
     query = (
@@ -3246,14 +3241,12 @@ def read_ref_counts_by_ref(
     exact for the caller's readable groups and never undercounts (no cap) —
     and a caller can never count engagement on a post they can't see.
     """
-    from app.v3.services.safe_query import build_safe_query
+    from app.v3.services.safe_query import build_safe_query, quote_sql_string
 
     refs = [ref_values] if isinstance(ref_values, str) else list(ref_values)
     if not refs:
         return {}
-    # ref values are node-generated doc_ids (never caller input); the quoting
-    # is defense-in-depth against a stray quote.
-    quoted = ", ".join(f"'{r.replace(chr(39), chr(39) * 2)}'" for r in refs)
+    quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
     query = f"SELECT ref_value, count() AS n FROM {service} WHERE {ref_clause} GROUP BY ref_value"
     compiled = build_safe_query(query, {service: group_ids}, member_key)
@@ -3361,8 +3354,11 @@ def resolve_pinned_ads(docs: list[dict], reader: str) -> dict[str, dict]:
     (I3: the ad rides the reader's access, not just the doc's). A pinned ad the
     reader can't see is simply not returned (the doc comes back with no ad).
 
-    Membership and attachment versions are ranked before removal filtering;
-    tombstones win timestamp ties. A newer rejoin or reattachment grants access.
+    Membership, attachment, and group-hide versions are ranked before removal
+    filtering; tombstones win timestamp ties. A newer rejoin, reattachment, or
+    unhide restores access. At least one current, readable, unhidden group
+    attachment must exist for the creative (a hidden attachment cannot authorize
+    delivery, while another readable unhidden attachment still can).
 
     Service-agnostic (D75): the ad is whatever doc `ad_target` references — the
     node does not vet its `collection_name`. The `ad` tag + the `ad_preference`
@@ -3389,7 +3385,12 @@ def resolve_pinned_ads(docs: list[dict], reader: str) -> dict[str, dict]:
         "JOIN (SELECT group_id, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) AS rn "
         "FROM group_members WHERE member_key = %(reader)s) gm ON pg.group_id = gm.group_id "
-        "WHERE pg.rn = 1 AND gm.rn = 1 AND pg.deleted = 0 AND gm.deleted = 0)",
+        "WHERE pg.rn = 1 AND gm.rn = 1 AND pg.deleted = 0 AND gm.deleted = 0 "
+        "AND (pg.doc_id, pg.group_id) NOT IN (SELECT doc_id, group_id FROM ("
+        "SELECT doc_id, group_id, deleted, "
+        "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM group_hidden_docs WHERE doc_id IN ({placeholders})) hd "
+        "WHERE hd.rn = 1 AND hd.deleted = 0))",
         params,
     )
     log.info("[ads] pinned membership read: completed creatives=%d", len(result.result_rows))

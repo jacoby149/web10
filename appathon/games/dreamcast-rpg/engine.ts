@@ -652,8 +652,14 @@ function awardXp(state: DreamState, amount: number): boolean {
   return leveled
 }
 
-export function movePlayer(state: DreamState, dx: number, dy: number): { moved: boolean; event: string } {
+export function movePlayer(
+  state: DreamState,
+  dx: number,
+  dy: number,
+  options?: { readOnly?: boolean },
+): { moved: boolean; event: string } {
   if (state.mode !== 'explore') return { moved: false, event: 'busy' }
+  const readOnly = options?.readOnly === true
   if (dx < 0) state.facing = 'left'
   if (dx > 0) state.facing = 'right'
   // Turn toward the key pressed even when the step is blocked, like a JRPG.
@@ -667,6 +673,10 @@ export function movePlayer(state: DreamState, dx: number, dy: number): { moved: 
   const ch = ensureChunk(state, chunkCoord(nx), chunkCoord(ny))
   const foe = ch.enemies.find((e) => !state.defeatedKeys.has(e.key) && e.x === nx && e.y === ny)
   if (foe) {
+    if (readOnly) {
+      state.banner = `${foe.name} (Lv.${foe.level}) guards this tile (read-only visit).`
+      return { moved: false, event: 'blocked' }
+    }
     state.mode = 'combat'
     state.activeEnemy = foe
     state.combatLog = [{ text: `${foe.name} (Lv.${foe.level}) blocks your path!`, tone: 'info' }]
@@ -680,27 +690,38 @@ export function movePlayer(state: DreamState, dx: number, dy: number): { moved: 
 
   // Discover new village!
   if (cell.villageId && !state.villagesFound.has(cell.villageId)) {
-    state.villagesFound.add(cell.villageId)
     const vName = ch.villageCenter?.name ?? 'a new village'
+    if (readOnly) {
+      state.banner = `Exploring ${vName} (read-only visit).`
+      return { moved: true, event: 'village' }
+    }
+    state.villagesFound.add(cell.villageId)
     const leveled = awardXp(state, 25)
     state.banner = `Discovered ${vName}! +25 XP${leveled ? ' · LEVEL UP!' : ''}`
     return { moved: true, event: 'village' }
   }
 
   // Chest
-  const chest = ch.chests.find((c) => !state.openedChestKeys.has(c.key) && c.x === nx && c.y === ny)
+  const chest = ch.chests.find((c) => c.x === nx && c.y === ny)
   if (chest) {
-    state.openedChestKeys.add(chest.key)
-    state.mode = 'loot'
-    state.pendingLoot = { item: chest.item, sourceName: 'Village Chest', xpGained: 15, leveledUp: awardXp(state, 15) }
-    state.banner = `Found ${chest.item.name}!`
-    return { moved: true, event: 'loot' }
+    const opened = state.openedChestKeys.has(chest.key)
+    if (readOnly) {
+      state.banner = opened ? 'Opened chest (read-only visit).' : 'Treasure chest (read-only visit).'
+      return { moved: true, event: 'step' }
+    }
+    if (!opened) {
+      state.openedChestKeys.add(chest.key)
+      state.mode = 'loot'
+      state.pendingLoot = { item: chest.item, sourceName: 'Village Chest', xpGained: 15, leveledUp: awardXp(state, 15) }
+      state.banner = `Found ${chest.item.name}!`
+      return { moved: true, event: 'loot' }
+    }
   }
 
   // Villager greeting / blessing
   const villager = ch.villagers.find((v) => v.x === nx && v.y === ny)
   if (villager) {
-    if (!state.metVillagerKeys.has(villager.key)) {
+    if (!readOnly && !state.metVillagerKeys.has(villager.key)) {
       state.metVillagerKeys.add(villager.key)
       const leveled = awardXp(state, 20)
       state.hp = state.maxHp
@@ -714,12 +735,20 @@ export function movePlayer(state: DreamState, dx: number, dy: number): { moved: 
 
   // Village well or shrine heal
   if (cell.tile === 'well') {
+    if (readOnly) {
+      state.banner = 'The village well shimmers peacefully (read-only visit).'
+      return { moved: true, event: 'step' }
+    }
     state.hp = state.maxHp
     state.banner = 'Refreshed at the village well — full HP!'
     return { moved: true, event: 'heal' }
   }
   if (cell.tile === 'shrine') {
     const sk = cellKey(nx, ny)
+    if (readOnly) {
+      state.banner = state.usedShrineKeys.has(sk) ? 'A spent shrine (read-only visit).' : 'An active shrine (read-only visit).'
+      return { moved: true, event: 'step' }
+    }
     if (!state.usedShrineKeys.has(sk)) {
       state.usedShrineKeys.add(sk)
       state.hp = state.maxHp
@@ -728,6 +757,10 @@ export function movePlayer(state: DreamState, dx: number, dy: number): { moved: 
     }
   }
   if (cell.tile === 'house_door') {
+    if (readOnly) {
+      state.banner = 'A cozy village cottage (read-only visit).'
+      return { moved: true, event: 'step' }
+    }
     state.hp = state.maxHp
     state.banner = 'Rested inside the cottage — full HP!'
     return { moved: true, event: 'heal' }

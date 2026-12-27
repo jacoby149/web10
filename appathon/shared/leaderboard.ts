@@ -17,6 +17,7 @@
  */
 
 import './leaderboard.css'
+import { onAccountChange } from './account'
 import { createAutoShare, type GameReading, type ShareSession, type ShareState } from './auto-share'
 import { web10Origins } from './web10-sdk'
 
@@ -170,15 +171,6 @@ export const GAMES: Record<string, GameScoreConfig> = {
   'web10-paintball': {
     slug: 'web10-paintball', label: 'web10 paintball', unit: 'pts', direction: 'desc',
     read: () => { const score = intFrom('#rank', /·\s*(\d+)/); return score !== null && score > 0 ? { score } : null },
-  },
-  'web10-worlds': {
-    slug: 'web10-worlds', label: 'Web10 Worlds', unit: 'blocks', direction: 'desc',
-    read: () => {
-      const counts = [...document.querySelectorAll('#worlds a span')]
-        .map((el) => Number((el.textContent ?? '').replaceAll(',', '').match(/\d+/)?.[0] ?? 0))
-        .filter((n) => Number.isFinite(n) && n > 0)
-      return counts.length ? { score: Math.max(...counts) } : null
-    },
   },
 }
 
@@ -878,6 +870,10 @@ export function initLeaderboard(): void {
   })
   actionBtn.addEventListener('click', () => { void onAction() })
   window.addEventListener('popstate', syncFromUrl)
+  onAccountChange(() => {
+    if (dialog.open) void refresh()
+    else updateSaveBar(loadedSdk?.client ?? null)
+  })
 
   // Watching the score is a DOM read, not a network call: the board is only
   // contacted when a new personal best has settled (see auto-share.ts).

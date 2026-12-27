@@ -35,6 +35,36 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-25: Pinned-ad enrichment must filter correlated `(doc_id, group_id)` hide history
+
+At the API -> ClickHouse boundary, `resolve_pinned_ads` ranked current
+`documents`, `doc_groups`, and `group_members` versions but omitted
+`group_hidden_docs`. A moderator-hidden creative still delivered inline (same
+or cross-group carrier) and minted fresh synthetic SigV4 capabilities. Filtering
+the joined `(pg.doc_id, pg.group_id)` pair against ranked `group_hidden_docs`
+(`ORDER BY updated_at DESC, deleted DESC`, where unhide tombstones `deleted = 1`
+win timestamp ties) enforces the approved group-curation rule without creating
+a global hide veto or allowing crossed grants across unrelated groups.
+Note: `group_hidden_docs` PK is `(group_id, doc_id)`, so `WHERE doc_id IN (...)`
+is correct but does not prune by leading PK prefix; monitor if the table grows
+large. See [`scans/2026-12/repair-h01-pinned-hidden.md`](scans/2026-12/repair-h01-pinned-hidden.md).
+ClickHouse-local, rollout, and three-dry convergence remain OPEN.
+### 2026-12-27: Group contract mutations require `manageRoles`, not bare membership
+
+At the app -> API boundary, `POST /v3/groups/update` checked only
+`ch.get_group_member(...)`, letting any member (including self-joined members of
+an `open` group) overwrite `roles`, `join_policy`, `discoverable`, `tags`, and
+`membership_visibility`. Use `_require_group_permission(..., "manageRoles")`
+for every contract-mutating endpoint so structural authority matches
+`getGroupsManages` (D58/D84).
+### 2026-12-27: Escaping only `'` is SQL injection in ClickHouse
+
+ClickHouse treats `\` as an escape character inside single-quoted string
+literals, so `s.replace("'", "''")` lets a trailing backslash swallow the
+closing quote. Always emit interpolated ClickHouse literals through
+`quote_sql_string()` (`exp.Literal.string(val).sql(dialect=DIALECT)`) or bound
+parameters — never hand-rolled quote doubling.
+
 ### 2026-12-25: Every table in a read gate needs its latest row, not just the document
 
 The 11.11.2026 repair ranked `documents` in `read_document_by_id` but left the

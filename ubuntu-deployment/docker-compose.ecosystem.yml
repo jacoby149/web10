@@ -171,6 +171,8 @@ services:
         VITE_GATE_CREDENTIALS: ${GATE_CREDENTIALS:-}
         VITE_GATE_MEDIA_ORIGIN: ${GATE_MEDIA_ORIGIN:-}
         VITE_CONTENT_PROFILE: ${CONTENT_PROFILE:-}
+        # Shows Drive in Social's More menu; empty/unset = hidden.
+        VITE_DRIVE_URL: ${DRIVE_URL:-}
     environment:
       # Link-preview edge split (KB: media/thumbnailing.md): the social nginx
       # proxies a social permalink to the SOCIAL APP'S OWN preview server (a

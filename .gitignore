@@ -19,6 +19,7 @@ ui/dist/
 marketing/marketing-ui/dist/
 marketing/web10-social/dist/
 appathon/dist/
+appathon/dist-sites/
 appathon/test-results/
 appathon/playwright-report/
 

@@ -66,13 +66,15 @@ export async function capture(rowCount = 21) {
     return { media_refs: refs?.filter(ref => refId(ref) !== shortId), short_media_ref: short,
       ...(original === true ? { short_media_original: true } : {}) };
   };
+  const parseContentKind = (value: unknown) =>
+    value === 'shiur' || value === 'music' || value === 'general' ? value : undefined;
   const app = new Function('getV3Client', 'getFeedGroups', 'getDiscoverGroupId',
-    'knobStateToSort', 'resolveFaceMedia', 'GROUP_FACE_SQL', 'partitionShortMedia', 'console',
+    'knobStateToSort', 'resolveFaceMedia', 'GROUP_FACE_SQL', 'partitionShortMedia', 'parseContentKind', 'console',
     transpiler.transformSync(appCode) + '; return readFeedPage({ limit: 20 });')(
       () => sdk, async () => ['__FEED_GROUPS__'], () => '__DISCOVER__',
       () => { throw new Error('Tuned ranking is outside this capture'); },
       () => { throw new Error('Group-author enrichment is outside this capture'); }, '',
-      partitionShortMedia,
+      partitionShortMedia, parseContentKind,
       { log() {}, warn() {} });
   const result = await app;
   const quoted = Array.from({ length: rowCount }, (_, i) => `'__POST_${i}__'`).join(', ');

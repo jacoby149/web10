@@ -748,9 +748,7 @@ class TestUpdateGroup:
             "updated_at": "2026-01-01",
         }
         with (
-            patch(
-                "app.v3.services.clickhouse.get_group_member", return_value={"member_key": "testuser", "role": "admin"}
-            ),
+            patch("app.v3.services.clickhouse.has_mgmt_permission", return_value=True),
             patch("app.v3.services.clickhouse.get_group", return_value=existing),
             patch("app.v3.services.clickhouse.update_group") as mock_update,
         ):
@@ -771,9 +769,7 @@ class TestUpdateGroup:
             "updated_at": "2026-01-01",
         }
         with (
-            patch(
-                "app.v3.services.clickhouse.get_group_member", return_value={"member_key": "testuser", "role": "admin"}
-            ),
+            patch("app.v3.services.clickhouse.has_mgmt_permission", return_value=True),
             patch("app.v3.services.clickhouse.get_group", return_value=existing),
             patch("app.v3.services.clickhouse.update_group") as mock_update,
         ):
@@ -796,9 +792,7 @@ class TestUpdateGroup:
             "updated_at": "2026-01-01",
         }
         with (
-            patch(
-                "app.v3.services.clickhouse.get_group_member", return_value={"member_key": "testuser", "role": "admin"}
-            ),
+            patch("app.v3.services.clickhouse.has_mgmt_permission", return_value=True),
             patch("app.v3.services.clickhouse.get_group", return_value=existing),
             patch("app.v3.services.clickhouse.update_group") as mock_update,
         ):
@@ -820,9 +814,7 @@ class TestUpdateGroup:
             "updated_at": "2026-01-01",
         }
         with (
-            patch(
-                "app.v3.services.clickhouse.get_group_member", return_value={"member_key": "testuser", "role": "admin"}
-            ),
+            patch("app.v3.services.clickhouse.has_mgmt_permission", return_value=True),
             patch("app.v3.services.clickhouse.get_group", return_value=existing),
             patch("app.v3.services.clickhouse.update_group") as mock_update,
         ):
@@ -833,6 +825,71 @@ class TestUpdateGroup:
         assert resp.status_code == 200
         # omitted → the existing value is preserved (the D80 policy is sticky).
         assert mock_update.call_args[1]["membership_visibility"] == "public"
+
+    @pytest.mark.parametrize(
+        "payload",
+        [
+            {"roles": [{"name": "member", "permissions": {"group": ["manageRoles", "deleteGroup"]}}]},
+            {"join_policy": "open"},
+            {"discoverable": True},
+            {"membership_visibility": "public"},
+            {"tags": ["hijacked"]},
+        ],
+    )
+    def test_plain_member_cannot_update_group_contract(self, client, token, payload):
+        """Repro gate: a member without group manageRoles cannot overwrite roles,
+        join policy, discoverability, tags, or membership visibility."""
+        existing = {
+            "group_id": "g1",
+            "roles": [
+                {"name": "owner", "permissions": {"group": ["manageRoles", "deleteGroup"]}},
+                {"name": "member", "permissions": {"posts": ["readAll", "create"]}},
+            ],
+            "join_policy": "open",
+            "discoverable": False,
+            "membership_visibility": "hidden",
+            "created_at": "2026-01-01",
+            "updated_at": "2026-01-01",
+        }
+        with (
+            patch(
+                "app.v3.services.clickhouse.get_group_member",
+                return_value={"member_key": "testuser", "role": "member"},
+            ),
+            patch("app.v3.services.clickhouse.get_group", return_value=existing),
+            patch("app.v3.services.clickhouse.update_group") as mock_update,
+        ):
+            resp = client.post("/v3/groups/update", json={"token": token, "group_id": "g1", **payload})
+        assert resp.status_code == 401
+        mock_update.assert_not_called()
+
+    def test_manager_with_manage_roles_can_update_group(self, client, token):
+        existing = {
+            "group_id": "g1",
+            "roles": [
+                {"name": "owner", "permissions": {"group": ["manageRoles", "deleteGroup"]}},
+                {"name": "member", "permissions": {"posts": ["readAll"]}},
+            ],
+            "join_policy": "open",
+            "discoverable": False,
+            "membership_visibility": "hidden",
+            "created_at": "2026-01-01",
+            "updated_at": "2026-01-01",
+        }
+        with (
+            patch(
+                "app.v3.services.clickhouse.get_group_member",
+                side_effect=lambda gid, mk: {"member_key": "testuser", "role": "owner"} if mk == "testuser" else None,
+            ),
+            patch("app.v3.services.clickhouse.get_group", return_value=existing),
+            patch("app.v3.services.clickhouse.update_group", return_value=existing) as mock_update,
+        ):
+            resp = client.post(
+                "/v3/groups/update",
+                json={"token": token, "group_id": "g1", "discoverable": True},
+            )
+        assert resp.status_code == 200
+        mock_update.assert_called_once()
 
 
 class TestListGroups:
@@ -1983,7 +2040,7 @@ class TestMediaConfirm:
             "/v3/media/confirm",
             json={
                 "token": token,
-                "body": {"filename": "a.png", "object_key": "alice/a.png", "mime_type": "image/png"},
+                "body": {"filename": "a.png", "object_key": "testuser/a.png", "mime_type": "image/png"},
             },
         )
         assert resp.status_code == 200
@@ -1993,8 +2050,18 @@ class TestMediaConfirm:
         assert data["doc_id"]
         assert data["service"] == "media_metadata"
         assert data["body"]["filename"] == "a.png"
-        assert data["body"]["object_key"] == "alice/a.png"
+        assert data["body"]["object_key"] == "testuser/a.png"
         assert data["created_at"]
+
+    def test_confirm_rejects_foreign_object_key(self, client, token):
+        resp = client.post(
+            "/v3/media/confirm",
+            json={
+                "token": token,
+                "body": {"filename": "a.png", "object_key": "victim/a.png", "mime_type": "image/png"},
+            },
+        )
+        assert resp.status_code == 403
 
 
 class TestMediaList:

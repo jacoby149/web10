@@ -17,7 +17,13 @@ function node(author = 'ada') {
   const client = {
     createGroup: vi.fn(async (slug: string) => ({ group_id: `node/groups/users/${author}/${slug}` })),
     addGroupMember: vi.fn(async () => ({})), removeGroupMember: vi.fn(async () => ({})),
-    documentAttachment: vi.fn(async (id: string, group: string) => { docs.get(id)!.groups.push(group) }),
+    documentAttachment: vi.fn(async (id: string, group: string, opts?: { attached?: boolean }) => {
+      const doc = docs.get(id)!
+      if (opts?.attached === false) doc.groups = doc.groups.filter((g) => g !== group)
+      else if (!doc.groups.includes(group)) doc.groups.push(group)
+    }),
+    getMyGroups: vi.fn(async () => [] as Array<{ group_id: string; member_count?: number }>),
+    listPeopleDirectory: vi.fn(async () => ({ users: [], limit: 50, offset: 0 })),
     create: async (service: string, body: object, o: { groups: string[]; ref_value?: string }) => {
       const doc = { doc_id: `d${++next}`, author_key: author, service, body, ref_value: o.ref_value ?? '', created_at: now, updated_at: now, groups: [...o.groups] } as never
       docs.set(`d${next}`, doc)
@@ -134,5 +140,101 @@ describe('address', () => {
     const search = '?view=shared&q=a+b&layout=list&file=f1&panel=share'
     expect(route.routeUrl(route.parseRoute(search))).toBe(search)
     expect(route.parseRoute('?view=hack&panel=x')).toMatchObject({ view: 'mine', panel: null })
+  })
+})
+
+describe('app store and Cloudflare Pages packaging', () => {
+  it('ships manifest, icons, assistant contract, and matching /craft/* CSP header', async () => {
+    const { existsSync, readFileSync } = await import('node:fs')
+    const { resolve } = await import('node:path')
+    const { craftCsp } = await import('../vite-plugin.ts')
+    const driveDir = resolve(import.meta.dirname, '..')
+    const manifest = JSON.parse(readFileSync(resolve(driveDir, 'manifest.json'), 'utf8'))
+    expect(manifest.short_name).toBe('Drive')
+    expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual(['icon.svg', 'icon-192.png', 'icon-512.png'])
+    for (const file of ['icon.svg', 'icon-192.png', 'icon-512.png', 'assistant-contract.json']) {
+      expect(existsSync(resolve(driveDir, file)), file).toBe(true)
+    }
+    const contract = JSON.parse(readFileSync(resolve(driveDir, 'assistant-contract.json'), 'utf8'))
+    expect(contract.services).toEqual(['drive_files', 'drive_versions'])
+    expect(contract.status).toBe('web10-connected-app')
+    const headers = readFileSync(resolve(driveDir, '../_headers'), 'utf8')
+    expect(headers).toContain('/*/icon.svg')
+    expect(headers).toContain('/*/assistant-contract.json')
+    expect(headers).toContain(`Content-Security-Policy: ${craftCsp('https://drive.web10.app https://drive.dev.web10.app')}`)
+  })
+})
+
+describe('sharing switch', () => {
+  it('shares and unshares with a Social group, keeping versions in sync', async () => {
+    const { client, docs } = node()
+    const team = 'node/groups/users/ada/study-group'
+    const store = new DriveStore(client, me)
+    const file = await store.createFile(init, note('v1'))
+    const shared = await store.shareWithGroup(file, team)
+    expect(shared.shared_groups).toEqual([team])
+    expect(docs.get(file.id)!.groups).toContain(team)
+    expect(docs.get(file.latest!)!.groups).toContain(team)
+
+    const saved = await store.save(shared, note('v2'), { opened: shared.latest })
+    expect(docs.get(saved.latest!)!.groups).toContain(team)
+
+    const viewer = new DriveStore(client, { username: 'bob', provider: 'node' })
+    client.getMyGroups.mockImplementation(async (opts?: { tags?: string[] }) =>
+      opts?.tags?.includes('web10-social-group') ? [{ group_id: team, member_count: 2 }] : [])
+    expect((await viewer.listShared()).map((f) => f.id)).toEqual([file.id])
+    const seen = await viewer.get(saved.id)
+    expect((await viewer.versions(seen)).length).toBe(2)
+
+    const removed = await store.unshareGroup(saved, team)
+    expect(removed.shared_groups).toEqual([])
+    expect(docs.get(file.id)!.groups).not.toContain(team)
+    expect(docs.get(saved.latest!)!.groups).not.toContain(team)
+  })
+
+  it('lists directory people and enriches Social group names', async () => {
+    const { client } = node()
+    const team = 'node/groups/users/ada/weekend-crew'
+    client.listPeopleDirectory.mockResolvedValue({
+      users: [{ username: 'bob', follower_count: 3, profile: { display_name: 'Bob Builder' } }],
+      limit: 50, offset: 0,
+    } as never)
+    client.getMyGroups.mockResolvedValue([{ group_id: team, member_count: 4 }])
+    const http = vi.fn(async () => new Response(JSON.stringify({ groups: [{ group_id: team, name: 'Weekend Crew', owner: 'ada', member_count: 5 }] })))
+    client.query = vi.fn(async () => ({ rows: [{ author_key: 'bob', avatar_url: 'https://cdn.example/bob.webp' }], count: 1 }))
+    const store = new DriveStore(client, me, http as unknown as typeof fetch)
+    expect(await store.listDirectoryPeople()).toEqual([{ username: 'bob', displayName: 'Bob Builder', avatarUrl: 'https://cdn.example/bob.webp' }])
+    expect(await store.listMySocialGroups()).toEqual([{ groupId: team, name: 'Weekend Crew', owner: 'ada', memberCount: 5 }])
+  })
+
+  it('refuses to share or open a link when sharing is off', async () => {
+    vi.resetModules()
+    vi.stubEnv('VITE_DRIVE_SHARING', '0')
+    const { DriveStore: Store } = await import('./store.ts')
+    const { client } = node()
+    const store = new Store(client, me)
+    const file = await store.createFile(init, note('one'))
+    const groups = client.createGroup.mock.calls.length
+    await expect(store.setLink(file, true)).rejects.toThrow(/Sharing/)
+    await expect(store.shareWith(file, 'bob')).rejects.toThrow(/Sharing/)
+    expect(client.createGroup).toHaveBeenCalledTimes(groups)
+    expect(client.addGroupMember).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
+  })
+})
+
+describe('joining large editor files', () => {
+  it('streams the parts in order and answers cached and failed requests', async () => {
+    const { readFileSync } = await import('node:fs')
+    const large = { '/craft/a/x.wasm': { etag: '"abc"', type: 'application/wasm', fixed: true, parts: ['/parts/0', '/parts/1'] } }
+    const source = readFileSync(new URL('../scripts/craft-worker.js', import.meta.url), 'utf8').replace('/* LARGE */ {}', JSON.stringify(large))
+    const worker = (await import(/* @vite-ignore */ `data:text/javascript,${encodeURIComponent(source)}`)).default
+    const ask = (assets: (path: string) => Response, headers = {}) => worker.fetch(
+      new Request('https://craft/craft/a/x.wasm', { headers }), { ASSETS: { fetch: async (url: URL) => assets(url.pathname) } }, { waitUntil: () => undefined }) as Promise<Response>
+    const ok = await ask((path) => new Response(path))
+    expect(await ok.text()).toBe('/parts/0/parts/1')
+    expect(ok.headers.get('content-type')).toBe('application/wasm')
+    expect((await ask((path) => new Response(path), { 'If-None-Match': 'W/"abc"' })).status).toBe(304)
+    expect((await ask(() => new Response('', { status: 404 }))).status).toBe(502)
   })
 })

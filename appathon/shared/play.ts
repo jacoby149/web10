@@ -1,5 +1,6 @@
-/** Behaviour every full-screen game shares: URL-backed help, safe confirms, App Store registration, social leaderboard, and art gallery. */
+/** Behaviour every full-screen game shares: URL-backed help, safe confirms, App Store registration, social leaderboard, art gallery, and account/identity picker. */
 
+import { initAccountButton } from './account'
 import { initGallery } from './gallery'
 import { initLeaderboard } from './leaderboard'
 import { registerStoreApp } from './register'
@@ -7,6 +8,7 @@ import { registerStoreApp } from './register'
 registerStoreApp()
 initLeaderboard()
 initGallery()
+initAccountButton()
 
 const help = document.querySelector<HTMLDialogElement>('#help')
 
