@@ -1,3 +1,18 @@
+6.65.1 || 27.12.2026
+fix(whitelabel): keep Social's phone header on screen when a node uses a longer brand name. Custom names use smaller text on phones and shorten if needed, so Sign in is no longer cut off. Standard web10 sizing is unchanged.
+
+6.65.0 || 25.12.2026
+feat(whitelabel): complete Layer 2 white-label chrome & voice — extend generic `node_config` → `GET /theme` with validated `brand_favicon`, `brand_tagline`, `brand_banner`, `brand_banner_link`, `brand_banner_cta`, and `brand_nav_labels` (`people`/`posts`/`video`/`shorts`/`music`); apply dynamic favicon updates in `nodeTheme.ts`; add optional warm-accent `AnnouncementBanner` and configurable tab display labels across desktop sidebar, mobile dock, and More sheet in `web10-social` (routes unchanged); wire custom `tagline` into `SignInPrompt` and `ui`'s `Branding`; and expose all Layer 2 controls in Node Settings **Branding & Theme** (`BrandingThemeCard.tsx`). Updated `whitelabel-demo/presets/torah-anytime.json` with TorahAnytime banner, tagline, and `Speakers`/`Feed`/`Shiurim`/`Clips`/`Audio` labels. Local API (53/53 + Ruff), UI (build + 20/20), and social (build + 83/83) checks pass.
+
+6.64.1 || 25.12.2026
+feat(whitelabel): use configured `nodeTheme.brandName` (defaulting to `web10`) in user-facing copy across `ui` (`LoginForm`, `SignupForm`, `ConsentView`, `Appearance`) and `web10-social` (`GlobalSearch` placeholder, `SignInPrompt` learn link) so white-label deployments read `Welcome to TorahAnytime.`, `New to TorahAnytime?`, `Search TorahAnytime`, etc. instead of `web10`. Local UI (28/28) and social (142/142) tests and both builds pass.
+
+6.64.0 || 25.12.2026
+feat(whitelabel): wire generic `--color-brand-secondary` / `--color-brand-secondary-muted` / `--color-brand-secondary-text` accents (defaulting to primary brand on standard web10 nodes, so `web10.app` is unchanged) into the active Discover/Following tab bar, active sidebar nav dot, active Discover sort pill, and Discover empty-state icon; bundle self-hosted `@fontsource-variable/manrope` in `web10-social` and `ui`; and render custom wide logos proportionally in `ThemeMark` and `Branding` (with TorahAnytime preset updated to `manrope`). Local API pytest/Ruff, social build + tests (87/87 discoverScreen + feedKnobs), and UI build + tests pass.
+
+6.63.11 || 25.12.2026
+ops(demo): deploy DEMO2 password gate and DEMO1 theme endpoints on VM 103 (`a12b56fc6f1a`, PR #1808). Rebuilt `api`, `ui`, and `social` with `GATE_CREDENTIALS=true` and `GATE_MEDIA_ORIGIN=https://minio.torah.web10.app`, deployed Authelia v4.39.12 + gated front nginx protecting all five `*.torah.web10.app` hostnames (plus redirecting `www.torah`/`social.torah`), and fixed two live Authelia v4.39.12 template bugs (`/gate` alphanumeric subpath instead of `/_gate`, and `--password` instead of `--stdin` in `init-demo-gate.sh`). Live internet checks pass: all unauthenticated/wrong-password denials, CORS exact-origin preflight, authenticated social/auth/API/`/theme`/`/theme.css`/MinIO pass-through, and logout re-denial; prod `web10.app` untouched (`200`). `DEMO2` ticked; `DEMO1` live preset/logo apply and screenshots remain open pending first-run node setup.
+
 6.63.10 || 27.12.2026
 fix(ops): give production a renewing certificate and nightly database backups (`ubuntu-deployment/scripts/backup-clickhouse.sh`), and backport the API security fixes to the TorahAnytime demo. Also fixes the flaky groups demo test, which opened whichever group was listed first instead of the one it created. Open: dev certificate renewal, and backups stored off the machine.
 

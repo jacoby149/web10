@@ -28,6 +28,10 @@
   --color-brand-600: #075acf;
   --color-brand-muted: #102c54;
   --color-brand-foreground: #fafafa;
+  /* Secondary brand accent — aliases primary on default web10 nodes (D127). */
+  --color-brand-secondary: var(--color-brand);
+  --color-brand-secondary-muted: var(--color-brand-muted);
+  --color-brand-secondary-text: var(--color-brand-300);
 
   /* Neutral toolbar in Light; Dark is scoped to the app shell below. */
   --color-social-header: var(--color-surface);

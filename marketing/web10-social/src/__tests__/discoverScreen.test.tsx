@@ -780,7 +780,7 @@ describe('DiscoverScreen', () => {
     // Balanced is the default preset — the initial read carries the Balanced
     // (power-mean) sort config. Recency resolves on the steeper detent scale
     // (detent 3 → 2.0, the recency-potency fix); likes/comments stay 0..1.
-    expect(screen.getByTestId('preset-balanced').classList).toContain('border-brand');
+    expect(screen.getByTestId('preset-balanced').classList).toContain('border-brand-secondary');
     const firstSort = (data.readDiscoverFeed as ReturnType<typeof vi.fn>).mock.calls[0][0];
     expect(firstSort).toMatchObject({ recency: 2, likes: 0.6 });
 
@@ -789,13 +789,13 @@ describe('DiscoverScreen', () => {
       // Click "Newest" — a chronological re-read (no sort param).
       fireEvent.click(screen.getByTestId('preset-most-recent'));
       await vi.advanceTimersByTimeAsync(450);
-      expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand');
+      expect(screen.getByTestId('preset-most-recent').classList).toContain('border-brand-secondary');
       expect(lastDiscoverSort()).toBeNull();
 
       // Click "Most liked" — a likes-weighted re-read.
       fireEvent.click(screen.getByTestId('preset-most-liked'));
       await vi.advanceTimersByTimeAsync(450);
-      expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand');
+      expect(screen.getByTestId('preset-most-liked').classList).toContain('border-brand-secondary');
       expect(lastDiscoverSort()).toMatchObject({ likes: 1, recency: 0 });
     } finally {
       vi.useRealTimers();

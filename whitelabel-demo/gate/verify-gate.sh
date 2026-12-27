@@ -40,7 +40,7 @@ check_code "MinIO root returns 401"               "https://minio.${BASE_DOMAIN}/
 check_code "RTC root returns 401"                 "https://rtc.${BASE_DOMAIN}/"                 "401"
 
 echo "== Gate login portal reachable =="
-check_code "gate portal loads"                    "https://${BASE_DOMAIN}/_gate/"               "200"
+check_code "gate portal loads"                    "https://${BASE_DOMAIN}/gate/"               "200"
 
 echo "== CORS preflight checks =="
 preflight_headers="$(curl --silent --show-error --max-time 15 -D - -o /dev/null \
@@ -77,7 +77,7 @@ echo "== Wrong-password denial check =="
 wrong_code="$(curl --silent --show-error --max-time 15 --output /dev/null --write-out '%{http_code}' \
   -X POST -H "Content-Type: application/json" \
   -d '{"username":"demo","password":"definitely-wrong-password-check","keepMeLoggedIn":false}' \
-  "https://${BASE_DOMAIN}/_gate/api/firstfactor" || echo "ERR")"
+  "https://${BASE_DOMAIN}/gate/api/firstfactor" || echo "ERR")"
 if [[ "$wrong_code" == "401" || "$wrong_code" == "403" || "$wrong_code" == "429" ]]; then
   echo "PASS  [$wrong_code] wrong password rejected"
 else

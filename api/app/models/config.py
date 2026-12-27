@@ -2,7 +2,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.services.theme import validate_fonts, validate_logo_url, validate_palette
+from app.services.theme import (
+    validate_fonts,
+    validate_logo_url,
+    validate_nav_labels,
+    validate_palette,
+    validate_short_text,
+)
 
 
 class SetupRequest(BaseModel):
@@ -77,18 +83,52 @@ class ConfigUpdate(BaseModel):
     brand_text: str | None = Field(default=None, max_length=80)
     logo_dark: str | None = None
     logo_light: str | None = None
+    brand_favicon: str | None = None
+    brand_tagline: str | None = None
+    brand_banner: str | None = None
+    brand_banner_link: str | None = None
+    brand_banner_cta: str | None = None
+    brand_nav_labels: dict[str, str] | None = None
     theme_light: dict[str, str] | None = None
     theme_dark: dict[str, str] | None = None
     theme_fonts: dict[str, str] | None = None
     token_expire_minutes: int | None = None
     admins: list[str] | None = None
 
-    @field_validator("logo_dark", "logo_light")
+    @field_validator("logo_dark", "logo_light", "brand_favicon", "brand_banner_link")
     @classmethod
     def _check_logo_url(cls, v: str | None, info):
         if v is None:
             return None
         return validate_logo_url(v, info.field_name)
+
+    @field_validator("brand_tagline")
+    @classmethod
+    def _check_tagline(cls, v: str | None):
+        if v is None:
+            return None
+        return validate_short_text(v, "brand_tagline", 160)
+
+    @field_validator("brand_banner")
+    @classmethod
+    def _check_banner(cls, v: str | None):
+        if v is None:
+            return None
+        return validate_short_text(v, "brand_banner", 240)
+
+    @field_validator("brand_banner_cta")
+    @classmethod
+    def _check_banner_cta(cls, v: str | None):
+        if v is None:
+            return None
+        return validate_short_text(v, "brand_banner_cta", 40)
+
+    @field_validator("brand_nav_labels")
+    @classmethod
+    def _check_nav_labels(cls, v: dict[str, str] | None):
+        if v is None:
+            return None
+        return validate_nav_labels(v)
 
     @field_validator("theme_light", "theme_dark")
     @classmethod

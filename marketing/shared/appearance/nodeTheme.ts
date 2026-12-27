@@ -1,12 +1,19 @@
 // Shared runtime node-branding loader (DEMO1 / GET /theme + GET /theme.css).
 // Keeps styling zero-flash via a single <link rel="stylesheet" href=".../theme.css">
-// while fetching structured brand metadata (name + light/dark logos) from /theme.
+// while fetching structured brand metadata (name, logos, favicon, tagline,
+// announcement banner, and nav display labels) from /theme.
 // Zero dependencies, zero arbitrary CSS; degrades cleanly to web10 defaults.
 
 export interface NodeTheme {
   brandName: string;
   logoLight: string;
   logoDark: string;
+  favicon: string;
+  tagline: string;
+  banner: string;
+  bannerLink: string;
+  bannerCta: string;
+  navLabels: Record<string, string>;
   loaded: boolean;
 }
 
@@ -14,8 +21,16 @@ const DEFAULT_THEME: NodeTheme = {
   brandName: 'web10',
   logoLight: '',
   logoDark: '',
+  favicon: '',
+  tagline: '',
+  banner: '',
+  bannerLink: '',
+  bannerCta: '',
+  navLabels: {},
   loaded: false,
 };
+
+const ALLOWED_NAV_KEYS = new Set(['people', 'posts', 'video', 'shorts', 'music']);
 
 let currentTheme: NodeTheme = DEFAULT_THEME;
 let currentRequestSeq = 0;
@@ -25,7 +40,7 @@ function notify(): void {
   for (const listener of listeners) listener(currentTheme);
 }
 
-function safeLogoUrl(raw: unknown): string {
+function safeUrl(raw: unknown): string {
   if (typeof raw !== 'string') return '';
   const cleaned = raw.trim();
   if (!cleaned) return '';
@@ -39,8 +54,44 @@ function safeLogoUrl(raw: unknown): string {
   return '';
 }
 
+function safeText(raw: unknown, maxLen: number): string {
+  if (typeof raw !== 'string') return '';
+  const cleaned = raw.trim();
+  if (!cleaned || cleaned.length > maxLen) return '';
+  return cleaned;
+}
+
+function safeNavLabels(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (!ALLOWED_NAV_KEYS.has(key)) continue;
+    const cleaned = safeText(value, 24);
+    if (cleaned) out[key] = cleaned;
+  }
+  return out;
+}
+
 function normalizeOrigin(apiOrigin: string): string {
   return apiOrigin.replace(/\/+$/, '');
+}
+
+function applyFavicon(faviconUrl: string): void {
+  if (typeof document === 'undefined' || !faviconUrl) return;
+  let icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (!icon) {
+    icon = document.createElement('link');
+    icon.rel = 'icon';
+    document.head.appendChild(icon);
+  }
+  icon.setAttribute('href', faviconUrl);
+  if (faviconUrl.toLowerCase().endsWith('.svg')) {
+    icon.setAttribute('type', 'image/svg+xml');
+  } else {
+    icon.removeAttribute('type');
+  }
+  const appleIcon = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+  if (appleIcon) appleIcon.setAttribute('href', faviconUrl);
 }
 
 /** Attach or refresh `<link rel="stylesheet" href="${apiOrigin}/theme.css">` in `<head>`. */
@@ -68,21 +119,24 @@ export async function loadNodeTheme(apiOrigin: string, init?: RequestInit): Prom
   try {
     const res = await fetch(`${origin}/theme`, init);
     if (!res.ok) return currentTheme;
-    const data = (await res.json()) as {
-      brand_name?: unknown;
-      logo_light?: unknown;
-      logo_dark?: unknown;
-    };
+    const data = (await res.json()) as Record<string, unknown>;
     if (seq !== currentRequestSeq) return currentTheme;
-    const rawName = typeof data?.brand_name === 'string' ? data.brand_name.trim().slice(0, 80) : '';
+    const rawName = safeText(data?.brand_name, 80);
     currentTheme = {
       brandName: rawName || 'web10',
-      logoLight: safeLogoUrl(data?.logo_light),
-      logoDark: safeLogoUrl(data?.logo_dark),
+      logoLight: safeUrl(data?.logo_light),
+      logoDark: safeUrl(data?.logo_dark),
+      favicon: safeUrl(data?.favicon),
+      tagline: safeText(data?.tagline, 160),
+      banner: safeText(data?.banner, 240),
+      bannerLink: safeUrl(data?.banner_link),
+      bannerCta: safeText(data?.banner_cta, 40),
+      navLabels: safeNavLabels(data?.nav_labels),
       loaded: true,
     };
-    if (typeof document !== 'undefined' && currentTheme.brandName !== 'web10') {
-      document.title = currentTheme.brandName;
+    if (typeof document !== 'undefined') {
+      if (currentTheme.brandName !== 'web10') document.title = currentTheme.brandName;
+      if (currentTheme.favicon) applyFavicon(currentTheme.favicon);
     }
     notify();
   } catch {
