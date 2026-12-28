@@ -151,12 +151,61 @@
   background: var(--hover);
 }
 
-.gl-card img {
+.gl-close:hover {
+  filter: brightness(1.15);
+}
+
+.gl-me {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+
+#gl-me-avatar-slot:empty {
+  display: none;
+}
+
+.gl-me-avatar {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  color: var(--btn-ink);
+  background: var(--btn);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.gl-card > img.gl-thumb {
   width: 100%;
   aspect-ratio: 1;
   border-radius: 6px;
   object-fit: cover;
   background: rgb(0 0 0 / 0.12);
+}
+
+.gl-author {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.gl-avatar {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  color: var(--btn-ink);
+  background: var(--btn);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 .gl-card-meta {
@@ -201,5 +250,8 @@
 @media (max-width: 420px) {
   .gl-grid {
     grid-template-columns: 1fr;
+  }
+  .gl-card > img.gl-thumb {
+    max-height: 200px;
   }
 }

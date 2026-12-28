@@ -8,8 +8,9 @@
  */
 
 import './gallery.css'
-import { onAccountChange } from './account'
+import { getAccountSnapshot, onAccountChange } from './account'
 import { buildFaceQuery, followersGroupFor, parseFollowedUsers, safeHttpUrl } from './leaderboard'
+import { web10Origins } from './web10-sdk'
 
 export const ART_SERVICE = 'web10_artworks'
 const SAFE_TOOL = /^[a-z0-9-]{1,32}$/
@@ -86,13 +87,78 @@ function parseJson(value: unknown): Record<string, unknown> {
   }
 }
 
-function origins() {
-  const host = location.hostname
-  const local = host === 'localhost' || host === '127.0.0.1' || host.endsWith('.localhost')
-  const dev = host === 'dev.web10.app' || host.endsWith('.dev.web10.app')
-  const at = (sub: string) => local ? `http://${sub}.localhost` : dev ? `https://${sub}.dev.web10.app` : `https://${sub}.web10.app`
-  const api = at('api')
-  return { api, auth: at('auth'), social: at('social'), node: new URL(api).hostname }
+export interface GalleryFace {
+  display_name?: string
+  avatar_url?: string | null
+}
+
+interface GalleryFaceRow {
+  author_key?: unknown
+  body?: unknown
+  avatar_url?: unknown
+}
+
+export function extractGalleryFaces(rows: ReadonlyArray<GalleryFaceRow>): Map<string, GalleryFace> {
+  const out = new Map<string, GalleryFace>()
+  for (const row of rows) {
+    if (!row || typeof row.author_key !== 'string') continue
+    const body = parseJson(row.body)
+    const face: GalleryFace = {}
+    if (typeof body.display_name === 'string' && body.display_name.trim()) face.display_name = body.display_name.trim()
+    const url = safeHttpUrl(row.avatar_url)
+    if (url) face.avatar_url = url
+    out.set(row.author_key, face)
+  }
+  return out
+}
+
+/** Reads public `/followers` profile faces for gallery authors (D73).
+ * Omits the app token so /v3/query never rejects with 403 for apps without
+ * an explicit `profile` grant (D58 point 7). */
+export async function fetchGalleryFaces(
+  api: string,
+  authors: readonly string[],
+  provider: string,
+): Promise<Map<string, GalleryFace>> {
+  const safeAuthors = [...new Set(authors.filter((a) => SAFE_USER.test(a)))]
+  const faceGroups = [...new Set(safeAuthors.map((a) => followersGroupFor(a, provider)).filter((g): g is string => Boolean(g)))]
+  if (!safeAuthors.length || !faceGroups.length) return new Map()
+  const faceResp = await fetch(`${api}/v3/query`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      sql: buildFaceQuery(safeAuthors),
+      groups: faceGroups,
+      prepare: PREPARE_FACE,
+    }),
+    signal: AbortSignal.timeout(6000),
+  })
+  if (!faceResp.ok) throw new Error(`HTTP ${faceResp.status}`)
+  const faceData = await faceResp.json() as { rows?: GalleryFaceRow[] }
+  return extractGalleryFaces(Array.isArray(faceData.rows) ? faceData.rows : [])
+}
+
+function makeAvatar(className: string, label: string, avatarUrl?: string | null): HTMLElement {
+  const fallback = document.createElement('span')
+  fallback.className = className
+  fallback.setAttribute('aria-hidden', 'true')
+  fallback.textContent = (label || '?').slice(0, 1).toUpperCase()
+  const safe = safeHttpUrl(avatarUrl)
+  if (safe) {
+    const img = document.createElement('img')
+    img.className = className
+    img.alt = ''
+    img.referrerPolicy = 'no-referrer'
+    img.onload = () => {
+      if (fallback.parentNode) fallback.replaceWith(img)
+    }
+    img.onerror = () => {
+      if (img.parentNode) img.replaceWith(fallback)
+    }
+    img.src = safe
+    if (img.complete && img.naturalWidth > 0) return img
+  }
+  return fallback
 }
 
 interface SdkClient {
@@ -150,7 +216,10 @@ export function initGallery(): void {
       <div class="gl-publish-fields">
         <input id="gl-title" type="text" maxlength="64" placeholder="Name your creation..." aria-label="Creation title" />
         <div class="gl-publish-row">
-          <span id="gl-account">Sign in to share &amp; follow</span>
+          <div class="gl-me">
+            <span id="gl-me-avatar-slot"></span>
+            <span id="gl-account">Sign in to share &amp; follow</span>
+          </div>
           <button class="btn" id="gl-action" type="button">Sign in</button>
         </div>
       </div>
@@ -168,6 +237,7 @@ export function initGallery(): void {
   const closeBtn = dialog.querySelector<HTMLButtonElement>('#gl-close')!
   const previewImg = dialog.querySelector<HTMLImageElement>('#gl-preview')!
   const titleInput = dialog.querySelector<HTMLInputElement>('#gl-title')!
+  const meAvatarSlot = dialog.querySelector<HTMLElement>('#gl-me-avatar-slot')!
   const accountEl = dialog.querySelector<HTMLElement>('#gl-account')!
   const actionBtn = dialog.querySelector<HTMLButtonElement>('#gl-action')!
   const tabFollowing = dialog.querySelector<HTMLButtonElement>('#gl-tab-following')!
@@ -175,7 +245,7 @@ export function initGallery(): void {
   const statusEl = dialog.querySelector<HTMLElement>('#gl-status')!
   const gridEl = dialog.querySelector<HTMLUListElement>('#gl-grid')!
 
-  const { api, auth, social, node } = origins()
+  const { api, auth, social, node } = web10Origins()
   let sdkPromise: Promise<{ web10: SdkGlobal; client: SdkClient }> | null = null
   let loadedSdk: { web10: SdkGlobal; client: SdkClient } | null = null
   let approved = false
@@ -218,6 +288,12 @@ export function initGallery(): void {
 
   function updatePublishBar(client: SdkClient | null): void {
     const token = client?.readToken()
+    const snap = getAccountSnapshot()
+    meAvatarSlot.replaceChildren()
+    if (token) {
+      const label = snap.profile?.displayName || token.username
+      meAvatarSlot.append(makeAvatar('gl-me-avatar', label, snap.profile?.avatarUrl))
+    }
     if (!token) {
       accountEl.textContent = 'Sign in to share & follow'
       actionBtn.textContent = 'Sign in'
@@ -233,13 +309,16 @@ export function initGallery(): void {
     }
   }
 
-  function renderCards(rows: Array<{ author_key?: unknown; body?: unknown; profile_body?: unknown }>): void {
+  function renderCards(
+    rows: Array<{ author_key?: unknown; body?: unknown }>,
+    faces: Map<string, GalleryFace>,
+  ): void {
     gridEl.replaceChildren()
     for (const row of rows) {
       const author = typeof row.author_key === 'string' ? row.author_key : 'creator'
       const body = parseJson(row.body)
-      const profile = parseJson(row.profile_body)
-      const displayName = typeof profile.display_name === 'string' && profile.display_name.trim() ? profile.display_name.trim() : author
+      const face = faces.get(author)
+      const displayName = face?.display_name || author
       const thumb = safeDataImage(body.thumb)
       const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim() : 'Untitled'
 
@@ -247,20 +326,25 @@ export function initGallery(): void {
       li.className = 'gl-card'
       if (thumb) {
         const img = document.createElement('img')
+        img.className = 'gl-thumb'
         img.src = thumb
         img.alt = title
         li.append(img)
       }
+      const authorRow = document.createElement('div')
+      authorRow.className = 'gl-author'
+      authorRow.append(makeAvatar('gl-avatar', displayName, face?.avatar_url))
       const meta = document.createElement('div')
       meta.className = 'gl-card-meta'
       const strong = document.createElement('strong')
       strong.textContent = title
       const link = document.createElement('a')
-      link.textContent = `${displayName} (@${author})`
+      link.textContent = displayName === author ? `@${author}` : `${displayName} (@${author})`
       const wall = safeHttpUrl(`${social}/u/${encodeURIComponent(author)}`)
       if (wall) { link.href = wall; link.target = '_blank'; link.rel = 'noopener noreferrer' }
       meta.append(strong, link)
-      li.append(meta)
+      authorRow.append(meta)
+      li.append(authorRow)
 
       if (registeredAdapter?.loadData && body.data !== undefined && thumb) {
         const openBtn = document.createElement('button')
@@ -337,38 +421,21 @@ export function initGallery(): void {
       })
       if (id !== reqId) return
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
-      const data = await resp.json() as { rows?: Array<{ author_key?: unknown; body?: unknown; profile_body?: unknown }> }
+      const data = await resp.json() as { rows?: Array<{ author_key?: unknown; body?: unknown }> }
       const rows = Array.isArray(data.rows) ? data.rows : []
 
-      // Second read for author display names: `profile` docs live in each user's `/followers` group.
+      // Second read for author display names & avatars: `profile` docs live in each user's `/followers` group.
       const rowAuthors = [...new Set(rows.map((r) => typeof r.author_key === 'string' ? r.author_key : '').filter(Boolean))]
+      let faces = new Map<string, GalleryFace>()
       if (rowAuthors.length) {
         try {
-          const faceGroups = [...new Set(rowAuthors.map((a) => followersGroupFor(a, token?.provider || node)).filter((g): g is string => Boolean(g)))]
-          if (faceGroups.length) {
-            const facePayload: Record<string, unknown> = { sql: buildFaceQuery(rowAuthors), groups: faceGroups, prepare: PREPARE_FACE }
-            if (rawToken) facePayload.token = rawToken
-            const faceResp = await fetch(`${api}/v3/query`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(facePayload),
-              signal: AbortSignal.timeout(6000),
-            })
-            if (faceResp.ok) {
-              const faceData = await faceResp.json() as { rows?: Array<{ author_key?: unknown; body?: unknown }> }
-              const faces = new Map((faceData.rows ?? []).map((f) => [String(f.author_key), f.body]))
-              for (const row of rows) {
-                const faceBody = faces.get(String(row.author_key))
-                if (faceBody !== undefined) row.profile_body = faceBody
-              }
-            }
-          }
+          faces = await fetchGalleryFaces(api, rowAuthors, token?.provider || node)
         } catch (error) {
           console.warn('[gallery] face lookup skipped', error)
         }
       }
       if (id !== reqId) return
-      renderCards(rows)
+      renderCards(rows, faces)
       statusEl.textContent = rows.length
         ? ''
         : tab === 'following'
