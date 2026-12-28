@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512">
+  <defs>
+    <radialGradient id="w10g-bg" cx="32%" cy="22%" r="84%">
+      <stop offset="0%" stop-color="#1a2c4f" />
+      <stop offset="52%" stop-color="#111319" />
+      <stop offset="100%" stop-color="#09090d" />
+    </radialGradient>
+    <linearGradient id="w10g-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7db6ff" stop-opacity="0.72" />
+      <stop offset="46%" stop-color="#27272a" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#0467f2" stop-opacity="0.48" />
+    </linearGradient>
+    <radialGradient id="w10g-glow" cx="50%" cy="54%" r="46%">
+      <stop offset="0%" stop-color="#0467f2" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#0467f2" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="w10g-pad" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#5ca4ff" />
+      <stop offset="46%" stop-color="#0467f2" />
+      <stop offset="100%" stop-color="#0642a3" />
+    </linearGradient>
+    <linearGradient id="w10g-sheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="w10g-bumper" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#a8ceff" />
+      <stop offset="100%" stop-color="#4c97ff" />
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="184" height="184" rx="44" fill="url(#w10g-bg)" stroke="url(#w10g-rim)" stroke-width="3" />
+  <circle cx="100" cy="106" r="74" fill="url(#w10g-glow)" />
+  <g transform="translate(100 103) scale(1.04) translate(-100 -103)">
+    <path d="M68 62 H132 C154 62 169 78 172 103 L175 129 C177 146 164 156 150 151 C141 148 135 138 130 128 C127 122 122 119 115 119 H85 C78 119 73 122 70 128 C65 138 59 148 50 151 C36 156 23 146 25 129 L28 103 C31 78 46 62 68 62 Z" fill="#000000" fill-opacity="0.4" transform="translate(0 7)" />
+    <rect x="54" y="51" width="28" height="15" rx="7.5" fill="url(#w10g-bumper)" />
+    <rect x="118" y="51" width="28" height="15" rx="7.5" fill="url(#w10g-bumper)" />
+    <path d="M68 62 H132 C154 62 169 78 172 103 L175 129 C177 146 164 156 150 151 C141 148 135 138 130 128 C127 122 122 119 115 119 H85 C78 119 73 122 70 128 C65 138 59 148 50 151 C36 156 23 146 25 129 L28 103 C31 78 46 62 68 62 Z" fill="url(#w10g-pad)" />
+    <path d="M26.5 116 L25 129 C23 146 36 156 50 151 C59 148 65 138 70 128 C73 122 78 119 85 119 H115 C122 119 127 122 130 128 C135 138 141 148 150 151 C164 156 177 146 175 129 L173.5 116 C166 111 157 109 147 110 C138 111 131 112 121 112 H79 C69 112 62 111 53 110 C43 109 34 111 26.5 116 Z" fill="#052f78" fill-opacity="0.34" />
+    <path d="M68 65 H132 C150 65 162 76 166 92 C145 83 123 79 100 79 C77 79 55 83 34 92 C38 76 50 65 68 65 Z" fill="url(#w10g-sheen)" />
+    <rect x="60" y="77.5" width="14" height="35" rx="3.5" fill="#052359" fill-opacity="0.34" />
+    <rect x="49.5" y="88" width="35" height="14" rx="3.5" fill="#052359" fill-opacity="0.34" />
+    <rect x="60" y="75" width="14" height="35" rx="3.5" fill="#fafafa" />
+    <rect x="49.5" y="85.5" width="35" height="14" rx="3.5" fill="#fafafa" />
+    <circle cx="67" cy="92.5" r="3.1" fill="#cbd5e1" />
+    <g fill="#052359" fill-opacity="0.34">
+      <circle cx="134" cy="82.5" r="7.2" />
+      <circle cx="148.5" cy="95" r="7.2" />
+      <circle cx="134" cy="107.5" r="7.2" />
+      <circle cx="119.5" cy="95" r="7.2" />
+    </g>
+    <circle cx="134" cy="80" r="7.2" fill="#facc15" />
+    <circle cx="148.5" cy="92.5" r="7.2" fill="#ff5c7c" />
+    <circle cx="134" cy="105" r="7.2" fill="#4ade80" />
+    <circle cx="119.5" cy="92.5" r="7.2" fill="#a8ceff" />
+    <rect x="92" y="90.5" width="6.5" height="4" rx="2" fill="#052359" fill-opacity="0.42" />
+    <rect x="101.5" y="90.5" width="6.5" height="4" rx="2" fill="#052359" fill-opacity="0.42" />
+  </g>
+</svg>
