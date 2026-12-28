@@ -194,7 +194,8 @@ def plan_updates(
         if base_dt > current_time:
             raise ValueError(f"refusing future timestamp {row['date_utc']} for lecture {row['lecture_id']}")
 
-        content_kind = "general" if row["kind"] == "general" else "shiur"
+        preserve_kind = row["kind"] == "music"
+        content_kind = None if preserve_kind else ("general" if row["kind"] == "general" else "shiur")
         base_hashtags = [h.lstrip("#").lower() for h in row.get("hashtags", []) if h]
         has_audio = any(c.media_kind == "audio" for c in candidates)
         has_video = any(c.media_kind == "video" for c in candidates)
@@ -213,14 +214,18 @@ def plan_updates(
             if new_dt > current_time:
                 raise ValueError(f"computed future timestamp {format_iso_utc(new_dt)} for doc {post.doc_id}")
 
-            # Machine tags: replace legacy `music` on reclassified shiurim with `shiur`; keep non-kind tags (e.g. `short`).
-            new_tags = [t for t in post.tags if t not in {"music", "shiur"}]
-            if content_kind == "shiur" and "shiur" not in new_tags:
-                new_tags.append("shiur")
-
             new_body = dict(post.body)
-            new_body["content_kind"] = content_kind
-            new_body["tags"] = list(new_tags)
+            if preserve_kind:
+                # Preserve composer-assigned kind and tags (music posts already carry content_kind="music" and "music" tag).
+                new_tags = list(post.tags)
+                reason = f"{reason}, kind preserved"
+            else:
+                # Machine tags: replace legacy `music` on reclassified shiurim with `shiur`; keep non-kind tags (e.g. `short`).
+                new_tags = [t for t in post.tags if t not in {"music", "shiur"}]
+                if content_kind == "shiur" and "shiur" not in new_tags:
+                    new_tags.append("shiur")
+                new_body["content_kind"] = content_kind
+                new_body["tags"] = list(new_tags)
             # Keep body.hashtags equal to the row's hashtags (no kind tag mixed into prose hashtags unless separate).
             new_body["hashtags"] = list(base_hashtags)
 

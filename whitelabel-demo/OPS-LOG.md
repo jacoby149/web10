@@ -6,6 +6,20 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — second migration run on VM 103 (harvest + 10 music posts)
+
+- Patched `whitelabel-demo/scripts/reclassify_and_backdate_demo.py` so `kind == "music"` rows update only `created_at` and `body.hashtags` and leave `body.content_kind`, `body.tags`, and ClickHouse `tags` untouched (unit-tested in `test_reclassify_and_backdate_demo.py`, 5/5 passing locally and on VM 103).
+- Updated `whitelabel-demo/scripts/lecture-schedule.json` from 105 → 115 rows: added the 10 Music Anytime personal posts (`500824`, `499088`, `497367`, `495609`, `493849`, `492150`, `490616`, `488439`, `486786`, `485338`) with `kind: "music"`, real TorahAnytime UTC dates, and `#parasha` + parsha hashtags, and added `"chanukah"` to Glatstein's `"Zos Chanukah - Completing the Crown"` (lecture `341846`). Left Krohn's lecture `291476` untouched (`["mussar"]`).
+- Ran dry-run and apply from `/opt/torah-anytime/scripts-run2/` against VM 103 ClickHouse (reversible pre-change export saved at `/opt/torah-anytime/demo-posts-export-20261228.json`, dry-run export at `/opt/torah-anytime/demo-posts-export-dryrun-20261228.json`).
+  - Dry run: **155 planned, 0 comments adjusted, 0 warnings, 1 skipped** — lecture `98656` (`"13th Global Agudah Siyum Hashas"`, not landed due to 3-hour duration cap).
+  - Apply: **155 updates applied** (all 91 original posts rewritten cleanly, 54 harvest posts backdated/reclassified/hashtagged, 10 music posts backdated/hashtagged with `content_kind="music"` and `tags=["music"]` preserved).
+- Verified against VM 103 ClickHouse + internal `POST /v3/query` (discover scope):
+  - Totals: **155 posts** (`153` in `discover`, `2` pre-existing untagged text posts in `new-group`); **Video (`duration_seconds >= 600s` or unknown) = 46**, **Shorts (`0 < duration_seconds < 600s`) = 56** (zero missing durations, 30 short clips classified by duration without a `short` tag), **Shiurim (`content_kind='shiur'` / `tags` includes `'shiur'`) = 120**, **Music (`content_kind='music'` / `tags` includes `'music'`) = 10**.
+  - Spot checks: Wallerstein `"Parashat Shemot: Bury the Yetzer Hara in the Sand"` = `2021-12-23T17:39:44Z`, `shiur`, `['parasha', 'shemot']`; Haber `"Chanukah: Internal Decay"` = `2026-12-02T22:28:02Z`, `shiur`, `['holidays', 'chanukah']`; demo `"Saved By the Golden Coin"` = `2026-12-23T17:43:48Z`, `general`, `tags=['short']`, `['kids']` (not on Shiurim); demo `"Vayechi: One Heart"` = `2026-12-22T00:21:36Z`, `music`, `tags=['music']`, `['parasha', 'vayechi']` (still on Music).
+  - `#chanukah` filter via `/v3/query`: **7 rows** — all 5 Chanukah harvest posts plus Glatstein's `"Zos Chanukah - Completing the Crown"` audio + video pair.
+- Limits: verified via ClickHouse and internal token-free `POST /v3/query` on VM 103, not an authenticated browser session behind the Authelia gate as the `demo` account. Siyum (`98656`), fan placeholder accounts, and edge proxy `client_max_body_size` remain outside this run.
+- Rollback: run `reclassify_and_backdate_demo.py --restore /opt/torah-anytime/demo-posts-export-20261228.json --apply` on VM 103.
+
 ## 27.12.2026 — backported the API security fixes to VM 103
 
 - The demo API still ran the 6.39.3 versions of all seven affected files. Applied the 6.56.1 revocation fix and 6.63.1–6.63.6 to `/opt/torah-anytime/source` (`0d76562` on `torah-deploy-6.60.0`), after the full API suite passed on that exact source.
