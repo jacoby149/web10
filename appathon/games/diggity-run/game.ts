@@ -70,6 +70,7 @@ let activeStory: StoryId = initialStory
 let customLoadedTitle = ''
 let customLoadedText = ''
 let state: DiggityState = createInitialState({ hero: initialHero, mode: initialMode, storyId: initialStory })
+const bestByMode = new Map<PlayMode, number>()
 let audioCtx: AudioContext | null = null
 const trailHistory: Array<{ x: number; y: number }> = []
 
@@ -170,19 +171,22 @@ function syncHud(): void {
   }
 }
 
-function restart(newStory?: StoryId, title?: string, text?: string): void {
+function restart(newStory?: StoryId, title?: string, text?: string, nextMode?: PlayMode): void {
   cancelSpeech()
   if (newStory) activeStory = newStory
   if (title !== undefined) customLoadedTitle = title
   if (text !== undefined) customLoadedText = text
-  const prevBest = state.bestScore
+  if (state.bestScore > (bestByMode.get(state.mode) ?? 0)) {
+    bestByMode.set(state.mode, state.bestScore)
+  }
+  const targetMode = nextMode ?? state.mode
   state = createInitialState({
     hero: state.hero,
-    mode: state.mode,
+    mode: targetMode,
     storyId: activeStory,
     customTitle: customLoadedTitle,
     customText: activeStory === 'library' ? customLoadedText : customText.value,
-    bestScore: prevBest,
+    bestScore: bestByMode.get(targetMode) ?? 0,
   })
   trailHistory.length = 0
   syncUrl()
@@ -716,11 +720,13 @@ bookDialog.addEventListener('close', () => {
 kittyBtn.addEventListener('click', () => { state.hero = 'kitty'; syncUrl(); syncControls() })
 dogBtn.addEventListener('click', () => { state.hero = 'dog'; syncUrl(); syncControls() })
 modeToggle.addEventListener('click', () => {
-  state.mode = state.mode === 'read' ? 'run' : 'read'
-  state.baseSpeed = state.mode === 'read' ? 165 : 205
-  syncUrl()
-  syncControls()
-  syncHud()
+  const nextMode: PlayMode = state.mode === 'read' ? 'run' : 'read'
+  const keepPlaying = state.phase === 'playing'
+  restart(undefined, undefined, undefined, nextMode)
+  if (keepPlaying) {
+    state.phase = 'playing'
+    syncHud()
+  }
 })
 
 voiceBtn.addEventListener('click', () => {

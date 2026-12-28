@@ -558,6 +558,19 @@ test('Bubble Shooter: the opening shot pops', async ({ page }) => {
   await expect(page.locator('#score-value')).not.toHaveText('0')
 })
 
+test('Bubble Shooter: Ceiling and Waves modes switch via URL and controls', async ({ page }) => {
+  await page.goto('/games/bubble-shooter/')
+  await expect(page.locator('[data-mode="ceiling"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#stage-label')).toHaveText('Lv')
+  await page.locator('[data-mode="waves"]').click()
+  await expect(page).toHaveURL(/mode=waves/)
+  await expect(page.locator('[data-mode="waves"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#stage-label')).toHaveText('Wave')
+  await page.keyboard.press('Space')
+  await expect(page.locator('#shots-value')).toHaveText('1')
+  await expect(page.locator('#score-value')).not.toHaveText('0')
+})
+
 const WORLD = '/games/web10-worlds/?world=Meadow&seed=7&time=noon'
 const built = (page: Page): Promise<number> => page.locator('#world-changed').textContent().then(Number)
 
@@ -1061,6 +1074,7 @@ test('Diggity Run: play, jump, toggle hero, and load story', async ({ page }) =>
   await page.getByRole('button', { name: 'Read Mode' }).click()
   await expect(page).toHaveURL(/mode=read/)
   await expect(page.locator('#diggity-lives')).toHaveText('∞')
+  await expect(page.locator('#diggity-score')).toHaveText('0')
 })
 
 test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then stands still', async ({ page }) => {
