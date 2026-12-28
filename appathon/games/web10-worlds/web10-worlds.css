@@ -34,10 +34,8 @@ dialog { --focus: #d6541f; }
 [data-mode="title"]::before { position: fixed; z-index: 1; inset: 0; background: radial-gradient(ellipse at 0 100%, rgb(18 32 82 / 0.78), rgb(18 32 82 / 0.42) 38%, transparent 66%); content: ""; pointer-events: none; }
 .title > * { pointer-events: auto; }
 .title h1 { margin: 0 0 6px -0.04em; font-size: clamp(64px, 15vmin, 148px); font-stretch: 78%; font-weight: 800; line-height: 0.8; letter-spacing: -0.045em; text-shadow: 0 0.03em 0 rgb(22 34 74 / 0.9), 0 0.1em 0.3em rgb(14 26 66 / 0.35); }
-.types { display: flex; gap: 6px; }
-.types button, .seed button, .more { min-height: 44px; padding: 0 15px; border: 0; border-radius: 4px; background: rgb(22 34 74 / 0.72); font-weight: 600; text-shadow: none; }
-.types button:hover, .seed button:hover, .more:hover { background: var(--night); }
-.types button[aria-pressed="true"] { color: var(--night); background: var(--paper); }
+.seed button, .more { min-height: 44px; padding: 0 15px; border: 0; border-radius: 4px; background: rgb(22 34 74 / 0.72); font-weight: 600; text-shadow: none; }
+.seed button:hover, .more:hover { background: var(--night); }
 .seed { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; }
 .seed input { width: 7.4em; height: 44px; padding: 0 12px; border: 0; border-radius: 4px; color: var(--night); background: var(--paper); font-variant-numeric: tabular-nums; font-size: 16px; -webkit-user-select: text; user-select: text; }
 .go { display: flex; align-items: center; gap: 8px; }
@@ -50,7 +48,7 @@ dialog { --focus: #d6541f; }
 .where { display: flex; min-height: 44px; align-items: center; flex-wrap: wrap; gap: 0 8px; margin: 0; }
 .where button { min-height: 44px; padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; text-shadow: inherit; }
 .gate { max-width: 24em; margin: 0; font-size: 20px; font-weight: 700; line-height: 1.3; }
-body[data-gate] .types, body[data-gate] .seed, body[data-gate] #play, body[data-guest] .types, body[data-guest] .seed { display: none; }
+body[data-gate] .seed, body[data-gate] #play, body[data-guest] .seed { display: none; }
 .names { position: fixed; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
 .here { margin: 0; padding: 0 16px; font-size: 14px; font-weight: 600; text-shadow: 1px 1px 0 rgb(0 0 0 / 0.72); }
 .here:empty { display: none; }
@@ -172,7 +170,7 @@ body[data-mode="title"] .chat-hud { display: none; }
 .hud { display: flex; min-height: 0; flex: 1; flex-direction: column; justify-content: space-between; pointer-events: none; }
 .hud button, .stick { pointer-events: auto; }
 .cross { position: fixed; top: 50%; left: 50%; width: 18px; height: 18px; margin: -9px; background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat; filter: drop-shadow(0 0 1px #0008); }
-.foot { display: grid; justify-items: center; gap: 8px; padding: 0 8px max(10px, env(safe-area-inset-bottom)); }
+.foot { display: grid; margin-top: auto; justify-items: center; gap: 8px; padding: 0 8px max(10px, env(safe-area-inset-bottom)); }
 #toast { min-height: 1.3em; margin: 0; font-size: 16px; font-weight: 700; text-align: center; text-shadow: 0 1px 4px rgb(14 26 66 / 0.8); }
 .row { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .wand, .bag, .slots, .action, .place { border-radius: 6px; background: rgb(22 34 74 / 0.72); }
@@ -241,9 +239,10 @@ summary { min-height: 44px; padding-top: 12px; font-weight: 600; cursor: pointer
 #file-status:empty { display: none; }
 .worlds { gap: 4px; }
 .worlds li { display: flex; gap: 4px; }
-.worlds a { display: grid; min-width: 0; min-height: 52px; flex: 1; align-content: center; padding: 4px 12px; border-radius: 4px; color: inherit; background: var(--hover); font-weight: 700; text-decoration: none; }
+.worlds a, .worlds .retired { display: grid; min-width: 0; min-height: 52px; flex: 1; align-content: center; padding: 4px 12px; border-radius: 4px; color: inherit; background: var(--hover); font-weight: 700; text-decoration: none; }
+.worlds .retired { opacity: 0.65; }
 .worlds a[aria-current] { box-shadow: inset 3px 0 0 #d6541f; }
-.worlds a span { font-size: 13px; font-weight: 400; }
+.worlds a span, .worlds .retired span { font-size: 13px; font-weight: 400; }
 .worlds button { width: 44px; border: 0; border-radius: 4px; background: none; font-size: 20px; }
 .worlds button:hover { background: var(--hover); }
 .keys { display: grid; gap: 8px; margin: 0 0 16px; font-size: 15px; line-height: 1.35; }

@@ -91,7 +91,7 @@ test('DreamCast RPG: real sign-in, sync, second device, share and visit', async 
   await expect(stranger.locator('#dc-visit-dialog')).toContainText('Sign in to visit')
 })
 
-const WORLD = '/games/web10-worlds/?world=meadow&seed=7&time=noon'
+const WORLD = '/games/web10-worlds/?world=Meadow&seed=7&time=noon'
 const built = (page: Page): Promise<number> => page.locator('#world-changed').textContent().then(Number)
 const worldSignIn = (page: Page): Promise<void> => approve(page, () => page.locator('#where-act').click())
 const saved = (page: Page) => expect(page.locator('#where')).toContainText('Saved to web10', { timeout: 20_000 })

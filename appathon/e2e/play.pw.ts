@@ -499,7 +499,7 @@ test('Bubble Shooter: the opening shot pops', async ({ page }) => {
   await expect(page.locator('#score-value')).not.toHaveText('0')
 })
 
-const WORLD = '/games/web10-worlds/?world=meadow&seed=7&time=noon'
+const WORLD = '/games/web10-worlds/?world=Meadow&seed=7&time=noon'
 const built = (page: Page): Promise<number> => page.locator('#world-changed').textContent().then(Number)
 
 /** Lowers the gaze until the ground is in reach, then digs one hole. */
@@ -603,16 +603,15 @@ test('Web10 Worlds: an invitation to a private world asks you to sign in', async
   await expect(page.locator('#gate')).toBeVisible()
 })
 
-test('Web10 Worlds: the address holds the world, and back returns to the last one', async ({ page }) => {
+test('Web10 Worlds: the address holds the world name and seed, and back returns to the last one', async ({ page }) => {
   await page.goto(WORLD)
-  await page.getByRole('button', { name: 'Island' }).click()
-  await expect(page).toHaveURL(/world=island&seed=7/)
+  await expect(page.locator('#types')).toHaveCount(0)
+  await expect(page).toHaveURL(/world=Meadow&seed=7/)
   await page.getByLabel('World number').fill('99')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/seed=99/)
   await page.goBack()
-  await page.goBack()
-  await expect(page.getByRole('button', { name: 'Meadow' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page).toHaveURL(/seed=7/)
   await expect(page.getByLabel('World number')).toHaveValue('7')
 })
 
@@ -743,10 +742,17 @@ test.describe('touch', () => {
   })
 
   test('Web10 Worlds: tap builds, two taps and Build make a box, the stick walks', async ({ page }) => {
-    await page.goto('/games/web10-worlds/?world=meadow&seed=7&time=noon')
+    await page.goto('/games/web10-worlds/?world=Meadow&seed=7&time=noon')
     await page.getByRole('button', { name: 'Play', exact: true }).tap()
-    await page.touchscreen.tap(187, 520)
-    await expect.poll(async () => Number(await page.locator('#world-changed').textContent())).toBeGreaterThan(0)
+    // Aim down at the ground within Hand reach (terrain near spawn varies by seed).
+    await expect(async () => {
+      await page.mouse.move(187, 460)
+      await page.mouse.down()
+      await page.mouse.move(187, 260, { steps: 6 })
+      await page.mouse.up()
+      await page.touchscreen.tap(187, 480)
+      expect(Number(await page.locator('#world-changed').textContent())).toBeGreaterThan(0)
+    }).toPass()
     await page.getByRole('button', { name: 'Undo' }).tap()
     await expect(page.locator('#world-changed')).toHaveText('0')
     await page.getByRole('button', { name: /^Wand/ }).tap()
