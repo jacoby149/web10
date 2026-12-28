@@ -3,13 +3,29 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#111210" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="description" content="Free arcade games and creative tools on web10." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="web10" />
+    <meta property="og:title" content="web10 games" />
+    <meta property="og:description" content="Free arcade games and creative tools on web10." />
+    <meta property="og:image" content="https://games.web10.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="web10 games" />
+    <meta name="twitter:description" content="Free arcade games and creative tools on web10." />
+    <meta name="twitter:image" content="https://games.web10.app/og-image.png" />
+    <link rel="manifest" href="../manifest.json" />
+    <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
     <title>web10 games</title>
     <link rel="stylesheet" href="../shared/launcher.css" />
     <script type="module" src="../shared/launcher.ts"></script>
   </head>
   <body data-kind="games" data-root="../">
-    <header><h1>web10 <span>games</span></h1><nav aria-label="Sections"><a href="../games/" aria-current="page">Games</a><a href="../art/">Art</a></nav></header>
+    <header>
+      <h1 class="brand"><a class="brand-link" href="./"><img class="brand-icon" src="../icon.svg" width="36" height="36" alt="" /><span class="brand-wordmark">web<em>10</em> <span class="brand-sub">games</span></span></a></h1>
+      <nav aria-label="Sections"><a href="../games/" aria-current="page">Games</a><a href="../art/">Art</a></nav>
+    </header>
     <main id="shelf"></main>
   </body>
 </html>
