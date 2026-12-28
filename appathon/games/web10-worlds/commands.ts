@@ -10,6 +10,10 @@ export type Command =
   | { kind: 'mv-portal'; target: string }
   | { kind: 'wand-list' }
   | { kind: 'wand-set'; wand: WandId }
+  | { kind: 'copy' }
+  | { kind: 'cut' }
+  | { kind: 'paste' }
+  | { kind: 'rotate'; steps: 1 | 2 | 3 }
   | { kind: 'rg-info' }
   | { kind: 'rg-set'; access: DimensionAccess }
   | { kind: 'perms' }
@@ -32,7 +36,8 @@ export const HELP_LINES: readonly string[] = [
   '/mv create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]',
   '/mv tp <world> — Jump to a Multiverse world',
   '/mv portal <world> — Place a portal at your feet',
-  '/wand [name] — List or equip WorldEdit wands (hand, box, walls, ball, line, stretch, paint, grow, portal)',
+  '/wand [name] — List or equip WorldEdit wands (hand, box, walls, ball, line, stretch, paint, grow, copy, paste, portal)',
+  '/copy, /cut, /paste, /rotate [90|180|270] — Copy & paste selections',
   '/rg [builders|mods|locked] — View or set WorldGuard edit rule',
   '/lp — Open WorldGuard & invite',
   '/explore — Browse public worlds',
@@ -46,7 +51,7 @@ export function parseCommand(raw: string): Command | null {
   const trimmed = raw.trim()
   if (!trimmed.startsWith('/')) return null
   const parts = trimmed.slice(1).trim().split(/\s+/).filter(Boolean)
-  const head = (parts[0] ?? '').toLowerCase()
+  const head = (parts[0] ?? '').toLowerCase().replace(/^\/+/, '')
   const rest = parts.slice(1)
 
   if (!head || head === 'help' || head === '?') return { kind: 'help' }
@@ -80,6 +85,16 @@ export function parseCommand(raw: string): Command | null {
     return { kind: 'unknown', raw: trimmed, message: 'Unknown /mv subcommand. Try /help.' }
   }
 
+  if (head === 'copy') return { kind: 'copy' }
+  if (head === 'cut') return { kind: 'cut' }
+  if (head === 'paste') return { kind: 'paste' }
+  if (head === 'rotate') {
+    const deg = rest[0] ?? '90'
+    if (deg === '90' || deg === '1') return { kind: 'rotate', steps: 1 }
+    if (deg === '180' || deg === '2') return { kind: 'rotate', steps: 2 }
+    if (deg === '270' || deg === '3') return { kind: 'rotate', steps: 3 }
+    return { kind: 'unknown', raw: trimmed, message: 'Usage: /rotate [90|180|270]' }
+  }
   if (head === 'wand' || head === 'we' || head === 'worldedit') {
     const id = (rest[0] ?? '').toLowerCase()
     if (!id) return { kind: 'wand-list' }

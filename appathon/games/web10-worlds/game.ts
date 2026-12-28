@@ -1,8 +1,10 @@
 import { ask, dialogOpen } from '../../shared/play'
 import { normalizeUsername } from '../../shared/username'
 import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
+import { AIR } from './blocks'
 import { EYE, moveBody, overlapsBody, stuck, type Body, type Intent } from './body'
 import { chatColor, formatChatTime, teleportSpot, type ChatMessage } from './chat'
+import { copyRegion, pasteChanges, rotateClipboard, type Clipboard } from './clipboard'
 import { HELP_LINES, parseCommand } from './commands'
 import { Ledger, unpack, type ChunkChange, type Mark, type Run } from './ledger'
 import { Light } from './light'
@@ -86,6 +88,9 @@ const slots = [GRASS, STONE, PLANKS, PLASTER, GLASS, LAMP, BRICK, LOG, BLOSSOM]
 let slot = 0
 let digMode = false
 let anchor: { cell: Cell; dig: boolean } | null = null
+let lastSelection: [Cell, Cell] | null = null
+let clipboard: Clipboard | null = null
+let clipboardVersion = 0
 /** Where a finger last asked for the far corner; it waits there for Build or Cancel. */
 let pinned: Aim | null = null
 /** Pointer position in -1..1, or null to aim through the middle. */
@@ -571,7 +576,35 @@ function aimAt(dig: boolean): Aim {
 }
 
 /** What will really change: a wand never bricks you in. */
-const proposal = (aim: Aim): Change[] => plan(world, aim).filter(([x, y, z, block]) => !SOLID[block] || !overlapsBody(body.position, [x, y, z]))
+const proposal = (aim: Aim): Change[] => {
+  if (aim.wand === 'paste') {
+    return clipboard && aim.target ? pasteChanges(clipboard, aim.target).filter(([x, y, z, block]) => !SOLID[block] || !overlapsBody(body.position, [x, y, z])) : []
+  }
+  return plan(world, aim).filter(([x, y, z, block]) => !SOLID[block] || !overlapsBody(body.position, [x, y, z]))
+}
+
+function doCopy(a: Cell, b: Cell, cut: boolean): boolean {
+  const clip = copyRegion(world, a, b)
+  if (!clip || !clip.cells.length) { toast('Nothing to copy there'); return false }
+  clipboard = clip
+  clipboardVersion += 1
+  if (cut) {
+    edited(world.edit(boxCells(a, b).map((cell) => [...cell, AIR])))
+    toast(`Cut ${clip.cells.length.toLocaleString()} blocks. Paste with Paste wand or /paste`, 2800)
+  } else {
+    toast(`Copied ${clip.cells.length.toLocaleString()} blocks. Paste with Paste wand or /paste`, 2800)
+  }
+  return true
+}
+
+function doPaste(at: Cell): boolean {
+  if (!clipboard) { toast('Nothing copied yet. Use the Copy wand or /copy first.'); return false }
+  const changes = pasteChanges(clipboard, at).filter(([x, y, z, block]) => !SOLID[block] || !overlapsBody(body.position, [x, y, z]))
+  if (!edited(world.edit(changes))) { toast('Nothing changed there'); return false }
+  knock(false, changes.length)
+  toast(`Pasted ${changes.length.toLocaleString()} blocks`)
+  return true
+}
 
 function cancelCorner(): void {
   anchor = null
@@ -580,6 +613,17 @@ function cancelCorner(): void {
 }
 
 function commit(aim: Aim): void {
+  if (aim.anchor && aim.target) lastSelection = [aim.anchor, aim.target]
+  if (aim.wand === 'copy' && aim.anchor && aim.target) {
+    doCopy(aim.anchor, aim.target, aim.dig)
+    cancelCorner()
+    return
+  }
+  if (aim.wand === 'paste') {
+    if (aim.target) doPaste(aim.target)
+    cancelCorner()
+    return
+  }
   const changes = proposal(aim)
   const done = edited(world.edit(changes))
   if (done) {
@@ -724,7 +768,7 @@ function showGhost(): Cell | null {
   const aim = pinned ?? aimAt(dig)
   // A finger has no hovering, so before the first tap there is nothing to promise.
   const waiting = wand.corners && !anchor
-  const key = idle || wand.id === 'hand' || waiting ? '' : [aim.wand, aim.dig, aim.block, aim.hit?.cell, aim.hit?.normal, aim.anchor, aim.target, changed, body.position.map(Math.floor)].join()
+  const key = idle || wand.id === 'hand' || wand.id === 'portal' || waiting || (wand.id === 'paste' && !clipboard) ? '' : [aim.wand, aim.dig, aim.block, aim.hit?.cell, aim.hit?.normal, aim.anchor, aim.target, changed, clipboardVersion, body.position.map(Math.floor)].join()
   if (key !== ghostKey) {
     const changes = key ? proposal(aim) : []
     renderer!.setGhost(changes, dig)
@@ -1516,6 +1560,36 @@ function runChatCommand(raw: string): boolean {
     case 'wand-set': {
       const next = WANDS.find((w) => w.id === cmd.wand)
       if (next) { pickWand(next); pushSysLines([`Equipped ${next.name} wand — ${next.hint}.`]) }
+      break
+    }
+    case 'copy': {
+      if (!lastSelection) { pushSysLines(['Select two corners first (Copy, Box, Walls, Ball, or Line wand).']); break }
+      if (doCopy(lastSelection[0], lastSelection[1], false)) pushSysLines([`Copied ${clipboard!.cells.length.toLocaleString()} blocks (${clipboard!.size.join('×')}).`])
+      break
+    }
+    case 'cut': {
+      if (!mayBuildHere()) { pushSysLines(['You do not have build permission in this world.']); break }
+      if (!lastSelection) { pushSysLines(['Select two corners first (Copy, Box, Walls, Ball, or Line wand).']); break }
+      if (doCopy(lastSelection[0], lastSelection[1], true)) pushSysLines([`Cut ${clipboard!.cells.length.toLocaleString()} blocks (${clipboard!.size.join('×')}).`])
+      break
+    }
+    case 'paste': {
+      if (!mayBuildHere()) { pushSysLines(['You do not have build permission in this world.']); break }
+      if (!clipboard) { pushSysLines(['Nothing copied yet. Use the Copy wand or /copy first.']); break }
+      const at: Cell = [
+        Math.floor(body.position[0] - Math.sin(yaw) * 2),
+        Math.max(0, Math.min(SY - 1, Math.floor(body.position[1]))),
+        Math.floor(body.position[2] - Math.cos(yaw) * 2),
+      ]
+      closeChat()
+      doPaste(at)
+      break
+    }
+    case 'rotate': {
+      if (!clipboard) { pushSysLines(['Nothing copied yet. Use the Copy wand or /copy first.']); break }
+      clipboard = rotateClipboard(clipboard, cmd.steps)
+      clipboardVersion += 1
+      pushSysLines([`Rotated clipboard ${cmd.steps * 90}° (${clipboard.size.join('×')}).`])
       break
     }
     case 'rg-info': {
