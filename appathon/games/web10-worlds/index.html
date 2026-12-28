@@ -180,6 +180,17 @@
       <p id="delete-note"></p>
       <form method="dialog"><button class="btn ghost" value="cancel">Keep it</button><button class="btn" id="delete-yes" value="delete">Delete</button></form>
     </dialog>
+    <dialog id="pause-dialog" aria-labelledby="pause-title">
+      <h2 id="pause-title">Paused</h2>
+      <div class="pause-menu">
+        <button class="btn sun" id="resume-game" type="button">Back to game</button>
+        <button class="btn" id="pause-worlds" type="button">My worlds</button>
+        <button class="btn" id="pause-multiverse" type="button">Multiverse</button>
+        <button class="btn" id="pause-wands" type="button">WorldEdit wands</button>
+        <button class="btn" id="pause-guard" type="button">WorldGuard &amp; invite</button>
+        <button class="btn ghost" id="pause-title-exit" type="button">Save &amp; exit to title</button>
+      </div>
+    </dialog>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <dl class="keys mouse">

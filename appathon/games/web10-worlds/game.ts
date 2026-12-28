@@ -30,7 +30,7 @@ const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
 const seedInput = $<HTMLInputElement>('#seed'), startNameInput = $<HTMLInputElement>('#start-name'), startError = $('#start-error'), seedOpt = $<HTMLDetailsElement>('#seed-opt'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
-const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog'), portalDialog = $<HTMLDialogElement>('#portal-dialog')
+const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog'), portalDialog = $<HTMLDialogElement>('#portal-dialog'), pauseDialog = $<HTMLDialogElement>('#pause-dialog')
 const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
 const nameInput = $<HTMLInputElement>('#world-name')
 const chatInput = $<HTMLInputElement>('#chat-input'), chatStatus = $('#chat-status'), chatBadge = $('#chat-badge'), chatFeed = $('#chat-feed')
@@ -936,11 +936,19 @@ function play(): void {
   capture()
 }
 
-function pause(): void {
+function openPauseMenu(): void {
+  if (!playing) return
+  if (pauseDialog.open) return
+  keep()
+  openDialog(pauseDialog)
+}
+
+function exitToTitle(): void {
   if (!playing) return
   playing = false
   clearInterval(autosaveTimer)
   autosaveTimer = 0
+  if (pauseDialog.open) pauseDialog.close()
   if (chatOpen) closeChat()
   online.setPlaying(false)
   page.dataset.mode = 'title'
@@ -951,16 +959,38 @@ function pause(): void {
   $('#play').focus({ preventScroll: true })
 }
 
+function pause(): void { exitToTitle() }
+
 function openDialog(dialog: HTMLDialogElement): void {
   letGo()
   if (document.pointerLockElement) document.exitPointerLock()
   ask(dialog)
 }
 kit.addEventListener('close', () => { uiClosedAt = performance.now(); canvas.focus({ preventScroll: true }); capture() })
+pauseDialog.addEventListener('close', () => {
+  uiClosedAt = performance.now()
+  if (playing && !uiOpen()) {
+    canvas.focus({ preventScroll: true })
+    if (!document.pointerLockElement) page.dataset.free = ''
+  }
+})
+$('#resume-game').addEventListener('click', () => pauseDialog.close())
+$('#pause-worlds').addEventListener('click', () => { pauseDialog.close(); setPanel('worlds') })
+$('#pause-multiverse').addEventListener('click', () => { pauseDialog.close(); setPanel('multiverse') })
+$('#pause-wands').addEventListener('click', () => { pauseDialog.close(); openDialog(kit) })
+$('#pause-guard').addEventListener('click', async () => {
+  pauseDialog.close()
+  if (online.status !== 'ready') await signIn()
+  if (online.status !== 'ready') return
+  if (!online.card && (online.net || changed)) await online.save()
+  if (online.card && online.mayManage) setPanel('invite')
+  else setPanel('worlds')
+})
+$('#pause-title-exit').addEventListener('click', exitToTitle)
 $('#help').addEventListener('close', () => { uiClosedAt = performance.now(); capture() })
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement) { cursor = null; delete page.dataset.free }
-  else if (playing && !uiOpen() && page.dataset.free === undefined && performance.now() - uiClosedAt > 600) pause()
+  else if (playing && !uiOpen() && page.dataset.free === undefined && performance.now() - uiClosedAt > 600) openPauseMenu()
 })
 addEventListener('blur', letGo)
 
@@ -1062,7 +1092,7 @@ addEventListener('keydown', (event) => {
   else if (code === 'KeyY') redo()
   else if (code === 'Enter') { cursor = null; act(false) }
   else if (code === 'Backspace') { cursor = null; act(true) }
-  else if (code === 'Escape') { if (anchor) cancelCorner(); else pause() }
+  else if (code === 'Escape') { event.preventDefault(); if (anchor) cancelCorner(); else openPauseMenu() }
 })
 addEventListener('keyup', ({ code }) => held.delete(code))
 canvas.addEventListener('wheel', (event) => {

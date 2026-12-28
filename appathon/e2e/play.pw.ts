@@ -780,6 +780,12 @@ test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', 
   await page.keyboard.press('Escape')
   await expect(page.locator('#chat-form')).toBeHidden()
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'play')
+  // Pressing Escape again while playing opens the Pause menu instead of kicking to title.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#pause-dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to game' }).click()
+  await expect(page.locator('#pause-dialog')).toBeHidden()
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'play')
   // Typing /wand (or //wand) equips the real WorldEdit selection wand right away.
   await page.keyboard.press('/')
   await page.locator('#chat-input').fill('//wand')
