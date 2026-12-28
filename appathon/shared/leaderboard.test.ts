@@ -48,6 +48,35 @@ describe('web10 social leaderboard helpers', () => {
     expect(() => buildScoreQuery('snake', 'desc', ["bad'user"])).toThrow()
   })
 
+  it('ignores Spider starting score of 500 before any move is made', () => {
+    const prevDoc = globalThis.document
+    const stubDoc = (values: Record<string, string>) => ({
+      querySelector: (selector: string) => {
+        if (selector in values) {
+          return {
+            textContent: values[selector],
+            dataset: { suitCount: '2' },
+            getAttribute: () => 'true',
+          }
+        }
+        return null
+      },
+    })
+    try {
+      ;(globalThis as { document: unknown }).document = stubDoc({ '#spider-moves': '0', '#spider-score': '500' })
+      expect(GAMES.spider!.read()).toBeNull()
+
+      ;(globalThis as { document: unknown }).document = stubDoc({
+        '#spider-moves': '1',
+        '#spider-score': '499',
+        '[data-suit-count][aria-pressed="true"]': '',
+      })
+      expect(GAMES.spider!.read()).toEqual({ score: 499, mode: '2-suit' })
+    } finally {
+      ;(globalThis as { document: unknown }).document = prevDoc
+    }
+  })
+
   it('resolves and labels modes for multi-mode games', () => {
     const mine = GAMES.minesweeper!
     expect(mine.modes?.map((m) => m.id)).toEqual(['beginner', 'intermediate', 'expert'])
@@ -60,6 +89,7 @@ describe('web10 social leaderboard helpers', () => {
     expect(resolveScoreMode(GAMES.snake!, 'unknown')).toBe('classic')
     expect(GAMES.solitaire!.modes?.map((m) => m.id)).toEqual(['draw-1', 'draw-3'])
     expect(GAMES.spider!.modes?.map((m) => m.id)).toEqual(['1-suit', '2-suit', '4-suit'])
+    expect(GAMES['bubble-shooter']!.modes?.map((m) => m.id)).toEqual(['ceiling', 'waves'])
     expect(GAMES['diggity-run']!.modes?.map((m) => m.id)).toEqual(['run', 'read'])
     expect(GAMES['math-run']!.modes?.map((m) => m.id)).toEqual([
       'mix', '2x', '3x', '4x', '5x', '6x', '7x', '8x', '9x', '10x', '11x', '12x',
