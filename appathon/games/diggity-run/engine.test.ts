@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
+  PLAYER_ANCHOR_X,
   WORLD_H,
   cleanLibraryText,
   createInitialState,
   requestJump,
   stepGame,
+  syncPlatformsToClock,
   tokenizeBook,
 } from './engine'
+import { buildBeatCues } from './sync'
 
 describe('Diggity Run engine', () => {
   it('cleans markup and tokenizes text into word platforms with a safe fallback', () => {
@@ -56,5 +59,52 @@ describe('Diggity Run engine', () => {
     stepGame(s, 0.016)
     expect(s.lives).toBe(0)
     expect(s.phase).toBe('over')
+  })
+
+  it('positions time-synced audiobook platforms strictly from the audio clock with zero drift', () => {
+    const cues = [
+      { index: 0, text: 'Call me Ishmael.', startSec: 2, endSec: 4, sentenceEnd: true, paragraphEnd: false, hasStar: false },
+      { index: 1, text: 'Some years ago,', startSec: 4, endSec: 6.5, sentenceEnd: false, paragraphEnd: false, hasStar: true },
+      { index: 2, text: 'never mind how long.', startSec: 6.5, endSec: 9.5, sentenceEnd: true, paragraphEnd: true, hasStar: false },
+    ]
+    const s = createInitialState({ storyId: 'audiobook', mode: 'run', cues, timeSynced: true })
+    s.phase = 'playing'
+    stepGame(s, 0.016, 4.0)
+    const p1 = s.platforms.find((p) => p.index === 1)!
+    expect(p1.x).toBeCloseTo(PLAYER_ANCHOR_X, 2)
+    expect(s.spokenWordIndex).toBe(1)
+
+    // Seeking backwards snaps platforms back with zero drift.
+    syncPlatformsToClock(s, 2.0)
+    const p0 = s.platforms.find((p) => p.index === 0)!
+    expect(p0.x).toBeCloseTo(PLAYER_ANCHOR_X, 2)
+    expect(s.spokenWordIndex).toBe(0)
+  })
+
+  it('never ends an audiobook chapter on fall even if mode is run', () => {
+    const s = createInitialState({ storyId: 'audiobook', mode: 'run', cues: buildBeatCues(60, 2), timeSynced: true })
+    s.phase = 'playing'
+    s.lives = 1
+    s.playerY = WORLD_H + 140
+    const ev = stepGame(s, 0.016, 5.0)
+    expect(ev.fell).toBe(true)
+    expect(s.phase).toBe('playing')
+    expect(s.lives).toBe(1)
+  })
+
+  it('groups built-in books into phrase platforms instead of single words', () => {
+    const s = createInitialState({ storyId: 'alice', usePhrases: true })
+    expect(s.words[0]!.split(' ').length).toBeGreaterThanOrEqual(2)
+    expect(s.words.length).toBeLessThan(tokenizeBook(s.words.join(' ')).length)
+  })
+
+  it('triggers Zen auto-jump when approaching a platform edge', () => {
+    const s = createInitialState({ storyId: 'alice', usePhrases: true, autoJump: true })
+    s.phase = 'playing'
+    const first = s.platforms[0]!
+    first.x = s.playerX + 10
+    first.width = 76
+    const ev = stepGame(s, 0.016)
+    expect(ev.jumped).toBe(true)
   })
 })
