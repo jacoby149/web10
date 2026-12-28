@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { constantByteRate, findFrame, id3TagSize, pickNextWindow, planWindows } from './audioDecode'
+import { constantByteRate, findFrame, id3TagSize, pickNextWindow, pickReachableWindow, planWindows } from './audioDecode'
 import { estimateCues } from './transcribe'
 
 describe('Diggity Run windowed audio', () => {
@@ -20,6 +20,15 @@ describe('Diggity Run windowed audio', () => {
     expect(seeked.endSec).toBeGreaterThan(600)
     expect(pickNextWindow(windows, new Set([0, 1, 2, 3, 4, 5]), 0, 150)).toBeNull()
     expect(pickNextWindow(windows, new Set(), 1200, 150)!.index).toBe(windows.length - 1)
+  })
+
+  it('aims ahead when transcription is slower than the narrator', () => {
+    const windows = planWindows(1200)
+    expect(pickReachableWindow(windows, new Set(), 60, 150, 0)!.index).toBe(pickNextWindow(windows, new Set(), 60, 150)!.index)
+    const ahead = pickReachableWindow(windows, new Set(), 60, 150, 45)!
+    expect(ahead.endSec).toBeGreaterThan(105)
+    // The playhead is already covered: just carry on in order.
+    expect(pickReachableWindow(windows, new Set([0, 1, 2]), 60, 150, 45)!.index).toBe(3)
   })
 
   it('recognises constant bitrate from size and length, including tagged files', () => {

@@ -6,7 +6,7 @@
  *    single-number & multi-chapter range extraction from the real MP3 title/filename
  * 3. Conservative Wikisource search fallback for arbitrary Archive.org search results
  * 4. Optional Archive.org sibling full-text file (>= 8 KB)
- * Immediately stops on HTTP 429 so we stay polite to Wikimedia.
+ * On HTTP 429 or a dropped request it waits before asking again, and never guesses at more titles.
  */
 
 import {
@@ -70,7 +70,8 @@ export function parseChapterNumber(chapterTitle: string, fallbackIndex: number):
     const n = Number(explicit[1])
     if (n >= 1 && n <= 300) return n
   }
-  const leading = chapterTitle.match(/^\s*0*(\d{1,3})\s*[-–:.]/)
+  // Also "11 The Nine Situations", where only a space follows the number.
+  const leading = chapterTitle.match(/^\s*0*(\d{1,3})(?:\s*[-–:.]|\s+[A-Za-z])/)
   if (leading) {
     const n = Number(leading[1])
     if (n >= 1 && n <= 300) return n
@@ -181,9 +182,9 @@ export function resolveExactWikisourcePages(
   const special = book.wikisourceSpecial?.[chapterIdx]
   if (special !== undefined) return [...special]
 
-  if (book.wikisourceTemplate === 'standalone') {
+  if (book.wikisourceTemplate?.includes('{title}')) {
     const clean = cleanStandaloneTitle(chapter.title)
-    return clean ? [clean] : []
+    return clean ? [book.wikisourceTemplate.replace('{title}', () => clean)] : []
   }
 
   if (book.wikisourceTemplate) {
@@ -227,8 +228,10 @@ export function buildChapterTitleCandidates(
   return candidates
 }
 
-function isUsableProse(text: string): boolean {
+/** Long enough to be a chapter, and not a Wikisource page that only lists a work's editions. */
+export function isUsableProse(text: string): boolean {
   const trimmed = text.trim()
+  if (/^(?:Versions|Translations) of .{1,160}? include\b/is.test(trimmed)) return false
   if (trimmed.length < 200) return false
   const words = trimmed.split(/\s+/).filter(Boolean)
   return words.length >= 40
@@ -258,6 +261,40 @@ function withTimeoutSignal(parent: AbortSignal | undefined, timeoutMs: number): 
   }
 }
 
+/** Waits before the second and third try of a curated page. Whisper's own words show meanwhile. */
+const PAGE_RETRY_DELAYS_MS = [5000, 20_000]
+
+function abortableDelay(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve()
+    const finish = (): void => {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, ms)
+    signal?.addEventListener('abort', finish, { once: true })
+  })
+}
+
+async function fetchPageWithRetry(page: string, signal?: AbortSignal): Promise<string | null> {
+  for (let attempt = 0; !signal?.aborted; attempt++) {
+    const req = withTimeoutSignal(signal, TEXT_LOOKUP_TIMEOUT_MS)
+    try {
+      return await fetchWikisourcePage(page, req.signal)
+    } catch (err) {
+      const delay = PAGE_RETRY_DELAYS_MS[attempt]
+      if (signal?.aborted) return null
+      console.warn('[diggity-sync] Wikisource page failed', { page, attempt, rateLimited: isRateLimited(err), willRetry: delay !== undefined, err })
+      if (delay === undefined) return null
+      await abortableDelay(delay, signal)
+    } finally {
+      req.cleanup()
+    }
+  }
+  return null
+}
+
 /** Silently resolve the best public-domain ground-truth text for an audiobook chapter. */
 export async function resolveChapterText(
   book: AudiobookEntry,
@@ -282,31 +319,23 @@ export async function resolveChapterText(
   if (exactPages.length > 0) {
     const parts: string[] = []
     const labels: string[] = []
+    let missed = false
     for (const page of exactPages) {
       if (signal?.aborted) return null
-      const req = withTimeoutSignal(signal, TEXT_LOOKUP_TIMEOUT_MS)
-      try {
-        const text = await fetchWikisourcePage(page, req.signal)
-        if (isUsableProse(text)) {
-          parts.push(text)
-          labels.push(page)
-        }
-      } catch (err) {
-        if (isRateLimited(err)) {
-          console.warn('[diggity-sync] Wikisource rate-limited (429), continuing with Whisper-only', { page })
-          return null
-        }
-        if (req.signal.aborted && !signal?.aborted) {
-          console.warn('[diggity-sync] Wikisource text request timed out', { page })
-        }
-      } finally {
-        req.cleanup()
+      const text = await fetchPageWithRetry(page, signal)
+      if (text === null) {
+        missed = true
+      } else if (isUsableProse(text)) {
+        parts.push(text)
+        labels.push(page)
       }
     }
+    if (signal?.aborted) return null
     if (parts.length > 0) {
       const combined = parts.join('\n\n')
       const label = labels.join(' + ')
-      await putCachedText({ text: combined, title: label, source: 'wikisource' }, book.id, chapter.filename)
+      // Never save half a chapter: the missing pages would stay missing on every later visit.
+      if (!missed) await putCachedText({ text: combined, title: label, source: 'wikisource' }, book.id, chapter.filename)
       return { text: combined, title: label, source: 'wikisource' }
     }
     // If a curated book's exact page missed (e.g. Meditations Intro), skip search fallback.

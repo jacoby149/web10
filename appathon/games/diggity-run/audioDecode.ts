@@ -59,6 +59,20 @@ export function pickNextWindow(
   ) ?? null
 }
 
+/** Like `pickNextWindow`, but on a slow device aims where the listener will be once the window is
+ *  ready, instead of finishing every window just after it was spoken. */
+export function pickReachableWindow(
+  windows: readonly AudioWindow[],
+  done: ReadonlySet<number>,
+  playheadSec: number,
+  lookaheadSec: number,
+  leadSec: number,
+): AudioWindow | null {
+  const due = pickNextWindow(windows, done, playheadSec, lookaheadSec)
+  if (!due || due.startSec > playheadSec || leadSec <= 0) return due
+  return pickNextWindow(windows, done, playheadSec + leadSec, lookaheadSec) ?? due
+}
+
 const CBR_BYTE_RATES = [32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192].map((kbps) => (kbps * 1000) / 8)
 
 /** Constant byte rate implied by a file's size and length, or null when it fits no MP3 bitrate. */
@@ -179,7 +193,13 @@ function rangedSource(url: string, sizeBytes: number, byteRate: number, signal: 
       }
       const frame = findFrame(bytes, from === 0 ? audioStart! : 0)
       if (!frame) throw new RangeUnavailable('No MP3 frame in range')
-      const samples = await decode16kMono(bytes.slice(frame.pos).buffer)
+      let samples: Float32Array
+      try {
+        samples = await decode16kMono(bytes.slice(frame.pos).buffer)
+      } catch (err) {
+        if (signal.aborted) throw err
+        throw new RangeUnavailable(err instanceof Error ? `Range decode failed: ${err.message}` : 'Range decode failed')
+      }
       return {
         startSec: Math.max(0, (from + frame.pos - audioStart!) / byteRate),
         samples: samples.subarray(0, WINDOW_SEC * WHISPER_SAMPLE_RATE).slice(),
@@ -229,7 +249,10 @@ export async function openAudio(
         } catch (err) {
           if (!(err instanceof RangeUnavailable)) throw err
           console.warn('[diggity-sync] range reads unavailable, decoding the full chapter', err.message)
-          full ??= fullSource(url, opts.signal)
+          const attempt = fullSource(url, opts.signal)
+          full = attempt
+          // Let a later window try again after a dropped download.
+          attempt.catch(() => { if (full === attempt) full = null })
         }
       }
       return (await full).load(win)

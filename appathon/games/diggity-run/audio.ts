@@ -27,6 +27,11 @@ export class AudiobookPlayer {
   private sourceNode: MediaElementAudioSourceNode | null = null
   private freqBuf: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(32))
   private activeObjectUrl: string | null = null
+  private pendingStartListener: (() => void) | null = null
+  private loadToken = 0
+  private lastLoad: { url: string; isObjectUrl: boolean } | null = null
+  private lastTimeSec = 0
+  private autoRetried = false
   private status: AudioStatus = 'idle'
   private errorMessage = ''
   private sleepDeadlineMs: number | null = null
@@ -63,6 +68,7 @@ export class AudiobookPlayer {
     })
     this.audio.addEventListener('playing', () => {
       this.status = 'playing'
+      this.autoRetried = false
       this.errorMessage = ''
       this.onStateChange?.()
     })
@@ -82,6 +88,20 @@ export class AudiobookPlayer {
       this.onChapterEnd?.()
     })
     this.audio.addEventListener('error', () => {
+      const mediaErr = this.audio.error
+      console.error('[diggity-audio] media error', {
+        code: mediaErr?.code ?? null,
+        message: mediaErr?.message ?? '',
+        src: this.audio.src,
+      })
+      if (!this.autoRetried && this.lastLoad && !this.lastLoad.isObjectUrl) {
+        const token = this.loadToken
+        this.autoRetried = true
+        this.status = 'loading'
+        window.setTimeout(() => { if (token === this.loadToken) this.retry() }, 1200)
+        this.onStateChange?.()
+        return
+      }
       this.status = 'error'
       this.errorMessage = 'Stream unavailable right now. Retry or pick another chapter.'
       this.onStateChange?.()
@@ -106,6 +126,13 @@ export class AudiobookPlayer {
     }
   }
 
+  private clearPendingStart(): void {
+    if (this.pendingStartListener) {
+      this.audio.removeEventListener('loadedmetadata', this.pendingStartListener)
+      this.pendingStartListener = null
+    }
+  }
+
   private ensureAnalyser(): void {
     if (this.analyser || typeof AudioContext === 'undefined') return
     try {
@@ -123,6 +150,27 @@ export class AudiobookPlayer {
   }
 
   load(url: string, opts?: { startSec?: number; playbackRate?: number; autoPlay?: boolean; isObjectUrl?: boolean }): void {
+    this.autoRetried = false
+    this.openSource(url, opts)
+  }
+
+  /** Reopen a failed stream where it stopped. */
+  retry(): void {
+    if (!this.lastLoad) return
+    console.log('[diggity-audio] retrying stream', { url: this.lastLoad.url, timeSec: this.lastTimeSec })
+    this.openSource(this.lastLoad.url, {
+      startSec: this.lastTimeSec,
+      playbackRate: this.audio.playbackRate,
+      autoPlay: true,
+      isObjectUrl: this.lastLoad.isObjectUrl,
+    })
+  }
+
+  private openSource(url: string, opts?: { startSec?: number; playbackRate?: number; autoPlay?: boolean; isObjectUrl?: boolean }): void {
+    this.loadToken++
+    this.clearPendingStart()
+    this.lastLoad = { url, isObjectUrl: opts?.isObjectUrl ?? false }
+    this.lastTimeSec = Math.max(0, opts?.startSec ?? 0)
     if (this.activeObjectUrl && this.activeObjectUrl !== url) {
       this.revokeObjectUrl()
     }
@@ -135,7 +183,10 @@ export class AudiobookPlayer {
     if (opts?.playbackRate) this.setPlaybackRate(opts.playbackRate)
     const startSec = Math.max(0, opts?.startSec ?? 0)
     if (startSec > 0) {
+      const token = this.loadToken
       const applyStart = (): void => {
+        if (this.pendingStartListener === applyStart) this.pendingStartListener = null
+        if (token !== this.loadToken) return
         try {
           if (Number.isFinite(this.audio.duration) && startSec < this.audio.duration - 2) {
             this.audio.currentTime = startSec
@@ -144,6 +195,7 @@ export class AudiobookPlayer {
           // Ignore seek error before metadata.
         }
       }
+      this.pendingStartListener = applyStart
       this.audio.addEventListener('loadedmetadata', applyStart, { once: true })
     }
     this.audio.load()
@@ -153,6 +205,7 @@ export class AudiobookPlayer {
 
   async play(): Promise<void> {
     if (!this.audio.src) return
+    const token = this.loadToken
     this.ensureAnalyser()
     if (this.audioCtx?.state === 'suspended') {
       try {
@@ -161,9 +214,13 @@ export class AudiobookPlayer {
         // Ignore autoplay block.
       }
     }
+    if (token !== this.loadToken) return
     try {
       await this.audio.play()
-    } catch {
+    } catch (err) {
+      // Ignore AbortError caused by switching to a newer chapter mid-load.
+      if (token !== this.loadToken || this.audio.error) return
+      console.warn('[diggity-audio] play interrupted or blocked', err)
       this.status = 'paused'
       this.onStateChange?.()
     }
@@ -174,6 +231,8 @@ export class AudiobookPlayer {
   }
 
   stop(): void {
+    this.loadToken++
+    this.clearPendingStart()
     this.audio.pause()
     this.audio.removeAttribute('src')
     this.audio.load()
@@ -202,6 +261,8 @@ export class AudiobookPlayer {
 
   setPlaybackRate(rate: number): void {
     const clamped = Math.max(0.5, Math.min(2.25, rate))
+    // `load()` resets the rate to the default, so a new chapter would drop back to 1x.
+    this.audio.defaultPlaybackRate = clamped
     this.audio.playbackRate = clamped
     this.setPreservesPitch(true)
   }
@@ -237,6 +298,7 @@ export class AudiobookPlayer {
   }
 
   sample(): AudioSnapshot {
+    if (this.isPlaying) this.lastTimeSec = this.currentTime
     let sleepRemainingSec: number | null = null
     if (this.sleepDeadlineMs !== null) {
       const rem = (this.sleepDeadlineMs - Date.now()) / 1000
