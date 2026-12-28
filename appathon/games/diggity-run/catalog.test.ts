@@ -28,13 +28,13 @@ describe('Diggity Run catalog parsers', () => {
     expect(parsed[1]!.author).toBe('Homer, Butler')
   })
 
-  it('deduplicates MP3 encodings, prefers 64Kbps MP3, and sorts chapters by track', () => {
+  it('deduplicates MP3 encodings, prefers 64Kbps MP3, inherits track numbers, and sorts chapters by track', () => {
     const chapters = parseArchiveChapters('alice_in_wonderland_librivox', {
       result: [
-        { name: 'wonderland_ch_02.mp3', format: 'VBR MP3', track: '2/12', length: '735.68', size: '11772312' },
-        { name: 'wonderland_ch_02_64kb.mp3', format: '64Kbps MP3', track: '2/12', length: '12:15', size: '5886455' },
-        { name: 'wonderland_ch_01.mp3', format: 'VBR MP3', track: '1/12', length: '640.61', size: '10249859' },
-        { name: 'wonderland_ch_01_64kb.mp3', format: '64Kbps MP3', track: '1/12', length: '10:40', size: '5124992' },
+        { name: 'wonderland_ch_02.mp3', format: 'VBR MP3', track: '2/12', length: '735.68', size: '11772312', title: 'Chapter 2' },
+        { name: 'wonderland_ch_02_64kb.mp3', format: '64Kbps MP3', length: '12:15', size: '5886455' },
+        { name: 'wonderland_ch_01.mp3', format: 'VBR MP3', track: '1/12', length: '640.61', size: '10249859', title: 'Chapter 1' },
+        { name: 'wonderland_ch_01_64kb.mp3', format: '64Kbps MP3', length: '10:40', size: '5124992' },
         { name: 'wonderland_ch_01.vtt', format: 'WebVTT', size: '1200' },
         { name: 'Alice_djvu.txt', format: 'DjVuTXT', size: '2039' },
         { name: 'readme.txt', format: 'Text', length: '0' },
@@ -42,11 +42,13 @@ describe('Diggity Run catalog parsers', () => {
     })
     expect(chapters.length).toBe(2)
     expect(chapters[0]!.filename).toBe('wonderland_ch_01_64kb.mp3')
+    expect(chapters[0]!.title).toBe('Chapter 1')
     expect(chapters[0]!.durationSec).toBe(640)
     expect(chapters[0]!.url).toBe('https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3')
     expect(chapters[0]!.subtitleUrl).toBe('https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01.vtt')
     expect(chapters[0]!.textUrl).toBeUndefined()
     expect(chapters[1]!.filename).toBe('wonderland_ch_02_64kb.mp3')
+    expect(chapters[1]!.title).toBe('Chapter 2')
   })
 
   it('strips Wikisource navigation headers and footnotes while keeping prose', () => {

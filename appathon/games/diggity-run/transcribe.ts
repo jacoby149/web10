@@ -198,18 +198,19 @@ export class BackgroundSyncEngine {
     if (!alive()) return
 
     // 3. Silently fetch ground-truth public-domain text in parallel with decoding audio.
+    //    DO NOT show unsynced estimated text at t=0 while Whisper is actively running —
+    //    that causes chapter prose to scroll across the LibriVox intro out of sync!
     const textPromise = req.isLocalFile
       ? Promise.resolve(null)
       : resolveChapterText(req.book, req.chapter, req.chapterIndex, ctrl.signal)
         .then((resolved) => {
           if (!alive() || !resolved) return null
           groundTruth = resolved.text
-          // Upgrade immediately from blank beat pads to clean estimated phrases while Whisper locks timestamps.
-          if (tokens.length === 0) {
-            const phrases = splitIntoPhrases(groundTruth, { minWords: 2, maxWords: 4, maxChars: 26 })
-            const est = estimatePhraseTimings(phrases, { durationSec, introSec: 0, offsetSec: 0 })
-            emit(est, 'estimated', 'syncing', 5, 0)
-          }
+          console.log('[diggity-sync] background ground-truth text ready', {
+            title: resolved.title,
+            source: resolved.source,
+            chars: resolved.text.length,
+          })
           return resolved
         })
         .catch(() => null)
@@ -220,11 +221,11 @@ export class BackgroundSyncEngine {
       if (!alive()) return
       durationSec = Math.max(durationSec, decoded.durationSec)
 
-      // Make sure any in-flight fast text lookup had a chance to land before aligning window #1.
+      // Give fast text lookup a moment to finish before aligning window #1.
       await Promise.race([textPromise, new Promise((r) => window.setTimeout(r, 1500))])
       if (!alive()) return
 
-      const windows = buildPriorityWindows(decoded.pcm, req.startSec, 30, 2)
+      const windows = buildPriorityWindows(decoded.pcm, req.startSec, 30, 2, 16)
       if (windows.length === 0) {
         if (!groundTruth) emit([], 'beat', 'live-audio', 0)
         return
@@ -236,7 +237,8 @@ export class BackgroundSyncEngine {
         const msg = await this.runWindow(myJob, win.index, win.startSec, win.endSec, win.samples)
         if (!alive()) return
         if (msg.type === 'error') {
-          // Whisper unavailable (offline, blocked CDN, low-memory device): keep best text estimate silently.
+          console.warn('[diggity-sync] Whisper error, falling back gracefully', msg.message)
+          // Whisper unavailable (offline, blocked CDN, low-memory device): fall back honestly.
           await textPromise
           if (!alive()) return
           if (groundTruth && tokens.length === 0) {
@@ -251,8 +253,23 @@ export class BackgroundSyncEngine {
         tokens = mergeWhisperChunks(tokens, msg.tokens, msg.windowStartSec, msg.windowEndSec)
         doneCount++
         const pct = Math.min(100, Math.round((doneCount / windows.length) * 100))
+        // If ground-truth text arrived after window 0 started, pick it up right away.
         const result = alignTokensToGroundTruth(tokens, groundTruth, durationSec)
         const completed = doneCount >= windows.length
+
+        console.log('[diggity-sync] aligned window', {
+          doneCount,
+          totalWindows: windows.length,
+          source: result.source,
+          matchRatio: Number(result.matchRatio.toFixed(2)),
+          anchors: result.anchorCount,
+          introEndSec: Number(result.introEndSec.toFixed(2)),
+        })
+
+        // Never flash un-synced guessed text while Whisper is still cooking window #0 (e.g. silent intro).
+        if (result.source === 'estimated' && !completed) {
+          continue
+        }
 
         emit(
           result.cues,
@@ -276,8 +293,8 @@ export class BackgroundSyncEngine {
           chapterKey,
         )
       }
-    } catch {
-      // Audio decode/CORS failed — still keep silently fetched book text if we got it!
+    } catch (err) {
+      console.warn('[diggity-sync] audio decode failed, falling back to text estimate', err)
       await textPromise
       if (!alive()) return
       if (groundTruth) {

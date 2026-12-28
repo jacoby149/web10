@@ -437,10 +437,12 @@ export function syncPlatformsToClock(state: DiggityState, timeSec: number, reset
     if (cue.startSec > maxTime && nextPlatforms.length >= 6) break
     const tier = i === 0 ? 0 : platformTierFor(i, cue.text.length, prevTier)
     prevTier = tier
-    const dur = Math.max(0.4, cue.endSec - cue.startSec)
-    // Leave a tasteful, jumpable air gap between platforms.
-    const rawW = dur * state.pxPerSec - 28
-    const width = Math.max(118, Math.min(360, rawW))
+    const dur = Math.max(0.32, cue.endSec - cue.startSec)
+    const nextCue = state.cues[i + 1]
+    // Clamp platform width to the actual slot before the next cue so short phrases never overlap!
+    const slotPx = nextCue ? Math.max(68, (nextCue.startSec - cue.startSec) * state.pxPerSec - 14) : 340
+    const rawW = Math.min(dur * state.pxPerSec - 18, slotPx)
+    const width = Math.max(Math.min(72, slotPx), Math.min(340, rawW))
     const x = PLAYER_ANCHOR_X + (cue.startSec - timeSec) * state.pxPerSec
 
     const prev = existing.get(i)

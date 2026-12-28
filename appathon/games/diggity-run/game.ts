@@ -33,6 +33,7 @@ import {
 } from './storage'
 import { buildBeatCues, formatClock } from './sync'
 import { BackgroundSyncEngine, type SyncBadgeState } from './transcribe'
+import { DAY_CYCLE_SECONDS } from './worldArt'
 
 // DOM references
 const canvas = document.querySelector<HTMLCanvasElement>('#diggity-canvas')!
@@ -111,6 +112,9 @@ const prefs = loadPrefs()
 const params = new URLSearchParams(location.search)
 const initialHero: HeroSkin = params.get('hero') === 'dog' ? 'dog' : 'kitty'
 const initialMode: PlayMode = params.get('mode') === 'run' ? 'run' : 'read'
+const initialBookId = params.get('book')?.trim() || ''
+const initialBookCh = Math.max(1, Number.parseInt(params.get('ch') ?? '1', 10) || 1)
+const deepLinkBook = initialBookId ? CURATED_AUDIOBOOKS.find((b) => b.id === initialBookId) ?? null : null
 const themeParam = params.get('theme') as SkyThemeId | null
 let themeId: SkyThemeId =
   themeParam && SKY_THEME_ORDER.includes(themeParam) ? themeParam : prefs.theme
@@ -128,6 +132,8 @@ let syncProgressPct = 0
 let hasRealCues = false
 let isScrubbing = false
 let lastBookmarkSaveAt = 0
+// Start in Golden Hour (~16:20) so listeners experience Sunset → Lantern Twilight → Aurora Midnight quickly!
+let worldCycleSec = DAY_CYCLE_SECONDS * 0.43
 const bestByMode = new Map<PlayMode, number>()
 
 const sfx = new SfxEngine()
@@ -318,6 +324,10 @@ function syncHud(): void {
       overlaySub.textContent = `${activeAudiobook!.title} · ${activeAudioChapters[activeAudioChapterIdx]!.title}`
       startBtn.textContent = 'Play'
       bookBtn.hidden = false
+    } else if (deepLinkBook) {
+      overlaySub.textContent = `${deepLinkBook.title} · Chapter ${initialBookCh} ready to stream & auto-sync.`
+      startBtn.textContent = `Play ${deepLinkBook.title.split(' ').slice(0, 3).join(' ')}`
+      bookBtn.hidden = false
     } else {
       overlaySub.textContent = 'Real human-narrated audiobooks across the skyline. Words sync automatically while you listen.'
       startBtn.textContent = 'Choose Audiobook'
@@ -423,7 +433,7 @@ function loadAudiobookChapter(
   startBackgroundSyncForChapter(ch, startSec)
 }
 
-async function openAudiobook(book: AudiobookEntry, autoStart = false): Promise<void> {
+async function openAudiobook(book: AudiobookEntry, autoStart = false, forcedChapterIdx?: number): Promise<void> {
   activeAudiobook = book
   activeIsLocalFile = false
   if (book.suggestedTheme && !params.get('theme')) applyTheme(book.suggestedTheme)
@@ -442,8 +452,9 @@ async function openAudiobook(book: AudiobookEntry, autoStart = false): Promise<v
     const mark = loadBookmark(book.id)
 
     if (autoStart) {
-      const startCh = mark && mark.chapterIndex < chapters.length ? mark.chapterIndex : 0
-      const startTime = mark && mark.chapterIndex === startCh ? mark.timeSec : 0
+      const hasForced = typeof forcedChapterIdx === 'number' && forcedChapterIdx >= 0 && forcedChapterIdx < chapters.length
+      const startCh = hasForced ? forcedChapterIdx : (mark && mark.chapterIndex < chapters.length ? mark.chapterIndex : 0)
+      const startTime = !hasForced && mark && mark.chapterIndex === startCh ? mark.timeSec : 0
       loadAudiobookChapter(startCh, startTime, true, false)
       if (bookDialog.open) bookDialog.close()
       return
@@ -616,6 +627,10 @@ optSfx.addEventListener('change', () => {
 // Playback & gameplay controls
 function togglePlayPause(): void {
   if (!hasLoadedAudio()) {
+    if (deepLinkBook) {
+      void openAudiobook(deepLinkBook, true, initialBookCh - 1)
+      return
+    }
     openLibrary()
     return
   }
@@ -772,6 +787,9 @@ window.addEventListener('keydown', (e) => {
     sfx.setEnabled(sfxEnabled)
     savePrefs({ sfxEnabled })
     syncControls()
+  } else if (e.code === 'KeyT') {
+    // Jump ahead through Dawn → Noon → Golden → Sunset → Twilight → Midnight anytime!
+    worldCycleSec = (worldCycleSec + DAY_CYCLE_SECONDS / 6) % DAY_CYCLE_SECONDS
   } else if (e.key === '[' && hasLoadedAudio()) {
     audioPlayer.skip(-15)
     syncPlayerDock()
@@ -799,6 +817,7 @@ let lastUiSync = 0
 function loop(now: number): void {
   const dt = (now - lastTime) / 1000
   lastTime = now
+  worldCycleSec = (worldCycleSec + Math.min(0.1, Math.max(0, dt))) % DAY_CYCLE_SECONDS
 
   const snap = audioPlayer.sample()
   const isAudio = hasLoadedAudio()
@@ -814,8 +833,12 @@ function loop(now: number): void {
   if (!dialogOpen()) {
     const pauseForBuffer = isAudio && state.phase === 'playing' && snap.status === 'loading'
     if (!pauseForBuffer) {
+      const prevY = state.playerY
       const events = stepGame(state, dt, isAudio ? snap.currentTime : undefined)
-      if (state.phase === 'playing') {
+      if (events.fell || Math.abs(state.playerY - prevY) > 120) {
+        // Never draw a vertical rainbow laser across the screen after a bounce/snap.
+        trailHistory.length = 0
+      } else if (state.phase === 'playing') {
         trailHistory.push({ x: state.playerX + 4, y: state.playerY + 4 })
         for (const pt of trailHistory) pt.x -= state.speed * Math.min(0.05, dt)
         if (trailHistory.length > 28) trailHistory.shift()
@@ -870,6 +893,7 @@ function loop(now: number): void {
 
   renderFrame(ctx, state, {
     themeId,
+    worldPhase: worldCycleSec / DAY_CYCLE_SECONDS,
     energy: snap.energy,
     bands: snap.bands,
     showCaptions,

@@ -76,19 +76,26 @@ describe('Diggity Run fuzzy anchor aligner', () => {
     expect(result.introEndSec).toBeCloseTo(11.0, 1)
     expect(result.matchRatio).toBeGreaterThan(0.75)
 
-    // Display text preserves exact book spelling, never Whisper typos.
-    const joined = result.cues.map((c) => c.text).join(' ')
-    expect(joined).toContain('sister')
-    expect(joined).toContain('Rabbit')
-    expect(joined).not.toContain('syter')
-    expect(joined).not.toContain('rabit')
-    expect(joined).not.toContain('LibriVox')
+    // Real LibriVox intro cues play in sync before `introEndSec`, then exact book text takes over!
+    const introCues = result.cues.filter((c) => c.endSec <= result.introEndSec)
+    const bookCues = result.cues.filter((c) => c.startSec >= result.introEndSec - 0.1)
+    expect(introCues.length).toBeGreaterThanOrEqual(2)
+    expect(introCues.map((c) => c.text).join(' ')).toContain('LibriVox')
+    expect(introCues[0]!.startSec).toBeCloseTo(0.2, 1)
+
+    // Book cues preserve exact spelling, never Whisper typos.
+    const bookJoined = bookCues.map((c) => c.text).join(' ')
+    expect(bookJoined).toContain('sister')
+    expect(bookJoined).toContain('Rabbit')
+    expect(bookJoined).not.toContain('syter')
+    expect(bookJoined).not.toContain('rabit')
+    expect(bookJoined).not.toContain('LibriVox')
 
     // Monotonic timestamps with zero drift.
     for (let i = 1; i < result.cues.length; i++) {
       expect(result.cues[i]!.startSec).toBeGreaterThanOrEqual(result.cues[i - 1]!.endSec - 0.01)
     }
-    expect(result.cues[0]!.startSec).toBeCloseTo(11.0, 1)
+    expect(bookCues[0]!.startSec).toBeCloseTo(11.0, 1)
   })
 
   it('falls back cleanly to Whisper transcript when ground-truth edition does not match', () => {

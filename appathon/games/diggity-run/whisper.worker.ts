@@ -67,7 +67,8 @@ async function hasWebGpu(): Promise<boolean> {
 
 async function getPipeline(): Promise<AsrPipeline> {
   if (pipelinePromise) return pipelinePromise
-  pipelinePromise = (async () => {
+  const attempt = (async () => {
+    console.log('[whisper-worker] loading transformers.js', TRANSFORMERS_CDN)
     self.postMessage({ type: 'status', state: 'loading-model' } satisfies WorkerResponse)
     const mod = await import(/* @vite-ignore */ TRANSFORMERS_CDN) as {
       pipeline: (task: string, model: string, opts?: Record<string, unknown>) => Promise<AsrPipeline>
@@ -81,25 +82,33 @@ async function getPipeline(): Promise<AsrPipeline> {
     const useGpu = await hasWebGpu()
     if (useGpu) {
       try {
+        console.log('[whisper-worker] initializing model on webgpu', MODEL_ID)
         const asr = await mod.pipeline('automatic-speech-recognition', MODEL_ID, {
           device: 'webgpu',
           dtype: { encoder_model: 'fp32', decoder_model_merged: 'q4' },
         })
         self.postMessage({ type: 'status', state: 'ready', detail: 'webgpu' } satisfies WorkerResponse)
         return asr
-      } catch {
-        // Fall through to WASM cleanly.
+      } catch (err) {
+        console.warn('[whisper-worker] webgpu init failed, falling back to wasm', err)
       }
     }
 
+    console.log('[whisper-worker] initializing model on wasm q8', MODEL_ID)
     const asr = await mod.pipeline('automatic-speech-recognition', MODEL_ID, {
       device: 'wasm',
       dtype: 'q8',
     })
+    console.log('[whisper-worker] model ready on wasm')
     self.postMessage({ type: 'status', state: 'ready', detail: 'wasm' } satisfies WorkerResponse)
     return asr
   })()
-  return pipelinePromise
+  pipelinePromise = attempt
+  attempt.catch(() => {
+    // Only reset if model loading itself failed; keep a loaded pipeline alive across chunk errors.
+    if (pipelinePromise === attempt) pipelinePromise = null
+  })
+  return attempt
 }
 
 function normalizeChunks(result: WhisperOutput, offsetSec: number, windowDurSec: number): WorkerToken[] {
@@ -146,26 +155,23 @@ self.addEventListener('message', async (ev: MessageEvent<WorkerRequest>) => {
     const asr = await getPipeline()
     if (msg.jobId < activeJobId) return
     const windowDurSec = Math.max(0.5, msg.windowEndSec - msg.windowStartSec)
-    let output: WhisperOutput
-    try {
-      output = await asr(msg.samples, {
-        language: 'english',
-        task: 'transcribe',
-        return_timestamps: 'word',
-        chunk_length_s: 30,
-        stride_length_s: 4,
-      })
-    } catch {
-      output = await asr(msg.samples, {
-        language: 'english',
-        task: 'transcribe',
-        return_timestamps: true,
-        chunk_length_s: 30,
-        stride_length_s: 4,
-      })
-    }
+    // IMPORTANT: `onnx-community/whisper-tiny.en` is English-only and does not export
+    // cross-attention tensors (`output_attentions=True`): passing `language`/`task` or
+    // `return_timestamps: 'word'` throws in Transformers.js v3. Segment timestamps are fast & clean!
+    const output = await asr(msg.samples, {
+      return_timestamps: true,
+      chunk_length_s: 30,
+      stride_length_s: 4,
+    })
     if (msg.jobId < activeJobId) return
     const tokens = normalizeChunks(output, msg.windowStartSec, windowDurSec)
+    console.log('[whisper-worker] chunk done', {
+      jobId: msg.jobId,
+      windowIndex: msg.windowIndex,
+      start: msg.windowStartSec,
+      end: msg.windowEndSec,
+      tokens: tokens.length,
+    })
     self.postMessage({
       type: 'chunk',
       jobId: msg.jobId,
@@ -175,7 +181,7 @@ self.addEventListener('message', async (ev: MessageEvent<WorkerRequest>) => {
       tokens,
     } satisfies WorkerResponse)
   } catch (err) {
-    pipelinePromise = null
+    console.error('[whisper-worker] transcription failed', err)
     self.postMessage({
       type: 'error',
       jobId: msg.jobId,
