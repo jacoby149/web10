@@ -776,6 +776,17 @@ test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', 
   await page.locator('#chat-input').fill('/delwarp studio')
   await page.locator('#chat-send').click()
   await expect(page.locator('#chat-list')).toContainText('Deleted warp "Studio"')
+  // Pressing Escape in chat closes chat ONLY and keeps you in play mode.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#chat-form')).toBeHidden()
+  await expect(page.locator('body')).toHaveAttribute('data-mode', 'play')
+  // Typing /wand (or //wand) equips the real WorldEdit selection wand right away.
+  await page.keyboard.press('/')
+  await page.locator('#chat-input').fill('//wand')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-form')).toBeHidden()
+  await expect(page.locator('#wand')).toHaveText('Wand')
+  await expect(page.locator('#toast')).toContainText('left click pos1, right click pos2')
 })
 
 test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {

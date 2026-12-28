@@ -10,6 +10,8 @@ export type Command =
   | { kind: 'mv-portal'; target: string }
   | { kind: 'wand-list' }
   | { kind: 'wand-set'; wand: WandId }
+  | { kind: 'pos'; which: 1 | 2 }
+  | { kind: 'set'; block: string }
   | { kind: 'copy' }
   | { kind: 'cut' }
   | { kind: 'paste' }
@@ -37,7 +39,8 @@ export const HELP_LINES: readonly string[] = [
   '/mv flat <name> — Shortcut for a totally flat grassland world',
   '/mv tp <world> — Jump to a Multiverse world',
   '/mv portal <world> — Place a portal at your feet',
-  '/wand [name] — List or equip WorldEdit wands (hand, box, walls, ball, line, stretch, paint, grow, copy, paste, portal)',
+  '/wand [name|list] — Equip WorldEdit wand (left click pos1, right click pos2)',
+  '/pos1, /pos2, /set <block> — Select & fill with WorldEdit',
   '/copy, /cut, /paste, /rotate [90|180|270] — Copy & paste selections',
   '/rg [builders|mods|locked] — View or set WorldGuard edit rule',
   '/lp — Open WorldGuard & invite',
@@ -92,6 +95,12 @@ export function parseCommand(raw: string): Command | null {
     return { kind: 'unknown', raw: trimmed, message: 'Unknown /mv subcommand. Try /help.' }
   }
 
+  if (head === 'pos1') return { kind: 'pos', which: 1 }
+  if (head === 'pos2') return { kind: 'pos', which: 2 }
+  if (head === 'set') {
+    const block = rest.join(' ').trim().toLowerCase()
+    return block ? { kind: 'set', block } : { kind: 'unknown', raw: trimmed, message: 'Usage: /set <block> (e.g. /set stone, /set air)' }
+  }
   if (head === 'copy') return { kind: 'copy' }
   if (head === 'cut') return { kind: 'cut' }
   if (head === 'paste') return { kind: 'paste' }
@@ -104,9 +113,11 @@ export function parseCommand(raw: string): Command | null {
   }
   if (head === 'wand' || head === 'we' || head === 'worldedit') {
     const id = (rest[0] ?? '').toLowerCase()
-    if (!id) return { kind: 'wand-list' }
+    // Classic WorldEdit: /wand with no args equips the selection wand right away.
+    if (!id) return { kind: 'wand-set', wand: 'wand' }
+    if (id === 'list' || id === 'ls') return { kind: 'wand-list' }
     if (WAND_IDS.has(id)) return { kind: 'wand-set', wand: id as WandId }
-    return { kind: 'unknown', raw: trimmed, message: `Unknown wand "${rest[0]}". Try /wand to list wands.` }
+    return { kind: 'unknown', raw: trimmed, message: `Unknown wand "${rest[0]}". Try /wand list.` }
   }
 
   if (head === 'rg' || head === 'worldguard' || head === 'wg') {

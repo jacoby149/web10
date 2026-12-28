@@ -2,10 +2,11 @@ import { AIR, AMBER, BLOSSOM, LEAVES, LOG, OPAQUE, PLANT, SOFT, SOLID } from './
 import { hash, SY, treeCells } from './terrain'
 import type { Cell, World } from './world'
 
-export type WandId = 'hand' | 'box' | 'walls' | 'ball' | 'line' | 'stretch' | 'paint' | 'grow' | 'portal' | 'copy' | 'paste'
+export type WandId = 'hand' | 'wand' | 'box' | 'walls' | 'ball' | 'line' | 'stretch' | 'paint' | 'grow' | 'portal' | 'copy' | 'paste'
 export interface Wand { id: WandId; name: string; hint: string; corners: boolean }
 export const WANDS: Wand[] = [
   { id: 'hand', name: 'Hand', hint: 'One block at a time', corners: false },
+  { id: 'wand', name: 'Wand', hint: 'Left click pos1, right click pos2', corners: false },
   { id: 'box', name: 'Box', hint: 'Two corners, filled in', corners: true },
   { id: 'walls', name: 'Walls', hint: 'Two corners, four walls', corners: true },
   { id: 'ball', name: 'Ball', hint: 'A middle, then an edge', corners: true },
@@ -101,7 +102,7 @@ export function plan(world: World, { wand, dig, block, hit, anchor, target }: Ai
     if (wand === 'line') return fill(lineCells(anchor, target))
   }
   if (!hit || !target) return []
-  if (wand === 'portal' || wand === 'paste') return []
+  if (wand === 'portal' || wand === 'paste' || wand === 'wand') return []
   if (wand === 'stretch' && !PLANT[hit.block]) {
     const face = faceCells(world, hit)
     return dig ? fill(face) : face.map((cell) => add(cell, hit.normal)).filter((cell) => inHeight(cell[1]) && SOFT[world.get(...cell)]).map((cell) => [...cell, hit.block])
