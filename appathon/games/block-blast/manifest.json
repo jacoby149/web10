@@ -1,0 +1,29 @@
+{
+  "name": "Block Blast · web10 games",
+  "short_name": "Block Blast",
+  "description": "Drag jewel blocks onto an 8×8 board, sweep rows and columns, and stack huge combo chains.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#18203c",
+  "theme_color": "#18203c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

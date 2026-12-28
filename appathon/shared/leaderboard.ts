@@ -126,6 +126,13 @@ const mathRunMode = (): string => {
   return Number.isInteger(num) && num >= 2 && num <= 12 ? `${num}x` : 'mix'
 }
 
+const g2048Mode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-size][aria-pressed="true"]')?.dataset.size
+  return (pressed ?? paramValue('size')) === '5' ? '5x5' : '4x4'
+}
+
 const MATH_RUN_MODES: readonly ScoreModeOption[] = [
   { id: 'mix', label: 'Mix' },
   ...Array.from({ length: 11 }, (_, i) => {
@@ -228,6 +235,29 @@ export const GAMES: Record<string, GameScoreConfig> = {
       const score = intFrom('#logic-status', /Solved in (\d+) seconds\.$/)
       return score !== null && score > 0 ? { score, mode: logicGridMode() } : null
     },
+  },
+  'sky-flap': {
+    slug: 'sky-flap', label: 'Sky Flap', unit: 'pts', direction: 'desc',
+    read: () => { const score = intFrom('#sky-flap-score'); return score !== null && score > 0 ? { score } : null },
+  },
+  '2048': {
+    slug: '2048', label: '2048', unit: 'pts', direction: 'desc',
+    modes: [{ id: '4x4', label: '4×4' }, { id: '5x5', label: '5×5' }],
+    currentMode: g2048Mode,
+    read: () => {
+      const el = document.querySelector<HTMLElement>('#g2048-score')
+      if (el?.dataset.ranked === 'false') return null
+      const score = intFrom('#g2048-score')
+      return score !== null && score > 0 ? { score, mode: g2048Mode() } : null
+    },
+  },
+  stack: {
+    slug: 'stack', label: 'Stack', unit: 'pts', direction: 'desc',
+    read: () => { const score = intFrom('#stack-score'); return score !== null && score > 0 ? { score } : null },
+  },
+  'block-blast': {
+    slug: 'block-blast', label: 'Block Blast', unit: 'pts', direction: 'desc',
+    read: () => { const score = intFrom('#block-blast-score'); return score !== null && score > 0 ? { score } : null },
   },
   'web10-paintball': {
     slug: 'web10-paintball', label: 'web10 paintball', unit: 'pts', direction: 'desc',
