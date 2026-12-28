@@ -4,9 +4,9 @@ Nothing here authorizes deployment, real children's data or a paid model host.
 
 ## Done
 
-- [✓ 6.83.0 local] **MATH-1:** Levels 4–6, 600 sheets, print and handwriting.
-- [✓ 6.84.0 local] **READ-1:** Level 3, 200 sheets, on the shared engine.
-- [✓ 6.85.0 local] **LEARN-1:** one `learning/` home for both, and this knowledge base.
+- [✓ 6.84.0 local] **MATH-1:** Levels 4–6, 600 sheets, print and handwriting.
+- [✓ 6.85.0 local] **READ-1:** Level 3, 200 sheets, on the shared engine.
+- [✓ 6.86.0 local] **LEARN-1:** one `learning/` home for both, and this knowledge base.
 
 ## Next
 

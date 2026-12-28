@@ -1,11 +1,11 @@
-6.85.0 || 28.12.2026
+6.86.0 || 28.12.2026
 feat(appathon): give Math and Reading one home, **web10 Learning**, with its own knowledge base. Zero `api/` changes (D60).
 - **One parent folder (`appathon/learning/`)**: `math/`, `reading/` and the engine they share (`sheets/`, was `shared/sheets/`), plus a front page linking both. Addresses are now `/learning/math/` and `/learning/reading/`; saved work keeps its keys. One `BUILD_LEARNING=1` replaces the two separate flags.
 - **Knowledge base (`knowledge-base/learning/`)**: the method, every Math and Reading level block by block, the sheet engine, how to add a level, students and teachers, grading, decisions, roadmap and history. The two plans in `strategy/` moved here.
 - **Fix**: in production builds the shared styles loaded after the Learning styles and replaced its lettering and spacing. They are now one stylesheet in a fixed order.
 Verified: `tsc --noEmit`, unit tests, `BUILD_LEARNING=1 vite build` with screenshots of the built pages, and Playwright (`learning`, `math`, `reading`). Not deployed.
 
-6.84.0 || 28.12.2026
+6.85.0 || 28.12.2026
 feat(appathon): add **web10 Reading** (`appathon/reading/`), 200 sheets that go from tracing a first letter to reading three-line stories, on paper or by hand on screen. Zero `api/` changes (D60); no network calls.
 - **Program (`program.ts`, `generate.ts`)**: follows the published 5A section order linked in `web10-reading.md`: 7 blocks of letters, 8 of sounds, 1 alphabet review, 4 of phrases, sentences and stories. No target time at this level, so only accuracy suggests the next step. Words, sentences and stories are ours. Tests hold that no letter is asked for before it is taught and that sentences use only words a student can sound out plus 11 sight words.
 - **Letters as pen strokes (`letters.ts`, `page.ts`)**: one original print alphabet draws the words, numbers the strokes with arrows, and checks how much of each letter was traced. Pictures are Noto Emoji (Apache 2.0).
@@ -13,7 +13,7 @@ feat(appathon): add **web10 Reading** (`appathon/reading/`), 200 sheets that go 
 - **Plan (`knowledge-base/strategy/web10-reading.md`)**: maps all 27 reading levels block by block, with gaps and order of work.
 Verified: `tsc --noEmit`, unit tests, `BUILD_READING=1` and `BUILD_MATH=1` builds, `e2e/reading.pw.ts` (3/3) and `e2e/math.pw.ts` (4/4), and desktop/375px screenshots. Letter sounds still need a person: device voices say letter names. A real printer, a tablet with stylus, and student use remain open; not deployed.
 
-6.83.0 || 28.12.2026
+6.84.0 || 28.12.2026
 feat(appathon): add **web10 Math** (`appathon/math/`), small-step math sheets that can be printed or written on by hand on screen. Zero `api/` changes (D60); no network calls.
 - **Program (`program.ts`, `generate.ts`)**: 60 blocks of 10 double-sided sheets across three levels (numbers to 120 and adding 1–3; adding 4–10; totals to 28 and taking away). Each block changes one small thing: the added number stays fixed while the starting number grows, counts up in order first, then shuffles, then mixes with review. Topic order, ranges and target times follow the published table linked in `web10-math.md`; problems and artwork are ours. Sheets are deterministic and a snapshot test guards them.
 - **One page for paper and screen (`page.ts`, `ink.ts`, `app.ts`)**: a single millimetre-based SVG drives printing, handwriting and answer keys, with a QR page code, corner marks and fixed answer boxes for later autograding. Writing supports finger, stylus (palms ignored once a pen is used) and mouse, four pens, stroke eraser and undo/redo reusing Painter Studio's history. Phones show one question at a time.
