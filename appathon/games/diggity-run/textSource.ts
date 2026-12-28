@@ -234,6 +234,30 @@ function isUsableProse(text: string): boolean {
   return words.length >= 40
 }
 
+const TEXT_LOOKUP_TIMEOUT_MS = 8000
+
+/** Link a parent AbortSignal to a soft timeout so slow/hung hosts never stall sync status forever. */
+function withTimeoutSignal(parent: AbortSignal | undefined, timeoutMs: number): {
+  signal: AbortSignal
+  cleanup: () => void
+} {
+  const ctrl = new AbortController()
+  const onParentAbort = (): void => ctrl.abort()
+  if (parent?.aborted) {
+    ctrl.abort()
+  } else if (parent) {
+    parent.addEventListener('abort', onParentAbort, { once: true })
+  }
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs)
+  return {
+    signal: ctrl.signal,
+    cleanup: () => {
+      clearTimeout(timer)
+      parent?.removeEventListener('abort', onParentAbort)
+    },
+  }
+}
+
 /** Silently resolve the best public-domain ground-truth text for an audiobook chapter. */
 export async function resolveChapterText(
   book: AudiobookEntry,
@@ -260,14 +284,23 @@ export async function resolveChapterText(
     const labels: string[] = []
     for (const page of exactPages) {
       if (signal?.aborted) return null
+      const req = withTimeoutSignal(signal, TEXT_LOOKUP_TIMEOUT_MS)
       try {
-        const text = await fetchWikisourcePage(page, signal)
+        const text = await fetchWikisourcePage(page, req.signal)
         if (isUsableProse(text)) {
           parts.push(text)
           labels.push(page)
         }
       } catch (err) {
-        if (isRateLimited(err)) return null
+        if (isRateLimited(err)) {
+          console.warn('[diggity-sync] Wikisource rate-limited (429), continuing with Whisper-only', { page })
+          return null
+        }
+        if (req.signal.aborted && !signal?.aborted) {
+          console.warn('[diggity-sync] Wikisource text request timed out', { page })
+        }
+      } finally {
+        req.cleanup()
       }
     }
     if (parts.length > 0) {
@@ -276,15 +309,16 @@ export async function resolveChapterText(
       await putCachedText({ text: combined, title: label, source: 'wikisource' }, book.id, chapter.filename)
       return { text: combined, title: label, source: 'wikisource' }
     }
-    // If a curated book's exact page missed (e.g. Meditations Intro), fall through to optional Archive.org txt only.
+    // If a curated book's exact page missed (e.g. Meditations Intro), skip search fallback.
     if (book.wikisourceTemplate) return null
   }
 
   // 3. Conservative Wikisource search fallback for arbitrary searched Archive.org books.
   const chNum = parseChapterNumber(chapter.title, chapterIdx)
   const query = `${book.title} Chapter ${chNum}`
+  const searchReq = withTimeoutSignal(signal, TEXT_LOOKUP_TIMEOUT_MS)
   try {
-    const hits = await searchWikisource(query, signal)
+    const hits = await searchWikisource(query, searchReq.signal)
     const ranked = hits
       .map((hit) => ({ hit, score: scoreWikisourceHit(hit, book.title, chapter.title, chapterIdx) }))
       .filter((item) => item.score >= 30)
@@ -292,24 +326,36 @@ export async function resolveChapterText(
 
     for (const item of ranked.slice(0, 1)) {
       if (signal?.aborted) return null
+      const pageReq = withTimeoutSignal(signal, TEXT_LOOKUP_TIMEOUT_MS)
       try {
-        const text = await fetchWikisourcePage(item.hit.title, signal)
+        const text = await fetchWikisourcePage(item.hit.title, pageReq.signal)
         if (isUsableProse(text)) {
           await putCachedText({ text, title: item.hit.title, source: 'wikisource' }, book.id, chapter.filename)
           return { text, title: item.hit.title, source: 'wikisource' }
         }
       } catch (err) {
-        if (isRateLimited(err)) return null
+        if (isRateLimited(err)) {
+          console.warn('[diggity-sync] Wikisource rate-limited (429) during search fetch', { page: item.hit.title })
+          return null
+        }
+      } finally {
+        pageReq.cleanup()
       }
     }
   } catch (err) {
-    if (isRateLimited(err)) return null
+    if (isRateLimited(err)) {
+      console.warn('[diggity-sync] Wikisource rate-limited (429) during search', { query })
+      return null
+    }
+  } finally {
+    searchReq.cleanup()
   }
 
   // 4. Optional Archive.org sibling full-text file (>= 8 KB).
   if (chapter.textUrl && !signal?.aborted) {
+    const txtReq = withTimeoutSignal(signal, TEXT_LOOKUP_TIMEOUT_MS)
     try {
-      const res = await fetch(chapter.textUrl, { signal })
+      const res = await fetch(chapter.textUrl, { signal: txtReq.signal })
       if (res.ok) {
         const text = await res.text()
         if (isUsableProse(text)) {
@@ -319,6 +365,8 @@ export async function resolveChapterText(
       }
     } catch {
       // Silent fallback to Whisper-only.
+    } finally {
+      txtReq.cleanup()
     }
   }
 

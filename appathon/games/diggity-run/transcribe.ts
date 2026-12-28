@@ -1,37 +1,34 @@
-/** Silent background audio-to-text alignment orchestrator.
+/** Background audio-to-text alignment, following the listener.
  *
- * Pipeline priority for every audiobook chapter (zero user nagging, zero boot calls):
- * 1. Instant IndexedDB cache hit (`completed` alignment)
- * 2. Archive.org sibling `.vtt`/`.srt` cue file (if present)
- * 3. Silent background public-domain text fetch (Wikisource / Archive.org `.txt`)
- *    → shows clean book phrases immediately while Whisper locks timestamps
- * 4. Dedicated Web Worker running quantized `whisper-tiny.en` over 30s windows
- *    starting at the active playback position, snapping ground-truth phrases via
- *    fuzzy monotonic anchor alignment (`align.ts`) — or using Whisper's own words
- *    if no text exists or if the edition doesn't match.
+ * 1. Cached alignment, then an Archive.org `.vtt`/`.srt` if there is one.
+ * 2. In parallel: load Whisper, fetch the book text, and read the 30 s of audio at the playhead.
+ * 3. Transcribe from the playhead outward to `LOOKAHEAD_SEC`, then idle until playback or a seek
+ *    needs more. Every window re-aligns the book text (`align.ts`), or shows Whisper's own words
+ *    when the text is missing or a different edition.
  */
 
 import {
   alignTokensToGroundTruth,
   mergeWhisperChunks,
   parseSrtVtt,
+  stripUnspokenScripts,
   type AlignmentSource,
   type TimedToken,
 } from './align'
-import { buildPriorityWindows, fetchAndDecodeAudio16k } from './audioDecode'
+import { WHISPER_SAMPLE_RATE, openAudio, pickNextWindow, planWindows, type AudioSlice, type AudioWindow } from './audioDecode'
 import type { AudiobookChapter, AudiobookEntry } from './catalog'
 import { getCachedAlignment, putCachedAlignment } from './cueCache'
 import { estimatePhraseTimings, splitIntoPhrases, type PhraseCue } from './sync'
 import { resolveChapterText } from './textSource'
 import type { WorkerRequest, WorkerResponse } from './whisper.worker'
 
-export type SyncBadgeState = 'idle' | 'finding' | 'syncing' | 'synced' | 'estimated' | 'live-audio'
+export type SyncBadgeState = 'idle' | 'preparing' | 'syncing' | 'synced' | 'estimated' | 'live-audio'
 
 export interface SyncUpdate {
+  /** Empty when only the badge changed. */
   cues: PhraseCue[]
   source: AlignmentSource | 'beat'
   badge: SyncBadgeState
-  progressPct: number
   matchRatio: number
 }
 
@@ -41,9 +38,24 @@ export interface ChapterSyncRequest {
   chapterIndex: number
   durationSec: number
   startSec: number
+  /** Live playhead, so seeking moves transcription with it. */
+  getTimeSec: () => number
   /** True for local dropped audio files (skips remote Wikisource lookup unless book matches). */
   isLocalFile?: boolean
   onUpdate: (update: SyncUpdate) => void
+}
+
+const LOOKAHEAD_SEC = 150
+/** Generous: the first call also downloads the model (~40 MB). */
+const FIRST_WINDOW_TIMEOUT_MS = 120_000
+const WINDOW_TIMEOUT_MS = 60_000
+
+/** Evenly spread text for when Whisper can't run, only if the text could fit the recording. */
+export function estimateCues(text: string, durationSec: number): PhraseCue[] {
+  const spoken = stripUnspokenScripts(text)
+  const wordsPerSec = spoken.split(/\s+/).filter(Boolean).length / Math.max(1, durationSec)
+  if (wordsPerSec < 1.5 || wordsPerSec > 4) return []
+  return estimatePhraseTimings(splitIntoPhrases(spoken, { minWords: 2, maxWords: 4, maxChars: 26 }), { durationSec })
 }
 
 export class BackgroundSyncEngine {
@@ -112,11 +124,24 @@ export class BackgroundSyncEngine {
     windowStartSec: number,
     windowEndSec: number,
     samples: Float32Array,
+    timeoutMs: number,
   ): Promise<WorkerResponse> {
     const worker = this.ensureWorker()
     if (!worker) return Promise.resolve({ type: 'error', jobId, message: 'No worker available' })
     return new Promise((resolve) => {
-      this.pendingResolve = resolve
+      const timer = setTimeout(() => {
+        if (this.pendingResolve !== settle) return
+        this.pendingResolve = null
+        // A hung worker never answers again; the next window gets a fresh one.
+        this.worker?.terminate()
+        this.worker = null
+        resolve({ type: 'error', jobId, message: 'Whisper timed out' })
+      }, timeoutMs)
+      const settle = (msg: WorkerResponse): void => {
+        clearTimeout(timer)
+        resolve(msg)
+      }
+      this.pendingResolve = settle
       try {
         worker.postMessage(
           {
@@ -131,7 +156,7 @@ export class BackgroundSyncEngine {
         )
       } catch {
         this.pendingResolve = null
-        resolve({ type: 'error', jobId, message: 'Failed to post window to worker' })
+        settle({ type: 'error', jobId, message: 'Failed to post window to worker' })
       }
     })
   }
@@ -145,51 +170,37 @@ export class BackgroundSyncEngine {
 
     const bookId = req.book.id
     const chapterKey = req.chapter.filename
-    let durationSec = Math.max(10, req.durationSec)
+    let durationSec = req.durationSec
     let groundTruth = ''
     let tokens: TimedToken[] = []
+    let badge = 'preparing' as SyncBadgeState
 
-    const emit = (
-      cues: PhraseCue[],
-      source: AlignmentSource | 'beat',
-      badge: SyncBadgeState,
-      progressPct: number,
-      matchRatio = 0,
-    ): void => {
-      if (!alive() || cues.length === 0) return
-      req.onUpdate({ cues, source, badge, progressPct, matchRatio })
+    const emit = (cues: PhraseCue[], source: SyncUpdate['source'], nextBadge: SyncBadgeState, matchRatio = 0): void => {
+      if (!alive()) return
+      badge = nextBadge
+      req.onUpdate({ cues, source, badge, matchRatio })
     }
 
-    // 1. Instant IndexedDB cache hit (replays previously aligned chapters with zero downloads).
     const cached = await getCachedAlignment(bookId, chapterKey)
     if (!alive()) return
     if (cached && cached.cues.length > 0) {
-      tokens = cached.tokens ?? []
-      emit(
-        cached.cues,
-        cached.source,
-        cached.completed ? 'synced' : 'syncing',
-        cached.completed ? 100 : 15,
-        cached.matchRatio,
-      )
+      tokens = cached.tokens
+      emit(cached.cues, cached.source, cached.completed ? 'synced' : 'syncing', cached.matchRatio)
       if (cached.completed) return
     }
 
-    // 2. Check optional Archive.org subtitle file (.vtt / .srt) for instant exact cues.
     if (!req.isLocalFile && req.chapter.subtitleUrl) {
       try {
         const res = await fetch(req.chapter.subtitleUrl, { signal: ctrl.signal })
-        if (res.ok && alive()) {
-          const parsed = parseSrtVtt(await res.text())
-          if (parsed && parsed.length > 0) {
-            emit(parsed, 'subtitle', 'synced', 100, 1)
-            await putCachedAlignment(
-              { tokens: [], cues: parsed, source: 'subtitle', matchRatio: 1, completed: true, durationSec },
-              bookId,
-              chapterKey,
-            )
-            return
-          }
+        const parsed = res.ok ? parseSrtVtt(await res.text()) : null
+        if (parsed && parsed.length > 0) {
+          emit(parsed, 'subtitle', 'synced', 1)
+          await putCachedAlignment(
+            { tokens: [], cues: parsed, source: 'subtitle', matchRatio: 1, completed: true, doneWindows: [], durationSec },
+            bookId,
+            chapterKey,
+          )
+          return
         }
       } catch {
         // Silent fallback to text + Whisper.
@@ -197,111 +208,141 @@ export class BackgroundSyncEngine {
     }
     if (!alive()) return
 
-    // 3. Silently fetch ground-truth public-domain text in parallel with decoding audio.
-    //    DO NOT show unsynced estimated text at t=0 while Whisper is actively running —
-    //    that causes chapter prose to scroll across the LibriVox intro out of sync!
+    this.ensureWorker()?.postMessage({ type: 'warmup' } satisfies WorkerRequest)
+
+    const align = () => alignTokensToGroundTruth(tokens, groundTruth, durationSec)
+
     const textPromise = req.isLocalFile
-      ? Promise.resolve(null)
+      ? Promise.resolve()
       : resolveChapterText(req.book, req.chapter, req.chapterIndex, ctrl.signal)
         .then((resolved) => {
-          if (!alive() || !resolved) return null
+          if (!alive() || !resolved) return
           groundTruth = resolved.text
-          console.log('[diggity-sync] background ground-truth text ready', {
+          console.log('[diggity-sync] book text ready', {
             title: resolved.title,
             source: resolved.source,
             chars: resolved.text.length,
           })
-          return resolved
+          // Whisper got there first: swap its spelling for the book's.
+          if (tokens.length > 0) {
+            const result = align()
+            emit(result.cues, result.source, badge, result.matchRatio)
+          }
         })
-        .catch(() => null)
+        .catch((err) => console.warn('[diggity-sync] book text lookup failed', err))
 
-    // 4. Decode chapter audio and run progressive Whisper windows starting at `req.startSec`.
-    try {
-      const decoded = await fetchAndDecodeAudio16k(req.chapter.url, { signal: ctrl.signal })
+    const fallBack = async (reason: unknown): Promise<void> => {
+      console.warn('[diggity-sync] live sync unavailable', reason)
+      await textPromise
       if (!alive()) return
-      durationSec = Math.max(durationSec, decoded.durationSec)
-
-      // Give fast text lookup a moment to finish before aligning window #1.
-      await Promise.race([textPromise, new Promise((r) => window.setTimeout(r, 1500))])
-      if (!alive()) return
-
-      const windows = buildPriorityWindows(decoded.pcm, req.startSec, 30, 2, 16)
-      if (windows.length === 0) {
-        if (!groundTruth) emit([], 'beat', 'live-audio', 0)
+      if (tokens.length > 0) {
+        emit([], 'beat', 'live-audio')
         return
       }
+      const cues = estimateCues(groundTruth, durationSec)
+      emit(cues, cues.length > 0 ? 'estimated' : 'beat', cues.length > 0 ? 'estimated' : 'live-audio')
+    }
 
-      let doneCount = 0
-      for (const win of windows) {
-        if (!alive()) return
-        const msg = await this.runWindow(myJob, win.index, win.startSec, win.endSec, win.samples)
-        if (!alive()) return
-        if (msg.type === 'error') {
-          console.warn('[diggity-sync] Whisper error, falling back gracefully', msg.message)
-          // Whisper unavailable (offline, blocked CDN, low-memory device): fall back honestly.
-          await textPromise
-          if (!alive()) return
-          if (groundTruth && tokens.length === 0) {
-            const phrases = splitIntoPhrases(groundTruth, { minWords: 2, maxWords: 4, maxChars: 26 })
-            const est = estimatePhraseTimings(phrases, { durationSec, introSec: 0, offsetSec: 0 })
-            emit(est, 'estimated', 'estimated', 0, 0)
-          }
-          return
+    try {
+      const audio = await openAudio(req.chapter.url, {
+        sizeBytes: req.chapter.sizeBytes,
+        durationSec: req.durationSec,
+        signal: ctrl.signal,
+      })
+      if (!alive()) return
+      durationSec = audio.durationSec
+
+      const windows = planWindows(durationSec)
+      const done = new Set<number>(cached?.doneWindows ?? [])
+      const slices = new Map<number, Promise<AudioSlice>>()
+      const loadSlice = (win: AudioWindow): Promise<AudioSlice> => {
+        let slice = slices.get(win.index)
+        if (!slice) {
+          slice = audio.load(win)
+          // Prefetches may fail before anyone awaits them.
+          slice.catch(() => {})
+          slices.set(win.index, slice)
         }
-        if (msg.type !== 'chunk') continue
+        return slice
+      }
 
-        tokens = mergeWhisperChunks(tokens, msg.tokens, msg.windowStartSec, msg.windowEndSec)
-        doneCount++
-        const pct = Math.min(100, Math.round((doneCount / windows.length) * 100))
-        // If ground-truth text arrived after window 0 started, pick it up right away.
-        const result = alignTokensToGroundTruth(tokens, groundTruth, durationSec)
-        const completed = doneCount >= windows.length
+      let playhead = req.startSec
+      let answered = false
+      let failures = 0
 
-        console.log('[diggity-sync] aligned window', {
-          doneCount,
-          totalWindows: windows.length,
-          source: result.source,
-          matchRatio: Number(result.matchRatio.toFixed(2)),
-          anchors: result.anchorCount,
-          introEndSec: Number(result.introEndSec.toFixed(2)),
-        })
-
-        // Never flash un-synced guessed text while Whisper is still cooking window #0 (e.g. silent intro).
-        if (result.source === 'estimated' && !completed) {
+      while (done.size < windows.length) {
+        const live = req.getTimeSec()
+        // The player reports 0 until a resumed chapter has loaded its position.
+        if (live > 0) playhead = live
+        const win = pickNextWindow(windows, done, playhead, LOOKAHEAD_SEC)
+        const covered = !win || win.startSec > playhead
+        if (covered && badge === 'syncing') emit([], 'beat', 'synced')
+        else if (!covered && badge === 'synced') emit([], 'beat', 'syncing')
+        if (!win) {
+          await new Promise((r) => setTimeout(r, 500))
+          if (!alive()) return
           continue
         }
 
-        emit(
-          result.cues,
-          result.source,
-          completed ? 'synced' : 'syncing',
-          pct,
-          result.matchRatio,
-        )
+        const pending = loadSlice(win)
+        const upNext = pickNextWindow(windows, new Set([...done, win.index]), playhead, LOOKAHEAD_SEC)
+        // Start the next read once this one is in, so it never competes for bandwidth.
+        if (upNext) void pending.then(() => { if (alive()) void loadSlice(upNext) }, () => {})
+        const slice = await pending
+        if (!alive()) return
+        for (const key of slices.keys()) if (key !== upNext?.index) slices.delete(key)
 
-        // Persist progressively so even partially listened chapters stay synced across refreshes.
+        const sliceEnd = slice.startSec + slice.samples.length / WHISPER_SAMPLE_RATE
+        const msg = await this.runWindow(
+          myJob, win.index, slice.startSec, sliceEnd, slice.samples,
+          answered ? WINDOW_TIMEOUT_MS : FIRST_WINDOW_TIMEOUT_MS,
+        )
+        if (!alive()) return
+        if (msg.type !== 'chunk') {
+          failures++
+          if (failures >= 2) {
+            await fallBack(msg.type === 'error' ? msg.message : msg.type)
+            return
+          }
+          continue
+        }
+        answered = true
+        failures = 0
+        done.add(win.index)
+        tokens = mergeWhisperChunks(tokens, msg.tokens, msg.windowStartSec, msg.windowEndSec)
+
+        const result = align()
+        const completed = done.size >= windows.length
+        console.log('[diggity-sync] aligned window', {
+          window: `${win.index + 1}/${windows.length}`,
+          source: result.source,
+          matchRatio: Number(result.matchRatio.toFixed(2)),
+          anchors: result.anchorCount,
+        })
+        if (tokens.length === 0) continue
+
+        const next = pickNextWindow(windows, done, playhead, LOOKAHEAD_SEC)
+        const ready = !next || next.startSec > playhead
+        emit(result.cues, result.source, ready ? 'synced' : 'syncing', result.matchRatio)
+
         await putCachedAlignment(
           {
             tokens,
             cues: result.cues,
             source: result.source,
             matchRatio: result.matchRatio,
-            completed,
+            completed: completed && (groundTruth.length > 0 || req.isLocalFile === true),
+            doneWindows: [...done],
             durationSec,
           },
           bookId,
           chapterKey,
         )
+        if (!alive()) return
       }
+      if (badge !== 'synced') emit([], 'beat', tokens.length > 0 ? 'synced' : 'live-audio')
     } catch (err) {
-      console.warn('[diggity-sync] audio decode failed, falling back to text estimate', err)
-      await textPromise
-      if (!alive()) return
-      if (groundTruth) {
-        const phrases = splitIntoPhrases(groundTruth, { minWords: 2, maxWords: 4, maxChars: 26 })
-        const est = estimatePhraseTimings(phrases, { durationSec, introSec: 0, offsetSec: 0 })
-        emit(est, 'estimated', 'estimated', 0, 0)
-      }
+      if (alive()) await fallBack(err)
     }
   }
 }

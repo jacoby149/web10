@@ -363,7 +363,7 @@ body[data-theme="aurora"] {
 }
 
 .sync-pill[data-state="syncing"],
-.sync-pill[data-state="finding"] {
+.sync-pill[data-state="preparing"] {
   border-color: rgb(56 189 248 / 0.55);
   color: #7dd3fc;
   background: rgb(2 132 199 / 0.18);
