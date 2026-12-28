@@ -69,10 +69,16 @@ test('the root shelf exposes its manifest, icons, and Open Graph image', async (
   const manifest = await manifestResp.json()
   expect(manifest.name).toBe('web10 games')
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3)
-  for (const asset of ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/og-image.png', '/art/icon.svg']) {
+  for (const asset of ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/og-image.png', '/art/icon.svg', '/games/icon.svg', '/games/icon-192.png', '/games/icon-512.png', '/games/apple-touch-icon.png']) {
     const resp = await page.request.get(asset)
     expect(resp.status(), asset).toBe(200)
+    expect(resp.headers()['content-type'] ?? '', asset).not.toContain('text/html')
   }
+  const gamesManifestResp = await page.request.get('/games/manifest.json')
+  expect(gamesManifestResp.status()).toBe(200)
+  const gamesManifest = await gamesManifestResp.json()
+  expect(gamesManifest.name).toBe('web10 games')
+  expect(gamesManifest.icons.length).toBeGreaterThanOrEqual(3)
 })
 
 test('contracts stay available to assistants', async ({ page }) => {

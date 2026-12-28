@@ -18,6 +18,22 @@ export default defineConfig({
   plugins: [react({ include: /drive\/src\/.*\.tsx$/ }), driveFiles(root), {
     name: 'appathon-static-assistant-contracts',
     enforce: 'post',
+    configureServer(server) {
+      const mime: Record<string, string> = {
+        'manifest.json': 'application/manifest+json; charset=utf-8',
+        'icon.svg': 'image/svg+xml',
+        'icon-192.png': 'image/png',
+        'icon-512.png': 'image/png',
+        'apple-touch-icon.png': 'image/png',
+      }
+      server.middlewares.use((req, res, next) => {
+        const match = req.url?.split('?')[0]?.match(/^\/games\/(manifest\.json|icon\.svg|icon-192\.png|icon-512\.png|apple-touch-icon\.png)$/)
+        if (!match) return next()
+        const file = match[1]!
+        res.setHeader('Content-Type', mime[file]!)
+        res.end(readFileSync(resolve(root, file)))
+      })
+    },
     generateBundle(_options, bundle) {
       for (const [fileName, chunk] of Object.entries(bundle)) {
         if (chunk.type === 'asset' && /^(?:(?:games|art)\/[^/]+|drive)\/index\.html$/.test(fileName) && typeof chunk.source === 'string') {
@@ -33,13 +49,19 @@ export default defineConfig({
             .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="./apple-touch-icon.png" />')
             .replace(/<img class="brand-icon" src="[^"]*"/, '<img class="brand-icon" src="./icon.svg"')
         }
-        if (chunk.type === 'asset' && (fileName === 'games/index.html' || fileName === 'art/index.html') && typeof chunk.source === 'string') {
-          const iconHref = fileName === 'art/index.html' ? './icon.svg' : '../icon.svg'
+        if (chunk.type === 'asset' && fileName === 'games/index.html' && typeof chunk.source === 'string') {
+          chunk.source = chunk.source
+            .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="./manifest.json" />')
+            .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="./icon.svg" type="image/svg+xml" />')
+            .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="./apple-touch-icon.png" />')
+            .replace(/<img class="brand-icon" src="[^"]*"/, '<img class="brand-icon" src="./icon.svg"')
+        }
+        if (chunk.type === 'asset' && fileName === 'art/index.html' && typeof chunk.source === 'string') {
           chunk.source = chunk.source
             .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="../manifest.json" />')
-            .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, `<link rel="icon" href="${iconHref}" type="image/svg+xml" />`)
+            .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="./icon.svg" type="image/svg+xml" />')
             .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="../apple-touch-icon.png" />')
-            .replace(/<img class="brand-icon" src="[^"]*"/, `<img class="brand-icon" src="${iconHref}"`)
+            .replace(/<img class="brand-icon" src="[^"]*"/, '<img class="brand-icon" src="./icon.svg"')
         }
       }
       this.emitFile({
@@ -51,6 +73,16 @@ export default defineConfig({
         this.emitFile({
           type: 'asset',
           fileName: asset,
+          source: readFileSync(resolve(root, asset)),
+        })
+      }
+      // Mirror the shelf manifest & icons at /games/ so the approved
+      // https://games.web10.app/games/ App Store row resolves real JSON/SVG
+      // instead of Cloudflare's SPA HTML fallback.
+      for (const asset of ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `games/${asset}`,
           source: readFileSync(resolve(root, asset)),
         })
       }
