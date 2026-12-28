@@ -20,14 +20,14 @@ describe('program', () => {
   it('uses named units with variable-size sets', () => {
     expect(UNITS.map((u) => u.id)).toEqual(['M1', 'M2', 'M3', 'M4'])
     expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
-    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(244)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(278)
   })
 
   it('walks from the first sheet to the last without a gap', () => {
     let ref: SheetRef | null = { unit: 'M1', set: 'M1.1', sheet: 1 }
     let count = 0
     while (ref) { count++; ref = nextSheet(ref) }
-    expect(count).toBe(244 + UNITS.length)
+    expect(count).toBe(278 + UNITS.length)
   })
 
   it('reads only real sheet ids', () => {
@@ -35,6 +35,26 @@ describe('program', () => {
     for (const bad of [null, '', '4-071', 'M2.1-00', 'M2.1-99', 'M9.1-01', 'M2.1-1', 'M2.1-01a']) expect(parseSheet(bad)).toBeNull()
     expect(sheetId({ unit: 'M2', set: 'M2.1', sheet: 3 })).toBe('M2.1-03')
     expect(setOf({ unit: 'M2', set: 'M2.1', sheet: 1 })?.name).toBe('Plus 1')
+  })
+})
+
+describe('gentle steps', () => {
+  it('mixes new numbers with earlier ones after at most three', () => {
+    let alone = 0
+    for (const { rule, code } of sets) {
+      if (rule.kind === 'run') continue
+      const single = rule.kind === 'fixed' && rule.sets.length === 1 && rule.prev === 0
+      const extends_ = rule.kind === 'fixed' && rule.sets.length === 1 && rule.prev > 0
+      if (!extends_) alone = single ? alone + 1 : 0
+      expect(alone, code).toBeLessThanOrEqual(3)
+    }
+  })
+
+  it('never raises totals or starting numbers by more than five at once', () => {
+    for (const op of ['+', '-'] as const) {
+      const limits = sets.flatMap(({ rule }) => (rule.kind === 'within' && rule.op === op ? [rule.max] : []))
+      limits.slice(1).forEach((max, i) => expect(max - limits[i]!).toBeLessThanOrEqual(5))
+    }
   })
 })
 
@@ -87,7 +107,7 @@ describe('problems', () => {
   // Printed pages and stored grades depend on this. Bump GENERATOR_VERSION before changing it.
   it('never changes a published sheet', () => {
     const page = (unit: string, set: string, sheet: number) => sums(problemsFor({ unit, set, sheet }, 'p2')).map((p) => `${p.a}${p.op}${p.b}`).join(' ')
-    expect([page('M2', 'M2.1', 6), page('M3', 'M3.14', 4), page('M4', 'M4.9', 8)]).toMatchSnapshot()
+    expect([page('M2', 'M2.1', 6), page('M3', 'M3.18', 6), page('M4', 'M4.10', 8)]).toMatchSnapshot()
   })
 })
 
@@ -128,7 +148,7 @@ describe('tests', () => {
   })
 
   it('ends at the first check and remembers what was missed', () => {
-    const done = finishCheck({ ...newWork(2), phase: 'check', wrong: ['p1-1'], ms: 1 }, 10, '2026-12-28T00:00:00Z', ['M1.2'])
+    const done = finishCheck({ ...newWork(3), phase: 'check', wrong: ['p1-1'], ms: 1 }, 10, '2026-12-28T00:00:00Z', ['M1.2'])
     expect(done).toMatchObject({ phase: 'done', history: [{ right: 9, total: 10, missed: ['M1.2'] }] })
   })
 })
@@ -158,7 +178,7 @@ describe('page', () => {
     const ref: SheetRef = { unit: 'M3', set: 'M3.5', sheet: 3 }
     expect(drawPage(ref, 'p1')).not.toContain('class="digits key"')
     expect(drawPage(ref, 'p1', { filled: true }).match(/class="digits key"/g)).toHaveLength(10)
-    expect(pageCode(ref, 'p1')).toBe('W10MATH/2/M3.5-03p1')
+    expect(pageCode(ref, 'p1')).toBe('W10MATH/3/M3.5-03p1')
   })
 })
 
@@ -188,7 +208,7 @@ describe('checking', () => {
     const ref: SheetRef = { unit: 'M3', set: 'M3.5', sheet: 3 }
     const total = totalQuestions({ layout }, ref)
     expect(total).toBe(20)
-    const fixing = finishCheck({ ...newWork(2), phase: 'check', wrong: ['p1-1', 'p2-2'], ms: 60_000 }, total)
+    const fixing = finishCheck({ ...newWork(3), phase: 'check', wrong: ['p1-1', 'p2-2'], ms: 60_000 }, total)
     expect(fixing).toMatchObject({ phase: 'fix', first: { right: 18, total: 20 }, history: [] })
     const done = finishCheck({ ...fixing, phase: 'check', wrong: [], ms: 80_000 }, total, '2026-12-28T00:00:00Z')
     expect(done).toMatchObject({ phase: 'done', history: [{ right: 18, total: 20, ms: 80_000 }] })

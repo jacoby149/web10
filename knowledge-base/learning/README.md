@@ -9,8 +9,8 @@ Two subjects run on one sheet engine:
 
 | Subject | Built so far | Code |
 |---|---|---|
-| [web10 Math](math/README.md) | Units M1 to M4: 244 sheets, 4 unit tests, 3 aptitude tests | [`appathon/learning/math/`](../../appathon/learning/math/README.md) |
-| [web10 Reading](reading/README.md) | Units R1 to R3: 138 sheets, 3 unit tests, 2 aptitude tests | [`appathon/learning/reading/`](../../appathon/learning/reading/README.md) |
+| [web10 Math](math/README.md) | Units M1 to M4: 278 sheets, 4 unit tests, 3 aptitude tests | [`appathon/learning/math/`](../../appathon/learning/math/README.md) |
+| [web10 Reading](reading/README.md) | Units R1 to R3: 159 sheets, 3 unit tests, 2 aptitude tests | [`appathon/learning/reading/`](../../appathon/learning/reading/README.md) |
 
 **Status, 28 December 2026:** live at [learning.web10.app](https://learning.web10.app/)
 (Cloudflare Pages `web10-learning`). Work still saves in the browser only — there

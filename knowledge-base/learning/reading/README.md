@@ -1,6 +1,6 @@
 # web10 Reading
 
-Built: Units R1 to R3, with 20 sets and 138 double-sided sheets, a test for each
+Built: Units R1 to R3, with 20 sets and 159 double-sided sheets, a test for each
 unit, and two aptitude tests. The whole path is in the [program](program.md); the
 code is in
 [`appathon/learning/reading/`](../../../appathon/learning/reading/README.md).
@@ -10,7 +10,7 @@ code is in
 | Unit | Sets | Sheets | Content |
 |---|---|---|---|
 | **R1 Letter Shapes & Sounds** | 7 | 52 | Letters grouped by how the pen moves |
-| **R2 Sound Families** | 8 | 44 | Short a, i, o, e and u; one sound changes; all mixed |
+| **R2 Sound Families** | 8 | 65 | Short a, i, o, e and u; one sound changes; all mixed |
 | **R3 Alphabet & First Reading** | 5 | 42 | a to z, phrases, sentences, mini-stories |
 
 Letters come in seven groups: straight (l i t j), round (o c a e), curves and tails
@@ -21,7 +21,8 @@ Letters come in seven groups: straight (l i t j), round (o c a e), curves and ta
 - **A letter** gets four sides: very large with numbered strokes and arrows; three in
   a row; inside whole words; then mixed with earlier letters.
 - **A sound family** joins two parts (`c` + `at`), then supplies the ending, then the
-  start. Later sides mix whole words with earlier families.
+  start. Every set ends with at least six sides of mixed whole words, and from the
+  second set on these bring back earlier families.
 - **A sentence** is read aloud first. Then one word is traced, then another, then both.
 
 There is no target time. Speed should not count while letters are new.

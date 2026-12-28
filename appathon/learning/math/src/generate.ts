@@ -3,7 +3,7 @@ import { Bag, range, seeded, shuffle } from '../../sheets/deal.ts'
 import { course, setOf, type MathSet, type Op } from './program.ts'
 
 /** Bump when any printed problem would change, so old answer keys stay traceable. */
-export const GENERATOR_VERSION = 2
+export const GENERATOR_VERSION = 3
 
 export type Problem =
   | { kind: 'sum'; op: Op; a: number; b: number }

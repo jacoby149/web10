@@ -1,6 +1,6 @@
 # web10 Math
 
-Built: Units M1 to M4, with 40 sets and 244 double-sided sheets, a test for each
+Built: Units M1 to M4, with 45 sets and 278 double-sided sheets, a test for each
 unit, and three aptitude tests. The whole path is in the [program](program.md); the
 code is in [`appathon/learning/math/`](../../../appathon/learning/math/README.md).
 
@@ -10,8 +10,8 @@ code is in [`appathon/learning/math/`](../../../appathon/learning/math/README.md
 |---|---|---|---|
 | **M1 Counting & Order** | 5 | 32 | Number order to 20, 50, 100 and 120 |
 | **M2 First Steps in Adding** | 12 | 76 | Plus 1, 2 and 3, then mixed |
-| **M3 Building Addition Fluency** | 14 | 76 | Plus 4 to 10, then totals to 10, 20 and 30 |
-| **M4 Taking Away** | 9 | 60 | Minus 1, 2 and 3, mixed, then from up to 10, 15 and 20 |
+| **M3 Building Addition Fluency** | 18 | 106 | Plus 4 to 10, mixed three times, then totals to 10, 15, 20, 25 and 30 |
+| **M4 Taking Away** | 10 | 64 | Minus 1, 2 and 3, mixed, then from up to 10, 13, 16 and 20 |
 
 A set has 4, 6 or 8 sheets, depending on how hard the step is.
 
@@ -27,14 +27,22 @@ A set has 4, 6 or 8 sheets, depending on how hard the step is.
 
 No answer is ever zero in these units.
 
+## Gentle steps
+
+Two rules, held by tests, stop the path from getting too steep:
+
+- At most three new numbers in a row before a mixed set brings earlier ones back.
+- Totals and starting numbers never grow by more than five at once. Crossing ten is
+  where many students stall.
+
 ## Tests
 
 | Test | Covers | Questions |
 |---|---|---|
 | Aptitude test 1 | M1, M2 | 17 |
-| Aptitude test 2 | M2, M3 | 26 |
-| Aptitude test 3 | M3, M4 | 23 |
-| Unit tests | One unit each | 10, 24, 28, 18 |
+| Aptitude test 2 | M2, M3 | 30 |
+| Aptitude test 3 | M3, M4 | 28 |
+| Unit tests | One unit each | 10, 24, 36, 20 |
 
 Aptitude tests ask one question from every set in their range; unit tests ask two.
 Questions come from the last third of each set. How results are used is in

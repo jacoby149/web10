@@ -9,7 +9,7 @@ A page is a drawing measured in millimetres, 196 by 264, which fits both Letter
 and A4. The same drawing is printed, written on, and (for Math) filled in as the
 answer key. So an answer box is in the same place everywhere.
 
-Every page carries corner marks and a QR code such as `W10MATH/2/M2.1-03p1`: subject,
+Every page carries corner marks and a QR code such as `W10MATH/3/M2.1-03p1`: subject,
 generator version, set, sheet and side. They are there so a photo can be
 straightened and recognized later. Nothing reads them yet.
 

@@ -30,7 +30,7 @@ describe('program', () => {
     expect(UNITS.map((u) => u.id)).toEqual(['R1', 'R2', 'R3'])
     expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
     expect(sets.every((s) => s.minutes === null)).toBe(true)
-    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(138)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(159)
   })
 
   it('teaches each letter once', () => {
@@ -77,6 +77,19 @@ describe('sheets', () => {
     const words = sets.flatMap((s) => (s.rule.kind === 'sounds' ? sides(s).flat() : [])).flatMap((i) => (i.kind === 'word' ? [i.word] : []))
     // These end in s, sounded plainly.
     for (const word of new Set(words)) expect(simple.test(word) || word === 'bus', word).toBe(true)
+  })
+
+  it('ends every sound family with mixed whole words, bringing back earlier families', () => {
+    let first = true
+    for (const set of sets) {
+      if (set.rule.kind !== 'sounds') continue
+      const taught = new Set(set.rule.sets.flat())
+      const whole = sides(set).filter((side) => side.every((i) => i.kind === 'word' && !i.parts && i.trace.length === i.word.length))
+      expect(whole.length, set.code).toBeGreaterThanOrEqual(6)
+      const review = whole.flat().filter((i) => i.kind === 'word' && !taught.has(i.word))
+      expect(review.length, set.code).toBeGreaterThanOrEqual(first ? 0 : 8)
+      first = false
+    }
   })
 
   it('writes sentences only from sounded-out words and a short list learned by sight', () => {
@@ -160,7 +173,7 @@ describe('page', () => {
   })
 
   it('carries a code naming the page', () => {
-    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/2/R1.1-07p2')
+    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/3/R1.1-07p2')
     expect(drawPage({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).not.toContain('undefined')
   })
 })
