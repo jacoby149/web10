@@ -45,3 +45,7 @@ jobs:
         run: bun run build
         env:
           BUILD_MATH: '1'
+      - name: Build with web10 Reading (not in the default published site)
+        run: bun run build
+        env:
+          BUILD_READING: '1'

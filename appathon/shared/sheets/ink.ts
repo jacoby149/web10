@@ -1,4 +1,4 @@
-import type { Rect } from './page.ts'
+import type { Rect } from './frame.ts'
 
 /** Points are tenths of a millimetre on the page, flattened as x, y, x, y. */
 export interface Stroke { color: string; points: number[] }
@@ -19,7 +19,7 @@ export function strokePath({ points }: Stroke): string {
   return `${d}L${x} ${y}`
 }
 
-function distance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+export function distance(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
   const dx = bx - ax
   const dy = by - ay
   const length = dx * dx + dy * dy

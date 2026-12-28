@@ -12,9 +12,11 @@ sources and next steps are in
   same problems. Bump `GENERATOR_VERSION` before changing any of them.
 - **`page.ts`** draws the page in millimetres. Print, screen and answer key share
   it, and `layout()` gives the position of every answer box.
-- **`ink.ts`** stores handwriting as strokes in page coordinates.
-- **`progress.ts`** holds checking, the next-step suggestion and saving. Work
-  stays in this browser's `localStorage`; nothing is sent anywhere.
+
+Choosing, writing, checking, printing and saving come from
+[`shared/sheets/`](../shared/sheets/), which web10 Reading uses too. Handwriting is
+stored as strokes in page coordinates, in this browser's `localStorage`; nothing is
+sent anywhere.
 
 URLs: `?level=5`, `?sheet=4-071&side=b`, `?sheet=4-071&q=3` (one question),
 `?print=4-071&n=5&key=0`.

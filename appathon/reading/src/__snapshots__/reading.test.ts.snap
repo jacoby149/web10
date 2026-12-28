@@ -1,0 +1,40 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`sheets > never changes a published sheet 1`] = `
+[
+  [
+    "{"kind":"word","word":"juice","trace":[0],"parts":false}",
+    "{"kind":"word","word":"lion","trace":[0],"parts":false}",
+    "{"kind":"word","word":"tooth","trace":[0],"parts":false}",
+    "{"kind":"word","word":"leg","trace":[0],"parts":false}",
+  ],
+  [
+    "{"kind":"word","word":"hand","trace":[0],"parts":false}",
+    "{"kind":"word","word":"egg","trace":[0],"parts":false}",
+    "{"kind":"word","word":"kite","trace":[0],"parts":false}",
+    "{"kind":"word","word":"otter","trace":[0],"parts":false}",
+  ],
+  [
+    "{"kind":"word","word":"wig","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"map","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"mix","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"kid","trace":[0,1,2],"parts":false}",
+  ],
+  [
+    "{"kind":"word","word":"sun","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"hit","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"tub","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"tin","trace":[0,1,2],"parts":false}",
+  ],
+  [
+    "I see a hen and a fox. [hen,fox]",
+    "The jam is on the bun. [jam,bun]",
+    "The bug is on the log. [on,log]",
+  ],
+  [
+    "The kid has a nut. [kid]",
+    "The rat can see the nut. [rat]",
+    "The rat has the nut. [nut]",
+  ],
+]
+`;

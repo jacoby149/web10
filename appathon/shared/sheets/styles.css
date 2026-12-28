@@ -38,6 +38,7 @@ h1, h2 { font-family: var(--font-digits); font-weight: 600; letter-spacing: 0; }
 .levels b { color: var(--color-foreground); font-family: var(--font-digits); font-size: 1.125rem; font-weight: 600; }
 .levels a:hover { background: var(--color-elevated); }
 .levels a[aria-current] { border-color: var(--color-brand); background: var(--color-brand-muted); color: var(--color-foreground); }
+.levels[data-single] { grid-template-columns: 1fr; }
 .blocks { list-style: none; border-top: 1px solid var(--color-border); }
 .blocks li { display: grid; grid-template-columns: minmax(180px, 1fr) auto auto; align-items: center; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
 .block-name h2 { font-size: 1.125rem; line-height: 1.4; }
@@ -76,6 +77,21 @@ h1, h2 { font-family: var(--font-digits); font-weight: 600; letter-spacing: 0; }
 .page text.trace { fill: #d4d4d8; }
 .page text.key { fill: var(--wrong); }
 
+/* Words and letters to trace */
+.page text.word { font-weight: 500; }
+.page .solid-letters { fill: none; stroke: var(--print); stroke-linecap: round; stroke-linejoin: round; }
+.page .ghost-letters { fill: none; stroke: #dadade; stroke-linecap: round; stroke-linejoin: round; }
+.page .middle-letters { fill: none; stroke: var(--print-soft); stroke-width: 0.35; stroke-dasharray: 1.6 1.4; }
+.page .rule { fill: none; stroke: #c7d9f5; stroke-width: 0.35; }
+.page .rule.dashed { stroke-dasharray: 2 2; }
+.page .start-dot { fill: var(--print); }
+.page text.start-number { fill: var(--paper); font-weight: 600; }
+.page .arrow { fill: none; stroke: var(--print); stroke-width: 0.7; stroke-linecap: round; stroke-linejoin: round; }
+.page .sound-part { fill: var(--print-tint); }
+.speaker { cursor: pointer; }
+.speaker circle { fill: var(--color-brand); }
+.speaker path { fill: none; stroke: #ffffff; stroke-width: 0.55; stroke-linecap: round; stroke-linejoin: round; }
+
 /* Writing */
 body[data-view="sheet"] { overflow: hidden; }
 body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: column; }
@@ -83,6 +99,9 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 .coach { padding: 8px 16px; color: var(--color-muted-foreground); text-align: center; }
 .paper-area { display: grid; min-height: 0; flex: 1; place-items: center; margin-top: 4px; padding: 0 12px; container-type: size; }
 #page { width: min(100cqw, calc(100cqh * var(--ratio))); aspect-ratio: var(--ratio); box-shadow: var(--shadow-float); touch-action: none; user-select: none; -webkit-user-select: none; }
+#aside { width: min(calc(100% - 24px), calc(24dvh * var(--ratio))); aspect-ratio: var(--ratio); flex: none; margin: 0 auto 12px; }
+/* The writing box is right below at full width. */
+#aside :is(.answer-box, .rule, .ghost-letters, .middle-letters, .solid-letters) { display: none; }
 #page:is([data-phase="write"], [data-phase="fix"]) { cursor: crosshair; }
 #ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 #page text.answer { fill: var(--right); font-size: 5.5px; font-weight: 600; }

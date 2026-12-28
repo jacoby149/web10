@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { SIDES, answers, problemsFor, type Problem } from './generate.ts'
-import { erase, hasInk, strokePath, type Stroke } from './ink.ts'
-import { PAGE, drawPage, layout, pageCode } from './page.ts'
-import { LEVELS, SHEETS_PER_BLOCK, SHEETS_PER_LEVEL, blockOf, nextSheet, parseSheet, sheetId, type Block, type SheetRef } from './program.ts'
-import { advise, finishCheck, newWork, totalQuestions } from './progress.ts'
+import { SHEETS_PER_BLOCK, SHEETS_PER_LEVEL, SIDES, sheetId, type SheetRef } from '../../shared/sheets/course.ts'
+import { PAGE } from '../../shared/sheets/frame.ts'
+import { erase, hasInk, strokePath, type Stroke } from '../../shared/sheets/ink.ts'
+import { advise, finishCheck, newWork, totalQuestions } from '../../shared/sheets/progress.ts'
+import { answers, problemsFor, type Problem } from './generate.ts'
+import { drawPage, layout, pageCode } from './page.ts'
+import { LEVELS, blockOf, nextSheet, parseSheet, type Block } from './program.ts'
 
 const blocks = LEVELS.flatMap((level) => level.blocks)
 const refs = (block: Block): SheetRef[] => Array.from({ length: SHEETS_PER_BLOCK }, (_, i) => ({ level: block.level, sheet: block.first + i }))
@@ -138,9 +140,9 @@ describe('ink', () => {
 describe('checking', () => {
   it('keeps the first score through corrections', () => {
     const ref = { level: 5, sheet: 60 }
-    const total = totalQuestions(ref)
+    const total = totalQuestions({ layout }, ref)
     expect(total).toBe(20)
-    const fixing = finishCheck({ ...newWork(), phase: 'check', wrong: ['a1', 'b2'], ms: 60_000 }, total)
+    const fixing = finishCheck({ ...newWork(1), phase: 'check', wrong: ['a1', 'b2'], ms: 60_000 }, total)
     expect(fixing).toMatchObject({ phase: 'fix', first: { right: 18, total: 20 }, history: [] })
     const done = finishCheck({ ...fixing, phase: 'check', wrong: [], ms: 80_000 }, total, '2026-12-28T00:00:00Z')
     expect(done).toMatchObject({ phase: 'done', history: [{ right: 18, total: 20, ms: 80_000 }] })
@@ -154,5 +156,10 @@ describe('checking', () => {
     expect(at(17, 0.5)).toBe('choose')
     expect(at(20, 2)).toBe('again')
     expect(at(15, 0.5)).toBe('again')
+  })
+
+  it('ignores speed where there is no target time', () => {
+    const at = (right: number) => advise({ right, total: 20, ms: 3_600_000 }, null)
+    expect([at(18), at(17), at(15)]).toEqual(['next', 'choose', 'again'])
   })
 })

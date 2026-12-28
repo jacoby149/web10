@@ -1,4 +1,6 @@
-import { SHEETS_PER_BLOCK, blockOf, type Block, type Op, type SheetRef } from './program.ts'
+import { SHEETS_PER_BLOCK, SIDES, type SheetRef, type Side } from '../../shared/sheets/course.ts'
+import { Bag, range, seeded, shuffle } from '../../shared/sheets/deal.ts'
+import { blockOf, type Block, type Op } from './program.ts'
 
 /** Bump when any printed problem would change, so old answer keys stay traceable. */
 export const GENERATOR_VERSION = 1
@@ -6,9 +8,6 @@ export const GENERATOR_VERSION = 1
 export type Problem =
   | { kind: 'sum'; op: Op; a: number; b: number }
   | { kind: 'run'; numbers: number[]; blanks: number[] }
-
-export type Side = 'a' | 'b'
-export const SIDES: Side[] = ['a', 'b']
 
 export function answers(problem: Problem): number[] {
   if (problem.kind === 'run') return problem.blanks.map((i) => problem.numbers[i]!)
@@ -18,46 +17,6 @@ export function answers(problem: Problem): number[] {
 const SIDES_PER_BLOCK = SHEETS_PER_BLOCK * 2
 /** Sides that count upward in order before the block starts shuffling. */
 const IN_ORDER = 8
-
-function seeded(text: string): () => number {
-  let h = 2166136261
-  for (const char of text) h = Math.imul(h ^ char.charCodeAt(0), 16777619)
-  return () => {
-    h = (h + 0x6d2b79f5) | 0
-    let t = Math.imul(h ^ (h >>> 15), 1 | h)
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function shuffle<T>(items: readonly T[], random: () => number): T[] {
-  const out = [...items]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[out[i], out[j]] = [out[j]!, out[i]!]
-  }
-  return out
-}
-
-/** Deals every item once before any repeats, so practice covers the whole set. */
-class Bag<T> {
-  private queue: T[] = []
-  constructor(private readonly items: T[], private readonly random: () => number) {}
-
-  take(count: number): T[] {
-    const out = new Set<T>()
-    const target = Math.min(count, this.items.length)
-    const skipped: T[] = []
-    while (out.size < target) {
-      if (!this.queue.length) this.queue = shuffle(this.items, this.random)
-      const item = this.queue.pop()!
-      if (out.has(item)) skipped.push(item)
-      else out.add(item)
-    }
-    this.queue.push(...skipped)
-    return [...out]
-  }
-}
 
 /** Mixes new material with review: 60% new whenever the block extends an earlier one. */
 class Dealer<T> {
@@ -78,8 +37,6 @@ class Dealer<T> {
     return shuffle([...this.fresh.take(newCount), ...this.review.take(count - newCount)], this.random)
   }
 }
-
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i)
 
 /** How far the in-order sides have climbed: from what is known up to the block's limit. */
 function climb(side: number, from: number, to: number): number {

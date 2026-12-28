@@ -1,7 +1,6 @@
-import { GENERATOR_VERSION, SIDES, type Side } from './generate.ts'
+import { SIDES, sheetId, type Minutes, type SheetRef, type Side } from './course.ts'
 import type { Stroke } from './ink.ts'
-import { layout } from './page.ts'
-import { sheetId, type SheetRef } from './program.ts'
+import type { Subject } from './subject.ts'
 
 /** write → check → (fix → check)* → done */
 export type Phase = 'write' | 'check' | 'fix' | 'done'
@@ -24,11 +23,11 @@ export interface Work {
 
 export const questionKey = (side: Side, index: number) => `${side}${index}`
 
-export const newWork = (history: Attempt[] = []): Work => ({
-  v: 1, generator: GENERATOR_VERSION, phase: 'write', ms: 0, ink: { a: [], b: [] }, wrong: [], first: null, history,
+export const newWork = (generator: number, history: Attempt[] = []): Work => ({
+  v: 1, generator, phase: 'write', ms: 0, ink: { a: [], b: [] }, wrong: [], first: null, history,
 })
 
-export const totalQuestions = (ref: SheetRef) => SIDES.reduce((n, side) => n + layout(ref, side).length, 0)
+export const totalQuestions = (subject: Pick<Subject, 'layout'>, ref: SheetRef) => SIDES.reduce((n, side) => n + subject.layout(ref, side).length, 0)
 
 export function finishCheck(work: Work, total: number, at = new Date().toISOString()): Work {
   const first = work.first ?? { right: total - work.wrong.length, total }
@@ -40,35 +39,36 @@ export type Advice = 'next' | 'again' | 'choose'
 
 /**
  * Quick and accurate moves on, slow or shaky repeats, and the middle is for the
- * teacher. The accuracy cut-offs are our starting guess, to tune with students.
+ * teacher. Without target times only accuracy counts. The accuracy cut-offs are our starting guess, to tune with students.
  */
-export function advise({ right, total, ms }: Pick<Attempt, 'right' | 'total' | 'ms'>, [fast, slow]: [number, number]): Advice {
+export function advise({ right, total, ms }: Pick<Attempt, 'right' | 'total' | 'ms'>, target: Minutes | null): Advice {
   const accuracy = right / total
   const minutes = ms / 60_000
-  if (accuracy < 0.8 || minutes >= slow) return 'again'
+  const [fast, slow] = target ?? [Infinity, Infinity]
+  if (accuracy < 0.8 || (target && minutes >= slow)) return 'again'
   if (accuracy >= 0.9 && minutes <= fast) return 'next'
   return 'choose'
 }
 
-const PREFIX = 'web10-math:v1:'
+const storageKey = (subject: Subject, ref: SheetRef) => `web10-${subject.key}:v1:${sheetId(ref)}`
 
-export function load(ref: SheetRef): Work | null {
+export function load(subject: Subject, ref: SheetRef): Work | null {
   try {
-    const work = JSON.parse(localStorage.getItem(PREFIX + sheetId(ref)) ?? 'null') as Work | null
-    return work?.v === 1 && work.generator === GENERATOR_VERSION ? work : null
+    const work = JSON.parse(localStorage.getItem(storageKey(subject, ref)) ?? 'null') as Work | null
+    return work?.v === 1 && work.generator === subject.generator ? work : null
   } catch (error) {
-    console.error('[math] could not read saved sheet', sheetId(ref), error)
+    console.error('[sheets] could not read saved sheet', sheetId(ref), error)
     return null
   }
 }
 
 /** False when the browser refused, usually because its storage is full. */
-export function save(ref: SheetRef, work: Work): boolean {
+export function save(subject: Subject, ref: SheetRef, work: Work): boolean {
   try {
-    localStorage.setItem(PREFIX + sheetId(ref), JSON.stringify(work))
+    localStorage.setItem(storageKey(subject, ref), JSON.stringify(work))
     return true
   } catch (error) {
-    console.error('[math] could not save sheet', sheetId(ref), error)
+    console.error('[sheets] could not save sheet', sheetId(ref), error)
     return false
   }
 }

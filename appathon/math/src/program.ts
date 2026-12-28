@@ -1,5 +1,7 @@
 /** The program is data: every block is 10 double-sided sheets that change one small thing. */
 
+import { makeCourse, type BlockInfo, type LevelInfo, type Minutes } from '../../shared/sheets/course.ts'
+
 export type Op = '+' | '-'
 
 export type Rule =
@@ -10,25 +12,19 @@ export type Rule =
   /** Any pair whose total (adding) or first number (subtracting) is within `max`. */
   | { kind: 'within'; op: Op; max: number; prev: number; maxB: number }
 
-export interface Block {
-  level: number
-  /** First of its 10 sheets. */
-  first: number
-  name: string
-  detail: string
+export interface Block extends BlockInfo {
   rule: Rule
   perSide: number
-  /** Minutes for one sheet, both sides, corrections included: [fast, slow]. */
-  minutes: [number, number]
+  minutes: Minutes
   /** Worked example at the top of the first sheet. */
   example?: { op: Op; a: number; b: number }
 }
 
-export interface Level { id: number; name: string; blocks: Block[] }
+export type Level = LevelInfo<Block>
 
-type Draft = Omit<Block, 'level' | 'first' | 'minutes'> & { minutes?: [number, number] }
+type Draft = Omit<Block, 'level' | 'first' | 'minutes'> & { minutes?: Minutes }
 
-const run = (max: number, prev: number, blanks: [number, number], minutes: [number, number] = [0.5, 2]): Draft => ({
+const run = (max: number, prev: number, blanks: [number, number], minutes: Minutes = [0.5, 2]): Draft => ({
   name: `Numbers to ${max}`, detail: blanks[1] > 3 ? 'mostly missing' : 'fill the gaps', perSide: 6, minutes,
   rule: { kind: 'run', max, prev, blanks },
 })
@@ -48,7 +44,7 @@ const within = (op: Op, max: number, prev: number, maxB: number, summary = false
   name: op === '+' ? `Totals to ${max}` : `Take away from up to ${max}`,
   detail: summary ? 'everything so far' : prev ? 'a little bigger' : 'any pair', perSide: 10,
   rule: { kind: 'within', op, max, prev, maxB },
-  ...(summary ? { minutes: [2, 3] as [number, number] } : {}),
+  ...(summary ? { minutes: [2, 3] as Minutes } : {}),
 })
 
 const level = (id: number, name: string, drafts: Draft[]): Level => ({
@@ -82,25 +78,5 @@ export const LEVELS: Level[] = [
   ]),
 ]
 
-export const SHEETS_PER_BLOCK = 10
-export const SHEETS_PER_LEVEL = 200
-
-export interface SheetRef { level: number; sheet: number }
-
-export const sheetId = ({ level, sheet }: SheetRef): string => `${level}-${String(sheet).padStart(3, '0')}`
-
-export function parseSheet(value: string | null): SheetRef | null {
-  const match = /^(\d+)-(\d{3})$/.exec(value ?? '')
-  if (!match) return null
-  const ref = { level: Number(match[1]), sheet: Number(match[2]) }
-  return blockOf(ref) ? ref : null
-}
-
-export function blockOf({ level, sheet }: SheetRef): Block | null {
-  return LEVELS.find((l) => l.id === level)?.blocks.find((b) => sheet >= b.first && sheet < b.first + SHEETS_PER_BLOCK) ?? null
-}
-
-export function nextSheet({ level, sheet }: SheetRef): SheetRef | null {
-  const next = sheet < SHEETS_PER_LEVEL ? { level, sheet: sheet + 1 } : { level: level + 1, sheet: 1 }
-  return blockOf(next) ? next : null
-}
+export const course = makeCourse(LEVELS)
+export const { blockOf, nextSheet, parseSheet } = course

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { layout } from '../math/src/page.ts'
-import type { Side } from '../math/src/generate.ts'
+import type { Side } from '../shared/sheets/course.ts'
 
 const REF = { level: 4, sheet: 71 }
 

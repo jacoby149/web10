@@ -1,13 +1,11 @@
-import qrcode from 'qrcode-generator'
-import { GENERATOR_VERSION, answers, problemsFor, type Problem, type Side } from './generate.ts'
-import { blockOf, sheetId, type SheetRef } from './program.ts'
+import type { SheetRef, Side } from '../../shared/sheets/course.ts'
+import { sheetId } from '../../shared/sheets/course.ts'
+import { BOTTOM, LEFT, WIDTH, drawFrame, rect, round, text, type Cell as SheetCell, type Rect } from '../../shared/sheets/frame.ts'
+import { GENERATOR_VERSION, answers, problemsFor, type Problem } from './generate.ts'
+import { blockOf } from './program.ts'
 
-/** One unit is one printed millimetre. The page fits inside both Letter and A4. */
-export const PAGE = { width: 196, height: 264 }
-
-export interface Rect { x: number; y: number; w: number; h: number }
 export interface AnswerBox extends Rect { answer: number }
-export interface Cell extends Rect { problem: Problem; boxes: AnswerBox[]; scale: number; at: SumColumns; contentX: number }
+export interface Cell extends SheetCell { problem: Problem; boxes: AnswerBox[]; scale: number; at: SumColumns }
 
 /** Horizontal positions inside a sum, before scaling. */
 interface SumColumns { a: number; op: number; b: number; equals: number; box: number; boxWidth: number }
@@ -21,16 +19,11 @@ function sumColumns(problems: Problem[]): SumColumns {
   return { a: 32, op: 36.5, b, equals: b + 4.5, box: b + 9, boxWidth: digits === 1 ? 26 : 22 }
 }
 
-const LEFT = 10
-const WIDTH = PAGE.width - LEFT * 2
-const BOTTOM = 256
-
 const hasExample = (ref: SheetRef, side: Side) => {
   const block = blockOf(ref)!
   return Boolean(block.example) && ref.sheet === block.first && side === 'a'
 }
 
-/** Where every answer goes. Handwriting, checking and later photo grading all use these boxes. */
 export function layout(ref: SheetRef, side: Side): Cell[] {
   const problems = problemsFor(ref, side)
   const top = hasExample(ref, side) ? 82 : 38
@@ -44,7 +37,7 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
     const y = top + (i % rows) * h
     if (problem.kind === 'run') {
       const boxes = problem.blanks.map((slot) => ({ ...runSlot(x, y, h, slot), answer: problem.numbers[slot]! }))
-      return { x, y, w, h, problem, boxes, scale: 1, at, contentX: x + 7 }
+      return { x, y, w, h, problem, boxes, scale: 1, at, contentX: x + 7, contentRight: x + w }
     }
     const scale = columns === 1 ? 1.35 : 1
     const boxHeight = Math.min(20 * scale, h - 7)
@@ -54,12 +47,6 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
 }
 
 const runSlot = (x: number, y: number, h: number, slot: number): Rect => ({ x: x + 10 + slot * 33, y: y + (h - 20) / 2 + 2, w: 30, h: 20 })
-
-const text = (x: number, y: number, size: number, value: string | number, extra = '') =>
-  `<text x="${round(x)}" y="${round(y)}" font-size="${size}" ${extra}>${value}</text>`
-const rect = ({ x, y, w, h }: Rect, extra: string) =>
-  `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" ${extra}/>`
-const round = (n: number) => Math.round(n * 100) / 100
 
 const MINUS = '\u2212'
 const sign = (op: string) => (op === '-' ? MINUS : op)
@@ -116,23 +103,7 @@ function drawExample(ref: SheetRef): string {
   return out
 }
 
-/** What a scanner needs to know which page it is looking at. */
 export const pageCode = (ref: SheetRef, side: Side) => `W10MATH/${GENERATOR_VERSION}/${sheetId(ref)}${side}`
-
-function drawQr(value: string, x: number, y: number, size: number): string {
-  const code = qrcode(0, 'M')
-  code.addData(value)
-  code.make()
-  const count = code.getModuleCount()
-  const unit = size / count
-  let path = ''
-  for (let row = 0; row < count; row++) {
-    for (let col = 0; col < count; col++) {
-      if (code.isDark(row, col)) path += `M${round(x + col * unit)} ${round(y + row * unit)}h${round(unit)}v${round(unit)}h-${round(unit)}z`
-    }
-  }
-  return `<path d="${path}" class="solid"/>`
-}
 
 const instruction = (problem: Problem) =>
   problem.kind === 'run' ? 'Write the missing numbers.' : problem.op === '+' ? 'Add.' : 'Take away.'
@@ -142,16 +113,11 @@ export function drawPage(ref: SheetRef, side: Side, options: { filled?: boolean 
   const block = blockOf(ref)!
   const cells = layout(ref, side)
   const example = hasExample(ref, side)
-  const corners = [[0, 0], [PAGE.width - 5, 0], [0, PAGE.height - 5], [PAGE.width - 5, PAGE.height - 5]]
-    .map(([x, y]) => rect({ x: x!, y: y!, w: 5, h: 5 }, 'class="solid"')).join('')
-  const line = (x: number, label: string, width: number) =>
-    text(x, 20, 3.6, label, 'class="label"') + `<path d="M${x + label.length * 2.1 + 2} 20.6h${width}" class="line"/>`
-  return `<rect width="${PAGE.width}" height="${PAGE.height}" class="paper"/>${corners}`
-    + text(LEFT, 11, 7, `${sheetId(ref)}${side}`, 'class="digits"')
-    + text(LEFT + 32, 11, 4.6, `${block.name}, ${block.detail}`, 'class="title"')
-    + line(LEFT, 'Name', 52) + line(74, 'Start', 26) + line(114, 'Finish', 26)
-    + drawQr(pageCode(ref, side), 166, 2, 20)
-    + text(LEFT, 32, 5.4, instruction(cells[0]!.problem), 'class="title"')
-    + (example ? drawExample(ref) : '')
+  return drawFrame({
+    ref, side, timed: true,
+    title: `${block.name}, ${block.detail}`,
+    instruction: instruction(cells[0]!.problem),
+    code: pageCode(ref, side),
+  }) + (example ? drawExample(ref) : '')
     + cells.map((cell, i) => drawCell(cell, i, Boolean(options.filled), example && i === 0)).join('')
 }

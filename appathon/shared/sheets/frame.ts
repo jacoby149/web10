@@ -1,0 +1,69 @@
+import qrcode from 'qrcode-generator'
+import { sheetId, type SheetRef, type Side } from './course.ts'
+
+/** One unit is one printed millimetre. The page fits inside both Letter and A4. */
+export const PAGE = { width: 196, height: 264 }
+export const LEFT = 10
+export const WIDTH = PAGE.width - LEFT * 2
+export const BOTTOM = 256
+
+export interface Rect { x: number; y: number; w: number; h: number }
+
+/** One question. Handwriting, checking and later photo grading all use its boxes. */
+export interface Cell extends Rect {
+  /** `answer` is shown to whoever checks the sheet, when there is one to show. */
+  boxes: Array<Rect & { answer?: string | number }>
+  /** Left edge when a phone shows this question alone. */
+  contentX: number
+  /** Right edge in that view; the last box if left out. */
+  contentRight?: number
+  /** The rest of the question, shown above the boxes in that view. Without it the whole row is shown. */
+  aside?: Rect
+  /** Tapping here says the question aloud. */
+  hear?: Rect
+}
+
+export const round = (n: number) => Math.round(n * 100) / 100
+export const text = (x: number, y: number, size: number, value: string | number, extra = '') =>
+  `<text x="${round(x)}" y="${round(y)}" font-size="${size}" ${extra}>${value}</text>`
+export const rect = ({ x, y, w, h }: Rect, extra: string) =>
+  `<rect x="${round(x)}" y="${round(y)}" width="${round(w)}" height="${round(h)}" ${extra}/>`
+
+function drawQr(value: string, x: number, y: number, size: number): string {
+  const code = qrcode(0, 'M')
+  code.addData(value)
+  code.make()
+  const count = code.getModuleCount()
+  const unit = size / count
+  let path = ''
+  for (let row = 0; row < count; row++) {
+    for (let col = 0; col < count; col++) {
+      if (code.isDark(row, col)) path += `M${round(x + col * unit)} ${round(y + row * unit)}h${round(unit)}v${round(unit)}h-${round(unit)}z`
+    }
+  }
+  return `<path d="${path}" class="solid"/>`
+}
+
+export interface FrameOptions {
+  ref: SheetRef
+  side: Side
+  title: string
+  instruction: string
+  /** What a scanner needs to know which page it is looking at. */
+  code: string
+  timed: boolean
+}
+
+/** Everything around the questions: corner marks, sheet id, blanks to fill in, page code. */
+export function drawFrame({ ref, side, title, instruction, code, timed }: FrameOptions): string {
+  const corners = [[0, 0], [PAGE.width - 5, 0], [0, PAGE.height - 5], [PAGE.width - 5, PAGE.height - 5]]
+    .map(([x, y]) => rect({ x: x!, y: y!, w: 5, h: 5 }, 'class="solid"')).join('')
+  const line = (x: number, label: string, width: number) =>
+    text(x, 20, 3.6, label, 'class="label"') + `<path d="M${x + label.length * 2.1 + 2} 20.6h${width}" class="line"/>`
+  return `<rect width="${PAGE.width}" height="${PAGE.height}" class="paper"/>${corners}`
+    + text(LEFT, 11, 7, `${sheetId(ref)}${side}`, 'class="digits"')
+    + text(LEFT + 32, 11, 4.6, title, 'class="title"')
+    + line(LEFT, 'Name', 52) + (timed ? line(74, 'Start', 26) + line(114, 'Finish', 26) : line(74, 'Date', 40))
+    + drawQr(code, 166, 2, 20)
+    + text(LEFT, 32, 5.4, instruction, 'class="title"')
+}
