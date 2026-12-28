@@ -43,6 +43,23 @@ function copyPage(page) {
 cpSync(join(dist, 'ink'), join(out, 'ink'), { recursive: true })
 copyPage('ink/index.html')
 
+// Keep the manifest link next to its icons under `/ink/` so relative icon URLs resolve.
+const inkHtmlPath = join(out, 'ink/index.html')
+writeFileSync(
+  inkHtmlPath,
+  readFileSync(inkHtmlPath, 'utf8').replace(
+    /(<link\s+rel="manifest"\s+href=")[^"]+(")/,
+    '$1./manifest.json$2',
+  ),
+)
+
+// Also publish root-level brand & metadata assets so `/favicon.ico`, `/og-image.png`,
+// `/apple-touch-icon.png`, and `/icon.*` return 200 directly at https://ink.web10.app/.
+for (const asset of ['favicon.ico', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png', 'manifest.json']) {
+  const src = join(dist, 'ink', asset)
+  if (existsSync(src)) cpSync(src, join(out, asset))
+}
+
 // Preserve query params (`/?story=...`, `/?u=...`) when redirecting root to `/ink/`
 // so relative asset paths inside `ink/index.html` always resolve identically.
 writeFileSync(join(out, '_redirects'), '/ /ink/ 302\n')
@@ -54,11 +71,33 @@ writeFileSync(join(out, '_headers'), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
+/manifest.json
+  Content-Type: application/manifest+json; charset=utf-8
+  Access-Control-Allow-Origin: *
+
+/favicon.ico
+  Access-Control-Allow-Origin: *
+
+/icon*
+  Access-Control-Allow-Origin: *
+
+/apple-touch-icon.png
+  Access-Control-Allow-Origin: *
+
+/og-image.png
+  Access-Control-Allow-Origin: *
+
 /ink/manifest.json
   Content-Type: application/manifest+json; charset=utf-8
   Access-Control-Allow-Origin: *
 
+/ink/favicon.ico
+  Access-Control-Allow-Origin: *
+
 /ink/icon*
+  Access-Control-Allow-Origin: *
+
+/ink/apple-touch-icon.png
   Access-Control-Allow-Origin: *
 
 /ink/og-image.png

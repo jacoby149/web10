@@ -1,3 +1,9 @@
+6.86.3 || 28.12.2026
+fix(appathon): ship **web10 Ink** favicons, `favicon.ico`, and root metadata assets at `https://ink.web10.app/` (`appathon/ink/{favicon.ico,index.html,vite-plugin.ts,scripts/render-brand.mjs,scripts/build-site.mjs}`). Zero `api/` changes (D60).
+- Added a PNG-backed multi-size `favicon.ico` (`16`/`32`/`48`) rendered from `icon.svg`, plus ICO and PNG `<link rel="icon">` fallbacks in `index.html`.
+- Copied `favicon.ico`, `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `og-image.png`, and `manifest.json` to the standalone Pages root (`dist-sites/ink/`) alongside `/ink/`, with CORS/content-type headers in `_headers`, fixing the 404s at `/favicon.ico`, `/og-image.png`, and `/apple-touch-icon.png`.
+- Rewrote Vite's hashed `../assets/manifest-*.json` href in `dist-sites/ink/ink/index.html` back to `./manifest.json` so manifest icon paths resolve cleanly under `/ink/`.
+
 6.86.1 || 28.12.2026
 fix(appathon): make every chapter of **Diggity Run**'s 12 curated audiobooks sync, not just the first one opened (`appathon/games/diggity-run/{transcribe.ts,whisper.worker.ts,audio.ts,audioDecode.ts,catalog.ts,cueCache.ts,game.ts,textSource.ts}`, unit tests, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - **Chapter switching**: cancelling the old job sent the worker the *next* job's id, so every chapter after the first was cancelled too and stuck on `Preparing sync…`. The worker now cancels only the old job.
