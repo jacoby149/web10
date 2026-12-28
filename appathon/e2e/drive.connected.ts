@@ -109,7 +109,7 @@ test('note: save, history, restore, share, copy, link, revoke', async ({ browser
   await expect(seen).toHaveAttribute('contenteditable', 'false')
 
   // The node itself refuses a viewer's edit.
-  const id = new URL(url).searchParams.get('file')!
+  const id = new URL(url).searchParams.get('file') ?? new URL(url).pathname.split('/').filter(Boolean).at(-1)!
   const bobToken = await b.evaluate(() => document.cookie.match(/token=([^;]+)/)![1])
   const call = (path: string, data: object) => request.post(`${API}/v3/${path}`, { data: JSON.stringify(data), headers: { 'Content-Type': 'application/json' } })
   expect((await call('update', { token: bobToken, doc_id: id, body: { title: 'Hacked' } })).ok()).toBeFalsy()
@@ -355,7 +355,7 @@ test('a file posted to Social opens inside the post', async ({ browser, request 
     await auth.locator('[data-testid^=consent-approve]').first().click({ timeout: 8000 }).catch(() => undefined)
   }
   const sheet = post.getByTestId('new-post-sheet')
-  await expect(sheet.getByTestId('composer-textarea')).toContainText('/drive/?file=', { timeout: 30_000 })
+  await expect(sheet.getByTestId('composer-textarea')).toContainText(/\/notes\/|\/drive\/\?file=/, { timeout: 30_000 })
   await post.screenshot({ path: '../.context/drive/social-compose.png' })
   await sheet.getByRole('button', { name: 'Post', exact: true }).click()
   await expect(sheet).toHaveCount(0, { timeout: 30_000 })
@@ -377,6 +377,6 @@ test('a file posted to Social opens inside the post', async ({ browser, request 
   // Turning the link off closes the file in every post at once.
   await page.getByRole('switch').click()
   await expect(page.getByRole('switch')).not.toBeChecked()
-  await guest.goto(`${link}&embed=1`)
+  await guest.goto(`${link}${link.includes('?') ? '&' : '?'}embed=1`)
   await expect(guest.getByText('This file isn’t available')).toBeVisible()
 })

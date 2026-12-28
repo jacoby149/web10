@@ -14,8 +14,24 @@ export const craftCsp = (drive: string) => [
 ].join('; ')
 
 const STORE_ASSETS = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'assistant-contract.json']
+const CATEGORY_SLUGS = 'docs?|sheets?|slides?|notes?|boards?|pdfs?|vectors?|cad|video|film|files?'
+const CATEGORY_ROUTE = new RegExp(`^\\/(?:drive\\/)?(?:${CATEGORY_SLUGS})(?:\\/[^/]+)?\\/?$`)
 
-/** Serves wapi.js, Excalidraw's fonts and the pinned ArtCraft builds. */
+/** Rewrites Drive's built/dev HTML asset refs to root-absolute paths so nested routes like /docs/<id> load cleanly. */
+export function absolutizeDriveHtml(html: string): string {
+  return html
+    .replaceAll('href="manifest.json"', 'href="/drive/manifest.json"')
+    .replaceAll('href="icon.svg"', 'href="/drive/icon.svg"')
+    .replaceAll('href="icon-192.png"', 'href="/drive/icon-192.png"')
+    .replaceAll('content="assistant-contract.json"', 'content="/drive/assistant-contract.json"')
+    .replaceAll('src="./wapi.js"', 'src="/drive/wapi.js"')
+    .replaceAll('src="./src/main.tsx"', 'src="/drive/src/main.tsx"')
+    .replaceAll('href="../assets/', 'href="/assets/')
+    .replaceAll('src="../assets/', 'src="/assets/')
+    .replaceAll('new URL("./", location.href).href', 'new URL("/drive/", location.origin).href')
+}
+
+/** Serves wapi.js, Excalidraw's fonts, category SPA routes, and the pinned ArtCraft builds. */
 export function driveFiles(root: string): Plugin {
   const wapi = resolve(root, '../sdk/dist/wapi.js')
   const driveDir = resolve(root, 'drive')
@@ -36,19 +52,46 @@ export function driveFiles(root: string): Plugin {
     const url = (req.url ?? '').split('?')[0]!
     if (url === '/drive/wapi.js') return file(res, wapi, next)
     if (url.startsWith('/drive/fonts/')) return file(res, inside(fonts, url.slice('/drive/fonts'.length)), next)
-    if (!url.startsWith('/craft/')) return next()
-    let path = inside(craft, url.slice('/craft'.length))
-    if (url.endsWith('/')) path = join(path, 'index.html')
-    if (!existsSync(path)) { res.statusCode = 404; res.end('Not installed. Run: bun run craft'); return }
-    const drive = process.env.VITE_DRIVE_ORIGIN?.replaceAll(',', ' ') ?? `http://${(req.headers.host ?? '').replace(/^craft\./, 'drive.')}`
-    res.setHeader('Content-Security-Policy', craftCsp(drive))
-    if (/-[0-9a-f]{12,}/.test(path)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
-    file(res, path, next)
+    if (url.startsWith('/craft/')) {
+      let path = inside(craft, url.slice('/craft'.length))
+      if (url.endsWith('/')) path = join(path, 'index.html')
+      if (!existsSync(path)) { res.statusCode = 404; res.end('Not installed. Run: bun run craft'); return }
+      const drive = process.env.VITE_DRIVE_ORIGIN?.replaceAll(',', ' ') ?? `http://${(req.headers.host ?? '').replace(/^craft\./, 'drive.')}`
+      res.setHeader('Content-Security-Policy', craftCsp(drive))
+      if (/-[0-9a-f]{12,}/.test(path)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+      return file(res, path, next)
+    }
+    if (CATEGORY_ROUTE.test(url)) {
+      const idx = join(root, 'dist', 'drive', 'index.html')
+      if (existsSync(idx)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.end(absolutizeDriveHtml(readFileSync(idx, 'utf8')))
+        return
+      }
+      req.url = `/drive/index.html${req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''}`
+    }
+    next()
   }
 
   return {
     name: 'web10-drive-files',
-    configureServer(server) { server.middlewares.use(serve) },
+    transformIndexHtml(html, ctx) {
+      if (ctx.server && /[/\\]drive[/\\]index\.html$/.test(ctx.filename)) {
+        return absolutizeDriveHtml(html)
+      }
+      return html
+    },
+    configureServer(server) {
+      server.middlewares.use((req, _res, next) => {
+        const url = (req.url ?? '').split('?')[0]!
+        if (CATEGORY_ROUTE.test(url)) {
+          const qs = req.url?.includes('?') ? req.url.slice(req.url.indexOf('?')) : ''
+          req.url = `/drive/index.html${qs}`
+        }
+        next()
+      })
+      server.middlewares.use(serve)
+    },
     configurePreviewServer(server) { server.middlewares.use(serve) },
     generateBundle() {
       if (process.env.BUILD_DRIVE !== '1') return

@@ -126,6 +126,103 @@ describe('editor bridge', () => {
     expect(fromHolder(event({ origin: 'https://evil' }), frame, 'https://craft')).toBeNull()
     expect(fromHolder(event({ source: {} }), frame, 'https://craft')).toBeNull()
     expect(fromHolder(event({ data: { type: 'holder:saved', bytes: 'nope' } }), frame, 'https://craft')).toBeNull()
+    expect(fromHolder(event({ data: { type: 'holder:exported', bytes: 'nope' } }), frame, 'https://craft')).toBeNull()
+    expect(fromHolder(event({ data: { type: 'holder:exported', id: null, name: 'Plan.pdf', bytes: new ArrayBuffer(8), mime: 'application/pdf' } }), frame, 'https://craft')).toBeTruthy()
+  })
+})
+
+describe('export safety and format guards', () => {
+  const pdfBytes = new TextEncoder().encode('%PDF-1.7\n%mock')
+  const zipBytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0])
+  const oleBytes = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])
+  const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+
+  it('never treats PDF exports or other exports as document saves', async () => {
+    const { classifyCraftSave } = await import('./format.ts')
+    // Exact bug repro: WordCraft sends Export as PDF through wordcraft:save while a .docx is open.
+    const pdfExport = classifyCraftSave('docx', 'Shared plan.pdf', pdfBytes, false, false)
+    expect(pdfExport).toMatchObject({ ok: false, reason: 'export', mime: 'application/pdf', name: 'Shared plan.pdf' })
+
+    // Even if an editor sends PDF bytes under the .docx name, magic bytes block the overwrite.
+    const disguised = classifyCraftSave('docx', 'Shared plan.docx', pdfBytes, false, true)
+    expect(disqualifiedPdf(disguised)).toBe(true)
+
+    // CSV export from Sheets and Save As .pptx from Slides are routed as downloads, never overwrites.
+    expect(classifyCraftSave('xlsx', 'Budget.csv', new TextEncoder().encode('a,b'), false, false)).toMatchObject({ ok: false, reason: 'export', mime: 'text/csv' })
+    expect(classifyCraftSave('deckcraft', 'Talk.pptx', zipBytes, true, false)).toMatchObject({ ok: false, reason: 'save-as' })
+
+    // Mismatched binary data (e.g. PNG bytes under a .docx name) is refused.
+    expect(classifyCraftSave('docx', 'Shared plan.docx', pngBytes, false, true)).toMatchObject({ ok: false, reason: 'mismatch' })
+    expect(classifyCraftSave('pdf', 'Paper.pdf', pngBytes, false, true)).toMatchObject({ ok: false, reason: 'mismatch' })
+
+    // Genuine saves pass.
+    expect(classifyCraftSave('docx', 'Shared plan.docx', zipBytes, false, true)).toEqual({ ok: true })
+    expect(classifyCraftSave('docx', 'Protected.docx', oleBytes, false, true)).toEqual({ ok: true })
+    expect(classifyCraftSave('pdf', 'Paper.pdf', pdfBytes, false, true)).toEqual({ ok: true })
+  })
+
+  function disqualifiedPdf(v: { ok: boolean; reason?: string; mime?: string }): boolean {
+    return !v.ok && v.reason === 'export' && v.mime === 'application/pdf'
+  }
+
+  it('refuses to overwrite a stored .docx or .xlsx with PDF bytes in DriveStore.save()', async () => {
+    const uploadSpy = vi.fn(async () => ({ upload_url: 'http://upload.test', fields: {}, object_key: 'ada/x' }))
+    const { client } = node()
+    client.requestMediaUploadUrl = uploadSpy as never
+    const store = new DriveStore(client, me, vi.fn(async () => new Response('', { status: 200 })) as unknown as typeof fetch)
+
+    const docFile = await store.createFile(
+      { app: 'docs', title: 'Shared doc', ext: 'docx', folder: null },
+      { bytes: zipBytes, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+    )
+    const beforeLatest = docFile.latest
+    const callsAfterCreate = uploadSpy.mock.calls.length
+
+    await expect(store.save(docFile, { bytes: pdfBytes, mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }))
+      .rejects.toThrow(/PDF/)
+    expect(uploadSpy).toHaveBeenCalledTimes(callsAfterCreate)
+    expect((await store.get(docFile.id)).latest).toBe(beforeLatest)
+
+    const sheetFile = await store.createFile(
+      { app: 'sheets', title: 'Budget', ext: 'xlsx', folder: null },
+      { bytes: zipBytes, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+    )
+    await expect(store.save(sheetFile, { bytes: pngBytes, mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
+      .rejects.toThrow(/\.xlsx/)
+  })
+
+  it('builds valid single-page PDFs and safely escaped note print HTML', async () => {
+    const { jpegToPdf, markdownToPrintHtml } = await import('./pdf.ts')
+    const fakeJpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9])
+    const portrait = new TextDecoder('latin1').decode(jpegToPdf(fakeJpeg, 400, 800))
+    const landscape = new TextDecoder('latin1').decode(jpegToPdf(fakeJpeg, 800, 400))
+    expect(portrait.startsWith('%PDF-1.4')).toBe(true)
+    expect(portrait).toContain('/MediaBox [0 0 612 792]')
+    expect(landscape).toContain('/MediaBox [0 0 792 612]')
+    expect(portrait).toContain('/Filter /DCTDecode')
+    expect(portrait).toContain('xref')
+    expect(portrait.trimEnd().endsWith('%%EOF')).toBe(true)
+
+    const html = markdownToPrintHtml('# Title\n\n<script>alert(1)</script> [bad](javascript:alert(1)) [ok](https://web10.app)\n- [x] Done\n- [ ] Todo')
+    expect(html).toContain('<h1>Title</h1>')
+    expect(html).not.toContain('<script>')
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;')
+    expect(html).not.toContain('javascript:')
+    expect(html).toContain('href="https://web10.app/"')
+    expect(html).toContain('&#9745;')
+    expect(html).toContain('&#9744;')
+  })
+
+  it('enables PDF export across office apps, notes, and boards', async () => {
+    const { canExportPdf, craftApps } = await import('./apps.ts')
+    for (const id of ['note', 'board', 'docs', 'sheets', 'slides', 'vector', 'cad']) {
+      expect(canExportPdf(id), id).toBe(true)
+    }
+    expect(craftApps.docs!.exportPdf?.command).toBe('file.exportPdf')
+    expect(craftApps.sheets!.exportPdf?.command).toBe('file.exportPdf')
+    expect(craftApps.slides!.exportPdf?.command).toBe('file.saveBytes')
+    expect(craftApps.vector!.exportPdf?.command).toBe('document.exportPdf')
+    expect(craftApps.cad!.exportPdf?.command).toBe('exportpdf')
   })
 })
 
@@ -136,10 +233,45 @@ describe('address', () => {
     vi.stubGlobal('window', { addEventListener: () => undefined })
     route = await import('./route.ts')
   })
-  it('round-trips and ignores nonsense', () => {
+  it('round-trips legacy query routes and ignores nonsense', () => {
     const search = '?view=shared&q=a+b&layout=list&file=f1&panel=share'
-    expect(route.routeUrl(route.parseRoute(search))).toBe(search)
-    expect(route.parseRoute('?view=hack&panel=x')).toMatchObject({ view: 'mine', panel: null })
+    expect(route.routeUrl(route.parseRoute(search, '/drive/'))).toBe(search)
+    expect(route.parseRoute('?view=hack&panel=x', '/drive/')).toMatchObject({ view: 'mine', panel: null })
+  })
+
+  it('parses and generates categorical office routes and singular aliases', () => {
+    expect(route.parseRoute('', '/docs/abc-123')).toMatchObject({ file: 'abc-123', category: 'docs' })
+    expect(route.parseRoute('', '/doc/abc-123')).toMatchObject({ file: 'abc-123', category: 'docs' })
+    expect(route.parseRoute('?panel=history', '/sheets/s1')).toMatchObject({ file: 's1', category: 'sheets', panel: 'history' })
+    expect(route.parseRoute('?download=pdf', '/slides/p1')).toMatchObject({ file: 'p1', category: 'slides', download: 'pdf' })
+    expect(route.parseRoute('', '/notes/n1')).toMatchObject({ file: 'n1', category: 'note' })
+    expect(route.parseRoute('', '/note/n1')).toMatchObject({ file: 'n1', category: 'note' })
+    expect(route.parseRoute('', '/boards/b1')).toMatchObject({ file: 'b1', category: 'board' })
+    expect(route.parseRoute('', '/pdf/d1')).toMatchObject({ file: 'd1', category: 'pdf' })
+    expect(route.parseRoute('', '/vector/v1')).toMatchObject({ file: 'v1', category: 'vector' })
+    expect(route.parseRoute('', '/cad/c1')).toMatchObject({ file: 'c1', category: 'cad' })
+    expect(route.parseRoute('', '/video/f1')).toMatchObject({ file: 'f1', category: 'film' })
+    expect(route.parseRoute('', '/drive/docs/abc-123')).toMatchObject({ file: 'abc-123', category: 'docs' })
+    expect(route.parseRoute('', '/docs')).toMatchObject({ file: null, app: 'docs' })
+
+    expect(route.routeUrl(route.parseRoute('?panel=share', '/doc/abc-123'))).toBe('/docs/abc-123?panel=share')
+    expect(route.routeUrl(route.parseRoute('', '/sheet/s1'))).toBe('/sheets/s1')
+    expect(route.routeUrl(route.parseRoute('?download=pdf', '/slide/p1'))).toBe('/slides/p1?download=pdf')
+    expect(route.filePath('note', 'n1')).toBe('/notes/n1')
+    expect(route.filePath('board', 'b1')).toBe('/boards/b1')
+    expect(route.filePath('film', 'f1')).toBe('/video/f1')
+  })
+
+  it('absolutizes Drive HTML asset refs for nested category routes', async () => {
+    const { absolutizeDriveHtml } = await import('../vite-plugin.ts')
+    const html = `<link rel="manifest" href="manifest.json" /><link rel="icon" href="icon.svg" /><script>window.EXCALIDRAW_ASSET_PATH = new URL("./", location.href).href</script><script src="./wapi.js"></script><script type="module" src="../assets/drive-123.js"></script><link rel="stylesheet" href="../assets/drive-123.css">`
+    const out = absolutizeDriveHtml(html)
+    expect(out).toContain('href="/drive/manifest.json"')
+    expect(out).toContain('href="/drive/icon.svg"')
+    expect(out).toContain('new URL("/drive/", location.origin).href')
+    expect(out).toContain('src="/drive/wapi.js"')
+    expect(out).toContain('src="/assets/drive-123.js"')
+    expect(out).toContain('href="/assets/drive-123.css"')
   })
 })
 

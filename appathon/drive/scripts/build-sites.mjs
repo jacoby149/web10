@@ -11,7 +11,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statS
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { brotliCompressSync, constants } from 'node:zlib'
-import { craftCsp } from '../vite-plugin.ts'
+import { absolutizeDriveHtml, craftCsp } from '../vite-plugin.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../..')
 const dist = join(root, 'dist')
@@ -55,9 +55,14 @@ function copyPage(site, page) {
 mkdirSync(join(out, 'drive'), { recursive: true })
 cpSync(join(dist, 'drive'), join(out, 'drive/drive'), { recursive: true, filter: (path) => !path.endsWith('holder.html') })
 copyPage('drive', 'drive/index.html')
-// The query is kept, so /?file=… links keep working.
-text('drive', '_redirects', '/ /drive/ 302\n')
-text('drive', '404.html', '<!doctype html><title>Not found</title><p>Not found. <a href="/drive/">Open web10 Drive</a></p>\n')
+// Rewrite asset refs to root-absolute paths so nested category routes (/docs/<id>, /sheets/<id>, …)
+// load every asset cleanly. Emit index.html at both / and /drive/ with NO top-level 404.html so
+// Cloudflare Pages' native SPA fallback serves deep links with HTTP 200 (and keeps /assets/ 404s real).
+const driveIndex = absolutizeDriveHtml(readFileSync(join(dist, 'drive/index.html'), 'utf8'))
+text('drive', 'index.html', driveIndex)
+text('drive', 'drive/index.html', driveIndex)
+mkdirSync(join(out, 'drive/assets'), { recursive: true })
+text('drive', 'assets/404.html', '<!doctype html><title>Not found</title><p>Asset not found.</p>\n')
 text('drive', '_headers', `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

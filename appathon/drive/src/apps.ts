@@ -15,6 +15,8 @@ export interface CraftApp {
   /** Command that starts a blank file, for apps that open on a home screen. */
   start?: string
   save: { command?: string; path?: boolean; key?: string }
+  /** Optional command that produces a PDF export without modifying the open file. */
+  exportPdf?: { command: string; params?: Record<string, unknown>; result?: 'base64' }
 }
 
 export const craftApps = registry as Record<string, CraftApp>
@@ -46,4 +48,9 @@ export function appForExt(ext: string): string {
   if (ext === 'md' || ext === 'txt' || ext === 'markdown') return 'note'
   if (ext === 'excalidraw') return 'board'
   return Object.entries(craftApps).find(([, a]) => a.opens.includes(ext))?.[0] ?? 'file'
+}
+
+export function canExportPdf(app: string): boolean {
+  if (app === 'note' || app === 'board') return true
+  return !!craftApps[app]?.exportPdf
 }

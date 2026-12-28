@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Check, Copy, Link2, Search, Send, UserPlus, Users } from 'lucide-react'
 import { getAccountSnapshot, onAccountChange, type AccountSnapshot } from '../../../shared/account.ts'
 import { SOCIAL_ORIGIN } from '../config.ts'
+import { fileUrl } from '../route.ts'
 import { errorText, groupCreator, groupLabel, type DriveStore } from '../store.ts'
 import type { DriveFile, Person, SearchGroup, SearchPerson } from '../types.ts'
 import { Dialog } from './bits.tsx'
@@ -26,7 +27,7 @@ export function ShareDialog({ store, file, onChange, onClose }: {
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState('')
   const [copied, setCopied] = useState(false)
-  const link = `${location.origin}${location.pathname}?file=${encodeURIComponent(file.id)}`
+  const link = fileUrl(file.app, file.id)
 
   useEffect(() => onAccountChange(setAccount), [])
 

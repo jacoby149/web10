@@ -1,5 +1,6 @@
 import type { V3Client, V3Document } from 'web10-npm'
 import { API_ORIGIN, MAX_FILE_BYTES, SHARING } from './config.ts'
+import { assertBytesMatchFile } from './format.ts'
 import type { DriveFile, DriveVersion, FileBody, Payload, Person, Preview, SearchGroup, SearchPerson, VersionBody } from './types.ts'
 
 // Underscores, not hyphens: the node's ref read fails to parse hyphenated names.
@@ -260,6 +261,8 @@ export class DriveStore {
     this.mustOwn(file)
     const fresh = await this.get(file.id)
     if (!options.force && options.opened !== undefined && fresh.latest !== options.opened) throw new StaleError(fresh)
+    // Defense in depth: never let mismatched/export bytes (e.g. PDF) overwrite a stored file.
+    assertBytesMatchFile(fresh.ext, payload.bytes)
     const blob = await this.upload(`${fresh.title}.${fresh.ext}`, payload)
     return this.addVersion(fresh, payload, blob, options.note ?? '')
   }

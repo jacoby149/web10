@@ -46,9 +46,35 @@ checks each one (`bun run craft gridcraft` for one). ArtCraft's code is MIT or
 Apache-2.0; its name and logo are not open source, so a modified build must drop
 both.
 
+## Routes
+
+Files live on categorical paths on `drive.web10.app` (`/docs/<id>`, `/sheets/<id>`,
+`/slides/<id>`, `/notes/<id>`, `/boards/<id>`, `/pdf/<id>`, `/vector/<id>`,
+`/cad/<id>`, `/video/<id>`, `/files/<id>`). Singular aliases (`/doc/<id>`,
+`/sheet/<id>`, `/slide/<id>`, `/note/<id>`, `/board/<id>`) and legacy
+`/?file=<id>` / `/drive/?file=<id>` links still work and canonicalize once the
+file loads. `build-sites.mjs` rewrites `drive/index.html` asset refs to
+root-absolute `/drive/` and `/assets/` paths with no top-level `404.html`, so
+Cloudflare Pages serves deep links directly with HTTP 200.
+
+## Export safety & Download as PDF
+
+ArtCraft web builds send every download (Save, Save As, Export as PDF, Export
+PNG/CSV/Markdown, Print) through the same `<craft>:save` message. `holder.ts`
+classifies every incoming message with `src/format.ts` (`saveAs`, extension
+mismatch, and magic bytes such as `%PDF-`, `PK`, and OLE headers): exports and
+Save As copies to other formats emit `holder:exported` (direct download, never
+overwriting the open file or cancelling a pending save). `CraftEditor.tsx` and
+`DriveStore.save()` enforce the same format guards as defense in depth.
+
+The **Download** menu offers **Download as PDF** across Drive apps: native PDF
+export commands in Docs, Sheets, Slides, Vector, and CAD; a zero-dependency
+single-page PDF generator (`src/pdf.ts`) for Boards and images; and a clean,
+escaped print-to-PDF sheet for Notes (plus `@media print` styling).
+
 ## Embeds
 
-`?file=ID&embed=1` is a small read-only view. Drive always uses it when framed,
+`<category>/<id>?embed=1` (and legacy `?file=ID&embed=1`) is a small read-only view. Drive always uses it when framed,
 so no page can disguise the Share or Delete buttons. It never loads an ArtCraft
 editor: notes are shown in full, boards as a drawing, pictures and media
 directly, and other types as their saved preview. Social frames only Drive's own

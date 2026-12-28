@@ -1,10 +1,12 @@
 import { ExternalLink, HardDrive } from 'lucide-react';
 
 const FILE_ID = /^[A-Za-z0-9_-]{8,64}$/;
+const CATEGORY_PATH = /^\/(?:drive\/)?(docs?|sheets?|slides?|notes?|boards?|pdfs?|vectors?|cad|video|film|files?)\/([^/?#]+)\/?$/;
 
 /**
  * A shared web10 Drive link, or null. Only Drive's own addresses qualify: the
  * matching page is framed, so a look-alike host must stay a plain link.
+ * Accepts both categorical paths (`/docs/<id>`) and legacy `/?file=<id>` links.
  */
 export function driveFile(href: string, page = typeof window === 'undefined' ? '' : window.location.hostname): { open: string; embed: string } | null {
   let url: URL;
@@ -13,8 +15,18 @@ export function driveFile(href: string, page = typeof window === 'undefined' ? '
   const trusted = url.protocol === 'https:'
     ? !url.port && ['drive.web10.app', 'drive.dev.web10.app'].includes(url.hostname)
     : local && url.protocol === 'http:' && url.hostname === 'drive.localhost';
+  if (!trusted || url.username || url.password) return null;
+
+  const pathMatch = CATEGORY_PATH.exec(url.pathname);
+  if (pathMatch) {
+    const rawId = pathMatch[2]!;
+    if (!FILE_ID.test(rawId)) return null;
+    const open = `${url.origin}${url.pathname.replace(/\/$/, '')}`;
+    return { open, embed: `${open}?embed=1` };
+  }
+
   const id = url.searchParams.get('file');
-  if (!trusted || url.username || url.password || !/^\/(drive\/)?$/.test(url.pathname) || !id || !FILE_ID.test(id)) return null;
+  if (!/^\/(drive\/)?$/.test(url.pathname) || !id || !FILE_ID.test(id)) return null;
   const open = `${url.origin}${url.pathname}?file=${id}`;
   return { open, embed: `${open}&embed=1` };
 }
