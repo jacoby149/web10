@@ -2278,17 +2278,20 @@ function walk(dt: number): void {
   if (button0 && clock >= button0.next) { act(button0.dig); button0.next = clock + 0.16 }
 }
 
-/** On the title screen: frame the custom spawn along its look direction (so what spawn sees is front and center),
- *  or orbit where a signed-in returning player left off; default worlds keep the high aerial orbit. */
+/** On the title screen: frame the player's saved position (when signed in with one) or the custom spawn
+ *  along its look direction so builds stay in view; fresh default worlds keep the high aerial orbit. */
 function titleView(): { eye: V3; yaw: number; pitch: number } {
   const custom = activeDim().spawn
   const [cx, cy, cz] = titleFocus()
-  if (custom && !(hasAccount() && hasSavedPose)) {
+  const useSaved = hasAccount() && hasSavedPose
+  if (useSaved || custom) {
+    const viewBaseYaw = useSaved ? yaw : custom!.yaw
+    const viewBasePitch = useSaved ? pitch : custom!.pitch
     const sway = calm.matches ? 0 : Math.sin(clock * 0.22) * 0.14
-    const viewYaw = custom.yaw + sway
-    const fx = -Math.sin(custom.yaw), fz = -Math.cos(custom.yaw)
+    const viewYaw = viewBaseYaw + sway
+    const fx = -Math.sin(viewBaseYaw), fz = -Math.cos(viewBaseYaw)
     const eyeY = cy + EYE + 2.4
-    // Step back gently behind spawn for framing, stopping before any solid block behind us.
+    // Step back gently for framing, stopping before any solid block behind the camera.
     let back = 0
     for (let d = 1; d <= 6; d += 1) {
       const tx = cx - fx * d, tz = cz - fz * d
@@ -2296,7 +2299,7 @@ function titleView(): { eye: V3; yaw: number; pitch: number } {
       back = d
     }
     const eye: V3 = [cx - fx * back, back > 0 ? eyeY : cy + EYE, cz - fz * back]
-    return { eye, yaw: viewYaw, pitch: Math.max(-0.45, Math.min(0.45, custom.pitch - (back > 0 ? 0.08 : 0))) }
+    return { eye, yaw: viewYaw, pitch: Math.max(-0.45, Math.min(0.45, viewBasePitch - (back > 0 ? 0.08 : 0))) }
   }
   const around = -1.75 + (calm.matches ? 0 : clock * 0.035)
   const narrow = canvas.clientWidth < canvas.clientHeight
