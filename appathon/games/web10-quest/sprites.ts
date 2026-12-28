@@ -38,20 +38,20 @@ function bakeMatrix(def: SpriteDef): HTMLCanvasElement {
 
 const RANGER_PAL: Palette = {
   o: '#1a1426', // deep plum-ink outline
-  H: '#c98a5a', // chestnut hair highlight
-  h: '#8a4f2f', // chestnut hair mid
-  d: '#55301f', // chestnut hair shadow
-  p: '#ff9466', // coral scarf light
-  P: '#c4502f', // coral scarf shadow
+  H: '#fff4a3', // bright hair highlight
+  h: '#f7c931', // golden hair mid
+  d: '#b87a14', // warm amber hair shadow
+  p: '#9b4de0', // headband highlight
+  P: '#5c2596', // headband shadow
   s: '#f7d4b2', // skin light
   S: '#d99e75', // skin shadow
   e: '#1e162e', // eye
   w: '#ffffff', // eye glint
-  r: '#35aca0', // teal coat light
-  R: '#1a6663', // teal coat shadow
-  b: '#f2e2bd', // linen vest light
-  B: '#c7a878', // linen vest shadow
-  g: '#8d5a2e', // leather belt / crossguard
+  r: '#e03e52', // crimson gi light
+  R: '#9c1c36', // crimson gi shadow
+  b: '#3b82f6', // cobalt vest light
+  B: '#1e3f8a', // cobalt vest shadow
+  g: '#f5b82e', // gold belt / crossguard
   l: '#e2e8f0', // steel blade light
   L: '#94a3b8', // steel blade shadow
   k: '#3d2820', // boot light
@@ -59,19 +59,19 @@ const RANGER_PAL: Palette = {
 }
 
 const RANGER_ROWS_A: string[] = [
-  '....oooooooo....',
-  '..oohHHHhhhhoo..',
-  '.ohhHHhhhhhhhdo.',
-  '.ohHhhhhhhhhhdo.',
-  'ohhhhhhhhhhhhhdo',
-  'ohhhhhhhhhhhhddo',
-  'ohhhsshhhsshhddo',
+  '..o..o...o...o..',
+  '.oHo.oHooHo.oHo.',
+  '.ohhoHhhHhhohho.',
+  '.ohhhhhhhhhhhdo.',
+  'oHhhhhhhhhhhhddo',
+  '.oppppppppppppo.',
+  '.oPPPPPPPPPPPPo.',
   '.ohhsSShhSSshho.',
   '.ohssessssessho.',
   '..ossessssesso..',
   '..osssssssssso..',
   '..oSSssSSssSSo..',
-  '..oppppppppppo..',
+  '...ooSSSSSSoo...',
   '..orbbBggBbbro..',
   '.orRbbBggBbbRro.',
   '.osrBBBBBBBBBlo.',
@@ -84,19 +84,19 @@ const RANGER_ROWS_A: string[] = [
 ]
 
 const RANGER_ROWS_B: string[] = [
-  '....oooooooo....',
-  '..oohHHHhhhhoo..',
-  '.ohhHHhhhhhhhdo.',
-  '.ohHhhhhhhhhhdo.',
-  'ohhhhhhhhhhhhhdo',
-  'ohhhhhhhhhhhhddo',
-  'ohhhsshhhsshhddo',
+  '..o..o...o...o..',
+  '.oHo.oHooHo.oHo.',
+  '.ohhoHhhHhhohho.',
+  '.ohhhhhhhhhhhdo.',
+  'oHhhhhhhhhhhhddo',
+  '.oppppppppppppo.',
+  '.oPPPPPPPPPPPPo.',
   '.ohhsSShhSSshho.',
   '.ohssessssessho.',
   '..ossessssesso..',
   '..osssssssssso..',
   '..oSSssSSssSSo..',
-  '..oppppppppppo..',
+  '...ooSSSSSSoo...',
   '..orbbBggBbbro..',
   '.orRbbBggBbbRro.',
   '.osrBBBBBBBBBlo.',
@@ -189,23 +189,23 @@ export const HERO_H = 22
 const BLANK_ROW = '................'
 
 const RANGER_SIDE_HEAD: string[] = [
-  '.....oooooo.....',
-  '...oohHHHhhoo...',
-  '..ohhHHhhhhhdo..',
-  '.ohhhhhhhhhhhdo.',
+  '....o..o..o.....',
+  '...oHo.oHoHo....',
+  '..oHhooHhhHho...',
+  '.oHhhhhhhhhhhdo.',
+  'oHhhhhhhhhhhhddo',
   'ohhhhhhhhhhhhddo',
-  'ohhhhhhhhhhhhddo',
-  'ohhhhhhhhhhhhhdo',
+  'oPPppppppppppppo',
   '.ohhdsssssssssso',
   '.ohdSssssssewso.',
   '..oSssssssssssso',
   '..ooSSssssSsso..',
-  '...oppppppppo...',
+  '....ooSSSSSoo...',
 ]
 
 // Near arm hangs, legs together.
 const RANGER_SIDE_TORSO_PASS: string[] = [
-  '....oPpppPo.....',
+  '.....oSSSo......',
   '....orrbbBRo....',
   '....orRbbBRo....',
   '....orRBBBRo....',
@@ -214,7 +214,7 @@ const RANGER_SIDE_TORSO_PASS: string[] = [
 ]
 // Near arm swings back, far arm forward (contact A).
 const RANGER_SIDE_TORSO_A: string[] = [
-  '....oPpppPo.....',
+  '.....oSSSo......',
   '....orrbbBRo....',
   '...orRrbbBRoRo..',
   '..orRrRBBBBRoRRo',
@@ -327,18 +327,18 @@ export const SIDE_PALETTES: Record<'ranger' | 'alien', Palette> = { ranger: RANG
 // ---------------------------------------------------------------------------
 
 const RANGER_BACK_HEAD: string[] = [
-  '....oooooooo....',
-  '..oohHHHhhhhoo..',
-  '.ohhHHhhhhhhhdo.',
-  '.ohHhhhhhhhhhdo.',
-  'ohhhhhhhhhhhhhdo',
+  '..o..o...o...o..',
+  '.oHo.oHooHo.oHo.',
+  '.ohhoHhhHhhohho.',
+  '.oHhhhhhhhhhhdo.',
+  'oHhhhhhhhhhhhddo',
   'ohhhdhhhhdhhhddo',
-  'ohhhhdhhhhdhhddo',
-  '.ohhhhhdhhhhhdo.',
-  '.ohhdhhhhdhhhdo.',
-  '..ohdhhddhhdho..',
-  '..ooddhddhddoo..',
-  '..oppppppppppo..',
+  '.oppppppppppppo.',
+  '.oPPPPPPPPPPPPo.',
+  '.ohhPddhhddPhho.',
+  '..ohdPPPPPPdho..',
+  '..ooddPddPddoo..',
+  '...ooPPPPPPoo...',
 ]
 
 const RANGER_BACK_TORSO_PASS: string[] = [
