@@ -139,13 +139,18 @@ export function TopicFilter({ topics, activeTag }: { topics: string[]; activeTag
           </button>}
         </div>
       </div>
-      <div ref={list} className="max-h-72 overflow-y-auto overscroll-contain border-t border-border p-2 space-y-0.5 [scrollbar-width:thin]" data-testid="topic-results">
-        {results.map(topic => <button key={topic} type="button" aria-pressed={topic === activeTag} onClick={() => select(topic)} data-testid="topic-result"
-          className={cn('flex min-h-11 w-full items-center justify-between gap-3 rounded-md px-3 py-2 text-left text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-            topic === activeTag ? 'bg-brand-muted text-brand-300 font-medium' : 'text-foreground hover:bg-elevated')}>
-          <span className="min-w-0 truncate" title={`#${topic}`}>#{topic}</span>{topic === activeTag && <Check className="h-4 w-4 shrink-0 text-brand-300" />}
-        </button>)}
-        {!results.length && <div className="px-4 py-8 text-center"><p className="text-sm font-medium text-foreground">No matching topics</p><p className="mt-2 text-xs text-muted-foreground">Try another name. Only topics in the loaded feed appear here.</p></div>}
+      <div ref={list} className="max-h-[26rem] sm:max-h-80 overflow-y-auto overscroll-contain border-t border-border p-3 [scrollbar-width:thin]" data-testid="topic-results">
+        {results.length > 0 ? (
+          <div className="flex flex-wrap gap-2">
+            {results.map(topic => <button key={topic} type="button" aria-pressed={topic === activeTag} onClick={() => select(topic)} data-testid="topic-result"
+              className={cn('inline-flex min-h-11 sm:min-h-9 max-w-full items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-card',
+                topic === activeTag ? 'border-brand bg-brand-muted text-brand-300 font-medium' : 'border-border bg-elevated/70 text-foreground hover:border-brand/50 hover:bg-elevated')}>
+              <span className="truncate" title={`#${topic}`}>#{topic}</span>{topic === activeTag && <Check className="h-3.5 w-3.5 shrink-0 text-brand-300" />}
+            </button>)}
+          </div>
+        ) : (
+          <div className="px-4 py-8 text-center"><p className="text-sm font-medium text-foreground">No matching topics</p><p className="mt-2 text-xs text-muted-foreground">Try another name. Only topics in the loaded feed appear here.</p></div>
+        )}
       </div>
       <div className="flex items-center justify-between gap-2 border-t border-border bg-surface/60 px-4 py-2">
         <span role="status" className="text-xs text-muted-foreground tabular-nums">{filtered.length ? `${(page - 1) * PAGE_SIZE + 1}–${Math.min(page * PAGE_SIZE, filtered.length)} of ${filtered.length.toLocaleString()}` : '0 results'}</span>
