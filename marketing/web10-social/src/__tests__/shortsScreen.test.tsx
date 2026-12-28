@@ -735,6 +735,29 @@ describe('ShortsScreen — the explore wall (/shorts, the "before you pick a sho
     expect(screen.getByText('first')).toBeInTheDocument();
   });
 
+  it('keeps Shorts wall tiles 9:16 portrait even for landscape clips under the torah profile', async () => {
+    vi.stubEnv('VITE_CONTENT_PROFILE', 'torah');
+    try {
+      (data.readShortsPage as ReturnType<typeof vi.fn>).mockResolvedValue({
+        shorts: [
+          shortPost({
+            id: 'landscape-1',
+            author: 'rabbi',
+            text: 'Short landscape clip',
+            media: { width: 1280, height: 720 },
+          }),
+        ],
+        hasMore: false,
+      });
+      await renderWall();
+      const tile = await screen.findByTestId('short-wall-tile-landscape-1');
+      expect(tile.className).toMatch(/aspect-\[9\/16\]/);
+      expect(tile.className).not.toMatch(/aspect-video/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('each tile is the hover preview with the app video sound choice', async () => {
     (data.readShortsPage as ReturnType<typeof vi.fn>).mockResolvedValue({
       shorts: [hlsShort({ id: 's1', author: 'luna' })],
