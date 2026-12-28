@@ -1,21 +1,52 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { AudiobookPlayer, SfxEngine, SmartNarrator, listPreferredVoices } from './audio'
 import {
-  PLAYER_H,
-  PLAYER_W,
-  RAINBOW,
+  CURATED_AUDIOBOOKS,
+  SKY_THEME_ORDER,
+  fetchAudiobookChapters,
+  fetchWikisourcePage,
+  searchAudiobooks,
+  searchWikisource,
+  type AudiobookChapter,
+  type AudiobookEntry,
+  type SkyThemeId,
+} from './catalog'
+import {
   WORLD_H,
   WORLD_W,
   createInitialState,
   requestJump,
   setFastDrop,
   stepGame,
+  syncPlatformsToClock,
   togglePause,
   type DiggityState,
   type HeroSkin,
   type PlayMode,
   type StoryId,
 } from './engine'
+import { renderFrame } from './renderer'
+import {
+  getMostRecentBookmark,
+  loadBookmark,
+  loadPrefs,
+  saveBookmark,
+  savePrefs,
+} from './storage'
+import {
+  buildBeatCues,
+  estimatePhraseTimings,
+  formatClock,
+  parseCueTrack,
+  shiftCues,
+  splitIntoChapters,
+  splitIntoPhrases,
+  splitIntoSentences,
+  type PhraseCue,
+  type TextChapter,
+} from './sync'
 
+// DOM references
 const canvas = document.querySelector<HTMLCanvasElement>('#diggity-canvas')!
 const ctx = canvas.getContext('2d')!
 const scoreEl = document.querySelector<HTMLElement>('#diggity-score')!
@@ -28,24 +59,69 @@ const overlayTitle = document.querySelector<HTMLElement>('#diggity-overlay-title
 const overlaySub = document.querySelector<HTMLElement>('#diggity-overlay-sub')!
 const startBtn = document.querySelector<HTMLButtonElement>('#diggity-start-btn')!
 const bookBtn = document.querySelector<HTMLButtonElement>('#diggity-book-btn')!
+const resumeBtn = document.querySelector<HTMLButtonElement>('#diggity-resume-btn')!
 const statusEl = document.querySelector<HTMLElement>('#diggity-status')!
-const voiceBtn = document.querySelector<HTMLButtonElement>('#diggity-voice')!
-const bookOpenBtn = document.querySelector<HTMLButtonElement>('#diggity-book-open')!
+
+const sfxBtn = document.querySelector<HTMLButtonElement>('#diggity-sfx')!
+const themeBtn = document.querySelector<HTMLButtonElement>('#diggity-theme')!
 const pauseBtn = document.querySelector<HTMLButtonElement>('#diggity-pause')!
 const restartBtn = document.querySelector<HTMLButtonElement>('#diggity-restart')!
 const kittyBtn = document.querySelector<HTMLButtonElement>('#hero-kitty')!
 const dogBtn = document.querySelector<HTMLButtonElement>('#hero-dog')!
 const modeToggle = document.querySelector<HTMLButtonElement>('#mode-toggle')!
-const bookDialog = document.querySelector<HTMLDialogElement>('#diggity-book-dialog')!
-const customText = document.querySelector<HTMLTextAreaElement>('#diggity-custom-text')!
-const rateSelect = document.querySelector<HTMLSelectElement>('#diggity-rate')!
-const restartDialog = document.querySelector<HTMLDialogElement>('#diggity-restart-dialog')!
-const libQuery = document.querySelector<HTMLInputElement>('#diggity-lib-query')!
-const libSearchBtn = document.querySelector<HTMLButtonElement>('#diggity-lib-search')!
-const libStatus = document.querySelector<HTMLElement>('#diggity-lib-status')!
-const libResults = document.querySelector<HTMLElement>('#diggity-lib-results')!
+const autoJumpBtn = document.querySelector<HTMLButtonElement>('#auto-jump-toggle')!
+const bookOpenBtn = document.querySelector<HTMLButtonElement>('#diggity-book-open')!
 
-// Full Retina HiDPI canvas setup so all text & curves render razor-sharp
+// Player dock
+const playerBadge = document.querySelector<HTMLElement>('#player-source-badge')!
+const playerTitle = document.querySelector<HTMLElement>('#player-title')!
+const playerSub = document.querySelector<HTMLElement>('#player-sub')!
+const prevChBtn = document.querySelector<HTMLButtonElement>('#p-prev-ch')!
+const nextChBtn = document.querySelector<HTMLButtonElement>('#p-next-ch')!
+const back15Btn = document.querySelector<HTMLButtonElement>('#p-back-15')!
+const fwd30Btn = document.querySelector<HTMLButtonElement>('#p-fwd-30')!
+const playMainBtn = document.querySelector<HTMLButtonElement>('#p-play')!
+const timeCurEl = document.querySelector<HTMLElement>('#p-time-cur')!
+const timeDurEl = document.querySelector<HTMLElement>('#p-time-dur')!
+const scrubEl = document.querySelector<HTMLInputElement>('#p-scrub')!
+const rateSelect = document.querySelector<HTMLSelectElement>('#p-rate')!
+const chapterSelect = document.querySelector<HTMLSelectElement>('#p-chapters')!
+const syncMinusBtn = document.querySelector<HTMLButtonElement>('#p-sync-minus')!
+const syncPlusBtn = document.querySelector<HTMLButtonElement>('#p-sync-plus')!
+const pairTextBtn = document.querySelector<HTMLButtonElement>('#p-pair-text')!
+const sleepSelect = document.querySelector<HTMLSelectElement>('#p-sleep')!
+
+// Library dialog
+const bookDialog = document.querySelector<HTMLDialogElement>('#diggity-book-dialog')!
+const libCloseX = document.querySelector<HTMLButtonElement>('#lib-close-x')!
+const restartDialog = document.querySelector<HTMLDialogElement>('#diggity-restart-dialog')!
+const abQuery = document.querySelector<HTMLInputElement>('#ab-query')!
+const abSearchBtn = document.querySelector<HTMLButtonElement>('#ab-search')!
+const abStatus = document.querySelector<HTMLElement>('#ab-status')!
+const abList = document.querySelector<HTMLElement>('#ab-list')!
+const abChapterBox = document.querySelector<HTMLElement>('#ab-chapter-box')!
+const abSelectedTitle = document.querySelector<HTMLElement>('#ab-selected-title')!
+const abBackListBtn = document.querySelector<HTMLButtonElement>('#ab-back-list')!
+const abChapterList = document.querySelector<HTMLElement>('#ab-chapter-list')!
+
+const wsQuery = document.querySelector<HTMLInputElement>('#ws-query')!
+const wsSearchBtn = document.querySelector<HTMLButtonElement>('#ws-search')!
+const wsStatus = document.querySelector<HTMLElement>('#ws-status')!
+const wsResults = document.querySelector<HTMLElement>('#ws-results')!
+const customText = document.querySelector<HTMLTextAreaElement>('#diggity-custom-text')!
+const wsPairCustomBtn = document.querySelector<HTMLButtonElement>('#ws-pair-custom')!
+const applyCustomBtn = document.querySelector<HTMLButtonElement>('#diggity-book-apply')!
+
+const fileDrop = document.querySelector<HTMLElement>('#file-drop')!
+const fileInput = document.querySelector<HTMLInputElement>('#file-input')!
+const optTheme = document.querySelector<HTMLSelectElement>('#opt-theme')!
+const optCaptions = document.querySelector<HTMLInputElement>('#opt-captions')!
+const optSfx = document.querySelector<HTMLInputElement>('#opt-sfx')!
+const optTts = document.querySelector<HTMLInputElement>('#opt-tts')!
+const optVoice = document.querySelector<HTMLSelectElement>('#opt-voice')!
+const textRateSelect = document.querySelector<HTMLSelectElement>('#diggity-rate')!
+
+// HiDPI canvas setup
 function configureCanvas(): void {
   const dpr = Math.min(2, window.devicePixelRatio || 1)
   canvas.width = WORLD_W * dpr
@@ -55,72 +131,114 @@ function configureCanvas(): void {
 configureCanvas()
 window.addEventListener('resize', configureCanvas)
 
+// Preferences & URL params
+const prefs = loadPrefs()
 const params = new URLSearchParams(location.search)
 const initialHero: HeroSkin = params.get('hero') === 'dog' ? 'dog' : 'kitty'
 const initialMode: PlayMode = params.get('mode') === 'read' ? 'read' : 'run'
 const storyParam = params.get('story')
 const initialStory: StoryId =
-  storyParam === 'alice' || storyParam === 'odyssey' || storyParam === 'raven' || storyParam === 'meditations'
+  storyParam === 'shakespeare' || storyParam === 'odyssey' || storyParam === 'raven' || storyParam === 'meditations'
     ? storyParam
-    : 'shakespeare'
+    : 'alice'
+const themeParam = params.get('theme') as SkyThemeId | null
+let themeId: SkyThemeId =
+  themeParam && SKY_THEME_ORDER.includes(themeParam) ? themeParam : prefs.theme
+let sfxEnabled = prefs.sfxEnabled
+let ttsEnabled = prefs.ttsEnabled
+let ttsVoice = prefs.ttsVoice
+let showCaptions = prefs.showCaptions
+let playbackRate = prefs.playbackRate
+let textReadRate = 1.0
 
-let voiceEnabled = true
-let readRate = 1.0
+// Active book / audiobook state
 let activeStory: StoryId = initialStory
+let textChapters: TextChapter[] = []
+let activeTextChapterIdx = 0
 let customLoadedTitle = ''
 let customLoadedText = ''
-let state: DiggityState = createInitialState({ hero: initialHero, mode: initialMode, storyId: initialStory })
 const bestByMode = new Map<PlayMode, number>()
-let audioCtx: AudioContext | null = null
+
+let activeAudiobook: AudiobookEntry | null = null
+let activeAudioChapters: AudiobookChapter[] = []
+let activeAudioChapterIdx = 0
+let pairedTextRaw = ''
+let pairedBaseCues: PhraseCue[] = []
+let syncOffsetSec = 0
+let isScrubbing = false
+let lastBookmarkSaveAt = 0
+
+const sfx = new SfxEngine()
+sfx.setEnabled(sfxEnabled)
+
+const narrator = new SmartNarrator()
+narrator.configure({ enabled: ttsEnabled, voiceName: ttsVoice, rate: textReadRate })
+
+const audioPlayer = new AudiobookPlayer({
+  onStateChange: () => {
+    syncPlayerDock()
+    syncControls()
+  },
+  onChapterEnd: () => {
+    if (activeAudiobook && activeAudioChapterIdx + 1 < activeAudioChapters.length) {
+      loadAudiobookChapter(activeAudioChapterIdx + 1, 0, true)
+    }
+  },
+})
+
+let state: DiggityState = createInitialState({
+  hero: initialHero,
+  mode: initialMode,
+  storyId: initialStory,
+  bestScore: 0,
+  usePhrases: true,
+  autoJump: prefs.autoJump,
+})
 const trailHistory: Array<{ x: number; y: number }> = []
 
-function playTone(freq: number, dur = 0.08, type: OscillatorType = 'triangle', vol = 0.05): void {
-  if (!voiceEnabled) return
-  try {
-    if (!audioCtx) audioCtx = new AudioContext()
-    const osc = audioCtx.createOscillator()
-    const gain = audioCtx.createGain()
-    osc.type = type
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime)
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur)
-    osc.connect(gain)
-    gain.connect(audioCtx.destination)
-    osc.start()
-    osc.stop(audioCtx.currentTime + dur)
-  } catch {
-    // Optional audio.
-  }
+function applyTheme(next: SkyThemeId): void {
+  themeId = next
+  document.body.dataset.theme = next
+  optTheme.value = next
+  savePrefs({ theme: next })
+  syncUrl()
 }
 
-function speakWord(word: string): void {
-  if (!voiceEnabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return
-  try {
-    const clean = word.trim()
-    if (!clean) return
-    const utter = new SpeechSynthesisUtterance(clean)
-    utter.rate = readRate
-    utter.pitch = state.hero === 'kitty' ? 1.12 : 0.96
-    if (window.speechSynthesis.pending) window.speechSynthesis.cancel()
-    window.speechSynthesis.speak(utter)
-  } catch {
-    // Optional speech.
+function populateVoices(): void {
+  const voices = listPreferredVoices()
+  optVoice.innerHTML = ''
+  if (voices.length === 0) {
+    const opt = document.createElement('option')
+    opt.value = ''
+    opt.textContent = 'Default English voice'
+    optVoice.append(opt)
+    return
+  }
+  for (const v of voices.slice(0, 24)) {
+    const opt = document.createElement('option')
+    opt.value = v.name
+    opt.textContent = `${v.name} (${v.lang})`
+    if (v.name === ttsVoice) opt.selected = true
+    optVoice.append(opt)
+  }
+  if (!ttsVoice && voices[0]) {
+    ttsVoice = voices[0].name
+    narrator.configure({ voiceName: ttsVoice })
   }
 }
-
-function cancelSpeech(): void {
-  try {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
-  } catch {
-    // Ignore.
-  }
+populateVoices()
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  window.speechSynthesis.addEventListener('voiceschanged', populateVoices)
 }
 
 function syncUrl(): void {
   const url = new URL(location.href)
   url.searchParams.set('hero', state.hero)
   url.searchParams.set('mode', state.mode)
-  if (activeStory !== 'library' && activeStory !== 'custom') url.searchParams.set('story', activeStory)
+  url.searchParams.set('theme', themeId)
+  if (activeStory !== 'library' && activeStory !== 'custom' && activeStory !== 'audiobook') {
+    url.searchParams.set('story', activeStory)
+  }
   history.replaceState(null, '', url)
 }
 
@@ -129,544 +247,771 @@ function syncControls(): void {
   dogBtn.setAttribute('aria-pressed', String(state.hero === 'dog'))
   modeToggle.setAttribute('aria-pressed', String(state.mode === 'read'))
   modeToggle.textContent = state.mode === 'read' ? 'Read: ON' : 'Read Mode'
-  voiceBtn.setAttribute('aria-pressed', String(voiceEnabled))
-  voiceBtn.setAttribute('aria-label', voiceEnabled ? 'Voice on' : 'Voice off')
+  autoJumpBtn.setAttribute('aria-pressed', String(state.autoJump))
+  sfxBtn.setAttribute('aria-pressed', String(sfxEnabled))
+  sfxBtn.setAttribute('aria-label', sfxEnabled ? 'Sound effects on' : 'Sound effects off')
+  optSfx.checked = sfxEnabled
+  optTts.checked = ttsEnabled
+  optCaptions.checked = showCaptions
+  rateSelect.value = String(playbackRate)
+  textRateSelect.value = String(textReadRate)
+  wsPairCustomBtn.hidden = activeAudiobook === null
+}
+
+function syncPlayerDock(): void {
+  const isAudio = activeAudiobook !== null && activeAudioChapters.length > 0
+  const hasTextChapters = !isAudio && textChapters.length > 1
+
+  if (isAudio) {
+    const ch = activeAudioChapters[activeAudioChapterIdx]!
+    const snap = audioPlayer.sample()
+    const dur = snap.duration || ch.durationSec || 0
+    playerBadge.textContent = 'AUDIOBOOK'
+    playerTitle.textContent = activeAudiobook!.title
+    const sleepNote = snap.sleepEndOfChapter
+      ? ' · Sleep: ch. end'
+      : snap.sleepRemainingSec
+        ? ` · Sleep ${formatClock(snap.sleepRemainingSec)}`
+        : ''
+    const syncNote = pairedBaseCues.length > 0
+      ? ` · Sync ${syncOffsetSec >= 0 ? '+' : ''}${syncOffsetSec.toFixed(0)}s`
+      : ' · Voice visualizer'
+    playerSub.textContent = `${ch.title}${syncNote}${sleepNote}${snap.status === 'loading' ? ' · Buffering…' : ''}${snap.status === 'error' ? ' · Stream error' : ''}`
+
+    prevChBtn.disabled = activeAudioChapterIdx <= 0
+    nextChBtn.disabled = activeAudioChapterIdx >= activeAudioChapters.length - 1
+    back15Btn.disabled = false
+    fwd30Btn.disabled = false
+    playMainBtn.textContent = snap.status === 'playing' ? 'Pause' : snap.status === 'loading' ? '...' : 'Play'
+
+    chapterSelect.hidden = false
+    sleepSelect.hidden = false
+    pairTextBtn.hidden = false
+    syncMinusBtn.hidden = pairedBaseCues.length === 0
+    syncPlusBtn.hidden = pairedBaseCues.length === 0
+
+    if (!isScrubbing) {
+      scrubEl.max = String(Math.max(1, dur))
+      scrubEl.value = String(Math.min(Math.max(1, dur), snap.currentTime))
+      timeCurEl.textContent = formatClock(snap.currentTime)
+      timeDurEl.textContent = formatClock(dur)
+    }
+  } else {
+    playerBadge.textContent = 'PHRASE TEXT'
+    playerTitle.textContent = state.storyTitle
+    playerSub.textContent = ttsEnabled ? 'Full-sentence narrator ON' : 'TTS off · peaceful reading'
+    prevChBtn.disabled = !hasTextChapters || activeTextChapterIdx <= 0
+    nextChBtn.disabled = !hasTextChapters || activeTextChapterIdx >= textChapters.length - 1
+    back15Btn.disabled = true
+    fwd30Btn.disabled = true
+    playMainBtn.textContent = state.phase === 'playing' ? 'Pause' : 'Play'
+    chapterSelect.hidden = !hasTextChapters
+    sleepSelect.hidden = true
+    pairTextBtn.hidden = true
+    syncMinusBtn.hidden = true
+    syncPlusBtn.hidden = true
+
+    const total = Math.max(1, state.words.length)
+    const cur = Math.min(total, Math.max(0, state.spokenWordIndex + 1))
+    if (!isScrubbing) {
+      scrubEl.max = String(total)
+      scrubEl.value = String(cur)
+      timeCurEl.textContent = `${cur}`
+      timeDurEl.textContent = `${total}`
+    }
+  }
 }
 
 function syncHud(): void {
   scoreEl.textContent = String(state.score)
   comboEl.textContent = `${state.combo}x`
-  const done = Math.min(state.words.length, Math.max(0, state.spokenWordIndex + 1))
-  wordsEl.textContent = `${done}/${state.words.length}`
-  livesEl.textContent = state.mode === 'read' ? '∞' : String(state.lives)
-  const pct = state.words.length > 0 ? Math.round((done / state.words.length) * 100) : 0
-  progressEl.style.width = `${pct}%`
+  const isAudio = activeAudiobook !== null && activeAudioChapters.length > 0
+
+  if (isAudio) {
+    const dur = audioPlayer.duration || activeAudioChapters[activeAudioChapterIdx]?.durationSec || 1
+    const pct = Math.min(100, Math.round((audioPlayer.currentTime / Math.max(1, dur)) * 100))
+    wordsEl.textContent = `${pct}%`
+    progressEl.style.width = `${pct}%`
+    livesEl.textContent = '∞'
+  } else {
+    const done = Math.min(state.words.length, Math.max(0, state.spokenWordIndex + 1))
+    wordsEl.textContent = `${done}/${state.words.length}`
+    const pct = state.words.length > 0 ? Math.round((done / state.words.length) * 100) : 0
+    progressEl.style.width = `${pct}%`
+    livesEl.textContent = state.mode === 'read' ? '∞' : String(state.lives)
+  }
+
+  const recent = getMostRecentBookmark()
+  resumeBtn.hidden = !(state.phase === 'title' && !isAudio && recent)
+  if (!resumeBtn.hidden && recent) {
+    resumeBtn.textContent = `Resume ${recent.title.slice(0, 18)}`
+  }
 
   if (state.phase === 'title') {
     overlay.hidden = false
     overlayTitle.textContent = 'Diggity Run'
-    overlaySub.textContent = `${state.storyTitle} · jump word to word across the neon skyline.`
+    overlaySub.textContent = isAudio
+      ? `${activeAudiobook!.title} · Chapter ${activeAudioChapterIdx + 1}. Tap Play to start listening & gliding.`
+      : `${state.storyTitle} · natural phrases, zero robot voice by default. Open Library for real audiobooks.`
     startBtn.textContent = 'Play'
     bookBtn.hidden = false
   } else if (state.phase === 'paused') {
     overlay.hidden = false
     overlayTitle.textContent = 'Paused'
-    overlaySub.textContent = 'Press P or tap Resume to keep reading.'
+    overlaySub.textContent = 'Press P or tap Resume to keep going.'
     startBtn.textContent = 'Resume'
     bookBtn.hidden = false
   } else if (state.phase === 'over') {
     overlay.hidden = false
     overlayTitle.textContent = 'Out of Lives'
-    overlaySub.textContent = `Score ${state.score} · ${done} words read · Best streak ${state.maxCombo}x`
+    overlaySub.textContent = `Score ${state.score} · Best streak ${state.maxCombo}x · Try Read Mode or an Audiobook for endless chill play.`
     startBtn.textContent = 'Try again'
     bookBtn.hidden = false
   } else if (state.phase === 'finished') {
     overlay.hidden = false
-    overlayTitle.textContent = 'Book Complete!'
+    const hasNext = textChapters.length > 1 && activeTextChapterIdx + 1 < textChapters.length
+    overlayTitle.textContent = hasNext ? 'Chapter Complete!' : 'Book Complete!'
     overlaySub.textContent = `Score ${state.score} · ${state.stars} stars · Best streak ${state.maxCombo}x`
-    startBtn.textContent = 'Read again'
+    startBtn.textContent = hasNext ? 'Next chapter' : 'Read again'
     bookBtn.hidden = false
   } else {
     overlay.hidden = true
   }
 }
 
-function restart(newStory?: StoryId, title?: string, text?: string, nextMode?: PlayMode): void {
-  cancelSpeech()
-  if (newStory) activeStory = newStory
-  if (title !== undefined) customLoadedTitle = title
-  if (text !== undefined) customLoadedText = text
+function populateChapterSelectForAudio(): void {
+  chapterSelect.innerHTML = ''
+  activeAudioChapters.forEach((ch, idx) => {
+    const opt = document.createElement('option')
+    opt.value = String(idx)
+    const dur = ch.durationSec > 0 ? ` (${formatClock(ch.durationSec)})` : ''
+    opt.textContent = `${idx + 1}. ${ch.title.slice(0, 26)}${dur}`
+    if (idx === activeAudioChapterIdx) opt.selected = true
+    chapterSelect.append(opt)
+  })
+}
+
+function populateChapterSelectForText(): void {
+  chapterSelect.innerHTML = ''
+  textChapters.forEach((ch, idx) => {
+    const opt = document.createElement('option')
+    opt.value = String(idx)
+    opt.textContent = `${idx + 1}. ${ch.title.slice(0, 26)}`
+    if (idx === activeTextChapterIdx) opt.selected = true
+    chapterSelect.append(opt)
+  })
+}
+
+function rebuildAudioCues(durationSec: number): void {
+  if (pairedTextRaw.trim()) {
+    const phrases = splitIntoPhrases(pairedTextRaw, { minWords: 2, maxWords: 4, maxChars: 26 })
+    pairedBaseCues = estimatePhraseTimings(phrases, { durationSec, introSec: 0, offsetSec: 0 })
+    state.cues = shiftCues(pairedBaseCues, syncOffsetSec)
+  } else {
+    pairedBaseCues = []
+    state.cues = buildBeatCues(durationSec, 2.05)
+  }
+  state.words = state.cues.map((c) => c.text)
+  state.timeSynced = true
+  syncPlatformsToClock(state, audioPlayer.currentTime, true)
+}
+
+function loadAudiobookChapter(chapterIdx: number, startSec = 0, autoPlay = true): void {
+  if (!activeAudiobook || !activeAudioChapters[chapterIdx]) return
+  narrator.cancel()
+  activeAudioChapterIdx = chapterIdx
+  activeStory = 'audiobook'
+  const ch = activeAudioChapters[chapterIdx]!
+  const dur = ch.durationSec > 0 ? ch.durationSec : 1800
+
+  pairedTextRaw = ''
+  pairedBaseCues = []
+  syncOffsetSec = 0
+
+  const cues = buildBeatCues(dur, 2.05)
+  state = createInitialState({
+    hero: state.hero,
+    mode: 'read',
+    storyId: 'audiobook',
+    customTitle: `${activeAudiobook.title} · ${ch.title}`,
+    bestScore: Math.max(state.bestScore, prefs.bestScore),
+    cues,
+    timeSynced: true,
+    autoJump: state.autoJump,
+  })
+  if (autoPlay) state.phase = 'playing'
+  trailHistory.length = 0
+
+  populateChapterSelectForAudio()
+  audioPlayer.load(ch.url, { startSec, playbackRate, autoPlay })
+  syncUrl()
+  syncControls()
+  syncPlayerDock()
+  syncHud()
+  statusEl.textContent = `Loaded ${activeAudiobook.title}, ${ch.title}.`
+}
+
+async function openAudiobook(book: AudiobookEntry, autoStart = false): Promise<void> {
+  activeAudiobook = book
+  if (book.suggestedTheme && !params.get('theme')) applyTheme(book.suggestedTheme)
+  abChapterBox.hidden = false
+  abList.hidden = true
+  abSelectedTitle.textContent = `${book.title} — loading chapters...`
+  abChapterList.innerHTML = ''
+  try {
+    const chapters = await fetchAudiobookChapters(book.id)
+    if (chapters.length === 0) {
+      abSelectedTitle.textContent = `${book.title} — no MP3 chapters found`
+      return
+    }
+    activeAudioChapters = chapters
+    abSelectedTitle.textContent = `${book.title} (${chapters.length} chapters)`
+    const mark = loadBookmark(book.id)
+
+    if (autoStart) {
+      const startCh = mark && mark.chapterIndex < chapters.length ? mark.chapterIndex : 0
+      const startTime = mark && mark.chapterIndex === startCh ? mark.timeSec : 0
+      loadAudiobookChapter(startCh, startTime, true)
+      bookDialog.close()
+      return
+    }
+
+    if (mark && mark.chapterIndex < chapters.length) {
+      const resumeRow = document.createElement('button')
+      resumeRow.type = 'button'
+      resumeRow.className = 'chapter-btn'
+      const resumeTitle = document.createElement('strong')
+      resumeTitle.textContent = `Resume: ${mark.chapterTitle}`
+      const resumeTime = document.createElement('small')
+      resumeTime.textContent = formatClock(mark.timeSec)
+      resumeRow.append(resumeTitle, resumeTime)
+      resumeRow.addEventListener('click', () => {
+        loadAudiobookChapter(mark.chapterIndex, mark.timeSec, true)
+        bookDialog.close()
+      })
+      abChapterList.append(resumeRow)
+    }
+
+    for (const ch of chapters) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'chapter-btn'
+      const label = document.createElement('span')
+      label.textContent = `${ch.index + 1}. ${ch.title}`
+      const meta = document.createElement('small')
+      meta.textContent = ch.durationSec > 0 ? formatClock(ch.durationSec) : 'MP3'
+      btn.append(label, meta)
+      btn.addEventListener('click', () => {
+        loadAudiobookChapter(ch.index, 0, true)
+        bookDialog.close()
+      })
+      abChapterList.append(btn)
+    }
+  } catch {
+    abSelectedTitle.textContent = `Could not reach Archive.org for "${book.title}".`
+  }
+}
+
+function renderAudiobookCards(books: readonly AudiobookEntry[]): void {
+  abList.innerHTML = ''
+  if (books.length === 0) {
+    abStatus.textContent = 'No matching audiobooks found. Try another title or author.'
+    return
+  }
+  for (const book of books) {
+    const card = document.createElement('button')
+    card.type = 'button'
+    card.className = 'ab-card'
+    const mark = loadBookmark(book.id)
+
+    const title = document.createElement('strong')
+    title.textContent = book.title
+    const author = document.createElement('span')
+    author.textContent = book.author
+    const foot = document.createElement('div')
+    foot.className = 'ab-foot'
+    const rt = document.createElement('span')
+    rt.textContent = book.runtimeLabel
+    foot.append(rt)
+    if (mark) {
+      const badge = document.createElement('span')
+      badge.className = 'ab-resume-pill'
+      badge.textContent = `Ch.${mark.chapterIndex + 1} · ${formatClock(mark.timeSec)}`
+      foot.append(badge)
+    }
+    card.append(title, author, foot)
+    card.addEventListener('click', () => {
+      void openAudiobook(book, false)
+    })
+    abList.append(card)
+  }
+}
+
+function restartTextMode(
+  newStory?: StoryId,
+  title?: string,
+  text?: string,
+  chapterIdx = 0,
+  nextMode?: PlayMode,
+): void {
+  audioPlayer.stop()
+  narrator.cancel()
+  activeAudiobook = null
+  activeAudioChapters = []
+  pairedTextRaw = ''
+  pairedBaseCues = []
+  syncOffsetSec = 0
+
   if (state.bestScore > (bestByMode.get(state.mode) ?? 0)) {
     bestByMode.set(state.mode, state.bestScore)
   }
   const targetMode = nextMode ?? state.mode
+
+  if (newStory) activeStory = newStory
+  if (title !== undefined) customLoadedTitle = title
+  if (text !== undefined) {
+    customLoadedText = text
+    textChapters = splitIntoChapters(text, 750)
+    activeTextChapterIdx = Math.max(0, Math.min(textChapters.length - 1, chapterIdx))
+  } else if (newStory && newStory !== 'library' && newStory !== 'custom') {
+    textChapters = []
+    activeTextChapterIdx = 0
+  }
+
+  const chapterText = textChapters.length > 0
+    ? (textChapters[activeTextChapterIdx]?.text ?? customLoadedText)
+    : (activeStory === 'library' || activeStory === 'custom' ? customLoadedText : undefined)
+  const displayTitle = textChapters.length > 1
+    ? `${customLoadedTitle} · ${textChapters[activeTextChapterIdx]!.title}`
+    : customLoadedTitle
+
   state = createInitialState({
     hero: state.hero,
     mode: targetMode,
     storyId: activeStory,
-    customTitle: customLoadedTitle,
-    customText: activeStory === 'library' ? customLoadedText : customText.value,
+    customTitle: displayTitle,
+    customText: chapterText,
     bestScore: bestByMode.get(targetMode) ?? 0,
+    usePhrases: true,
+    autoJump: state.autoJump,
   })
   trailHistory.length = 0
+
+  narrator.setScript(splitIntoSentences(chapterText ?? ''), 0)
+  if (textChapters.length > 1) populateChapterSelectForText()
+
   syncUrl()
   syncControls()
+  syncPlayerDock()
   syncHud()
   statusEl.textContent = `${state.storyTitle} ready.`
 }
 
-// Starfield with Nyan-style twinkle cross-stars
-const stars = Array.from({ length: 68 }, (_, i) => ({
-  x: (i * 197.3) % WORLD_W,
-  y: ((i * 83.7) % 250) + 14,
-  size: i % 5 === 0 ? 7 : i % 3 === 0 ? 4 : 2.5,
-  cross: i % 5 === 0,
-  phase: i * 0.9,
-}))
+function pairTextWithCurrentAudiobook(rawText: string, label: string): void {
+  if (!activeAudiobook) return
+  pairedTextRaw = rawText
+  const dur = audioPlayer.duration || activeAudioChapters[activeAudioChapterIdx]?.durationSec || 600
+  syncOffsetSec = 0
+  rebuildAudioCues(dur)
+  syncPlayerDock()
+  syncHud()
+  statusEl.textContent = `Paired "${label}" with ${activeAudiobook.title}. Use Sync −2s/+2s to fine-tune.`
+}
 
-const farTowers = Array.from({ length: 22 }, (_, i) => ({
-  x: i * 54,
-  w: 36 + (i * 17) % 28,
-  h: 72 + (i * 39) % 126,
-}))
+// Library tabs
+function switchLibTab(tab: 'audio' | 'text' | 'settings'): void {
+  bookDialog.querySelectorAll<HTMLButtonElement>('.lib-tab').forEach((btn) => {
+    btn.setAttribute('aria-selected', String(btn.dataset.tab === tab))
+  })
+  document.querySelector<HTMLElement>('#tab-audio')!.hidden = tab !== 'audio'
+  document.querySelector<HTMLElement>('#tab-text')!.hidden = tab !== 'text'
+  document.querySelector<HTMLElement>('#tab-settings')!.hidden = tab !== 'settings'
+}
 
-const nearTowers = Array.from({ length: 16 }, (_, i) => ({
-  x: i * 76,
-  w: 48 + (i * 23) % 34,
-  h: 98 + (i * 47) % 142,
-  windows: i % 3 !== 0,
-}))
+bookDialog.querySelectorAll<HTMLButtonElement>('.lib-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    switchLibTab(btn.dataset.tab as 'audio' | 'text' | 'settings')
+  })
+})
 
-function drawBackground(): void {
-  const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H)
-  sky.addColorStop(0, '#101447')
-  sky.addColorStop(0.5, '#2b1b6d')
-  sky.addColorStop(1, '#120d36')
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+function openLibrary(tab: 'audio' | 'text' | 'settings' = 'audio'): void {
+  abChapterBox.hidden = true
+  abList.hidden = false
+  renderAudiobookCards(CURATED_AUDIOBOOKS)
+  switchLibTab(tab)
+  syncControls()
+  ask(bookDialog)
+}
 
-  // Soft neon nebula glows
-  const glowA = ctx.createRadialGradient(WORLD_W * 0.28, 120, 10, WORLD_W * 0.28, 120, 260)
-  glowA.addColorStop(0, 'rgba(255, 94, 168, 0.22)')
-  glowA.addColorStop(1, 'rgba(255, 94, 168, 0)')
-  ctx.fillStyle = glowA
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+// Archive.org Audiobook Search
+async function runAudioSearch(): Promise<void> {
+  const q = abQuery.value.trim()
+  abChapterBox.hidden = true
+  abList.hidden = false
+  if (!q) {
+    abStatus.textContent = '12 curated classics ready to stream — zero downloads, no API key.'
+    renderAudiobookCards(CURATED_AUDIOBOOKS)
+    return
+  }
+  abStatus.textContent = `Searching Archive.org audiobooks for "${q}"...`
+  abList.innerHTML = ''
+  try {
+    const hits = await searchAudiobooks(q)
+    abStatus.textContent = hits.length > 0
+      ? `Found ${hits.length} human-read audiobooks. Click any title to browse chapters:`
+      : `No audiobooks matched "${q}".`
+    renderAudiobookCards(hits)
+  } catch {
+    abStatus.textContent = 'Archive.org search unavailable right now. Pick a curated classic or try Full Text.'
+    renderAudiobookCards(CURATED_AUDIOBOOKS)
+  }
+}
 
-  const glowB = ctx.createRadialGradient(WORLD_W * 0.78, 95, 10, WORLD_W * 0.78, 95, 220)
-  glowB.addColorStop(0, 'rgba(56, 189, 248, 0.22)')
-  glowB.addColorStop(1, 'rgba(56, 189, 248, 0)')
-  ctx.fillStyle = glowB
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+abSearchBtn.addEventListener('click', () => { void runAudioSearch() })
+abQuery.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); void runAudioSearch() }
+})
+abBackListBtn.addEventListener('click', () => {
+  abChapterBox.hidden = true
+  abList.hidden = false
+})
 
-  // Glowing crescent moon
-  ctx.save()
-  ctx.shadowColor = '#fde047'
-  ctx.shadowBlur = 24
-  ctx.fillStyle = '#fef08a'
-  ctx.beginPath()
-  ctx.arc(WORLD_W - 116, 98, 28, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-  ctx.fillStyle = '#181552'
-  ctx.beginPath()
-  ctx.arc(WORLD_W - 104, 90, 24, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Twinkling Nyan stars
-  for (const s of stars) {
-    const sx = ((s.x - state.scrollX * 0.06) % WORLD_W + WORLD_W) % WORLD_W
-    const alpha = 0.4 + 0.55 * Math.sin(state.animTime * 3 + s.phase)
-    ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`
-    if (s.cross) {
-      const r = s.size * (0.7 + 0.3 * Math.sin(state.animTime * 4 + s.phase))
-      ctx.fillRect(sx - r, s.y - 1.2, r * 2, 2.4)
-      ctx.fillRect(sx - 1.2, s.y - r, 2.4, r * 2)
-    } else {
-      ctx.beginPath()
-      ctx.arc(sx, s.y, s.size / 2, 0, Math.PI * 2)
-      ctx.fill()
+// Wikisource Full-Text Search
+async function runWikisourceSearch(): Promise<void> {
+  const q = wsQuery.value.trim()
+  if (!q) return
+  wsStatus.textContent = `Searching Wikisource for "${q}"...`
+  wsResults.innerHTML = ''
+  try {
+    const hits = await searchWikisource(q)
+    if (hits.length === 0) {
+      wsStatus.textContent = `No matches for "${q}". Try adding a chapter number.`
+      return
     }
-  }
-
-  // Soft layered clouds
-  ctx.fillStyle = 'rgba(224, 231, 255, 0.2)'
-  for (let i = 0; i < 6; i++) {
-    const cx = ((i * 210 - state.scrollX * 0.12) % (WORLD_W + 260) + (WORLD_W + 260)) % (WORLD_W + 260) - 130
-    const cy = 315 + (i % 2) * 28
-    ctx.beginPath()
-    ctx.roundRect(cx, cy, 138, 44, 22)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(cx + 42, cy, 24, 0, Math.PI * 2)
-    ctx.arc(cx + 82, cy - 8, 30, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  // Far skyline
-  ctx.fillStyle = '#28266d'
-  for (const t of farTowers) {
-    const tx = ((t.x - state.scrollX * 0.2) % (WORLD_W + 220) + (WORLD_W + 220)) % (WORLD_W + 220) - 80
-    ctx.fillRect(tx, WORLD_H - t.h - 46, t.w, t.h + 46)
-  }
-
-  // Near skyline
-  for (const t of nearTowers) {
-    const tx = ((t.x - state.scrollX * 0.36) % (WORLD_W + 260) + (WORLD_W + 260)) % (WORLD_W + 260) - 100
-    ctx.fillStyle = '#151544'
-    ctx.fillRect(tx, WORLD_H - t.h - 24, t.w, t.h + 24)
-    if (t.windows) {
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.42)'
-      for (let wy = WORLD_H - t.h - 8; wy < WORLD_H - 46; wy += 20) {
-        for (let wx = 10; wx < t.w - 14; wx += 14) {
-          if (Math.round(wx + wy + t.w) % 3 !== 0) {
-            ctx.fillRect(tx + wx, wy, 5, 8)
+    wsStatus.textContent = activeAudiobook
+      ? `Tap any page to pair read-along phrases with "${activeAudiobook.title}":`
+      : `Found ${hits.length} public-domain pages. Tap any one to play:`
+    for (const hit of hits) {
+      const btn = document.createElement('button')
+      btn.type = 'button'
+      btn.className = 'library-result-btn'
+      const span = document.createElement('span')
+      const strong = document.createElement('strong')
+      strong.textContent = hit.title
+      const small = document.createElement('small')
+      small.textContent = hit.snippet.slice(0, 72)
+      span.append(strong, document.createElement('br'), small)
+      const sz = document.createElement('small')
+      sz.textContent = `${Math.max(1, Math.round(hit.size / 1000))} KB`
+      btn.append(span, sz)
+      btn.addEventListener('click', () => {
+        wsStatus.textContent = `Loading "${hit.title}"...`
+        void (async () => {
+          try {
+            const text = await fetchWikisourcePage(hit.title)
+            if (activeAudiobook) {
+              pairTextWithCurrentAudiobook(text, hit.title)
+            } else {
+              restartTextMode('library', hit.title, text, 0)
+            }
+            bookDialog.close()
+          } catch {
+            wsStatus.textContent = `Could not load "${hit.title}".`
           }
-        }
+        })()
+      })
+      wsResults.append(btn)
+    }
+  } catch {
+    wsStatus.textContent = 'Wikisource unavailable right now. Use built-in classics or paste text below.'
+  }
+}
+
+wsSearchBtn.addEventListener('click', () => { void runWikisourceSearch() })
+wsQuery.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') { e.preventDefault(); void runWikisourceSearch() }
+})
+
+// Local file drop / upload (.txt / .md / cue .json)
+async function handleUploadedFile(file: File): Promise<void> {
+  const content = await file.text()
+  const baseName = file.name.replace(/\.(txt|md|json)$/i, '')
+  if (file.name.toLowerCase().endsWith('.json')) {
+    try {
+      const cues = parseCueTrack(JSON.parse(content))
+      if (!cues) {
+        statusEl.textContent = 'Invalid cue JSON. Expected [[startSec, endSec, "phrase"], ...].'
+        return
       }
+      if (activeAudiobook) {
+        pairedBaseCues = cues
+        pairedTextRaw = ''
+        syncOffsetSec = 0
+        state.cues = cues
+        state.words = cues.map((c) => c.text)
+        state.timeSynced = true
+        syncPlatformsToClock(state, audioPlayer.currentTime, true)
+        statusEl.textContent = `Loaded exact cue track (${cues.length} phrases)!`
+        bookDialog.close()
+        return
+      }
+    } catch {
+      statusEl.textContent = 'Could not parse JSON cue file.'
+      return
     }
   }
-
-  ctx.fillStyle = '#090924'
-  ctx.fillRect(0, WORLD_H - 34, WORLD_W, 34)
-}
-
-function drawRainbowTrail(): void {
-  if (trailHistory.length < 2) return
-  ctx.save()
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  const bandH = 4.6
-  for (let b = 0; b < RAINBOW.length; b++) {
-    ctx.strokeStyle = RAINBOW[b]!
-    ctx.lineWidth = bandH
-    ctx.globalAlpha = 0.9
-    ctx.beginPath()
-    for (let i = 0; i < trailHistory.length; i++) {
-      const pt = trailHistory[i]!
-      const wave = Math.sin(state.animTime * 11 + i * 0.55) * 3
-      const py = pt.y + 8 + b * bandH + wave
-      if (i === 0) ctx.moveTo(pt.x, py)
-      else ctx.lineTo(pt.x, py)
-    }
-    ctx.stroke()
-  }
-  ctx.restore()
-}
-
-function drawHeroSprite(x: number, y: number): void {
-  if (state.invulnTimer > 0 && Math.floor(state.animTime * 16) % 2 === 0) return
-  const bob = state.grounded ? Math.sin(state.animTime * 16) * 2 : 0
-  const px = Math.round(x)
-  const py = Math.round(y + bob)
-  const legSwap = Math.floor(state.animTime * 12) % 2 === 0
-
-  // Subtle glow behind the hero
-  const aura = ctx.createRadialGradient(px + 34, py + 22, 8, px + 34, py + 22, 46)
-  aura.addColorStop(0, state.hero === 'kitty' ? 'rgba(255, 94, 168, 0.38)' : 'rgba(56, 189, 248, 0.35)')
-  aura.addColorStop(1, 'rgba(255, 94, 168, 0)')
-  ctx.fillStyle = aura
-  ctx.beginPath()
-  ctx.arc(px + 34, py + 22, 46, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Tail
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(px - 10, py + 16 + (legSwap ? -2 : 2), 14, 10)
-  ctx.fillStyle = state.hero === 'kitty' ? '#94a3b8' : '#d99b52'
-  ctx.fillRect(px - 8, py + 18 + (legSwap ? -2 : 2), 10, 6)
-
-  // Feet
-  ctx.fillStyle = state.hero === 'kitty' ? '#64748b' : '#b45309'
-  ctx.fillRect(px + (legSwap ? 8 : 12), py + 38, 9, 6)
-  ctx.fillRect(px + (legSwap ? 24 : 20), py + 38, 9, 6)
-  ctx.fillRect(px + (legSwap ? 40 : 44), py + 38, 9, 6)
-
-  // Pop-Tart crust & frosting (Nyan strawberry pink for Kitty, classic cyan for Diggity Dog!)
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(px + 2, py + 2, 46, 36)
-  ctx.fillStyle = '#f8cfa2'
-  ctx.fillRect(px + 5, py + 5, 40, 30)
-  ctx.fillStyle = state.hero === 'kitty' ? '#ff99cc' : '#38bdf8'
-  ctx.fillRect(px + 9, py + 9, 32, 22)
-
-  // Sprinkles!
-  const sprinkles = state.hero === 'kitty'
-    ? ([[13, 13, '#d946ef'], [21, 18, '#be185d'], [29, 12, '#ec4899'], [35, 22, '#f43f5e'], [17, 25, '#a21caf'], [27, 26, '#fde047']] as const)
-    : ([[13, 13, '#ec4899'], [21, 18, '#facc15'], [29, 12, '#c084fc'], [35, 22, '#f43f5e'], [17, 25, '#a855f7'], [27, 26, '#fde047']] as const)
-  for (const [sx, sy, col] of sprinkles) {
-    ctx.fillStyle = col
-    ctx.fillRect(px + sx, py + sy, 4, 4)
-  }
-
-  // Head
-  const hx = px + 34
-  const hy = py + 8
-  if (state.hero === 'kitty') {
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx + 2, hy - 8, 8, 10)
-    ctx.fillRect(hx + 20, hy - 8, 8, 10)
-    ctx.fillStyle = '#cbd5e1'
-    ctx.fillRect(hx + 4, hy - 5, 4, 6)
-    ctx.fillRect(hx + 22, hy - 5, 4, 6)
-    ctx.fillStyle = '#f472b6'
-    ctx.fillRect(hx + 5, hy - 3, 2, 3)
-    ctx.fillRect(hx + 23, hy - 3, 2, 3)
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 2, hy, 32, 26)
-    ctx.fillStyle = '#cbd5e1'
-    ctx.fillRect(hx + 1, hy + 3, 26, 20)
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 5, hy + 13, 5, 2)
-    ctx.fillRect(hx - 5, hy + 17, 5, 2)
-    ctx.fillRect(hx + 27, hy + 13, 5, 2)
-    ctx.fillRect(hx + 27, hy + 17, 5, 2)
+  if (activeAudiobook) {
+    pairTextWithCurrentAudiobook(content, baseName)
   } else {
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 2, hy, 34, 27)
-    ctx.fillStyle = '#fcd34d'
-    ctx.fillRect(hx + 1, hy + 3, 28, 21)
-    ctx.fillStyle = '#92400e'
-    ctx.fillRect(hx + 3, hy + 5, 10, 12)
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 8, hy + 4, 9, 20)
-    ctx.fillRect(hx + 27, hy + 4, 9, 20)
-    ctx.fillStyle = '#b45309'
-    ctx.fillRect(hx - 6, hy + 6, 6, 16)
-    ctx.fillRect(hx + 28, hy + 6, 6, 16)
+    restartTextMode('custom', baseName, content, 0)
   }
-
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(hx + 6, hy + 9, 5, 5)
-  ctx.fillRect(hx + 18, hy + 9, 5, 5)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(hx + 7, hy + 10, 2, 2)
-  ctx.fillRect(hx + 19, hy + 10, 2, 2)
-  ctx.fillStyle = '#fb7185'
-  ctx.fillRect(hx + 3, hy + 16, 4, 4)
-  ctx.fillRect(hx + 21, hy + 16, 4, 4)
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(hx + 13, hy + 14, 3, 3)
-  ctx.fillRect(hx + 9, hy + 18, 10, 2)
-  ctx.fillRect(hx + 13, hy + 19, 2, 3)
+  bookDialog.close()
 }
 
-function drawPlatforms(): void {
-  for (const plat of state.platforms) {
-    const px = plat.x
-    const py = plat.y
-    const active = plat.index === state.spokenWordIndex
+fileInput.addEventListener('change', () => {
+  const file = fileInput.files?.[0]
+  if (file) void handleUploadedFile(file)
+  fileInput.value = ''
+})
+fileDrop.addEventListener('dragover', (e) => {
+  e.preventDefault()
+  fileDrop.classList.add('drag-over')
+})
+fileDrop.addEventListener('dragleave', () => fileDrop.classList.remove('drag-over'))
+fileDrop.addEventListener('drop', (e) => {
+  e.preventDefault()
+  fileDrop.classList.remove('drag-over')
+  const file = e.dataTransfer?.files?.[0]
+  if (file) void handleUploadedFile(file)
+})
 
-    ctx.save()
-    // Active neon glow
-    if (active) {
-      ctx.shadowColor = '#facc15'
-      ctx.shadowBlur = 18
-    }
+// Built-in stories & pasted text
+bookDialog.querySelectorAll<HTMLButtonElement>('[data-story]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const id = btn.dataset.story as StoryId
+    restartTextMode(id)
+    bookDialog.close()
+  })
+})
+applyCustomBtn.addEventListener('click', () => {
+  if (!customText.value.trim()) return
+  restartTextMode('custom', 'Custom Book', customText.value, 0)
+  bookDialog.close()
+})
+wsPairCustomBtn.addEventListener('click', () => {
+  if (!customText.value.trim()) return
+  pairTextWithCurrentAudiobook(customText.value, 'Pasted Read-Along')
+  bookDialog.close()
+})
 
-    // Soft drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
-    ctx.beginPath()
-    ctx.roundRect(px + 3, py + 6, plat.width, plat.height, 10)
-    ctx.fill()
-
-    // Sleek glossy platform pill
-    const grad = ctx.createLinearGradient(0, py, 0, py + plat.height)
-    if (active) {
-      grad.addColorStop(0, '#9333ea')
-      grad.addColorStop(1, '#581c87')
-    } else if (plat.visited) {
-      grad.addColorStop(0, '#4c1d95')
-      grad.addColorStop(1, '#2e1065')
-    } else {
-      grad.addColorStop(0, '#6d28d9')
-      grad.addColorStop(1, '#3b0764')
-    }
-    ctx.fillStyle = grad
-    ctx.beginPath()
-    ctx.roundRect(px, py, plat.width, plat.height, 10)
-    ctx.fill()
-
-    // Subtle top sheen
-    ctx.fillStyle = active ? 'rgba(254, 240, 138, 0.35)' : 'rgba(255, 255, 255, 0.16)'
-    ctx.beginPath()
-    ctx.roundRect(px + 4, py + 3, plat.width - 8, 9, 5)
-    ctx.fill()
-
-    // Border
-    ctx.strokeStyle = active ? '#fde047' : 'rgba(196, 181, 253, 0.45)'
-    ctx.lineWidth = active ? 2.5 : 1.5
-    ctx.beginPath()
-    ctx.roundRect(px, py, plat.width, plat.height, 10)
-    ctx.stroke()
-    ctx.restore()
-
-    // RAZOR-SHARP word text!
-    ctx.fillStyle = active ? '#fef08a' : '#f8fafc'
-    ctx.font = '700 20px "Fredoka Variable", "Fredoka", system-ui, sans-serif'
-    ctx.textAlign = 'center'
-    ctx.textBaseline = 'middle'
-    ctx.fillText(plat.word, px + plat.width / 2, py + plat.height / 2 + 1, plat.width - 18)
-
-    // Floating collectible star
-    if (plat.hasStar && !plat.starTaken) {
-      const sx = px + plat.width / 2
-      const sy = py - 40 + Math.sin(state.animTime * 5 + plat.index) * 5
-      ctx.save()
-      ctx.shadowColor = '#fde047'
-      ctx.shadowBlur = 12
-      ctx.fillStyle = '#fde047'
-      ctx.beginPath()
-      ctx.arc(sx, sy, 7, 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#ffffff'
-      ctx.fillRect(sx - 1.5, sy - 11, 3, 22)
-      ctx.fillRect(sx - 11, sy - 1.5, 22, 3)
-      ctx.restore()
-    }
+// Controls & Player dock wiring
+function togglePlayPause(): void {
+  const isAudio = activeAudiobook !== null && activeAudioChapters.length > 0
+  if (state.phase === 'title') {
+    state = requestJump(state)
+    if (isAudio) void audioPlayer.play()
+    else if (ttsEnabled) narrator.start()
+  } else if (state.phase === 'playing') {
+    togglePause(state)
+    if (isAudio) audioPlayer.pause()
+    else narrator.pause()
+  } else if (state.phase === 'paused') {
+    togglePause(state)
+    if (isAudio) void audioPlayer.play()
+    else if (ttsEnabled) narrator.start()
+  } else if (state.phase === 'finished' && !isAudio && activeTextChapterIdx + 1 < textChapters.length) {
+    restartTextMode('custom', customLoadedTitle, customLoadedText, activeTextChapterIdx + 1)
+    state = requestJump(state)
+  } else {
+    restartCurrent()
   }
+  syncPlayerDock()
+  syncHud()
 }
 
-function drawCaptionBand(): void {
-  if (state.phase === 'title') return
-  const start = Math.max(0, state.spokenWordIndex - 3)
-  const end = Math.min(state.words.length, start + 11)
-  const tokens = state.words.slice(start, end)
-  ctx.save()
-  ctx.fillStyle = 'rgba(9, 11, 36, 0.8)'
-  ctx.beginPath()
-  ctx.roundRect(18, 14, WORLD_W - 36, 48, 12)
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.3)'
-  ctx.lineWidth = 1.5
-  ctx.stroke()
-
-  ctx.font = '600 18px "Inter Variable", "Inter", system-ui, sans-serif'
-  ctx.textBaseline = 'middle'
-  ctx.textAlign = 'left'
-  let cx = 36
-  for (let i = 0; i < tokens.length; i++) {
-    const idx = start + i
-    const w = tokens[i]!
-    ctx.fillStyle = idx === state.spokenWordIndex ? '#fde047' : idx < state.spokenWordIndex ? '#c4b5fd' : '#94a3b8'
-    ctx.font = idx === state.spokenWordIndex
-      ? '700 19px "Inter Variable", "Inter", system-ui, sans-serif'
-      : '500 17px "Inter Variable", "Inter", system-ui, sans-serif'
-    const tw = ctx.measureText(w + ' ').width
-    if (cx + tw > WORLD_W - 36) break
-    ctx.fillText(w, cx, 38)
-    cx += tw + (idx === state.spokenWordIndex ? 4 : 0)
+function restartCurrent(): void {
+  if (activeAudiobook && activeAudioChapters.length > 0) {
+    loadAudiobookChapter(activeAudioChapterIdx, 0, true)
+  } else {
+    restartTextMode(activeStory, customLoadedTitle || undefined, customLoadedText || undefined, activeTextChapterIdx)
   }
-  ctx.restore()
-}
-
-function drawParticles(): void {
-  for (const p of state.particles) {
-    ctx.globalAlpha = Math.max(0, p.life / p.maxLife)
-    ctx.fillStyle = p.color
-    ctx.beginPath()
-    ctx.arc(p.x, p.y, p.size / 2, 0, Math.PI * 2)
-    ctx.fill()
-  }
-  ctx.globalAlpha = 1
-}
-
-function render(): void {
-  ctx.save()
-  if (state.shakeTimer > 0) {
-    ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 8)
-  }
-  drawBackground()
-  drawRainbowTrail()
-  drawPlatforms()
-  drawHeroSprite(state.playerX, state.playerY)
-  drawParticles()
-  drawCaptionBand()
-  ctx.restore()
 }
 
 function triggerJump(): void {
   if (dialogOpen()) return
   if (state.phase === 'over' || state.phase === 'finished') {
-    restart()
+    togglePlayPause()
     return
   }
   if (state.phase === 'paused') {
-    togglePause(state)
-    syncHud()
+    togglePlayPause()
     return
   }
+  const wasTitle = state.phase === 'title'
   state = requestJump(state)
-  playTone(state.jumpsLeft === 1 ? 420 : 580, 0.08, 'triangle', 0.04)
+  if (wasTitle) {
+    if (activeAudiobook) void audioPlayer.play()
+    else if (ttsEnabled) narrator.start()
+  }
+  sfx.jump()
+  syncPlayerDock()
   syncHud()
 }
 
-let lastTime = performance.now()
-function loop(now: number): void {
-  const dt = (now - lastTime) / 1000
-  lastTime = now
-
-  if (!dialogOpen()) {
-    const events = stepGame(state, dt)
-    if (state.phase === 'playing') {
-      trailHistory.push({ x: state.playerX + 4, y: state.playerY + 4 })
-      for (const pt of trailHistory) pt.x -= state.speed * Math.min(0.05, dt)
-      if (trailHistory.length > 26) trailHistory.shift()
-    }
-    if (events.jumped) playTone(380, 0.07, 'square', 0.03)
-    if (events.doubleJumped) playTone(560, 0.09, 'triangle', 0.04)
-    if (events.starCollected) playTone(760, 0.12, 'triangle', 0.05)
-    if (events.fell) playTone(160, 0.2, 'sawtooth', 0.05)
-    if (events.finished) playTone(880, 0.3, 'triangle', 0.06)
-    for (const word of events.spokenWords) speakWord(word)
-    if (events.spokenWords.length || events.landed || events.starCollected || events.fell || events.finished) {
-      syncHud()
-    }
-  }
-
-  render()
-  requestAnimationFrame(loop)
-}
-
-// Public-domain Library search via PoetryDB (free, no API key, CORS *)
-interface PoetryHit {
-  title: string
-  author: string
-  lines: string[]
-}
-
-async function searchLibrary(rawQuery: string, byAuthor = false): Promise<void> {
-  const query = rawQuery.trim()
-  if (!query) return
-  libStatus.textContent = `Searching public-domain library for "${query}"...`
-  libResults.innerHTML = ''
-  try {
-    const endpoint = byAuthor
-      ? `https://poetrydb.org/author/${encodeURIComponent(query)}/title,author,lines`
-      : `https://poetrydb.org/title/${encodeURIComponent(query)}/title,author,lines`
-    const res = await fetch(endpoint)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const data = await res.json() as PoetryHit[] | { status?: number }
-    if (!Array.isArray(data) || data.length === 0) {
-      // Fall back to author search
-      if (!byAuthor) {
-        await searchLibrary(query, true)
-        return
-      }
-      libStatus.textContent = `No matches for "${query}". Try Shakespeare, Poe, Dickinson, or Blake.`
-      return
-    }
-    const items = data.slice(0, 12)
-    libStatus.textContent = `Found ${items.length} free public-domain works. Tap any one to play:`
-    for (const item of items) {
-      const btn = document.createElement('button')
-      btn.type = 'button'
-      btn.className = 'library-result-btn'
-      const text = item.lines.filter((l) => l.trim().length > 0).join(' ')
-      const wordCount = text.split(/\s+/).length
-      btn.innerHTML = `<span><strong>${item.title}</strong><br><small>${item.author}</small></span><small>${wordCount} words</small>`
-      btn.addEventListener('click', () => {
-        restart('library', `${item.title} — ${item.author}`, text)
-        bookDialog.close()
-      })
-      libResults.append(btn)
-    }
-  } catch {
-    libStatus.textContent = 'Library unavailable right now. Pick any built-in classic above or paste custom text.'
-  }
-}
-
-libSearchBtn.addEventListener('click', () => { void searchLibrary(libQuery.value) })
-libQuery.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); void searchLibrary(libQuery.value) }
-})
-bookDialog.querySelectorAll<HTMLButtonElement>('[data-author]').forEach((chip) => {
-  chip.addEventListener('click', () => {
-    const author = chip.dataset.author!
-    libQuery.value = author
-    void searchLibrary(author, true)
-  })
+startBtn.addEventListener('click', togglePlayPause)
+playMainBtn.addEventListener('click', togglePlayPause)
+bookBtn.addEventListener('click', () => openLibrary('audio'))
+bookOpenBtn.addEventListener('click', () => openLibrary('audio'))
+libCloseX.addEventListener('click', () => bookDialog.close())
+resumeBtn.addEventListener('click', () => {
+  const recent = getMostRecentBookmark()
+  if (!recent) return
+  const curated = CURATED_AUDIOBOOKS.find((b) => b.id === recent.bookId)
+  void openAudiobook(
+    curated ?? { id: recent.bookId, title: recent.title, author: recent.author, runtimeLabel: '' },
+    true,
+  )
 })
 
+prevChBtn.addEventListener('click', () => {
+  if (activeAudiobook && activeAudioChapterIdx > 0) {
+    loadAudiobookChapter(activeAudioChapterIdx - 1, 0, true)
+  } else if (textChapters.length > 1 && activeTextChapterIdx > 0) {
+    restartTextMode('custom', customLoadedTitle, customLoadedText, activeTextChapterIdx - 1)
+  }
+})
+nextChBtn.addEventListener('click', () => {
+  if (activeAudiobook && activeAudioChapterIdx + 1 < activeAudioChapters.length) {
+    loadAudiobookChapter(activeAudioChapterIdx + 1, 0, true)
+  } else if (textChapters.length > 1 && activeTextChapterIdx + 1 < textChapters.length) {
+    restartTextMode('custom', customLoadedTitle, customLoadedText, activeTextChapterIdx + 1)
+  }
+})
+back15Btn.addEventListener('click', () => { audioPlayer.skip(-15); syncPlayerDock() })
+fwd30Btn.addEventListener('click', () => { audioPlayer.skip(30); syncPlayerDock() })
+
+scrubEl.addEventListener('input', () => {
+  isScrubbing = true
+  const val = Number(scrubEl.value)
+  if (activeAudiobook) timeCurEl.textContent = formatClock(val)
+  else timeCurEl.textContent = String(Math.round(val))
+})
+scrubEl.addEventListener('change', () => {
+  const val = Number(scrubEl.value)
+  if (activeAudiobook) {
+    audioPlayer.seek(val)
+    syncPlatformsToClock(state, val)
+  }
+  isScrubbing = false
+  syncPlayerDock()
+})
+
+rateSelect.addEventListener('change', () => {
+  playbackRate = Number(rateSelect.value) || 1
+  audioPlayer.setPlaybackRate(playbackRate)
+  savePrefs({ playbackRate })
+})
+textRateSelect.addEventListener('change', () => {
+  textReadRate = Number(textRateSelect.value) || 1
+  narrator.configure({ rate: textReadRate })
+})
+chapterSelect.addEventListener('change', () => {
+  const idx = Number(chapterSelect.value)
+  if (!Number.isInteger(idx)) return
+  if (activeAudiobook) loadAudiobookChapter(idx, 0, true)
+  else if (textChapters.length > 1) restartTextMode('custom', customLoadedTitle, customLoadedText, idx)
+})
+syncMinusBtn.addEventListener('click', () => {
+  syncOffsetSec -= 2
+  state.cues = shiftCues(pairedBaseCues, syncOffsetSec)
+  syncPlatformsToClock(state, audioPlayer.currentTime)
+  syncPlayerDock()
+})
+syncPlusBtn.addEventListener('click', () => {
+  syncOffsetSec += 2
+  state.cues = shiftCues(pairedBaseCues, syncOffsetSec)
+  syncPlatformsToClock(state, audioPlayer.currentTime)
+  syncPlayerDock()
+})
+pairTextBtn.addEventListener('click', () => {
+  if (activeAudiobook?.wikisourceHint) wsQuery.value = activeAudiobook.wikisourceHint
+  else if (activeAudiobook) wsQuery.value = `${activeAudiobook.title} Chapter 1`
+  openLibrary('text')
+})
+sleepSelect.addEventListener('change', () => {
+  const v = sleepSelect.value
+  audioPlayer.setSleepMinutes(v === 'chapter' ? 'chapter' : Number(v) || 0)
+})
+
+// Settings tab
+optTheme.addEventListener('change', () => applyTheme(optTheme.value as SkyThemeId))
+optCaptions.addEventListener('change', () => {
+  showCaptions = optCaptions.checked
+  savePrefs({ showCaptions })
+})
+optSfx.addEventListener('change', () => {
+  sfxEnabled = optSfx.checked
+  sfx.setEnabled(sfxEnabled)
+  savePrefs({ sfxEnabled })
+  syncControls()
+})
+optTts.addEventListener('change', () => {
+  ttsEnabled = optTts.checked
+  narrator.configure({ enabled: ttsEnabled })
+  if (ttsEnabled && !activeAudiobook && state.phase === 'playing') narrator.start()
+  savePrefs({ ttsEnabled })
+  syncPlayerDock()
+})
+optVoice.addEventListener('change', () => {
+  ttsVoice = optVoice.value
+  narrator.configure({ voiceName: ttsVoice })
+  savePrefs({ ttsVoice })
+})
+
+// Topbar & HUD controls
+kittyBtn.addEventListener('click', () => { state.hero = 'kitty'; syncUrl(); syncControls() })
+dogBtn.addEventListener('click', () => { state.hero = 'dog'; syncUrl(); syncControls() })
+modeToggle.addEventListener('click', () => {
+  const nextMode: PlayMode = state.mode === 'read' ? 'run' : 'read'
+  if (state.timeSynced) {
+    state.mode = nextMode
+    syncUrl()
+    syncControls()
+    syncHud()
+    return
+  }
+  const keepPlaying = state.phase === 'playing'
+  restartTextMode(undefined, undefined, undefined, activeTextChapterIdx, nextMode)
+  if (keepPlaying) {
+    state.phase = 'playing'
+    syncHud()
+  }
+})
+autoJumpBtn.addEventListener('click', () => {
+  state.autoJump = !state.autoJump
+  savePrefs({ autoJump: state.autoJump })
+  syncControls()
+})
+sfxBtn.addEventListener('click', () => {
+  sfxEnabled = !sfxEnabled
+  sfx.setEnabled(sfxEnabled)
+  savePrefs({ sfxEnabled })
+  syncControls()
+})
+themeBtn.addEventListener('click', () => {
+  const next = SKY_THEME_ORDER[(SKY_THEME_ORDER.indexOf(themeId) + 1) % SKY_THEME_ORDER.length]!
+  applyTheme(next)
+})
+pauseBtn.addEventListener('click', togglePlayPause)
+restartBtn.addEventListener('click', () => {
+  if (state.phase === 'title') return
+  ask(restartDialog)
+})
+restartDialog.addEventListener('close', () => {
+  if (restartDialog.returnValue === 'restart') restartCurrent()
+})
+
+// Keyboard & Pointer controls
 window.addEventListener('keydown', (e) => {
   if (dialogOpen()) return
   if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
@@ -675,14 +1020,26 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
     setFastDrop(state, true)
   } else if (e.code === 'KeyP') {
-    togglePause(state)
-    if (state.phase === 'paused') cancelSpeech()
-    syncHud()
+    togglePlayPause()
   } else if (e.code === 'KeyB') {
-    ask(bookDialog)
+    openLibrary('audio')
+  } else if (e.code === 'KeyA') {
+    state.autoJump = !state.autoJump
+    savePrefs({ autoJump: state.autoJump })
+    syncControls()
+  } else if (e.code === 'KeyM') {
+    sfxEnabled = !sfxEnabled
+    sfx.setEnabled(sfxEnabled)
+    savePrefs({ sfxEnabled })
+    syncControls()
+  } else if (e.key === '[' && activeAudiobook) {
+    audioPlayer.skip(-15)
+    syncPlayerDock()
+  } else if (e.key === ']' && activeAudiobook) {
+    audioPlayer.skip(30)
+    syncPlayerDock()
   }
 })
-
 window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowDown' || e.code === 'KeyS') setFastDrop(state, false)
 })
@@ -693,64 +1050,94 @@ canvas.addEventListener('pointerdown', (e) => {
   triggerJump()
 })
 
-startBtn.addEventListener('click', () => {
-  if (state.phase === 'over' || state.phase === 'finished') restart()
-  else if (state.phase === 'paused') { togglePause(state); syncHud() }
-  else triggerJump()
-})
+// Main loop (audio.currentTime is master clock in Audiobook mode!)
+let lastTime = performance.now()
+let lastUiSync = 0
+function loop(now: number): void {
+  const dt = (now - lastTime) / 1000
+  lastTime = now
 
-bookBtn.addEventListener('click', () => ask(bookDialog))
-bookOpenBtn.addEventListener('click', () => ask(bookDialog))
+  const snap = audioPlayer.sample()
+  const isAudio = activeAudiobook !== null && activeAudioChapters.length > 0
 
-bookDialog.querySelectorAll<HTMLButtonElement>('[data-story]').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const id = btn.dataset.story as StoryId
-    restart(id)
-    bookDialog.close()
+  if (isAudio && snap.duration > 0 && state.cues.length > 0) {
+    const lastCue = state.cues[state.cues.length - 1]!
+    if (Math.abs(lastCue.endSec - snap.duration) > 15 && pairedBaseCues.length === 0) {
+      rebuildAudioCues(snap.duration)
+    }
+  }
+
+  if (!dialogOpen()) {
+    const externalClock = isAudio ? snap.currentTime : undefined
+    const pauseForBuffer = isAudio && state.phase === 'playing' && snap.status === 'loading'
+    if (!pauseForBuffer) {
+      const events = stepGame(state, dt, externalClock)
+      if (state.phase === 'playing') {
+        trailHistory.push({ x: state.playerX + 4, y: state.playerY + 4 })
+        for (const pt of trailHistory) pt.x -= state.speed * Math.min(0.05, dt)
+        if (trailHistory.length > 28) trailHistory.shift()
+      }
+      if (events.doubleJumped) sfx.doubleJump()
+      if (events.landed) sfx.land()
+      if (events.starCollected) sfx.star(state.combo)
+      if (events.fell) sfx.bounce()
+      if (events.finished) sfx.finish()
+      if (state.bestScore > (bestByMode.get(state.mode) ?? 0)) {
+        bestByMode.set(state.mode, state.bestScore)
+      }
+      if (state.bestScore > prefs.bestScore) {
+        prefs.bestScore = state.bestScore
+        savePrefs({ bestScore: state.bestScore })
+      }
+      if (events.spokenWords.length || events.landed || events.starCollected || events.fell || events.finished) {
+        syncHud()
+      }
+    }
+  }
+
+  if (isAudio && now - lastBookmarkSaveAt > 5000 && snap.currentTime > 3) {
+    lastBookmarkSaveAt = now
+    saveBookmark({
+      bookId: activeAudiobook!.id,
+      title: activeAudiobook!.title,
+      author: activeAudiobook!.author,
+      chapterIndex: activeAudioChapterIdx,
+      chapterTitle: activeAudioChapters[activeAudioChapterIdx]?.title ?? `Chapter ${activeAudioChapterIdx + 1}`,
+      timeSec: snap.currentTime,
+      durationSec: snap.duration || activeAudioChapters[activeAudioChapterIdx]?.durationSec || 0,
+      syncOffsetSec,
+      updatedAt: Date.now(),
+    })
+  }
+
+  if (now - lastUiSync > 250) {
+    lastUiSync = now
+    syncPlayerDock()
+    if (isAudio) syncHud()
+  }
+
+  renderFrame(ctx, state, {
+    themeId,
+    energy: snap.energy,
+    bands: snap.bands,
+    showCaptions,
+    isAudiobook: isAudio,
+    chapterTitle: isAudio
+      ? (activeAudioChapters[activeAudioChapterIdx]?.title ?? activeAudiobook!.title)
+      : state.storyTitle,
+    audioStatus: snap.status === 'playing' ? 'LIVE AUDIO' : snap.status === 'loading' ? 'BUFFERING' : 'PAUSED',
+    syncLabel: isAudio
+      ? (pairedBaseCues.length > 0 ? `SYNC ${syncOffsetSec >= 0 ? '+' : ''}${syncOffsetSec}s` : 'AUDIO CLOCK')
+      : '',
+    trailHistory,
   })
-})
 
-bookDialog.addEventListener('close', () => {
-  readRate = Number(rateSelect.value) || 1.0
-  if (bookDialog.returnValue === 'apply' && customText.value.trim()) {
-    restart('custom', 'Custom Text', customText.value)
-  }
-})
+  requestAnimationFrame(loop)
+}
 
-kittyBtn.addEventListener('click', () => { state.hero = 'kitty'; syncUrl(); syncControls() })
-dogBtn.addEventListener('click', () => { state.hero = 'dog'; syncUrl(); syncControls() })
-modeToggle.addEventListener('click', () => {
-  const nextMode: PlayMode = state.mode === 'read' ? 'run' : 'read'
-  const keepPlaying = state.phase === 'playing'
-  restart(undefined, undefined, undefined, nextMode)
-  if (keepPlaying) {
-    state.phase = 'playing'
-    syncHud()
-  }
-})
-
-voiceBtn.addEventListener('click', () => {
-  voiceEnabled = !voiceEnabled
-  if (!voiceEnabled) cancelSpeech()
-  syncControls()
-})
-
-pauseBtn.addEventListener('click', () => {
-  togglePause(state)
-  if (state.phase === 'paused') cancelSpeech()
-  syncHud()
-})
-
-restartBtn.addEventListener('click', () => {
-  if (state.phase === 'title') return
-  ask(restartDialog)
-})
-
-restartDialog.addEventListener('close', () => {
-  if (restartDialog.returnValue === 'restart') restart()
-})
-
+// Initial boot
+applyTheme(themeId)
 syncControls()
+syncPlayerDock()
 syncHud()
-render()
 requestAnimationFrame(loop)

@@ -1216,6 +1216,42 @@ test('Diggity Run: play, jump, toggle hero, and load story', async ({ page }) =>
   await expect(page.locator('#diggity-score')).toHaveText('0')
 })
 
+test('Diggity Run: opens Audiobook Library, loads Archive.org chapters, keeps zero network on boot', async ({ page }) => {
+  const remoteCalls: string[] = []
+  page.on('request', (req) => {
+    if (/archive\.org|wikisource\.org/.test(req.url())) remoteCalls.push(req.url())
+  })
+  await page.route('**/archive.org/metadata/alice_in_wonderland_librivox/files', async (r) => {
+    await r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        result: [
+          { name: 'ch01_64kb.mp3', format: '64Kbps MP3', track: '1/2', length: '10:40', size: '5000000', title: 'Chapter 1: Rabbit-Hole' },
+          { name: 'ch02_64kb.mp3', format: '64Kbps MP3', track: '2/2', length: '12:15', size: '5800000', title: 'Chapter 2: Pool of Tears' },
+        ],
+      }),
+    })
+  })
+  await page.route('**/archive.org/download/alice_in_wonderland_librivox/*.mp3', async (r) => {
+    await r.fulfill({ status: 200, contentType: 'audio/mpeg', body: '' })
+  })
+
+  await page.goto('/games/diggity-run/')
+  // Zero remote traffic before the player explicitly clicks a book.
+  expect(remoteCalls).toEqual([])
+  await expect(page.locator('#opt-tts')).not.toBeChecked()
+
+  await page.locator('#diggity-book-open').click()
+  await expect(page.locator('#diggity-book-dialog')).toBeVisible()
+  await page.getByRole('button', { name: /Alice's Adventures in Wonderland/ }).click()
+  await expect(page.locator('#ab-chapter-box')).toBeVisible()
+  await page.getByRole('button', { name: /Chapter 1: Rabbit-Hole/ }).click()
+  await expect(page.locator('#player-source-badge')).toHaveText('AUDIOBOOK')
+  await expect(page.locator('#diggity-lives')).toHaveText('∞')
+  await expect(page.locator('#p-pair-text')).toBeVisible()
+})
+
 test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then stands still', async ({ page }) => {
   await page.goto('/games/dreamcast-rpg/')
   const canvas = page.locator('#dc-canvas')
