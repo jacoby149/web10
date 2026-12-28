@@ -94,6 +94,13 @@ describe('web10 social leaderboard helpers', () => {
     expect(GAMES['math-run']!.modes?.map((m) => m.id)).toEqual([
       'mix', '2x', '3x', '4x', '5x', '6x', '7x', '8x', '9x', '10x', '11x', '12x',
     ])
+    const logic = GAMES['logic-grid']!
+    expect(logic.direction).toBe('asc')
+    expect(logic.unit).toBe('s')
+    expect(logic.modes?.map((m) => m.id)).toEqual(['small', 'medium', 'large'])
+    expect(resolveScoreMode(logic, 'large')).toBe('large')
+    expect(resolveScoreMode(logic, 'unknown')).toBe('small')
+    expect(modeLabel(logic, 'medium')).toBe('Medium')
   })
   it('builds the profile face query for score-row authors (bare and qualified keys)', () => {
     const sql = buildFaceQuery(['alice', 'bob'])
@@ -123,8 +130,8 @@ describe('web10 social leaderboard helpers', () => {
     expect(safeHttpUrl('https://user:pass@evil.example/')).toBeNull()
   })
 
-  it('covers the 10 score games and formats scores cleanly', () => {
-    expect(Object.keys(GAMES)).toHaveLength(10)
+  it('covers the 11 score games and formats scores cleanly', () => {
+    expect(Object.keys(GAMES)).toHaveLength(11)
     expect(formatScore(1240, 'pts')).toBe('1,240 pts')
     expect(formatScore(42, 's')).toBe('42 s')
   })
@@ -133,7 +140,7 @@ describe('web10 social leaderboard helpers', () => {
     expect(Object.keys(GAMES)).not.toContain('dreamcast-rpg')
     expect(Object.keys(GAMES)).not.toContain('web10-worlds')
     expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('dreamcast-rpg')
-    expect(Object.keys(GAMES)).toHaveLength(10)
+    expect(Object.keys(GAMES)).toHaveLength(11)
     for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key)
   })
 })

@@ -1,0 +1,29 @@
+{
+  "name": "Logic Grid · web10 games",
+  "short_name": "Logic Grid",
+  "description": "Classic logic grid puzzles in Small, Medium, and Large, scored for time.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#142b24",
+  "theme_color": "#142b24",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -24,6 +24,10 @@ in `../shared/`; each game's rules and state stay in its own folder.
 12. **web10 paintball** — playable PG-13 3D ball shooter: eight arenas, customizable floating shapes, bots,
     ten-minute rounds, invite links, discover-board open lobbies, and web10 WebRTC multiplayer.
     See [`web10-paintball/NOTES.md`](web10-paintball/NOTES.md).
+13. **Logic Grid** — classic Puzzle-Baron-style logic grid puzzles in **Small** (`3×4`), **Medium** (`4×4`),
+    and **Large** (`4×5`) sizes, deterministically generated and verified uniquely solvable by pure deduction
+    with zero guessing, complete with Auto-X, multi-step Undo, clue check-off, Check errors, Hint (unranked),
+    shareable `?size=&seed=` links, and timed leaderboards per size.
 
 The separate [`../art/`](../art/) lane holds Voxel Painter, Painter Studio, and
 generative Art Toys. Voxel Painter is a creation tool; Web10 Worlds is the game.
