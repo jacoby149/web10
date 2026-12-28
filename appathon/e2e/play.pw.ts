@@ -154,18 +154,32 @@ test('multi-mode games separate leaderboard scores per mode', async ({ page }) =
   expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'beginner'"))).toBe(true)
 })
 
-test('every art app exposes a URL-backed web10 social gallery', async ({ page }) => {
+test('every art app exposes a URL-backed web10 social gallery with profile avatars', async ({ page }) => {
+  const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
+  const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
   const thumb = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AVN//2Q=='
+  const faceTokens: Array<boolean> = []
+  await page.context().addCookies([{ name: 'token', value: jwt, url: `http://127.0.0.1:${process.env.APPATHON_E2E_PORT ?? 4173}` }])
+  await page.route('https://media.web10.app/alice.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(pixel.split(',')[1]!, 'base64') }))
+  await page.route('**/v3/access/verify', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) }))
   await page.route('**/v3/query', (r) => {
-    const body = r.request().postDataJSON() as { sql?: string }
+    const body = r.request().postDataJSON() as { sql?: string; token?: unknown }
     const isFace = !!body.sql?.includes('FROM profile')
+    if (isFace) faceTokens.push('token' in body)
     return r.fulfill({
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
         rows: isFace
-          ? [{ author_key: 'alice', body: JSON.stringify({ display_name: 'Alice' }) }]
-          : [{ author_key: 'alice', body: JSON.stringify({ tool: 'art-toys', title: 'SpiralBloom', thumb }) }],
+          ? [
+              { author_key: 'alice', body: JSON.stringify({ display_name: 'Alice' }), avatar_url: 'https://media.web10.app/alice.jpg' },
+              { author_key: 'bob', body: JSON.stringify({ display_name: 'Bob' }) },
+            ]
+          : [
+              { author_key: 'alice', body: JSON.stringify({ tool: 'art-toys', title: 'SpiralBloom', thumb }) },
+              { author_key: 'bob', body: JSON.stringify({ tool: 'art-toys', title: 'WaveGrid', thumb }) },
+            ],
       }),
     })
   })
@@ -179,8 +193,12 @@ test('every art app exposes a URL-backed web10 social gallery', async ({ page })
   await expect(page.locator('#gallery-dialog')).toBeVisible()
   await page.getByRole('tab', { name: 'Everyone' }).click()
   await expect(page).toHaveURL(/gallery=everyone/)
-  await expect(page.locator('.gl-card')).toHaveCount(1)
+  await expect(page.locator('.gl-card')).toHaveCount(2)
   await expect(page.locator('.gl-card').first()).toContainText('SpiralBloom')
+  await expect(page.locator('.gl-card').first().locator('img.gl-avatar')).toHaveAttribute('src', 'https://media.web10.app/alice.jpg')
+  await expect(page.locator('.gl-card').nth(1).locator('span.gl-avatar')).toHaveText('B')
+  expect(faceTokens.length).toBeGreaterThan(0)
+  expect(faceTokens.every((hasToken) => !hasToken)).toBe(true)
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#gallery-dialog')).toBeHidden()
 })
