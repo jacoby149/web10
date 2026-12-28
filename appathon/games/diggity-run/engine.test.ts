@@ -8,6 +8,7 @@ import {
   stepGame,
   syncPlatformsToClock,
   tokenizeBook,
+  updateCuesPreservingProgress,
 } from './engine'
 import { buildBeatCues } from './sync'
 
@@ -106,5 +107,33 @@ describe('Diggity Run engine', () => {
     first.width = 76
     const ev = stepGame(s, 0.016)
     expect(ev.jumped).toBe(true)
+  })
+
+  it('upgrades cues mid-chapter in place without losing score, combo, or past progress', () => {
+    const s = createInitialState({
+      storyId: 'audiobook',
+      mode: 'read',
+      cues: buildBeatCues(60, 2),
+      timeSynced: true,
+    })
+    s.phase = 'playing'
+    s.score = 250
+    s.combo = 5
+
+    updateCuesPreservingProgress(
+      s,
+      [
+        { index: 0, text: 'Opening phrase.', startSec: 0, endSec: 3, sentenceEnd: true, paragraphEnd: false, hasStar: false },
+        { index: 1, text: 'Active phrase right now.', startSec: 3, endSec: 7, sentenceEnd: true, paragraphEnd: false, hasStar: true },
+        { index: 2, text: 'Upcoming next phrase.', startSec: 7, endSec: 11, sentenceEnd: true, paragraphEnd: false, hasStar: false },
+      ],
+      4.5,
+    )
+
+    expect(s.score).toBe(250)
+    expect(s.combo).toBe(5)
+    expect(s.words[1]).toBe('Active phrase right now.')
+    expect(s.platforms.find((p) => p.index === 0)?.visited).toBe(true)
+    expect(s.platforms.find((p) => p.index === 2)?.visited).toBe(false)
   })
 })

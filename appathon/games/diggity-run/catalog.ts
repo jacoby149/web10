@@ -173,6 +173,10 @@ export interface AudiobookChapter {
   url: string
   durationSec: number
   sizeBytes: number
+  /** Optional sibling VTT/SRT cue file found in Archive.org metadata. */
+  subtitleUrl?: string
+  /** Optional sibling plain-text transcript found in Archive.org metadata (must be substantial). */
+  textUrl?: string
 }
 
 /** Curated public-domain LibriVox audiobooks verified on Archive.org (28.12.2026). */
@@ -392,16 +396,44 @@ export function parseArchiveChapters(identifier: string, payload: unknown): Audi
     .sort((a, b) => a.order - b.order || (a.rec.name ?? '').localeCompare(b.rec.name ?? ''))
 
   const safeId = encodeURIComponent(identifier)
+  const fileUrl = (name: string): string =>
+    `https://archive.org/download/${safeId}/${name.split('/').map((seg) => encodeURIComponent(seg)).join('/')}`
+
+  // Detect optional subtitle (.vtt/.srt) or substantial plain-text sibling files (never 2KB DjVu cover sheets).
+  const subFiles = records.filter((f) => {
+    const low = (typeof f.name === 'string' ? f.name : '').toLowerCase()
+    return low.endsWith('.vtt') || low.endsWith('.srt')
+  })
+  const txtFiles = records.filter((f) => {
+    const low = (typeof f.name === 'string' ? f.name : '').toLowerCase()
+    const size = Number(f.size) || 0
+    return low.endsWith('.txt') && !low.includes('readme') && !low.includes('license') && size >= 8000
+  })
+
+  const matchSibling = (mp3Name: string, pool: ArchiveFileRecord[]): ArchiveFileRecord | undefined => {
+    if (pool.length === 0) return undefined
+    const stem = mp3Name.toLowerCase().replace(/_(?:64|128)kb\.mp3$/i, '').replace(/\.mp3$/i, '')
+    const exact = pool.find((f) => {
+      const n = (f.name ?? '').toLowerCase()
+      return n === `${stem}.vtt` || n === `${stem}.srt` || n === `${stem}.txt`
+    })
+    if (exact) return exact
+    return pool.find((f) => (f.name ?? '').toLowerCase().startsWith(stem))
+  }
+
   return ordered.map(({ rec }, index) => {
     const filename = rec.name!
-    const encodedName = filename.split('/').map((seg) => encodeURIComponent(seg)).join('/')
+    const sub = matchSibling(filename, subFiles)
+    const txt = matchSibling(filename, txtFiles)
     return {
       index,
       title: cleanChapterTitle(rec.title, filename, index),
       filename,
-      url: `https://archive.org/download/${safeId}/${encodedName}`,
+      url: fileUrl(filename),
       durationSec: parseDurationSec(rec.length),
       sizeBytes: Number(rec.size) || 0,
+      ...(sub?.name ? { subtitleUrl: fileUrl(sub.name) } : {}),
+      ...(txt?.name ? { textUrl: fileUrl(txt.name) } : {}),
     }
   })
 }
@@ -441,7 +473,7 @@ export interface WikisourceHit {
 }
 
 /** Search Wikisource for full public-domain chapters/books (CORS `origin=*`). */
-export async function searchWikisource(query: string): Promise<WikisourceHit[]> {
+export async function searchWikisource(query: string, signal?: AbortSignal): Promise<WikisourceHit[]> {
   const q = query.trim()
   if (!q) return []
   const params = new URLSearchParams({
@@ -452,7 +484,7 @@ export async function searchWikisource(query: string): Promise<WikisourceHit[]> 
     srsearch: q,
     srlimit: '12',
   })
-  const res = await fetch(`https://en.wikisource.org/w/api.php?${params.toString()}`)
+  const res = await fetch(`https://en.wikisource.org/w/api.php?${params.toString()}`, { signal })
   if (!res.ok) throw new Error(`Wikisource search failed (${res.status})`)
   const data = (await res.json()) as {
     query?: { search?: Array<{ title?: string; snippet?: string; size?: number }> }
@@ -469,11 +501,31 @@ export async function searchWikisource(query: string): Promise<WikisourceHit[]> 
 
 /** Convert Wikisource parsed HTML into clean readable book prose without navigation chrome. */
 export function extractWikisourceText(html: string): string {
+  // Prefer real DOM pruning in browsers so nested ws-noexport/wst-header blocks never leak.
+  if (typeof DOMParser !== 'undefined') {
+    try {
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      doc
+        .querySelectorAll(
+          'style, script, .ws-noexport, .wst-header, .ws-header, .headertemplate, .footertemplate, .header, .noprint, .printfooter, .sistersitebox, .mw-editsection, .pagenum, sup.reference, table.ambox, .toc',
+        )
+        .forEach((el) => el.remove())
+      doc.querySelectorAll('p, div, br, h1, h2, h3, h4, h5, h6, li, blockquote').forEach((el) => {
+        el.append('\n\n')
+      })
+      const raw = doc.body.textContent ?? ''
+      const cleaned = cleanBookText(raw)
+      if (cleaned) return cleaned
+    } catch {
+      // Fall back to regex stripper below.
+    }
+  }
+
   const stripped = html
     .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, ' ')
     .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<table[^>]*class="[^"]*(?:headertemplate|ws-header|footertemplate|noprint)[^"]*"[^>]*>[\s\S]*?<\/table>/gi, ' ')
-    .replace(/<div[^>]*class="[^"]*(?:ws-header|header|noprint|printfooter|sistersitebox|mw-editsection|pagenum|ws-noexport)[^"]*"[^>]*>[\s\S]*?<\/div>/gi, ' ')
+    .replace(/<table[^>]*class="[^"]*(?:headertemplate|ws-header|wst-header|footertemplate|noprint)[^"]*"[^>]*>[\s\S]*?<\/table>/gi, ' ')
+    .replace(/<div[^>]*class="[^"]*(?:ws-header|wst-header|header|noprint|printfooter|sistersitebox|mw-editsection|pagenum|ws-noexport)[^"]*"[^>]*>[\s\S]*?<\/div>/gi, ' ')
     .replace(/<sup[^>]*class="[^"]*reference[^"]*"[^>]*>[\s\S]*?<\/sup>/gi, '')
     .replace(/<span[^>]*class="[^"]*(?:pagenum|mw-editsection|ws-noexport)[^"]*"[^>]*>[\s\S]*?<\/span>/gi, '')
     .replace(/<\/?(?:p|div|br|h[1-6]|li|blockquote)[^>]*>/gi, '\n\n')
@@ -491,7 +543,7 @@ export function extractWikisourceText(html: string): string {
   return cleanBookText(stripped)
 }
 
-export async function fetchWikisourcePage(pageTitle: string): Promise<string> {
+export async function fetchWikisourcePage(pageTitle: string, signal?: AbortSignal): Promise<string> {
   const params = new URLSearchParams({
     action: 'parse',
     origin: '*',
@@ -500,7 +552,7 @@ export async function fetchWikisourcePage(pageTitle: string): Promise<string> {
     prop: 'text',
     page: pageTitle,
   })
-  const res = await fetch(`https://en.wikisource.org/w/api.php?${params.toString()}`)
+  const res = await fetch(`https://en.wikisource.org/w/api.php?${params.toString()}`, { signal })
   if (!res.ok) throw new Error(`Wikisource load failed (${res.status})`)
   const data = (await res.json()) as { parse?: { text?: string } }
   const html = data.parse?.text ?? ''

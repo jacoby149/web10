@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#171a4a" />
-    <meta name="description" content="Stream full public-domain human audiobooks or read classic chapters while hopping across a neon skyline." />
+    <meta name="description" content="Stream real human-narrated audiobooks while hopping across a skyline, synced automatically in the background." />
     <meta name="assistant-contract" content="assistant-contract.json" />
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -41,12 +41,12 @@
       <div class="hud">
         <p>SCORE<strong id="diggity-score">0</strong></p>
         <p>STREAK<strong id="diggity-combo">0x</strong></p>
-        <p>PROGRESS<strong id="diggity-words">0/0</strong></p>
-        <p>LIVES<strong id="diggity-lives">3</strong></p>
+        <p>CHAPTER<strong id="diggity-words">0%</strong></p>
+        <p>LIVES<strong id="diggity-lives">∞</strong></p>
         <div class="hud-tools">
           <button class="chip" id="hero-kitty" type="button" aria-pressed="true">Kitty</button>
           <button class="chip" id="hero-dog" type="button" aria-pressed="false">Dog</button>
-          <button class="chip" id="mode-toggle" type="button" aria-pressed="false">Read Mode</button>
+          <button class="chip" id="mode-toggle" type="button" aria-pressed="true">Read Mode</button>
           <button class="chip" id="auto-jump-toggle" type="button" aria-pressed="false" title="Zen auto-jump (A)">Auto</button>
           <button class="chip accent" id="diggity-book-open" type="button">Library</button>
         </div>
@@ -55,38 +55,40 @@
       <div class="progress-track" aria-hidden="true"><div class="progress-fill" id="diggity-progress"></div></div>
 
       <div class="fit" id="diggity-area">
-        <canvas id="diggity-canvas" tabindex="0" aria-label="Diggity Run. Tap or press Space to jump, double jump, and listen along."></canvas>
+        <canvas id="diggity-canvas" tabindex="0" aria-label="Diggity Run. Pick an audiobook, then tap or press Space to jump and listen along."></canvas>
         <div class="overlay" id="diggity-overlay">
           <h2 class="overlay-title" id="diggity-overlay-title">Diggity Run</h2>
-          <p class="overlay-sub" id="diggity-overlay-sub">Stream real public-domain audiobooks or read full classics as you glide across the skyline.</p>
+          <p class="overlay-sub" id="diggity-overlay-sub">Real human-narrated audiobooks across the skyline. Words sync automatically while you listen.</p>
           <div class="overlay-actions">
-            <button class="btn" id="diggity-start-btn" type="button">Play</button>
-            <button class="btn ghost" id="diggity-book-btn" type="button">Library</button>
+            <button class="btn" id="diggity-start-btn" type="button">Choose Audiobook</button>
             <button class="btn ghost" id="diggity-resume-btn" type="button" hidden>Resume book</button>
+            <button class="btn ghost" id="diggity-book-btn" type="button" hidden>Library</button>
           </div>
+          <div class="quick-picks" id="diggity-quick-picks" aria-label="Starter audiobooks"></div>
         </div>
       </div>
 
-      <!-- Full Audiobook / Chapter Player Dock -->
-      <section class="player-dock" id="diggity-player" aria-label="Audio & chapter controls">
+      <!-- Focused Audiobook Player Dock -->
+      <section class="player-dock" id="diggity-player" aria-label="Audiobook controls">
         <div class="player-row-top">
           <div class="player-meta">
-            <span class="player-badge" id="player-source-badge">TEXT</span>
-            <strong class="player-title" id="player-title">Down the Rabbit-Hole</strong>
-            <span class="player-sub" id="player-sub">Phrase mode · TTS off</span>
+            <span class="player-badge" id="player-source-badge">AUDIOBOOK</span>
+            <strong class="player-title" id="player-title">Pick an audiobook</strong>
+            <span class="player-sub" id="player-sub">Human narration · auto-synced</span>
           </div>
           <div class="player-transport">
             <button class="p-btn" id="p-prev-ch" type="button" aria-label="Previous chapter" title="Previous chapter" disabled>‹</button>
-            <button class="p-btn" id="p-back-15" type="button" aria-label="Back 15 seconds" title="Back 15s ([)">−15</button>
+            <button class="p-btn" id="p-back-15" type="button" aria-label="Back 15 seconds" title="Back 15s ([)" disabled>−15</button>
             <button class="p-btn play-main" id="p-play" type="button" aria-label="Play or pause">Play</button>
-            <button class="p-btn" id="p-fwd-30" type="button" aria-label="Forward 30 seconds" title="Forward 30s (])">+30</button>
+            <button class="p-btn" id="p-fwd-30" type="button" aria-label="Forward 30 seconds" title="Forward 30s (])" disabled>+30</button>
             <button class="p-btn" id="p-next-ch" type="button" aria-label="Next chapter" title="Next chapter" disabled>›</button>
           </div>
         </div>
         <div class="player-row-bottom">
           <span class="p-time" id="p-time-cur">0:00</span>
-          <input class="p-scrub" id="p-scrub" type="range" min="0" max="100" step="0.1" value="0" aria-label="Playback position" />
+          <input class="p-scrub" id="p-scrub" type="range" min="0" max="100" step="0.1" value="0" aria-label="Playback position" disabled />
           <span class="p-time" id="p-time-dur">0:00</span>
+          <span class="sync-pill" id="p-sync-pill" data-state="idle" hidden></span>
           <select class="p-select" id="p-rate" aria-label="Playback speed" title="Playback speed">
             <option value="0.75">0.75×</option>
             <option value="1" selected>1×</option>
@@ -96,9 +98,6 @@
             <option value="2">2×</option>
           </select>
           <select class="p-select" id="p-chapters" aria-label="Chapter" hidden></select>
-          <button class="p-btn small" id="p-sync-minus" type="button" title="Delay phrases 2s" hidden>Sync −2s</button>
-          <button class="p-btn small" id="p-sync-plus" type="button" title="Advance phrases 2s" hidden>+2s</button>
-          <button class="p-btn small" id="p-pair-text" type="button" title="Pair matching text with this audiobook" hidden>Read-Along</button>
           <select class="p-select" id="p-sleep" aria-label="Sleep timer" title="Sleep timer" hidden>
             <option value="0">Sleep: Off</option>
             <option value="10">10m</option>
@@ -112,142 +111,86 @@
       <p class="sr" id="diggity-status" role="status"></p>
     </main>
 
-    <!-- Tabbed Library Dialog -->
+    <!-- Single-View Audiobook Library Dialog -->
     <dialog class="library-dialog" id="diggity-book-dialog" aria-labelledby="diggity-book-title">
       <div class="lib-head">
-        <h2 id="diggity-book-title">Diggity Library</h2>
+        <h2 id="diggity-book-title">Audiobooks</h2>
         <button class="icon" id="lib-close-x" type="button" aria-label="Close library">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
         </button>
       </div>
 
-      <div class="lib-tabs" role="tablist" aria-label="Library sections">
-        <button class="lib-tab" type="button" role="tab" data-tab="audio" aria-selected="true">Audiobooks</button>
-        <button class="lib-tab" type="button" role="tab" data-tab="text" aria-selected="false">Full Text</button>
-        <button class="lib-tab" type="button" role="tab" data-tab="settings" aria-selected="false">Upload &amp; Voice</button>
+      <p class="library-hint">Human-narrated classics streamed from Archive.org's LibriVox collection. Words and timing sync automatically in the background.</p>
+
+      <div class="library-search-row">
+        <input class="library-input" id="ab-query" type="search" placeholder="Search 20,000+ audiobooks..." />
+        <button class="btn ghost" id="ab-search" type="button">Search</button>
+      </div>
+      <p class="library-status" id="ab-status">12 curated classics ready to play.</p>
+
+      <div class="ab-grid" id="ab-list"></div>
+
+      <div class="chapter-picker" id="ab-chapter-box" hidden>
+        <div class="chapter-picker-head">
+          <strong id="ab-selected-title">Chapters</strong>
+          <button class="chip" id="ab-back-list" type="button">All books</button>
+        </div>
+        <div class="chapter-list" id="ab-chapter-list"></div>
       </div>
 
-      <!-- TAB 1: Real Human Audiobooks (Archive.org LibriVox) -->
-      <div class="lib-panel" id="tab-audio" role="tabpanel">
-        <p class="library-hint">Free human-narrated classics streamed straight from Archive.org's LibriVox collection. Your position drives the game clock so it never drifts.</p>
-        <div class="library-search-row">
-          <input class="library-input" id="ab-query" type="search" placeholder="Search 20,000+ audiobooks..." />
-          <button class="btn ghost" id="ab-search" type="button">Search</button>
-        </div>
-        <p class="library-status" id="ab-status">12 curated classics ready to stream — zero downloads, no API key.</p>
-        <div class="ab-grid" id="ab-list"></div>
-        <div class="chapter-picker" id="ab-chapter-box" hidden>
-          <div class="chapter-picker-head">
-            <strong id="ab-selected-title">Chapters</strong>
-            <button class="chip" id="ab-back-list" type="button">All books</button>
+      <details class="lib-more">
+        <summary>Local audio &amp; preferences</summary>
+        <div class="lib-more-body">
+          <div class="drop-zone compact" id="file-drop">
+            <div>
+              <strong>Play your own MP3 / audio file</strong>
+              <span>Stays in your browser. Captions sync locally with Whisper.</span>
+            </div>
+            <label class="btn ghost file-btn">
+              Choose audio
+              <input id="file-input" type="file" accept="audio/*,.mp3,.m4a,.m4b,.wav,.ogg" hidden />
+            </label>
           </div>
-          <div class="chapter-list" id="ab-chapter-list"></div>
-        </div>
-      </div>
 
-      <!-- TAB 2: Full Text Classics & Wikisource -->
-      <div class="lib-panel" id="tab-text" role="tabpanel" hidden>
-        <p class="library-hint">No 600-word limit. Platforms show natural 2–4 word phrases for comfortable reading speed.</p>
-        <div class="story-grid">
-          <button class="story-pill" type="button" data-story="alice">Down the Rabbit-Hole<span>Lewis Carroll · built-in</span></button>
-          <button class="story-pill" type="button" data-story="shakespeare">Hamlet &amp; Sonnet<span>Shakespeare · built-in</span></button>
-          <button class="story-pill" type="button" data-story="odyssey">The Voyage<span>Homer · built-in</span></button>
-          <button class="story-pill" type="button" data-story="raven">The Raven<span>Edgar Allan Poe · built-in</span></button>
-          <button class="story-pill" type="button" data-story="meditations">Meditations<span>Marcus Aurelius · built-in</span></button>
-        </div>
-        <div class="library-search-row">
-          <input class="library-input" id="ws-query" type="search" placeholder="Search full texts on Wikisource (e.g. Pride and Prejudice Chapter 1)..." />
-          <button class="btn ghost" id="ws-search" type="button">Search</button>
-        </div>
-        <p class="library-status" id="ws-status">Tip: while streaming an audiobook, click any Wikisource chapter to pair read-along phrases with the audio clock.</p>
-        <div class="library-results" id="ws-results"></div>
-        <label class="field-label" for="diggity-custom-text">Or paste any text, chapter, or article</label>
-        <textarea class="book-textarea" id="diggity-custom-text" placeholder="Paste any book chapter, essay, or notes..."></textarea>
-        <div class="panel-actions">
-          <button class="btn ghost" id="ws-pair-custom" type="button" hidden>Pair with audiobook</button>
-          <button class="btn" id="diggity-book-apply" type="button">Play pasted text</button>
-        </div>
-      </div>
-
-      <!-- TAB 3: Local file upload + Optional Voice / Theme settings -->
-      <div class="lib-panel" id="tab-settings" role="tabpanel" hidden>
-        <div class="drop-zone" id="file-drop">
-          <strong>Drop a full book (.txt or .md)</strong>
-          <span>Gutenberg headers are stripped automatically and long books split into chapters. Stays 100% in your browser.</span>
-          <label class="btn ghost file-btn">
-            Choose file
-            <input id="file-input" type="file" accept=".txt,.md,.json" hidden />
-          </label>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <strong>Sky theme</strong>
-            <small>Pick the vibe for your run</small>
+          <div class="setting-row">
+            <div>
+              <strong>Sky theme</strong>
+              <small>Pick the backdrop for your run</small>
+            </div>
+            <select class="p-select" id="opt-theme">
+              <option value="neon">Neon Night</option>
+              <option value="library">Cozy Library</option>
+              <option value="sunset">Sunset Vapor</option>
+              <option value="aurora">Aurora Drift</option>
+            </select>
           </div>
-          <select class="p-select" id="opt-theme">
-            <option value="neon">Neon Night</option>
-            <option value="library">Cozy Library</option>
-            <option value="sunset">Sunset Vapor</option>
-            <option value="aurora">Aurora Drift</option>
-          </select>
-        </div>
 
-        <div class="setting-row">
-          <div>
-            <strong>Show caption strip</strong>
-            <small>Top phrase bar &amp; audiobook indicator</small>
+          <div class="setting-row">
+            <div>
+              <strong>Show caption strip</strong>
+              <small>Top phrase bar &amp; live audio indicator</small>
+            </div>
+            <input id="opt-captions" type="checkbox" checked />
           </div>
-          <input id="opt-captions" type="checkbox" checked />
-        </div>
 
-        <div class="setting-row">
-          <div>
-            <strong>Sound effects</strong>
-            <small>Subtle jump &amp; star chimes (separate from audio)</small>
+          <div class="setting-row">
+            <div>
+              <strong>Sound effects</strong>
+              <small>Subtle jump &amp; star chimes (separate from the book)</small>
+            </div>
+            <input id="opt-sfx" type="checkbox" checked />
           </div>
-          <input id="opt-sfx" type="checkbox" checked />
         </div>
-
-        <div class="setting-row">
-          <div>
-            <strong>Browser narrator (TTS)</strong>
-            <small>Off by default. Only used in Text mode, speaks full sentences at natural pitch.</small>
-          </div>
-          <input id="opt-tts" type="checkbox" />
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <strong>Narrator voice</strong>
-            <small>Prefers Enhanced / Natural voices</small>
-          </div>
-          <select class="p-select" id="opt-voice"></select>
-        </div>
-
-        <div class="setting-row">
-          <div>
-            <strong>Text mode speed</strong>
-            <small>Reading pace (WPM) when no MP3 is playing</small>
-          </div>
-          <select class="p-select" id="diggity-rate">
-            <option value="0.75">0.75× Calm</option>
-            <option value="1" selected>1.0× Normal</option>
-            <option value="1.25">1.25× Brisk</option>
-            <option value="1.5">1.5× Fast</option>
-          </select>
-        </div>
-      </div>
+      </details>
     </dialog>
 
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play &amp; listen</h2>
       <ul>
-        <li><strong>Real audiobooks:</strong> Open Library (B) to stream human-read classics straight from Archive.org's LibriVox collection. Your audio clock drives the game so playback never drifts or cuts out.</li>
-        <li><strong>Sync read-along text:</strong> While listening, hit <em>Read-Along</em> to pair a Wikisource chapter (or drop a Gutenberg <code>.txt</code>), then nudge <em>Sync −2s / +2s</em> to lock onto the narrator right after the intro.</li>
-        <li><strong>Phrase platforms:</strong> In text mode, platforms hold natural 2–4 word phrases instead of awkward single words. Browser TTS is <strong>off by default</strong> and uses natural full-sentence reading if you turn it on.</li>
+        <li><strong>Real audiobooks only:</strong> Open Library (B) to stream human-narrated classics from Archive.org's LibriVox collection, or drop your own MP3 under <em>Local audio &amp; preferences</em>.</li>
+        <li><strong>Automatic background sync:</strong> Diggity Run quietly looks up matching public-domain text and uses on-device Whisper speech-to-text anchors to lock every phrase platform to the narrator's exact voice — cached locally so chapters load instantly next time.</li>
         <li><strong>Controls:</strong> Tap or <code>Space</code>/<code>Up</code>/<code>W</code> to jump (double-jump in air), <code>Down</code>/<code>S</code> to fast-drop, <code>[</code>/<code>]</code> to skip −15s/+30s, <code>A</code> for Zen Auto-Jump, <code>P</code> to pause/play.</li>
-        <li><strong>Read Mode &amp; Audiobooks</strong> bounce you back gently on falls so you never lose your spot in a chapter. Switch off Read Mode for 3-life Arcade runs &amp; high scores.</li>
+        <li><strong>Endless chill play:</strong> Falling gently bounces you back so you never lose your place in a chapter.</li>
       </ul>
       <form method="dialog"><button class="btn">Got it</button></form>
     </dialog>

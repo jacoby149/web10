@@ -11,7 +11,6 @@ import {
   shiftCues,
   splitIntoChapters,
   splitIntoPhrases,
-  splitIntoSentences,
 } from './sync'
 
 describe('Diggity Run sync engine', () => {
@@ -36,11 +35,6 @@ License boilerplate`
     for (const p of phrases) {
       expect(p.text.split(' ').length).toBeLessThanOrEqual(5)
     }
-  })
-
-  it('splits text into full sentences for natural TTS reading', () => {
-    const sentences = splitIntoSentences('Hello world! How are you? I am fine.')
-    expect(sentences).toEqual(['Hello world!', 'How are you?', 'I am fine.'])
   })
 
   it('splits long books into chapters using headings or paragraph chunks', () => {
