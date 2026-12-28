@@ -12,6 +12,7 @@ feat(appathon): give **web10 Learning** its full amount of practice back and pri
 - **Printing**: two sheets side by side on each face, backs swapped so they line up when flipped on the short edge, with a cut line. Four sheets use two papers plus one page of answers. The page is now the shape of half a Letter sheet, with taller answer boxes, on paper and on screen.
 - **Tests**: unit and aptitude tests spread over both sides when a unit has many sets; mixed pages say to look at each sign. `GENERATOR_VERSION` is 5, so work saved on earlier sheets is not shown.
 Verified: `tsc --noEmit`, unit tests (126), Playwright (10/10) including PDF paper size and front/back pairing, and reviewed PDFs and desktop/375px screenshots. A real printer remains open.
+
 6.86.1 || 28.12.2026
 fix(appathon): make every chapter of **Diggity Run**'s 12 curated audiobooks sync, not just the first one opened (`appathon/games/diggity-run/{transcribe.ts,whisper.worker.ts,audio.ts,audioDecode.ts,catalog.ts,cueCache.ts,game.ts,textSource.ts}`, unit tests, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - **Chapter switching**: cancelling the old job sent the worker the *next* job's id, so every chapter after the first was cancelled too and stuck on `Preparing sync…`. The worker now cancels only the old job.
