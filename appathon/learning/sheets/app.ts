@@ -151,30 +151,40 @@ function showUnit(unit: UnitInfo): void {
 const pageSvg = (ref: SheetRef, side: Side, filled = false) =>
   `<svg class="page" viewBox="0 0 ${PAGE.width} ${PAGE.height}" role="img" aria-label="Sheet ${sheetId(ref)}, ${side === 'p1' ? 'front' : 'back'}${filled ? ', answers' : ''}">${subject.drawPage(ref, side, { filled })}</svg>`
 
+const COUNTS = [1, 2, 4, 6, 8, 10]
+
+/** Two sheets share a paper. Their backs swap places, so each lands behind its own front. */
+function paper([left, right]: SheetRef[]): string {
+  const half = (ref: SheetRef | undefined, side: Side) => (ref ? pageSvg(ref, side) : '<span></span>')
+  return `<section class="paper-sheet" aria-label="Front of the paper">${half(left, 'p1')}${half(right, 'p1')}</section>
+    <section class="paper-sheet" aria-label="Back of the paper">${half(right, 'p2')}${half(left, 'p2')}</section>`
+}
+
 function showPrint(start: SheetRef, params: URLSearchParams): void {
   const wanted = Number(params.get('n'))
-  const count = [1, 4, 6, 8].includes(wanted) ? wanted : 4
+  const count = COUNTS.includes(wanted) ? wanted : 4
   const key = subject.hasKey && params.get('key') !== '0'
   const refs: SheetRef[] = []
   const test = subject.course.setOf(start)!.test
   for (let ref: SheetRef | null = start; ref && refs.length < (test ? 1 : count); ref = subject.course.nextSheet(ref)) refs.push(ref)
   const sides = refs.flatMap((ref) => SIDES.map((side) => [ref, side] as const))
-  const keys = Array.from({ length: Math.ceil(sides.length / 4) }, (_, i) => sides.slice(i * 4, i * 4 + 4))
+  const keys = Array.from({ length: Math.ceil(sides.length / 8) }, (_, i) => sides.slice(i * 8, i * 8 + 8))
+  const pairs = Array.from({ length: Math.ceil(refs.length / 2) }, (_, i) => refs.slice(i * 2, i * 2 + 2))
   const id = sheetId(start)
   document.title = `${subject.name} ${id}`
   root.innerHTML = `
     <header class="bar">
       <a class="icon-button" data-go href="${test?.kind === 'aptitude' ? '?' : `?unit=${start.unit}`}" aria-label="Back to sheets">${ICONS.back}</a>
       <h1>Print ${test ? '' : 'from '}${id}</h1>
-      <div class="segmented" role="group" aria-label="How many sheets" ${test ? 'hidden' : ''}>${[1, 4, 6, 8].map((n) => `
+      <div class="segmented" role="group" aria-label="How many sheets" ${test ? 'hidden' : ''}>${COUNTS.map((n) => `
         <a data-go href="?print=${id}&n=${n}${key ? '' : '&key=0'}" ${n === count ? 'aria-current="true"' : ''}>${n}</a>`).join('')}<span>sheets</span></div>
       ${subject.hasKey ? `<a class="button quiet" data-go href="?print=${id}&n=${count}${key ? '&key=0' : ''}" data-testid="toggle-key">${key ? 'Leave out answers' : 'Add answers'}</a>` : ''}
       <button class="button primary" id="print">${ICONS.print}<span>Print</span></button>
     </header>
-    <p class="print-note">${subject.printNote}</p>
+    <p class="print-note">8.5 × 11 paper, landscape, both sides, <b>flip on short edge</b>. Cut along the dashed line.${subject.printNote ? ` ${subject.printNote}` : ''}</p>
     <main class="pages">
-      ${sides.map(([ref, side]) => pageSvg(ref, side)).join('')}
-      ${key ? keys.map((four) => `<section class="key-page" aria-label="Answers">${four.map(([ref, side]) => pageSvg(ref, side, true)).join('')}</section>`).join('') : ''}
+      ${pairs.map(paper).join('')}
+      ${key ? keys.map((eight) => `<section class="key-page" aria-label="Answers">${eight.map(([ref, side]) => pageSvg(ref, side, true)).join('')}</section>`).join('') : ''}
     </main>`
   root.querySelector('#print')!.addEventListener('click', () => { log('print', { from: id, count, key }); window.print() })
 }

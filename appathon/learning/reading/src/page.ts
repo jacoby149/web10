@@ -62,7 +62,7 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
     if (item.kind === 'run') {
       const r = box(LEFT + 9, WIDTH - 9)
       const slot = r.w / 6
-      const unit = Math.min(2.2, r.h / TALL)
+      const unit = Math.min(2.4, r.h / TALL)
       const top = r.y + (r.h - LINES.tail * unit) / 2
       const letters = [...(item.blank ? withStandIns(item.letters, item.trace) : item.letters)].flatMap((letter, n) => placeWord(letter, r.x + slot * (n + 0.5) - (wordWidth(letter) * unit) / 2, top, unit))
       return { ...base, boxes: [item.blank ? { ...r, answer: item.trace.map((n) => item.letters[n]).join(' ') } : r], picture: null,
@@ -75,13 +75,13 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
       const left = LEFT + 46
       const width = (WIDTH - 46 - (item.trace.length - 1) * 4) / item.trace.length
       const boxes = item.trace.map((word, n) => ({ ...box(left + n * (width + 4), width, 22), ...(item.blank ? { answer: word } : {}) }))
-      return { ...base, boxes, picture, ...(item.blank ? {} : { hear: hear(picture) }), aside: aside(LEFT + WIDTH), contentX: left, writing: item.trace.map((word, n) => write(word, boxes[n]!, () => true, 2.4)) }
+      return { ...base, boxes, picture, ...(item.blank ? {} : { hear: hear(picture) }), aside: aside(LEFT + WIDTH), contentX: left, writing: item.trace.map((word, n) => write(word, boxes[n]!, () => true, 2.6)) }
     }
 
     if (item.kind === 'letter' && item.big) {
       const picture = { x: LEFT + 10, y: y + h / 2 - 30, w: 44, h: 44 }
       const r = box(LEFT + 78, WIDTH - 78)
-      return { ...base, boxes: [r], picture, hear: hear(picture), aside: aside(LEFT + 74), contentX: r.x, writing: [write(item.letter, r, () => true, 5.6)] }
+      return { ...base, boxes: [r], picture, hear: hear(picture), aside: aside(LEFT + 74), contentX: r.x, writing: [write(item.letter, r, () => true, 7.2)] }
     }
 
     const picture = { x: LEFT + 10, y: y + h / 2 - 17, w: 28, h: 28 }
@@ -89,11 +89,11 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
       const r = box(LEFT + 46, WIDTH - 46)
       const third = r.w / 3
       return { ...base, boxes: [r], picture, hear: hear(picture), aside: aside(LEFT + 44), contentX: r.x,
-        writing: [0, 1, 2].map((n) => write(item.letter, { ...r, x: r.x + n * third, w: third }, () => true, 2.6)) }
+        writing: [0, 1, 2].map((n) => write(item.letter, { ...r, x: r.x + n * third, w: third }, () => true, 3.4)) }
     }
     const left = item.parts ? 90 : 46
     const r = box(LEFT + left, WIDTH - left)
-    return { ...base, boxes: [r], picture, hear: hear(picture), aside: aside(LEFT + left - 3), contentX: r.x, writing: [write(item.word, r, (n) => item.trace.includes(n), 2.6)] }
+    return { ...base, boxes: [r], picture, hear: hear(picture), aside: aside(LEFT + left - 3), contentX: r.x, writing: [write(item.word, r, (n) => item.trace.includes(n), 3.4)] }
   })
 }
 

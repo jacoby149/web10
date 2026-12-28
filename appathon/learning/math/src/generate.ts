@@ -3,7 +3,7 @@ import { Bag, range, seeded, shuffle } from '../../sheets/deal.ts'
 import { course, setOf, type MathSet, type Op } from './program.ts'
 
 /** Bump when any printed problem would change, so old answer keys stay traceable. */
-export const GENERATOR_VERSION = 4
+export const GENERATOR_VERSION = 5
 
 export type Problem =
   | { kind: 'sum'; op: Op; a: number; b: number }
@@ -79,12 +79,14 @@ function build(set: MathSet): Problem[][] {
     const lowest = (b: number) => (rule.op === '+' ? 1 : b + 1)
     const pool: Problem[] = rule.sets.flatMap(({ b, max }) => range(lowest(b), max).map((a) => ({ kind: 'sum' as const, op: rule.op, a, b })))
     const dealer = new Dealer(pool, (p) => p.kind === 'sum' && p.a > rule.prev, random)
-    const [only] = rule.sets
+    const { b, max } = rule.sets[0]!
+    const first = lowest(b)
+    const start = Math.max(rule.prev, first + perSide - 1)
+    // With little room to climb, more sides in order would only repeat the same page.
+    const ordered = rule.sets.length > 1 ? 0 : Math.min(inOrder, 2 + Math.max(0, max - start))
     return sides.map((side) => {
-      if (rule.sets.length > 1 || side >= inOrder) return dealer.deal(perSide)
-      const { b, max } = only!
-      const first = lowest(b)
-      const top = climb(side, inOrder, Math.max(rule.prev, first + perSide - 1), max)
+      if (side >= ordered) return dealer.deal(perSide)
+      const top = climb(side, ordered, start, max)
       const base = Math.max(first, top - perSide + 1)
       return range(base, base + perSide - 1).map((a) => ({ kind: 'sum', op: rule.op, a, b }))
     })

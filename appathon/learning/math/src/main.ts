@@ -16,7 +16,7 @@ start({
   finished: (cell, strokes) => cell.boxes.every((box) => hasInk(strokes, box)),
   unfinished: (count) => (count === 1 ? 'One question is empty' : `${count} questions are empty`),
   hasKey: true,
-  printNote: 'Print on both sides at actual size. Write the start and finish time on each sheet.',
+  printNote: 'Write the start and finish time on each sheet.',
   coach: {
     write: 'Write your answers in the boxes.',
     check: 'Grown-ups: tap any answer that is wrong. Empty ones are already marked.',

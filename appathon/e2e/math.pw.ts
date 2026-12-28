@@ -107,14 +107,18 @@ test('web10 Math: a resting palm does not write once a stylus is used', async ({
   await expect(ink(page)).toHaveCount(2)
 })
 
-test('web10 Math: prints one page per side, then the answers', async ({ page }) => {
+test('web10 Math: prints two sheets to a landscape Letter paper, then the answers', async ({ page }) => {
   await page.goto('/learning/math/?print=M3.2-01&n=4')
-  await expect(page.locator('.pages > .page')).toHaveCount(8)
-  await expect(page.locator('.key-page')).toHaveCount(2)
-  for (const format of ['Letter', 'A4']) {
-    const pdf = (await page.pdf({ format, preferCSSPageSize: false })).toString('latin1')
-    expect(pdf.match(/\/Type \/Page\b/g), format).toHaveLength(10)
-  }
+  const papers = page.locator('.paper-sheet')
+  await expect(papers).toHaveCount(4)
+  await expect(page.locator('.key-page')).toHaveCount(1)
+  const names = (i: number) => papers.nth(i).locator('.page').evaluateAll((pages) => pages.map((p) => p.getAttribute('aria-label')))
+  expect(await names(0)).toEqual(['Sheet M3.2-01, front', 'Sheet M3.2-02, front'])
+  // Turned on the short edge, each back lands behind its own front.
+  expect(await names(1)).toEqual(['Sheet M3.2-02, back', 'Sheet M3.2-01, back'])
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(5)
+  expect(new Set(pdf.match(/\/MediaBox \[[^\]]*\]/g))).toEqual(new Set(['/MediaBox [0 0 792 612]']))
   await page.getByTestId('toggle-key').click()
   await expect(page.locator('.key-page')).toHaveCount(0)
 })

@@ -21,6 +21,8 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L12 | Keep both subjects under `learning/`, in code and docs | Operator |
 | L13 | A few overlapping aptitude tests per subject, and a test at the end of every unit | Operator |
 | L14 | Live at `learning.web10.app` | Operator |
+| L15 | Keep about 600 Math and 200 Reading sheets in the built units, close to the first draft's practice per skill | Operator: only the numbering was too close; "should be the same amount of practice" |
+| L16 | Print two sheets per landscape 8.5 × 11 paper, both sides, to cut in half | Operator |
 
 ## Open
 

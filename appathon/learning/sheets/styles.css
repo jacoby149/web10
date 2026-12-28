@@ -159,8 +159,11 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
 /* Print preview */
 .print-note { padding: 16px; color: var(--color-muted-foreground); text-align: center; }
 .pages { display: grid; justify-content: center; gap: 24px; padding: 0 16px 64px; }
-.pages > .page { width: min(100%, 640px); box-shadow: var(--shadow-float); }
-.key-page { display: grid; width: min(100%, 640px); grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; border-radius: 4px; background: var(--paper); }
+/* Percentages of the paper's width, so the preview and the print match: 2.5% is 7 mm of Letter. */
+.paper-sheet, .key-page { display: grid; width: min(100vw - 32px, 960px); aspect-ratio: 11 / 8.5; padding: 2.5%; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow-float); }
+.paper-sheet { position: relative; grid-template-columns: 1fr 1fr; gap: 5%; align-content: center; }
+.paper-sheet::after { position: absolute; inset: 0 auto 0 50%; border-left: 1px dashed var(--print-line); content: ""; }
+.key-page { grid-template-columns: repeat(4, 22%); gap: 14px; align-content: center; justify-content: center; }
 
 @media (max-width: 760px) {
   .home { padding-top: 20px; }
@@ -180,13 +183,12 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
 
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
 
-@page { margin: 6mm; }
+@page { size: 11in 8.5in; margin: 0; }
 @media print {
   html, body { min-width: 0; background: none; }
   .bar, .print-note { display: none; }
   .pages { display: block; padding: 0; }
-  .pages > .page, .key-page { width: 196mm; height: 264mm; margin: 0 auto; border-radius: 0; box-shadow: none; break-after: page; break-inside: avoid; }
+  .paper-sheet, .key-page { width: 11in; height: 8.48in; aspect-ratio: auto; border-radius: 0; box-shadow: none; overflow: hidden; break-after: page; break-inside: avoid; }
   .pages > :last-child { break-after: auto; }
-  .key-page { padding: 0; align-content: start; }
   .page { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

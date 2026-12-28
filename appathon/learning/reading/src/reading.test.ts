@@ -30,7 +30,7 @@ describe('program', () => {
     expect(UNITS.map((u) => u.id)).toEqual(['R1', 'R2', 'R3'])
     expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
     expect(sets.every((s) => s.minutes === null)).toBe(true)
-    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(165)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(200)
   })
 
   it('teaches each letter once', () => {
@@ -179,7 +179,7 @@ describe('page', () => {
   })
 
   it('carries a code naming the page', () => {
-    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/4/R1.1-07p2')
+    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/5/R1.1-07p2')
     expect(drawPage({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).not.toContain('undefined')
   })
 })

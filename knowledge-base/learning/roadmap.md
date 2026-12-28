@@ -9,6 +9,8 @@ Nothing here authorizes real children's data or a paid model host.
 - [✓ 6.86.0 live] **LEARN-1:** one home, `learning.web10.app`, and this knowledge base.
 - [✓ 6.86.0 live] **LEARN-2:** the whole curriculum on show, aptitude tests, and a test
   at the end of every built unit.
+- [✓ 6.87.0] **LEARN-4:** practice back to about 600 Math and 200 Reading sheets, and
+  packets that print two to a landscape 8.5 × 11 paper.
 
 ## Next
 

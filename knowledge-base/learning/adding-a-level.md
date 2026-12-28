@@ -14,7 +14,7 @@
    checking and grading all use it.
 8. **Write tests that hold the teaching rules**: ranges, no repeats on a side, nothing
    used before it is taught, boxes that do not overlap.
-9. **Look at the sheets.** Open the first, a middle and the last sheet of each set, and
+9. **Look at the sheets.** Print a packet too. Open the first, a middle and the last sheet of each set, and
    every test, on a desktop, on a 375px phone and as a PDF. Check the production build
    too: it once loaded styles in a different order from the dev server.
 10. **Update the docs**: the subject's README and program, the [roadmap](roadmap.md)
@@ -24,7 +24,8 @@
 
 - Does the picture have one obvious word? A haircut is a poor picture of "wig".
 - Can a child guess the answer without reading or calculating?
-- Is there room for a child's handwriting? Boxes are at least 14 mm tall.
+- Is there room for a child's handwriting? Math boxes print at
+  least 12 mm tall.
 - Do sentences use only words already taught?
 - Does a test print its own answer, or hint at it with the size of a gap?
 - Does each new set still include some earlier material?

@@ -5,13 +5,23 @@ Math and Reading are two sets of content on one engine,
 
 ## One page, three uses
 
-A page is a drawing measured in millimetres, 196 by 264, which fits both Letter
-and A4. The same drawing is printed, written on, and (for Math) filled in as the
+A page is a drawing 196 by 314 units, the shape of half a Letter sheet. On paper one
+unit is 0.64 mm. The same drawing is printed, written on, and (for Math) filled in as the
 answer key. So an answer box is in the same place everywhere.
 
-Every page carries corner marks and a QR code such as `W10MATH/3/M2.1-03p1`: subject,
+Every page carries corner marks and a QR code such as `W10MATH/5/M2.1-03p1`: subject,
 generator version, set, sheet and side. They are there so a photo can be
 straightened and recognized later. Nothing reads them yet.
+
+## Printing
+
+Printing is made for 8.5 × 11 paper turned sideways, on both sides. Each paper holds two
+sheets: two fronts on one face and their backs on the other. The backs swap places, so
+with the printer set to **flip on short edge** each lands behind its own front. Cut along
+the dashed line for two double-sided half-page sheets. Four sheets use two papers, and
+their answers fit on one more. An odd sheet or a test leaves the other half blank.
+
+Margins are 7 mm. Answer boxes print at least 12 mm tall.
 
 ## What happens to a sheet
 
@@ -33,7 +43,7 @@ flowchart LR
 
 ## Handwriting
 
-Ink is stored as strokes in tenths of a millimetre on the page, not as a picture.
+Ink is stored as strokes in tenths of a page unit, not as a picture.
 It stays sharp at any size and can be cut out box by box for
 [grading](grading.md).
 

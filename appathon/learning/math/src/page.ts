@@ -40,13 +40,13 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
       return { x, y, w, h, problem, boxes, scale: 1, at, contentX: x + 7, contentRight: x + w }
     }
     const scale = columns === 1 ? 1.35 : 1
-    const boxHeight = Math.min(20 * scale, h - 7)
+    const boxHeight = Math.min(26 * scale, h - 7)
     const box = { x: x + at.box * scale, y: y + (h - boxHeight) / 2 + 2, w: at.boxWidth * scale, h: boxHeight, answer: answers(problem)[0]! }
     return { x, y, w, h, problem, boxes: [box], scale, at, contentX: x + (at.a - DIGIT * String(problem.a).length - 4) * scale }
   })
 }
 
-const runSlot = (x: number, y: number, h: number, slot: number): Rect => ({ x: x + 10 + slot * 33, y: y + (h - 20) / 2 + 2, w: 30, h: 20 })
+const runSlot = (x: number, y: number, h: number, slot: number): Rect => ({ x: x + 10 + slot * 33, y: y + (h - 26) / 2 + 2, w: 30, h: 26 })
 
 const MINUS = '\u2212'
 const sign = (op: string) => (op === '-' ? MINUS : op)
@@ -105,8 +105,11 @@ function drawExample(ref: SheetRef): string {
 
 export const pageCode = (ref: SheetRef, side: Side) => `W10MATH/${GENERATOR_VERSION}/${sheetId(ref)}${side}`
 
-const instruction = (problem: Problem) =>
-  problem.kind === 'run' ? 'Write the missing numbers.' : problem.op === '+' ? 'Add.' : 'Take away.'
+function instruction(problems: Problem[]): string {
+  const ops = new Set(problems.map((p) => (p.kind === 'sum' ? p.op : null)))
+  if (ops.has(null)) return 'Write the missing numbers.'
+  return ops.size > 1 ? 'Add or take away. Look at each sign.' : ops.has('+') ? 'Add.' : 'Take away.'
+}
 
 /** The page's contents, shared by the screen, the printer and the answer key. */
 export function drawPage(ref: SheetRef, side: Side, options: { filled?: boolean } = {}): string {
@@ -116,7 +119,7 @@ export function drawPage(ref: SheetRef, side: Side, options: { filled?: boolean 
   return drawFrame({
     ref, side, timed: true,
     title: `${set.name}, ${set.detail}`,
-    instruction: instruction(cells[0]!.problem),
+    instruction: instruction(cells.map((cell) => cell.problem)),
     code: pageCode(ref, side),
   }) + (example ? drawExample(ref) : '')
     + cells.map((cell, i) => drawCell(cell, i, Boolean(options.filled), example && i === 0)).join('')

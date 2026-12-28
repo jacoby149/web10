@@ -1,11 +1,14 @@
 import qrcode from 'qrcode-generator'
 import { sheetId, type SheetRef, type Side } from './course.ts'
 
-/** One unit is one printed millimetre. The page fits inside both Letter and A4. */
-export const PAGE = { width: 196, height: 264 }
+/**
+ * Two pages sit side by side on landscape Letter paper with 7 mm margins, so this is the
+ * shape of half a sheet. One unit prints as 0.64 mm.
+ */
+export const PAGE = { width: 196, height: 314 }
 export const LEFT = 10
 export const WIDTH = PAGE.width - LEFT * 2
-export const BOTTOM = 256
+export const BOTTOM = 306
 
 export interface Rect { x: number; y: number; w: number; h: number }
 

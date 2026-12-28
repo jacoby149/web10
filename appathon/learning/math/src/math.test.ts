@@ -20,14 +20,14 @@ describe('program', () => {
   it('uses named units with variable-size sets', () => {
     expect(UNITS.map((u) => u.id)).toEqual(['M1', 'M2', 'M3', 'M4'])
     expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
-    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(282)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(600)
   })
 
   it('walks from the first sheet to the last without a gap', () => {
     let ref: SheetRef | null = { unit: 'M1', set: 'M1.1', sheet: 1 }
     let count = 0
     while (ref) { count++; ref = nextSheet(ref) }
-    expect(count).toBe(282 + UNITS.length)
+    expect(count).toBe(600 + UNITS.length)
   })
 
   it('reads only real sheet ids', () => {
@@ -98,6 +98,14 @@ describe('problems', () => {
     expect(sums(first!).map((p) => [p.a, p.b])).toEqual([[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]])
   })
 
+  it('never prints the same page more than twice in a set', () => {
+    for (const set of sets) {
+      const counts = new Map<string, number>()
+      for (const side of sides(set)) counts.set(JSON.stringify(side), (counts.get(JSON.stringify(side)) ?? 0) + 1)
+      expect(Math.max(...counts.values()), set.code).toBeLessThanOrEqual(2)
+    }
+  })
+
   it('reaches the limit of every set', () => {
     for (const set of sets) {
       const all = sides(set).flat()
@@ -115,7 +123,7 @@ describe('problems', () => {
   // Printed pages and stored grades depend on this. Bump GENERATOR_VERSION before changing it.
   it('never changes a published sheet', () => {
     const page = (unit: string, set: string, sheet: number) => sums(problemsFor({ unit, set, sheet }, 'p2')).map((p) => `${p.a}${p.op}${p.b}`).join(' ')
-    expect([page('M2', 'M2.1', 6), page('M3', 'M3.19', 6), page('M4', 'M4.10', 8)]).toMatchSnapshot()
+    expect([page('M2', 'M2.1', 8), page('M3', 'M3.25', 16), page('M4', 'M4.11', 12)]).toMatchSnapshot()
   })
 })
 
@@ -172,7 +180,7 @@ describe('page', () => {
             expect(box.x).toBeGreaterThan(5)
             expect(box.x + box.w).toBeLessThan(PAGE.width - 5)
             expect(box.y + box.h).toBeLessThan(PAGE.height - 5)
-            expect(Math.min(box.w, box.h)).toBeGreaterThanOrEqual(14)
+            expect(Math.min(box.w, box.h)).toBeGreaterThanOrEqual(19)
             for (const other of boxes.slice(i + 1)) {
               expect(box.x + box.w <= other.x || other.x + other.w <= box.x || box.y + box.h <= other.y || other.y + other.h <= box.y).toBe(true)
             }
@@ -186,7 +194,7 @@ describe('page', () => {
     const ref: SheetRef = { unit: 'M3', set: 'M3.5', sheet: 3 }
     expect(drawPage(ref, 'p1')).not.toContain('class="digits key"')
     expect(drawPage(ref, 'p1', { filled: true }).match(/class="digits key"/g)).toHaveLength(10)
-    expect(pageCode(ref, 'p1')).toBe('W10MATH/4/M3.5-03p1')
+    expect(pageCode(ref, 'p1')).toBe('W10MATH/5/M3.5-03p1')
   })
 })
 

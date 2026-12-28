@@ -15,7 +15,7 @@ start({
   finished: (cell, strokes) => traced(cell as Cell, strokes),
   unfinished: (count) => (count === 1 ? 'One is not traced yet' : `${count} are not traced yet`),
   hasKey: false,
-  printNote: 'Print on both sides at actual size. Sit together: the reading aloud matters as much as the tracing.',
+  printNote: 'Sit together: the reading aloud matters as much as the tracing.',
   coach: {
     write: 'Say each one aloud, then trace it.',
     check: 'Grown-ups: listen to each one read aloud. Tap any that need another try.',

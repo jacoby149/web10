@@ -1,3 +1,10 @@
+6.87.0 || 28.12.2026
+feat(appathon): give **web10 Learning** its full amount of practice back and print packets on landscape 8.5 × 11 paper (`appathon/learning/`). Zero `api/` changes (D60).
+- **Practice**: Math M1–M4 go from 282 to 600 sheets (55 sets) and Reading R1–R3 from 165 to 200, close to the first draft's practice per skill. Unit names, numbering and uneven set sizes stay our own. More steps between limits, more mixed sets, and no Math page appears more than twice in a set.
+- **Printing**: two sheets side by side on each face, backs swapped so they line up when flipped on the short edge, with a cut line. Four sheets use two papers plus one page of answers. The page is now the shape of half a Letter sheet, with taller answer boxes, on paper and on screen.
+- **Tests**: unit and aptitude tests spread over both sides when a unit has many sets; mixed pages say to look at each sign. `GENERATOR_VERSION` is 5, so work saved on earlier sheets is not shown.
+Verified: `tsc --noEmit`, unit tests (126), Playwright (10/10) including PDF paper size and front/back pairing, and reviewed PDFs and desktop/375px screenshots. A real printer remains open.
+
 6.86.0 || 28.12.2026
 feat(appathon): add **web10 Learning** (`appathon/learning/`, live at `https://learning.web10.app`): Math and Reading sheets to print or write on by hand on screen, with our own curriculum, aptitude tests and unit tests. Zero `api/` changes (D60); no network calls; not in the default `games.web10.app` build.
 - **Curriculum (`math/src/program.ts`, `reading/src/program.ts`)**: 19 Math and 18 Reading units, all shown on the front page and marked built or planned. Built: M1–M4 (46 sets, 282 sheets) and R1–R3 (20 sets, 165 sheets). Set sizes, numbering, order and target times are our own; an earlier draft of this branch that followed another program's published structure was replaced before merge. Tests hold the steps gentle: every added number starts in its own set, at most three new numbers before a mixed set, totals growing by five at most, and mixed review at the end of every sound family and after the last letters.
