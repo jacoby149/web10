@@ -260,16 +260,20 @@ test('a signed-in player shares only new personal bests, automatically', async (
   }, score)
   const wait = (ms: number) => page.clock.runFor(ms)
 
-  await show(800) // below the 1,000 already on the board: never written
+  await show(800) // below the 1,000 already on the board: never written, toast hides
   await wait(8000)
   await page.waitForTimeout(200) // let the mocked board read answer
   expect(created).toEqual([])
+  await expect(page.locator('#lb-toast')).toBeHidden()
 
   for (const live of [1100, 1300, 1500]) { await show(live); await wait(1600) } // still climbing
   expect(created).toEqual([])
+  await expect(page.locator('#lb-toast')).toBeVisible()
+  await expect(page.locator('#lb-toast')).toContainText('New best · 1,500 pts')
   await wait(8000) // settled
   await expect.poll(() => created.length).toBe(1)
   expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'tetris', score: 1500 } })
+  await expect(page.locator('#lb-toast')).toContainText('Saved to leaderboard')
 
   await show(1400) // worse than the new best
   await wait(8000)
@@ -280,6 +284,32 @@ test('a signed-in player shares only new personal bests, automatically', async (
   await wait(8000)
   await expect.poll(() => created.length).toBe(2)
   expect(created[1]!.body.score).toBe(2000)
+})
+
+test('an already-approved signed-in player auto-saves a new best even without opening Scores first', async ({ page }) => {
+  const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
+  const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
+  await page.context().addCookies([{ name: 'token', value: jwt, url: `http://127.0.0.1:${process.env.APPATHON_E2E_PORT ?? 4173}` }])
+  const created: Array<{ service: string; body: { game: string; score: number } }> = []
+  await page.route('**/v3/access/verify', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ status: 'ok' }) }))
+  await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
+  await page.route('**/v3/create', async (r) => {
+    created.push(r.request().postDataJSON())
+    await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ doc_id: 'doc-auto-1' }) })
+  })
+  await page.clock.install()
+  await page.goto('/games/snake/')
+  await page.evaluate(() => {
+    const el = document.querySelector('#snake-score') as HTMLElement & { __score?: number }
+    Object.defineProperty(el, 'textContent', { get: () => String(el.__score), set: () => undefined })
+    el.__score = 40
+  })
+  await page.clock.runFor(8000)
+  await expect.poll(() => created.length).toBe(1)
+  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', score: 40 } })
+  await expect(page.locator('#lb-toast')).toContainText('New best · 40 pts')
+  await expect(page.locator('#lb-toast')).toContainText('Saved to leaderboard')
+  expect(await page.evaluate(() => localStorage.getItem('web10-games:scores-linked'))).toBe('1')
 })
 
 test('multi-mode games auto-share personal bests independently per mode', async ({ page }) => {

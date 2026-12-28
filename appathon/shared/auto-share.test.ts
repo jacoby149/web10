@@ -178,6 +178,20 @@ describe('auto-share new personal bests', () => {
     expect(h.published).toHaveLength(1)
   })
 
+  it('emits waiting with the live score on poll, and never emits waiting on reconcile', async () => {
+    const h = harness('desc', { signedIn: false })
+    h.show({ score: 120 }); h.share.poll()
+    expect(h.states.at(-1)).toEqual({ kind: 'waiting', score: 120 })
+    await h.settle()
+    expect(h.states.at(-1)).toEqual({ kind: 'signed-out', score: 120 })
+
+    h.states.length = 0
+    h.signIn(true)
+    await h.share.reconcile()
+    expect(h.states.some((s) => s.kind === 'waiting')).toBe(false)
+    expect(h.states.at(-1)).toEqual({ kind: 'shared', score: 120 })
+  })
+
   it('tolerates storage that throws', async () => {
     const share = createAutoShare({
       direction: 'desc', read: () => ({ score: 5 }),

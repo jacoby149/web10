@@ -19,7 +19,7 @@
 import './leaderboard.css'
 import { onAccountChange } from './account'
 import { createAutoShare, type GameReading, type ShareSession, type ShareState } from './auto-share'
-import { web10Origins } from './web10-sdk'
+import { readTokenFromCookie, web10Origins } from './web10-sdk'
 
 export const SCORE_SERVICE = 'web10_game_scores'
 const SAFE_GAME = /^[a-z0-9-]{1,32}$/
@@ -375,6 +375,92 @@ export function initLeaderboard(): void {
   `
   document.body.append(dialog)
 
+  const trophySvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>'
+  const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>'
+
+  const toast = document.createElement('div')
+  toast.className = 'lb-toast'
+  toast.id = 'lb-toast'
+  toast.setAttribute('role', 'status')
+  toast.setAttribute('aria-live', 'polite')
+  toast.hidden = true
+  toast.innerHTML = `
+    <span class="lb-toast-badge" id="lb-toast-badge" aria-hidden="true">${trophySvg}</span>
+    <span class="lb-toast-copy">
+      <strong class="lb-toast-title" id="lb-toast-title"></strong>
+      <span class="lb-toast-sub" id="lb-toast-sub"></span>
+    </span>
+  `
+  document.body.append(toast)
+  const toastBadge = toast.querySelector<HTMLElement>('#lb-toast-badge')!
+  const toastTitle = toast.querySelector<HTMLElement>('#lb-toast-title')!
+  const toastSub = toast.querySelector<HTMLElement>('#lb-toast-sub')!
+  let toastHideTimer: number | null = null
+  let toastFadeTimer: number | null = null
+  let toastLive = false
+  let checkedCookieToken: string | null = null
+
+  function clearToastTimers(): void {
+    if (toastHideTimer !== null) { window.clearTimeout(toastHideTimer); toastHideTimer = null }
+    if (toastFadeTimer !== null) { window.clearTimeout(toastFadeTimer); toastFadeTimer = null }
+  }
+
+  function hideToast(): void {
+    clearToastTimers()
+    toastLive = false
+    toast.classList.remove('is-open')
+    toastFadeTimer = window.setTimeout(() => {
+      toastFadeTimer = null
+      if (!toast.classList.contains('is-open')) toast.hidden = true
+    }, 200)
+  }
+
+  function showToast(title: string, sub: string, opts: { saved?: boolean; autoHideMs?: number } = {}): void {
+    clearToastTimers()
+    toastBadge.innerHTML = opts.saved ? checkSvg : trophySvg
+    toastTitle.textContent = title
+    toastSub.textContent = sub
+    toast.dataset.state = opts.saved ? 'saved' : 'active'
+    if (toast.hidden) {
+      toast.hidden = false
+      void toast.offsetWidth
+    }
+    toast.classList.add('is-open')
+    if (opts.autoHideMs) {
+      toastHideTimer = window.setTimeout(() => { toastHideTimer = null; hideToast() }, opts.autoHideMs)
+    }
+  }
+
+  function updateToast(mode: string | undefined, state: ShareState): void {
+    if (state.kind === 'waiting') toastLive = true
+    if (!toastLive) return
+    if (state.kind === 'not-better') { hideToast(); return }
+    if (state.kind === 'idle') return
+    const label = modeLabel(game!, mode)
+    const title = `New best · ${label ? `${label} · ` : ''}${formatScore(state.score, game!.unit)}`
+    const signedIn = readTokenFromCookie() !== null
+    switch (state.kind) {
+      case 'waiting':
+        showToast(title, isLinked() && signedIn ? 'Saving…' : 'Saved on this device')
+        break
+      case 'publishing':
+        showToast(title, 'Saving…')
+        break
+      case 'shared':
+        showToast(title, 'Saved to leaderboard', { saved: true, autoHideMs: 3800 })
+        toastLive = false
+        break
+      case 'signed-out':
+        showToast(title, signedIn ? 'Saved locally · open Scores to sync' : 'Saved on this device', { autoHideMs: 4000 })
+        toastLive = false
+        break
+      case 'error':
+        showToast(title, 'Saved locally · retrying…', { autoHideMs: 4200 })
+        toastLive = false
+        break
+    }
+  }
+
   const closeBtn = dialog.querySelector<HTMLButtonElement>('#lb-close')!
   const tabFollowing = dialog.querySelector<HTMLButtonElement>('#lb-tab-following')!
   const tabEveryone = dialog.querySelector<HTMLButtonElement>('#lb-tab-everyone')!
@@ -425,6 +511,7 @@ export function initLeaderboard(): void {
         onState: (state) => {
           shareStates.set(key, state)
           updateSaveBar(loadedSdk?.client ?? null)
+          updateToast(bucketMode, state)
           if (state.kind === 'shared' && dialog.open) void refresh()
         },
       })
@@ -501,10 +588,10 @@ export function initLeaderboard(): void {
   function shareLine(state: ShareState): string {
     const unit = (n: number): string => formatScore(n, game!.unit)
     switch (state.kind) {
-      case 'waiting': return 'New best — sharing once your score settles…'
-      case 'publishing': return `Sharing ${unit(state.score)}…`
-      case 'shared': return `Shared your best: ${unit(state.score)}`
-      case 'error': return 'Could not share your best yet. Retrying.'
+      case 'waiting': return 'New best — saving once your score settles…'
+      case 'publishing': return `Saving ${unit(state.score)}…`
+      case 'shared': return `Saved your best: ${unit(state.score)}`
+      case 'error': return 'Could not save your best yet. Retrying.'
       default: return 'New personal bests share automatically.'
     }
   }
@@ -715,17 +802,23 @@ export function initLeaderboard(): void {
   }
 
   /** A write-capable session for the auto-share, or null (without touching the
-   * network) until the player has signed in and approved this app once. */
+   * network) when signed out. If a signed-in player already approved this app
+   * on another browser or cleared localStorage, verifyAccess runs once per token
+   * and links automatically. */
   async function shareSession(mode: string | undefined): Promise<ShareSession | null> {
-    if (!isLinked()) return null
+    const hint = readTokenFromCookie()
+    if (!hint) return null
+    if (!isLinked() && checkedCookieToken === hint.token) return null
     const { web10, client } = loadedSdk ?? await loadSdk()
     const token = client.readToken()
     if (!token) return null
     if (!approved) {
       approved = await client.verifyAccess({ services: [SCORE_SERVICE], operations: ['create', 'readAll'] })
         .then(({ status }) => status === 'ok', () => false)
+      checkedCookieToken = hint.token
     }
     if (!approved) return null
+    setLinked()
     const discover = `${token.provider}/groups/web10/discover`
     return {
       user: `${token.provider}/${token.username}`,
@@ -867,6 +960,8 @@ export function initLeaderboard(): void {
   actionBtn.addEventListener('click', () => { void onAction() })
   window.addEventListener('popstate', syncFromUrl)
   onAccountChange(() => {
+    approved = false
+    checkedCookieToken = null
     if (dialog.open) void refresh()
     else updateSaveBar(loadedSdk?.client ?? null)
   })
