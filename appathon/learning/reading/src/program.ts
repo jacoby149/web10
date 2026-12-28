@@ -121,7 +121,7 @@ export const UNITS: ReadingUnit[] = [
   unit('R1', 'Letter Shapes & Sounds', LETTER_GROUPS.map(({ label, letters }, idx) => ({
     name: `${label}: ${[...letters].join(' ')}`,
     detail: idx === LETTER_GROUPS.length - 1 ? 'then review all 26' : 'say the sound, trace the letter',
-    sheets: letters.length * 2,
+    sheets: letters.length * 2 + (idx === LETTER_GROUPS.length - 1 ? 6 : 0),
     rule: { kind: 'letters', letters, known: LETTER_GROUPS.slice(0, idx).map((g) => g.letters).join('') },
   })), [everyLetter.slice(0, 13), everyLetter.slice(13)]),
   unit('R2', 'Sound Families', [

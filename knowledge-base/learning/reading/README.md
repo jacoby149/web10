@@ -1,6 +1,6 @@
 # web10 Reading
 
-Built: Units R1 to R3, with 20 sets and 159 double-sided sheets, a test for each
+Built: Units R1 to R3, with 20 sets and 165 double-sided sheets, a test for each
 unit, and two aptitude tests. The whole path is in the [program](program.md); the
 code is in
 [`appathon/learning/reading/`](../../../appathon/learning/reading/README.md).
@@ -9,7 +9,7 @@ code is in
 
 | Unit | Sets | Sheets | Content |
 |---|---|---|---|
-| **R1 Letter Shapes & Sounds** | 7 | 52 | Letters grouped by how the pen moves |
+| **R1 Letter Shapes & Sounds** | 7 | 58 | Letters grouped by how the pen moves |
 | **R2 Sound Families** | 8 | 65 | Short a, i, o, e and u; one sound changes; all mixed |
 | **R3 Alphabet & First Reading** | 5 | 42 | a to z, phrases, sentences, mini-stories |
 
@@ -19,7 +19,8 @@ Letters come in seven groups: straight (l i t j), round (o c a e), curves and ta
 ## Inside a set
 
 - **A letter** gets four sides: very large with numbered strokes and arrows; three in
-  a row; inside whole words; then mixed with earlier letters.
+  a row; inside whole words; then mixed with earlier letters. The last
+  group ends with twelve sides that review all 26.
 - **A sound family** joins two parts (`c` + `at`), then supplies the ending, then the
   start. Every set ends with at least six sides of mixed whole words, and from the
   second set on these bring back earlier families.

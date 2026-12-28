@@ -3,22 +3,22 @@
 exports[`sheets > never changes a published sheet 1`] = `
 [
   [
-    "{"kind":"word","word":"leg","trace":[0],"parts":false}",
     "{"kind":"word","word":"juice","trace":[0],"parts":false}",
-    "{"kind":"word","word":"tiger","trace":[0],"parts":false}",
+    "{"kind":"word","word":"tent","trace":[0],"parts":false}",
+    "{"kind":"word","word":"lion","trace":[0],"parts":false}",
     "{"kind":"word","word":"jeans","trace":[0],"parts":false}",
   ],
   [
-    "{"kind":"word","word":"key","trace":[0],"parts":false}",
-    "{"kind":"word","word":"kite","trace":[0],"parts":false}",
-    "{"kind":"word","word":"soap","trace":[0],"parts":false}",
-    "{"kind":"word","word":"up","trace":[0],"parts":false}",
+    "{"kind":"word","word":"hat","trace":[0],"parts":false}",
+    "{"kind":"word","word":"robot","trace":[0],"parts":false}",
+    "{"kind":"word","word":"quiet","trace":[0],"parts":false}",
+    "{"kind":"word","word":"window","trace":[0],"parts":false}",
   ],
   [
-    "{"kind":"word","word":"fan","trace":[0,1,2],"parts":false}",
-    "{"kind":"word","word":"tan","trace":[0,1,2],"parts":false}",
     "{"kind":"word","word":"ran","trace":[0,1,2],"parts":false}",
-    "{"kind":"word","word":"cat","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"rat","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"van","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"can","trace":[0,1,2],"parts":false}",
   ],
   [
     "{"kind":"run","letters":"abcde","trace":[0,1,2,3,4]}",

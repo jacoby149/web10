@@ -30,7 +30,7 @@ describe('program', () => {
     expect(UNITS.map((u) => u.id)).toEqual(['R1', 'R2', 'R3'])
     expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
     expect(sets.every((s) => s.minutes === null)).toBe(true)
-    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(159)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(165)
   })
 
   it('teaches each letter once', () => {
@@ -70,6 +70,12 @@ describe('sheets', () => {
       })
       known += set.rule.letters
     }
+  })
+
+  it('reviews all 26 letters before moving on to words', () => {
+    const last = sets.filter((s) => s.rule.kind === 'letters').at(-1)!
+    const review = sides(last).slice(last.rule.kind === 'letters' ? last.rule.letters.length * 4 : 0)
+    expect([...new Set(review.flat().flatMap(tracedLetters))].sort().join('')).toBe(ALPHABET)
   })
 
   it('only asks for sounding out words with simple three-letter spellings', () => {
@@ -112,7 +118,7 @@ describe('sheets', () => {
   it('never changes a published sheet', () => {
     const page = (unit: string, set: string, sheet: number) =>
       itemsFor({ unit, set, sheet }, 'p2').map((i) => (i.kind === 'sentence' ? `${i.text} [${i.trace}]` : JSON.stringify(i)))
-    expect([page('R1', 'R1.1', 8), page('R1', 'R1.7', 4), page('R2', 'R2.1', 6), page('R3', 'R3.1', 5), page('R3', 'R3.5', 10)]).toMatchSnapshot()
+    expect([page('R1', 'R1.1', 8), page('R1', 'R1.7', 10), page('R2', 'R2.1', 6), page('R3', 'R3.1', 5), page('R3', 'R3.5', 10)]).toMatchSnapshot()
   })
 })
 
@@ -173,7 +179,7 @@ describe('page', () => {
   })
 
   it('carries a code naming the page', () => {
-    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/3/R1.1-07p2')
+    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/4/R1.1-07p2')
     expect(drawPage({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).not.toContain('undefined')
   })
 })

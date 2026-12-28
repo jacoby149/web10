@@ -20,14 +20,14 @@ describe('program', () => {
   it('uses named units with variable-size sets', () => {
     expect(UNITS.map((u) => u.id)).toEqual(['M1', 'M2', 'M3', 'M4'])
     expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
-    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(278)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(282)
   })
 
   it('walks from the first sheet to the last without a gap', () => {
     let ref: SheetRef | null = { unit: 'M1', set: 'M1.1', sheet: 1 }
     let count = 0
     while (ref) { count++; ref = nextSheet(ref) }
-    expect(count).toBe(278 + UNITS.length)
+    expect(count).toBe(282 + UNITS.length)
   })
 
   it('reads only real sheet ids', () => {
@@ -39,6 +39,14 @@ describe('program', () => {
 })
 
 describe('gentle steps', () => {
+  it('gives every added number its own set, counting up in order, before mixing it', () => {
+    for (let b = 1; b <= 10; b++) {
+      const first = sets.find(({ rule }) => rule.kind === 'fixed' && rule.op === '+' && rule.sets.some((s) => s.b === b))!
+      expect(first.example?.b, first.code).toBe(b)
+      expect(sums(sides(first)[0]!).map((p) => [p.a, p.b]), first.code).toEqual(Array.from({ length: first.perSide }, (_, i) => [i + 1, b]))
+    }
+  })
+
   it('mixes new numbers with earlier ones after at most three', () => {
     let alone = 0
     for (const { rule, code } of sets) {
@@ -107,7 +115,7 @@ describe('problems', () => {
   // Printed pages and stored grades depend on this. Bump GENERATOR_VERSION before changing it.
   it('never changes a published sheet', () => {
     const page = (unit: string, set: string, sheet: number) => sums(problemsFor({ unit, set, sheet }, 'p2')).map((p) => `${p.a}${p.op}${p.b}`).join(' ')
-    expect([page('M2', 'M2.1', 6), page('M3', 'M3.18', 6), page('M4', 'M4.10', 8)]).toMatchSnapshot()
+    expect([page('M2', 'M2.1', 6), page('M3', 'M3.19', 6), page('M4', 'M4.10', 8)]).toMatchSnapshot()
   })
 })
 
@@ -178,7 +186,7 @@ describe('page', () => {
     const ref: SheetRef = { unit: 'M3', set: 'M3.5', sheet: 3 }
     expect(drawPage(ref, 'p1')).not.toContain('class="digits key"')
     expect(drawPage(ref, 'p1', { filled: true }).match(/class="digits key"/g)).toHaveLength(10)
-    expect(pageCode(ref, 'p1')).toBe('W10MATH/3/M3.5-03p1')
+    expect(pageCode(ref, 'p1')).toBe('W10MATH/4/M3.5-03p1')
   })
 })
 

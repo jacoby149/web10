@@ -5,7 +5,7 @@ import { PICTURES } from './pictures.ts'
 import { LETTER_WORDS, course, setOf, type ReadingSet } from './program.ts'
 
 /** Bump when any printed page would change. */
-export const GENERATOR_VERSION = 3
+export const GENERATOR_VERSION = 4
 
 /** `blank` items are for tests: the letters to write are left out instead of shown in gray. */
 export type Item =
@@ -47,8 +47,9 @@ function build(set: ReadingSet): Item[][] {
         shuffle(cycle([...own.slice(0, 2), ...mixed], ROWS), random),
       ]
     })
-    const bag = new Bag(pairs(rule.known + rule.letters), random)
-    while (sides.length < totalSides) sides.push(bag.take(ROWS).map(sound))
+    // Dealt by letter, not by word, so the review reaches every letter.
+    const bag = new Bag([...rule.known + rule.letters], random)
+    while (sides.length < totalSides) sides.push(bag.take(ROWS).map((letter) => sound({ letter, word: shuffle(LETTER_WORDS[letter]!, random)[0]! })))
     return sides.slice(0, totalSides)
   }
 

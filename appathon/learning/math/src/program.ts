@@ -106,11 +106,8 @@ export const UNITS: MathUnit[] = [
     fixed('+', 7, 15, 6),
     fixed('+', 8, 15, 6),
     mixed('+', 6, 8, 15, 6),
-    {
-      name: 'Plus 9 & 10', detail: 'up to 15', sheets: 6, perSide: 10,
-      rule: { kind: 'fixed', op: '+', prev: 0, sets: [{ b: 9, max: 15 }, { b: 10, max: 15 }] },
-      example: { op: '+', a: 3, b: 10 },
-    },
+    fixed('+', 9, 15, 6),
+    fixed('+', 10, 15, 4),
     mixed('+', 1, 10, 15, 8),
     // Crossing ten is the hard part, so totals grow by five at a time.
     within('+', 10, 0, 9, 4),
