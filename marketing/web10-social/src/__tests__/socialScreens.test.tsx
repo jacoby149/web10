@@ -1045,6 +1045,22 @@ describe('Layout', () => {
     }
   });
 
+  it.each([false, true])('hides Podcasts under desktop and phone More when torah profile is enabled (signed out: %s)', async (isAnon) => {
+    vi.stubEnv('VITE_CONTENT_PROFILE', 'torah');
+    try {
+      const { default: Layout } = await import('@/components/Social/Layout');
+      render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon={isAnon} onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
+      for (const device of ['desktop', 'mobile']) {
+        fireEvent.click(screen.getByTestId(`nav-more-${device}`));
+        expect(screen.queryByTestId(`nav-podcasts-${device}`)).not.toBeInTheDocument();
+        expect(screen.queryByText('Podcasts')).not.toBeInTheDocument();
+        if (device === 'mobile') expect(screen.getByTestId('nav-music-mobile')).toBeInTheDocument();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each([false, true])('offers public About and rating links in desktop and phone More (signed out: %s)', async (isAnon) => {
     const { default: Layout } = await import('@/components/Social/Layout');
     render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon={isAnon} onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
