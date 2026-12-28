@@ -6,7 +6,7 @@ import { BALL_STYLES, COLORS, type Look } from './look'
 import type { Arena, Piece } from './maps'
 import { BALL, type Solid, type V3 } from './physics'
 
-const SPLATS = 420, DROPS = 140, UP = new THREE.Vector3(0, 0, 1)
+const SPLATS = 420, DROPS = 140, ARC_DOTS = 7, UP = new THREE.Vector3(0, 0, 1)
 export interface Tag { avatar: Avatar; label: THREE.Sprite; look: string }
 
 function shapeOf({ kind, half: [x, y, z], glow, top }: Piece): THREE.BufferGeometry {
@@ -52,20 +52,53 @@ function blot(): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas)
 }
 
-function nameTag(name: string, color: string): THREE.Sprite {
+function nameTag(name: string, color: string, score = 0, leader = false): THREE.Sprite {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!
-  const font = '600 40px "Rubik Variable", system-ui, sans-serif'
+  const font = '600 38px "Rubik Variable", system-ui, sans-serif'
+  const numFont = '700 34px "Rubik Variable", system-ui, sans-serif'
   ctx.font = font
-  const wide = Math.ceil(ctx.measureText(name).width) + 44
-  canvas.width = wide; canvas.height = 60
+  const crownW = leader && score > 0 ? 36 : 0
+  const nameW = Math.ceil(ctx.measureText(name).width)
+  const scoreText = score > 0 ? String(score) : ''
+  ctx.font = numFont
+  const scoreW = scoreText ? Math.ceil(ctx.measureText(scoreText).width) + 26 : 0
+  const wide = 44 + crownW + nameW + (scoreW ? scoreW + 10 : 0)
+  canvas.width = wide; canvas.height = 62
+  ctx.fillStyle = leader && score > 0 ? '#2b1e10e8' : '#1d1730d9'
+  ctx.beginPath(); ctx.roundRect(2, 2, wide - 4, 58, 29); ctx.fill()
+  if (leader && score > 0) {
+    ctx.strokeStyle = '#ffd21f'; ctx.lineWidth = 4; ctx.stroke()
+  }
+  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(26, 31, 9, 0, 7); ctx.fill()
+  let x = 42
+  if (leader && score > 0) {
+    ctx.fillStyle = '#ffd21f'
+    ctx.beginPath()
+    ctx.moveTo(x, 40)
+    ctx.lineTo(x + 2, 20)
+    ctx.lineTo(x + 9, 28)
+    ctx.lineTo(x + 14, 17)
+    ctx.lineTo(x + 19, 28)
+    ctx.lineTo(x + 26, 20)
+    ctx.lineTo(x + 28, 40)
+    ctx.closePath(); ctx.fill()
+    x += crownW
+  }
   ctx.font = font
-  ctx.fillStyle = '#1d1730d9'; ctx.beginPath(); ctx.roundRect(0, 0, wide, 60, 30); ctx.fill()
-  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(26, 30, 9, 0, 7); ctx.fill()
-  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(name, 40 - 2, 32)
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(name, x, 33)
+  if (scoreText) {
+    const bx = wide - scoreW - 10
+    ctx.fillStyle = leader ? '#ffd21f' : 'rgba(255,255,255,0.2)'
+    ctx.beginPath(); ctx.roundRect(bx, 13, scoreW, 36, 18); ctx.fill()
+    ctx.font = numFont
+    ctx.fillStyle = leader ? '#1d1730' : '#fff'
+    ctx.textAlign = 'center'
+    ctx.fillText(scoreText, bx + scoreW / 2, 33)
+  }
   const map = new THREE.CanvasTexture(canvas)
   map.colorSpace = THREE.SRGBColorSpace
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthWrite: false }))
-  tag.scale.set(wide / 60 * 0.36, 0.36, 1)
+  tag.scale.set(wide / 62 * 0.39, 0.39, 1)
   return tag
 }
 
@@ -92,11 +125,16 @@ export class Stage {
   private readonly ballShape = new THREE.SphereGeometry(BALL, 20, 14)
   private readonly discoShape = new THREE.IcosahedronGeometry(BALL, 2)
   private readonly ballPaint = new Map<string, THREE.Material>()
+  private readonly arcDots: THREE.Mesh[] = []
+  private readonly arcMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.78, depthWrite: false })
   private held: THREE.Mesh | null = null
   private heldKey = ''
   private show: Avatar | null = null
   private readonly showLight = new THREE.PointLight('#ffffff', 9, 9)
   private slow = 0
+  private baseFov = 72
+  private boost = 0
+  private showSpin = 0
   scale = 1
   time = 0
 
@@ -137,6 +175,16 @@ export class Stage {
     for (let i = 0; i < DROPS; i += 1) this.dropState.push({ p: new THREE.Vector3(), v: new THREE.Vector3(), life: 0, size: 0 })
     this.showLight.position.set(1.5, 1.5, -1)
     this.camera.add(this.showLight)
+    const dotGeo = new THREE.SphereGeometry(0.095, 10, 8)
+    for (let i = 0; i < ARC_DOTS; i += 1) {
+      const mat = this.arcMat.clone()
+      mat.opacity = 0.9 - i * 0.09
+      const dot = new THREE.Mesh(dotGeo, mat)
+      dot.visible = false
+      dot.scale.setScalar(1 - i * 0.07)
+      this.scene.add(dot)
+      this.arcDots.push(dot)
+    }
     this.scene.add(this.sun, this.sun.target, this.fill, this.dome, this.sea, this.world, this.splats, this.drops, this.camera)
     this.wipe()
   }
@@ -149,6 +197,7 @@ export class Stage {
     this.splats.instanceMatrix.needsUpdate = this.drops.instanceMatrix.needsUpdate = true
     for (const ball of this.balls.values()) ball.removeFromParent()
     this.balls.clear()
+    this.setArc(null)
   }
 
   setArena({ sky, sea, pieces }: Arena): void {
@@ -181,12 +230,12 @@ export class Stage {
 
   // --- People
 
-  person(id: string, name: string, look: Look): Tag {
-    const key = JSON.stringify([name, look]), old = this.tags.get(id)
+  person(id: string, name: string, look: Look, score = 0, leader = false): Tag {
+    const key = JSON.stringify([name, look, score, leader]), old = this.tags.get(id)
     if (old?.look === key) return old
     if (old) this.drop(id)
-    const avatar = new Avatar(look), label = nameTag(name, COLORS[look.color]!)
-    label.position.y = 1.45
+    const avatar = new Avatar(look), label = nameTag(name, COLORS[look.color]!, score, leader)
+    label.position.y = 1.48
     avatar.root.add(label)
     this.scene.add(avatar.root)
     const tag = { avatar, label, look: key }
@@ -197,14 +246,30 @@ export class Stage {
   keep(ids: Set<string>): void { for (const id of [...this.tags.keys()]) if (!ids.has(id)) this.drop(id) }
 
   /** Your own shape, held up to the camera on the menus. */
-  present(look: Look | null, x = 0, y = 0, far = 3.6): void {
+  present(look: Look | null, x = 0, y = 0, far = 3.6, spin = 0): void {
     const key = look && JSON.stringify(look)
     if (this.show && (!look || this.show.root.userData.key !== key)) { this.show.dispose(); this.show = null }
     this.showLight.visible = !!look
+    this.showSpin = spin
     if (!look) return
     if (!this.show) { this.show = new Avatar(look); this.show.root.userData.key = key; this.camera.add(this.show.root) }
     this.show.root.userData.spot = [x, y - 0.92, -far]
   }
+
+  /** Shows a lightweight trajectory preview while charging a throw. */
+  setArc(points: V3[] | null, color?: string): void {
+    for (let i = 0; i < this.arcDots.length; i += 1) {
+      const dot = this.arcDots[i]!, p = points?.[i]
+      dot.visible = !!p
+      if (p) {
+        dot.position.set(p[0], p[1], p[2])
+        if (color) (dot.material as THREE.MeshBasicMaterial).color.set(color)
+      }
+    }
+  }
+
+  /** Brief FOV punch on bounce pads (clamped and smoothly eased back). */
+  setBoost(amount: number): void { this.boost = Math.max(this.boost, Math.min(10, amount)) }
 
   // --- Balls and paint
 
@@ -223,6 +288,9 @@ export class Stage {
       this.balls.set(key, mesh)
     }
     mesh.position.set(...p)
+    const speed = Math.hypot(v[0], v[1], v[2])
+    const stretch = 1 + Math.min(0.18, speed * 0.0032)
+    mesh.scale.set(1 / Math.sqrt(stretch), stretch, 1 / Math.sqrt(stretch))
     mesh.rotateX(-v[2] * dt * 1.6); mesh.rotateZ(v[0] * dt * 1.6)
   }
   dropBall(key: string): void { this.balls.get(key)?.removeFromParent(); this.balls.delete(key) }
@@ -287,7 +355,8 @@ export class Stage {
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
     // Keep a comfortable width of view on tall phones.
-    this.camera.fov = w < h ? Math.min(94, 2 * Math.atan(Math.tan(0.46) / this.camera.aspect) * 180 / Math.PI) : 72
+    this.baseFov = w < h ? Math.min(94, 2 * Math.atan(Math.tan(0.46) / this.camera.aspect) * 180 / Math.PI) : 72
+    this.camera.fov = this.baseFov + this.boost
     this.camera.updateProjectionMatrix()
   }
 
@@ -303,7 +372,13 @@ export class Stage {
       this.drops.setMatrixAt(i, matrix.makeScale(size, size, size).setPosition(drop.p))
       this.drops.instanceMatrix.needsUpdate = true
     }
-    if (this.show) { const [x, y, z] = this.show.root.userData.spot as V3; this.show.place([x, y, z], Math.PI + Math.sin(this.time * 0.7) * 0.5, 0, [0, 0, 0], false, this.time, dt) }
+    if (this.boost > 0.02) {
+      this.boost *= Math.exp(-dt * 4.5)
+      if (this.boost < 0.05) this.boost = 0
+      this.camera.fov = this.baseFov + this.boost
+      this.camera.updateProjectionMatrix()
+    }
+    if (this.show) { const [x, y, z] = this.show.root.userData.spot as V3; this.show.place([x, y, z], Math.PI + this.showSpin + Math.sin(this.time * 0.7) * (this.showSpin ? 0.1 : 0.5), 0, [0, 0, 0], false, this.time, dt) }
     this.renderer.render(this.scene, this.camera)
     this.slow = Math.max(0, this.slow + (spent > 0.028 ? Math.min(14, spent / 0.028) : -2))
     if (this.slow > 45 && this.scale > 0.4) {

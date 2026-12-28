@@ -106,6 +106,33 @@ describe('the host referees', () => {
     host.receive('bob', { t: 'pose', pose: pose(9e8, 5) }); host.receive('bob', { t: 'pose', pose: pose(8e8, 1) })
     expect(host.players.get('bob')!.pose!.p[0]).toBe(5)
   })
+
+  it('tracks banks, streaks, and bestStreak locally and resets them on a new round', () => {
+    const { town, host, guest } = pair()
+    guest.throwBall('bob', 1, [0, 1, 0], [0, 0, -20]); guest.claimHit('bob', 1, 'ann', [0, 1, 0], true); town.flush()
+    town.pass(SAFE_MS + 100)
+    guest.throwBall('bob', 2, [0, 1, 0], [0, 0, -20]); guest.claimHit('bob', 2, 'ann', [0, 1, 0], false); town.flush()
+    expect(guest.players.get('bob')).toMatchObject({ points: 3, banks: 1, streak: 2, bestStreak: 2 })
+    expect(host.players.get('bob')).toMatchObject({ points: 3, banks: 1, streak: 2, bestStreak: 2 })
+    town.pass(SAFE_MS + 100)
+    host.throwBall('ann', 3, [0, 1, 0], [0, 0, -20]); host.claimHit('ann', 3, 'bob', [0, 1, 0], false); town.flush()
+    expect(guest.players.get('bob')).toMatchObject({ streak: 0, bestStreak: 2, taken: 1 })
+    town.pass(MATCH_MS, 1000)
+    expect(host.phase).toBe('results')
+    host.skipResults(); town.flush()
+    expect([host.phase, guest.phase, host.round, guest.players.get('bob')!.bestStreak, guest.players.get('bob')!.banks]).toEqual(['play', 'play', 2, 0, 0])
+  })
+
+  it('respects custom durationMs for shorter matches', () => {
+    const town = new Town()
+    const match = new Match({ me: 'solo', name: 'Solo', look: CLASSIC, maps: MAPS, map: 'one', wire: null, durationMs: 180_000, events: { threw: () => {}, splat: () => {}, table: () => {}, posed: () => {}, ended: () => {} }, now: () => town.now, random: () => 0.3 })
+    expect(match.left).toBe(180_000)
+    town.now += 180_001
+    match.tick(pose(1), [])
+    expect(match.phase).toBe('results')
+    match.skipResults()
+    expect([match.phase, match.left]).toEqual(['play', 180_000])
+  })
 })
 
 describe('when the host leaves', () => {
