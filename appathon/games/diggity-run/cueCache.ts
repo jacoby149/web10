@@ -6,8 +6,8 @@ import type { AlignmentSource, TimedToken } from './align'
 import type { PhraseCue } from './sync'
 
 const DB_NAME = 'web10-diggity-run-cache-v1'
-/** v2 drops alignments made before unread commentary was skipped. */
-const DB_VERSION = 2
+/** v3 drops texts saved under the wrong chapter, and alignments made from them. */
+const DB_VERSION = 3
 const TEXT_STORE = 'texts'
 const CUE_STORE = 'cues'
 const MAX_ENTRIES = 60
@@ -43,17 +43,14 @@ function openCacheDb(): Promise<IDBDatabase | null> {
       const req = indexedDB.open(DB_NAME, DB_VERSION)
       req.onupgradeneeded = () => {
         const db = req.result
-        if (db.objectStoreNames.contains(CUE_STORE)) db.deleteObjectStore(CUE_STORE)
-        if (!db.objectStoreNames.contains(TEXT_STORE)) {
-          db.createObjectStore(TEXT_STORE, { keyPath: 'key' })
-        }
-        if (!db.objectStoreNames.contains(CUE_STORE)) {
-          db.createObjectStore(CUE_STORE, { keyPath: 'key' })
+        for (const name of [TEXT_STORE, CUE_STORE]) {
+          if (db.objectStoreNames.contains(name)) db.deleteObjectStore(name)
+          db.createObjectStore(name, { keyPath: 'key' })
         }
       }
       req.onsuccess = () => resolve(req.result)
       req.onerror = () => resolve(null)
-      // An older tab still holds v1 open: run uncached rather than stall.
+      // An older tab still holds the old version open: run uncached rather than stall.
       req.onblocked = () => resolve(null)
     } catch {
       resolve(null)

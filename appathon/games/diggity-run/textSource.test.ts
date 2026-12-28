@@ -4,6 +4,7 @@ import {
   buildChapterTitleCandidates,
   cleanStandaloneTitle,
   expandWikisourceHint,
+  isUsableProse,
   parseChapterNumber,
   parseChapterRange,
   resolveExactWikisourcePages,
@@ -81,6 +82,12 @@ describe('Diggity Run background text source resolver', () => {
     expect(new Set(candidates).size).toBe(candidates.length)
   })
 
+  it('rejects index pages that only list editions of a story', () => {
+    const filler = 'a story in the Strand Magazine and in the collected edition. '.repeat(20)
+    expect(isUsableProse(`Versions of A Scandal in Bohemia include: ${filler}`)).toBe(false)
+    expect(isUsableProse(`To Sherlock Holmes she is always the woman. ${filler}`)).toBe(true)
+  })
+
   it('detects multi-section chapter ranges like Art of War 01-02 and Moby-Dick 059-063', () => {
     expect(parseChapterRange('1 Laying Plans - 2 Waging War', 'art_of_war_01-02_sun_tzu_64kb.mp3')).toEqual([1, 2])
     expect(parseChapterRange('Chapters 1-3', 'prideandprejudice_01-03_austen_64kb.mp3')).toEqual([1, 3])
@@ -92,6 +99,7 @@ describe('Diggity Run background text source resolver', () => {
     expect(parseChapterNumber('11 - Chapter 12', 11)).toBe(12)
     expect(parseChapterNumber('Chapter 31', 18)).toBe(31)
     expect(parseChapterNumber('07 - Section 07', 7)).toBe(7)
+    expect(parseChapterNumber('11 The Nine Situations', 5)).toBe(11)
     expect(cleanStandaloneTitle('01 - A Scandal in Bohemia')).toBe('A Scandal in Bohemia')
   })
 
@@ -114,6 +122,7 @@ describe('Diggity Run background text source resolver', () => {
     expect(resolveExactWikisourcePages(frank, ch('00 - Letters', 'f_00_64kb.mp3', 0), 0).length).toBe(4)
     expect(resolveExactWikisourcePages(frank, ch('21 - Chapter 24', 'f_21_64kb.mp3', 21), 21)).toEqual([
       'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Chapter 24',
+      'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Walton',
     ])
 
     const moby = CURATED_AUDIOBOOKS.find((b) => b.id === 'moby_dick_librivox')!
@@ -124,7 +133,7 @@ describe('Diggity Run background text source resolver', () => {
 
     const holmes = CURATED_AUDIOBOOKS.find((b) => b.id === 'adventures_holmes')!
     expect(resolveExactWikisourcePages(holmes, ch('07 - The Adventure of the Blue Carbuncle', 'h_07_64kb.mp3', 6), 6)).toEqual([
-      'The Adventure of the Blue Carbuncle',
+      'The Adventures of Sherlock Holmes (1892, US)/The Adventure of the Blue Carbuncle',
     ])
 
     const med = CURATED_AUDIOBOOKS.find((b) => b.id === 'meditations_0708_librivox')!
@@ -132,6 +141,8 @@ describe('Diggity Run background text source resolver', () => {
     expect(resolveExactWikisourcePages(med, ch('07 - Section 07', 'med_07_64kb.mp3', 7), 7)).toEqual([
       'The Thoughts of the Emperor Marcus Aurelius Antoninus/Book VII',
     ])
+
+    expect(resolveExactWikisourcePages(med, ch('13 - M. Aurelius Antoninus, by George Long M.A.', 'med_13_64kb.mp3', 13), 13)).toEqual([])
 
     // 12 recorded chapters cover Wikisource's 16.
     const time = CURATED_AUDIOBOOKS.find((b) => b.id === 'timemachine_sjm_librivox')!

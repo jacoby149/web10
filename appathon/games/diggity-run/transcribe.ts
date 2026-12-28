@@ -15,7 +15,7 @@ import {
   type AlignmentSource,
   type TimedToken,
 } from './align'
-import { WHISPER_SAMPLE_RATE, openAudio, pickNextWindow, planWindows, type AudioSlice, type AudioWindow } from './audioDecode'
+import { WHISPER_SAMPLE_RATE, openAudio, pickNextWindow, pickReachableWindow, planWindows, type AudioSlice, type AudioWindow } from './audioDecode'
 import type { AudiobookChapter, AudiobookEntry } from './catalog'
 import { getCachedAlignment, putCachedAlignment } from './cueCache'
 import { estimatePhraseTimings, splitIntoPhrases, type PhraseCue } from './sync'
@@ -49,6 +49,7 @@ const LOOKAHEAD_SEC = 150
 /** Generous: the first call also downloads the model (~40 MB). */
 const FIRST_WINDOW_TIMEOUT_MS = 120_000
 const WINDOW_TIMEOUT_MS = 60_000
+const MAX_AUDIO_FAILURES = 5
 
 /** Evenly spread text for when Whisper can't run, only if the text could fit the recording. */
 export function estimateCues(text: string, durationSec: number): PhraseCue[] {
@@ -94,12 +95,14 @@ export class BackgroundSyncEngine {
   }
 
   cancel(): void {
+    const cancelledJobId = this.jobId
     this.jobId++
     this.abortCtrl?.abort()
     this.abortCtrl = null
-    if (this.worker) {
+    if (this.worker && cancelledJobId > 0) {
       try {
-        this.worker.postMessage({ type: 'cancel', jobId: this.jobId } satisfies WorkerRequest)
+        console.log('[diggity-sync] cancelling worker job', { cancelledJobId, nextJobId: this.jobId })
+        this.worker.postMessage({ type: 'cancel', jobId: cancelledJobId } satisfies WorkerRequest)
       } catch {
         // Ignore teardown errors.
       }
@@ -107,7 +110,7 @@ export class BackgroundSyncEngine {
     if (this.pendingResolve) {
       const resolve = this.pendingResolve
       this.pendingResolve = null
-      resolve({ type: 'error', jobId: this.jobId - 1, message: 'Cancelled' })
+      resolve({ type: 'error', jobId: cancelledJobId, message: 'Cancelled' })
     }
   }
 
@@ -132,6 +135,7 @@ export class BackgroundSyncEngine {
       const timer = setTimeout(() => {
         if (this.pendingResolve !== settle) return
         this.pendingResolve = null
+        console.warn('[diggity-sync] worker window timed out, recycling worker', { jobId, windowIndex, timeoutMs })
         // A hung worker never answers again; the next window gets a fresh one.
         this.worker?.terminate()
         this.worker = null
@@ -269,13 +273,17 @@ export class BackgroundSyncEngine {
       let playhead = req.startSec
       let answered = false
       let failures = 0
+      let audioFailures = 0
+      // How far playback moved while the last window was transcribed.
+      let leadSec = 0
 
       while (done.size < windows.length) {
         const live = req.getTimeSec()
         // The player reports 0 until a resumed chapter has loaded its position.
         if (live > 0) playhead = live
-        const win = pickNextWindow(windows, done, playhead, LOOKAHEAD_SEC)
-        const covered = !win || win.startSec > playhead
+        const due = pickNextWindow(windows, done, playhead, LOOKAHEAD_SEC)
+        const covered = !due || due.startSec > playhead
+        const win = pickReachableWindow(windows, done, playhead, LOOKAHEAD_SEC, leadSec)
         if (covered && badge === 'syncing') emit([], 'beat', 'synced')
         else if (!covered && badge === 'synced') emit([], 'beat', 'syncing')
         if (!win) {
@@ -284,11 +292,25 @@ export class BackgroundSyncEngine {
           continue
         }
 
+        const startedAt = performance.now()
         const pending = loadSlice(win)
-        const upNext = pickNextWindow(windows, new Set([...done, win.index]), playhead, LOOKAHEAD_SEC)
+        const upNext = pickReachableWindow(windows, new Set([...done, win.index]), playhead, LOOKAHEAD_SEC, leadSec)
         // Start the next read once this one is in, so it never competes for bandwidth.
         if (upNext) void pending.then(() => { if (alive()) void loadSlice(upNext) }, () => {})
-        const slice = await pending
+        let slice: AudioSlice
+        try {
+          slice = await pending
+          audioFailures = 0
+        } catch (err) {
+          if (!alive()) return
+          slices.delete(win.index)
+          audioFailures++
+          if (audioFailures >= MAX_AUDIO_FAILURES) throw err
+          console.warn('[diggity-sync] audio window failed, retrying', { window: win.index, audioFailures, err })
+          await new Promise((r) => setTimeout(r, 1500 * audioFailures))
+          if (!alive()) return
+          continue
+        }
         if (!alive()) return
         for (const key of slices.keys()) if (key !== upNext?.index) slices.delete(key)
 
@@ -298,6 +320,9 @@ export class BackgroundSyncEngine {
           answered ? WINDOW_TIMEOUT_MS : FIRST_WINDOW_TIMEOUT_MS,
         )
         if (!alive()) return
+        const moved = req.getTimeSec() - playhead
+        // Faster than any playback speed means the listener seeked.
+        leadSec = moved > 0 && moved <= ((performance.now() - startedAt) / 1000) * 2.5 ? moved : 0
         if (msg.type !== 'chunk') {
           failures++
           if (failures >= 2) {
@@ -321,8 +346,8 @@ export class BackgroundSyncEngine {
         })
         if (tokens.length === 0) continue
 
-        const next = pickNextWindow(windows, done, playhead, LOOKAHEAD_SEC)
-        const ready = !next || next.startSec > playhead
+        const next = pickNextWindow(windows, done, playhead + leadSec, LOOKAHEAD_SEC)
+        const ready = !next || next.startSec > playhead + leadSec
         emit(result.cues, result.source, ready ? 'synced' : 'syncing', result.matchRatio)
 
         await putCachedAlignment(
@@ -339,6 +364,28 @@ export class BackgroundSyncEngine {
           chapterKey,
         )
         if (!alive()) return
+      }
+      if (done.size >= windows.length) {
+        await textPromise
+        if (!alive()) return
+        if (tokens.length > 0 && groundTruth.length > 0) {
+          const result = align()
+          emit(result.cues, result.source, 'synced', result.matchRatio)
+          await putCachedAlignment(
+            {
+              tokens,
+              cues: result.cues,
+              source: result.source,
+              matchRatio: result.matchRatio,
+              completed: true,
+              doneWindows: [...done],
+              durationSec,
+            },
+            bookId,
+            chapterKey,
+          )
+          return
+        }
       }
       if (badge !== 'synced') emit([], 'beat', tokens.length > 0 ? 'synced' : 'live-audio')
     } catch (err) {

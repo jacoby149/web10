@@ -12,6 +12,12 @@ feat(appathon): give **web10 Learning** its full amount of practice back and pri
 - **Printing**: two sheets side by side on each face, backs swapped so they line up when flipped on the short edge, with a cut line. Four sheets use two papers plus one page of answers. The page is now the shape of half a Letter sheet, with taller answer boxes, on paper and on screen.
 - **Tests**: unit and aptitude tests spread over both sides when a unit has many sets; mixed pages say to look at each sign. `GENERATOR_VERSION` is 5, so work saved on earlier sheets is not shown.
 Verified: `tsc --noEmit`, unit tests (126), Playwright (10/10) including PDF paper size and front/back pairing, and reviewed PDFs and desktop/375px screenshots. A real printer remains open.
+6.86.1 || 28.12.2026
+fix(appathon): make every chapter of **Diggity Run**'s 12 curated audiobooks sync, not just the first one opened (`appathon/games/diggity-run/{transcribe.ts,whisper.worker.ts,audio.ts,audioDecode.ts,catalog.ts,cueCache.ts,game.ts,textSource.ts}`, unit tests, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+- **Chapter switching**: cancelling the old job sent the worker the *next* job's id, so every chapter after the first was cancelled too and stuck on `Preparing sync…`. The worker now cancels only the old job.
+- **Book text**: Sherlock Holmes loads the stories instead of Wikisource's edition lists; *The Art of War* `11 The Nine Situations` maps to section 11; *Frankenstein*'s last recording includes Walton's closing letters; the George Long essay in *Meditations* uses Whisper's words. Failed pages are retried, and a chapter with missing pages is never cached. The IndexedDB cache is now `v3`, dropping text saved under the wrong chapter.
+- **Dropped audio and slow devices**: a failed audio window is retried instead of ending sync, and transcription aims ahead when it runs slower than the narrator.
+- **Player**: speed carries across chapters, dead streams retry once and then offer `Retry`, Play works in one press after the sleep timer, browsing another book leaves the playing one alone, and the last chapter ends with `Book Complete!`.
 
 6.86.0 || 28.12.2026
 feat(appathon): add **web10 Learning** (`appathon/learning/`, live at `https://learning.web10.app`): Math and Reading sheets to print or write on by hand on screen, with our own curriculum, aptitude tests and unit tests. Zero `api/` changes (D60); no network calls; not in the default `games.web10.app` build.
