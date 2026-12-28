@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest'
+import { HELP_LINES, parseCommand } from './commands'
+
+describe('chat slash commands', () => {
+  it('leaves normal chat messages untouched', () => {
+    expect(parseCommand('hello world')).toBeNull()
+    expect(parseCommand('   hey /not-a-command')).toBeNull()
+  })
+
+  it('parses /help, /mv, /wand, /rg, /lp, /explore, and /tp', () => {
+    expect(parseCommand('/help')).toEqual({ kind: 'help' })
+    expect(HELP_LINES.some((l) => l.includes('/mv create'))).toBe(true)
+    expect(parseCommand('/mv list')).toEqual({ kind: 'mv-list' })
+    expect(parseCommand('/mv create Sky Studio flat mods')).toEqual({
+      kind: 'mv-create', name: 'Sky Studio', style: 'flat', access: 'mods',
+    })
+    expect(parseCommand('/mv create Oasis oasis')).toEqual({
+      kind: 'mv-create', name: 'Oasis', style: 'oasis', access: 'builders',
+    })
+    expect(parseCommand('/mv tp sky-studio')).toEqual({ kind: 'mv-tp', target: 'sky-studio' })
+    expect(parseCommand('/mv portal Overworld')).toEqual({ kind: 'mv-portal', target: 'Overworld' })
+    expect(parseCommand('/wand')).toEqual({ kind: 'wand-list' })
+    expect(parseCommand('/wand portal')).toEqual({ kind: 'wand-set', wand: 'portal' })
+    expect(parseCommand('/rg')).toEqual({ kind: 'rg-info' })
+    expect(parseCommand('/rg locked')).toEqual({ kind: 'rg-set', access: 'locked' })
+    expect(parseCommand('/lp')).toEqual({ kind: 'perms' })
+    expect(parseCommand('/explore')).toEqual({ kind: 'explore' })
+    expect(parseCommand('/tp alice')).toEqual({ kind: 'tp', player: 'alice' })
+  })
+
+  it('returns clear errors for unknown or incomplete commands', () => {
+    expect(parseCommand('/mv create')?.kind).toBe('unknown')
+    expect(parseCommand('/wand lasers')?.kind).toBe('unknown')
+    expect(parseCommand('/rg everyone')?.kind).toBe('unknown')
+    expect(parseCommand('/nope')?.kind).toBe('unknown')
+  })
+})

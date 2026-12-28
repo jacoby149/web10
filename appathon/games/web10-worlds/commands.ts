@@ -1,0 +1,97 @@
+/** Pure parser for classic Bukkit-style slash commands inside Web10 Worlds chat. */
+import { DIMENSION_ACCESS_LEVELS, DIMENSION_STYLES, type DimensionAccess, type DimensionStyle } from './multiverse'
+import { WANDS, type WandId } from './wands'
+
+export type Command =
+  | { kind: 'help' }
+  | { kind: 'mv-list' }
+  | { kind: 'mv-create'; name: string; style: DimensionStyle; access: DimensionAccess }
+  | { kind: 'mv-tp'; target: string }
+  | { kind: 'mv-portal'; target: string }
+  | { kind: 'wand-list' }
+  | { kind: 'wand-set'; wand: WandId }
+  | { kind: 'rg-info' }
+  | { kind: 'rg-set'; access: DimensionAccess }
+  | { kind: 'perms' }
+  | { kind: 'explore' }
+  | { kind: 'tp'; player: string }
+  | { kind: 'unknown'; raw: string; message: string }
+
+export const HELP_LINES: readonly string[] = [
+  'Commands:',
+  '/help — Show this list',
+  '/mv list — List Multiverse worlds',
+  '/mv create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]',
+  '/mv tp <world> — Jump to a Multiverse world',
+  '/mv portal <world> — Place a portal at your feet',
+  '/wand [name] — List or equip WorldEdit wands (hand, box, walls, ball, line, stretch, paint, grow, portal)',
+  '/rg [builders|mods|locked] — View or set WorldGuard edit rule',
+  '/lp — Open WorldGuard & invite',
+  '/explore — Browse public worlds',
+  '/tp <player> — Jump to an online player',
+]
+
+const WAND_IDS = new Set<string>(WANDS.map((w) => w.id))
+
+/** Returns null when `raw` is ordinary chat text rather than a slash command. */
+export function parseCommand(raw: string): Command | null {
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/')) return null
+  const parts = trimmed.slice(1).trim().split(/\s+/).filter(Boolean)
+  const head = (parts[0] ?? '').toLowerCase()
+  const rest = parts.slice(1)
+
+  if (!head || head === 'help' || head === '?') return { kind: 'help' }
+
+  if (head === 'mv' || head === 'multiverse') {
+    const sub = (rest[0] ?? 'list').toLowerCase()
+    if (sub === 'list' || sub === 'ls') return { kind: 'mv-list' }
+    if (sub === 'tp' || sub === 'go') {
+      const target = rest.slice(1).join(' ').trim()
+      return target ? { kind: 'mv-tp', target } : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv tp <world>' }
+    }
+    if (sub === 'portal') {
+      const target = rest.slice(1).join(' ').trim()
+      return target ? { kind: 'mv-portal', target } : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv portal <world>' }
+    }
+    if (sub === 'create' || sub === 'new') {
+      const tokens = [...rest.slice(1)]
+      let access: DimensionAccess = 'builders'
+      let style: DimensionStyle = 'biomes'
+      if (tokens.length > 1 && DIMENSION_ACCESS_LEVELS.includes(tokens.at(-1)!.toLowerCase() as DimensionAccess)) {
+        access = tokens.pop()!.toLowerCase() as DimensionAccess
+      }
+      if (tokens.length > 1 && DIMENSION_STYLES.includes(tokens.at(-1)!.toLowerCase() as DimensionStyle)) {
+        style = tokens.pop()!.toLowerCase() as DimensionStyle
+      }
+      const name = tokens.join(' ').trim().slice(0, 32)
+      return name
+        ? { kind: 'mv-create', name, style, access }
+        : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]' }
+    }
+    return { kind: 'unknown', raw: trimmed, message: 'Unknown /mv subcommand. Try /help.' }
+  }
+
+  if (head === 'wand' || head === 'we' || head === 'worldedit') {
+    const id = (rest[0] ?? '').toLowerCase()
+    if (!id) return { kind: 'wand-list' }
+    if (WAND_IDS.has(id)) return { kind: 'wand-set', wand: id as WandId }
+    return { kind: 'unknown', raw: trimmed, message: `Unknown wand "${rest[0]}". Try /wand to list wands.` }
+  }
+
+  if (head === 'rg' || head === 'worldguard' || head === 'wg') {
+    const arg = (rest[0] ?? '').toLowerCase()
+    if (!arg || arg === 'info') return { kind: 'rg-info' }
+    if (DIMENSION_ACCESS_LEVELS.includes(arg as DimensionAccess)) return { kind: 'rg-set', access: arg as DimensionAccess }
+    return { kind: 'unknown', raw: trimmed, message: 'Usage: /rg [builders|mods|locked]' }
+  }
+
+  if (head === 'lp' || head === 'perms' || head === 'permissions' || head === 'invite') return { kind: 'perms' }
+  if (head === 'explore' || head === 'worlds') return { kind: 'explore' }
+  if (head === 'tp') {
+    const player = rest.join(' ').trim()
+    return player ? { kind: 'tp', player } : { kind: 'unknown', raw: trimmed, message: 'Usage: /tp <player>' }
+  }
+
+  return { kind: 'unknown', raw: trimmed, message: `Unknown command "/${head}". Type /help for commands.` }
+}

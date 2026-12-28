@@ -669,6 +669,27 @@ test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the 
   await expect(page.locator('#toast')).toContainText('Portal linked to Overworld')
 })
 
+test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', async ({ page }) => {
+  await page.goto(WORLD)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.keyboard.press('/')
+  await expect(page.locator('#chat-form')).toBeVisible()
+  await page.locator('#chat-help').click()
+  await expect(page.locator('#chat-list')).toContainText('/mv create')
+  await page.locator('#chat-input').fill('/mv create FlatLab flat')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-list')).toContainText('Created FlatLab')
+  await page.locator('#chat-input').fill('/wand portal')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#wand')).toHaveText('Portal')
+  await page.locator('#chat-input').fill('/rg locked')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-list')).toContainText('Owner only')
+  await page.locator('#chat-input').fill('/mv tp flatlab')
+  await page.locator('#chat-send').click()
+  await expect(page).toHaveURL(/dim=flatlab/)
+})
+
 test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
   await page.goto(WORLD)

@@ -3,6 +3,7 @@ import { normalizeUsername } from '../../shared/username'
 import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
 import { EYE, moveBody, overlapsBody, stuck, type Body, type Intent } from './body'
 import { chatColor, formatChatTime, teleportSpot, type ChatMessage } from './chat'
+import { HELP_LINES, parseCommand } from './commands'
 import { Ledger, unpack, type ChunkChange, type Mark, type Run } from './ledger'
 import { Light } from './light'
 import { meshChunk } from './mesh'
@@ -35,6 +36,7 @@ let chatOpen = false
 const uiOpen = (): boolean => dialogOpen() || chatOpen
 let unread = 0
 let feedItems: ChatMessage[] = []
+let sysLines: Array<{ text: string; at: number }> = []
 let feedTimer = 0
 const placeBar = $('#place'), toastLine = $('#toast'), stick = $('#stick'), fileStatus = $('#file-status')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
@@ -206,6 +208,7 @@ function enter({ seed, slot = '', dim: wantedDim = OVERWORLD_ID, hour: wanted = 
   online.enter(saved?.net ?? (card ? { gid: card.gid, account: null, layer: null, pending: false } : null), card ?? null)
   unread = 0
   feedItems = []
+  sysLines = []
   clearTimeout(feedTimer)
   renderChatBadge()
   renderChatFeed()
@@ -925,6 +928,7 @@ addEventListener('keydown', (event) => {
   else if (code === 'KeyQ') pickWand(WANDS[(WANDS.indexOf(wand) + 1) % WANDS.length]!)
   else if (code === 'KeyT') nextHour()
   else if (code === 'KeyM') setPanel('chat')
+  else if (code === 'Slash') { event.preventDefault(); setPanel('chat'); chatInput.value = '/'; chatInput.focus() }
   else if (code === 'KeyZ') undo()
   else if (code === 'KeyY') redo()
   else if (code === 'Enter') { cursor = null; act(false) }
@@ -1148,7 +1152,7 @@ function openChat(): void {
   unread = 0
   renderChatBadge()
   renderChat()
-  if (online.mayChat) chatInput.focus()
+  chatInput.focus()
 }
 
 function closeChat(): void {
@@ -1358,17 +1362,131 @@ function renderChatFeed(): void {
   chatFeed.replaceChildren(...feedItems.map((msg) => makeChatLine(msg, false)))
 }
 
+function pushSysLines(lines: readonly string[]): void {
+  const now = Date.now()
+  for (const text of lines) sysLines.push({ text, at: now })
+  if (sysLines.length > 40) sysLines = sysLines.slice(sysLines.length - 40)
+  renderChat()
+}
+
+function findDimension(target: string): DimensionSpec | null {
+  const q = target.trim().toLowerCase()
+  return dimensions.find((d) => d.id.toLowerCase() === q || d.name.toLowerCase() === q)
+    ?? dimensions.find((d) => d.name.toLowerCase().includes(q) || d.id.toLowerCase().includes(q))
+    ?? null
+}
+
+function runChatCommand(raw: string): boolean {
+  const cmd = parseCommand(raw)
+  if (!cmd) return false
+  const isOwner = !online.net || (online.card ? online.me?.username === online.card.owner : true)
+  switch (cmd.kind) {
+    case 'help':
+      pushSysLines(HELP_LINES)
+      break
+    case 'mv-list':
+      pushSysLines([
+        'Multiverse worlds:',
+        ...dimensions.map((d) => `• ${d.name} (${d.id}) — ${STYLE_LABELS[d.style]}, ${ACCESS_LABELS[d.access]}${d.id === activeDimId ? ' [here]' : ''}`),
+      ])
+      break
+    case 'mv-create': {
+      if (!isOwner) { pushSysLines(['Only the world owner can create Multiverse worlds.']); break }
+      const id = dimensionSlug(cmd.name, new Set(dimensions.map((d) => d.id)))
+      const seed = randomSeed()
+      dimensions = [...dimensions, { id, name: cmd.name, seed, style: cmd.style, access: cmd.access }]
+      if (online.net) { online.net.pending = true; online.saveSoon(0) }
+      persistLocal = true
+      keep()
+      pushSysLines([`Created ${cmd.name} (${id}) — ${STYLE_LABELS[cmd.style]}, seed ${seed}, ${ACCESS_LABELS[cmd.access]}. Use /mv tp ${id} to enter.`])
+      break
+    }
+    case 'mv-tp': {
+      const dest = findDimension(cmd.target)
+      if (!dest) { pushSysLines([`No Multiverse world matching "${cmd.target}". Try /mv list.`]); break }
+      closeChat()
+      switchDimension(dest.id, true)
+      break
+    }
+    case 'mv-portal': {
+      if (!mayBuildHere()) { pushSysLines(['You do not have build permission in this world.']); break }
+      const dest = findDimension(cmd.target)
+      if (!dest) { pushSysLines([`No Multiverse world matching "${cmd.target}". Try /mv list.`]); break }
+      if (dest.id === activeDimId) { pushSysLines(['Pick a different destination world than the one you are in.']); break }
+      const px = Math.floor(body.position[0] - Math.sin(yaw) * 2)
+      const py = Math.max(0, Math.min(SY - 2, Math.floor(body.position[1])))
+      const pz = Math.floor(body.position[2] - Math.cos(yaw) * 2)
+      portals = [...portals.filter((p) => !(p.fromDim === activeDimId && p.x === px && p.y === py && p.z === pz)), { id: crypto.randomUUID().slice(0, 12), fromDim: activeDimId, x: px, y: py, z: pz, toDim: dest.id }]
+      if (online.net) { online.net.pending = true; online.saveSoon(0) }
+      persistLocal = true
+      keep()
+      pushSysLines([`Placed portal to ${dest.name} at ${px}, ${py}, ${pz}.`])
+      break
+    }
+    case 'wand-list':
+      pushSysLines([
+        `WorldEdit wands (active: ${wand.name}):`,
+        ...WANDS.map((w) => `• /wand ${w.id} — ${w.hint}`),
+      ])
+      break
+    case 'wand-set': {
+      const next = WANDS.find((w) => w.id === cmd.wand)
+      if (next) { pickWand(next); pushSysLines([`Equipped ${next.name} wand — ${next.hint}.`]) }
+      break
+    }
+    case 'rg-info': {
+      const cur = activeDim()
+      pushSysLines([`WorldGuard for ${cur.name}: ${ACCESS_LABELS[cur.access]} (${cur.access}). You ${mayBuildHere() ? 'can' : 'cannot'} edit here.`])
+      break
+    }
+    case 'rg-set': {
+      if (!isOwner) { pushSysLines(['Only the world owner can change WorldGuard edit rules.']); break }
+      const cur = activeDim()
+      cur.access = cmd.access
+      if (online.net) { online.net.pending = true; online.saveSoon(0) }
+      persistLocal = true
+      keep()
+      refresh()
+      pushSysLines([`Set WorldGuard rule for ${cur.name} to: ${ACCESS_LABELS[cur.access]}.`])
+      break
+    }
+    case 'perms':
+      closeChat()
+      if (online.status === 'ready' && online.card && online.mayManage) setPanel('invite')
+      else setPanel('worlds')
+      break
+    case 'explore':
+      closeChat()
+      setPanel('explore')
+      break
+    case 'tp': {
+      const target = online.friends.find((f) => f.name.toLowerCase() === cmd.player.toLowerCase())
+      if (!target) { pushSysLines([`Player "${cmd.player}" is not online here.`]); break }
+      const spot = teleportSpot(target.at, target.yaw)
+      body.position = spot.position
+      body.velocity = [0, 0, 0]
+      yaw = spot.yaw
+      pitch = -0.05
+      syncChunks(true)
+      freeBody()
+      closeChat()
+      toast(`Jumped to ${target.name}`)
+      break
+    }
+    case 'unknown':
+      pushSysLines([cmd.message])
+      break
+  }
+  return true
+}
+
 function renderChat(): void {
-  const canSend = online.mayChat
-  chatInput.disabled = !canSend
-  $<HTMLButtonElement>('#chat-send').disabled = !canSend
-  chatInput.placeholder = canSend
-    ? 'Say something…'
-    : online.status !== 'ready'
-      ? 'Sign in from My worlds to chat'
-      : !online.net
-        ? 'Build a block to start chat'
-        : 'Read-only link (invited viewers can chat)'
+  // Always keep chat input open so local /commands (like /help, /mv, /wand, /rg) work offline too.
+  chatInput.disabled = false
+  $<HTMLButtonElement>('#chat-send').disabled = false
+  chatInput.placeholder = online.mayChat
+    ? 'Say something or type /help…'
+    : 'Type /help for commands…'
 
   // Online friends strip: tap a player to teleport right beside them.
   $('#chat-players').replaceChildren(...online.friends.map((friend) => {
@@ -1391,16 +1509,27 @@ function renderChat(): void {
   }))
 
   chatHud.setAttribute('aria-label', title ? `${title} chat` : 'World chat')
-  if (!online.messages.length) {
+  const entries = [
+    ...online.messages.map((msg) => ({ at: msg.at, node: makeChatLine(msg, true) })),
+    ...sysLines.map((line) => {
+      const li = document.createElement('li')
+      li.className = 'chat-sys'
+      li.textContent = line.text
+      return { at: line.at, node: li }
+    }),
+  ].sort((a, b) => a.at - b.at)
+  if (!entries.length) {
     const empty = document.createElement('li')
     empty.className = 'chat-empty'
-    empty.textContent = online.net ? 'No messages yet — say hi!' : 'Build a block and sign in to start this world’s chat.'
+    empty.textContent = 'Type /help for Multiverse, WorldEdit & WorldGuard commands.'
     chatList.replaceChildren(empty)
     return
   }
-  chatList.replaceChildren(...online.messages.map((msg) => makeChatLine(msg, true)))
+  chatList.replaceChildren(...entries.map((e) => e.node))
   chatList.scrollTop = chatList.scrollHeight
 }
+
+$('#chat-help').addEventListener('click', () => { pushSysLines(HELP_LINES); chatInput.focus() })
 
 $('#chat-form').addEventListener('submit', async (event) => {
   event.preventDefault()
@@ -1408,6 +1537,15 @@ $('#chat-form').addEventListener('submit', async (event) => {
   if (!text) return
   chatStatus.textContent = ''
   chatInput.value = ''
+  if (runChatCommand(text)) return
+  if (!online.mayChat) {
+    chatStatus.textContent = online.status !== 'ready'
+      ? 'Sign in from My worlds to chat, or start with / for commands.'
+      : !online.net
+        ? 'Build a block to start chat, or start with / for commands.'
+        : 'Read-only link. Start with / for local commands.'
+    return
+  }
   const sendBtn = $<HTMLButtonElement>('#chat-send')
   sendBtn.disabled = true
   try {
@@ -1417,7 +1555,7 @@ $('#chat-form').addEventListener('submit', async (event) => {
     if (!chatInput.value) chatInput.value = text
     chatStatus.textContent = error instanceof Error && error.message ? error.message : 'Could not send message.'
   } finally {
-    sendBtn.disabled = !online.mayChat
+    sendBtn.disabled = false
   }
 })
 

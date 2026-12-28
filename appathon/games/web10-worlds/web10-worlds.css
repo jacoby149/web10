@@ -76,7 +76,7 @@ body[data-gate] #play { display: none; }
   text-shadow: 1px 1px 0 rgb(0 0 0 / 0.78);
 }
 body[data-chat] .chat-hud { pointer-events: auto; }
-body[data-chat] .chat-feed { display: none; }
+body[data-chat] .chat-feed, body[data-chat] .stick, body[data-chat] .pad { display: none; }
 body[data-mode="title"] .chat-hud { display: none; }
 .chat-bar {
   display: flex;
@@ -98,6 +98,9 @@ body[data-mode="title"] .chat-hud { display: none; }
   text-shadow: 1px 1px 0 rgb(0 0 0 / 0.8);
 }
 .chat-players button:hover { background: rgb(255 255 255 / 0.22); }
+.chat-help { min-height: 26px; padding: 0 8px; border: 0; color: #55ffff; background: rgb(0 0 0 / 0.45); font-size: 12px; font-weight: 700; text-shadow: 1px 1px 0 rgb(0 0 0 / 0.8); }
+.chat-help:hover { background: rgb(255 255 255 / 0.22); }
+.chat-sys { color: #55ffff !important; font-size: 13px; }
 .chat-x {
   width: 28px;
   height: 28px;
