@@ -1,5 +1,7 @@
+import { onAccountChange } from '../../shared/account'
 import { ask, dialogOpen } from '../../shared/play'
 import { normalizeUsername } from '../../shared/username'
+import { readTokenFromCookie } from '../../shared/web10-sdk'
 import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
 import { AIR } from './blocks'
 import { EYE, moveBody, overlapsBody, stuck, type Body, type Intent } from './body'
@@ -220,7 +222,12 @@ function enter({ seed, slot = '', dim: wantedDim = OVERWORLD_ID, hour: wanted = 
   lastSelection = null
   setHour(wanted ?? saved?.hour ?? hour, true)
   gate = ''
-  online.enter(saved?.net ?? (card ? { gid: card.gid, account: null, layer: null, pending: false } : null), card ?? null)
+  const currentAccount = activeAccountKey()
+  const savedNet = saved?.net && (!saved.net.account || !currentAccount || saved.net.account === currentAccount)
+    ? saved.net
+    : null
+  lastSyncedCardMeta = ''
+  online.enter(savedNet ?? (card ? { gid: card.gid, account: null, layer: null, pending: false } : null), card ?? null)
   unread = 0
   feedItems = []
   sysLines = []
@@ -276,26 +283,45 @@ function switchDimension(dimId: string, push = true): void {
   toast(`Entered ${spec.name}`)
 }
 
+const activeAccountKey = (): string | null => {
+  if (online.account) return online.account
+  if (online.hint) return `${online.hint.provider}/${online.hint.username}`
+  const cookie = readTokenFromCookie()
+  return cookie ? `${cookie.provider}/${cookie.username}` : null
+}
+
 /** A world on web10 keeps its own save here, so it opens at once and works offline. */
 function enterCard(card: Card, push: boolean): void {
-  const known = storage && store.list(storage).find((item) => !item.retired && item.gid === card.gid)
+  const activeAccount = activeAccountKey()
+  const known = storage && store.list(storage).find((item) =>
+    !item.retired && item.gid === card.gid && (!item.account || !activeAccount || item.account === activeAccount))
   enter({ ...(known ? { seed: known.seed, slot: known.slot } : { seed: card.seed, slot: card.gid.split('/web10-world-')[1]! }), hour: hourInUrl(), push, card })
 }
 
 let gate = ''
 /** Follows an invitation. Until it is answered there is only a view, no world to play. */
 async function answerInvite(gid: string, push = false): Promise<void> {
-  const known = storage && store.list(storage).find((item) => !item.retired && item.gid === gid)
-  if (known) { enter({ seed: known.seed, slot: known.slot, hour: hourInUrl(), push }); return }
-  gate = `Opening ${ownerOf(gid)}’s world…`
-  refresh()
+  const activeAccount = activeAccountKey()
+  const known = storage && store.list(storage).find((item) =>
+    !item.retired && item.gid === gid && (!item.account || !activeAccount || item.account === activeAccount))
+  if (!known) {
+    gate = `Opening ${ownerOf(gid)}’s world…`
+    refresh()
+  }
   try {
     const card = await online.realm.card(gid)
     if (invitedTo() !== gid && !push) return
     if (card) { enterCard(card, push); return }
-    gate = online.me ? `This world is gone, or ${ownerOf(gid)} hasn’t let you in yet. Ask them to add ${online.me.username}.` : `This is ${ownerOf(gid)}’s world. Sign in to come in.`
+    if (known) { enter({ seed: known.seed, slot: known.slot, hour: hourInUrl(), push }); return }
+    const who = online.me?.username ?? online.hint?.username
+    gate = online.status === 'unapproved'
+      ? `This is ${ownerOf(gid)}’s world. Allow Web10 Worlds access to come in.`
+      : who
+        ? `This world is gone, or ${ownerOf(gid)} hasn’t let you in yet. Ask them to add ${who}.`
+        : `This is ${ownerOf(gid)}’s world. Sign in to come in.`
   } catch (error) {
     console.warn('[worlds] invitation failed', error)
+    if (known) { enter({ seed: known.seed, slot: known.slot, hour: hourInUrl(), push }); return }
     gate = 'Could not reach web10. Try again in a moment.'
   }
   refresh()
@@ -441,14 +467,46 @@ function relightLoaded(changes: ChunkChange[]): void {
   }
 }
 
+let lastSyncedCardMeta = ''
+
+function syncCardMeta(card: Card): void {
+  const isOwner = card.owner === online.me?.username
+  if (isOwner && online.net?.pending) return
+  const seed = dimensions[0]?.seed ?? world.seed
+  const nextDims = readDimensions(card.dimensions, seed)
+  const nextPortals = readPortals(card.portals, nextDims)
+  const nextWarps = readWarps(card.warps, nextDims)
+  const metaKey = JSON.stringify([card.name, nextDims, nextPortals, nextWarps])
+  if (metaKey === lastSyncedCardMeta) return
+  lastSyncedCardMeta = metaKey
+  const changedMeta = title !== card.name
+    || JSON.stringify([dimensions, portals, warps]) !== JSON.stringify([nextDims, nextPortals, nextWarps])
+  title = card.name
+  startNameInput.value = card.name
+  nameInput.value = card.name
+  dimensions = nextDims
+  portals = nextPortals
+  warps = nextWarps
+  if (changedMeta) {
+    keep()
+    writeUrl(false)
+    refresh()
+  }
+}
+
 /** Other people's blocks: shown (if loaded) or retained for chunk generation, never yours to undo. */
 function incoming(marks: Mark[]): void {
-  const changes = ledger.merge(marks, (chunk, index) => world.loadedBlock(chunk, index) ?? -1)
+  const overworld = dimStates.get(OVERWORLD_ID)
+  const targetWorld = overworld?.world ?? world
+  const targetLedger = overworld?.ledger ?? ledger
+  const changes = targetLedger.merge(marks, (chunk, index) => targetWorld.loadedBlock(chunk, index) ?? -1)
   if (!changes.length) return
-  world.retainEdits(changes)
-  relightLoaded(changes)
-  freeBody()
-  touched()
+  targetWorld.retainEdits(changes)
+  if (targetWorld === world) {
+    relightLoaded(changes)
+    freeBody()
+    touched()
+  }
   clearTimeout(saveTimer)
   saveTimer = window.setTimeout(keep, 700)
 }
@@ -459,14 +517,12 @@ const online: Online = new Online({
   adopt: (marks) => (dimStates.get(OVERWORLD_ID)?.ledger ?? ledger).adopt(marks),
   plan: () => ({ name: title, seed: dimensions[0]?.seed ?? world.seed, blocks: changed, dimensions, portals, warps }),
   settled: (_net: Net, card: Card) => {
-    title = card.name
-    if (card.owner !== online.me?.username) {
-      dimensions = readDimensions(card.dimensions, dimensions[0]?.seed ?? world.seed)
-      portals = readPortals(card.portals, dimensions)
-      warps = readWarps(card.warps, dimensions)
-    }
+    syncCardMeta(card)
     keep()
     writeUrl(false)
+  },
+  cardUpdated: (card: Card) => {
+    syncCardMeta(card)
   },
   chat: (fresh) => {
     renderChat()
@@ -489,7 +545,8 @@ const online: Online = new Online({
 /** Everything on the page that depends on who you are and whose world this is. */
 function refresh(): void {
   if (!world) return
-  const { status, net, card, me, problem } = online
+  const { status, net, card, me, hint, problem } = online
+  const who = me ?? hint
   const owner = card?.owner ?? (net ? ownerOf(net.gid) : ''), guest = !!net && owner !== me?.username && !(net.account?.endsWith(`/${owner}`))
   const build = mayBuildHere()
   const manage = online.mayManage
@@ -499,11 +556,18 @@ function refresh(): void {
   $('#gate').textContent = gate
   $('#play').textContent = !build ? 'Look around' : changed ? 'Keep building' : 'Play'
   const out = status === 'off' || status === 'signed-out' || status === 'unapproved'
-  const act = out ? status === 'unapproved' ? 'Allow saving' : 'Sign in to web10' : status === 'trouble' || problem ? 'Try again' : ''
+  const act = status === 'unapproved' ? 'Allow worlds access' : out ? 'Sign in to web10' : status === 'trouble' || problem ? 'Try again' : ''
   const saved = online.saving || net?.pending ? 'Saving to web10…' : net ? 'Saved to web10' : 'Build something and it saves to web10'
-  const where = status === 'connecting' ? 'Connecting to web10…' : problem || (gate ? '' : guest ? `${title}, by ${owner}. ${build ? saved : 'You can look around.'}` : out ? changed ? 'Only saved in this browser.' : 'Keep your worlds and build with friends.' : `${title}. ${saved}.`)
+  const where = status === 'connecting' ? 'Connecting to web10…'
+    : problem || (gate ? ''
+      : status === 'unapproved' && who ? `Signed in as ${who.username}. Allow Web10 Worlds to save, build, and chat.`
+        : guest ? `${title}, by ${owner}. ${build ? saved : 'You can look around.'}`
+          : out ? changed ? 'Only saved in this browser.' : 'Keep your worlds and build with friends.'
+            : `${title}. ${saved}.`)
   for (const [line, button] of [['#where', '#where-act'], ['#account', '#account-act']] as const) {
-    const text = line === '#account' && me && !problem ? `Signed in as ${me.username}. ${saved}.` : where
+    const text = line === '#account' && me && !problem ? `Signed in as ${me.username}. ${saved}.`
+      : line === '#account' && status === 'unapproved' && who && !problem ? `Signed in as ${who.username}. Allow Web10 Worlds to save, build, and chat.`
+        : where
     if ($(line).textContent !== text) $(line).textContent = text
     $(button).textContent = act
     $(button).hidden = !act
@@ -907,6 +971,7 @@ let button0: { dig: boolean; next: number } | null = null
 
 function letGo(): void {
   held.clear()
+  drag = null
   button0 = null
   thumb.x = thumb.y = 0
   stick.firstElementChild!.removeAttribute('style')
@@ -914,9 +979,13 @@ function letGo(): void {
 
 /** Browsers may refuse to capture the mouse; dragging then looks and clicking still builds. */
 function capture(): void {
-  if (touch || !playing) return
-  const refused = (): void => { if (playing) page.dataset.free = '' }
+  if (touch || !playing || uiOpen()) return
+  const refused = (): void => {
+    console.warn('[worlds] pointer lock refused; staying in free-cursor mode')
+    if (playing) page.dataset.free = ''
+  }
   try {
+    console.log('[worlds] requesting pointer lock')
     const asked = canvas.requestPointerLock() as Promise<void> | undefined
     asked?.catch(refused)
   } catch { refused() }
@@ -939,6 +1008,7 @@ function play(): void {
 function openPauseMenu(): void {
   if (!playing) return
   if (pauseDialog.open) return
+  pauseDialog.returnValue = ''
   keep()
   openDialog(pauseDialog)
 }
@@ -969,16 +1039,21 @@ function openDialog(dialog: HTMLDialogElement): void {
 kit.addEventListener('close', () => { uiClosedAt = performance.now(); canvas.focus({ preventScroll: true }); capture() })
 pauseDialog.addEventListener('close', () => {
   uiClosedAt = performance.now()
-  if (playing && !uiOpen()) {
+  if (playing && !uiOpen() && pauseDialog.returnValue !== 'nav') {
     canvas.focus({ preventScroll: true })
-    if (!document.pointerLockElement) page.dataset.free = ''
+    capture()
   }
 })
-$('#resume-game').addEventListener('click', () => pauseDialog.close())
-$('#pause-worlds').addEventListener('click', () => { pauseDialog.close(); setPanel('worlds') })
-$('#pause-multiverse').addEventListener('click', () => { pauseDialog.close(); setPanel('multiverse') })
-$('#pause-wands').addEventListener('click', () => { pauseDialog.close(); openDialog(kit) })
+$('#resume-game').addEventListener('click', () => {
+  pauseDialog.returnValue = 'resume'
+  pauseDialog.close()
+  if (playing && !uiOpen()) { canvas.focus({ preventScroll: true }); capture() }
+})
+$('#pause-worlds').addEventListener('click', () => { pauseDialog.returnValue = 'nav'; pauseDialog.close(); setPanel('worlds') })
+$('#pause-multiverse').addEventListener('click', () => { pauseDialog.returnValue = 'nav'; pauseDialog.close(); setPanel('multiverse') })
+$('#pause-wands').addEventListener('click', () => { pauseDialog.returnValue = 'nav'; pauseDialog.close(); openDialog(kit) })
 $('#pause-guard').addEventListener('click', async () => {
+  pauseDialog.returnValue = 'nav'
   pauseDialog.close()
   if (online.status !== 'ready') await signIn()
   if (online.status !== 'ready') return
@@ -987,10 +1062,26 @@ $('#pause-guard').addEventListener('click', async () => {
   else setPanel('worlds')
 })
 $('#pause-title-exit').addEventListener('click', exitToTitle)
-$('#help').addEventListener('close', () => { uiClosedAt = performance.now(); capture() })
+$('#help').addEventListener('close', () => {
+  uiClosedAt = performance.now()
+  if (playing && !uiOpen()) { canvas.focus({ preventScroll: true }); capture() }
+})
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement) { cursor = null; delete page.dataset.free }
-  else if (playing && !uiOpen() && page.dataset.free === undefined && performance.now() - uiClosedAt > 600) openPauseMenu()
+  if (document.pointerLockElement) {
+    cursor = null
+    drag = null
+    delete page.dataset.free
+    console.log('[worlds] pointer locked')
+  } else if (playing && !uiOpen() && page.dataset.free === undefined && performance.now() - uiClosedAt > 600) {
+    console.log('[worlds] pointer unlocked; opening game menu')
+    openPauseMenu()
+  } else {
+    console.log('[worlds] pointer unlocked', { playing, uiOpen: uiOpen(), free: page.dataset.free !== undefined })
+  }
+})
+document.addEventListener('pointerlockerror', () => {
+  console.warn('[worlds] pointerlockerror; staying in free-cursor mode')
+  if (playing && !uiOpen()) page.dataset.free = ''
 })
 addEventListener('blur', letGo)
 
@@ -1075,6 +1166,8 @@ addEventListener('keydown', (event) => {
   if (command && code === 'KeyZ') { event.preventDefault(); if (event.shiftKey) redo(); else undo(); return }
   if (command || event.altKey) return
   const onButton = document.activeElement instanceof HTMLButtonElement
+  const typing = document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement || document.activeElement instanceof HTMLSelectElement
+  if (typing) return
   if (onButton && (code === 'Enter' || code === 'Space')) return
   if (/^(Space|Arrow|Enter|Backspace)/.test(code)) event.preventDefault()
   held.add(code)
@@ -1096,7 +1189,7 @@ addEventListener('keydown', (event) => {
 })
 addEventListener('keyup', ({ code }) => held.delete(code))
 canvas.addEventListener('wheel', (event) => {
-  if (!playing || Math.abs(event.deltaY) < 4) return
+  if (!playing || uiOpen() || Math.abs(event.deltaY) < 4) return
   event.preventDefault()
   if (clock - lastWheel < 0.06) return
   lastWheel = clock
@@ -1106,6 +1199,7 @@ let lastWheel = 0
 canvas.addEventListener('contextmenu', (event) => event.preventDefault())
 
 function turn(dx: number, dy: number, speed: number): void {
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return
   yaw -= dx * speed
   pitch = Math.max(-1.55, Math.min(1.55, pitch - dy * speed))
 }
@@ -1115,25 +1209,30 @@ let drag: { id: number; x: number; y: number; far: number; dig: boolean } | null
 const pointAt = ({ clientX, clientY }: PointerEvent): void => { cursor = [clientX / canvas.clientWidth * 2 - 1, 1 - clientY / canvas.clientHeight * 2] }
 
 canvas.addEventListener('pointerdown', (event) => {
-  if (!playing) return
+  if (!playing || uiOpen()) return
   const fingers = event.pointerType === 'touch'
   if (fingers !== touch) { touch = fingers; page.toggleAttribute('data-touch', touch); cancelCorner() }
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
+  if (event.button === 1) { event.preventDefault(); if (!document.pointerLockElement) pointAt(event); copyBlock(); return }
   if (document.pointerLockElement) {
-    if (event.button === 1) { copyBlock(); return }
     const dig = event.button === 0 && !event.ctrlKey
     act(dig)
     if (wand.id === 'hand') button0 = { dig, next: clock + 0.32 }
     return
   }
   if (drag) return
-  canvas.setPointerCapture(event.pointerId)
+  try { canvas.setPointerCapture(event.pointerId) } catch { /* Synthetic or cancelled pointer. */ }
   drag = { id: event.pointerId, x: event.clientX, y: event.clientY, far: 0, dig: touch ? digMode : event.button === 0 && !event.ctrlKey }
 })
 canvas.addEventListener('pointermove', (event) => {
-  if (!playing) return
+  if (!playing || uiOpen()) return
   // A captured mouse sometimes reports one absurd jump; drop it.
-  if (document.pointerLockElement) { if (Math.abs(event.movementX) + Math.abs(event.movementY) < 500) turn(event.movementX, event.movementY, 0.0022); return }
+  if (document.pointerLockElement) {
+    if (Number.isFinite(event.movementX) && Number.isFinite(event.movementY) && Math.abs(event.movementX) + Math.abs(event.movementY) < 500) {
+      turn(event.movementX, event.movementY, 0.0022)
+    }
+    return
+  }
   if (event.pointerType === 'mouse') pointAt(event)
   if (drag?.id !== event.pointerId) return
   const dx = event.clientX - drag.x, dy = event.clientY - drag.y
@@ -1147,15 +1246,17 @@ canvas.addEventListener('pointerup', (event) => {
   if (drag?.id !== event.pointerId) return
   const tapped = drag.far <= 8, { dig } = drag
   drag = null
-  if (!tapped || !playing) return
+  if (!tapped || !playing || uiOpen()) return
   pointAt(event)
   act(dig)
+  if (!touch && !document.pointerLockElement) capture()
 })
 canvas.addEventListener('pointercancel', () => { drag = null; button0 = null })
+canvas.addEventListener('lostpointercapture', (event) => { if (drag?.id === event.pointerId) drag = null })
 
-stick.addEventListener('pointerdown', (event) => { stick.setPointerCapture(event.pointerId); push(event) })
+stick.addEventListener('pointerdown', (event) => { try { stick.setPointerCapture(event.pointerId) } catch {} push(event) })
 stick.addEventListener('pointermove', (event) => { if (stick.hasPointerCapture(event.pointerId)) push(event) })
-for (const kind of ['pointerup', 'pointercancel'] as const) stick.addEventListener(kind, () => { thumb.x = thumb.y = 0; stick.firstElementChild!.removeAttribute('style') })
+for (const kind of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) stick.addEventListener(kind, () => { thumb.x = thumb.y = 0; stick.firstElementChild!.removeAttribute('style') })
 function push(event: PointerEvent): void {
   const { left, top, width } = stick.getBoundingClientRect()
   const x = (event.clientX - left) / width * 2 - 1, y = (event.clientY - top) / width * 2 - 1
@@ -1314,7 +1415,7 @@ function openChat(): void {
   chatInput.focus()
 }
 
-function closeChat(): void {
+function closeChat(resumeLook = true): void {
   if (!chatOpen) return
   chatOpen = false
   uiClosedAt = performance.now()
@@ -1325,10 +1426,10 @@ function closeChat(): void {
   chatStatus.hidden = true
   chatStatus.textContent = ''
   if (new URLSearchParams(location.search).get('panel') === 'chat') setPanel(null)
-  if (playing) {
+  if (playing && resumeLook && !uiOpen()) {
+    console.log('[worlds] closing chat; re-locking pointer')
     canvas.focus({ preventScroll: true })
-    // Mark free mode so Escape closing chat never triggers pause() via pointerlockchange.
-    if (!document.pointerLockElement) page.dataset.free = ''
+    capture()
   }
 }
 
@@ -1355,14 +1456,15 @@ function showMenuTab(tab: 'worlds' | 'multiverse' | 'explore'): void {
 function syncPanel(): void {
   const panel = new URLSearchParams(location.search).get('panel')
   const tab = panel === 'worlds' || panel === 'explore' ? panel : panel === 'multiverse' || panel === 'realms' ? 'multiverse' : null
+  const openingInvite = panel === 'invite' && !inviteDialog.open && Boolean(online.me && online.mayManage)
   if (!tab && menu.open) menu.close()
   if (panel !== 'invite' && inviteDialog.open) inviteDialog.close()
-  if (panel !== 'chat' && chatOpen) closeChat()
+  if (panel !== 'chat' && chatOpen) closeChat(!tab && !openingInvite)
   if (tab) {
     if (!menu.open) { fileStatus.textContent = ''; openDialog(menu) }
     showMenuTab(tab)
   }
-  if (panel === 'invite' && !inviteDialog.open && online.me && online.mayManage) { openDialog(inviteDialog); void fillPeople(); void loadInviteSuggestions() }
+  if (openingInvite) { openDialog(inviteDialog); void fillPeople(); void loadInviteSuggestions() }
   if (panel === 'chat' && !chatOpen) openChat()
 }
 $('#menu-open').addEventListener('click', () => { void online.load().catch(() => undefined); setPanel('worlds') })
@@ -1373,10 +1475,15 @@ menu.addEventListener('close', () => {
   uiClosedAt = performance.now()
   const panel = new URLSearchParams(location.search).get('panel')
   if (panel === 'worlds' || panel === 'multiverse' || panel === 'realms' || panel === 'explore') setPanel(null)
+  if (playing && !uiOpen()) { canvas.focus({ preventScroll: true }); capture() }
 })
-inviteDialog.addEventListener('close', () => { uiClosedAt = performance.now(); if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
+inviteDialog.addEventListener('close', () => {
+  uiClosedAt = performance.now()
+  if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null)
+  if (playing && !uiOpen()) { canvas.focus({ preventScroll: true }); capture() }
+})
 $('#chat-open').addEventListener('click', () => setPanel(chatOpen ? null : 'chat'))
-$('#chat-close').addEventListener('click', closeChat)
+$('#chat-close').addEventListener('click', () => closeChat())
 
 function fillRealms(): void {
   const isOwner = !online.net || (online.card ? online.me?.username === online.card.owner : true)
@@ -1606,8 +1713,8 @@ function runChatCommand(raw: string): boolean {
     case 'mv-tp': {
       const dest = findDimension(cmd.target)
       if (!dest) { pushSysLines([`No Multiverse world matching "${cmd.target}". Try /mv list.`]); break }
-      closeChat()
       switchDimension(dest.id, true)
+      closeChat()
       break
     }
     case 'mv-portal': {
@@ -1682,8 +1789,8 @@ function runChatCommand(raw: string): boolean {
         Math.max(0, Math.min(SY - 1, Math.floor(body.position[1]))),
         Math.floor(body.position[2] - Math.cos(yaw) * 2),
       ]
-      closeChat()
       doPaste(at)
+      closeChat()
       break
     }
     case 'rotate': {
@@ -1719,8 +1826,8 @@ function runChatCommand(raw: string): boolean {
     case 'warp': {
       const target = findWarp(warps, cmd.name)
       if (!target) { pushSysLines([`No warp named "${cmd.name}". Try /warps.`]); break }
-      closeChat()
       goToWarp(target)
+      closeChat()
       break
     }
     case 'warps':
@@ -1742,12 +1849,12 @@ function runChatCommand(raw: string): boolean {
       break
     }
     case 'perms':
-      closeChat()
+      closeChat(false)
       if (online.status === 'ready' && online.card && online.mayManage) setPanel('invite')
       else setPanel('worlds')
       break
     case 'explore':
-      closeChat()
+      closeChat(false)
       setPanel('explore')
       break
     case 'tp': {
@@ -1830,11 +1937,13 @@ $('#chat-form').addEventListener('submit', async (event) => {
   chatInput.value = ''
   if (runChatCommand(text)) return
   if (!online.mayChat) {
-    chatStatus.textContent = online.status !== 'ready'
-      ? 'Sign in from My worlds to chat, or start with / for commands.'
-      : !online.net
-        ? 'Build a block to start chat, or start with / for commands.'
-        : 'Read-only link. Start with / for local commands.'
+    chatStatus.textContent = online.status === 'unapproved'
+      ? 'Allow Web10 Worlds access from My worlds to chat, or start with / for commands.'
+      : online.status !== 'ready'
+        ? 'Sign in from My worlds to chat, or start with / for commands.'
+        : !online.net
+          ? 'Build a block to start chat, or start with / for commands.'
+          : 'Read-only link. Start with / for local commands.'
     return
   }
   const sendBtn = $<HTMLButtonElement>('#chat-send')
@@ -2183,15 +2292,33 @@ page.toggleAttribute('data-touch', touch)
 const arrived = location.href
 start()
 const invitation = invitedTo()
-const last: store.Listing | undefined = storage ? store.list(storage).find((item) => !item.retired) : undefined
+const bootHint = readTokenFromCookie()
+const bootAccount = bootHint ? `${bootHint.provider}/${bootHint.username}` : null
+const last: store.Listing | undefined = storage ? store.list(storage).find((item) => !item.retired && (!item.account || !bootAccount || item.account === bootAccount)) : undefined
 const fresh = !invitation && !fromUrl() && !last ? store.pickWorldName([]) : ''
 enter({ ...(invitation ? { seed: randomSeed(), slot: 'waiting' } : fromUrl() ?? (last ? { seed: last.seed, slot: last.slot } : { name: fresh, seed: store.seedFromName(fresh) })), hour: hourInUrl() })
 drawBar()
 requestAnimationFrame((now) => { before = now; tick(now) })
+let watchedAuthKey = bootAccount
+onAccountChange(({ user }) => {
+  const nextKey = user ? `${user.provider}/${user.username}` : null
+  if (nextKey === watchedAuthKey) return
+  watchedAuthKey = nextKey
+  void (async () => {
+    await online.resume()
+    const gid = invitedTo()
+    if (gid) await answerInvite(gid)
+    else await settleIn()
+    refresh()
+  })()
+})
 void (async () => {
   if (invitation) history.replaceState(null, '', arrived)
-  // Nobody who has never signed in here reaches web10, unless they followed a link to a world there.
-  if (online.linked) await online.resume()
+  // Zero network calls when signed out, unless following an invite link or already signed in to web10 games.
+  if (online.linked || bootHint) {
+    await online.resume()
+    watchedAuthKey = activeAccountKey()
+  }
   if (invitation) await answerInvite(invitation)
   await settleIn()
   syncPanel()
