@@ -30,7 +30,7 @@ const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
 const seedInput = $<HTMLInputElement>('#seed'), startNameInput = $<HTMLInputElement>('#start-name'), startError = $('#start-error'), seedOpt = $<HTMLDetailsElement>('#seed-opt'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
-const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog'), portalDialog = $<HTMLDialogElement>('#portal-dialog')
+const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog'), portalDialog = $<HTMLDialogElement>('#portal-dialog'), pauseDialog = $<HTMLDialogElement>('#pause-dialog')
 const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
 const nameInput = $<HTMLInputElement>('#world-name')
 const chatInput = $<HTMLInputElement>('#chat-input'), chatStatus = $('#chat-status'), chatBadge = $('#chat-badge'), chatFeed = $('#chat-feed')
@@ -88,9 +88,13 @@ const slots = [GRASS, STONE, PLANKS, PLASTER, GLASS, LAMP, BRICK, LOG, BLOSSOM]
 let slot = 0
 let digMode = false
 let anchor: { cell: Cell; dig: boolean } | null = null
+let pos1: Cell | null = null
+let pos2: Cell | null = null
 let lastSelection: [Cell, Cell] | null = null
 let clipboard: Clipboard | null = null
 let clipboardVersion = 0
+/** Timestamp of the last UI close so Escape releasing pointer lock never kicks the player to title. */
+let uiClosedAt = 0
 /** Where a finger last asked for the far corner; it waits there for Build or Cancel. */
 let pinned: Aim | null = null
 /** Pointer position in -1..1, or null to aim through the middle. */
@@ -211,6 +215,9 @@ function enter({ seed, slot = '', dim: wantedDim = OVERWORLD_ID, hour: wanted = 
   syncChunks(true)
   freeBody()
   cancelCorner()
+  pos1 = null
+  pos2 = null
+  lastSelection = null
   setHour(wanted ?? saved?.hour ?? hour, true)
   gate = ''
   online.enter(saved?.net ?? (card ? { gid: card.gid, account: null, layer: null, pending: false } : null), card ?? null)
@@ -259,6 +266,9 @@ function switchDimension(dimId: string, push = true): void {
   syncChunks(true)
   freeBody()
   cancelCorner()
+  pos1 = null
+  pos2 = null
+  lastSelection = null
   touched()
   writeUrl(push)
   persistLocal = true
@@ -695,7 +705,7 @@ $('#portal-dest').addEventListener('change', ({ currentTarget }) => {
   $('#portal-new').hidden = (currentTarget as HTMLSelectElement).value !== '__new__'
 })
 $('#portal-cancel').addEventListener('click', () => { pendingPortalSpot = null; portalDialog.close() })
-portalDialog.addEventListener('close', () => { pendingPortalSpot = null; canvas.focus({ preventScroll: true }); capture() })
+portalDialog.addEventListener('close', () => { pendingPortalSpot = null; uiClosedAt = performance.now(); canvas.focus({ preventScroll: true }); capture() })
 $('#portal-form').addEventListener('submit', (event) => {
   event.preventDefault()
   if (!pendingPortalSpot) { portalDialog.close(); return }
@@ -739,6 +749,20 @@ function act(dig: boolean): void {
     openPortalDialog(aim.target)
     return
   }
+  if (wand.id === 'wand') {
+    const picked = aim.hit?.cell ?? aim.target
+    if (!picked) { toast('Point at a block to set a corner'); return }
+    if (dig) pos1 = [...picked] as Cell
+    else pos2 = [...picked] as Cell
+    if (pos1 && pos2) {
+      lastSelection = [pos1, pos2]
+      const count = boxCells(pos1, pos2).length
+      toast(`pos${dig ? 1 : 2} (${picked.join(', ')}) — ${count.toLocaleString()} blocks. Try /copy or /set`, 2800)
+    } else {
+      toast(`pos${dig ? 1 : 2} set (${picked.join(', ')}). ${dig ? 'Right click' : 'Left click'} for pos${dig ? 2 : 1}`, 2400)
+    }
+    return
+  }
   if (!wand.corners) { commit(aim); return }
   if (!anchor) {
     if (!aim.target) { toast('Too far away'); return }
@@ -764,6 +788,17 @@ function copyBlock(): void {
 let ghostKey = ''
 function showGhost(): Cell | null {
   if (!playing || !mayBuildHere()) { if (ghostKey) { renderer!.setGhost([], false); ghostKey = '' } return null }
+  if (wand.id === 'wand') {
+    const key = `wand:${pos1?.join() ?? ''}:${pos2?.join() ?? ''}`
+    if (key !== ghostKey) {
+      const cells: Change[] = pos1 && pos2
+        ? boxCells(pos1, pos2).slice(0, 4000).map((c) => [...c, GLASS])
+        : pos1 ? [[...pos1, GLASS]] : pos2 ? [[...pos2, GLASS]] : []
+      renderer!.setGhost(cells, false)
+      ghostKey = key
+    }
+    return aimAt(false).hit?.cell ?? null
+  }
   const dig = anchor?.dig ?? (touch && digMode)
   const idle = touch && !anchor
   const aim = pinned ?? aimAt(dig)
@@ -901,11 +936,19 @@ function play(): void {
   capture()
 }
 
-function pause(): void {
+function openPauseMenu(): void {
+  if (!playing) return
+  if (pauseDialog.open) return
+  keep()
+  openDialog(pauseDialog)
+}
+
+function exitToTitle(): void {
   if (!playing) return
   playing = false
   clearInterval(autosaveTimer)
   autosaveTimer = 0
+  if (pauseDialog.open) pauseDialog.close()
   if (chatOpen) closeChat()
   online.setPlaying(false)
   page.dataset.mode = 'title'
@@ -916,16 +959,38 @@ function pause(): void {
   $('#play').focus({ preventScroll: true })
 }
 
+function pause(): void { exitToTitle() }
+
 function openDialog(dialog: HTMLDialogElement): void {
   letGo()
   if (document.pointerLockElement) document.exitPointerLock()
   ask(dialog)
 }
-kit.addEventListener('close', () => { canvas.focus({ preventScroll: true }); capture() })
-$('#help').addEventListener('close', capture)
+kit.addEventListener('close', () => { uiClosedAt = performance.now(); canvas.focus({ preventScroll: true }); capture() })
+pauseDialog.addEventListener('close', () => {
+  uiClosedAt = performance.now()
+  if (playing && !uiOpen()) {
+    canvas.focus({ preventScroll: true })
+    if (!document.pointerLockElement) page.dataset.free = ''
+  }
+})
+$('#resume-game').addEventListener('click', () => pauseDialog.close())
+$('#pause-worlds').addEventListener('click', () => { pauseDialog.close(); setPanel('worlds') })
+$('#pause-multiverse').addEventListener('click', () => { pauseDialog.close(); setPanel('multiverse') })
+$('#pause-wands').addEventListener('click', () => { pauseDialog.close(); openDialog(kit) })
+$('#pause-guard').addEventListener('click', async () => {
+  pauseDialog.close()
+  if (online.status !== 'ready') await signIn()
+  if (online.status !== 'ready') return
+  if (!online.card && (online.net || changed)) await online.save()
+  if (online.card && online.mayManage) setPanel('invite')
+  else setPanel('worlds')
+})
+$('#pause-title-exit').addEventListener('click', exitToTitle)
+$('#help').addEventListener('close', () => { uiClosedAt = performance.now(); capture() })
 document.addEventListener('pointerlockchange', () => {
   if (document.pointerLockElement) { cursor = null; delete page.dataset.free }
-  else if (playing && !uiOpen() && page.dataset.free === undefined) pause()
+  else if (playing && !uiOpen() && page.dataset.free === undefined && performance.now() - uiClosedAt > 600) openPauseMenu()
 })
 addEventListener('blur', letGo)
 
@@ -997,7 +1062,12 @@ addEventListener('popstate', () => {
 
 let lastSpace = -1
 addEventListener('keydown', (event) => {
-  if (chatOpen && event.code === 'Escape') { event.preventDefault(); closeChat(); return }
+  if (chatOpen && event.code === 'Escape') {
+    event.preventDefault()
+    event.stopPropagation()
+    closeChat()
+    return
+  }
   if (!playing || uiOpen()) return
   if (touch) { touch = false; delete page.dataset.touch }
   const { code } = event
@@ -1022,7 +1092,7 @@ addEventListener('keydown', (event) => {
   else if (code === 'KeyY') redo()
   else if (code === 'Enter') { cursor = null; act(false) }
   else if (code === 'Backspace') { cursor = null; act(true) }
-  else if (code === 'Escape') { if (anchor) cancelCorner(); else pause() }
+  else if (code === 'Escape') { event.preventDefault(); if (anchor) cancelCorner(); else openPauseMenu() }
 })
 addEventListener('keyup', ({ code }) => held.delete(code))
 canvas.addEventListener('wheel', (event) => {
@@ -1247,6 +1317,7 @@ function openChat(): void {
 function closeChat(): void {
   if (!chatOpen) return
   chatOpen = false
+  uiClosedAt = performance.now()
   page.removeAttribute('data-chat')
   chatBar.hidden = true
   chatList.hidden = true
@@ -1254,7 +1325,11 @@ function closeChat(): void {
   chatStatus.hidden = true
   chatStatus.textContent = ''
   if (new URLSearchParams(location.search).get('panel') === 'chat') setPanel(null)
-  if (playing) { canvas.focus({ preventScroll: true }); capture() }
+  if (playing) {
+    canvas.focus({ preventScroll: true })
+    // Mark free mode so Escape closing chat never triggers pause() via pointerlockchange.
+    if (!document.pointerLockElement) page.dataset.free = ''
+  }
 }
 
 /** The open panel is part of the address, so back closes it and a refresh keeps it. */
@@ -1295,10 +1370,11 @@ $('#tab-worlds').addEventListener('click', () => setPanel('worlds'))
 $('#tab-realms').addEventListener('click', () => setPanel('multiverse'))
 $('#tab-explore').addEventListener('click', () => setPanel('explore'))
 menu.addEventListener('close', () => {
+  uiClosedAt = performance.now()
   const panel = new URLSearchParams(location.search).get('panel')
   if (panel === 'worlds' || panel === 'multiverse' || panel === 'realms' || panel === 'explore') setPanel(null)
 })
-inviteDialog.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
+inviteDialog.addEventListener('close', () => { uiClosedAt = performance.now(); if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
 $('#chat-open').addEventListener('click', () => setPanel(chatOpen ? null : 'chat'))
 $('#chat-close').addEventListener('click', closeChat)
 
@@ -1557,7 +1633,34 @@ function runChatCommand(raw: string): boolean {
       break
     case 'wand-set': {
       const next = WANDS.find((w) => w.id === cmd.wand)
-      if (next) { pickWand(next); pushSysLines([`Equipped ${next.name} wand — ${next.hint}.`]) }
+      if (next) {
+        pickWand(next)
+        if (next.id === 'wand') {
+          closeChat()
+          toast('WorldEdit wand: left click pos1, right click pos2', 3000)
+        } else {
+          pushSysLines([`Equipped ${next.name} wand — ${next.hint}.`])
+        }
+      }
+      break
+    }
+    case 'pos': {
+      const cell: Cell = [Math.floor(body.position[0]), Math.max(0, Math.min(SY - 1, Math.floor(body.position[1]))), Math.floor(body.position[2])]
+      if (cmd.which === 1) pos1 = cell
+      else pos2 = cell
+      if (pos1 && pos2) lastSelection = [pos1, pos2]
+      pushSysLines([`Set pos${cmd.which} to (${cell.join(', ')})${pos1 && pos2 ? ` — ${boxCells(pos1, pos2).length.toLocaleString()} blocks.` : '.'}`])
+      break
+    }
+    case 'set': {
+      if (!mayBuildHere()) { pushSysLines(['You do not have build permission in this world.']); break }
+      if (!lastSelection) { pushSysLines(['Select two corners first with /wand (left click pos1, right click pos2).']); break }
+      const blockId = BLOCKS.findIndex((b) => b.name.toLowerCase() === cmd.block || b.name.toLowerCase().replace(/\s+/g, '') === cmd.block.replace(/\s+/g, ''))
+      if (blockId < 0) { pushSysLines([`Unknown block "${cmd.block}". Try air, stone, grass, glass, planks, brick, or water.`]); break }
+      const cells = boxCells(lastSelection[0], lastSelection[1])
+      if (!cells.length) { pushSysLines(['Selection is too large (max 40,000 blocks).']); break }
+      edited(world.edit(cells.map((c) => [...c, blockId])))
+      pushSysLines([`Set ${cells.length.toLocaleString()} blocks to ${BLOCKS[blockId]!.name}.`])
       break
     }
     case 'copy': {

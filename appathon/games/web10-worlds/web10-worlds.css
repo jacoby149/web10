@@ -275,6 +275,8 @@ dialog .warp-form .btn { flex: none; }
 .invite-suggest button:hover { background: var(--hover); }
 .toggles { display: grid; gap: 6px; margin-bottom: 12px; }
 .toggles .open { margin-bottom: 0; }
+.pause-menu { display: grid; gap: 8px; min-width: min(260px, 76vw); }
+.pause-menu .btn { width: 100%; }
 dialog #portal-form { display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 10px; }
 #portal-new { display: grid; gap: 8px; }
 .keys { display: grid; gap: 8px; margin: 0 0 16px; font-size: 15px; line-height: 1.35; }
