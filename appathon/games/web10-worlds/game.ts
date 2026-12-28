@@ -14,7 +14,7 @@ import { meshChunk } from './mesh'
 import {
   ACCESS_LABELS, canBuildInDimension, cleanDimensionName, DIMENSION_ACCESS_LEVELS, dimensionSlug, findWarp, makeOverworld,
   OVERWORLD_ID, portalAt, portalAtCell, readDimensions, readPortals, readWarps, STYLE_LABELS,
-  type DimensionAccess, type DimensionSpec, type DimensionStyle, type Portal, type Warp,
+  type DimensionAccess, type DimensionSpec, type DimensionStyle, type Portal, type SpawnPoint, type Warp,
 } from './multiverse'
 import { Online, type Net } from './online'
 import { canBuild, cleanName, groupFrom, joinCode, ownerOf, type Card, type DirectoryPerson, type Role } from './realm'
@@ -81,6 +81,7 @@ let autosaveTimer = 0
 const dirty = new Set<string>()
 const meshed = new Set<string>()
 const body: Body = { position: [0, 0, 0], velocity: [0, 0, 0], grounded: false, flying: false }
+let hasSavedPose = false
 let yaw = 0, pitch = 0
 let playing = false
 let touch = matchMedia('(pointer: coarse)').matches
@@ -109,6 +110,17 @@ interface Address { name: string; seed: number; slot: string; dim: string; hour:
 const nameFor = (seed: number): string => `World ${seed}`
 const randomSeed = (): number => Math.floor(Math.random() * 0x100000000) >>> 0
 const activeDim = (): DimensionSpec => dimensions.find((d) => d.id === activeDimId) ?? makeOverworld(world?.seed ?? randomSeed())
+const currentSpawn = (spec: DimensionSpec = activeDim(), targetWorld: World = world): SpawnPoint => {
+  if (spec.spawn) return spec.spawn
+  const [x, y, z] = targetWorld.spawn
+  return { x, y, z, yaw: targetWorld.spawnYaw, pitch: -0.05 }
+}
+const hasAccount = (): boolean => Boolean(online.me || online.hint || readTokenFromCookie())
+const titleFocus = (): Cell => {
+  if (hasAccount() && hasSavedPose) return body.position
+  const sp = currentSpawn()
+  return [sp.x, sp.y, sp.z]
+}
 const dimFromUrl = (): string => new URLSearchParams(location.search).get('dim') ?? OVERWORLD_ID
 const hourInUrl = (): Hour | null => { const time = new URLSearchParams(location.search).get('time') as Hour; return HOURS.includes(time) ? time : null }
 const fromUrl = (): Address | null => {
@@ -205,17 +217,19 @@ function enter({ seed, slot = '', dim: wantedDim = OVERWORLD_ID, hour: wanted = 
   meshed.clear()
   renderer?.clearChunks()
   const pose = current.pose
-  body.position = [...(pose?.position ?? world.spawn)]
-  // Guests arrive around the owner, not inside them.
+  hasSavedPose = Boolean(pose)
+  const sp = currentSpawn(activeDim(), world)
+  body.position = pose ? [...pose.position] : [sp.x, sp.y, sp.z]
+  // Guests arrive around spawn, not inside the owner or each other.
   if (card && !pose && activeDimId === OVERWORLD_ID) { const turn = Math.random() * Math.PI * 2; body.position[0] += Math.cos(turn) * 2; body.position[2] += Math.sin(turn) * 2 }
   body.velocity = [0, 0, 0]
   body.flying = pose?.flying ?? false
-  yaw = pose?.yaw ?? world.spawnYaw
-  pitch = pose?.pitch ?? -0.05
+  yaw = pose?.yaw ?? sp.yaw
+  pitch = pose?.pitch ?? sp.pitch
   portalCooldown = 1.5
   // Generate, light and mesh the load radius before the first frame.
-  syncChunks(true)
-  freeBody()
+  syncChunks(true, playing ? body.position : titleFocus())
+  if (playing || (hasAccount() && hasSavedPose)) freeBody()
   cancelCorner()
   pos1 = null
   pos2 = null
@@ -264,11 +278,13 @@ function switchDimension(dimId: string, push = true): void {
   meshed.clear()
   renderer?.clearChunks()
   const pose = next.pose
-  body.position = [...(pose?.position ?? world.spawn)]
+  hasSavedPose = Boolean(pose)
+  const sp = currentSpawn(spec, world)
+  body.position = pose ? [...pose.position] : [sp.x, sp.y, sp.z]
   body.velocity = [0, 0, 0]
   body.flying = pose?.flying ?? false
-  yaw = pose?.yaw ?? world.spawnYaw
-  pitch = pose?.pitch ?? -0.05
+  yaw = pose?.yaw ?? sp.yaw
+  pitch = pose?.pitch ?? sp.pitch
   portalCooldown = 1.8
   syncChunks(true)
   freeBody()
@@ -337,9 +353,9 @@ function buildChunk(cx: number, cz: number): void {
 }
 
 /** Keeps chunks inside LOAD_RADIUS generated/lit/meshed and drops chunks outside DROP_RADIUS. */
-function syncChunks(immediate: boolean): void {
+function syncChunks(immediate: boolean, focus: Cell = playing ? body.position : titleFocus()): void {
   if (!world) return
-  const pcx = chunkCoord(body.position[0]), pcz = chunkCoord(body.position[2])
+  const pcx = chunkCoord(focus[0]), pcz = chunkCoord(focus[2])
 
   for (const key of [...world.chunks.keys()]) {
     const coords = parseChunkKey(key)
@@ -488,6 +504,13 @@ function syncCardMeta(card: Card): void {
   portals = nextPortals
   warps = nextWarps
   if (changedMeta) {
+    if (!playing && !hasSavedPose) {
+      const sp = currentSpawn()
+      body.position = [sp.x, sp.y, sp.z]
+      yaw = sp.yaw
+      pitch = sp.pitch
+    }
+    if (!playing) syncChunks(true, titleFocus())
     keep()
     writeUrl(false)
     refresh()
@@ -710,6 +733,35 @@ function commit(aim: Aim): void {
   else if (aim.wand === 'grow') toast(aim.dig ? 'Point at a tree' : 'Trees need level ground')
   else if (aim.wand !== 'hand') toast('Nothing to change there')
   cancelCorner()
+}
+
+function setSpawnHere(): SpawnPoint {
+  const cur = activeDim()
+  const sp: SpawnPoint = {
+    x: Math.round(body.position[0] * 100) / 100,
+    y: Math.round(body.position[1] * 100) / 100,
+    z: Math.round(body.position[2] * 100) / 100,
+    yaw: Math.round(yaw * 1000) / 1000,
+    pitch: Math.round(pitch * 1000) / 1000,
+  }
+  cur.spawn = sp
+  if (online.net) { online.net.pending = true; online.saveSoon(0) }
+  persistLocal = true
+  keep()
+  console.log('[worlds] spawn updated', { dim: cur.id, spawn: sp })
+  return sp
+}
+
+function goToSpawn(): void {
+  const sp = currentSpawn()
+  body.position = [sp.x, sp.y, sp.z]
+  body.velocity = [0, 0, 0]
+  yaw = sp.yaw
+  pitch = sp.pitch
+  portalCooldown = 1.8
+  syncChunks(true, body.position)
+  freeBody()
+  toast('Teleported to spawn')
 }
 
 function saveWarp(rawName: string): Warp | null {
@@ -1001,6 +1053,8 @@ function play(): void {
   playing = true
   online.setPlaying(true)
   page.dataset.mode = 'play'
+  syncChunks(true, body.position)
+  freeBody()
   canvas.focus({ preventScroll: true })
   capture()
 }
@@ -1015,6 +1069,7 @@ function openPauseMenu(): void {
 
 function exitToTitle(): void {
   if (!playing) return
+  hasSavedPose = true
   playing = false
   clearInterval(autosaveTimer)
   autosaveTimer = 0
@@ -1026,6 +1081,7 @@ function exitToTitle(): void {
   cancelCorner()
   if (document.pointerLockElement) document.exitPointerLock()
   keep()
+  if (!hasAccount()) syncChunks(true, titleFocus())
   $('#play').focus({ preventScroll: true })
 }
 
@@ -1495,7 +1551,7 @@ function fillRealms(): void {
     const strong = document.createElement('strong')
     strong.textContent = dim.name
     const small = document.createElement('small')
-    small.textContent = `${STYLE_LABELS[dim.style]} · seed ${dim.seed}`
+    small.textContent = `${STYLE_LABELS[dim.style]} · seed ${dim.seed}${dim.spawn ? ` · spawn ${Math.round(dim.spawn.x)}, ${Math.round(dim.spawn.y)}, ${Math.round(dim.spawn.z)}` : ''}`
     meta.append(strong, small)
     const accessSel = document.createElement('select')
     accessSel.className = 'line'
@@ -1816,6 +1872,18 @@ function runChatCommand(raw: string): boolean {
       pushSysLines([`Set WorldGuard rule for ${cur.name} to: ${ACCESS_LABELS[cur.access]}.`])
       break
     }
+    case 'setspawn': {
+      if (online.net && !isOwner) { pushSysLines(['Only the world owner can set the spawn point.']); break }
+      const sp = setSpawnHere()
+      const msg = `Set spawn for ${activeDim().name} to (${Math.round(sp.x)}, ${Math.round(sp.y)}, ${Math.round(sp.z)}).`
+      pushSysLines([msg])
+      toast(msg, 2600)
+      break
+    }
+    case 'spawn':
+      goToSpawn()
+      closeChat()
+      break
     case 'setwarp': {
       if (!isOwner && !mayBuildHere()) { pushSysLines(['You do not have permission to set warps here.']); break }
       const saved = saveWarp(cmd.name)
@@ -2161,10 +2229,12 @@ function walk(dt: number): void {
   for (let left = dt; left > 0; left -= 1 / 60) moveBody(world, body, want, Math.min(left, 1 / 60))
   body.position[1] = Math.min(SY + 40, body.position[1])
   if (body.position[1] < -22) {
-    body.position = [...world.spawn]
+    const sp = currentSpawn()
+    body.position = [sp.x, sp.y, sp.z]
     body.velocity = [0, 0, 0]
-    yaw = world.spawnYaw
-    syncChunks(true)
+    yaw = sp.yaw
+    pitch = sp.pitch
+    syncChunks(true, body.position)
     freeBody()
     toast('The clouds put you back')
   }
@@ -2173,14 +2243,14 @@ function walk(dt: number): void {
   if (button0 && clock >= button0.next) { act(button0.dig); button0.next = clock + 0.16 }
 }
 
-/** On the title screen the camera drifts around the player's spot. */
+/** On the title screen the camera orbits where you last left off (if signed in), or the world's spawn. */
 function titleView(): { eye: V3; yaw: number; pitch: number } {
   const around = -1.75 + (calm.matches ? 0 : clock * 0.035)
   const narrow = canvas.clientWidth < canvas.clientHeight
   const far = 56 * (narrow ? 1.3 : 1)
-  const cx = body.position[0], cz = body.position[2]
-  const eye: V3 = [cx + Math.sin(around) * far, Math.max(body.position[1] + 24, 48) * (narrow ? 1.2 : 1), cz + Math.cos(around) * far]
-  return { eye, yaw: around + (narrow ? 0 : 0.17), pitch: -Math.atan2(eye[1] - body.position[1] - 4 + (narrow ? 16 : 0), far) }
+  const [cx, cy, cz] = titleFocus()
+  const eye: V3 = [cx + Math.sin(around) * far, Math.max(cy + 24, 48) * (narrow ? 1.2 : 1), cz + Math.cos(around) * far]
+  return { eye, yaw: around + (narrow ? 0 : 0.17), pitch: -Math.atan2(eye[1] - cy - 4 + (narrow ? 16 : 0), far) }
 }
 
 const PORTAL_TINTS: Record<DimensionStyle, V3> = {

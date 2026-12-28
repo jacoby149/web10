@@ -20,12 +20,21 @@ export const ACCESS_LABELS: Record<DimensionAccess, string> = {
 
 export type WorldRole = 'mod' | 'builder' | 'viewer'
 
+export interface SpawnPoint {
+  x: number
+  y: number
+  z: number
+  yaw: number
+  pitch: number
+}
+
 export interface DimensionSpec {
   id: string
   name: string
   seed: number
   style: DimensionStyle
   access: DimensionAccess
+  spawn?: SpawnPoint
 }
 
 export interface Portal {
@@ -77,6 +86,20 @@ export function makeOverworld(seed: number): DimensionSpec {
   return { id: OVERWORLD_ID, name: 'Overworld', seed, style: 'biomes', access: 'builders' }
 }
 
+/** Validates a custom spawn point for a dimension. */
+export function readSpawn(raw: unknown): SpawnPoint | null {
+  if (!raw || typeof raw !== 'object') return null
+  const item = raw as Partial<SpawnPoint>
+  if (![item.x, item.y, item.z, item.yaw, item.pitch].every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1_000_000)) return null
+  return {
+    x: Math.round(item.x! * 100) / 100,
+    y: Math.round(item.y! * 100) / 100,
+    z: Math.round(item.z! * 100) / 100,
+    yaw: Math.round(item.yaw! * 1000) / 1000,
+    pitch: Math.round(item.pitch! * 1000) / 1000,
+  }
+}
+
 /** Validates untrusted dimension arrays from localStorage or web10 cards. Always keeps Overworld first. */
 export function readDimensions(raw: unknown, overworldSeed: number): DimensionSpec[] {
   const seen = new Set<string>([OVERWORLD_ID])
@@ -89,14 +112,15 @@ export function readDimensions(raw: unknown, overworldSeed: number): DimensionSp
       if (!validDimensionId(item.id)) continue
       const style: DimensionStyle = DIMENSION_STYLES.includes(item.style as DimensionStyle) ? item.style as DimensionStyle : 'biomes'
       const access: DimensionAccess = DIMENSION_ACCESS_LEVELS.includes(item.access as DimensionAccess) ? item.access as DimensionAccess : 'builders'
+      const spawn = readSpawn(item.spawn)
       if (item.id === OVERWORLD_ID) {
-        overworld = { ...overworld, access }
+        overworld = { ...overworld, access, ...spawn ? { spawn } : {} }
         continue
       }
       if (seen.has(item.id) || !validSeed(item.seed)) continue
       const name = cleanDimensionName(item.name) || item.id
       seen.add(item.id)
-      rest.push({ id: item.id, name, seed: item.seed, style, access })
+      rest.push({ id: item.id, name, seed: item.seed, style, access, ...spawn ? { spawn } : {} })
     }
   }
   return [overworld, ...rest]

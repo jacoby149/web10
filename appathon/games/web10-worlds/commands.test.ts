@@ -37,6 +37,8 @@ describe('chat slash commands', () => {
     expect(parseCommand('/rg')).toEqual({ kind: 'rg-info' })
     expect(parseCommand('/rg locked')).toEqual({ kind: 'rg-set', access: 'locked' })
     expect(parseCommand('/lp')).toEqual({ kind: 'perms' })
+    expect(parseCommand('/setspawn')).toEqual({ kind: 'setspawn' })
+    expect(parseCommand('/spawn')).toEqual({ kind: 'spawn' })
     expect(parseCommand('/setwarp North Base')).toEqual({ kind: 'setwarp', name: 'North Base' })
     expect(parseCommand('/warp North Base')).toEqual({ kind: 'warp', name: 'North Base' })
     expect(parseCommand('/warp')).toEqual({ kind: 'warps' })
