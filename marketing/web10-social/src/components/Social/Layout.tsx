@@ -449,12 +449,14 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     {nodeSettingsItem.label}
                   </button>
                 )}
-                <button type="button" role="menuitem" data-testid="nav-podcasts-desktop"
-                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
-                  onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
-                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
-                </button>
+                {!torahMode && (
+                  <button type="button" role="menuitem" data-testid="nav-podcasts-desktop"
+                    aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                    onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                    <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                  </button>
+                )}
                 <MoreDriveLink menu />
                 <MoreAboutLinks menu />
                 <p className="px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
@@ -826,11 +828,13 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     <Music className="h-5 w-5" strokeWidth={1.75} />Music
                   </button>
                 )}
-                <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
-                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
-                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
-                </button>
+                {!torahMode && (
+                  <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
+                    aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                    <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                  </button>
+                )}
                 <MoreDriveLink />
                 {/* Messages keeps its route/unread indicator, outside the primary dock. */}
                 {!isAnon && <button

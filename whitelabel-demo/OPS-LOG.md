@@ -6,6 +6,18 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — deployed `d935bc5` (`6.83.1`, PR #1842 + #1868) social-only on VM 103
+
+- Backed up prior image tag `web10-torah-demo-social:pre-1868-backup` and git branch `pre-1868-backup` (`0445024`).
+- Updated `/opt/torah-anytime/source` (detached HEAD) from `0445024` to `d935bc5` (merged `origin/dev`, bringing PR #1842 full-screen mobile Shorts lens and PR #1868 TopicFilter pill cloud/fades, uniform `9:16` Shorts wall tiles, safe-area insets, and hidden/redirected Podcasts tab under `CONTENT_PROFILE=torah`). Verified `VITE_CONTENT_PROFILE` wiring in compose/Dockerfile and `CONTENT_PROFILE=torah` in `stack.env`.
+- Rebuilt and recreated only `web10-torah-demo-social-1` (`api`, `ui`, `clickhouse`, `minio`, `rtc`, `authelia` untouched) and restarted `web10-torah-demo-front` to refresh the nginx upstream IP. Out-of-git `ta-logo.svg` and `ta-logo-dark.svg` remain bind-mounted read-only via `compose.private.yml`.
+- Verified live:
+  - Internal HTTP: `/`, `/shiurim`, `/shorts`, `/ta-logo.svg`, `/ta-logo-dark.svg` all return `200`.
+  - Bundle `index-BdpKXZRW.js`: contains `shiurim-screen`, `Clear topic search`, `safe-area-inset-top`, `max-h-[26rem]`, `aspect-[9/16]`, and `from-black/85`.
+  - External gate remains sealed (`torah.web10.app/` `302`, `api.torah.web10.app/theme` `401`); public prod `web10.app/` and `api.web10.app/ready` return `200`.
+- Rollback: `docker tag web10-torah-demo-social:pre-1868-backup web10-torah-demo-social:latest`, recreate `social`, and restart `web10-torah-demo-front`.
+- Remaining: authenticated browser verification behind the Authelia gate as `demo`, optional `@demo` avatar / cover thumbnails for the 10 Music Anytime tracks, Muse's fan placeholder accounts, and Jacob's decision on the 3-hour duration cap for siyum lecture `98656`.
+
 ## 28.12.2026 — second migration run on VM 103 (harvest + 10 music posts)
 
 - Patched `whitelabel-demo/scripts/reclassify_and_backdate_demo.py` so `kind == "music"` rows update only `created_at` and `body.hashtags` and leave `body.content_kind`, `body.tags`, and ClickHouse `tags` untouched (unit-tested in `test_reclassify_and_backdate_demo.py`, 5/5 passing locally and on VM 103).

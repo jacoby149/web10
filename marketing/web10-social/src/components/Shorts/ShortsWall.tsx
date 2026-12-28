@@ -241,9 +241,7 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
           shrinks. Explicit breakpoints (not auto-fill) so the desktop always
           lands on 4 columns regardless of the gap math. */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
-        {visibleShorts.map((short) => {
-          const isLandscapeShort = isTorahProfile() && !!short.media.width && !!short.media.height && short.media.width >= short.media.height;
-          return (
+        {visibleShorts.map((short) => (
           <button
             key={surfaceKey(short.post)}
             type="button"
@@ -251,7 +249,7 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
             data-replay-private={short.post.visibility !== 'public' ? '' : undefined}
             aria-label={`Watch short by ${postAuthor(short.post).name}`}
             onClick={() => { const next = new URLSearchParams(searchParams); if (short.post.source_origin) next.set('source', short.post.source_origin); navigate({ pathname: `/shorts/${encodeURIComponent(short.post._id || '')}`, search: next.toString() }); }}
-            className={`relative ${isLandscapeShort ? 'aspect-video' : 'aspect-[9/16]'} w-full bg-elevated overflow-hidden rounded-lg group cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-left`}
+            className="relative aspect-[9/16] w-full bg-elevated overflow-hidden rounded-lg group cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset text-left"
           >
             {/* The hover preview (the Video wall's "best of both worlds",
                 applied to the 9:16 wall): the poster at rest, the clip playing
@@ -276,7 +274,7 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
               <Play className="w-3.5 h-3.5 text-white ml-px" fill="currentColor" strokeWidth={0} />
             </div>
             {/* The author + caption overlay (the TikTok/Instagram position). */}
-            <div className="absolute inset-x-0 bottom-0 p-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent pointer-events-none">
+            <div className="absolute inset-x-0 bottom-0 p-2.5 pt-10 bg-gradient-to-t from-black/85 via-black/45 to-transparent pointer-events-none">
               <div className="flex items-center gap-1.5">
                 <Avatar className="w-5 h-5 shrink-0">
                   {short.post.avatar_url ? (
@@ -287,21 +285,20 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
                     </AvatarFallback>
                   )}
                 </Avatar>
-                <p className="text-xs font-medium text-white truncate">{postAuthor(short.post).name}</p>
+                <p className="text-xs font-medium text-white truncate drop-shadow-sm">{postAuthor(short.post).name}</p>
               </div>
               {/* The post's two bodies (D82): the title is the lead line, the
                   caption (`text`) under it. A short with only a caption shows
                   the caption; a title-only short shows the title. */}
               {short.post.title && (
-                <p className="text-xs font-medium text-white line-clamp-1 mt-1 leading-snug">{short.post.title}</p>
+                <p className="text-xs font-medium text-white line-clamp-2 mt-1 leading-snug drop-shadow-sm">{short.post.title}</p>
               )}
               {short.post.text && (
-                <p className="text-xs text-white/80 line-clamp-2 mt-1 leading-snug">{short.post.text}</p>
+                <p className="text-xs text-white/85 line-clamp-2 mt-1 leading-snug drop-shadow-sm">{short.post.text}</p>
               )}
             </div>
           </button>
-          );
-        })}
+        ))}
       </div>
       {/* The infinite-scroll sentinel (triggers loadMore when it scrolls in).
           Only rendered for the plain wall browse (no active ?q=) — with a
