@@ -1,3 +1,9 @@
+6.86.4 || 28.12.2026
+fix(appathon): eliminate the **Web10 Blocks** drag double-image, scale mismatch, overhang, and stuck-ghost glitches (`appathon/games/web10-blocks/{game.ts,web10-blocks.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+- **No double-image / overhang**: hid the floating `#bb-ghost` while hovering a valid snapped board cell so only the canvas renders the piece (snapped cleanly to the exact grid cell at `0.9` alpha with subtle glow).
+- **Matched floating ghost**: sized `#bb-ghost` from the board's exact `CELL`/`GAP` scale with the same bevel, glossy top facet, and glyph as the board blocks instead of plain `gap: 2px` bordered squares.
+- **Safe drag cleanup**: ignored non-primary pointer buttons and cleared stuck drags on `lostpointercapture`, `blur`, `visibilitychange`, `Escape`, and `New game`.
+
 6.86.1 || 28.12.2026
 fix(appathon): make every chapter of **Diggity Run**'s 12 curated audiobooks sync, not just the first one opened (`appathon/games/diggity-run/{transcribe.ts,whisper.worker.ts,audio.ts,audioDecode.ts,catalog.ts,cueCache.ts,game.ts,textSource.ts}`, unit tests, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - **Chapter switching**: cancelling the old job sent the worker the *next* job's id, so every chapter after the first was cancelled too and stuck on `Preparing sync…`. The worker now cancels only the old job.

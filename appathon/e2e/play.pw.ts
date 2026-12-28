@@ -605,6 +605,36 @@ test('Web10 Blocks: selects tray piece and places with keyboard', async ({ page 
   await expect(page.locator('#blocks-score')).not.toHaveText('0')
 })
 
+test('Web10 Blocks: dragging over a valid cell snaps cleanly without a double ghost, and Escape cancels cleanly', async ({ page }) => {
+  await page.goto('/games/web10-blocks/')
+  const slot = page.locator('#bb-tray .slot').first()
+  const canvas = page.locator('#bb-canvas')
+  const ghost = page.locator('#bb-ghost')
+  const slotBox = (await slot.boundingBox())!
+  const canvasBox = (await canvas.boundingBox())!
+
+  // Drag straight onto the center of the empty 8x8 board.
+  await page.mouse.move(slotBox.x + slotBox.width / 2, slotBox.y + slotBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2, { steps: 10 })
+  await expect(slot).toHaveClass(/is-dragging/)
+  await expect(ghost).toBeHidden()
+
+  // Escape cancels cleanly and restores the tray slot.
+  await page.keyboard.press('Escape')
+  await expect(ghost).toBeHidden()
+  await expect(slot).not.toHaveClass(/is-dragging/)
+  await page.mouse.up()
+  await expect(page.locator('#blocks-score')).toHaveText('0')
+
+  // Dragging onto the board and releasing places the piece and scores.
+  await page.mouse.move(slotBox.x + slotBox.width / 2, slotBox.y + slotBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2, { steps: 10 })
+  await page.mouse.up()
+  await expect(page.locator('#blocks-score')).not.toHaveText('0')
+})
+
 /** Plays whatever moves tapping offers, to prove cards really travel. */
 async function tapUntilMoved(page: Page, moves: string): Promise<boolean> {
   const cards = page.locator('[data-card]')
