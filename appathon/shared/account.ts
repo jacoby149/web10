@@ -22,7 +22,7 @@ import './account.css'
 import { loadWeb10Sdk, readTokenFromCookie, suiteLinks, web10Origins, type TokenHint, type Web10Client, type Web10Sdk } from './web10-sdk'
 
 const GROUP_IDENTITY_SERVICE = 'web10-social-group-identity'
-const ELIGIBLE_SERVICES = ['*', 'posts', 'comments', 'reactions', 'web10_game_scores', 'web10_artworks'] as const
+const ELIGIBLE_SERVICES = ['*', 'posts', 'comments', 'reactions', 'web10_game_scores', 'web10_artworks', 'web10_ink_articles'] as const
 const SAFE_USER = /^[a-zA-Z0-9._@+-]{1,64}$/
 const SAFE_AUTHOR_KEY = /^[a-zA-Z0-9._@+-]+(?:\/users\/[a-zA-Z0-9._@+-]+)?$/
 const SAFE_GROUP_ID = /^[a-zA-Z0-9._:/@+-]{1,256}$/
