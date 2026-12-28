@@ -37,6 +37,18 @@ if (help) {
   syncHelp()
 }
 
+// Native <dialog>.close() restores focus to the top-bar icon that opened it
+// (Scores, Help, Restart, Gallery). Left there, the next Space press in a game
+// like Tetris reopens the dialog instead of dropping the piece.
+document.addEventListener('close', () => {
+  const release = (): void => {
+    const active = document.activeElement
+    if (active instanceof HTMLButtonElement && active.closest('.bar .actions')) active.blur()
+  }
+  release()
+  window.setTimeout(release, 0)
+}, true)
+
 /** True while help or a confirm is up, so games can hold still behind it. */
 export function dialogOpen(): boolean {
   return document.querySelector('dialog[open]') !== null
