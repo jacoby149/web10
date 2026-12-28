@@ -93,7 +93,8 @@ let clock = 0
 
 interface Address { name: string; seed: number; slot: string; dim: string; hour: Hour | null }
 const nameFor = (seed: number): string => `World ${seed}`
-const activeDim = (): DimensionSpec => dimensions.find((d) => d.id === activeDimId) ?? makeOverworld(world?.seed ?? 7)
+const randomSeed = (): number => Math.floor(Math.random() * 0x100000000) >>> 0
+const activeDim = (): DimensionSpec => dimensions.find((d) => d.id === activeDimId) ?? makeOverworld(world?.seed ?? randomSeed())
 const dimFromUrl = (): string => new URLSearchParams(location.search).get('dim') ?? OVERWORLD_ID
 const hourInUrl = (): Hour | null => { const time = new URLSearchParams(location.search).get('time') as Hour; return HOURS.includes(time) ? time : null }
 const fromUrl = (): Address | null => {
@@ -607,10 +608,10 @@ $('#portal-form').addEventListener('submit', (event) => {
   if (!pendingPortalSpot) { portalDialog.close(); return }
   let toDim = $<HTMLSelectElement>('#portal-dest').value
   if (toDim === '__new__') {
-    const rawName = cleanDimensionName($<HTMLInputElement>('#portal-new-name').value) || `Realm ${dimensions.length}`
+    const rawName = cleanDimensionName($<HTMLInputElement>('#portal-new-name').value) || `World ${dimensions.length}`
     const style = $<HTMLSelectElement>('#portal-new-style').value as DimensionStyle
     const id = dimensionSlug(rawName, new Set(dimensions.map((d) => d.id)))
-    dimensions = [...dimensions, { id, name: rawName, seed: store.seedFromName(`${title}:${id}`), style, access: 'builders' }]
+    dimensions = [...dimensions, { id, name: rawName, seed: randomSeed(), style, access: 'builders' }]
     toDim = id
   }
   const [px, py, pz] = pendingPortalSpot
@@ -1164,45 +1165,45 @@ function closeChat(): void {
 }
 
 /** The open panel is part of the address, so back closes it and a refresh keeps it. */
-function setPanel(panel: 'worlds' | 'realms' | 'explore' | 'invite' | 'chat' | null): void {
+function setPanel(panel: 'worlds' | 'multiverse' | 'explore' | 'invite' | 'chat' | null): void {
   const url = new URL(location.href)
   if (panel) url.searchParams.set('panel', panel)
   else url.searchParams.delete('panel')
   if (url.href !== location.href) history[panel ? 'pushState' : 'replaceState'](null, '', url)
   syncPanel()
 }
-function showMenuTab(tab: 'worlds' | 'realms' | 'explore'): void {
+function showMenuTab(tab: 'worlds' | 'multiverse' | 'explore'): void {
   $('#worlds-pane').hidden = tab !== 'worlds'
-  $('#realms-pane').hidden = tab !== 'realms'
+  $('#realms-pane').hidden = tab !== 'multiverse'
   $('#explore-pane').hidden = tab !== 'explore'
   $('#tab-worlds').setAttribute('aria-selected', String(tab === 'worlds'))
-  $('#tab-realms').setAttribute('aria-selected', String(tab === 'realms'))
+  $('#tab-realms').setAttribute('aria-selected', String(tab === 'multiverse'))
   $('#tab-explore').setAttribute('aria-selected', String(tab === 'explore'))
-  $('#menu-title').textContent = tab === 'worlds' ? 'My worlds' : tab === 'realms' ? 'Realms' : 'Explore'
+  $('#menu-title').textContent = tab === 'worlds' ? 'My worlds' : tab === 'multiverse' ? 'Multiverse' : 'Explore'
   if (tab === 'worlds') void fillShelf()
-  if (tab === 'realms') fillRealms()
+  if (tab === 'multiverse') fillRealms()
   if (tab === 'explore') void fillExplore()
 }
 function syncPanel(): void {
   const panel = new URLSearchParams(location.search).get('panel')
-  const menuPanel = panel === 'worlds' || panel === 'realms' || panel === 'explore'
-  if (!menuPanel && menu.open) menu.close()
+  const tab = panel === 'worlds' || panel === 'explore' ? panel : panel === 'multiverse' || panel === 'realms' ? 'multiverse' : null
+  if (!tab && menu.open) menu.close()
   if (panel !== 'invite' && inviteDialog.open) inviteDialog.close()
   if (panel !== 'chat' && chatOpen) closeChat()
-  if (menuPanel) {
+  if (tab) {
     if (!menu.open) { fileStatus.textContent = ''; openDialog(menu) }
-    showMenuTab(panel)
+    showMenuTab(tab)
   }
   if (panel === 'invite' && !inviteDialog.open && online.me && online.mayManage) { openDialog(inviteDialog); void fillPeople(); void loadInviteSuggestions() }
   if (panel === 'chat' && !chatOpen) openChat()
 }
 $('#menu-open').addEventListener('click', () => { void online.load().catch(() => undefined); setPanel('worlds') })
 $('#tab-worlds').addEventListener('click', () => setPanel('worlds'))
-$('#tab-realms').addEventListener('click', () => setPanel('realms'))
+$('#tab-realms').addEventListener('click', () => setPanel('multiverse'))
 $('#tab-explore').addEventListener('click', () => setPanel('explore'))
 menu.addEventListener('close', () => {
   const panel = new URLSearchParams(location.search).get('panel')
-  if (panel === 'worlds' || panel === 'realms' || panel === 'explore') setPanel(null)
+  if (panel === 'worlds' || panel === 'multiverse' || panel === 'realms' || panel === 'explore') setPanel(null)
 })
 inviteDialog.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
 $('#chat-open').addEventListener('click', () => setPanel(chatOpen ? null : 'chat'))
@@ -1284,13 +1285,13 @@ $('#realm-form').addEventListener('submit', (event) => {
   const style = $<HTMLSelectElement>('#realm-style').value as DimensionStyle
   const access = $<HTMLSelectElement>('#realm-access').value as DimensionAccess
   const id = dimensionSlug(rawName, new Set(dimensions.map((d) => d.id)))
-  dimensions = [...dimensions, { id, name: rawName, seed: store.seedFromName(`${title}:${id}`), style, access }]
+  dimensions = [...dimensions, { id, name: rawName, seed: randomSeed(), style, access }]
   nameInputEl.value = ''
   if (online.net) { online.net.pending = true; online.saveSoon(0) }
   persistLocal = true
   keep()
   fillRealms()
-  toast(`Created realm ${rawName}`)
+  toast(`Created ${rawName}`)
 })
 
 let exploreTurn = 0
@@ -1755,7 +1756,7 @@ start()
 const invitation = invitedTo()
 const last: store.Listing | undefined = storage ? store.list(storage).find((item) => !item.retired) : undefined
 const fresh = !invitation && !fromUrl() && !last ? store.pickWorldName([]) : ''
-enter({ ...(invitation ? { seed: 7, slot: 'waiting' } : fromUrl() ?? (last ? { seed: last.seed, slot: last.slot } : { name: fresh, seed: store.seedFromName(fresh) })), hour: hourInUrl() })
+enter({ ...(invitation ? { seed: randomSeed(), slot: 'waiting' } : fromUrl() ?? (last ? { seed: last.seed, slot: last.slot } : { name: fresh, seed: store.seedFromName(fresh) })), hour: hourInUrl() })
 drawBar()
 requestAnimationFrame((now) => { before = now; tick(now) })
 void (async () => {

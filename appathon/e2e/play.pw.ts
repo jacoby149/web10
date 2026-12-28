@@ -596,7 +596,7 @@ test('Web10 Worlds: world name sets the seed, optional seed overrides, duplicate
   await page.goto(WORLD)
   await expect(page.locator('#types')).toHaveCount(0)
   await expect(page).toHaveURL(/world=Meadow&seed=7/)
-  await page.getByLabel('World name').fill('Cedar Cove')
+  await page.locator('#start-name').fill('Cedar Cove')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/world=Cedar(\+|%20)Cove/)
   await expect(page).not.toHaveURL(/seed=/)
@@ -607,7 +607,7 @@ test('Web10 Worlds: world name sets the seed, optional seed overrides, duplicate
   await expect(page).toHaveURL(/seed=99/)
   // Once Cedar Cove is saved, another world cannot take its name (case-insensitive).
   await page.getByRole('button', { name: 'New world' }).click()
-  await page.getByLabel('World name').fill('cedar cove')
+  await page.locator('#start-name').fill('cedar cove')
   await page.keyboard.press('Enter')
   await expect(page.locator('#start-error')).toContainText('already have a world named')
   // And Cedar Cove is visible in My worlds even without editing any blocks.
@@ -645,11 +645,11 @@ test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the 
   await expect(page.locator('#explore-list')).toContainText('Alice Plaza')
   await expect(page.locator('#explore-list')).toContainText('open build')
 
-  await page.getByRole('tab', { name: 'Realms' }).click()
-  await expect(page).toHaveURL(/panel=realms/)
+  await page.getByRole('tab', { name: 'Multiverse' }).click()
+  await expect(page).toHaveURL(/panel=multiverse/)
   await page.locator('#realm-name').fill('Sky Studio')
-  await page.getByLabel('Realm terrain style').selectOption('flat')
-  await page.getByRole('button', { name: 'Create realm' }).click()
+  await page.getByLabel('World terrain style').selectOption('flat')
+  await page.getByRole('button', { name: 'Create world' }).click()
   await expect(page.locator('#realms-list')).toContainText('Sky Studio')
   await page.locator('#realms-list li', { hasText: 'Sky Studio' }).getByRole('button', { name: 'Enter' }).click()
   await expect(page).toHaveURL(/dim=sky-studio/)
