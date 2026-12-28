@@ -682,7 +682,7 @@ export function initLeaderboard(): void {
   /** The second, identity read: latest `profile` doc per score-row author,
    * scoped to their followers groups, with `prepare.face` minting the avatar.
    * Degrades to nothing (initial fallbacks) — it never fails the board. */
-  async function loadFaces(rows: LeaderboardRow[], opts: { provider: string; rawToken: string | null }): Promise<Map<string, Face>> {
+  async function loadFaces(rows: LeaderboardRow[], opts: { provider: string }): Promise<Map<string, Face>> {
     const out = new Map<string, Face>()
     const authors = [...new Set(rows
       .map((r) => (typeof r.author_key === 'string' ? r.author_key : null))
@@ -691,8 +691,10 @@ export function initLeaderboard(): void {
       .map((a) => followersGroupFor(a, opts.provider))
       .filter((g): g is string => !!g))]
     if (!authors.length || !groups.length) return out
+    // Public /followers profile faces are anyone-readable (D58 point 7).
+    // Omit the app token so /v3/query never rejects with 403 for apps without
+    // an explicit `profile` grant.
     const payload: Record<string, unknown> = { sql: buildFaceQuery(authors), groups, prepare: FACE_PREPARE }
-    if (opts.rawToken) payload.token = opts.rawToken
     const resp = await fetch(`${api}/v3/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -780,7 +782,7 @@ export function initLeaderboard(): void {
       const rows = Array.isArray(data.rows) ? data.rows.filter((r): r is LeaderboardRow => !!r && typeof r === 'object') : []
       let faces = new Map<string, Face>()
       try {
-        faces = await loadFaces(rows, { provider, rawToken })
+        faces = await loadFaces(rows, { provider })
       } catch (error) {
         // A face failure degrades (scores stay, initial fallbacks), it never
         // blanks the board — the same rule web10-social's feed applies.
