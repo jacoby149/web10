@@ -953,6 +953,211 @@ test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', 
   await expect(page.locator('#toast')).toContainText('left click pos1, right click pos2')
 })
 
+test('Web10 Worlds: pointer lock returns after //wand, chat Escape, Game menu, and canvas click', async ({ page }) => {
+  await page.addInitScript(() => {
+    let lockedEl: Element | null = null
+    let allowLock = true
+    ;(window as unknown as Record<string, unknown>).__setAllowLock = (next: boolean) => { allowLock = next }
+    ;(window as unknown as Record<string, unknown>).__lockCalls = 0
+    Object.defineProperty(document, 'pointerLockElement', {
+      get: () => lockedEl,
+      configurable: true,
+    })
+    HTMLCanvasElement.prototype.requestPointerLock = function () {
+      ;(window as unknown as Record<string, number>).__lockCalls += 1
+      if (!allowLock) return Promise.reject(new DOMException('refused', 'SecurityError'))
+      lockedEl = this
+      document.dispatchEvent(new Event('pointerlockchange'))
+      return Promise.resolve()
+    }
+    document.exitPointerLock = function () {
+      if (!lockedEl) return
+      lockedEl = null
+      document.dispatchEvent(new Event('pointerlockchange'))
+    }
+  })
+  await page.goto(WORLD)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await expect(page.locator('body')).not.toHaveAttribute('data-free', '')
+  await expect(page.locator('#cross')).toBeVisible()
+
+  // Running //wand closes chat and re-acquires pointer lock so mouse-move keeps turning the camera.
+  const runCmd = async (cmd: string): Promise<void> => {
+    if (!await page.locator('#chat-form').isVisible()) await page.keyboard.press('/')
+    await page.locator('#chat-input').fill(cmd)
+    await page.locator('#chat-send').click()
+  }
+  const expectLocked = async (): Promise<void> => {
+    await expect.poll(() => page.evaluate(() => Boolean(document.pointerLockElement))).toBe(true)
+    await expect(page.locator('body')).not.toHaveAttribute('data-free', '')
+    await expect(page.locator('#cross')).toBeVisible()
+  }
+
+  // Auto-closing commands: //wand, /mv tp, /warp, /paste.
+  await runCmd('//wand')
+  await expect(page.locator('#wand')).toHaveText('Wand')
+  await expectLocked()
+
+  await runCmd('/mv create FlatLab flat')
+  await runCmd('/mv tp flatlab')
+  await expect(page).toHaveURL(/dim=flatlab/)
+  await expectLocked()
+
+  await runCmd('/setwarp Home')
+  await runCmd('/warp Home')
+  await expect(page.locator('#toast')).toContainText('Warped to Home')
+  await expectLocked()
+
+  await runCmd('/pos1')
+  await runCmd('/pos2')
+  await runCmd('/set stone')
+  await runCmd('/copy')
+  await runCmd('/rotate 90')
+  await runCmd('/paste')
+  await expectLocked()
+
+  // Stay-open commands closed via the × button restore pointer lock too.
+  await runCmd('/help')
+  await page.locator('#chat-close').click()
+  await expect(page.locator('#chat-form')).toBeHidden()
+  await expectLocked()
+
+  // Dialog-opening commands (/explore) do not spuriously grab lock before opening and restore lock on close.
+  const beforeExplore = await page.evaluate(() => (window as unknown as { __lockCalls: number }).__lockCalls)
+  await runCmd('/explore')
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __lockCalls: number }).__lockCalls)).toBe(beforeExplore)
+  await page.locator('#menu').getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#menu')).toBeHidden()
+  await expectLocked()
+
+  // Resuming from the Game menu re-acquires pointer lock.
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#pause-dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Back to game' }).click()
+  await expect(page.locator('#pause-dialog')).toBeHidden()
+  await expectLocked()
+
+  // If closing chat with Escape is refused pointer lock, free mode stays active without opening pause,
+  // dragging does not spam lock requests, and a subsequent canvas click re-acquires pointer lock.
+  await page.evaluate(() => (window as unknown as { __setAllowLock: (v: boolean) => void }).__setAllowLock(false))
+  await page.keyboard.press('/')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#chat-form')).toBeHidden()
+  await expect(page.locator('#pause-dialog')).toBeHidden()
+  await expect(page.locator('body')).toHaveAttribute('data-free', '')
+
+  const beforeDrag = await page.evaluate(() => (window as unknown as { __lockCalls: number }).__lockCalls)
+  await page.mouse.move(640, 400)
+  await page.mouse.down()
+  await page.mouse.move(740, 400, { steps: 5 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => (window as unknown as { __lockCalls: number }).__lockCalls)).toBe(beforeDrag)
+
+  await page.evaluate(() => (window as unknown as { __setAllowLock: (v: boolean) => void }).__setAllowLock(true))
+  await page.mouse.click(640, 400)
+  await expectLocked()
+})
+
+test('Web10 Worlds: ?join= syncs live warps, retries failed layer fetches, and recognizes an existing session cookie', async ({ page }) => {
+  const gid = 'api.localhost/groups/users/alice/web10-world-1234567890'
+  const layerDoc = 'layer-alice-1'
+  let layerCalls = 0
+  const fakePayload = Buffer.from(JSON.stringify({
+    username: 'samhanks',
+    provider: 'api.localhost',
+    expires: new Date(Date.now() + 3_600_000).toISOString(),
+  })).toString('base64url')
+  const fakeJwt = `hdr.${fakePayload}.sig`
+
+  // Signed in on web10 games via shared cookie, WITHOUT web10-worlds-linked in localStorage.
+  await page.context().addCookies([{ name: 'token', value: fakeJwt, domain: '127.0.0.1', path: '/' }])
+  await page.addInitScript(({ gid, layerDoc }) => {
+    // Seed a stale localStorage entry from a previous account with no warps and pointing at the owner's layer doc.
+    localStorage.setItem('web10-worlds:v2:42:1234567890', JSON.stringify({
+      document: { format: 'web10-worlds', version: 2, terrain: 3, seed: 42, edits: [] },
+      blocks: 0,
+      pose: null,
+      hour: 'morning',
+      at: Date.now() - 10_000,
+      name: 'Alice Fort',
+      net: { gid, account: 'api.localhost/alice', layer: layerDoc, pending: false },
+      dims: [{ id: 'overworld', name: 'Overworld', seed: 42, style: 'biomes', access: 'builders' }],
+      portals: [],
+      warps: [],
+    }))
+  }, { gid, layerDoc })
+
+  await page.route('**/v3/access/verify', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ status: 'missing' }),
+  }))
+  await page.route('**/v3/read', async (r) => {
+    const body = r.request().postDataJSON() as { doc_id?: string; service?: string }
+    if (body.service === 'web10_world_chat') {
+      await r.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+      return
+    }
+    if (body.doc_id === layerDoc) {
+      layerCalls += 1
+      if (layerCalls === 1) {
+        await r.fulfill({ status: 500, contentType: 'application/json', body: '{"detail":"transient"}' })
+        return
+      }
+      await r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          doc_id: layerDoc,
+          author_key: 'alice',
+          body: { kind: 'layer', v: 1, world: gid, runs: [['0,0', 256, 3, 2, Date.now()]] },
+        }),
+      })
+      return
+    }
+    await r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{
+        doc_id: 'card-1',
+        author_key: 'alice',
+        body: {
+          kind: 'world', v: 1, tags: ['world'], world: gid, name: 'Alice Fort', seed: 42, terrain: 3,
+          blocks: 3, mods: [], builders: ['samhanks'], publicBuild: true, discoverable: true,
+          dimensions: [{ id: 'overworld', name: 'Overworld', seed: 42, style: 'biomes', access: 'builders' }],
+          portals: [],
+          warps: [{ id: 'w1', name: 'home', dim: 'overworld', x: 12.5, y: 26, z: 18.5, yaw: 0, pitch: 0 }],
+          at: Date.now(),
+        },
+      }]),
+    })
+  })
+  await page.route('**/v3/query', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      rows: [{ doc: layerDoc, author: 'alice', kind: 'layer', label: '', at: '2026-12-28 12:00:00.000', age: 5 }],
+    }),
+  }))
+
+  await page.goto('/games/web10-worlds/?join=alice~1234567890')
+  // Recognizes existing web10 games cookie and asks for worlds access instead of double sign-in.
+  await expect(page.locator('#where')).toContainText('Signed in as samhanks')
+  await expect(page.locator('#where-act')).toHaveText('Allow worlds access')
+
+  // First layer fetch returns 500; second poll must retry (not poison `seen`) and load Alice's blocks!
+  await expect.poll(() => Number(layerCalls)).toBeGreaterThanOrEqual(2)
+  await expect.poll(async () => Number(await page.locator('#world-changed').textContent())).toBeGreaterThan(0)
+
+  // Live card warp ("home") is synced even though localStorage had stale empty warps.
+  await page.getByRole('button', { name: 'Look around' }).click()
+  await page.keyboard.press('/')
+  await page.locator('#chat-input').fill('/warp home')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#toast')).toContainText('Warped to home')
+})
+
 test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
   await page.goto(WORLD)

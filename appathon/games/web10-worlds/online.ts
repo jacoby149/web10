@@ -19,6 +19,8 @@ export interface Stage {
   plan(): Plan
   /** The world gained a home on web10, or something about that home changed. */
   settled(net: Net, card: Card): void
+  /** A poll fetched a newer copy of the world's authoritative card (warps, realms, portals, roles). */
+  cardUpdated?(card: Card): void
   chat(fresh: ChatMessage[]): void
   changed(): void
 }
@@ -32,6 +34,8 @@ export class Online {
   net: Net | null = null
   card: Card | null = null
   me: Web10User | null = null
+  /** Signed-in web10 cookie hint when the user has not yet approved Web10 Worlds permissions. */
+  hint: Web10User | null = null
   realm: Realm
   party: Party | null = null
   messages: ChatMessage[] = []
@@ -50,6 +54,7 @@ export class Online {
   private note: string | null = null
   private beatAt = 0
   private company = false
+  private lastLayerFailed = false
   private readonly label = `web10-worlds-${Math.random().toString(36).slice(2, 10)}`
 
   constructor(private readonly stage: Stage) { this.realm = new Realm(null, null, this.origins.api) }
@@ -82,12 +87,25 @@ export class Online {
     try {
       await this.load()
       const me = readWeb10User(this.sdk!, this.client!)
-      if (!me) { this.say('signed-out'); return }
+      if (!me) {
+        this.me = null
+        this.hint = null
+        this.realm = new Realm(null, null, this.origins.api)
+        this.say('signed-out')
+        return
+      }
+      this.hint = me
       const [worldCheck, chatCheck] = await Promise.all([
         this.client!.verifyAccess({ services: [SERVICE], operations: OPS }),
         this.client!.verifyAccess({ services: [CHAT_SERVICE], operations: CHAT_OPS }),
       ])
-      if (worldCheck.status !== 'ok' || chatCheck.status !== 'ok') { this.say('unapproved'); return }
+      if (worldCheck.status !== 'ok' || chatCheck.status !== 'ok') {
+        // Keep `realm` anonymous so public anyone-link worlds stay readable until approved.
+        this.me = null
+        this.realm = new Realm(null, null, this.origins.api)
+        this.say('unapproved')
+        return
+      }
       this.me = me
       this.realm = new Realm(this.client, me, this.origins.api)
       this.say('ready')
@@ -118,6 +136,7 @@ export class Online {
     this.isInvitedMember = false
     this.edits = 0
     this.company = false
+    this.lastLayerFailed = false
     clearTimeout(this.saveTimer)
     this.stage.changed()
     if (net?.pending) this.saveSoon(0)
@@ -187,7 +206,7 @@ export class Online {
 
   private poll(wait: number): void {
     clearTimeout(this.pollTimer)
-    this.pollTimer = window.setTimeout(() => void this.pull().catch((error) => console.warn('[worlds] could not look for changes', error)).finally(() => this.poll(this.playing && this.company ? LIVE_POLL_MS : QUIET_POLL_MS)), wait)
+    this.pollTimer = window.setTimeout(() => void this.pull().catch((error) => console.warn('[worlds] could not look for changes', error)).finally(() => this.poll(this.lastLayerFailed ? 2500 : this.playing && this.company ? LIVE_POLL_MS : QUIET_POLL_MS)), wait)
   }
 
   /** Picks up what everyone else has saved since last time, and meets whoever is here now. */
@@ -198,6 +217,7 @@ export class Online {
     if (visit !== this.visit) return
     if (!card) return
     this.card = card
+    this.stage.cardUpdated?.(card)
     if (this.me) {
       if (card.owner === this.me.username || card.mods.includes(this.me.username) || card.builders.includes(this.me.username)) {
         this.isInvitedMember = true
@@ -210,13 +230,21 @@ export class Online {
       this.isInvitedMember = false
     }
     const rows = await this.realm.rows(net.gid)
+    const ownLayer = net.account && net.account === this.account ? net.layer : null
+    let layerFailed = false
     for (const row of rows) {
-      if (row.kind !== 'layer' || row.doc === net.layer || this.seen.get(row.doc) === row.at || !canBuild(card, row.author)) continue
-      const runs = await this.realm.layer(row.doc, net.gid).catch(() => null)
+      if (row.kind !== 'layer' || row.doc === ownLayer || this.seen.get(row.doc) === row.at || !canBuild(card, row.author)) continue
+      const runs = await this.realm.layer(row.doc, net.gid).catch((error) => {
+        console.warn('[worlds] layer fetch failed; will retry on next poll', { doc: row.doc, author: row.author, error })
+        return null
+      })
       if (visit !== this.visit) return
+      // Never mark failed/rejected layers as seen, or a single transient error hides the structure forever.
+      if (!runs) { layerFailed = true; continue }
       this.seen.set(row.doc, row.at)
-      if (runs) this.stage.incoming([...unpack(runs)])
+      this.stage.incoming([...unpack(runs)])
     }
+    this.lastLayerFailed = layerFailed
     const chats = await this.realm.chats(net.gid).catch(() => [])
     if (visit !== this.visit) return
     this.absorbChats(chats, false)

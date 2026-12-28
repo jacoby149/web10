@@ -135,15 +135,18 @@ export class Realm {
 
   /** What is in the world and how fresh it is, without the blocks. */
   async rows(gid: string): Promise<Row[]> {
-    const sql = `SELECT doc_id AS doc, author_key AS author, JSONExtractString(body, 'kind') AS kind, JSONExtractString(body, 'label') AS label, toString(updated_at) AS at, dateDiff('second', updated_at, now64(3, 'UTC')) AS age FROM ${SERVICE} LIMIT 500`
+    const sql = `SELECT doc_id AS doc, author_key AS author, JSONExtractString(body, 'kind') AS kind, JSONExtractString(body, 'label') AS label, toString(updated_at) AS at, dateDiff('second', updated_at, now64(3, 'UTC')) AS age FROM ${SERVICE} ORDER BY updated_at DESC LIMIT 500`
     const { rows } = this.me ? await this.client!.query(sql, { groups: [gid] }) : await this.ask<{ rows: Record<string, unknown>[] }>('query', { sql, groups: [gid] })
     return rows.map((row) => ({ doc: String(row.doc), author: String(row.author), kind: String(row.kind), label: String(row.label), at: String(row.at), age: Number(row.age) }))
   }
 
   async layer(doc: string, gid: string): Promise<Run[] | null> {
     const found = this.me ? await this.client!.readById(doc, SERVICE) : await this.ask<{ body: unknown }>('read', { service: SERVICE, doc_id: doc })
-    const body = found.body as { kind?: unknown; world?: unknown; runs?: unknown } | null
-    return body?.kind === 'layer' && body.world === gid ? readRuns(body.runs) : null
+    const body = found?.body as { kind?: unknown; world?: unknown; runs?: unknown } | null
+    if (body?.kind !== 'layer' || body.world !== gid) return null
+    const runs = readRuns(body.runs)
+    if (!runs) console.warn('[worlds] rejected layer runs', { doc, count: Array.isArray(body.runs) ? body.runs.length : -1 })
+    return runs
   }
 
   async publish(plan: Plan): Promise<Card> {
