@@ -7,7 +7,7 @@ import { driveFiles } from './drive/vite-plugin.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
-const gameContracts = ['snake', 'bubble-shooter', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
+const gameContracts = ['snake', 'sky-flap', '2048', 'stack', 'block-blast', 'bubble-shooter', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
 const rootBrandAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
@@ -109,6 +109,10 @@ export default defineConfig({
         games: resolve(root, 'games/index.html'),
         art: resolve(root, 'art/index.html'),
         snake: resolve(root, 'games/snake/index.html'),
+        skyFlap: resolve(root, 'games/sky-flap/index.html'),
+        game2048: resolve(root, 'games/2048/index.html'),
+        stack: resolve(root, 'games/stack/index.html'),
+        blockBlast: resolve(root, 'games/block-blast/index.html'),
         bubbleShooter: resolve(root, 'games/bubble-shooter/index.html'),
         tetris: resolve(root, 'games/tetris/index.html'),
         minesweeper: resolve(root, 'games/minesweeper/index.html'),

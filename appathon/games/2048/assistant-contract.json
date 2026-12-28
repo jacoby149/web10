@@ -1,0 +1,21 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "2048",
+  "status": "local-playable-game",
+  "purpose": "Play classic 4x4 and 5x5 tile-merging 2048 locally with undo (unranked) and per-size high scores.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_board", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "slide", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "undo_move", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "new_game", "effect": "replace-local-board", "confirmation_required": true },
+    { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Board state and moves stay local in the browser.",
+    "No web10 profile, friend, group, provider, or API is accessed while signed out.",
+    "Replacing an active board requires confirmation.",
+    "Using Undo marks the run unranked so leaderboard scores stay fair."
+  ]
+}
