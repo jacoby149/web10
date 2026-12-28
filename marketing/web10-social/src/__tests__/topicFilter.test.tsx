@@ -95,4 +95,13 @@ describe('scalable feed topic controls', () => {
     expect(screen.queryByTestId('browse-topics')).not.toBeInTheDocument();
     expect(within(screen.getByRole('tablist')).getByRole('tab', { name: '#music' })).toBeInTheDocument();
   });
+  it('clears the picker search query with the inline clear button and keeps focus', () => {
+    setup('/feed?topics=1&topicQuery=topic_0001');
+    const search = screen.getByRole('searchbox');
+    expect(search).toHaveValue('topic_0001');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear topic search' }));
+    expect(search).toHaveValue('');
+    expect(search).toHaveFocus();
+    expect(screen.getByRole('status')).toHaveTextContent('1–40 of 1,000');
+  });
 });

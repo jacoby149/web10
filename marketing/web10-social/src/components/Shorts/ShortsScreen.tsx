@@ -480,7 +480,7 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
         aria-label="Back to feed"
         inert={!!descriptionPost}
         onClick={() => navigate('/feed')}
-        className="absolute top-4 left-4 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+        className="absolute top-[max(1rem,env(safe-area-inset-top))] left-4 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
       >
         <ChevronLeft className="w-6 h-6" strokeWidth={2} />
       </button>
@@ -490,7 +490,7 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
           never pushes slide 0 down or overlaps the back arrow. */}
       {urlQuery.trim() !== '' && (
         <div
-          className="absolute inset-x-0 top-4 z-30 flex justify-center px-16 pointer-events-none"
+          className="absolute inset-x-0 top-[max(1rem,env(safe-area-inset-top))] z-30 flex justify-center px-16 pointer-events-none"
           data-testid="shorts-query-chip"
           inert={!!descriptionPost}
         >
@@ -553,7 +553,7 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
             <div className="absolute inset-x-0 bottom-0 h-48 bg-gradient-to-t from-black/70 via-black/30 to-transparent pointer-events-none" />
 
             {/* Author + caption overlay */}
-            <div className="absolute bottom-4 left-4 right-16 flex items-end gap-3">
+            <div className="absolute bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-16 flex items-end gap-3">
               <Avatar className="w-9 h-9 shrink-0">
                 {short.post.avatar_url ? (
                   <AvatarImage src={short.post.avatar_url} alt={postAuthor(short.post).name} />
@@ -585,7 +585,7 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
             </div>
 
             {/* Action rail */}
-            <div className="absolute bottom-6 right-3 flex flex-col items-center gap-4">
+            <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] right-3 flex flex-col items-center gap-4">
               {/* The sound toggle (shorts.md): Shorts autoplays muted (the
                   browser's autoplay policy), but the user must be able to HEAR
                   the video — one speaker icon for the whole lens (the TikTok
