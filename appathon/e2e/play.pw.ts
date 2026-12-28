@@ -1079,6 +1079,8 @@ test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then 
   await page.keyboard.press('ArrowDown')
   await expect(canvas).toHaveAttribute('data-pose', /^front-/) // down walks the front sprite again
   await expect(page.locator('#dc-pos')).toHaveText('8,10')
+  await page.keyboard.press('ArrowUp')
+  await expect(canvas).toHaveAttribute('data-pose', /^back-/) // up walks the new back-facing sprite!
 })
 
 test('DreamCast RPG: autosaves locally, survives a refresh, and sends nothing while signed out', async ({ page }) => {
@@ -1094,7 +1096,7 @@ test('DreamCast RPG: autosaves locally, survives a refresh, and sends nothing wh
   await page.reload()
   await expect(page.locator('#dc-pos')).toHaveText('11,9')
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('web10-dreamcast-rpg:save:v1')!))
-  expect(saved).toMatchObject({ schema_version: 1, hero: { playerX: 11, playerY: 9 }, owner: null })
+  expect(saved).toMatchObject({ schema_version: 2, world_tier: 1, hero: { playerX: 11, playerY: 9 }, owner: null })
   expect(saved.world_deltas.villagesFound).toContain('village-0-0')
   await page.waitForTimeout(5500) // past the web10 push debounce
   expect(calls).toEqual([])
@@ -1152,7 +1154,7 @@ test('DreamCast RPG: signed in, steps are written to web10 as one versioned worl
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => docs.length, { timeout: 9000 }).toBe(1) // debounced, one write for both steps
   const saved = docs[0]!.body
-  expect(saved).toMatchObject({ schema_version: 1, owner: { username: 'alice', provider: 'api.localhost' }, hero: { playerX: 10, playerY: 9 } })
+  expect(saved).toMatchObject({ schema_version: 2, owner: { username: 'alice', provider: 'api.localhost' }, hero: { playerX: 10, playerY: 9 } })
   expect(calls.find((c) => c.path === 'create')!.payload).toMatchObject({ service: 'web10_dreamcast_worlds', groups: ['api.localhost/groups/users/alice/web10-dreamcast'] })
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => docs[0]!.body.hero.playerX, { timeout: 9000 }).toBe(11) // later steps update the same document
@@ -1410,6 +1412,21 @@ test('DreamCast RPG: move, switch class, and inspect 10 gear slots', async ({ pa
   await page.keyboard.press('ArrowRight')
   await page.getByRole('button', { name: 'Gear (10)' }).click()
   await expect(page.locator('.gear-slot')).toHaveCount(10)
+  await page.keyboard.press('Escape')
+})
+
+test('DreamCast RPG: real-time A/B controls, Mad-Libs quest log, and 8 Vaults atlas', async ({ page }) => {
+  await page.goto('/games/dreamcast-rpg/')
+  await page.locator('#dc-canvas').focus()
+  await page.keyboard.press('KeyZ') // Slot A slash
+  await page.keyboard.press('KeyX') // Slot B shot
+  await page.getByRole('button', { name: 'Quests' }).click()
+  await expect(page.locator('#dc-quests-dialog')).toBeVisible()
+  await expect(page.locator('#dc-quest-combo')).toContainText('729,000,000')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Vaults' }).click()
+  await expect(page.locator('#dc-atlas-dialog')).toBeVisible()
+  await expect(page.locator('#dc-vault-list li')).toHaveCount(8)
   await page.keyboard.press('Escape')
 })
 
