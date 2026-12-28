@@ -324,8 +324,8 @@ test('an already-approved signed-in player auto-saves a new best even without op
   })
   await page.clock.runFor(8000)
   await expect.poll(() => created.length).toBe(1)
-  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', score: 40 } })
-  await expect(page.locator('#lb-toast')).toContainText('New best · 40 pts')
+  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', mode: 'classic', score: 40 } })
+  await expect(page.locator('#lb-toast')).toContainText('New best · Classic · 40 pts')
   await expect(page.locator('#lb-toast')).toContainText('Saved to leaderboard')
   expect(await page.evaluate(() => localStorage.getItem('web10-games:scores-linked'))).toBe('1')
 })
@@ -404,11 +404,35 @@ test('Snake: eat, pause, crash, keep the best score', async ({ page }) => {
   await expect(page.locator('#snake-best')).not.toHaveText('0')
 })
 
-test('Snake: has no wrap-edges toggle and ends at the blanket edge', async ({ page }) => {
+test('Snake: has Classic and Bonus modes in the URL and ends at the border', async ({ page }) => {
   await page.goto('/games/snake/')
   await expect(page.locator('#snake-edges')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Bonus' }).click()
+  await expect(page).toHaveURL(/\?mode=bonus$/)
+  await expect(page.getByRole('button', { name: 'Bonus' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Classic' }).click()
+  await expect(page).toHaveURL(/\/games\/snake\/$/)
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('#snake-hint')).toBeVisible()
   await page.keyboard.press('ArrowUp')
   await expect(page.locator('#snake-overlay')).toContainText('Ouch!')
+})
+
+test('Snake: confirms switching modes mid-round and keeps the current round on cancel', async ({ page }) => {
+  await page.goto('/games/snake/')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('#snake-hint')).toBeHidden()
+  await page.getByRole('button', { name: 'Bonus' }).click()
+  await expect(page.locator('#snake-restart-dialog')).toContainText('Switch to Bonus mode?')
+  await page.getByRole('button', { name: 'Keep playing' }).click()
+  await expect(page).toHaveURL(/\/games\/snake\/$/)
+  await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Bonus' }).click()
+  await page.getByRole('button', { name: 'Switch mode' }).click()
+  await expect(page).toHaveURL(/\?mode=bonus$/)
+  await expect(page.getByRole('button', { name: 'Bonus' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#snake-hint')).toBeVisible()
 })
 
 test('Snake: steers from the pad and by swiping on a phone', async ({ page }) => {
@@ -1122,6 +1146,8 @@ test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then 
   await page.keyboard.press('ArrowDown')
   await expect(canvas).toHaveAttribute('data-pose', /^front-/) // down walks the front sprite again
   await expect(page.locator('#dc-pos')).toHaveText('8,10')
+  await page.keyboard.press('ArrowUp')
+  await expect(canvas).toHaveAttribute('data-pose', /^back-/) // up walks the new back-facing sprite!
 })
 
 test('DreamCast RPG: autosaves locally, survives a refresh, and sends nothing while signed out', async ({ page }) => {
@@ -1137,7 +1163,7 @@ test('DreamCast RPG: autosaves locally, survives a refresh, and sends nothing wh
   await page.reload()
   await expect(page.locator('#dc-pos')).toHaveText('11,9')
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('web10-dreamcast-rpg:save:v1')!))
-  expect(saved).toMatchObject({ schema_version: 1, hero: { playerX: 11, playerY: 9 }, owner: null })
+  expect(saved).toMatchObject({ schema_version: 2, world_tier: 1, hero: { playerX: 11, playerY: 9 }, owner: null })
   expect(saved.world_deltas.villagesFound).toContain('village-0-0')
   await page.waitForTimeout(5500) // past the web10 push debounce
   expect(calls).toEqual([])
@@ -1195,7 +1221,7 @@ test('DreamCast RPG: signed in, steps are written to web10 as one versioned worl
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => docs.length, { timeout: 9000 }).toBe(1) // debounced, one write for both steps
   const saved = docs[0]!.body
-  expect(saved).toMatchObject({ schema_version: 1, owner: { username: 'alice', provider: 'api.localhost' }, hero: { playerX: 10, playerY: 9 } })
+  expect(saved).toMatchObject({ schema_version: 2, owner: { username: 'alice', provider: 'api.localhost' }, hero: { playerX: 10, playerY: 9 } })
   expect(calls.find((c) => c.path === 'create')!.payload).toMatchObject({ service: 'web10_dreamcast_worlds', groups: ['api.localhost/groups/users/alice/web10-dreamcast'] })
   await page.keyboard.press('ArrowRight')
   await expect.poll(() => docs[0]!.body.hero.playerX, { timeout: 9000 }).toBe(11) // later steps update the same document
@@ -1453,6 +1479,21 @@ test('DreamCast RPG: move, switch class, and inspect 10 gear slots', async ({ pa
   await page.keyboard.press('ArrowRight')
   await page.getByRole('button', { name: 'Gear (10)' }).click()
   await expect(page.locator('.gear-slot')).toHaveCount(10)
+  await page.keyboard.press('Escape')
+})
+
+test('DreamCast RPG: real-time A/B controls, Mad-Libs quest log, and 8 Vaults atlas', async ({ page }) => {
+  await page.goto('/games/dreamcast-rpg/')
+  await page.locator('#dc-canvas').focus()
+  await page.keyboard.press('KeyZ') // Slot A slash
+  await page.keyboard.press('KeyX') // Slot B shot
+  await page.getByRole('button', { name: 'Quests' }).click()
+  await expect(page.locator('#dc-quests-dialog')).toBeVisible()
+  await expect(page.locator('#dc-quest-combo')).toContainText('729,000,000')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Vaults' }).click()
+  await expect(page.locator('#dc-atlas-dialog')).toBeVisible()
+  await expect(page.locator('#dc-vault-list li')).toHaveCount(8)
   await page.keyboard.press('Escape')
 })
 

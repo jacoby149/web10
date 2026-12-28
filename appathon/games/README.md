@@ -5,10 +5,11 @@ in `../shared/`; each game's rules and state stay in its own folder.
 
 ## Sequence
 
-1. **Snake** — playable local picnic-blanket game with wrap-edges mode,
-   timed bonus pie, keyboard/touch/swipe controls, pause, restart confirmation,
-   local best score, and tests. (The older connected score demo remains
-   separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
+1. **Snake** — playable local smooth-field game in **Classic** (single apple,
+   no bonus star) and **Bonus** (timed 50-point star every fifth bite) modes,
+   buffered keyboard/touch/swipe controls with collision grace, pause, restart
+   confirmation, per-mode local best score, and tests. (The older connected
+   score demo remains separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
 2. **Bubble Shooter** — playable local hex-grid game with unit and browser tests.
 3. **Tetris** — playable with keyboard/touch, pause, restart confirmation, line scoring, and a local profile link.
 4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.
@@ -16,7 +17,7 @@ in `../shared/`; each game's rules and state stay in its own folder.
 6. **Spider Solitaire** — playable with 1/2/4 suit presets, same-suit sequence moves, hints, undo, and automatic K–A run clears.
 7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, 8 classic falling power-ups (`E` wide, `N` narrow hazard, `M` multi-ball, `C` catch, `L` lasers, `F` fireball, `S` slow, `+1` ship), lives, pause, and restart confirmation.
 8. **Diggity Run** — playable Pop-Tart Kitty/Dog audiobook platformer inspired by the 2017 `DiggityDog` project, with word platforms, Web Speech narration, built-in excerpts, custom text, Run/Read modes, and double-jump.
-9. **DreamCast RPG** — playable top-down pixel RPG inspired by the 2015 `DreamCast` repo and `Infinity Boxer` pixel art (Saiyan & Alien), with 4 realms, 10 equipment slots, 10 stats, melee/magic/social combat, and loot-compare upgrades.
+9. **DreamCast RPG** — real-time 2D Zelda × Borderlands pixel RPG inspired by the 2015 `DreamCast` repo and `Infinity Boxer` (Saiyan & Alien): smooth 4-direction movement with walk-up back sprites, swappable A/B weapons (hold-to-charge spin attacks, Spoon 3× reflect, elemental combos), enterable village houses & secret cellars, endless 8-dungeon Vault worlds with Rift Gate progression and stacked Mayhem mutators, 6-tier WoW/Borderlands loot, and a 729M-combo Mad-Libs questline.
 10. **Math Run** — playable multiplication grid runner inspired by the original `Math Run` concept, in Flow mode (passively learning multiplication tables across `R × C` tiled rectangles) with per-table focus (2×–12×).
 11. **Web10 Worlds** — playable voxel building: three seeded worlds, eight wands, day and night,
     autosave in this browser, world files. See [`web10-worlds/NOTES.md`](web10-worlds/NOTES.md).

@@ -84,6 +84,14 @@ const spiderMode = (): string => {
   return raw === '2' ? '2-suit' : raw === '4' ? '4-suit' : '1-suit'
 }
 
+const snakeMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-mode][aria-pressed="true"]')?.dataset.mode
+  const raw = pressed ?? paramValue('mode')
+  return raw === 'bonus' ? 'bonus' : 'classic'
+}
+
 const diggityMode = (): string => (paramValue('mode') === 'read' ? 'read' : 'run')
 
 const mathRunMode = (): string => {
@@ -102,9 +110,11 @@ const MATH_RUN_MODES: readonly ScoreModeOption[] = [
 export const GAMES: Record<string, GameScoreConfig> = {
   snake: {
     slug: 'snake', label: 'Snake', unit: 'pts', direction: 'desc',
+    modes: [{ id: 'classic', label: 'Classic' }, { id: 'bonus', label: 'Bonus' }],
+    currentMode: snakeMode,
     read: () => {
       const score = intFrom('#snake-score')
-      return score !== null && score > 0 ? { score } : null
+      return score !== null && score > 0 ? { score, mode: snakeMode() } : null
     },
   },
   tetris: {
