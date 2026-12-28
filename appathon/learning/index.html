@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Small-step math and reading sheets to print or write on by hand." />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <title>web10 Learning</title>
+    <script>
+      document.documentElement.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    </script>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <main class="home">
+      <header class="home-head">
+        <div><h1>web10 Learning</h1><p>One small step per sheet. Write on the screen or print it.</p></div>
+      </header>
+      <div class="subjects">
+        <section aria-labelledby="math">
+          <a class="subject" href="math/"><img src="math/icon.svg" alt="" /><h2 id="math">Math</h2><p>From counting to calculus</p></a>
+          <div data-subject="math"></div>
+        </section>
+        <section aria-labelledby="reading">
+          <a class="subject" href="reading/"><img src="reading/icon.svg" alt="" /><h2 id="reading">Reading</h2><p>From first letters to whole books</p></a>
+          <div data-subject="reading"></div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>

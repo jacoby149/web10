@@ -1,0 +1,43 @@
+# Math program
+
+Our own path from counting to calculus. The app shows this same list; its source is
+`PATH` in
+[`program.ts`](../../../appathon/learning/math/src/program.ts).
+
+| Unit | Covers | Status |
+|---|---|---|
+| **Number foundations** | | |
+| M0 Counting & Digits | Count pictures, see how many, write 0 to 9 | Planned |
+| M1 Counting & Order | Number order to 120 | Built |
+| M2 First Steps in Adding | Plus 1, 2 and 3 | Built |
+| M3 Building Addition Fluency | Plus 4 to 10, totals to 30 | Built |
+| M4 Taking Away | Subtract from numbers up to 20 | Built |
+| **Everyday arithmetic** | | |
+| M5 Place Value & Columns | Tens, hundreds, carrying and borrowing | Planned |
+| M6 Times Tables & Sharing | Multiply and divide to 12 × 12 | Planned |
+| M7 Bigger Multiplying & Dividing | Several digits, remainders, estimating | Planned |
+| M8 Fractions | Compare, simplify, all four operations | Planned |
+| M9 Decimals, Percents & Money | Convert, compare and calculate | Planned |
+| M10 Shapes & Measuring | Length, area, angles, volume and time | Planned |
+| **Algebra & geometry** | | |
+| M11 Ratios & Negative Numbers | Rates, scale, numbers below zero | Planned |
+| M12 Expressions & Equations | Letters for numbers, solving for x | Planned |
+| M13 Lines & Graphs | Slope, two equations at once | Planned |
+| M14 Proof & Triangles | Congruence, similarity, right triangles | Planned |
+| M15 Powers & Quadratics | Exponents, roots, factoring, parabolas | Planned |
+| **Advanced** | | |
+| M16 Data & Chance | Averages, spread, probability, fair samples | Planned |
+| M17 Functions & Trigonometry | Growth, logarithms, waves | Planned |
+| M18 Calculus | Rates of change and area | Planned |
+
+Planned units are an outline. Their sets are designed when they are built.
+
+## What planned units need
+
+| Units | New work |
+|---|---|
+| M0 | Pictures to count, dot patterns, digit tracing |
+| M5, M7 | Column layout with room to carry, borrow and work |
+| M8, M9 | Fractions on the page, and answers with several right forms |
+| M10, M14 | Drawn shapes, rulers and angles |
+| M12 and up | Algebra typesetting, graphs, step-by-step working |

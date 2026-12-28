@@ -15,7 +15,8 @@
     "test:drive": "playwright test -c playwright.drive.config.ts",
     "craft": "node drive/scripts/fetch-craft.mjs",
     "drive:sites": "node drive/scripts/build-sites.mjs",
-    "ink:site": "node ink/scripts/build-site.mjs"
+    "ink:site": "node ink/scripts/build-site.mjs",
+    "learning:site": "node learning/scripts/build-site.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
@@ -39,6 +40,7 @@
     "@tiptap/starter-kit": "^3",
     "lucide-react": "^1.96.0",
     "peerjs": "^1.5.5",
+    "qrcode-generator": "^2",
     "react": "^19",
     "react-dom": "^19",
     "three": "^0.188.0",
