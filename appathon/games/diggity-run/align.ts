@@ -6,12 +6,15 @@
  * - LibriVox intro/outro disclaimers fail to match the book text and are skipped cleanly.
  * - Unmatched proper nouns or archaic words are interpolated strictly between
  *   neighboring anchors, so timing never drifts across a chapter.
+ * - Printed text the narrator never reads (footnotes, commentary, Chinese source text) is
+ *   dropped, and words the narrator adds are shown as heard.
+ * - Audio not transcribed yet gets blank platforms, never guessed text.
  * - If the anchor match ratio is too low (e.g., wrong translation/edition), we
  *   fall back to Whisper's own timestamped transcript instead of showing garbage.
  */
 
 import {
-  estimatePhraseTimings,
+  buildBeatCues,
   spokenWeight,
   splitIntoPhrases,
   type PhraseCue,
@@ -64,6 +67,9 @@ export function normalizeToken(raw: string): string {
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
+    .replace(/æ/g, 'ae')
+    .replace(/œ/g, 'oe')
+    .replace(/^&$/, 'and')
     .replace(/[’‘`]/g, "'")
     .replace(/[^a-z0-9']/g, '')
     .replace(/^'+|'+$/g, '')
@@ -86,7 +92,9 @@ export function expandWhisperTokens(chunks: readonly TimedToken[]): TimedToken[]
       out.push({ text: parts[0]!, startSec: start, endSec: end })
       continue
     }
-    const weights = parts.map((w) => Math.max(1, w.replace(/[^a-zA-Z0-9]/g, '').length))
+    const weights = parts.map((w) =>
+      Math.max(1, w.replace(/[^a-zA-Z0-9]/g, '').length) +
+      (END_PUNCT_RE.test(w) ? 5 : PAUSE_PUNCT_RE.test(w) ? 2.5 : 0))
     const total = weights.reduce((a, b) => a + b, 0) || 1
     const span = end - start
     let cursor = start
@@ -124,177 +132,187 @@ interface Anchor {
   weight: number
 }
 
-/** Keep the highest-scoring strictly increasing chain of anchors (O(n log n) weighted LIS fallback to DP). */
-function longestMonotonicChain(anchors: Anchor[]): Anchor[] {
-  if (anchors.length <= 1) return anchors
+/** Cost of leaving the current text/audio diagonal. A long jump over unread commentary is allowed,
+ *  but it has to be paid for by more than one matching word pair on the other side. */
+function jumpCost(dw: number, dg: number): number {
+  const shift = Math.abs(dg - dw)
+  return shift <= 2 ? 0 : Math.min(3, 0.4 + 0.3 * Math.log2(shift))
+}
+
+/** Highest-scoring strictly increasing chain of anchors. */
+function bestChain(anchors: readonly Anchor[]): Anchor[] {
   const sorted = [...anchors].sort((a, b) => a.wIdx - b.wIdx || a.gIdx - b.gIdx)
-  // Deduplicate identical (wIdx, gIdx) pairs, keeping highest weight.
-  const dedup: Anchor[] = []
-  for (const a of sorted) {
-    const prev = dedup[dedup.length - 1]
-    if (prev && prev.wIdx === a.wIdx && prev.gIdx === a.gIdx) {
-      if (a.weight > prev.weight) dedup[dedup.length - 1] = a
-    } else {
-      dedup.push(a)
-    }
-  }
-
-  // Cap pathological inputs cleanly while preserving anchor density.
-  const capped = dedup.length > 2600
-    ? dedup.filter((_, i) => i % Math.ceil(dedup.length / 2600) === 0)
-    : dedup
-
-  const n = capped.length
+  const n = sorted.length
+  if (n <= 1) return sorted
   const best = new Float64Array(n)
   const parent = new Int32Array(n).fill(-1)
-
-  // Local lookback window keeps DP fast even on long chapters while preserving global flow.
-  const LOOKBACK = 180
+  const LOOKBACK = 300
   let bestEnd = 0
+  // Best chain end that has slid out of the lookback, so a long unmatched stretch can't lose the chapter so far.
+  let bestOld = -1
+
   for (let i = 0; i < n; i++) {
-    const ai = capped[i]!
-    let bestScore = ai.weight
-    let bestPrev = -1
+    const ai = sorted[i]!
     const lo = Math.max(0, i - LOOKBACK)
-    for (let j = i - 1; j >= lo; j--) {
-      const aj = capped[j]!
-      if (aj.wIdx < ai.wIdx && aj.gIdx < ai.gIdx) {
-        // Penalize massive forward ground-truth jumps compared to Whisper word deltas.
-        const dw = ai.wIdx - aj.wIdx
-        const dg = ai.gIdx - aj.gIdx
-        const jumpRatio = dg / Math.max(1, dw)
-        if (dg > 120 && (jumpRatio > 4.5 || jumpRatio < 0.2)) continue
-        const cand = best[j]! + ai.weight
-        if (cand > bestScore) {
-          bestScore = cand
-          bestPrev = j
-        }
+    if (lo > 0 && (bestOld < 0 || best[lo - 1]! > best[bestOld]!)) bestOld = lo - 1
+    let score = ai.weight
+    let prev = -1
+    const consider = (j: number): void => {
+      const aj = sorted[j]!
+      if (aj.wIdx >= ai.wIdx || aj.gIdx >= ai.gIdx) return
+      const cand = best[j]! + ai.weight - jumpCost(ai.wIdx - aj.wIdx, ai.gIdx - aj.gIdx)
+      if (cand > score) {
+        score = cand
+        prev = j
       }
     }
-    best[i] = bestScore
-    parent[i] = bestPrev
-    if (bestScore > best[bestEnd]!) bestEnd = i
+    for (let j = i - 1; j >= lo; j--) consider(j)
+    if (bestOld >= 0) consider(bestOld)
+    best[i] = score
+    parent[i] = prev
+    if (score > best[bestEnd]!) bestEnd = i
   }
 
   const chain: Anchor[] = []
-  let cur = bestEnd
-  while (cur >= 0) {
-    chain.push(capped[cur]!)
-    cur = parent[cur]!
-  }
-  chain.reverse()
-  return chain
+  for (let cur = bestEnd; cur >= 0; cur = parent[cur]!) chain.push(sorted[cur]!)
+  return chain.reverse()
 }
 
-/** Find monotonic matching anchors between normalized Whisper words and ground-truth words. */
+/** Same word allowing for small spelling or hearing differences ("rabit", "travelled", "colour"). */
+export function similarWords(a: string, b: string): boolean {
+  if (a === b) return a.length > 0
+  const longest = Math.max(a.length, b.length)
+  if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 2) return false
+  const limit = longest >= 8 ? 2 : 1
+  // Cheap reject: real variants share a first or last letter, and this runs millions of times.
+  if (a[0] !== b[0] && a[a.length - 1] !== b[b.length - 1]) return false
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i]
+    for (let j = 1; j <= b.length; j++) {
+      next.push(Math.min(row[j]! + 1, next[j - 1]! + 1, row[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)))
+    }
+    row = next
+  }
+  return row[b.length]! <= limit
+}
+
+type Pair = { wIdx: number; gIdx: number }
+
+/** Whether a stretch of text is about as long as what was heard there, rather than unread material. */
+function comparableGap(wGap: number, gGap: number): boolean {
+  return gGap <= wGap * 2 + 4 && wGap <= gGap * 2 + 4
+}
+
+const EXTEND_STEPS = [[0, 0], [1, 1], [0, 1], [1, 0], [1, 2], [2, 1], [2, 2]] as const
+
+/** Walk outward from an anchor, tolerating a misheard or missing word or two. */
+function extend(
+  wNorms: readonly string[],
+  gNorms: readonly string[],
+  from: Pair,
+  dir: 1 | -1,
+  wStop: number,
+  gStop: number,
+): Pair[] {
+  const out: Pair[] = []
+  let w = from.wIdx + dir
+  let g = from.gIdx + dir
+  const inside = (wi: number, gi: number): boolean => (dir > 0 ? wi < wStop && gi < gStop : wi > wStop && gi > gStop)
+  while (inside(w, g)) {
+    const step = EXTEND_STEPS.find(([dw, dg]) =>
+      inside(w + dw * dir, g + dg * dir) && similarWords(wNorms[w + dw * dir]!, gNorms[g + dg * dir]!))
+    if (!step) break
+    w += step[0] * dir
+    g += step[1] * dir
+    out.push({ wIdx: w, gIdx: g })
+    w += dir
+    g += dir
+  }
+  return dir > 0 ? out : out.reverse()
+}
+
+const STOPWORDS = new Set([
+  'the', 'of', 'to', 'and', 'a', 'in', 'is', 'it', 'that', 'for', 'on', 'as', 'with',
+  'at', 'by', 'from', 'or', 'an', 'be', 'this', 'are', 'was', 'were', 'have', 'has',
+  'had', 'not', 'but', 'if', 'his', 'her', 'its', 'he', 'she', 'they', 'we', 'you',
+  'which', 'who', 'will', 'would', 'can', 'so', 'no', 'more', 'all', 'been', 'into',
+])
+
+/** True when an anchor sits right beside another anchor on roughly the same diagonal. */
+function nearDiagonal(a: Anchor, b: Anchor): boolean {
+  const dw = Math.abs(b.wIdx - a.wIdx)
+  const dg = Math.abs(b.gIdx - a.gIdx)
+  return dw <= 8 && dg <= 8 && Math.abs(dw - dg) <= 3
+}
+
+/** Find monotonic matching word pairs between what Whisper heard and the book text. */
 function findMonotonicAnchors(
   wNorms: readonly string[],
   gNorms: readonly string[],
   maxBigramFreq: number,
-): Array<{ wIdx: number; gIdx: number }> {
-  // Build inverted index of ground-truth bigrams.
+): Pair[] {
   const bigramPos = new Map<string, number[]>()
   for (let g = 0; g + 1 < gNorms.length; g++) {
-    const a = gNorms[g]!
-    const b = gNorms[g + 1]!
-    if (!a || !b) continue
-    const key = `${a} ${b}`
-    let list = bigramPos.get(key)
-    if (!list) {
-      list = []
-      bigramPos.set(key, list)
-    }
-    list.push(g)
+    const key = `${gNorms[g]} ${gNorms[g + 1]}`
+    const list = bigramPos.get(key)
+    if (list) list.push(g)
+    else bigramPos.set(key, [g])
   }
 
-  const rawAnchors: Anchor[] = []
+  const raw: Anchor[] = []
   for (let w = 0; w + 1 < wNorms.length; w++) {
     const a = wNorms[w]!
     const b = wNorms[w + 1]!
-    if (!a || !b) continue
     const positions = bigramPos.get(`${a} ${b}`)
     if (!positions || positions.length > maxBigramFreq) continue
-    // Rarer bigrams carry stronger positional confidence.
-    const weight = 2.0 + 1.0 / positions.length
-    for (const g of positions) {
-      rawAnchors.push({ wIdx: w, gIdx: g, weight })
-    }
+    // Stopword-only bigrams ("this is", "to the") shouldn't pull a disclaimer onto unread footnotes.
+    const bothStop = STOPWORDS.has(a) && STOPWORDS.has(b)
+    // Rarer content bigrams carry stronger positional confidence.
+    const weight = bothStop ? 0.5 : 2 + 1 / positions.length
+    for (const g of positions) raw.push({ wIdx: w, gIdx: g, weight })
   }
 
-  // Fallback for very short texts where unique bigrams may be scarce.
-  if (rawAnchors.length < 3 && wNorms.length <= 200 && gNorms.length <= 400) {
-    for (let w = 0; w < wNorms.length; w++) {
-      if (!wNorms[w]) continue
-      for (let g = 0; g < gNorms.length; g++) {
-        if (wNorms[w] === gNorms[g]) {
-          rawAnchors.push({ wIdx: w, gIdx: g, weight: 1.0 })
-        }
-      }
-    }
-  }
-
-  const chain = longestMonotonicChain(rawAnchors)
+  const chained = bestChain(raw)
+  // Drop isolated accidental matches (e.g. a lone "this is" or "in the" inside a LibriVox intro
+  // jumping into unread commentary); require at least one nearby agreeing neighbor on the diagonal.
+  const chain = chained.length >= 2
+    ? chained.filter((a, i) =>
+        (i > 0 && nearDiagonal(chained[i - 1]!, a)) ||
+        (i + 1 < chained.length && nearDiagonal(a, chained[i + 1]!)))
+    : chained
   if (chain.length === 0) return []
 
-  // Expand anchors inside every gap using exact local matching (catches single-word matches & typos).
-  const matched: Array<{ wIdx: number; gIdx: number }> = []
-  const pushPair = (wIdx: number, gIdx: number): void => {
-    const prev = matched[matched.length - 1]
-    if (!prev || (wIdx > prev.wIdx && gIdx > prev.gIdx)) {
-      matched.push({ wIdx, gIdx })
+  // Each anchor is a word pair, so both of its words are matched.
+  const seeds: Pair[] = []
+  for (const a of chain) {
+    for (const p of [{ wIdx: a.wIdx, gIdx: a.gIdx }, { wIdx: a.wIdx + 1, gIdx: a.gIdx + 1 }]) {
+      const prev = seeds[seeds.length - 1]
+      if (!prev || (p.wIdx > prev.wIdx && p.gIdx > prev.gIdx)) seeds.push(p)
     }
   }
 
-  // First refine leading window immediately before chain[0] (catches chapter opening words after disclaimer).
-  const first = chain[0]!
-  if (first.wIdx > 0 && first.gIdx > 0) {
-    const leadPairs = matchLocalWindow(
-      wNorms,
-      Math.max(0, first.wIdx - 24),
-      first.wIdx,
-      gNorms,
-      Math.max(0, first.gIdx - 24),
-      first.gIdx,
-    )
-    for (const p of leadPairs) pushPair(p.wIdx, p.gIdx)
-  }
-
-  for (let i = 0; i < chain.length; i++) {
-    const anchor = chain[i]!
-    pushPair(anchor.wIdx, anchor.gIdx)
-    if (anchor.wIdx + 1 < wNorms.length && anchor.gIdx + 1 < gNorms.length && wNorms[anchor.wIdx + 1] === gNorms[anchor.gIdx + 1]) {
-      pushPair(anchor.wIdx + 1, anchor.gIdx + 1)
+  const matched: Pair[] = extend(wNorms, gNorms, seeds[0]!, -1, -1, -1)
+  for (let i = 0; i < seeds.length; i++) {
+    const cur = seeds[i]!
+    matched.push(cur)
+    const next = seeds[i + 1]
+    if (!next) {
+      matched.push(...extend(wNorms, gNorms, cur, 1, wNorms.length, gNorms.length))
+      break
     }
-
-    const next = chain[i + 1]
-    if (next) {
-      const wStart = anchor.wIdx + 1
-      const gStart = anchor.gIdx + 1
-      const wGap = next.wIdx - wStart
-      const gGap = next.gIdx - gStart
-      if (wGap > 0 && gGap > 0 && wGap <= 60 && gGap <= 60) {
-        const inner = matchLocalWindow(wNorms, wStart, next.wIdx, gNorms, gStart, next.gIdx)
-        for (const p of inner) pushPair(p.wIdx, p.gIdx)
-      }
+    const wGap = next.wIdx - cur.wIdx - 1
+    const gGap = next.gIdx - cur.gIdx - 1
+    if (wGap === 0 || gGap === 0) continue
+    if (comparableGap(wGap, gGap) && wGap <= 60 && gGap <= 60) {
+      matched.push(...matchLocalWindow(wNorms, cur.wIdx + 1, next.wIdx, gNorms, cur.gIdx + 1, next.gIdx))
+    } else {
+      // Unread text sits in between: only trust words touching either side of it.
+      const left = extend(wNorms, gNorms, cur, 1, next.wIdx, next.gIdx)
+      const edge = left[left.length - 1] ?? cur
+      matched.push(...left, ...extend(wNorms, gNorms, next, -1, edge.wIdx, edge.gIdx))
     }
   }
-
-  // Refine trailing words immediately after the last bigram anchor.
-  const last = chain[chain.length - 1]!
-  const tailWStart = Math.min(wNorms.length, last.wIdx + 2)
-  const tailGStart = Math.min(gNorms.length, last.gIdx + 2)
-  if (tailWStart < wNorms.length && tailGStart < gNorms.length) {
-    const tailPairs = matchLocalWindow(
-      wNorms,
-      tailWStart,
-      Math.min(wNorms.length, tailWStart + 24),
-      gNorms,
-      tailGStart,
-      Math.min(gNorms.length, tailGStart + 24),
-    )
-    for (const p of tailPairs) pushPair(p.wIdx, p.gIdx)
-  }
-
   return matched
 }
 
@@ -316,7 +334,7 @@ function matchLocalWindow(
     const wa = wNorms[wStart + i - 1]!
     for (let j = 1; j <= n; j++) {
       const idx = i * cols + j
-      if (wa && wa === gNorms[gStart + j - 1]) {
+      if (similarWords(wa, gNorms[gStart + j - 1]!)) {
         dp[idx] = dp[(i - 1) * cols + (j - 1)]! + 1
       } else {
         const up = dp[(i - 1) * cols + j]!
@@ -330,7 +348,7 @@ function matchLocalWindow(
   let j = n
   while (i > 0 && j > 0) {
     const wa = wNorms[wStart + i - 1]!
-    if (wa && wa === gNorms[gStart + j - 1]) {
+    if (similarWords(wa, gNorms[gStart + j - 1]!)) {
       out.push({ wIdx: wStart + i - 1, gIdx: gStart + j - 1 })
       i--
       j--
@@ -393,7 +411,49 @@ export function tokensToCues(tokens: readonly TimedToken[], maxWords = 4, maxCha
   return cues
 }
 
-/** Map ground-truth phrases onto anchor word timestamps, interpolating gaps strictly between anchors. */
+/** Drop scripts an English narrator can't be reading aloud, such as the Chinese in Giles' Art of War. */
+export function stripUnspokenScripts(text: string): string {
+  return text
+    .replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]+/gu, ' ')
+    .replace(/[ \t]+([,.;:!?])/g, '$1')
+}
+
+const WORD_SPLIT_RE = /[\s\-–—]+/
+const LIST_NUMBER_RE = /^[([]?\d+[.)\]]*$/
+
+/** Order cues, stop them overlapping, and lay blank platforms over silent or untranscribed stretches. */
+function finalizeCues(cues: PhraseCue[], durationSec: number): PhraseCue[] {
+  const MIN_CUE_SEC = 0.12
+  const BLANK_GAP_SEC = 3
+  const sorted = [...cues].sort((a, b) => a.startSec - b.startSec)
+  const out: PhraseCue[] = []
+  let cursor = 0
+  const fillBlank = (until: number): void => {
+    if (until - cursor < BLANK_GAP_SEC) return
+    const from = cursor
+    for (const beat of buildBeatCues(until - from)) {
+      if (from + beat.startSec >= until - 0.5) break
+      out.push({ ...beat, startSec: from + beat.startSec, endSec: Math.min(until, from + beat.endSec) })
+    }
+  }
+  for (let i = 0; i < sorted.length; i++) {
+    const cue = sorted[i]!
+    fillBlank(cue.startSec)
+    const startSec = Math.max(cursor > cue.startSec ? cursor : cue.startSec, 0)
+    const next = sorted[i + 1]
+    const endSec = Math.max(startSec + MIN_CUE_SEC, Math.min(cue.endSec, next ? next.startSec : cue.endSec))
+    out.push({ ...cue, startSec, endSec })
+    cursor = endSec
+  }
+  fillBlank(durationSec)
+  return out.map((c, index) => ({
+    ...c,
+    index,
+    hasStar: index >= 1 && (index % 3 === 0 || (c.sentenceEnd && c.text.length > 0)),
+  }))
+}
+
+/** Put the book's own words on Whisper's clock, following only what the narrator actually reads. */
 export function alignTokensToGroundTruth(
   whisperTokens: readonly TimedToken[],
   groundTruthText: string,
@@ -405,177 +465,118 @@ export function alignTokensToGroundTruth(
   const maxBigramFreq = opts?.maxBigramFreq ?? 8
   const safeDur = Math.max(1, durationSec)
 
-  const expanded = expandWhisperTokens(whisperTokens)
-  const phrases = splitIntoPhrases(groundTruthText, { minWords: 2, maxWords: 4, maxChars: 26 })
-  const hasGroundTruth = groundTruthText.trim().length > 0 && phrases.length > 0
-
-  if (!hasGroundTruth) {
-    const whisperCues = tokensToCues(expanded)
-    return {
-      cues: whisperCues,
-      source: whisperCues.length > 0 ? 'whisper' : 'estimated',
-      matchRatio: 0,
-      anchorCount: 0,
-      introEndSec: whisperCues[0]?.startSec ?? 0,
-      matchedEndSec: whisperCues[whisperCues.length - 1]?.endSec ?? 0,
-    }
+  const heard: Array<TimedToken & { norm: string }> = []
+  for (const tok of expandWhisperTokens(whisperTokens)) {
+    const parts = tok.text.split(WORD_SPLIT_RE).map((p) => normalizeToken(p)).filter(Boolean)
+    const step = (tok.endSec - tok.startSec) / Math.max(1, parts.length)
+    parts.forEach((norm, i) => heard.push({
+      // Only the first half of a hyphenated word carries display text.
+      text: i === 0 ? tok.text : '',
+      norm,
+      startSec: tok.startSec + i * step,
+      endSec: tok.startSec + (i + 1) * step,
+    }))
   }
+  const heardCues = (from: number, to: number): PhraseCue[] =>
+    tokensToCues(heard.slice(from, to).filter((t) => t.text))
 
-  if (expanded.length < 3) {
+  const asHeard = (matchRatio: number, anchorCount: number): AlignmentResult => {
+    const cues = heardCues(0, heard.length)
     return {
-      cues: estimatePhraseTimings(phrases, { durationSec: safeDur, introSec: 0, offsetSec: 0 }),
-      source: 'estimated',
-      matchRatio: 0,
-      anchorCount: 0,
-      introEndSec: 0,
-      matchedEndSec: 0,
-    }
-  }
-
-  // Flatten ground-truth phrases back into word list with phrase ranges so display text stays verbatim.
-  const gNorms: string[] = []
-  const phraseRanges: Array<{ start: number; end: number }> = []
-  for (const p of phrases) {
-    const start = gNorms.length
-    const words = p.text.split(/\s+/).filter(Boolean)
-    for (const w of words) gNorms.push(normalizeToken(w))
-    phraseRanges.push({ start, end: gNorms.length - 1 })
-  }
-  const wNorms = expanded.map((t) => normalizeToken(t.text))
-
-  const anchors = findMonotonicAnchors(wNorms, gNorms, maxBigramFreq)
-
-  // Evaluate match ratio across the transcribed span (discounting any leading LibriVox disclaimer).
-  const firstAnchorW = anchors[0]?.wIdx ?? 0
-  const lastAnchorW = anchors[anchors.length - 1]?.wIdx ?? (expanded.length - 1)
-  const disclaimerAllowance = Math.min(firstAnchorW, 120)
-  const evaluatedCount = Math.max(1, expanded.length - disclaimerAllowance)
-  const matchRatio = anchors.length / evaluatedCount
-  const spanRatio = anchors.length / Math.max(1, lastAnchorW - firstAnchorW + 1)
-
-  if (anchors.length < minAnchors || (matchRatio < minMatchRatio && spanRatio < 0.45)) {
-    // Edition mismatch or unrelated audio — trust Whisper's own words rather than snapping garbage.
-    const whisperCues = tokensToCues(expanded)
-    return {
-      cues: whisperCues,
-      source: 'whisper',
+      cues: finalizeCues(cues, safeDur),
+      source: cues.length > 0 ? 'whisper' : 'estimated',
       matchRatio,
-      anchorCount: anchors.length,
-      introEndSec: whisperCues[0]?.startSec ?? 0,
-      matchedEndSec: whisperCues[whisperCues.length - 1]?.endSec ?? 0,
+      anchorCount,
+      introEndSec: cues[0]?.startSec ?? 0,
+      matchedEndSec: cues[cues.length - 1]?.endSec ?? 0,
     }
   }
 
-  // Build exact word start/end arrays for every ground-truth word that has an anchor.
+  const spokenText = stripUnspokenScripts(groundTruthText).trim()
+  if (!spokenText || heard.length < 3) return asHeard(0, 0)
+
+  const gNorms: string[] = []
+  const phrases: Array<{ text: string; sentenceEnd: boolean; paragraphEnd: boolean; start: number; end: number }> = []
+  for (const p of splitIntoPhrases(spokenText, { minWords: 2, maxWords: 4, maxChars: 26 })) {
+    if (LIST_NUMBER_RE.test(p.text)) continue
+    const norms = p.text.split(WORD_SPLIT_RE).map((w) => normalizeToken(w)).filter(Boolean)
+    if (norms.length === 0) continue
+    phrases.push({ ...p, start: gNorms.length, end: gNorms.length + norms.length })
+    gNorms.push(...norms)
+  }
+
+  const anchors = findMonotonicAnchors(heard.map((t) => t.norm), gNorms, maxBigramFreq)
+  if (anchors.length === 0) return asHeard(0, 0)
+
+  const first = anchors[0]!
+  const last = anchors[anchors.length - 1]!
+  // Discount the LibriVox disclaimer before the first match.
+  const matchRatio = anchors.length / Math.max(1, heard.length - Math.min(first.wIdx, 120))
+  const spanRatio = anchors.length / (last.wIdx - first.wIdx + 1)
+  if (anchors.length < minAnchors || (matchRatio < minMatchRatio && spanRatio < 0.45)) {
+    // Different edition or unrelated text: Whisper's own words beat snapping garbage.
+    return asHeard(matchRatio, anchors.length)
+  }
+
+  // Words left as NaN were never read aloud (or not transcribed yet) and are not shown.
   const gStart = new Float64Array(gNorms.length).fill(NaN)
   const gEnd = new Float64Array(gNorms.length).fill(NaN)
   for (const a of anchors) {
-    const tok = expanded[a.wIdx]!
-    gStart[a.gIdx] = tok.startSec
-    gEnd[a.gIdx] = Math.max(tok.startSec + 0.08, tok.endSec)
+    gStart[a.gIdx] = heard[a.wIdx]!.startSec
+    gEnd[a.gIdx] = heard[a.wIdx]!.endSec
   }
 
-  const firstAnchor = anchors[0]!
-  const lastAnchor = anchors[anchors.length - 1]!
-  const introEndSec = expanded[firstAnchor.wIdx]!.startSec
-  const matchedEndSec = expanded[lastAnchor.wIdx]!.endSec
-
-  // Estimate average speaking rate (sec per ground-truth word) from confirmed anchors for leading/trailing extrapolation.
-  const anchorSpanSec = Math.max(0.5, matchedEndSec - introEndSec)
-  const anchorSpanWords = Math.max(1, lastAnchor.gIdx - firstAnchor.gIdx)
-  const estSecPerWord = Math.max(0.18, Math.min(0.65, anchorSpanSec / anchorSpanWords))
-
-  // Fill every ground-truth word monotonically by interpolating strictly between neighboring anchors.
-  const knownIdxs = anchors.map((a) => a.gIdx)
-  for (let i = 0; i < knownIdxs[0]!; i++) {
-    const wordsBefore = knownIdxs[0]! - i
-    const s = Math.max(0, introEndSec - wordsBefore * estSecPerWord)
-    gStart[i] = s
-    gEnd[i] = Math.min(introEndSec, s + estSecPerWord)
-  }
-
-  for (let k = 0; k + 1 < knownIdxs.length; k++) {
-    const leftIdx = knownIdxs[k]!
-    const rightIdx = knownIdxs[k + 1]!
-    const gapCount = rightIdx - leftIdx - 1
-    if (gapCount <= 0) continue
-    const t0 = gEnd[leftIdx]!
-    const t1 = Math.max(t0 + gapCount * 0.08, gStart[rightIdx]!)
-    const step = (t1 - t0) / gapCount
-    for (let offset = 1; offset <= gapCount; offset++) {
-      const idx = leftIdx + offset
-      gStart[idx] = t0 + (offset - 1) * step
-      gEnd[idx] = t0 + offset * step
+  const cues: PhraseCue[] = heardCues(0, first.wIdx)
+  for (let k = 0; k + 1 < anchors.length; k++) {
+    const left = anchors[k]!
+    const right = anchors[k + 1]!
+    const wGap = right.wIdx - left.wIdx - 1
+    const gGap = right.gIdx - left.gIdx - 1
+    const t0 = heard[left.wIdx]!.endSec
+    const span = heard[right.wIdx]!.startSec - t0
+    // Misheard words fill the gap; a long run with nothing in common is a different edition.
+    const misheard = wGap > 0 && comparableGap(wGap, gGap) && !(wGap >= 8 && gGap >= 8)
+    // Whisper sometimes skips a sentence: believable only if it could be spoken in that time.
+    const skipped = wGap === 0 && span / gGap >= 0.15 && span <= 20
+    if (gGap > 0 && (misheard || skipped)) {
+      const step = Math.max(0, span) / gGap
+      for (let i = 0; i < gGap; i++) {
+        gStart[left.gIdx + 1 + i] = t0 + i * step
+        gEnd[left.gIdx + 1 + i] = t0 + (i + 1) * step
+      }
+    } else if (wGap >= 2) {
+      cues.push(...heardCues(left.wIdx + 1, right.wIdx))
     }
   }
+  cues.push(...heardCues(last.wIdx + 1, heard.length))
 
-  // Extrapolate remaining words past the last confirmed anchor smoothly across the rest of the chapter.
-  const tailStartIdx = lastAnchor.gIdx + 1
-  const tailCount = gNorms.length - tailStartIdx
-  if (tailCount > 0) {
-    const tailWeights: number[] = []
-    let weightSum = 0
-    for (let i = tailStartIdx; i < gNorms.length; i++) {
-      const w = Math.max(2, gNorms[i]!.length + 1)
-      tailWeights.push(w)
-      weightSum += w
+  for (const p of phrases) {
+    let startSec = NaN
+    let endSec = NaN
+    for (let g = p.start; g < p.end; g++) {
+      if (Number.isNaN(gStart[g]!)) continue
+      if (Number.isNaN(startSec)) startSec = gStart[g]!
+      endSec = gEnd[g]!
     }
-    const remainingSec = Math.max(tailCount * 0.2, safeDur - matchedEndSec)
-    let cursor = matchedEndSec
-    for (let i = 0; i < tailCount; i++) {
-      const dur = (tailWeights[i]! / (weightSum || 1)) * remainingSec
-      gStart[tailStartIdx + i] = cursor
-      gEnd[tailStartIdx + i] = cursor + dur
-      cursor += dur
-    }
-  }
-
-  // Prepend Whisper's real spoken intro cues right before `introEndSec` (e.g. LibriVox disclaimer)
-  // so players see real synced intro words, then seamlessly enter exact book text at Chapter 1!
-  const introWhisperTokens = firstAnchor.wIdx > 0 ? expanded.slice(0, firstAnchor.wIdx) : []
-  const introCues = introWhisperTokens.length > 0
-    ? tokensToCues(introWhisperTokens).filter((c) => c.startSec < introEndSec - 0.1)
-    : []
-  const clippedIntroCues: PhraseCue[] = introCues.map((c, idx) => ({
-    ...c,
-    index: idx,
-    endSec: Math.min(c.endSec, Math.max(c.startSec + 0.25, introEndSec - 0.05)),
-    hasStar: idx >= 1 && (idx % 3 === 0 || c.sentenceEnd),
-  }))
-
-  // Project word timestamps onto readable phrase platforms while guaranteeing monotonic order.
-  const cues: PhraseCue[] = [...clippedIntroCues]
-  let prevEnd = clippedIntroCues.length > 0 ? clippedIntroCues[clippedIntroCues.length - 1]!.endSec : 0
-  for (let p = 0; p < phrases.length; p++) {
-    const range = phraseRanges[p]!
-    const phrase = phrases[p]!
-    const rawStart = gStart[range.start]!
-    const rawEnd = gEnd[range.end]!
-    const weightFloor = Math.max(0.45, Math.min(1.6, spokenWeight(phrase.text, phrase.sentenceEnd, phrase.paragraphEnd) * 0.04))
-    const startSec = Number.isFinite(rawStart) ? Math.max(prevEnd, rawStart) : prevEnd
-    const endSec = Number.isFinite(rawEnd) && rawEnd > startSec + 0.15
-      ? Math.max(startSec + 0.35, rawEnd)
-      : startSec + weightFloor
-    prevEnd = endSec
-    const index = cues.length
+    if (Number.isNaN(startSec)) continue
     cues.push({
-      index,
-      text: phrase.text,
+      index: 0,
+      text: p.text,
       startSec,
-      endSec,
-      sentenceEnd: phrase.sentenceEnd,
-      paragraphEnd: phrase.paragraphEnd,
-      hasStar: index >= 1 && (index % 3 === 0 || phrase.sentenceEnd),
+      endSec: Math.max(startSec + 0.35, endSec),
+      sentenceEnd: p.sentenceEnd,
+      paragraphEnd: p.paragraphEnd,
+      hasStar: false,
     })
   }
 
   return {
-    cues,
+    cues: finalizeCues(cues, safeDur),
     source: 'aligned',
     matchRatio,
     anchorCount: anchors.length,
-    introEndSec,
-    matchedEndSec,
+    introEndSec: heard[first.wIdx]!.startSec,
+    matchedEndSec: heard[last.wIdx]!.endSec,
   }
 }
 

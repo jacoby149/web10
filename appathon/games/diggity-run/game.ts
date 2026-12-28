@@ -128,7 +128,6 @@ let activeAudioChapters: AudiobookChapter[] = []
 let activeAudioChapterIdx = 0
 let activeIsLocalFile = false
 let syncBadge: SyncBadgeState = 'idle'
-let syncProgressPct = 0
 let hasRealCues = false
 let isScrubbing = false
 let lastBookmarkSaveAt = 0
@@ -213,8 +212,8 @@ function renderSyncPill(): void {
   syncPillEl.hidden = false
   syncPillEl.dataset.state = syncBadge
   if (syncBadge === 'synced') syncPillEl.textContent = 'Synced'
-  else if (syncBadge === 'syncing') syncPillEl.textContent = syncProgressPct > 0 ? `Syncing ${syncProgressPct}%` : 'Syncing…'
-  else if (syncBadge === 'finding') syncPillEl.textContent = 'Finding text…'
+  else if (syncBadge === 'syncing') syncPillEl.textContent = 'Syncing…'
+  else if (syncBadge === 'preparing') syncPillEl.textContent = 'Preparing sync…'
   else if (syncBadge === 'estimated') syncPillEl.textContent = 'Text ready'
   else syncPillEl.textContent = 'Live audio'
 }
@@ -368,20 +367,19 @@ function populateChapterSelectForAudio(): void {
 
 function startBackgroundSyncForChapter(ch: AudiobookChapter, startSec: number): void {
   if (!activeAudiobook) return
-  syncBadge = 'finding'
-  syncProgressPct = 0
+  syncBadge = 'preparing'
   renderSyncPill()
 
   void syncEngine.start({
     book: activeAudiobook,
     chapter: ch,
     chapterIndex: activeAudioChapterIdx,
-    durationSec: audioPlayer.duration || ch.durationSec || 1200,
+    durationSec: ch.durationSec,
     startSec,
+    getTimeSec: () => audioPlayer.currentTime,
     isLocalFile: activeIsLocalFile,
     onUpdate: (update) => {
       syncBadge = update.badge
-      syncProgressPct = update.progressPct
       if (update.cues.length > 0 && update.source !== 'beat') {
         hasRealCues = true
         updateCuesPreservingProgress(state, update.cues, audioPlayer.currentTime)
@@ -402,8 +400,7 @@ function loadAudiobookChapter(
   activeAudioChapterIdx = chapterIdx
   activeIsLocalFile = isLocalFile
   hasRealCues = false
-  syncBadge = 'finding'
-  syncProgressPct = 0
+  syncBadge = 'preparing'
 
   const ch = activeAudioChapters[chapterIdx]!
   const dur = ch.durationSec > 0 ? ch.durationSec : 1800
@@ -886,7 +883,7 @@ function loop(now: number): void {
     : syncBadge === 'synced'
       ? 'SYNCED'
       : syncBadge === 'syncing'
-        ? (syncProgressPct > 0 ? `SYNCING ${syncProgressPct}%` : 'SYNCING')
+        ? 'SYNCING'
         : syncBadge === 'estimated'
           ? 'TEXT READY'
           : 'AUDIO CLOCK'
