@@ -35,6 +35,8 @@ describe('Diggity Run catalog parsers', () => {
         { name: 'wonderland_ch_02_64kb.mp3', format: '64Kbps MP3', track: '2/12', length: '12:15', size: '5886455' },
         { name: 'wonderland_ch_01.mp3', format: 'VBR MP3', track: '1/12', length: '640.61', size: '10249859' },
         { name: 'wonderland_ch_01_64kb.mp3', format: '64Kbps MP3', track: '1/12', length: '10:40', size: '5124992' },
+        { name: 'wonderland_ch_01.vtt', format: 'WebVTT', size: '1200' },
+        { name: 'Alice_djvu.txt', format: 'DjVuTXT', size: '2039' },
         { name: 'readme.txt', format: 'Text', length: '0' },
       ],
     })
@@ -42,18 +44,22 @@ describe('Diggity Run catalog parsers', () => {
     expect(chapters[0]!.filename).toBe('wonderland_ch_01_64kb.mp3')
     expect(chapters[0]!.durationSec).toBe(640)
     expect(chapters[0]!.url).toBe('https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3')
+    expect(chapters[0]!.subtitleUrl).toBe('https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01.vtt')
+    expect(chapters[0]!.textUrl).toBeUndefined()
     expect(chapters[1]!.filename).toBe('wonderland_ch_02_64kb.mp3')
   })
 
   it('strips Wikisource navigation headers and footnotes while keeping prose', () => {
     const html = `
       <div class="ws-header">← Chapter 1 | Chapter 2 →</div>
+      <div class="wst-header">← Previous Chapter</div>
       <style>.x{color:red}</style>
       <p>Alice was beginning<sup class="reference">[1]</sup> to get very tired.</p>
       <p>Suddenly a White Rabbit ran past&mdash;oh dear!</p>
     `
     const text = extractWikisourceText(html)
     expect(text).not.toContain('Chapter 2')
+    expect(text).not.toContain('Previous Chapter')
     expect(text).not.toContain('color:red')
     expect(text).toContain('Alice was beginning to get very tired.')
     expect(text).toContain('White Rabbit ran past—oh dear!')

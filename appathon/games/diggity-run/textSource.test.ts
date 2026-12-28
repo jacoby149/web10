@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildChapterTitleCandidates,
+  expandWikisourceHint,
+  scoreWikisourceHit,
+  toRoman,
+} from './textSource'
+
+describe('Diggity Run background text source resolver', () => {
+  it('converts chapter numbers to Roman numerals cleanly', () => {
+    expect(toRoman(1)).toBe('I')
+    expect(toRoman(4)).toBe('IV')
+    expect(toRoman(12)).toBe('XII')
+  })
+
+  it('expands Arabic and Roman Wikisource hints to matching chapter indexes', () => {
+    expect(expandWikisourceHint("Alice's Adventures in Wonderland (1866)/Chapter 1", 2)).toEqual([
+      "Alice's Adventures in Wonderland (1866)/Chapter 3",
+      "Alice's Adventures in Wonderland (1866)/Chapter III",
+    ])
+    expect(expandWikisourceHint('The Odyssey (Butler)/Book I', 4)).toEqual([
+      'The Odyssey (Butler)/Book V',
+      'The Odyssey (Butler)/Book 5',
+    ])
+    expect(expandWikisourceHint('Frankenstein, or the Modern Prometheus/Letter 1', 1)).toEqual([
+      'Frankenstein, or the Modern Prometheus/Letter 2',
+      'Frankenstein, or the Modern Prometheus/Letter II',
+    ])
+  })
+
+  it('scores real chapter pages well above junk/talk/disambiguation pages', () => {
+    const good = scoreWikisourceHit(
+      { title: 'Pride and Prejudice/Chapter 2', snippet: 'Mr. Bennet was among the earliest', size: 7500 },
+      'Pride and Prejudice',
+      'Chapter 2',
+      1,
+    )
+    const talk = scoreWikisourceHit(
+      { title: 'Talk:Pride and Prejudice/Chapter 2', snippet: 'typo fix', size: 3000 },
+      'Pride and Prejudice',
+      'Chapter 2',
+      1,
+    )
+    const unrelated = scoreWikisourceHit(
+      { title: 'Some Other Essay', snippet: 'nothing related', size: 4200 },
+      'Pride and Prejudice',
+      'Chapter 2',
+      1,
+    )
+    expect(good).toBeGreaterThan(50)
+    expect(talk).toBeLessThan(0)
+    expect(unrelated).toBeLessThan(good)
+  })
+
+  it('builds deduplicated chapter title candidates for curated books', () => {
+    const candidates = buildChapterTitleCandidates(
+      {
+        id: 'timemachine_sjm_librivox',
+        title: 'The Time Machine',
+        author: 'H. G. Wells',
+        runtimeLabel: '3h 39m',
+        wikisourceHint: 'The Time Machine (1895)/Chapter 1',
+      },
+      {
+        index: 3,
+        title: 'Chapter 4',
+        filename: 'tm_04_64kb.mp3',
+        url: 'https://archive.org/download/timemachine_sjm_librivox/tm_04_64kb.mp3',
+        durationSec: 600,
+        sizeBytes: 4000000,
+      },
+      3,
+    )
+    expect(candidates[0]).toBe('The Time Machine (1895)/Chapter 4')
+    expect(candidates).toContain('The Time Machine/Chapter 4')
+    expect(new Set(candidates).size).toBe(candidates.length)
+  })
+})

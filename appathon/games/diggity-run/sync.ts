@@ -111,14 +111,6 @@ export function splitIntoPhrases(
     : [{ text: 'Press play to begin.', sentenceEnd: true, paragraphEnd: true }]
 }
 
-/** Split text into full natural sentences for sentence-level TTS narration. */
-export function splitIntoSentences(raw: string): string[] {
-  const cleaned = cleanBookText(raw).replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim()
-  if (!cleaned) return []
-  const matches = cleaned.match(/[^.!?]+(?:[.!?]+["'”’)\]]*|$)/g)
-  return (matches ?? [cleaned]).map((s) => s.trim()).filter(Boolean)
-}
-
 /** Split a full book (e.g. a dropped Gutenberg .txt file) into navigable chapters. */
 export function splitIntoChapters(raw: string, targetWords = 750): TextChapter[] {
   const cleaned = cleanBookText(raw)
@@ -188,7 +180,7 @@ export function splitIntoChapters(raw: string, targetWords = 750): TextChapter[]
 }
 
 /** Rough speaking weight in arbitrary units (characters + syllables + pause weights). */
-function spokenWeight(text: string, sentenceEnd: boolean, paragraphEnd: boolean): number {
+export function spokenWeight(text: string, sentenceEnd: boolean, paragraphEnd: boolean): number {
   const letters = text.replace(/[^a-zA-Z0-9]/g, '').length
   const commas = (text.match(/[,;:—–]/g) ?? []).length
   const pauses = commas * 3.5 + (sentenceEnd ? 7.5 : 0) + (paragraphEnd ? 5.5 : 0)

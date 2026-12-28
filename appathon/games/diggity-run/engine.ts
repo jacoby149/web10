@@ -505,6 +505,29 @@ export function syncPlatformsToClock(state: DiggityState, timeSec: number, reset
   }
 }
 
+/** Upgrade audiobook cues seamlessly in place as background text or Whisper alignment arrives.
+ * Preserves score, combo, player height, and visited stars for cues already passed. */
+export function updateCuesPreservingProgress(
+  state: DiggityState,
+  nextCues: PhraseCue[],
+  currentTimeSec: number,
+): void {
+  if (nextCues.length === 0) return
+  state.cues = nextCues
+  state.words = nextCues.map((c) => c.text)
+  state.timeSynced = true
+  // Clear platform objects so rebuilt cues don't carry stale text/durations from beat pads,
+  // then re-mark cues already before currentTime as visited.
+  state.platforms = []
+  syncPlatformsToClock(state, currentTimeSec, false)
+  for (const p of state.platforms) {
+    if (p.endSec !== undefined && p.endSec < currentTimeSec) {
+      p.visited = true
+      p.starTaken = true
+    }
+  }
+}
+
 export function requestJump(state: DiggityState): DiggityState {
   if (state.phase === 'title') {
     return {

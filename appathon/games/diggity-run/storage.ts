@@ -9,8 +9,6 @@ export interface DiggityPrefs {
   theme: SkyThemeId
   playbackRate: number
   sfxEnabled: boolean
-  ttsEnabled: boolean
-  ttsVoice: string
   autoJump: boolean
   showCaptions: boolean
   bestScore: number
@@ -24,7 +22,6 @@ export interface AudiobookBookmark {
   chapterTitle: string
   timeSec: number
   durationSec: number
-  syncOffsetSec: number
   updatedAt: number
 }
 
@@ -32,9 +29,6 @@ const DEFAULT_PREFS: DiggityPrefs = {
   theme: 'neon',
   playbackRate: 1.0,
   sfxEnabled: true,
-  // Voice (TTS) defaults OFF so players never hear robotic narration unless opted in.
-  ttsEnabled: false,
-  ttsVoice: '',
   autoJump: false,
   showCaptions: true,
   bestScore: 0,
@@ -55,8 +49,6 @@ export function loadPrefs(): DiggityPrefs {
           ? parsed.playbackRate
           : 1.0,
       sfxEnabled: typeof parsed.sfxEnabled === 'boolean' ? parsed.sfxEnabled : true,
-      ttsEnabled: typeof parsed.ttsEnabled === 'boolean' ? parsed.ttsEnabled : false,
-      ttsVoice: typeof parsed.ttsVoice === 'string' ? parsed.ttsVoice : '',
       autoJump: typeof parsed.autoJump === 'boolean' ? parsed.autoJump : false,
       showCaptions: typeof parsed.showCaptions === 'boolean' ? parsed.showCaptions : true,
       bestScore: typeof parsed.bestScore === 'number' && parsed.bestScore > 0 ? Math.floor(parsed.bestScore) : 0,
@@ -96,7 +88,6 @@ export function saveBookmark(mark: AudiobookBookmark): void {
   try {
     const all = loadBookmarks()
     all[mark.bookId] = mark
-    // Cap history at 30 books so storage stays tiny.
     const keys = Object.keys(all)
     if (keys.length > 30) {
       keys.sort((a, b) => (all[a]?.updatedAt ?? 0) - (all[b]?.updatedAt ?? 0))

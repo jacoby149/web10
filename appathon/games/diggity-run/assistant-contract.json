@@ -2,7 +2,7 @@
   "contract_version": "appathon-local-game-0.1",
   "app": "Diggity Run",
   "status": "local-playable-game",
-  "purpose": "Stream real human-narrated public-domain audiobooks from Archive.org's LibriVox collection with an audio-clock-synced skyline game, or read full classic chapters with phrase platforms and optional sentence-level TTS.",
+  "purpose": "Stream real human-narrated public-domain audiobooks from Archive.org's LibriVox collection (or play local audio files) across an audio-clock-synced skyline, automatically aligning public-domain text and on-device Whisper speech-to-text timestamps in the background.",
   "network_access": "user-initiated",
   "persistence": false,
   "capabilities": [
@@ -11,20 +11,18 @@
     { "id": "toggle_hero", "effect": "local-gameplay", "confirmation_required": false },
     { "id": "toggle_theme", "effect": "local-gameplay", "confirmation_required": false },
     { "id": "toggle_auto_jump", "effect": "local-gameplay", "confirmation_required": false },
-    { "id": "select_story", "effect": "local-gameplay", "confirmation_required": false },
     { "id": "search_public_library", "effect": "public-read", "confirmation_required": true },
     { "id": "stream_audiobook", "effect": "public-read", "confirmation_required": true },
-    { "id": "pair_read_along_text", "effect": "public-read", "confirmation_required": true },
+    { "id": "background_text_and_whisper_sync", "effect": "public-read", "confirmation_required": true },
     { "id": "toggle_sfx", "effect": "local-audio", "confirmation_required": false },
-    { "id": "toggle_voice", "effect": "local-audio", "confirmation_required": false },
     { "id": "restart_run", "effect": "replace-local-round", "confirmation_required": true },
     { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
   ],
   "boundaries": [
-    "Core gameplay, built-in classics, phrase chunking, score, bookmarks, and local file uploads stay strictly local with zero network calls on load.",
-    "Public-domain audiobook search and chapter streaming only call Archive.org (collection:librivoxaudio) when the player explicitly clicks a book or searches.",
-    "Full-text read-along search only calls Wikisource (en.wikisource.org, origin=*) when the player explicitly clicks Search or Load.",
-    "Browser speech synthesis (TTS) is off by default and never sends data to web10 services.",
+    "Core gameplay, score, bookmarks, and local IndexedDB alignment cache stay strictly local with zero network calls on initial page load.",
+    "Public-domain audiobook search and chapter streaming only call Archive.org (collection:librivoxaudio) after the player explicitly selects a book or searches.",
+    "Background ground-truth text discovery (Wikisource / Archive.org sibling text or subtitles) and pinned on-device Whisper model loading (cdn.jsdelivr.net / Hugging Face) only run after an audiobook chapter is explicitly loaded.",
+    "Browser text-to-speech (TTS) is removed — human narration only.",
     "No web10 profile, friend, group, provider, or API is accessed by gameplay."
   ]
 }

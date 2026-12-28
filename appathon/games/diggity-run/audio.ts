@@ -1,10 +1,8 @@
-/** Audio subsystem for Diggity Run:
+/** Audio subsystem for Diggity Run (audiobook-only, zero browser TTS):
  * 1. `AudiobookPlayer`: Streams real human-read MP3s from Archive.org (`crossOrigin="anonymous"`)
- *    with `audio.currentTime` as the master clock, pitch-preserving playback rate, sleep timer,
- *    and a live Web Audio `AnalyserNode` driving skyline visuals.
- * 2. `SmartNarrator`: Sentence-level Web Speech fallback (OFF by default) with natural voice
- *    ranking and pitch=1.0 — never clipped single-word robot spam.
- * 3. `SfxEngine`: Subtle decoupled game chimes (own mute toggle).
+ *    or dropped local audio files, with `audio.currentTime` as the master clock,
+ *    pitch-preserving playback rate, sleep timer, and a Web Audio `AnalyserNode`.
+ * 2. `SfxEngine`: Subtle decoupled game chimes (own mute toggle).
  */
 
 export type AudioStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
@@ -22,42 +20,13 @@ export interface AudioSnapshot {
   errorMessage: string
 }
 
-const NOVELTY_VOICES = /zarvox|bells|boing|bubbles|cellos|deranged|good news|hysterical|pipe organ|trinoids|whisper|albert|bad news|bahh|jester|organ|superstar|wobble|fred|ralph|junior|kathy|princess/i
-
-/** Score installed browser voices so we pick natural voices instead of compact robots. */
-export function rankVoice(v: SpeechSynthesisVoice): number {
-  let score = 0
-  const name = v.name
-  if (/^en\b/i.test(v.lang)) score += 100
-  else if (/^en[-_]/i.test(v.lang)) score += 90
-  if (NOVELTY_VOICES.test(name)) score -= 500
-  if (/online \(natural\)/i.test(name)) score += 120
-  else if (/premium/i.test(name)) score += 110
-  else if (/enhanced|natural/i.test(name)) score += 95
-  else if (/google\s+(us|uk)\s+english/i.test(name)) score += 75
-  else if (/\b(ava|allison|evan|nathan|samantha|serena|oliver|daniel|karen|moira|tessa|aria|jenny|guy|libby)\b/i.test(name)) score += 50
-  if (/espeak|compact/i.test(name)) score -= 40
-  if (v.default) score += 5
-  return score
-}
-
-export function listPreferredVoices(): SpeechSynthesisVoice[] {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return []
-  try {
-    return [...window.speechSynthesis.getVoices()]
-      .filter((v) => !NOVELTY_VOICES.test(v.name) && /^en/i.test(v.lang))
-      .sort((a, b) => rankVoice(b) - rankVoice(a))
-  } catch {
-    return []
-  }
-}
-
 export class AudiobookPlayer {
   private readonly audio: HTMLAudioElement
   private audioCtx: AudioContext | null = null
   private analyser: AnalyserNode | null = null
   private sourceNode: MediaElementAudioSourceNode | null = null
   private freqBuf: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(32))
+  private activeObjectUrl: string | null = null
   private status: AudioStatus = 'idle'
   private errorMessage = ''
   private sleepDeadlineMs: number | null = null
@@ -130,6 +99,13 @@ export class AudiobookPlayer {
     if ('webkitPreservesPitch' in a) a.webkitPreservesPitch = enabled
   }
 
+  private revokeObjectUrl(): void {
+    if (this.activeObjectUrl) {
+      URL.revokeObjectURL(this.activeObjectUrl)
+      this.activeObjectUrl = null
+    }
+  }
+
   private ensureAnalyser(): void {
     if (this.analyser || typeof AudioContext === 'undefined') return
     try {
@@ -146,10 +122,15 @@ export class AudiobookPlayer {
     }
   }
 
-  load(url: string, opts?: { startSec?: number; playbackRate?: number; autoPlay?: boolean }): void {
+  load(url: string, opts?: { startSec?: number; playbackRate?: number; autoPlay?: boolean; isObjectUrl?: boolean }): void {
+    if (this.activeObjectUrl && this.activeObjectUrl !== url) {
+      this.revokeObjectUrl()
+    }
+    if (opts?.isObjectUrl) this.activeObjectUrl = url
     this.ensureAnalyser()
     this.status = 'loading'
     this.errorMessage = ''
+    this.audio.crossOrigin = opts?.isObjectUrl ? null : 'anonymous'
     this.audio.src = url
     if (opts?.playbackRate) this.setPlaybackRate(opts.playbackRate)
     const startSec = Math.max(0, opts?.startSec ?? 0)
@@ -196,6 +177,7 @@ export class AudiobookPlayer {
     this.audio.pause()
     this.audio.removeAttribute('src')
     this.audio.load()
+    this.revokeObjectUrl()
     this.status = 'idle'
     this.errorMessage = ''
     this.smoothEnergy = 0
@@ -224,10 +206,6 @@ export class AudiobookPlayer {
     this.setPreservesPitch(true)
   }
 
-  setVolume(vol: number): void {
-    this.audio.volume = Math.max(0, Math.min(1, vol))
-  }
-
   setSleepMinutes(minutes: number | 'chapter' | 0): void {
     if (minutes === 'chapter') {
       this.sleepDeadlineMs = null
@@ -246,10 +224,6 @@ export class AudiobookPlayer {
     this.sleepEndOfChapter = false
   }
 
-  hasSource(): boolean {
-    return Boolean(this.audio.src)
-  }
-
   get currentTime(): number {
     return Number.isFinite(this.audio.currentTime) ? this.audio.currentTime : 0
   }
@@ -263,7 +237,6 @@ export class AudiobookPlayer {
   }
 
   sample(): AudioSnapshot {
-    // Check sleep timer expiration cleanly inside the loop.
     let sleepRemainingSec: number | null = null
     if (this.sleepDeadlineMs !== null) {
       const rem = (this.sleepDeadlineMs - Date.now()) / 1000
@@ -324,101 +297,7 @@ export class AudiobookPlayer {
   }
 }
 
-/** Sentence-level Web Speech narrator (OPT-IN only; natural pitch=1.0). */
-export class SmartNarrator {
-  private voiceName = ''
-  private rate = 1.0
-  private enabled = false
-  private sentences: string[] = []
-  private index = 0
-  private active = false
-  private onSentence?: (sentenceIndex: number, sentence: string) => void
-
-  constructor(onSentence?: (sentenceIndex: number, sentence: string) => void) {
-    this.onSentence = onSentence
-  }
-
-  configure(opts: { enabled?: boolean; voiceName?: string; rate?: number }): void {
-    if (opts.enabled !== undefined) this.enabled = opts.enabled
-    if (opts.voiceName !== undefined) this.voiceName = opts.voiceName
-    if (opts.rate !== undefined) this.rate = Math.max(0.7, Math.min(1.8, opts.rate))
-    if (!this.enabled) this.cancel()
-  }
-
-  setScript(sentences: string[], startIndex = 0): void {
-    this.sentences = sentences
-    this.index = Math.max(0, Math.min(sentences.length, startIndex))
-  }
-
-  start(fromIndex?: number): void {
-    if (!this.enabled || this.sentences.length === 0) return
-    if (fromIndex !== undefined) this.index = fromIndex
-    this.active = true
-    this.speakCurrent()
-  }
-
-  pause(): void {
-    this.active = false
-    this.cancel()
-  }
-
-  cancel(): void {
-    try {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel()
-      }
-    } catch {
-      // Ignore.
-    }
-  }
-
-  private resolveVoice(): SpeechSynthesisVoice | null {
-    const voices = listPreferredVoices()
-    if (voices.length === 0) return null
-    if (this.voiceName) {
-      const exact = voices.find((v) => v.name === this.voiceName)
-      if (exact) return exact
-    }
-    return voices[0] ?? null
-  }
-
-  private speakCurrent(): void {
-    if (!this.active || !this.enabled) return
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-    const text = this.sentences[this.index]
-    if (!text) {
-      this.active = false
-      return
-    }
-    this.cancel()
-    try {
-      const utter = new SpeechSynthesisUtterance(text)
-      const voice = this.resolveVoice()
-      if (voice) utter.voice = voice
-      utter.rate = this.rate
-      // Always natural pitch — no cartoonish high/low distortion.
-      utter.pitch = 1.0
-      utter.onend = () => {
-        if (!this.active || !this.enabled) return
-        this.index++
-        if (this.index < this.sentences.length) {
-          this.speakCurrent()
-        } else {
-          this.active = false
-        }
-      }
-      utter.onerror = () => {
-        this.active = false
-      }
-      this.onSentence?.(this.index, text)
-      window.speechSynthesis.speak(utter)
-    } catch {
-      this.active = false
-    }
-  }
-}
-
-/** Gentle decoupled game sound effects (separate toggle from audiobook/voice). */
+/** Gentle decoupled game sound effects (separate toggle from audiobook audio). */
 export class SfxEngine {
   private ctx: AudioContext | null = null
   private enabled = true
