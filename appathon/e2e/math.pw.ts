@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
-import { layout } from '../math/src/page.ts'
-import type { Side } from '../shared/sheets/course.ts'
+import { layout } from '../learning/math/src/page.ts'
+import type { Side } from '../learning/sheets/course.ts'
 
 const REF = { level: 4, sheet: 71 }
 
@@ -24,7 +24,7 @@ const ink = (page: Page) => page.locator('#ink-layer path')
 test('web10 Math: write, check, correct and finish a sheet', async ({ page }) => {
   const outside: string[] = []
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1') && !r.url().startsWith('data:')) outside.push(r.url()) })
-  await page.goto('/math/')
+  await page.goto('/learning/math/')
   await page.getByRole('link', { name: 'Sheet 71, not started' }).click()
   await expect(page).toHaveURL(/sheet=4-071/)
 
@@ -76,7 +76,7 @@ test('web10 Math: write, check, correct and finish a sheet', async ({ page }) =>
 
 test('web10 Math: a phone shows one question at a time', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
-  await page.goto('/math/?sheet=4-071')
+  await page.goto('/learning/math/?sheet=4-071')
   await expect(page.getByText('Question 1 of 12')).toBeVisible()
   await writeIn(page, 'a', 0)
   await page.getByTestId('next').click()
@@ -86,13 +86,13 @@ test('web10 Math: a phone shows one question at a time', async ({ page }) => {
   await page.reload()
   await expect(page.getByText('Question 2 of 12')).toBeVisible()
   for (const path of ['?sheet=4-071', '?level=6', '?print=4-071&n=1']) {
-    await page.goto(`/math/${path}`)
+    await page.goto(`/learning/math/${path}`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
 })
 
 test('web10 Math: a resting palm does not write once a stylus is used', async ({ page }) => {
-  await page.goto('/math/?sheet=4-071')
+  await page.goto('/learning/math/?sheet=4-071')
   const draw = (pointerType: string, pointerId: number) => page.getByTestId('page').evaluate((el, init) => {
     el.setPointerCapture = () => undefined
     const r = el.getBoundingClientRect()
@@ -107,7 +107,7 @@ test('web10 Math: a resting palm does not write once a stylus is used', async ({
 })
 
 test('web10 Math: prints one page per side, then the answers', async ({ page }) => {
-  await page.goto('/math/?print=5-011&n=5')
+  await page.goto('/learning/math/?print=5-011&n=5')
   await expect(page.locator('.pages > .page')).toHaveCount(10)
   await expect(page.locator('.key-page')).toHaveCount(3)
   for (const format of ['Letter', 'A4']) {

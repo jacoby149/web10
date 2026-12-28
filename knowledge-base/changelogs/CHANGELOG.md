@@ -1,3 +1,10 @@
+6.85.0 || 28.12.2026
+feat(appathon): give Math and Reading one home, **web10 Learning**, with its own knowledge base. Zero `api/` changes (D60).
+- **One parent folder (`appathon/learning/`)**: `math/`, `reading/` and the engine they share (`sheets/`, was `shared/sheets/`), plus a front page linking both. Addresses are now `/learning/math/` and `/learning/reading/`; saved work keeps its keys. One `BUILD_LEARNING=1` replaces the two separate flags.
+- **Knowledge base (`knowledge-base/learning/`)**: the method, every Math and Reading level block by block, the sheet engine, how to add a level, students and teachers, grading, decisions, roadmap and history. The two plans in `strategy/` moved here.
+- **Fix**: in production builds the shared styles loaded after the Learning styles and replaced its lettering and spacing. They are now one stylesheet in a fixed order.
+Verified: `tsc --noEmit`, unit tests, `BUILD_LEARNING=1 vite build` with screenshots of the built pages, and Playwright (`learning`, `math`, `reading`). Not deployed.
+
 6.84.0 || 28.12.2026
 feat(appathon): add **web10 Reading** (`appathon/reading/`), 200 sheets that go from tracing a first letter to reading three-line stories, on paper or by hand on screen. Zero `api/` changes (D60); no network calls.
 - **Program (`program.ts`, `generate.ts`)**: follows the published 5A section order linked in `web10-reading.md`: 7 blocks of letters, 8 of sounds, 1 alphabet review, 4 of phrases, sentences and stories. No target time at this level, so only accuracy suggests the next step. Words, sentences and stories are ours. Tests hold that no letter is asked for before it is taught and that sentences use only words a student can sound out plus 11 sight words.

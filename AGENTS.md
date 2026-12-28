@@ -113,6 +113,8 @@ The tour, in this order:
     - `changelogs/` — what shipped and why, newest first.
     - `security/` — written security (WS): the invariants (I1–I6), the security
       record, the big-picture backlog, and the scan records.
+    - `learning/` — web10 Learning (Math and Reading sheets, Kumon method); read its
+      README before touching `appathon/learning/`.
     - `scale/` — Scale V2: the two shared request-path wins, a short measured
       cleanup queue, baselines/receipts/harness. The detailed V1 surface
       contracts and architecture proposals are archived under `scale/archive/v1/`;

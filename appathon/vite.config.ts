@@ -164,8 +164,11 @@ export default defineConfig({
         fractalMaker: resolve(root, 'art/fractal-maker/index.html'),
         ...(process.env.BUILD_DRIVE === '1' ? { drive: resolve(root, 'drive/index.html'), driveHolder: resolve(root, 'drive/holder.html') } : {}),
         ...(process.env.BUILD_INK === '1' ? { ink: resolve(root, 'ink/index.html') } : {}),
-        ...(process.env.BUILD_READING === '1' ? { reading: resolve(root, 'reading/index.html') } : {}),
-        ...(process.env.BUILD_MATH === '1' ? { math: resolve(root, 'math/index.html') } : {}),
+        ...(process.env.BUILD_LEARNING === '1' ? {
+          learning: resolve(root, 'learning/index.html'),
+          learningMath: resolve(root, 'learning/math/index.html'),
+          learningReading: resolve(root, 'learning/reading/index.html'),
+        } : {}),
         hubs: resolve(root, 'hubs/index.html'),
         chesshub: resolve(root, 'hubs/chesshub/index.html'),
         musichub: resolve(root, 'hubs/musichub/index.html'),

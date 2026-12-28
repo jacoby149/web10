@@ -18,10 +18,8 @@ app's code.
   bringing user-selected interests and source material into Social.
 - `drive/` — **web10 Drive**: files on your own web10, with Notes, Board and
   ArtCraft editors. It signs in and writes to web10. See `drive/README.md`.
-- `math/` — **web10 Math**: small-step math sheets to print or write on by hand.
-  Local-only for now. See `math/README.md`.
-- `reading/` — **web10 Reading**: letters, sounds and first sentences, on the same
-  sheet engine as Math (`shared/sheets/`). Local-only for now. See `reading/README.md`.
+- `learning/` — **web10 Learning**: Math and Reading sheets to print or write on
+  by hand. Local-only for now. See `learning/README.md`.
 - `shared/` — design tokens, TypeScript runtime, and a typed Social-context
   interface/fixture shared by games and hubs.
 

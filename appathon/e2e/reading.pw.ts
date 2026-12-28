@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { layout } from '../reading/src/page.ts'
-import { sample } from '../reading/src/letters.ts'
-import type { Side } from '../shared/sheets/course.ts'
+import { layout } from '../learning/reading/src/page.ts'
+import { sample } from '../learning/reading/src/letters.ts'
+import type { Side } from '../learning/sheets/course.ts'
 
 const FIRST = { level: 3, sheet: 1 }
 
@@ -35,7 +35,7 @@ const said = (page: Page) => page.evaluate(() => (window as unknown as { said: s
 test('web10 Reading: trace, listen, try again and finish a sheet', async ({ page }) => {
   const outside: string[] = []
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1') && !r.url().startsWith('data:')) outside.push(r.url()) })
-  await page.goto('/reading/')
+  await page.goto('/learning/reading/')
   await page.getByRole('link', { name: 'Sheet 1, not started' }).click()
 
   await page.locator('.speaker').first().click()
@@ -71,7 +71,7 @@ test('web10 Reading: trace, listen, try again and finish a sheet', async ({ page
 test('web10 Reading: a phone shows the sentence above a full-width writing box', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
   const ref = { level: 3, sheet: 171 }
-  await page.goto('/reading/?sheet=3-171')
+  await page.goto('/learning/reading/?sheet=3-171')
   await expect(page.locator('#aside')).toBeVisible()
   await page.getByRole('button', { name: 'Hear it' }).click()
   expect(await said(page)).toEqual(['The cat is sad.'])
@@ -80,13 +80,13 @@ test('web10 Reading: a phone shows the sentence above a full-width writing box',
   await page.getByTestId('next').click()
   await expect(page).toHaveURL(/q=2/)
   for (const path of ['?sheet=3-171&q=1', '?level=3', '?print=3-001&n=1']) {
-    await page.goto(`/reading/${path}`)
+    await page.goto(`/learning/reading/${path}`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
 })
 
 test('web10 Reading: prints one page per side with no answer pages or speakers', async ({ page }) => {
-  await page.goto('/reading/?print=3-001&n=5')
+  await page.goto('/learning/reading/?print=3-001&n=5')
   await expect(page.locator('.pages > .page')).toHaveCount(10)
   await expect(page.locator('.key-page, .speaker')).toHaveCount(0)
   await expect(page.getByTestId('toggle-key')).toHaveCount(0)

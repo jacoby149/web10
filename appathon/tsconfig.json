@@ -14,6 +14,6 @@
     "skipLibCheck": true,
     "types": ["vitest/globals", "node", "vite/client", "@playwright/test"]
   },
-  "include": ["vite.config.ts", "drive/vite-plugin.ts", "vitest.config.ts", "playwright.config.ts", "playwright.drive.config.ts", "shared/**/*.ts", "games/**/*.ts", "art/**/*.ts", "hubs/**/*.ts", "drive/**/*.ts", "drive/**/*.tsx", "math/**/*.ts", "reading/**/*.ts", "e2e/**/*.ts"],
+  "include": ["vite.config.ts", "drive/vite-plugin.ts", "vitest.config.ts", "playwright.config.ts", "playwright.drive.config.ts", "shared/**/*.ts", "games/**/*.ts", "art/**/*.ts", "hubs/**/*.ts", "drive/**/*.ts", "drive/**/*.tsx", "learning/**/*.ts", "e2e/**/*.ts"],
   "exclude": ["dist", "node_modules"]
 }
