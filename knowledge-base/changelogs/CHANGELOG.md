@@ -1,3 +1,6 @@
+6.66.2 || 27.12.2026
+feat(appathon): add universal **Share on Social** + **Copy link** controls (`appathon/shared/share.ts`, wired into `appathon/shared/account.ts` / `account.css`) across every Appathon app — all 12 games, all 4 art tools, launcher shelves, all 5 hubs, and web10 Drive — in both signed-out and signed-in states, without crowding narrow mobile headers. Strips transient UI query params (`panel`, `view`, `score_mode`, `gallery`) while keeping meaningful deep links (`?world=&seed=&save=`, `?visit=`, `?file=`, `?edges=`), validates `http(s)` URLs without credentials, and opens web10 Social's existing `/feed?compose=1&url=...` composer seam so the user reviews and posts the embed card themselves. Added unit tests in `appathon/shared/share.test.ts`.
+
 6.65.2 || 27.12.2026
 feat(hub): use the node's branding in the sign-in and consent screens, and add its new fields to Node Settings. Split from the Social and API work so the sign-in changes stay small to review. Standard web10 wording is unchanged.
 

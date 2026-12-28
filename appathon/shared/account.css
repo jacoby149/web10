@@ -616,6 +616,48 @@
   padding: 4px;
 }
 
+.w10-acc-share {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px;
+  padding: 4px 10px 8px;
+}
+
+.w10-acc-share-btn {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border: 1px solid var(--w10-acc-border);
+  border-radius: 10px;
+  color: var(--w10-acc-ink);
+  background: var(--w10-acc-surface);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.w10-acc-share-btn:hover {
+  background: var(--w10-acc-hover);
+}
+
+.w10-acc-share-btn.primary {
+  border-color: transparent;
+  color: #fafafa;
+  background: var(--w10-acc-brand);
+}
+
+.w10-acc-share-btn.primary:hover {
+  background: var(--w10-acc-brand-600);
+}
+
+.w10-acc-share-btn:focus-visible {
+  outline: 2px solid var(--w10-acc-ring);
+  outline-offset: 2px;
+}
+
 .w10-acc-extra-btn {
   display: flex;
   width: 100%;

@@ -19,6 +19,7 @@
  */
 
 import './account.css'
+import { buildSocialShareUrl, cleanShareUrl } from './share'
 import { loadWeb10Sdk, readTokenFromCookie, suiteLinks, web10Origins, type TokenHint, type Web10Client, type Web10Sdk } from './web10-sdk'
 
 const GROUP_IDENTITY_SERVICE = 'web10-social-group-identity'
@@ -549,6 +550,41 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     return section
   }
 
+  function shareSection(): HTMLElement | null {
+    const shareUrl = cleanShareUrl(location.href)
+    const socialShareHref = shareUrl ? buildSocialShareUrl(social, shareUrl) : null
+    if (!shareUrl || !socialShareHref) return null
+    const section = document.createElement('div')
+    section.className = 'w10-acc-section'
+    const head = document.createElement('div')
+    head.className = 'w10-acc-section-head'
+    head.textContent = 'Share'
+    const row = document.createElement('div')
+    row.className = 'w10-acc-share'
+    const socialLink = document.createElement('a')
+    socialLink.className = 'w10-acc-share-btn primary'
+    socialLink.href = socialShareHref
+    socialLink.target = '_blank'
+    socialLink.rel = 'noopener noreferrer'
+    socialLink.textContent = 'Share on Social'
+    const copyBtn = document.createElement('button')
+    copyBtn.type = 'button'
+    copyBtn.className = 'w10-acc-share-btn'
+    copyBtn.textContent = 'Copy link'
+    copyBtn.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(shareUrl).then(() => {
+        copyBtn.textContent = 'Copied!'
+        window.setTimeout(() => { copyBtn.textContent = 'Copy link' }, 1800)
+      }, () => {
+        copyBtn.textContent = 'Copy failed'
+        window.setTimeout(() => { copyBtn.textContent = 'Copy link' }, 1800)
+      })
+    })
+    row.append(socialLink, copyBtn)
+    section.append(head, row)
+    return section
+  }
+
   function extrasSection(): HTMLElement | null {
     if (!options.extraActions?.length) return null
     const section = document.createElement('div')
@@ -631,6 +667,8 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
         status.textContent = statusMessage
         panel.append(status)
       }
+      const share = shareSection()
+      if (share) panel.append(share)
       panel.append(appSwitcherSection())
       const extras = extrasSection()
       if (extras) panel.append(extras)
@@ -789,6 +827,8 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     }
 
     panel.append(idSection)
+    const share = shareSection()
+    if (share) panel.append(share)
     panel.append(appSwitcherSection())
 
     const extras = extrasSection()
