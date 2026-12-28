@@ -18,13 +18,13 @@ describe('multiverse dimensions and portals', () => {
     expect(dimensionSlug('Sky Citadel', existing)).toBe('sky-citadel-2')
     expect(dimensionSlug('  Flat Studio! ', existing)).toBe('flat-studio')
     const dims = readDimensions([
-      { id: 'overworld', name: 'Ignored', seed: 99, style: 'flat', access: 'mods' },
-      { id: 'studio', name: 'Studio', seed: 42, style: 'flat', access: 'builders' },
+      { id: 'overworld', name: 'Ignored', seed: 99, style: 'flat', access: 'mods', spawn: { x: 10.126, y: 24, z: -8.554, yaw: 1.2345, pitch: -0.1 } },
+      { id: 'studio', name: 'Studio', seed: 42, style: 'flat', access: 'builders', spawn: { x: NaN, y: 1, z: 2, yaw: 0, pitch: 0 } },
       { id: 'bad id!', name: 'Nope', seed: 1, style: 'flat', access: 'builders' },
       { id: 'studio', name: 'Dup', seed: 2, style: 'peaks', access: 'builders' },
     ], 7)
     expect(dims).toEqual([
-      { id: 'overworld', name: 'Overworld', seed: 7, style: 'biomes', access: 'mods' },
+      { id: 'overworld', name: 'Overworld', seed: 7, style: 'biomes', access: 'mods', spawn: { x: 10.13, y: 24, z: -8.55, yaw: 1.235, pitch: -0.1 } },
       { id: 'studio', name: 'Studio', seed: 42, style: 'flat', access: 'builders' },
     ])
   })
