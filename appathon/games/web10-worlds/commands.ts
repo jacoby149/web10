@@ -19,6 +19,8 @@ export type Command =
   | { kind: 'rg-info' }
   | { kind: 'rg-set'; access: DimensionAccess }
   | { kind: 'perms' }
+  | { kind: 'setspawn' }
+  | { kind: 'spawn' }
   | { kind: 'setwarp'; name: string }
   | { kind: 'warp'; name: string }
   | { kind: 'warps' }
@@ -30,6 +32,8 @@ export type Command =
 export const HELP_LINES: readonly string[] = [
   'Commands:',
   '/help — Show this list',
+  '/setspawn — Set this world’s spawn point here (owner)',
+  '/spawn — Teleport to this world’s spawn point',
   '/setwarp <name> — Save a named teleport point here',
   '/warp <name> — Teleport to a named warp',
   '/warps — List all named warps',
@@ -127,6 +131,8 @@ export function parseCommand(raw: string): Command | null {
     return { kind: 'unknown', raw: trimmed, message: 'Usage: /rg [builders|mods|locked]' }
   }
 
+  if (head === 'setspawn') return { kind: 'setspawn' }
+  if (head === 'spawn') return { kind: 'spawn' }
   if (head === 'setwarp') {
     const name = rest.join(' ').trim().slice(0, 32)
     return name ? { kind: 'setwarp', name } : { kind: 'unknown', raw: trimmed, message: 'Usage: /setwarp <name>' }
