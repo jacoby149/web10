@@ -1,8 +1,12 @@
 /** Silent background ground-truth text discovery for audiobooks.
  *
- * Never blocks playback and never nags the user: tries cached text first,
- * then Archive.org sibling subtitles/text, then Wikisource chapter pages
- * derived from `wikisourceHint` or verified search hits.
+ * Designed for ZERO rate-limit spam (never brute-forces Wikisource with misses):
+ * 1. Instant IndexedDB cache hit
+ * 2. Exact curated template (`wikisourceTemplate` / `wikisourceSpecial`) with smart
+ *    single-number & multi-chapter range extraction from the real MP3 title/filename
+ * 3. Conservative Wikisource search fallback for arbitrary Archive.org search results
+ * 4. Optional Archive.org sibling full-text file (>= 8 KB)
+ * Immediately stops on HTTP 429 so we stay polite to Wikimedia.
  */
 
 import {
@@ -24,6 +28,7 @@ const ROMAN_NUMERALS = [
   '', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X',
   'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI', 'XVII', 'XVIII', 'XIX', 'XX',
   'XXI', 'XXII', 'XXIII', 'XXIV', 'XXV', 'XXVI', 'XXVII', 'XXVIII', 'XXIX', 'XXX',
+  'XXXI', 'XXXII', 'XXXIII', 'XXXIV', 'XXXV', 'XXXVI', 'XXXVII', 'XXXVIII', 'XXXIX', 'XL',
 ]
 
 export function toRoman(num: number): string {
@@ -31,24 +36,64 @@ export function toRoman(num: number): string {
   return ROMAN_NUMERALS[num] ?? String(num)
 }
 
-/** Detect multi-section MP3 ranges like "1 Laying Plans - 2 Waging War" or "art_of_war_01-02_sun_tzu". */
+function isRateLimited(err: unknown): boolean {
+  return Boolean(err && typeof err === 'object' && (err as { status?: number }).status === 429)
+}
+
+/** Detect multi-section MP3 ranges like "Chapters 1-3", "01 ... - 02 ...", or "mobydick_059_063_melville". */
 export function parseChapterRange(chapterTitle: string, filename = ''): [number, number] | null {
-  const fromFile = filename.match(/(?:_|-)0*(\d{1,2})[-–]0*(\d{1,2})(?:_|\.|-)/i)
+  const fromTitleRange = chapterTitle.match(/\b(?:chapters?|books?|sections?|parts?|letters?)\s+0*(\d{1,3})\s*[-–_]\s*0*(\d{1,3})\b/i)
+  if (fromTitleRange) {
+    const a = Number(fromTitleRange[1])
+    const b = Number(fromTitleRange[2])
+    if (a >= 1 && b > a && b - a <= 6) return [a, b]
+  }
+  const fromFile = filename.match(/(?:_|-)0*(\d{1,3})[-–_]0*(\d{1,3})(?:_|\.|-)/i)
   if (fromFile) {
     const a = Number(fromFile[1])
     const b = Number(fromFile[2])
-    if (a >= 1 && b > a && b - a <= 4) return [a, b]
+    if (a >= 1 && b > a && b - a <= 6) return [a, b]
   }
-  const fromTitle = chapterTitle.match(/\b(\d{1,2})\s+[A-Za-z][^-\n]{2,40}[-–]\s*(\d{1,2})\s+[A-Za-z]/)
+  const fromTitle = chapterTitle.match(/\b0*(\d{1,2})\s+[A-Za-z][^-\n]{2,45}[-–]\s*0*(\d{1,2})\s+[A-Za-z]/)
   if (fromTitle) {
     const a = Number(fromTitle[1])
     const b = Number(fromTitle[2])
-    if (a >= 1 && b > a && b - a <= 4) return [a, b]
+    if (a >= 1 && b > a && b - a <= 6) return [a, b]
   }
   return null
 }
 
-/** Expand a book's Chapter-1 Wikisource hint cleanly to any chapter number (1-based). */
+/** Extract the real 1-based chapter/book/section number from an MP3 title (handles offset intros like `11 - Chapter 12`). */
+export function parseChapterNumber(chapterTitle: string, fallbackIndex: number): number {
+  const explicit = chapterTitle.match(/\b(?:chapter|book|section|part|letter|stave)\s+0*(\d{1,3})\b/i)
+  if (explicit) {
+    const n = Number(explicit[1])
+    if (n >= 1 && n <= 300) return n
+  }
+  const leading = chapterTitle.match(/^\s*0*(\d{1,3})\s*[-–:.]/)
+  if (leading) {
+    const n = Number(leading[1])
+    if (n >= 1 && n <= 300) return n
+  }
+  return fallbackIndex + 1
+}
+
+/** Strip leading track numbers from standalone short-story MP3 titles (`01 - A Scandal in Bohemia` → `A Scandal in Bohemia`). */
+export function cleanStandaloneTitle(chapterTitle: string): string {
+  return chapterTitle
+    .replace(/^\s*\d{1,3}\s*[-–:.]\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Render a curated template (`{n}` Arabic or `{R}` Roman) for a real 1-based chapter number. */
+export function renderWikisourceTemplate(template: string, chapterNumber: number): string {
+  return template
+    .replace(/\{n\}/g, String(chapterNumber))
+    .replace(/\{R\}/g, toRoman(chapterNumber))
+}
+
+/** Expand a book's Chapter-1 Wikisource hint cleanly to any chapter index. */
 export function expandWikisourceHint(hint: string, chapterIdx: number, chapterTitle = ''): string[] {
   const num = chapterIdx + 1
   const out: string[] = []
@@ -57,7 +102,6 @@ export function expandWikisourceHint(hint: string, chapterIdx: number, chapterTi
     if (clean && !out.includes(clean)) out.push(clean)
   }
 
-  // Handle "Title/Chapter 1", "Title/Letter 1", "Title/Book I", "Title/Section I"
   const arabicMatch = hint.match(/^(.*?\b(?:Chapter|Letter|Book|Section|Part|Act|Stave)\s+)(\d+)(\b.*)$/i)
   if (arabicMatch) {
     const [, prefix, , suffix] = arabicMatch
@@ -74,9 +118,8 @@ export function expandWikisourceHint(hint: string, chapterIdx: number, chapterTi
     return out
   }
 
-  // Handle standalone short stories like Sherlock Holmes ("A Scandal in Bohemia").
   if (chapterIdx === 0) add(hint)
-  const stripped = chapterTitle.replace(/^\d+[\s._:-]+/, '').replace(/^(?:chapter|book|part)\s+[\divxlcdm]+[\s._:-]*/i, '').trim()
+  const stripped = cleanStandaloneTitle(chapterTitle)
   if (stripped.length >= 4) add(stripped)
   return out
 }
@@ -105,7 +148,7 @@ export function scoreWikisourceHit(
     else score += (matched / bookWords.length) * 35
   }
 
-  const chNum = chapterIdx + 1
+  const chNum = parseChapterNumber(chapterTitle, chapterIdx)
   const roman = toRoman(chNum).toLowerCase()
   const chPatterns = [
     new RegExp(`\\b(?:chapter|book|part|section|letter|stave)\\s+${chNum}\\b`, 'i'),
@@ -114,9 +157,8 @@ export function scoreWikisourceHit(
   ]
   if (chPatterns.some((re) => re.test(title))) score += 40
 
-  const cleanCh = chapterTitle
+  const cleanCh = cleanStandaloneTitle(chapterTitle)
     .toLowerCase()
-    .replace(/^\d+[\s._:-]+/, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -130,36 +172,66 @@ export function scoreWikisourceHit(
   return score
 }
 
-/** Build ordered Wikisource page candidates to try silently for a chapter. */
+/** Build ordered exact Wikisource page list for a chapter (supports special overrides, ranges, standalone titles). */
+export function resolveExactWikisourcePages(
+  book: AudiobookEntry,
+  chapter: AudiobookChapter,
+  chapterIdx: number,
+): string[] {
+  const special = book.wikisourceSpecial?.[chapterIdx]
+  if (special !== undefined) return [...special]
+
+  if (book.wikisourceTemplate === 'standalone') {
+    const clean = cleanStandaloneTitle(chapter.title)
+    return clean ? [clean] : []
+  }
+
+  if (book.wikisourceTemplate) {
+    const range = parseChapterRange(chapter.title, chapter.filename)
+    if (range) {
+      const pages: string[] = []
+      for (let num = range[0]; num <= range[1]; num++) {
+        pages.push(renderWikisourceTemplate(book.wikisourceTemplate, num))
+      }
+      return pages
+    }
+    const chNum = parseChapterNumber(chapter.title, chapterIdx)
+    return [renderWikisourceTemplate(book.wikisourceTemplate, chNum)]
+  }
+
+  return []
+}
+
+/** Build fallback deduplicated chapter title candidates (used when no exact template exists). */
 export function buildChapterTitleCandidates(
   book: AudiobookEntry,
   chapter: AudiobookChapter,
   chapterIdx: number,
 ): string[] {
+  const exact = resolveExactWikisourcePages(book, chapter, chapterIdx)
+  if (exact.length > 0) return exact
+
   const candidates: string[] = []
   const add = (t: string): void => {
     const clean = t.trim()
     if (clean && !candidates.includes(clean)) candidates.push(clean)
   }
-
+  const chNum = parseChapterNumber(chapter.title, chapterIdx)
   if (book.wikisourceHint) {
-    for (const c of expandWikisourceHint(book.wikisourceHint, chapterIdx, chapter.title)) {
+    for (const c of expandWikisourceHint(book.wikisourceHint, chNum - 1, chapter.title)) {
       add(c)
     }
   }
-
-  const num = chapterIdx + 1
-  add(`${book.title}/Chapter ${num}`)
-  add(`${book.title}/Chapter ${toRoman(num)}`)
-  add(`${book.title}/Book ${toRoman(num)}`)
+  add(`${book.title}/Chapter ${chNum}`)
+  add(`${book.title}/Book ${toRoman(chNum)}`)
   return candidates
 }
 
 function isUsableProse(text: string): boolean {
   const trimmed = text.trim()
-  if (trimmed.length < 220) return false
+  if (trimmed.length < 200) return false
   const words = trimmed.split(/\s+/).filter(Boolean)
-  return words.length >= 45
+  return words.length >= 40
 }
 
 /** Silently resolve the best public-domain ground-truth text for an audiobook chapter. */
@@ -178,26 +250,24 @@ export async function resolveChapterText(
   }
   if (signal?.aborted) return null
 
-  // 2. Direct candidate lookup on Wikisource (fast & exact for curated classics).
-  //    Supports multi-section MP3 chapters like Art of War's "1 Laying Plans - 2 Waging War"!
-  const range = parseChapterRange(chapter.title, chapter.filename)
-  if (range && book.wikisourceHint) {
+  // 2. Exact curated Wikisource page(s) — single-shot, zero speculative spam, zero 429s!
+  if (book.wikisourceSpecial && chapterIdx in book.wikisourceSpecial && book.wikisourceSpecial[chapterIdx]!.length === 0) {
+    return null
+  }
+  const exactPages = resolveExactWikisourcePages(book, chapter, chapterIdx)
+  if (exactPages.length > 0) {
     const parts: string[] = []
     const labels: string[] = []
-    for (let num = range[0]; num <= range[1]; num++) {
+    for (const page of exactPages) {
       if (signal?.aborted) return null
-      const sectionCandidates = expandWikisourceHint(book.wikisourceHint, num - 1, chapter.title)
-      for (const title of sectionCandidates) {
-        try {
-          const text = await fetchWikisourcePage(title, signal)
-          if (isUsableProse(text)) {
-            parts.push(text)
-            labels.push(title)
-            break
-          }
-        } catch {
-          // Try next numeral variant silently.
+      try {
+        const text = await fetchWikisourcePage(page, signal)
+        if (isUsableProse(text)) {
+          parts.push(text)
+          labels.push(page)
         }
+      } catch (err) {
+        if (isRateLimited(err)) return null
       }
     }
     if (parts.length > 0) {
@@ -206,57 +276,37 @@ export async function resolveChapterText(
       await putCachedText({ text: combined, title: label, source: 'wikisource' }, book.id, chapter.filename)
       return { text: combined, title: label, source: 'wikisource' }
     }
+    // If a curated book's exact page missed (e.g. Meditations Intro), fall through to optional Archive.org txt only.
+    if (book.wikisourceTemplate) return null
   }
 
-  const candidates = buildChapterTitleCandidates(book, chapter, chapterIdx)
-  for (const title of candidates) {
-    if (signal?.aborted) return null
-    try {
-      const text = await fetchWikisourcePage(title, signal)
-      if (isUsableProse(text)) {
-        await putCachedText({ text, title, source: 'wikisource' }, book.id, chapter.filename)
-        return { text, title, source: 'wikisource' }
-      }
-    } catch {
-      // Try next candidate silently.
-    }
-  }
+  // 3. Conservative Wikisource search fallback for arbitrary searched Archive.org books.
+  const chNum = parseChapterNumber(chapter.title, chapterIdx)
+  const query = `${book.title} Chapter ${chNum}`
+  try {
+    const hits = await searchWikisource(query, signal)
+    const ranked = hits
+      .map((hit) => ({ hit, score: scoreWikisourceHit(hit, book.title, chapter.title, chapterIdx) }))
+      .filter((item) => item.score >= 30)
+      .sort((a, b) => b.score - a.score)
 
-  // 3. Wikisource search fallback for any arbitrary Archive.org search result.
-  const queries = [
-    `${book.title} Chapter ${chapterIdx + 1}`,
-    chapter.title && !/^chapter\s+\d+$/i.test(chapter.title.trim())
-      ? `${book.title} ${chapter.title.replace(/^\d+[\s._:-]+/, '').slice(0, 40)}`
-      : '',
-  ].filter(Boolean)
-
-  for (const q of queries) {
-    if (signal?.aborted) return null
-    try {
-      const hits = await searchWikisource(q, signal)
-      const ranked = hits
-        .map((hit) => ({ hit, score: scoreWikisourceHit(hit, book.title, chapter.title, chapterIdx) }))
-        .filter((item) => item.score >= 30)
-        .sort((a, b) => b.score - a.score)
-
-      for (const item of ranked.slice(0, 2)) {
-        if (signal?.aborted) return null
-        try {
-          const text = await fetchWikisourcePage(item.hit.title, signal)
-          if (isUsableProse(text)) {
-            await putCachedText({ text, title: item.hit.title, source: 'wikisource' }, book.id, chapter.filename)
-            return { text, title: item.hit.title, source: 'wikisource' }
-          }
-        } catch {
-          // Try next hit silently.
+    for (const item of ranked.slice(0, 1)) {
+      if (signal?.aborted) return null
+      try {
+        const text = await fetchWikisourcePage(item.hit.title, signal)
+        if (isUsableProse(text)) {
+          await putCachedText({ text, title: item.hit.title, source: 'wikisource' }, book.id, chapter.filename)
+          return { text, title: item.hit.title, source: 'wikisource' }
         }
+      } catch (err) {
+        if (isRateLimited(err)) return null
       }
-    } catch {
-      // Continue silently.
     }
+  } catch (err) {
+    if (isRateLimited(err)) return null
   }
 
-  // 4. Optional Archive.org sibling full-text file (only if present & substantial).
+  // 4. Optional Archive.org sibling full-text file (>= 8 KB).
   if (chapter.textUrl && !signal?.aborted) {
     try {
       const res = await fetch(chapter.textUrl, { signal })
@@ -268,7 +318,7 @@ export async function resolveChapterText(
         }
       }
     } catch {
-      // Silent fallback to Whisper-only or ambient visualizer.
+      // Silent fallback to Whisper-only.
     }
   }
 

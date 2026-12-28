@@ -33,6 +33,7 @@ import {
 } from './storage'
 import { buildBeatCues, formatClock } from './sync'
 import { BackgroundSyncEngine, type SyncBadgeState } from './transcribe'
+import { DAY_CYCLE_SECONDS } from './worldArt'
 
 // DOM references
 const canvas = document.querySelector<HTMLCanvasElement>('#diggity-canvas')!
@@ -131,6 +132,8 @@ let syncProgressPct = 0
 let hasRealCues = false
 let isScrubbing = false
 let lastBookmarkSaveAt = 0
+// Start in Golden Hour (~16:20) so listeners experience Sunset → Lantern Twilight → Aurora Midnight quickly!
+let worldCycleSec = DAY_CYCLE_SECONDS * 0.43
 const bestByMode = new Map<PlayMode, number>()
 
 const sfx = new SfxEngine()
@@ -784,6 +787,9 @@ window.addEventListener('keydown', (e) => {
     sfx.setEnabled(sfxEnabled)
     savePrefs({ sfxEnabled })
     syncControls()
+  } else if (e.code === 'KeyT') {
+    // Jump ahead through Dawn → Noon → Golden → Sunset → Twilight → Midnight anytime!
+    worldCycleSec = (worldCycleSec + DAY_CYCLE_SECONDS / 6) % DAY_CYCLE_SECONDS
   } else if (e.key === '[' && hasLoadedAudio()) {
     audioPlayer.skip(-15)
     syncPlayerDock()
@@ -811,6 +817,7 @@ let lastUiSync = 0
 function loop(now: number): void {
   const dt = (now - lastTime) / 1000
   lastTime = now
+  worldCycleSec = (worldCycleSec + Math.min(0.1, Math.max(0, dt))) % DAY_CYCLE_SECONDS
 
   const snap = audioPlayer.sample()
   const isAudio = hasLoadedAudio()
@@ -886,6 +893,7 @@ function loop(now: number): void {
 
   renderFrame(ctx, state, {
     themeId,
+    worldPhase: worldCycleSec / DAY_CYCLE_SECONDS,
     energy: snap.energy,
     bands: snap.bands,
     showCaptions,
