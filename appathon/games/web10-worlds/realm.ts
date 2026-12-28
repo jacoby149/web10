@@ -10,8 +10,8 @@ import type { Web10Client, Web10User } from '../../shared/web10-sdk'
 import { parseChatWire, type ChatMessage } from './chat'
 import { readRuns, type Run } from './ledger'
 import {
-  canBuildInDimension, canManageMembers, makeOverworld, readDimensions, readPortals,
-  type DimensionAccess, type DimensionSpec, type Portal, type WorldRole,
+  canBuildInDimension, canManageMembers, makeOverworld, readDimensions, readPortals, readWarps,
+  type DimensionAccess, type DimensionSpec, type Portal, type Warp, type WorldRole,
 } from './multiverse'
 import { TERRAIN_VERSION } from './terrain'
 import { validSeed } from './world'
@@ -36,13 +36,13 @@ const ROLES = [
 export type Role = WorldRole
 export interface Plan {
   name: string; seed: number; blocks: number
-  dimensions?: DimensionSpec[]; portals?: Portal[]
+  dimensions?: DimensionSpec[]; portals?: Portal[]; warps?: Warp[]
 }
 export interface Card extends Plan {
   gid: string; doc: string; owner: string
   mods: string[]; builders: string[]
   publicBuild: boolean; discoverable: boolean
-  dimensions: DimensionSpec[]; portals: Portal[]
+  dimensions: DimensionSpec[]; portals: Portal[]; warps: Warp[]
   at: number
 }
 export interface Row { doc: string; author: string; kind: string; at: string; age: number; label: string }
@@ -78,6 +78,7 @@ export function readCard(doc: { doc_id: string; author_key?: string; body: unkno
     discoverable: body.discoverable === true,
     dimensions,
     portals: readPortals(body.portals, dimensions),
+    warps: readWarps(body.warps, dimensions),
   }
 }
 
@@ -155,16 +156,17 @@ export class Realm {
       publicBuild: false, discoverable: false,
       dimensions: plan.dimensions ?? [makeOverworld(plan.seed)],
       portals: plan.portals ?? [],
+      warps: plan.warps ?? [],
       at: Date.now(),
     }
     card.doc = (await this.client!.create(SERVICE, this.cardBody(card), { groups: [gid] })).doc_id
     return card
   }
 
-  private cardBody({ gid, name, seed, blocks, mods, builders, publicBuild, discoverable, dimensions, portals, at }: Card): Record<string, unknown> {
+  private cardBody({ gid, name, seed, blocks, mods, builders, publicBuild, discoverable, dimensions, portals, warps, at }: Card): Record<string, unknown> {
     return {
       kind: 'world', v: 1, tags: ['world'], world: gid, name, seed, terrain: TERRAIN_VERSION,
-      blocks, mods, builders, publicBuild, discoverable, dimensions, portals, at,
+      blocks, mods, builders, publicBuild, discoverable, dimensions, portals, warps, at,
     }
   }
   async saveCard(card: Card): Promise<void> { await this.client!.update(card.doc, this.cardBody(card)) }

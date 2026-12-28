@@ -13,6 +13,10 @@ export type Command =
   | { kind: 'rg-info' }
   | { kind: 'rg-set'; access: DimensionAccess }
   | { kind: 'perms' }
+  | { kind: 'setwarp'; name: string }
+  | { kind: 'warp'; name: string }
+  | { kind: 'warps' }
+  | { kind: 'delwarp'; name: string }
   | { kind: 'explore' }
   | { kind: 'tp'; player: string }
   | { kind: 'unknown'; raw: string; message: string }
@@ -20,6 +24,10 @@ export type Command =
 export const HELP_LINES: readonly string[] = [
   'Commands:',
   '/help — Show this list',
+  '/setwarp <name> — Save a named teleport point here',
+  '/warp <name> — Teleport to a named warp',
+  '/warps — List all named warps',
+  '/delwarp <name> — Delete a named warp',
   '/mv list — List Multiverse worlds',
   '/mv create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]',
   '/mv tp <world> — Jump to a Multiverse world',
@@ -86,6 +94,19 @@ export function parseCommand(raw: string): Command | null {
     return { kind: 'unknown', raw: trimmed, message: 'Usage: /rg [builders|mods|locked]' }
   }
 
+  if (head === 'setwarp') {
+    const name = rest.join(' ').trim().slice(0, 32)
+    return name ? { kind: 'setwarp', name } : { kind: 'unknown', raw: trimmed, message: 'Usage: /setwarp <name>' }
+  }
+  if (head === 'warp') {
+    const name = rest.join(' ').trim().slice(0, 32)
+    return name ? { kind: 'warp', name } : { kind: 'warps' }
+  }
+  if (head === 'warps') return { kind: 'warps' }
+  if (head === 'delwarp' || head === 'rmwarp') {
+    const name = rest.join(' ').trim().slice(0, 32)
+    return name ? { kind: 'delwarp', name } : { kind: 'unknown', raw: trimmed, message: 'Usage: /delwarp <name>' }
+  }
   if (head === 'lp' || head === 'perms' || head === 'permissions' || head === 'invite') return { kind: 'perms' }
   if (head === 'explore' || head === 'worlds') return { kind: 'explore' }
   if (head === 'tp') {

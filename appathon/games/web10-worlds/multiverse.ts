@@ -35,6 +35,18 @@ export interface Portal {
   y: number
   z: number
   toDim: string
+  name?: string
+}
+
+export interface Warp {
+  id: string
+  name: string
+  dim: string
+  x: number
+  y: number
+  z: number
+  yaw: number
+  pitch: number
 }
 
 export const OVERWORLD_ID = 'overworld'
@@ -42,6 +54,7 @@ const DIM_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/
 const PORTAL_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/
 const MAX_DIMENSIONS = 24
 const MAX_PORTALS = 200
+const MAX_WARPS = 200
 
 export const validDimensionId = (value: unknown): value is string =>
   typeof value === 'string' && DIM_ID_RE.test(value)
@@ -103,9 +116,50 @@ export function readPortals(raw: unknown, dims: readonly DimensionSpec[]): Porta
     if (!known.has(item.fromDim) || !known.has(item.toDim)) continue
     if (![item.x, item.y, item.z].every((v) => typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= 1_000_000)) continue
     seen.add(item.id)
-    out.push({ id: item.id, fromDim: item.fromDim, x: item.x!, y: item.y!, z: item.z!, toDim: item.toDim })
+    const label = cleanDimensionName(item.name)
+    out.push({ id: item.id, fromDim: item.fromDim, x: item.x!, y: item.y!, z: item.z!, toDim: item.toDim, ...label ? { name: label } : {} })
   }
   return out
+}
+
+/** Validates untrusted named warp lists from localStorage or web10 cards. Drops dangling dims and duplicate names. */
+export function readWarps(raw: unknown, dims: readonly DimensionSpec[]): Warp[] {
+  if (!Array.isArray(raw)) return []
+  const known = new Set(dims.map((d) => d.id))
+  const seenIds = new Set<string>()
+  const seenNames = new Set<string>()
+  const out: Warp[] = []
+  for (const entry of raw) {
+    if (out.length >= MAX_WARPS || !entry || typeof entry !== 'object') continue
+    const item = entry as Partial<Warp>
+    if (typeof item.id !== 'string' || !PORTAL_ID_RE.test(item.id) || seenIds.has(item.id)) continue
+    const name = cleanDimensionName(item.name)
+    const nameKey = name.toLowerCase()
+    if (!name || seenNames.has(nameKey)) continue
+    if (!validDimensionId(item.dim) || !known.has(item.dim)) continue
+    if (![item.x, item.y, item.z, item.yaw, item.pitch].every((v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1_000_000)) continue
+    seenIds.add(item.id)
+    seenNames.add(nameKey)
+    out.push({
+      id: item.id,
+      name,
+      dim: item.dim,
+      x: Math.round(item.x! * 100) / 100,
+      y: Math.round(item.y! * 100) / 100,
+      z: Math.round(item.z! * 100) / 100,
+      yaw: Math.round(item.yaw! * 1000) / 1000,
+      pitch: Math.round(item.pitch! * 1000) / 1000,
+    })
+  }
+  return out
+}
+
+export function findWarp(warps: readonly Warp[], query: string): Warp | null {
+  const q = query.trim().toLowerCase()
+  if (!q) return null
+  return warps.find((w) => w.name.toLowerCase() === q)
+    ?? warps.find((w) => w.name.toLowerCase().includes(q))
+    ?? null
 }
 
 /** Finds a portal occupying the player's body position (2 blocks tall doorway). */

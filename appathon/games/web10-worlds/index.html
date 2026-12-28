@@ -119,6 +119,12 @@
           </div>
           <button class="btn sun" type="submit">Create world</button>
         </form>
+        <h3 class="subhead" id="warps-head">Warps</h3>
+        <ul class="portals" id="warps-list" aria-label="Named warps"></ul>
+        <form class="warp-form" id="warp-form">
+          <input class="line" id="warp-name" maxlength="32" placeholder="Warp name (e.g. Base)" aria-label="New warp name" autocomplete="off" />
+          <button class="btn" type="submit">Set warp here</button>
+        </form>
         <h3 class="subhead" id="portals-head" hidden>Portals</h3>
         <ul class="portals" id="portals-list" aria-label="Placed portals"></ul>
       </div>
@@ -148,6 +154,8 @@
       <h2 id="portal-title">Place portal</h2>
       <p class="small">Walk through this doorway to jump to the linked Multiverse world.</p>
       <form id="portal-form">
+        <label class="small" for="portal-label">Portal name (optional)</label>
+        <input class="line" id="portal-label" maxlength="32" placeholder="e.g. North Gate" aria-label="Portal name (optional)" autocomplete="off" />
         <label class="small" for="portal-dest">Destination world</label>
         <select class="line" id="portal-dest" aria-label="Destination world"></select>
         <div id="portal-new" hidden>

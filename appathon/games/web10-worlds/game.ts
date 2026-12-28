@@ -8,9 +8,9 @@ import { Ledger, unpack, type ChunkChange, type Mark, type Run } from './ledger'
 import { Light } from './light'
 import { meshChunk } from './mesh'
 import {
-  ACCESS_LABELS, canBuildInDimension, cleanDimensionName, DIMENSION_ACCESS_LEVELS, dimensionSlug, makeOverworld,
-  OVERWORLD_ID, portalAt, portalAtCell, readDimensions, readPortals, STYLE_LABELS,
-  type DimensionAccess, type DimensionSpec, type DimensionStyle, type Portal,
+  ACCESS_LABELS, canBuildInDimension, cleanDimensionName, DIMENSION_ACCESS_LEVELS, dimensionSlug, findWarp, makeOverworld,
+  OVERWORLD_ID, portalAt, portalAtCell, readDimensions, readPortals, readWarps, STYLE_LABELS,
+  type DimensionAccess, type DimensionSpec, type DimensionStyle, type Portal, type Warp,
 } from './multiverse'
 import { Online, type Net } from './online'
 import { canBuild, cleanName, groupFrom, joinCode, ownerOf, type Card, type DirectoryPerson, type Role } from './realm'
@@ -60,6 +60,7 @@ let world: World, light: Light, ledger: Ledger
 /** Multiverse state for the active world. */
 let dimensions: DimensionSpec[] = []
 let portals: Portal[] = []
+let warps: Warp[] = []
 let activeDimId = OVERWORLD_ID
 const dimStates = new Map<string, { world: World; ledger: Ledger; pose: store.Pose | null }>()
 let portalCooldown = 0
@@ -159,6 +160,7 @@ function enter({ seed, slot = '', dim: wantedDim = OVERWORLD_ID, hour: wanted = 
   lastSavedKey = ''
   dimensions = readDimensions(card?.dimensions?.length ? card.dimensions : saved?.dims, seed)
   portals = readPortals(card?.portals?.length ? card.portals : saved?.portals, dimensions)
+  warps = readWarps(card?.warps?.length ? card.warps : saved?.warps, dimensions)
   dimStates.clear()
   const overworldSpec = dimensions[0]!
   const overworldEdits = (file ?? saved?.document)?.edits ?? []
@@ -361,13 +363,13 @@ function touched(): void {
   refresh()
 }
 
-const poseKey = (): string => `${activeDimId}:${body.position.map((v) => Math.round(v * 100) / 100).join(',')}:${yaw.toFixed(2)}:${pitch.toFixed(2)}:${Number(body.flying)}:${hour}:${changed}:${title}:${dimensions.length}:${portals.length}`
+const poseKey = (): string => `${activeDimId}:${body.position.map((v) => Math.round(v * 100) / 100).join(',')}:${yaw.toFixed(2)}:${pitch.toFixed(2)}:${Number(body.flying)}:${hour}:${changed}:${title}:${dimensions.length}:${portals.length}:${warps.length}`
 
 function keep(): void {
   clearTimeout(saveTimer)
   saveTimer = 0
   if (!world || !storage) return
-  if (!changed && !online.net && !persistLocal && dimensions.length <= 1 && !portals.length) { store.forget(storage, dimensions[0]?.seed ?? world.seed, slot0); return }
+  if (!changed && !online.net && !persistLocal && dimensions.length <= 1 && !portals.length && !warps.length) { store.forget(storage, dimensions[0]?.seed ?? world.seed, slot0); return }
   const currentState = dimStates.get(activeDimId)
   const activePose: store.Pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
   if (currentState) currentState.pose = activePose
@@ -389,6 +391,7 @@ function keep(): void {
     net: online.net,
     dims: dimensions,
     portals,
+    warps,
     extraDims,
   }, slot0)
   if (ok) lastSavedKey = poseKey()
@@ -438,12 +441,13 @@ const online: Online = new Online({
   incoming,
   own: () => (dimStates.get(OVERWORLD_ID)?.ledger ?? ledger).own(),
   adopt: (marks) => (dimStates.get(OVERWORLD_ID)?.ledger ?? ledger).adopt(marks),
-  plan: () => ({ name: title, seed: dimensions[0]?.seed ?? world.seed, blocks: changed, dimensions, portals }),
+  plan: () => ({ name: title, seed: dimensions[0]?.seed ?? world.seed, blocks: changed, dimensions, portals, warps }),
   settled: (_net: Net, card: Card) => {
     title = card.name
     if (card.owner !== online.me?.username) {
       dimensions = readDimensions(card.dimensions, dimensions[0]?.seed ?? world.seed)
       portals = readPortals(card.portals, dimensions)
+      warps = readWarps(card.warps, dimensions)
     }
     keep()
     writeUrl(false)
@@ -589,8 +593,49 @@ function commit(aim: Aim): void {
   cancelCorner()
 }
 
+function saveWarp(rawName: string): Warp | null {
+  const name = cleanDimensionName(rawName)
+  if (!name) return null
+  const existing = warps.find((w) => w.name.toLowerCase() === name.toLowerCase())
+  const warp: Warp = {
+    id: existing?.id ?? crypto.randomUUID().slice(0, 12),
+    name,
+    dim: activeDimId,
+    x: Math.round(body.position[0] * 100) / 100,
+    y: Math.round(body.position[1] * 100) / 100,
+    z: Math.round(body.position[2] * 100) / 100,
+    yaw: Math.round(yaw * 1000) / 1000,
+    pitch: Math.round(pitch * 1000) / 1000,
+  }
+  warps = [...warps.filter((w) => w.id !== warp.id), warp]
+  if (online.net) { online.net.pending = true; online.saveSoon(0) }
+  persistLocal = true
+  keep()
+  return warp
+}
+
+function goToWarp(warp: Warp): void {
+  if (warp.dim !== activeDimId) switchDimension(warp.dim, true)
+  body.position = [warp.x, warp.y, warp.z]
+  body.velocity = [0, 0, 0]
+  yaw = warp.yaw
+  pitch = warp.pitch
+  portalCooldown = 1.8
+  syncChunks(true)
+  freeBody()
+  toast(`Warped to ${warp.name}`)
+}
+
+function deleteWarp(warp: Warp): void {
+  warps = warps.filter((w) => w.id !== warp.id)
+  if (online.net) { online.net.pending = true; online.saveSoon(0) }
+  persistLocal = true
+  keep()
+}
+
 function openPortalDialog(spot: Cell): void {
   pendingPortalSpot = spot
+  $<HTMLInputElement>('#portal-label').value = ''
   const dest = $<HTMLSelectElement>('#portal-dest')
   const options = dimensions
     .filter((d) => d.id !== activeDimId)
@@ -617,15 +662,17 @@ $('#portal-form').addEventListener('submit', (event) => {
     dimensions = [...dimensions, { id, name: rawName, seed: randomSeed(), style, access: 'builders' }]
     toDim = id
   }
+  const label = cleanDimensionName($<HTMLInputElement>('#portal-label').value)
   const [px, py, pz] = pendingPortalSpot
-  portals = [...portals.filter((p) => !(p.fromDim === activeDimId && p.x === px && p.y === py && p.z === pz)), { id: crypto.randomUUID().slice(0, 12), fromDim: activeDimId, x: px, y: py, z: pz, toDim }]
+  const placed: Portal = { id: crypto.randomUUID().slice(0, 12), fromDim: activeDimId, x: px, y: py, z: pz, toDim, ...label ? { name: label } : {} }
+  portals = [...portals.filter((p) => !(p.fromDim === activeDimId && p.x === px && p.y === py && p.z === pz)), placed]
   pendingPortalSpot = null
   if (online.net) { online.net.pending = true; online.saveSoon(0) }
   persistLocal = true
   keep()
   portalDialog.close()
   const destName = dimensions.find((d) => d.id === toDim)?.name ?? toDim
-  toast(`Portal linked to ${destName}`)
+  toast(label ? `Portal "${label}" linked to ${destName}` : `Portal linked to ${destName}`)
 })
 
 function act(dig: boolean): void {
@@ -1248,6 +1295,33 @@ function fillRealms(): void {
     return li
   }))
   $('#realm-form').hidden = !isOwner
+  $('#warps-list').replaceChildren(...warps.map((warp) => {
+    const li = document.createElement('li')
+    const dimName = dimensions.find((d) => d.id === warp.dim)?.name ?? warp.dim
+    const meta = document.createElement('div')
+    meta.className = 'portal-meta'
+    const strong = document.createElement('strong')
+    strong.textContent = warp.name
+    const small = document.createElement('small')
+    small.textContent = `${dimName} · ${Math.round(warp.x)}, ${Math.round(warp.y)}, ${Math.round(warp.z)}`
+    meta.append(strong, small)
+    const go = document.createElement('button')
+    go.type = 'button'
+    go.className = 'btn ghost'
+    go.textContent = 'Go'
+    go.addEventListener('click', () => { menu.close(); goToWarp(warp) })
+    li.append(meta, go)
+    if (isOwner || mayBuildHere()) {
+      const del = button(`Delete warp ${warp.name}`, '&times;', false, () => {
+        deleteWarp(warp)
+        fillRealms()
+      })
+      del.className = 'btn ghost'
+      li.append(del)
+    }
+    return li
+  }))
+  $('#warp-form').hidden = !(isOwner || mayBuildHere())
   $('#portals-head').hidden = !portals.length
   $('#portals-list').replaceChildren(...portals.map((portal) => {
     const li = document.createElement('li')
@@ -1256,7 +1330,7 @@ function fillRealms(): void {
     const meta = document.createElement('div')
     meta.className = 'portal-meta'
     const strong = document.createElement('strong')
-    strong.textContent = `${fromName} → ${toName}`
+    strong.textContent = portal.name ? `${portal.name} (${fromName} → ${toName})` : `${fromName} → ${toName}`
     const small = document.createElement('small')
     small.textContent = `${portal.x}, ${portal.y}, ${portal.z}`
     meta.append(strong, small)
@@ -1296,6 +1370,16 @@ $('#realm-form').addEventListener('submit', (event) => {
   keep()
   fillRealms()
   toast(`Created ${rawName}`)
+})
+
+$('#warp-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const input = $<HTMLInputElement>('#warp-name')
+  const saved = saveWarp(input.value)
+  if (!saved) return
+  input.value = ''
+  fillRealms()
+  toast(`Saved warp ${saved.name}`)
 })
 
 let exploreTurn = 0
@@ -1448,6 +1532,38 @@ function runChatCommand(raw: string): boolean {
       keep()
       refresh()
       pushSysLines([`Set WorldGuard rule for ${cur.name} to: ${ACCESS_LABELS[cur.access]}.`])
+      break
+    }
+    case 'setwarp': {
+      if (!isOwner && !mayBuildHere()) { pushSysLines(['You do not have permission to set warps here.']); break }
+      const saved = saveWarp(cmd.name)
+      if (!saved) { pushSysLines(['Usage: /setwarp <name>']); break }
+      pushSysLines([`Saved warp "${saved.name}" in ${activeDim().name} at ${Math.round(saved.x)}, ${Math.round(saved.y)}, ${Math.round(saved.z)}.`])
+      break
+    }
+    case 'warp': {
+      const target = findWarp(warps, cmd.name)
+      if (!target) { pushSysLines([`No warp named "${cmd.name}". Try /warps.`]); break }
+      closeChat()
+      goToWarp(target)
+      break
+    }
+    case 'warps':
+      if (!warps.length) { pushSysLines(['No warps set yet. Stand somewhere and run /setwarp <name>.']); break }
+      pushSysLines([
+        'Warps:',
+        ...warps.map((w) => {
+          const dimName = dimensions.find((d) => d.id === w.dim)?.name ?? w.dim
+          return `• ${w.name} — ${dimName} (${Math.round(w.x)}, ${Math.round(w.y)}, ${Math.round(w.z)})`
+        }),
+      ])
+      break
+    case 'delwarp': {
+      if (!isOwner && !mayBuildHere()) { pushSysLines(['You do not have permission to remove warps here.']); break }
+      const target = findWarp(warps, cmd.name)
+      if (!target) { pushSysLines([`No warp named "${cmd.name}". Try /warps.`]); break }
+      deleteWarp(target)
+      pushSysLines([`Deleted warp "${target.name}".`])
       break
     }
     case 'perms':

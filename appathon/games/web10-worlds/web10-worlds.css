@@ -266,6 +266,8 @@ summary { min-height: 44px; padding-top: 12px; font-weight: 600; cursor: pointer
 .realms .realm-meta small, .portals .portal-meta small { font-size: 12px; opacity: 0.78; }
 .realms select.line { width: auto; min-height: 36px; font-size: 13px; padding: 0 8px; }
 dialog .realm-form { display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 8px; margin-bottom: 12px; }
+dialog .warp-form { display: flex; gap: 8px; margin-bottom: 12px; }
+dialog .warp-form .btn { flex: none; }
 .realm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .subhead { margin: 12px 0 6px; font-size: 15px; }
 .invite-suggest { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }

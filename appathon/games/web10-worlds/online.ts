@@ -166,6 +166,7 @@ export class Online {
             name: plan.name,
             ...plan.dimensions ? { dimensions: plan.dimensions } : {},
             ...plan.portals ? { portals: plan.portals } : {},
+            ...plan.warps ? { warps: plan.warps } : {},
           }))
         }
         net.pending = visit === this.visit && edits !== this.edits

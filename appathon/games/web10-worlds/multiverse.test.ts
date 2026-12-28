@@ -3,11 +3,13 @@ import {
   canBuildInDimension,
   canManageMembers,
   dimensionSlug,
+  findWarp,
   makeOverworld,
   portalAt,
   portalAtCell,
   readDimensions,
   readPortals,
+  readWarps,
 } from './multiverse'
 
 describe('multiverse dimensions and portals', () => {
@@ -59,5 +61,19 @@ describe('multiverse dimensions and portals', () => {
     expect(canBuildInDimension(open, 'stranger', 'mods')).toBe(false)
     expect(canBuildInDimension(open, 'stranger', 'locked')).toBe(false)
     expect(canBuildInDimension(open, undefined, 'builders')).toBe(false)
+  })
+
+  it('validates named warps, drops dangling dims/dupes, and finds case-insensitively', () => {
+    const dims = [makeOverworld(7), { id: 'studio', name: 'Studio', seed: 42, style: 'flat' as const, access: 'builders' as const }]
+    const warps = readWarps([
+      { id: 'w1', name: 'Base', dim: 'overworld', x: 10.123, y: 20, z: -5.456, yaw: 1.5, pitch: -0.1 },
+      { id: 'w2', name: 'base', dim: 'overworld', x: 0, y: 20, z: 0, yaw: 0, pitch: 0 },
+      { id: 'w3', name: 'Nowhere', dim: 'missing', x: 0, y: 20, z: 0, yaw: 0, pitch: 0 },
+      { id: 'w4', name: 'North Gate', dim: 'studio', x: 2, y: 15, z: 3, yaw: 0, pitch: 0 },
+    ], dims)
+    expect(warps).toHaveLength(2)
+    expect(findWarp(warps, 'BASE')?.id).toBe('w1')
+    expect(findWarp(warps, 'north')?.dim).toBe('studio')
+    expect(findWarp(warps, 'nope')).toBeNull()
   })
 })

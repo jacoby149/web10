@@ -1,5 +1,5 @@
 import { readRuns, type Run } from './ledger'
-import { readDimensions, readPortals, type DimensionSpec, type Portal } from './multiverse'
+import { readDimensions, readPortals, readWarps, type DimensionSpec, type Portal, type Warp } from './multiverse'
 import type { Net } from './online'
 import type { Hour } from './sky'
 import { FORMAT, parseWorld, validSeed, type Cell, type EditRun, type WorldDocument } from './world'
@@ -16,6 +16,7 @@ export interface Saved {
   net?: Net | null
   dims?: DimensionSpec[]
   portals?: Portal[]
+  warps?: Warp[]
   extraDims?: SavedDim[]
 }
 export interface Listing extends Place {
@@ -106,6 +107,7 @@ export function load(storage: Storage, seed: number, slot = ''): Saved | null {
       const dims = readDimensions(value.dims, parsed.document.seed)
       saved.dims = dims
       if (Array.isArray(value.portals)) saved.portals = readPortals(value.portals, dims)
+      if (Array.isArray(value.warps)) saved.warps = readWarps(value.warps, dims)
     }
     if (Array.isArray(value.extraDims)) {
       saved.extraDims = value.extraDims.filter((d): d is SavedDim => Boolean(d && typeof d.id === 'string' && Array.isArray(d.edits))).map((d) => ({
