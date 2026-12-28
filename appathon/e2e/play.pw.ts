@@ -427,6 +427,28 @@ test('Tetris: drop, pause, restart; an Escaped confirm keeps the game', async ({
   await expect(page.locator('#tetris-overlay')).toBeHidden()
 })
 
+test('Tetris: after closing Scores or Help, Space drops the piece instead of reopening the dialog', async ({ page }) => {
+  await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
+  await page.goto('/games/tetris/')
+  const score = page.locator('#tetris-score')
+  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await expect(page.locator('#scores-dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#scores-dialog')).toBeHidden()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#scores-dialog')).toBeHidden()
+  await expect(score).not.toHaveText('0')
+
+  const before = Number(await score.textContent())
+  await page.getByRole('button', { name: 'How to play' }).click()
+  await expect(page.locator('#help')).toBeVisible()
+  await page.locator('#help').getByRole('button', { name: 'Play' }).click()
+  await expect(page.locator('#help')).toBeHidden()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#help')).toBeHidden()
+  await expect.poll(async () => Number(await score.textContent())).toBeGreaterThan(before)
+})
+
 test('Tetris: holding a direction slides the piece', async ({ page }) => {
   await page.goto('/games/tetris/')
   const down = (await page.getByRole('button', { name: 'Soft drop' }).boundingBox())!

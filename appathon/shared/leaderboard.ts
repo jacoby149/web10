@@ -946,6 +946,9 @@ export function initLeaderboard(): void {
   dialog.addEventListener('close', () => {
     const params = new URLSearchParams(location.search)
     if (params.has('scores') || params.has('score_mode')) setScoresParams(null, undefined, false)
+    const release = (): void => { if (document.activeElement === trophy) trophy.blur() }
+    release()
+    window.setTimeout(release, 0)
   })
   tabFollowing.addEventListener('click', () => { setScoresParams('following', selectedMode(), true); void refresh() })
   tabEveryone.addEventListener('click', () => { setScoresParams('everyone', selectedMode(), true); void refresh() })

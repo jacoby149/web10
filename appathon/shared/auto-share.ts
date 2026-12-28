@@ -127,6 +127,9 @@ export function createAutoShare(deps: AutoShareDeps): AutoShare {
     try {
       if (boardUser !== session.user) { boardUser = session.user; onBoard = undefined }
       if (onBoard === undefined) onBoard = await session.fetchStoredBest()
+      if (onBoard !== null && isNewBest(onBoard, best?.score, deps.direction)) {
+        remember({ score: onBoard, ...(candidate.mode ? { mode: candidate.mode } : {}) })
+      }
       if (!isNewBest(candidate.score, onBoard, deps.direction)) {
         if (pending === candidate) pending = null
         emit({ kind: 'not-better', score: candidate.score })
