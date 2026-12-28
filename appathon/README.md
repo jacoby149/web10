@@ -81,8 +81,10 @@ DreamCast RPG and Web10 Worlds are not on the board: they save worlds, not high 
 There is no "Save score" button. The dialog keeps **Sign in / Authorize**; once a
 player has signed in and approved `web10_game_scores` (`create`, `readAll`) plus
 `profile` (`readAll`) once, `shared/auto-share.ts` publishes a new personal best
-by itself. It watches the on-screen score every 1.5s (a DOM read, no network),
-records the best on the device, waits for the score to hold still for 6s, reads
+by itself (even on a fresh browser that holds the signed-in cookie and hasn't
+opened the dialog yet). It watches the on-screen score every 1.5s (a DOM read, no network),
+records the best on the device, shows a subtle theme-native **New best** pill
+(`Saving…` → `Saved to leaderboard`), waits for the score to hold still for 6s, reads
 the player's best on the board once per session, and writes only when the new
 score is strictly better (higher for points, lower for Minesweeper seconds).
 Signed-out players only keep the best on their device and send nothing.
