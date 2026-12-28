@@ -148,7 +148,11 @@ self.addEventListener('message', async (ev: MessageEvent<WorkerRequest>) => {
   const msg = ev.data
   if (!msg) return
   if (msg.type === 'cancel') {
-    if (msg.jobId >= activeJobId) activeJobId = msg.jobId + 1
+    const nextActive = msg.jobId + 1
+    if (nextActive > activeJobId) {
+      activeJobId = nextActive
+      console.log('[whisper-worker] cancelled job', { cancelledJobId: msg.jobId, activeJobId })
+    }
     return
   }
   if (msg.type === 'warmup') {
@@ -158,8 +162,11 @@ self.addEventListener('message', async (ev: MessageEvent<WorkerRequest>) => {
     return
   }
   if (msg.type !== 'transcribe') return
-  activeJobId = Math.max(activeJobId, msg.jobId)
-  if (msg.jobId < activeJobId) return
+  if (msg.jobId < activeJobId) {
+    console.log('[whisper-worker] skipping stale job before start', { jobId: msg.jobId, activeJobId, windowIndex: msg.windowIndex })
+    return
+  }
+  activeJobId = msg.jobId
 
   try {
     const asr = await getPipeline()

@@ -127,6 +127,7 @@ let activeAudiobook: AudiobookEntry | null = null
 let activeAudioChapters: AudiobookChapter[] = []
 let activeAudioChapterIdx = 0
 let activeIsLocalFile = false
+let openBookSeq = 0
 let syncBadge: SyncBadgeState = 'idle'
 let hasRealCues = false
 let isScrubbing = false
@@ -148,6 +149,10 @@ const audioPlayer = new AudiobookPlayer({
   onChapterEnd: () => {
     if (activeAudiobook && activeAudioChapterIdx + 1 < activeAudioChapters.length) {
       loadAudiobookChapter(activeAudioChapterIdx + 1, 0, true, activeIsLocalFile)
+    } else {
+      state.phase = 'finished'
+      sfx.finish()
+      syncHud()
     }
   },
 })
@@ -245,10 +250,11 @@ function syncPlayerDock(): void {
     back15Btn.disabled = false
     fwd30Btn.disabled = false
     scrubEl.disabled = false
-    playMainBtn.textContent = snap.status === 'playing' ? 'Pause' : snap.status === 'loading' ? '...' : 'Play'
+    playMainBtn.textContent = snap.status === 'playing' ? 'Pause' : snap.status === 'loading' ? '...' : snap.status === 'error' ? 'Retry' : 'Play'
 
     chapterSelect.hidden = activeAudioChapters.length <= 1
     sleepSelect.hidden = false
+    if (!snap.sleepEndOfChapter && snap.sleepRemainingSec === null) sleepSelect.value = '0'
 
     if (!isScrubbing) {
       scrubEl.max = String(Math.max(1, dur))
@@ -394,8 +400,17 @@ function loadAudiobookChapter(
   startSec = 0,
   autoPlay = true,
   isLocalFile = false,
+  targetBook?: AudiobookEntry,
+  targetChapters?: AudiobookChapter[],
 ): void {
-  if (!activeAudiobook || !activeAudioChapters[chapterIdx]) return
+  const nextBook = targetBook ?? activeAudiobook
+  const nextChapters = targetChapters ?? activeAudioChapters
+  if (!nextBook || !nextChapters[chapterIdx]) return
+  if (nextBook.suggestedTheme && !params.get('theme') && nextBook.id !== activeAudiobook?.id) {
+    applyTheme(nextBook.suggestedTheme)
+  }
+  activeAudiobook = nextBook
+  activeAudioChapters = nextChapters
   syncEngine.cancel()
   activeAudioChapterIdx = chapterIdx
   activeIsLocalFile = isLocalFile
@@ -403,6 +418,13 @@ function loadAudiobookChapter(
   syncBadge = 'preparing'
 
   const ch = activeAudioChapters[chapterIdx]!
+  console.log('[diggity] loading chapter', {
+    bookId: activeAudiobook.id,
+    chapterIndex: chapterIdx,
+    title: ch.title,
+    startSec,
+    isLocalFile,
+  })
   const dur = ch.durationSec > 0 ? ch.durationSec : 1800
   const cues = buildBeatCues(dur, 2.05)
 
@@ -431,20 +453,18 @@ function loadAudiobookChapter(
 }
 
 async function openAudiobook(book: AudiobookEntry, autoStart = false, forcedChapterIdx?: number): Promise<void> {
-  activeAudiobook = book
-  activeIsLocalFile = false
-  if (book.suggestedTheme && !params.get('theme')) applyTheme(book.suggestedTheme)
+  const seq = ++openBookSeq
   abChapterBox.hidden = false
   abList.hidden = true
   abSelectedTitle.textContent = `${book.title} — loading chapters...`
   abChapterList.innerHTML = ''
   try {
     const chapters = await fetchAudiobookChapters(book.id)
+    if (seq !== openBookSeq) return
     if (chapters.length === 0) {
       abSelectedTitle.textContent = `${book.title} — no MP3 chapters found`
       return
     }
-    activeAudioChapters = chapters
     abSelectedTitle.textContent = `${book.title} (${chapters.length} chapters)`
     const mark = loadBookmark(book.id)
 
@@ -452,7 +472,7 @@ async function openAudiobook(book: AudiobookEntry, autoStart = false, forcedChap
       const hasForced = typeof forcedChapterIdx === 'number' && forcedChapterIdx >= 0 && forcedChapterIdx < chapters.length
       const startCh = hasForced ? forcedChapterIdx : (mark && mark.chapterIndex < chapters.length ? mark.chapterIndex : 0)
       const startTime = !hasForced && mark && mark.chapterIndex === startCh ? mark.timeSec : 0
-      loadAudiobookChapter(startCh, startTime, true, false)
+      loadAudiobookChapter(startCh, startTime, true, false, book, chapters)
       if (bookDialog.open) bookDialog.close()
       return
     }
@@ -467,7 +487,7 @@ async function openAudiobook(book: AudiobookEntry, autoStart = false, forcedChap
       resumeTime.textContent = formatClock(mark.timeSec)
       resumeRow.append(resumeTitle, resumeTime)
       resumeRow.addEventListener('click', () => {
-        loadAudiobookChapter(mark.chapterIndex, mark.timeSec, true, false)
+        loadAudiobookChapter(mark.chapterIndex, mark.timeSec, true, false, book, chapters)
         bookDialog.close()
       })
       abChapterList.append(resumeRow)
@@ -483,12 +503,14 @@ async function openAudiobook(book: AudiobookEntry, autoStart = false, forcedChap
       meta.textContent = ch.durationSec > 0 ? formatClock(ch.durationSec) : 'MP3'
       btn.append(label, meta)
       btn.addEventListener('click', () => {
-        loadAudiobookChapter(ch.index, 0, true, false)
+        loadAudiobookChapter(ch.index, 0, true, false, book, chapters)
         bookDialog.close()
       })
       abChapterList.append(btn)
     }
-  } catch {
+  } catch (err) {
+    if (seq !== openBookSeq) return
+    console.warn('[diggity] failed to load chapters', { bookId: book.id, err })
     abSelectedTitle.textContent = `Could not reach Archive.org for "${book.title}".`
   }
 }
@@ -560,15 +582,16 @@ async function runAudioSearch(): Promise<void> {
 }
 
 function handleLocalAudioFile(file: File): void {
+  openBookSeq++
   const title = file.name.replace(/\.[^.]+$/, '') || 'Local Audiobook'
   const url = URL.createObjectURL(file)
-  activeAudiobook = {
+  const localBook: AudiobookEntry = {
     id: `local-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${file.size}`,
     title,
     author: 'Local audio',
     runtimeLabel: 'Local file',
   }
-  activeAudioChapters = [{
+  const localChapters: AudiobookChapter[] = [{
     index: 0,
     title,
     filename: file.name,
@@ -576,7 +599,7 @@ function handleLocalAudioFile(file: File): void {
     durationSec: 0,
     sizeBytes: file.size,
   }]
-  loadAudiobookChapter(0, 0, true, true)
+  loadAudiobookChapter(0, 0, true, true, localBook, localChapters)
   if (bookDialog.open) bookDialog.close()
 }
 
@@ -631,7 +654,18 @@ function togglePlayPause(): void {
     openLibrary()
     return
   }
-  if (state.phase === 'title') {
+  const audioStatus = audioPlayer.sample().status
+  if (audioStatus === 'error') {
+    state.phase = 'playing'
+    audioPlayer.retry()
+  } else if (state.phase === 'playing' && audioStatus === 'ended') {
+    // The sleep timer stopped playback at the end of a chapter.
+    const hasNext = activeAudioChapterIdx + 1 < activeAudioChapters.length
+    loadAudiobookChapter(hasNext ? activeAudioChapterIdx + 1 : activeAudioChapterIdx, 0, true, activeIsLocalFile)
+  } else if (state.phase === 'playing' && audioStatus === 'paused') {
+    // The sleep timer or the browser stopped the audio, not the player.
+    void audioPlayer.play()
+  } else if (state.phase === 'title') {
     state = requestJump(state)
     void audioPlayer.play()
   } else if (state.phase === 'playing') {

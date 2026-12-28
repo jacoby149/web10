@@ -163,7 +163,7 @@ export interface AudiobookEntry {
   description?: string
   /** Optional matching Wikisource page hint for one-click/silent background read-along text. */
   wikisourceHint?: string
-  /** Exact Wikisource chapter template using `{n}` (Arabic) or `{R}` (Roman), or `'standalone'` for story-titled MP3s. */
+  /** Exact Wikisource chapter template using `{n}` (Arabic) or `{R}` (Roman) for the number, or `{title}` for story-titled MP3s. */
   wikisourceTemplate?: string
   /** Optional special-case page titles keyed by 0-based chapter index (e.g. Frankenstein letters / Moby-Dick etymology). */
   wikisourceSpecial?: Record<number, readonly string[]>
@@ -222,8 +222,9 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     author: 'Arthur Conan Doyle',
     runtimeLabel: '10h 17m',
     description: '12 crisp detective mysteries',
-    wikisourceHint: 'A Scandal in Bohemia',
-    wikisourceTemplate: 'standalone',
+    wikisourceHint: 'The Adventures of Sherlock Holmes (1892, US)/A Scandal in Bohemia',
+    // The bare story titles are index pages listing editions, not the stories.
+    wikisourceTemplate: 'The Adventures of Sherlock Holmes (1892, US)/{title}',
     suggestedTheme: 'library',
   },
   {
@@ -258,6 +259,11 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
         'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Letter 3',
         'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Letter 4',
       ],
+      // The last recording also reads Walton's closing letters, a separate page.
+      21: [
+        'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Chapter 24',
+        'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Walton',
+      ],
     },
     suggestedTheme: 'aurora',
   },
@@ -280,8 +286,9 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     wikisourceHint: 'The Thoughts of the Emperor Marcus Aurelius Antoninus/Book I',
     wikisourceTemplate: 'The Thoughts of the Emperor Marcus Aurelius Antoninus/Book {R}',
     wikisourceSpecial: {
-      // Bonus intro & George Long essay aren't Books I–XII; let Whisper transcribe them verbatim.
+      // Bonus intro & George Long essays aren't Books I–XII; let Whisper transcribe them verbatim.
       0: [],
+      13: [],
       14: [],
     },
     suggestedTheme: 'library',

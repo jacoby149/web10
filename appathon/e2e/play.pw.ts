@@ -1497,6 +1497,140 @@ test('Diggity Run: loads Archive.org chapters and silently fetches Wikisource te
   await expect(page.locator('#p-sync-pill')).toBeVisible()
 })
 
+/** A silent 64 kbps, 48 kHz mono MPEG-1 Layer III file: 192-byte frames of 24 ms. */
+function silentMp3(seconds: number): Buffer {
+  const frame = Buffer.alloc(192)
+  frame.set([0xff, 0xfb, 0x54, 0xc4])
+  return Buffer.concat(Array.from({ length: Math.ceil(seconds / 0.024) }, () => frame))
+}
+
+async function stubDiggityBook(page: import('@playwright/test').Page, opts: { seconds: number; failAudio?: () => boolean }) {
+  const mp3 = silentMp3(opts.seconds)
+  await page.route('**/archive.org/metadata/*/files', (r) => r.fulfill({
+    json: {
+      result: [1, 2, 3].map((n) => ({
+        name: `ch0${n}_64kb.mp3`, format: '64Kbps MP3', track: `${n}/3`, length: String(opts.seconds), size: String(mp3.length), title: `Chapter ${n}`,
+      })),
+    },
+  }))
+  await page.route('**/archive.org/download/**', (r) => {
+    if (opts.failAudio?.()) return r.abort()
+    const range = /bytes=(\d+)-(\d*)/.exec(r.request().headers()['range'] ?? '')
+    const from = range ? Number(range[1]) : 0
+    const to = range?.[2] ? Math.min(Number(range[2]), mp3.length - 1) : mp3.length - 1
+    return r.fulfill({
+      status: range ? 206 : 200,
+      headers: {
+        'content-type': 'audio/mpeg', 'accept-ranges': 'bytes', 'access-control-allow-origin': '*',
+        ...(range ? { 'content-range': `bytes ${from}-${to}/${mp3.length}` } : {}),
+      },
+      body: mp3.subarray(from, to + 1),
+    })
+  })
+  await page.route('**/en.wikisource.org/**', (r) => r.fulfill({
+    json: { parse: { text: `<p>${'Alice was beginning to get very tired of sitting by her sister on the bank. '.repeat(20)}</p>` } },
+  }))
+  // Stands in for Transformers.js, slow enough that a chapter switch lands mid-transcription.
+  await page.route('**/cdn.jsdelivr.net/**', (r) => r.fulfill({
+    contentType: 'text/javascript',
+    headers: { 'access-control-allow-origin': '*' },
+    body: `export const env = {}
+      export const pipeline = async () => async () => {
+        await new Promise((done) => setTimeout(done, 400))
+        const text = 'Alice was beginning to get very tired of sitting by her sister on the bank.'
+        return { text, chunks: [{ text, timestamp: [0, 6] }] }
+      }`,
+  }))
+}
+
+async function openDiggityChapter(page: import('@playwright/test').Page, book: RegExp, chapter: number) {
+  await page.locator('#diggity-book-open').click()
+  await page.locator('#ab-list').getByRole('button', { name: book }).click()
+  await page.locator('.chapter-btn').filter({ hasText: `${chapter}. Chapter ${chapter}` }).click()
+}
+
+test('Diggity Run: every chapter and book opened after the first still syncs', async ({ page }) => {
+  await stubDiggityBook(page, { seconds: 120 })
+  await page.goto('/games/diggity-run/')
+  const pill = page.locator('#p-sync-pill')
+  await openDiggityChapter(page, /Alice's Adventures/, 1)
+  await expect(pill).toHaveText('Synced')
+  await page.locator('#p-next-ch').click()
+  await expect(page.locator('#player-sub')).toContainText('Chapter 2')
+  await expect(pill).toHaveText('Synced')
+  await page.locator('#p-chapters').selectOption('2')
+  await expect(page.locator('#player-sub')).toContainText('Chapter 3')
+  await expect(pill).toHaveText('Synced')
+  await page.locator('#p-prev-ch').click()
+  await expect(page.locator('#player-sub')).toContainText('Chapter 2')
+  await expect(pill).toHaveText('Synced')
+  await openDiggityChapter(page, /The Time Machine/, 1)
+  await expect(page.locator('#player-title')).toHaveText('The Time Machine')
+  await expect(pill).toHaveText('Synced')
+})
+
+test('Diggity Run: browsing another book leaves the playing one alone', async ({ page }) => {
+  await stubDiggityBook(page, { seconds: 120 })
+  await page.goto('/games/diggity-run/')
+  await openDiggityChapter(page, /Alice's Adventures/, 1)
+  await page.locator('#diggity-book-open').click()
+  await page.locator('#ab-list').getByRole('button', { name: /Dracula/ }).click()
+  await expect(page.locator('#ab-selected-title')).toHaveText('Dracula (3 chapters)')
+  await page.locator('#lib-close-x').click()
+  await expect(page.locator('#player-title')).toHaveText("Alice's Adventures in Wonderland")
+  await page.locator('#p-next-ch').click()
+  await expect(page).toHaveURL(/book=alice_in_wonderland_librivox&ch=2/)
+})
+
+test('Diggity Run: player buttons work, speed survives a chapter change, and a dead stream can be retried', async ({ page }) => {
+  let failAudio = false
+  await page.addInitScript(() => {
+    const NativeAudio = window.Audio
+    window.Audio = function () {
+      const el = new NativeAudio()
+      ;(window as unknown as { __audio: HTMLAudioElement }).__audio = el
+      return el
+    } as unknown as typeof Audio
+  })
+  await stubDiggityBook(page, { seconds: 120, failAudio: () => failAudio })
+  await page.goto('/games/diggity-run/')
+  const audio = (key: 'currentTime' | 'playbackRate' | 'paused') =>
+    page.evaluate((k) => (window as unknown as { __audio: HTMLAudioElement }).__audio[k], key)
+  const play = page.locator('#p-play')
+
+  await openDiggityChapter(page, /Alice's Adventures/, 1)
+  await expect(play).toHaveText('Pause')
+  await page.locator('#p-fwd-30').click()
+  await expect.poll(() => audio('currentTime')).toBeGreaterThan(29)
+  await page.locator('#p-back-15').click()
+  await expect.poll(() => audio('currentTime')).toBeLessThan(29)
+  await play.click()
+  await expect(play).toHaveText('Play')
+  expect(await audio('paused')).toBe(true)
+  await play.click()
+  await expect(play).toHaveText('Pause')
+
+  await page.locator('#p-rate').selectOption('1.5')
+  await page.locator('#p-next-ch').click()
+  await expect(play).toHaveText('Pause')
+  expect(await audio('playbackRate')).toBe(1.5)
+
+  failAudio = true
+  await page.locator('#p-next-ch').click()
+  await expect(play).toHaveText('Retry')
+  failAudio = false
+  await play.click()
+  await expect(play).toHaveText('Pause')
+})
+
+test('Diggity Run: finishing the last chapter completes the book', async ({ page }) => {
+  await stubDiggityBook(page, { seconds: 4 })
+  await page.goto('/games/diggity-run/')
+  await openDiggityChapter(page, /Alice's Adventures/, 2)
+  await expect(page.locator('#player-sub')).toContainText('Chapter 3', { timeout: 10_000 })
+  await expect(page.locator('#diggity-overlay-title')).toHaveText('Book Complete!', { timeout: 10_000 })
+})
+
 test('Web10 Quest: walks sideways with the profile sprite, mirrors left, then stands still', async ({ page }) => {
   await page.goto('/games/web10-quest/')
   const canvas = page.locator('#dc-canvas')
