@@ -1236,23 +1236,27 @@ test.describe('touch', () => {
   })
 })
 
-test('Diggity Run: play, jump, toggle hero, and load story', async ({ page }) => {
+test('Diggity Run: audiobook-only start, hero/mode controls, zero TTS or boot traffic', async ({ page }) => {
+  const remoteCalls: string[] = []
+  page.on('request', (req) => {
+    if (/archive\.org|wikisource\.org|jsdelivr\.net|huggingface\.co/.test(req.url())) remoteCalls.push(req.url())
+  })
   await page.goto('/games/diggity-run/')
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await expect(page.locator('#diggity-overlay')).toBeHidden()
-  await page.keyboard.press('Space')
+  expect(remoteCalls).toEqual([])
+  await expect(page.locator('#diggity-overlay')).toBeVisible()
+  await expect(page.locator('#diggity-start-btn')).toHaveText('Choose Audiobook')
+  await expect(page.locator('#opt-tts')).toHaveCount(0)
+  await expect(page.locator('#p-pair-text')).toHaveCount(0)
   await page.getByRole('button', { name: 'Dog' }).click()
   await expect(page).toHaveURL(/hero=dog/)
-  await page.getByRole('button', { name: 'Read Mode' }).click()
-  await expect(page).toHaveURL(/mode=read/)
   await expect(page.locator('#diggity-lives')).toHaveText('∞')
   await expect(page.locator('#diggity-score')).toHaveText('0')
 })
 
-test('Diggity Run: opens Audiobook Library, loads Archive.org chapters, keeps zero network on boot', async ({ page }) => {
+test('Diggity Run: loads Archive.org chapters and silently fetches Wikisource text in the background', async ({ page }) => {
   const remoteCalls: string[] = []
   page.on('request', (req) => {
-    if (/archive\.org|wikisource\.org/.test(req.url())) remoteCalls.push(req.url())
+    if (/archive\.org|wikisource\.org|jsdelivr\.net|huggingface\.co/.test(req.url())) remoteCalls.push(req.url())
   })
   await page.route('**/archive.org/metadata/alice_in_wonderland_librivox/files', async (r) => {
     await r.fulfill({
@@ -1269,20 +1273,33 @@ test('Diggity Run: opens Audiobook Library, loads Archive.org chapters, keeps ze
   await page.route('**/archive.org/download/alice_in_wonderland_librivox/*.mp3', async (r) => {
     await r.fulfill({ status: 200, contentType: 'audio/mpeg', body: '' })
   })
+  await page.route('**/en.wikisource.org/w/api.php*', async (r) => {
+    await r.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        parse: {
+          title: "Alice's Adventures in Wonderland (1866)/Chapter 1",
+          text: '<p>' + 'Alice was beginning to get very tired of sitting by her sister on the bank and having nothing to do. '.repeat(10) + '</p>',
+        },
+      }),
+    })
+  })
 
   await page.goto('/games/diggity-run/')
-  // Zero remote traffic before the player explicitly clicks a book.
+  // Zero remote traffic before the player explicitly picks a book.
   expect(remoteCalls).toEqual([])
-  await expect(page.locator('#opt-tts')).not.toBeChecked()
 
   await page.locator('#diggity-book-open').click()
   await expect(page.locator('#diggity-book-dialog')).toBeVisible()
-  await page.getByRole('button', { name: /Alice's Adventures in Wonderland/ }).click()
+  await page.locator('#diggity-book-dialog').getByRole('button', { name: /Alice's Adventures in Wonderland/ }).click()
   await expect(page.locator('#ab-chapter-box')).toBeVisible()
   await page.getByRole('button', { name: /Chapter 1: Rabbit-Hole/ }).click()
   await expect(page.locator('#player-source-badge')).toHaveText('AUDIOBOOK')
   await expect(page.locator('#diggity-lives')).toHaveText('∞')
-  await expect(page.locator('#p-pair-text')).toBeVisible()
+  // Background Wikisource text lookup fired silently with zero user action.
+  await expect.poll(() => remoteCalls.some((u) => u.includes('wikisource.org'))).toBe(true)
+  await expect(page.locator('#p-sync-pill')).toBeVisible()
 })
 
 test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then stands still', async ({ page }) => {
