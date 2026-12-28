@@ -876,6 +876,58 @@ test('Fractal Maker: presets, design mode, freeze, and palette live in the URL',
   await expect(page).toHaveURL(/mode=build/)
 })
 
+test('Fractal Maker: canvas accepts drag pan, smooth wheel zoom, double-click, arrows, and design editing', async ({ page }) => {
+  await page.goto('/art/fractal-maker/')
+  const canvas = page.locator('#fractal-canvas')
+  await expect(canvas).toHaveCSS('pointer-events', 'auto')
+  const badge = page.locator('#fm-zoom-badge')
+  const initialZoom = await badge.textContent()
+  const beforePan = await canvas.screenshot()
+
+  // Dragging pans the fractal.
+  await page.mouse.move(640, 320)
+  await page.mouse.down()
+  await page.mouse.move(780, 260, { steps: 6 })
+  await page.mouse.up()
+  expect(await canvas.screenshot()).not.toEqual(beforePan)
+
+  // Scrolling zooms smoothly under the pointer.
+  await page.mouse.wheel(0, -180)
+  await expect(badge).not.toHaveText(initialZoom!)
+  const afterWheel = Number.parseFloat((await badge.textContent())!)
+  expect(afterWheel).toBeGreaterThan(Number.parseFloat(initialZoom!))
+
+  // Double-click zooms in 2x, Shift+double-click zooms back out.
+  await page.mouse.dblclick(640, 320)
+  await expect.poll(async () => Number.parseFloat((await badge.textContent())!)).toBeGreaterThan(afterWheel * 1.8)
+  await page.keyboard.down('Shift')
+  await page.mouse.dblclick(640, 320)
+  await page.keyboard.up('Shift')
+  await expect.poll(async () => Number.parseFloat((await badge.textContent())!)).toBeCloseTo(afterWheel, 1)
+
+  // Keyboard arrows and +/- work.
+  const beforeArrow = await canvas.screenshot()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  expect(await canvas.screenshot()).not.toEqual(beforeArrow)
+  await page.keyboard.press('Equal')
+  await expect.poll(async () => Number.parseFloat((await badge.textContent())!)).toBeGreaterThan(afterWheel * 1.1)
+
+  // Design mode: click adds a point, drag empty space pans without adding, Space undoes.
+  await page.getByRole('button', { name: 'Design' }).click()
+  const levelBadge = page.locator('#fm-level-badge')
+  const startPts = Number.parseInt((await levelBadge.textContent())!, 10)
+  await page.mouse.move(140, 180)
+  await page.mouse.down()
+  await page.mouse.move(260, 220, { steps: 6 })
+  await page.mouse.up()
+  await expect(levelBadge).toHaveText(`${startPts} pts`)
+  await page.mouse.click(200, 200)
+  await expect(levelBadge).toHaveText(`${startPts + 1} pts`)
+  await page.keyboard.press('Space')
+  await expect(levelBadge).toHaveText(`${startPts} pts`)
+})
+
 test.describe('touch', () => {
   test.use({ viewport: { width: 375, height: 740 }, hasTouch: true, isMobile: true })
 
@@ -932,6 +984,35 @@ test.describe('touch', () => {
     await expect(page.locator('.cell.flag')).toHaveCount(1)
     await page.getByRole('button', { name: 'Expert' }).tap()
     expect(await page.locator('#mine-grid').evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(' ').length)).toBe(16)
+  })
+
+  test('Fractal Maker: pinch zooms and single-finger drag pans on touch', async ({ page }) => {
+    await page.goto('/art/fractal-maker/')
+    const canvas = page.locator('#fractal-canvas')
+    const badge = page.locator('#fm-zoom-badge')
+    const initialZoom = Number.parseFloat((await badge.textContent())!)
+    const beforeDrag = await canvas.screenshot()
+
+    // Single-finger drag pans.
+    await page.evaluate(() => {
+      const el = document.querySelector('#fractal-canvas')!
+      el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 1, pointerType: 'touch', clientX: 180, clientY: 360, bubbles: true }))
+      el.dispatchEvent(new PointerEvent('pointermove', { pointerId: 1, pointerType: 'touch', clientX: 250, clientY: 300, bubbles: true }))
+      el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1, pointerType: 'touch', clientX: 250, clientY: 300, bubbles: true }))
+    })
+    expect(await canvas.screenshot()).not.toEqual(beforeDrag)
+
+    // Two-finger pinch zooms in.
+    await page.evaluate(() => {
+      const el = document.querySelector('#fractal-canvas')!
+      el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 10, pointerType: 'touch', clientX: 140, clientY: 360, bubbles: true }))
+      el.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 11, pointerType: 'touch', clientX: 220, clientY: 360, bubbles: true }))
+      el.dispatchEvent(new PointerEvent('pointermove', { pointerId: 10, pointerType: 'touch', clientX: 90, clientY: 360, bubbles: true }))
+      el.dispatchEvent(new PointerEvent('pointermove', { pointerId: 11, pointerType: 'touch', clientX: 270, clientY: 360, bubbles: true }))
+      el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 10, pointerType: 'touch', clientX: 90, clientY: 360, bubbles: true }))
+      el.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, pointerType: 'touch', clientX: 270, clientY: 360, bubbles: true }))
+    })
+    await expect.poll(async () => Number.parseFloat((await badge.textContent())!)).toBeGreaterThan(initialZoom * 1.8)
   })
 })
 

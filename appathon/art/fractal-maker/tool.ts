@@ -1,8 +1,8 @@
 import { canvasToThumb, registerGalleryAdapter } from '../../shared/gallery'
 import { dialogOpen } from '../../shared/play'
 import {
-  PRESETS, buildFractalLevels, centerPoints, fitZoomFor, levelColor, parseFractalData, screenToWorld, splitRuns,
-  worldToScreen,
+  PRESETS, buildFractalLevels, centerPoints, dist, findPointIndex, fitZoomFor, levelColor, parseFractalData,
+  pinchTransform, screenToWorld, splitRuns, wheelZoomFactor, worldToScreen, zoomAtPivot,
   type FractalMode, type FractalPalette, type Pt,
 } from './engine'
 
@@ -74,29 +74,43 @@ function syncControls(): void {
   freezeBtn.setAttribute('aria-pressed', String(freeze))
   sidesSelect.value = String(sides)
   paletteSelect.value = palette
-  zoomBadge.textContent = `${zoom >= 100 ? zoom.toExponential(1) : zoom.toFixed(1)}×`
+  zoomBadge.textContent = `${zoom >= 100 ? zoom.toExponential(1) : zoom < 1 ? zoom.toFixed(2) : zoom.toFixed(1)}×`
   const levels = freeze && frozenLevels.length ? frozenLevels : currentLevels
   levelBadge.textContent = mode === 'design' ? `${points.length} pts` : freeze ? `Frozen · ${levels.length} lv` : `Depth ${levels.length}`
 }
 
-function drawGrid(view: { width: number; height: number }): void {
-  const step = 32
+let hoveredPointIndex = -1
+let hoverScreenPt: Pt | null = null
+
+function drawGrid(view: { width: number; height: number; margin: number }): void {
+  let worldStep = 40
+  while (worldStep * zoom < 24) worldStep *= 2
+  while (worldStep * zoom > 96) worldStep /= 2
+  const topLeft = screenToWorld({ x: 0, y: 0 }, pan, zoom, view)
+  const bottomRight = screenToWorld({ x: view.width, y: view.height }, pan, zoom, view)
+  const startX = Math.floor(topLeft.x / worldStep) * worldStep
+  const startY = Math.floor(topLeft.y / worldStep) * worldStep
+
   ctx.lineWidth = 1
   ctx.strokeStyle = 'rgb(147 197 253 / 0.14)'
   ctx.beginPath()
-  for (let x = (view.width / 2) % step; x < view.width; x += step) {
-    ctx.moveTo(x, 0)
-    ctx.lineTo(x, view.height)
+  for (let wx = startX; wx <= bottomRight.x; wx += worldStep) {
+    const sx = worldToScreen({ x: wx, y: 0 }, pan, zoom, view).x
+    ctx.moveTo(sx, 0)
+    ctx.lineTo(sx, view.height)
   }
-  for (let y = (view.height / 2) % step; y < view.height; y += step) {
-    ctx.moveTo(0, y)
-    ctx.lineTo(view.width, y)
+  for (let wy = startY; wy <= bottomRight.y; wy += worldStep) {
+    const sy = worldToScreen({ x: 0, y: wy }, pan, zoom, view).y
+    ctx.moveTo(0, sy)
+    ctx.lineTo(view.width, sy)
   }
   ctx.stroke()
+
+  const origin = worldToScreen({ x: 0, y: 0 }, pan, zoom, view)
   ctx.strokeStyle = 'rgb(255 102 153 / 0.35)'
   ctx.beginPath()
-  ctx.moveTo(view.width / 2, 0); ctx.lineTo(view.width / 2, view.height)
-  ctx.moveTo(0, view.height / 2); ctx.lineTo(view.width, view.height / 2)
+  ctx.moveTo(origin.x, 0); ctx.lineTo(origin.x, view.height)
+  ctx.moveTo(0, origin.y); ctx.lineTo(view.width, origin.y)
   ctx.stroke()
 }
 
@@ -143,8 +157,32 @@ function draw(): void {
 
   if (mode === 'design') {
     drawGrid(view)
+    if (points.length && hoverScreenPt && dragPointIndex === -1 && activePointers.size === 0 && hoveredPointIndex === -1) {
+      const last = worldToScreen(points[points.length - 1]!, pan, zoom, view)
+      ctx.save()
+      ctx.setLineDash([5, 6])
+      ctx.strokeStyle = 'rgb(255 170 68 / 0.45)'
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(last.x, last.y)
+      ctx.lineTo(hoverScreenPt.x, hoverScreenPt.y)
+      ctx.stroke()
+      ctx.restore()
+    }
     if (points.length) {
       drawPolyline(points, levelColor(2, palette), view, 3, 5)
+      points.forEach((p, idx) => {
+        const s = worldToScreen(p, pan, zoom, view)
+        const isEnd = idx === 0 || idx === points.length - 1
+        const isActive = idx === hoveredPointIndex || idx === dragPointIndex
+        if (isEnd || isActive) {
+          ctx.beginPath()
+          ctx.arc(s.x, s.y, isActive ? 11 : 8.5, 0, Math.PI * 2)
+          ctx.strokeStyle = isActive ? '#ffaa44' : idx === 0 ? '#34d399' : '#f472b6'
+          ctx.lineWidth = isActive ? 2.5 : 1.75
+          ctx.stroke()
+        }
+      })
     }
     syncControls()
     return
@@ -180,10 +218,9 @@ function loadPreset(id: string): void {
 function zoomBy(factor: number, screenCenter?: Pt): void {
   const view = viewport()
   const pivot = screenCenter ?? { x: view.width / 2, y: view.height / 2 }
-  const before = screenToWorld(pivot, pan, zoom, view)
-  zoom = Math.max(0.05, Math.min(1e7, zoom * factor))
-  const after = screenToWorld(pivot, pan, zoom, view)
-  pan = { x: pan.x + (after.x - before.x), y: pan.y + (after.y - before.y) }
+  const next = zoomAtPivot(pan, zoom, factor, pivot, view)
+  pan = next.pan
+  zoom = next.zoom
   draw()
 }
 
@@ -201,6 +238,11 @@ function setMode(next: FractalMode): void {
     return
   }
   mode = next
+  hoveredPointIndex = -1
+  hoverScreenPt = null
+  dragPointIndex = -1
+  activePointers.clear()
+  canvas.classList.remove('is-dragging', 'is-hover-point')
   if (next === 'build') resetView()
   else {
     const fitted = fitZoomFor(points, 1, viewport())
@@ -209,6 +251,7 @@ function setMode(next: FractalMode): void {
   }
   syncUrl()
   draw()
+  console.info('[art-fractal-maker] mode', { mode, points: points.length })
 }
 
 registerGalleryAdapter({
@@ -231,34 +274,171 @@ registerGalleryAdapter({
 })
 
 // ── Interactions ──
-let drag: { id: number; lastX: number; lastY: number } | null = null
+const activePointers = new Map<number, Pt>()
+let dragPointIndex = -1
+let primaryDownId: number | null = null
+let primaryDownPt: Pt | null = null
+let primaryMoved = false
+let multiTouchUsed = false
+let lastTouchTap: { time: number; pt: Pt } | null = null
+let lastTouchZoomAt = 0
+
+function localPt(event: PointerEvent | MouseEvent | WheelEvent): Pt {
+  const rect = canvas.getBoundingClientRect()
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+}
+
+function pointHitRadius(pointerType: string): number {
+  return pointerType === 'touch' ? 24 : 14
+}
+
 canvas.addEventListener('pointerdown', (event) => {
-  if (event.button !== 0) return
-  if (mode === 'design') {
-    const rect = canvas.getBoundingClientRect()
-    points = [...points, screenToWorld({ x: event.clientX - rect.left, y: event.clientY - rect.top }, pan, zoom, viewport())]
+  if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 1) return
+  if (event.pointerType === 'mouse' && event.button === 1) event.preventDefault()
+
+  const pt = localPt(event)
+  activePointers.set(event.pointerId, pt)
+  try { canvas.setPointerCapture(event.pointerId) } catch { /* synthetic pointers may not allow capture */ }
+
+  if (activePointers.size === 1) {
+    primaryDownId = event.pointerId
+    primaryDownPt = pt
+    primaryMoved = false
+    multiTouchUsed = false
+    if (mode === 'design' && event.button !== 1) {
+      const hit = findPointIndex(points, pt, pan, zoom, viewport(), pointHitRadius(event.pointerType))
+      if (hit !== -1) {
+        dragPointIndex = hit
+        canvas.classList.add('is-dragging')
+        draw()
+        return
+      }
+    }
+    canvas.classList.add('is-dragging')
+  } else {
+    // Entering multi-touch pinch: cancel any single-point drag or pending point add.
+    multiTouchUsed = true
+    dragPointIndex = -1
+    canvas.classList.add('is-dragging')
+  }
+})
+
+canvas.addEventListener('pointermove', (event) => {
+  const pt = localPt(event)
+  if (!activePointers.has(event.pointerId)) {
+    if (mode === 'design' && event.pointerType === 'mouse') {
+      hoverScreenPt = pt
+      const nextHover = findPointIndex(points, pt, pan, zoom, viewport(), pointHitRadius(event.pointerType))
+      if (nextHover !== hoveredPointIndex) {
+        hoveredPointIndex = nextHover
+        canvas.classList.toggle('is-hover-point', hoveredPointIndex !== -1)
+      }
+      draw()
+    }
+    return
+  }
+
+  const prev = activePointers.get(event.pointerId)!
+  activePointers.set(event.pointerId, pt)
+
+  if (activePointers.size >= 2) {
+    const entries = [...activePointers.entries()]
+    const [otherId, otherPt] = entries[0]![0] === event.pointerId ? entries[1]! : entries[0]!
+    void otherId
+    const next = pinchTransform(prev, otherPt, pt, otherPt, pan, zoom, viewport())
+    pan = next.pan
+    zoom = next.zoom
     draw()
     return
   }
-  drag = { id: event.pointerId, lastX: event.clientX, lastY: event.clientY }
-  canvas.setPointerCapture(event.pointerId)
-})
-canvas.addEventListener('pointermove', (event) => {
-  if (!drag || drag.id !== event.pointerId) return
-  const dx = event.clientX - drag.lastX
-  const dy = event.clientY - drag.lastY
-  pan = { x: pan.x + dx / zoom, y: pan.y + dy / zoom }
-  drag.lastX = event.clientX
-  drag.lastY = event.clientY
+
+  if (primaryDownPt && event.pointerId === primaryDownId && dist(primaryDownPt, pt) > 6) {
+    primaryMoved = true
+  }
+
+  if (mode === 'design' && dragPointIndex !== -1) {
+    const worldPt = screenToWorld(pt, pan, zoom, viewport())
+    points = points.map((p, idx) => (idx === dragPointIndex ? worldPt : p))
+    draw()
+    return
+  }
+
+  pan = { x: pan.x + (pt.x - prev.x) / zoom, y: pan.y + (pt.y - prev.y) / zoom }
   draw()
 })
-for (const type of ['pointerup', 'pointercancel'] as const) {
-  canvas.addEventListener(type, () => { drag = null })
+
+function finishPointer(event: PointerEvent): void {
+  const pt = localPt(event)
+  const wasPrimaryTap = event.type === 'pointerup' && event.pointerId === primaryDownId && !primaryMoved && !multiTouchUsed
+  const wasDraggingPoint = dragPointIndex !== -1
+  activePointers.delete(event.pointerId)
+
+  if (wasPrimaryTap && !wasDraggingPoint) {
+    if (mode === 'design' && event.button !== 1) {
+      points = [...points, screenToWorld(pt, pan, zoom, viewport())]
+      draw()
+      statusEl.textContent = `Added point ${points.length}.`
+    } else if (mode === 'build' && event.pointerType === 'touch') {
+      const now = Date.now()
+      if (lastTouchTap && now - lastTouchTap.time < 300 && dist(lastTouchTap.pt, pt) < 28) {
+        lastTouchTap = null
+        lastTouchZoomAt = now
+        zoomBy(2, pt)
+      } else {
+        lastTouchTap = { time: now, pt }
+      }
+    }
+  }
+
+  if (activePointers.size === 0) {
+    dragPointIndex = -1
+    primaryDownId = null
+    primaryDownPt = null
+    primaryMoved = false
+    multiTouchUsed = false
+    canvas.classList.remove('is-dragging')
+    if (mode === 'design') draw()
+  } else if (activePointers.size === 1) {
+    const [remainingId, remainingPt] = activePointers.entries().next().value!
+    primaryDownId = remainingId
+    primaryDownPt = remainingPt
+  }
 }
+
+canvas.addEventListener('pointerup', finishPointer)
+canvas.addEventListener('pointercancel', finishPointer)
+canvas.addEventListener('pointerleave', (event) => {
+  if (event.pointerType === 'mouse' && activePointers.size === 0) {
+    hoveredPointIndex = -1
+    hoverScreenPt = null
+    canvas.classList.remove('is-hover-point')
+    if (mode === 'design') draw()
+  }
+})
+
+canvas.addEventListener('dblclick', (event) => {
+  if (mode !== 'build') return
+  if (Date.now() - lastTouchZoomAt < 500) return
+  event.preventDefault()
+  zoomBy(event.shiftKey ? 0.5 : 2, localPt(event))
+})
+
+canvas.addEventListener('contextmenu', (event) => {
+  if (mode !== 'design') return
+  const idx = findPointIndex(points, localPt(event), pan, zoom, viewport(), pointHitRadius('mouse'))
+  if (idx === -1) return
+  event.preventDefault()
+  points = points.filter((_, i) => i !== idx)
+  hoveredPointIndex = -1
+  canvas.classList.remove('is-hover-point')
+  draw()
+  statusEl.textContent = `Removed point ${idx + 1}.`
+})
+
 canvas.addEventListener('wheel', (event) => {
   event.preventDefault()
-  const rect = canvas.getBoundingClientRect()
-  zoomBy(event.deltaY < 0 ? 1.18 : 1 / 1.18, { x: event.clientX - rect.left, y: event.clientY - rect.top })
+  const factor = wheelZoomFactor(event.deltaY, event.deltaMode, event.ctrlKey, viewport().height)
+  zoomBy(factor, localPt(event))
 }, { passive: false })
 
 modeBuildBtn.addEventListener('click', () => setMode('build'))
@@ -294,19 +474,27 @@ $('#fm-export').addEventListener('click', () => {
 
 window.addEventListener('keydown', (event) => {
   if (dialogOpen() || event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement) return
+  const isButton = event.target instanceof HTMLButtonElement
   const key = event.key.toLowerCase()
+  const panStep = (event.shiftKey ? 120 : 48) / zoom
   if (key === 'b') setMode(mode === 'build' ? 'design' : 'build')
   else if (key === 'f') toggleFreeze()
-  else if (key === 'r') { resetView(); draw() }
-  else if (key === 'i') zoomBy(1.22)
-  else if (key === 'o') zoomBy(1 / 1.22)
-  else if (key === 'w') { pan = { ...pan, y: pan.y + 42 / zoom }; draw() }
-  else if (key === 's') { pan = { ...pan, y: pan.y - 42 / zoom }; draw() }
-  else if (key === 'a') { pan = { ...pan, x: pan.x + 42 / zoom }; draw() }
-  else if (key === 'd') { pan = { ...pan, x: pan.x - 42 / zoom }; draw() }
-  else if (key === ' ' && mode === 'design') { event.preventDefault(); points = points.slice(0, -1); draw() }
-  else if (event.key >= '1' && event.key <= '8') {
+  else if (key === 'r' || key === '0') { resetView(); draw() }
+  else if (key === 'i' || key === '+' || key === '=') zoomBy(1.22)
+  else if (key === 'o' || key === '-' || key === '_') zoomBy(1 / 1.22)
+  else if (key === 'w' || key === 'arrowup') { event.preventDefault(); pan = { ...pan, y: pan.y + panStep }; draw() }
+  else if (key === 's' || key === 'arrowdown') { event.preventDefault(); pan = { ...pan, y: pan.y - panStep }; draw() }
+  else if (key === 'a' || key === 'arrowleft') { event.preventDefault(); pan = { ...pan, x: pan.x + panStep }; draw() }
+  else if (key === 'd' || key === 'arrowright') { event.preventDefault(); pan = { ...pan, x: pan.x - panStep }; draw() }
+  else if (mode === 'design' && ((key === ' ' && !isButton) || key === 'backspace' || key === 'delete')) {
+    event.preventDefault()
+    points = points.slice(0, -1)
+    draw()
+  } else if (mode === 'design' && key === 'enter' && !isButton) {
+    event.preventDefault()
+    setMode('build')
+  } else if (event.key >= '1' && event.key <= '8') {
     sides = Number(event.key)
     freeze = false
     frozenLevels = []

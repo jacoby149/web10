@@ -252,6 +252,82 @@ export function fitZoomFor(points: readonly Pt[], sides: number, view: Viewport)
   }
 }
 
+export const MIN_ZOOM = 0.05
+export const MAX_ZOOM = 1e7
+
+/** Zooms by `factor` while keeping the world point under `pivot` fixed on screen. */
+export function zoomAtPivot(
+  pan: Pt,
+  zoom: number,
+  factor: number,
+  pivot: Pt,
+  view: Viewport,
+): { pan: Pt; zoom: number } {
+  const safeFactor = Number.isFinite(factor) && factor > 0 ? factor : 1
+  const before = screenToWorld(pivot, pan, zoom, view)
+  const nextZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * safeFactor))
+  const after = screenToWorld(pivot, pan, nextZoom, view)
+  return {
+    pan: { x: pan.x + (after.x - before.x), y: pan.y + (after.y - before.y) },
+    zoom: nextZoom,
+  }
+}
+
+/** Converts a wheel or trackpad-pinch event into a smooth, clamped zoom multiplier. */
+export function wheelZoomFactor(deltaY: number, deltaMode: number, ctrlKey: boolean, pageHeight = 600): number {
+  const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? pageHeight : 1
+  const dy = deltaY * unit
+  const sensitivity = ctrlKey ? 0.008 : 0.0022
+  return Math.max(0.5, Math.min(2.0, Math.exp(-dy * sensitivity)))
+}
+
+/** Applies simultaneous two-finger pinch zoom and midpoint pan in screen coordinates. */
+export function pinchTransform(
+  prevA: Pt,
+  prevB: Pt,
+  nextA: Pt,
+  nextB: Pt,
+  pan: Pt,
+  zoom: number,
+  view: Viewport,
+): { pan: Pt; zoom: number } {
+  const prevDist = dist(prevA, prevB)
+  const nextDist = dist(nextA, nextB)
+  const prevMid: Pt = { x: (prevA.x + prevB.x) / 2, y: (prevA.y + prevB.y) / 2 }
+  const nextMid: Pt = { x: (nextA.x + nextB.x) / 2, y: (nextA.y + nextB.y) / 2 }
+  const factor = prevDist > 4 && nextDist > 4 ? nextDist / prevDist : 1
+  const zoomed = zoomAtPivot(pan, zoom, factor, prevMid, view)
+  return {
+    pan: {
+      x: zoomed.pan.x + (nextMid.x - prevMid.x) / zoomed.zoom,
+      y: zoomed.pan.y + (nextMid.y - prevMid.y) / zoomed.zoom,
+    },
+    zoom: zoomed.zoom,
+  }
+}
+
+/** Returns the index of the closest generator point within `hitRadius` screen pixels, or -1. */
+export function findPointIndex(
+  points: readonly Pt[],
+  screenPt: Pt,
+  pan: Pt,
+  zoom: number,
+  view: Viewport,
+  hitRadius: number,
+): number {
+  let best = -1
+  let bestDist = hitRadius
+  for (let i = points.length - 1; i >= 0; i -= 1) {
+    const s = worldToScreen(points[i]!, pan, zoom, view)
+    const d = dist(screenPt, s)
+    if (d <= bestDist) {
+      bestDist = d
+      best = i
+    }
+  }
+  return best
+}
+
 export function parseFractalData(raw: unknown): { points: Pt[]; sides: number; palette: FractalPalette; pan?: Pt; zoom?: number } | null {
   if (!raw || typeof raw !== 'object') return null
   const obj = raw as { points?: unknown; sides?: unknown; palette?: unknown; pan?: unknown; zoom?: unknown }
