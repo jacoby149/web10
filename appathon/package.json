@@ -39,6 +39,7 @@
     "@tiptap/starter-kit": "^3",
     "lucide-react": "^1.96.0",
     "peerjs": "^1.5.5",
+    "qrcode-generator": "^2",
     "react": "^19",
     "react-dom": "^19",
     "three": "^0.188.0",
