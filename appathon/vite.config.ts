@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { driveFiles } from './drive/vite-plugin.ts'
+import { inkFiles } from './ink/vite-plugin.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
@@ -15,7 +16,7 @@ const rootBrandAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.
 export default defineConfig({
   root,
   base: './',
-  plugins: [react({ include: /drive\/src\/.*\.tsx$/ }), driveFiles(root), {
+  plugins: [react({ include: /(?:drive|ink)\/src\/.*\.tsx$/ }), driveFiles(root), inkFiles(root), {
     name: 'appathon-static-assistant-contracts',
     enforce: 'post',
     generateBundle(_options, bundle) {
@@ -126,6 +127,7 @@ export default defineConfig({
         artToys: resolve(root, 'art/art-toys/index.html'),
         fractalMaker: resolve(root, 'art/fractal-maker/index.html'),
         ...(process.env.BUILD_DRIVE === '1' ? { drive: resolve(root, 'drive/index.html'), driveHolder: resolve(root, 'drive/holder.html') } : {}),
+        ...(process.env.BUILD_INK === '1' ? { ink: resolve(root, 'ink/index.html') } : {}),
         hubs: resolve(root, 'hubs/index.html'),
         chesshub: resolve(root, 'hubs/chesshub/index.html'),
         musichub: resolve(root, 'hubs/musichub/index.html'),
