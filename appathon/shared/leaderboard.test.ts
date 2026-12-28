@@ -101,6 +101,36 @@ describe('web10 social leaderboard helpers', () => {
     expect(resolveScoreMode(logic, 'large')).toBe('large')
     expect(resolveScoreMode(logic, 'unknown')).toBe('small')
     expect(modeLabel(logic, 'medium')).toBe('Medium')
+
+    const g2048 = GAMES['2048']!
+    expect(g2048.modes?.map((m) => m.id)).toEqual(['4x4', '5x5'])
+    expect(resolveScoreMode(g2048, '5x5')).toBe('5x5')
+    expect(resolveScoreMode(g2048, 'unknown')).toBe('4x4')
+    expect(modeLabel(g2048, '4x4')).toBe('4×4')
+  })
+
+  it('ignores unranked 2048 runs after undo', () => {
+    const prevDoc = globalThis.document
+    try {
+      ;(globalThis as { document: unknown }).document = {
+        querySelector: (selector: string) => {
+          if (selector === '#g2048-score') return { textContent: '64', dataset: { ranked: 'false' } }
+          return null
+        },
+      }
+      expect(GAMES['2048']!.read()).toBeNull()
+
+      ;(globalThis as { document: unknown }).document = {
+        querySelector: (selector: string) => {
+          if (selector === '#g2048-score') return { textContent: '64', dataset: { ranked: 'true' } }
+          if (selector === '[data-size][aria-pressed="true"]') return { dataset: { size: '5' } }
+          return null
+        },
+      }
+      expect(GAMES['2048']!.read()).toEqual({ score: 64, mode: '5x5' })
+    } finally {
+      ;(globalThis as { document: unknown }).document = prevDoc
+    }
   })
   it('builds the profile face query for score-row authors (bare and qualified keys)', () => {
     const sql = buildFaceQuery(['alice', 'bob'])
@@ -130,8 +160,8 @@ describe('web10 social leaderboard helpers', () => {
     expect(safeHttpUrl('https://user:pass@evil.example/')).toBeNull()
   })
 
-  it('covers the 11 score games and formats scores cleanly', () => {
-    expect(Object.keys(GAMES)).toHaveLength(11)
+  it('covers the 15 score games and formats scores cleanly', () => {
+    expect(Object.keys(GAMES)).toHaveLength(15)
     expect(formatScore(1240, 'pts')).toBe('1,240 pts')
     expect(formatScore(42, 's')).toBe('42 s')
   })
@@ -140,7 +170,7 @@ describe('web10 social leaderboard helpers', () => {
     expect(Object.keys(GAMES)).not.toContain('dreamcast-rpg')
     expect(Object.keys(GAMES)).not.toContain('web10-worlds')
     expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('dreamcast-rpg')
-    expect(Object.keys(GAMES)).toHaveLength(11)
+    expect(Object.keys(GAMES)).toHaveLength(15)
     for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key)
   })
 })

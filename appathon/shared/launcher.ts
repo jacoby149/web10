@@ -1,5 +1,8 @@
 import { initAccountButton } from './account'
 import { entries } from './entries'
+import { registerStoreApp } from './register'
+
+registerStoreApp()
 
 const { kind, root } = document.body.dataset
 const shelf = document.querySelector('#shelf')

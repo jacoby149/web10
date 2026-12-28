@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f2ece1" />
+    <meta name="description" content="Slide and merge warm ceramic tiles to reach 2048 and beyond in 4×4 or 5×5 modes." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <title>2048 · web10 games</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./2048.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <h1>2048</h1>
+      <div class="actions">
+        <button class="icon" id="g2048-mute" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/></svg>
+        </button>
+        <button class="icon" id="g2048-undo" type="button" aria-label="Undo move" title="Undo (unranked)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+        </button>
+        <button class="icon" id="g2048-restart" type="button" aria-label="New game" title="New game">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
+        </button>
+        <button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5v.01"/></svg>
+        </button>
+      </div>
+    </header>
+    <main class="stage">
+      <div class="top-row">
+        <div class="modes" role="group" aria-label="Board size">
+          <button type="button" data-size="4" aria-pressed="true">4×4</button>
+          <button type="button" data-size="5" aria-pressed="false">5×5</button>
+        </div>
+        <div class="stats">
+          <div class="stat">
+            <span>Score</span>
+            <strong id="g2048-score" data-ranked="true">0</strong>
+            <em class="delta" id="g2048-delta" aria-hidden="true"></em>
+          </div>
+          <div class="stat best">
+            <span>Best</span>
+            <strong id="g2048-best">0</strong>
+          </div>
+        </div>
+      </div>
+      <div class="fit">
+        <div class="board-shell" id="g2048-board" tabindex="0" aria-label="2048 board">
+          <div class="grid-bg" id="g2048-bg"></div>
+          <div class="tiles-layer" id="g2048-tiles"></div>
+          <div class="overlay" id="g2048-overlay" hidden>
+            <div class="card">
+              <strong id="g2048-overlay-title">2048!</strong>
+              <p id="g2048-overlay-text">Keep pushing for a bigger tile or start fresh.</p>
+              <div class="card-actions">
+                <button class="btn ghost" id="g2048-keep-going" type="button" hidden>Keep going</button>
+                <button class="btn" id="g2048-new-btn" type="button">New game</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="sub-hint">
+        <span class="keys">Arrow keys or WASD to slide</span>
+        <span class="touch">Swipe anywhere on the board</span>
+        <span class="rank-pill" id="g2048-unranked" hidden>Unranked</span>
+      </p>
+      <p class="sr" id="g2048-status" role="status"></p>
+    </main>
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play</h2>
+      <ul>
+        <li>Swipe on the board or use <strong>Arrow keys / WASD</strong> to slide all tiles in one direction.</li>
+        <li>Matching tiles merge into double their value. Reach <strong>2048</strong>, then keep going for a higher score.</li>
+        <li>Switch between classic <strong>4×4</strong> and roomy <strong>5×5</strong> — each has its own leaderboard.</li>
+        <li><strong>Undo</strong> steps back cleanly, but marks the current run unranked so leaderboard scores stay fair.</li>
+      </ul>
+      <form method="dialog"><button class="btn">Play</button></form>
+    </dialog>
+    <dialog id="g2048-confirm-dialog" aria-labelledby="g2048-confirm-title">
+      <h2 id="g2048-confirm-title">Start a new game?</h2>
+      <p class="dialog-copy">Your current board and score will be reset.</p>
+      <form method="dialog">
+        <button class="btn ghost" value="cancel">Keep playing</button>
+        <button class="btn" value="confirm">New game</button>
+      </form>
+    </dialog>
+  </body>
+</html>
