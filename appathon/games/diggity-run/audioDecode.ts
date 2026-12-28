@@ -72,24 +72,26 @@ export interface AudioWindow {
 }
 
 /** Slice a 16 kHz mono PCM array into overlapping Whisper-friendly windows,
- * ordered starting at `priorityStartSec` so the active playback position syncs first. */
+ * ordered starting at `priorityStartSec` with a smaller initial window so
+ * synced words lock onto the active voice almost immediately. */
 export function buildPriorityWindows(
   pcm: Float32Array,
   priorityStartSec = 0,
   windowSec = 30,
   overlapSec = 2,
+  firstWindowSec = 16,
 ): AudioWindow[] {
   const totalSec = pcm.length / WHISPER_SAMPLE_RATE
   if (totalSec <= 0) return []
-  const stride = Math.max(5, windowSec - overlapSec)
   const raw: Array<{ index: number; startSec: number; endSec: number }> = []
   let start = 0
   let index = 0
   while (start < totalSec - 0.5) {
-    const end = Math.min(totalSec, start + windowSec)
+    const winLen = index === 0 ? Math.min(windowSec, Math.max(8, firstWindowSec)) : windowSec
+    const end = Math.min(totalSec, start + winLen)
     raw.push({ index, startSec: start, endSec: end })
     if (end >= totalSec) break
-    start += stride
+    start += Math.max(5, winLen - overlapSec)
     index++
   }
 

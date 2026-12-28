@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildChapterTitleCandidates,
   expandWikisourceHint,
+  parseChapterRange,
   scoreWikisourceHit,
   toRoman,
 } from './textSource'
@@ -74,5 +75,10 @@ describe('Diggity Run background text source resolver', () => {
     expect(candidates[0]).toBe('The Time Machine (1895)/Chapter 4')
     expect(candidates).toContain('The Time Machine/Chapter 4')
     expect(new Set(candidates).size).toBe(candidates.length)
+  })
+
+  it('detects multi-section chapter ranges like Art of War 01-02', () => {
+    expect(parseChapterRange('1 Laying Plans - 2 Waging War', 'art_of_war_01-02_sun_tzu_64kb.mp3')).toEqual([1, 2])
+    expect(parseChapterRange('Chapter 1: Down the Rabbit-Hole', 'ch01_64kb.mp3')).toBeNull()
   })
 })

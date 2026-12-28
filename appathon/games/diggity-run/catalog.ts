@@ -377,14 +377,24 @@ export function parseArchiveChapters(identifier: string, payload: unknown): Audi
     return 2
   }
 
-  // Group duplicate encodings of the same chapter by normalized stem.
+  // Group duplicate encodings of the same chapter by normalized stem,
+  // preserving `track` and `title` metadata from VBR siblings when 64Kbps lacks them.
   const byStem = new Map<string, ArchiveFileRecord>()
   for (const rec of mp3s) {
     const name = rec.name!
     const stem = name.toLowerCase().replace(/_(?:64|128)kb\.mp3$/i, '.mp3')
     const existing = byStem.get(stem)
-    if (!existing || rank(rec.format) < rank(existing.format)) {
-      byStem.set(stem, rec)
+    if (!existing) {
+      byStem.set(stem, { ...rec })
+    } else if (rank(rec.format) < rank(existing.format)) {
+      byStem.set(stem, {
+        ...rec,
+        track: rec.track ?? existing.track,
+        title: rec.title ?? existing.title,
+      })
+    } else {
+      if (!existing.track && rec.track) existing.track = rec.track
+      if (!existing.title && rec.title) existing.title = rec.title
     }
   }
 

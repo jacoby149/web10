@@ -31,7 +31,24 @@ export function toRoman(num: number): string {
   return ROMAN_NUMERALS[num] ?? String(num)
 }
 
-/** Expand a book's Chapter-1 Wikisource hint cleanly to any chapter index. */
+/** Detect multi-section MP3 ranges like "1 Laying Plans - 2 Waging War" or "art_of_war_01-02_sun_tzu". */
+export function parseChapterRange(chapterTitle: string, filename = ''): [number, number] | null {
+  const fromFile = filename.match(/(?:_|-)0*(\d{1,2})[-–]0*(\d{1,2})(?:_|\.|-)/i)
+  if (fromFile) {
+    const a = Number(fromFile[1])
+    const b = Number(fromFile[2])
+    if (a >= 1 && b > a && b - a <= 4) return [a, b]
+  }
+  const fromTitle = chapterTitle.match(/\b(\d{1,2})\s+[A-Za-z][^-\n]{2,40}[-–]\s*(\d{1,2})\s+[A-Za-z]/)
+  if (fromTitle) {
+    const a = Number(fromTitle[1])
+    const b = Number(fromTitle[2])
+    if (a >= 1 && b > a && b - a <= 4) return [a, b]
+  }
+  return null
+}
+
+/** Expand a book's Chapter-1 Wikisource hint cleanly to any chapter number (1-based). */
 export function expandWikisourceHint(hint: string, chapterIdx: number, chapterTitle = ''): string[] {
   const num = chapterIdx + 1
   const out: string[] = []
@@ -162,6 +179,35 @@ export async function resolveChapterText(
   if (signal?.aborted) return null
 
   // 2. Direct candidate lookup on Wikisource (fast & exact for curated classics).
+  //    Supports multi-section MP3 chapters like Art of War's "1 Laying Plans - 2 Waging War"!
+  const range = parseChapterRange(chapter.title, chapter.filename)
+  if (range && book.wikisourceHint) {
+    const parts: string[] = []
+    const labels: string[] = []
+    for (let num = range[0]; num <= range[1]; num++) {
+      if (signal?.aborted) return null
+      const sectionCandidates = expandWikisourceHint(book.wikisourceHint, num - 1, chapter.title)
+      for (const title of sectionCandidates) {
+        try {
+          const text = await fetchWikisourcePage(title, signal)
+          if (isUsableProse(text)) {
+            parts.push(text)
+            labels.push(title)
+            break
+          }
+        } catch {
+          // Try next numeral variant silently.
+        }
+      }
+    }
+    if (parts.length > 0) {
+      const combined = parts.join('\n\n')
+      const label = labels.join(' + ')
+      await putCachedText({ text: combined, title: label, source: 'wikisource' }, book.id, chapter.filename)
+      return { text: combined, title: label, source: 'wikisource' }
+    }
+  }
+
   const candidates = buildChapterTitleCandidates(book, chapter, chapterIdx)
   for (const title of candidates) {
     if (signal?.aborted) return null
