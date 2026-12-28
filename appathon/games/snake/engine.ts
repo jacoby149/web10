@@ -1,9 +1,6 @@
 export const COLS = 17
 export const ROWS = 15
 export const FOOD_POINTS = 10
-export const PIE_POINTS = 50
-export const PIE_STEPS = 45
-export const PIE_EVERY = 5
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
 export type Edges = 'stop' | 'wrap'
@@ -12,12 +9,12 @@ export interface Cell { x: number; y: number }
 export interface SnakeState {
   /** Head first. */
   snake: Cell[]
-  /** Where the tail was one step ago, so drawing can glide between steps. */
+  /** Where the tail was one step ago, so drawing can glide smoothly between steps. */
   lastTail: Cell
   direction: Direction
   queue: Direction[]
+  /** Always at most one food item on the board. */
   food: Cell | null
-  pie: (Cell & { left: number }) | null
   eaten: number
   score: number
   edges: Edges
@@ -47,7 +44,6 @@ export function createState(edges: Edges = 'stop'): SnakeState {
     direction: 'right',
     queue: [],
     food: { x: 12, y },
-    pie: null,
     eaten: 0,
     score: 0,
     edges,
@@ -72,23 +68,14 @@ export function step(state: SnakeState, random: () => number): SnakeState {
   if (state.edges === 'wrap') head = { x: (head.x + COLS) % COLS, y: (head.y + ROWS) % ROWS }
 
   const ateFood = same(head, state.food)
-  const atePie = same(head, state.pie)
-  // The tail moves out of the way this step unless the snake is growing.
+  // The tail moves out of the way this step unless the snake is growing by one.
   const body = ateFood ? state.snake : state.snake.slice(0, -1)
   const outside = head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS
   if (outside || body.some((cell) => same(cell, head))) return { ...state, direction, queue: [], status: 'over' }
 
   const snake = [head, ...body]
   const eaten = state.eaten + (ateFood ? 1 : 0)
-  let pie = atePie || !state.pie || state.pie.left <= 1 ? null : { ...state.pie, left: state.pie.left - 1 }
-  let food = state.food
-  if (ateFood) {
-    food = freeCell([...snake, pie], random)
-    if (!pie && eaten % PIE_EVERY === 0) {
-      const spot = freeCell([...snake, food], random)
-      if (spot) pie = { ...spot, left: PIE_STEPS }
-    }
-  }
+  const food = ateFood ? freeCell(snake, random) : state.food
   return {
     ...state,
     snake,
@@ -96,13 +83,12 @@ export function step(state: SnakeState, random: () => number): SnakeState {
     direction,
     queue,
     food,
-    pie,
     eaten,
-    score: state.score + (ateFood ? FOOD_POINTS : 0) + (atePie ? PIE_POINTS : 0),
+    score: state.score + (ateFood ? FOOD_POINTS : 0),
     status: snake.length === COLS * ROWS ? 'won' : 'playing',
   }
 }
 
 export function stepDelay(eaten: number): number {
-  return Math.max(78, 150 - eaten * 2)
+  return Math.max(76, 148 - eaten * 2)
 }
