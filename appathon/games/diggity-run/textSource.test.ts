@@ -132,5 +132,11 @@ describe('Diggity Run background text source resolver', () => {
     expect(resolveExactWikisourcePages(med, ch('07 - Section 07', 'med_07_64kb.mp3', 7), 7)).toEqual([
       'The Thoughts of the Emperor Marcus Aurelius Antoninus/Book VII',
     ])
+
+    // 12 recorded chapters cover Wikisource's 16.
+    const time = CURATED_AUDIOBOOKS.find((b) => b.id === 'timemachine_sjm_librivox')!
+    const pages = Array.from({ length: 12 }, (_, i) => resolveExactWikisourcePages(time, ch(`Chapter ${i + 1}`, `tm_${i}.mp3`, i), i))
+    expect(pages.flat().map((p) => Number(p.split('Chapter ')[1]))).toEqual(Array.from({ length: 16 }, (_, i) => i + 1))
+    expect(pages[1]).toEqual(['The Time Machine (Heinemann text)/Chapter 3'])
   })
 })

@@ -125,7 +125,7 @@ describe('Diggity Run fuzzy anchor aligner', () => {
     expect(joined).not.toContain('Ishmael')
   })
 
-  it('aligns partial progressive chunks without truncating the rest of the chapter', () => {
+  it('lays blank platforms over audio that is not transcribed yet instead of guessing text', () => {
     const bookText =
       'Down the long corridor marched the watchman carrying a brass lantern through the misty night. ' +
       'Suddenly a distant bell tolled twelve times across the harbor and every ship answered back. ' +
@@ -148,10 +148,78 @@ describe('Diggity Run fuzzy anchor aligner', () => {
 
     const result = alignTokensToGroundTruth(partial, bookText, 60)
     expect(result.source).toBe('aligned')
-    expect(result.cues[0]!.startSec).toBeCloseTo(4.0, 1)
-    const fullText = result.cues.map((c) => c.text).join(' ')
-    expect(fullText).toContain('horizon.')
+    const worded = result.cues.filter((c) => c.text)
+    expect(worded[0]!.startSec).toBeCloseTo(4.0, 1)
+    expect(worded.map((c) => c.text).join(' ')).toContain('brass lantern')
+    expect(worded.map((c) => c.text).join(' ')).not.toContain('horizon')
+    // Platforms still run to the end so the hero always has somewhere to land.
     expect(result.cues[result.cues.length - 1]!.endSec).toBeGreaterThan(50)
+  })
+
+  const speak = (text: string, startSec: number, secPerWord = 0.35): TimedToken[] =>
+    text.split(' ').map((w, i) => ({ text: w, startSec: startSec + i * secPerWord, endSec: startSec + (i + 1) * secPerWord }))
+  const shown = (r: { cues: Array<{ text: string }> }): string => r.cues.map((c) => c.text).filter(Boolean).join(' ')
+
+  it('skips long unread commentary and Chinese source text without drifting (Art of War)', () => {
+    const note = 'This is the only possible meaning of 計, which M. Amiot wrongly translates. Ts‘ao Kung says it refers to the deliberations in the temple selected by the general for his temporary use. '
+    const book =
+      'I. 計篇. 孫子曰兵者國之大事\n\n1. Sun Tzŭ said: The art of war is of vital importance to the State.\n\n' + note.repeat(8) +
+      '\n\n2. It is a matter of life and death, a road either to safety or to ruin.\n\n' + note.repeat(8) +
+      '\n\n3. The art of war, then, is governed by five constant factors, to be taken into account.'
+    const heard = [
+      ...speak('Sunzu said, the art of war is a vital importance to the state.', 10),
+      ...speak('It is a matter of life and death, erode either to safety or to ruin.', 16),
+      ...speak('Part of war then is governed by five constant factors to be taken into account.', 22),
+    ]
+    const result = alignTokensToGroundTruth(heard, book, 28)
+    expect(result.source).toBe('aligned')
+    expect(shown(result)).not.toMatch(/Amiot|temple|\p{Script=Han}/u)
+    expect(shown(result)).toContain('a road either')
+    const at = (needle: string) => result.cues.find((c) => c.text.includes(needle))!.startSec
+    expect(Math.abs(at('It is a matter') - 16)).toBeLessThan(0.5)
+    expect(Math.abs(at('is governed') - 23.4)).toBeLessThan(1)
+  })
+
+  it('tolerates spelling, hyphen and symbol differences between the edition and the narrator', () => {
+    const book = 'The grey-haired traveller 旅 honoured his neighbour—and Æneas travelled onward to the harbour before nightfall.'
+    const heard = speak('The gray haired traveler honored his neighbor and Aeneas traveled onward to the harbor before nightfall.', 0)
+    const result = alignTokensToGroundTruth(heard, book, 6)
+    expect(result.source).toBe('aligned')
+    expect(result.matchRatio).toBeGreaterThan(0.85)
+    expect(shown(result)).toContain('honoured')
+    expect(shown(result)).not.toContain('旅')
+  })
+
+  it('never anchors a LibriVox disclaimer onto unread footnote commentary with shared stopwords', () => {
+    const book =
+      'I. Laying Plans.\n\n' +
+      'This is the only possible meaning, which M. Amiot wrongly translates "Fondements de l\'art militaire" and "First principles" respectively. ' +
+      'Tsao Kung says it refers to the deliberations in the temple selected by the general for his temporary use, or as we should say, in his tent.\n\n' +
+      '1. Sun Tzu said: The art of war is of vital importance to the State. ' +
+      'It is a matter of life and death, a road either to safety or to ruin.'
+    const heard = [
+      ...speak('This is a LibriVox recording. All LibriVox recordings are in the public domain. For more information and to find out how you can volunteer, please visit LibriVox.org, recording by Moira Fogarty,', 0, 0.4),
+      ...speak('The Art of War is of vital importance to the State. It is a matter of life and death, a road either to safety or to ruin.', 22, 0.35),
+    ]
+    const result = alignTokensToGroundTruth(heard, book, 32)
+    expect(result.source).toBe('aligned')
+    expect(result.introEndSec).toBeGreaterThanOrEqual(21)
+    expect(shown(result)).not.toMatch(/militaire|refers to the|deliberations|temple selected/i)
+    expect(shown(result)).toContain('LibriVox recording.')
+    expect(shown(result)).toContain('vital importance')
+  })
+
+  it('shows what was heard where one passage differs from the printed edition', () => {
+    const book = 'He walked slowly down to the old stone bridge. Bright copper kettles whistled beside twelve sleeping cats while grandmother hummed. Then he turned back toward the village inn.'
+    const heard = [
+      ...speak('He walked slowly down to the old stone bridge.', 0),
+      ...speak('Nobody expected such heavy rain that evening because every farmer promised clear skies.', 4),
+      ...speak('Then he turned back toward the village inn.', 10),
+    ]
+    const text = shown(alignTokensToGroundTruth(heard, book, 14))
+    expect(text).toContain('heavy rain')
+    expect(text).not.toContain('kettles')
+    expect(text).toContain('village inn.')
   })
 
   it('merges overlapping Whisper windows without duplicate boundary words', () => {

@@ -36,11 +36,14 @@ const PAUSE_PUNCT_RE = /[,;:—–-]["'”’)\]]*$/
 
 /** Clean Wikisource/Gutenberg markup without destroying paragraph breaks. */
 export function cleanBookText(raw: string): string {
-  return raw
-    .replace(/\r\n/g, '\n')
-    // Strip Project Gutenberg header/footer markers if a user drops a full PG .txt
-    .replace(/[\s\S]*?\*\*\*\s*START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[^*\n]*\*\*\*/i, '')
-    .replace(/\*\*\*\s*END OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[\s\S]*/i, '')
+  let text = raw.replace(/\r\n/g, '\n')
+  // Guard against O(N^2) regex backtracking from `[\s\S]*?` on non-Gutenberg texts.
+  if (text.includes('***') && /PROJECT GUTENBERG EBOOK/i.test(text)) {
+    text = text
+      .replace(/[\s\S]*?\*\*\*\s*START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[^*\n]*\*\*\*/i, '')
+      .replace(/\*\*\*\s*END OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[\s\S]*/i, '')
+  }
+  return text
     .replace(/==+[^=]+==+/g, '\n\n')
     .replace(/\[[^\]]*\]/g, ' ')
     .replace(/\{\{[^}]*\}\}/g, ' ')

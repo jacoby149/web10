@@ -15,12 +15,16 @@ export interface WorkerTranscribeRequest {
   samples: Float32Array
 }
 
+export interface WorkerWarmupRequest {
+  type: 'warmup'
+}
+
 export interface WorkerCancelRequest {
   type: 'cancel'
   jobId: number
 }
 
-export type WorkerRequest = WorkerTranscribeRequest | WorkerCancelRequest
+export type WorkerRequest = WorkerTranscribeRequest | WorkerWarmupRequest | WorkerCancelRequest
 
 export interface WorkerToken {
   text: string
@@ -147,6 +151,12 @@ self.addEventListener('message', async (ev: MessageEvent<WorkerRequest>) => {
     if (msg.jobId >= activeJobId) activeJobId = msg.jobId + 1
     return
   }
+  if (msg.type === 'warmup') {
+    // Preload Transformers.js + model weights in parallel with audio/text fetch;
+    // any error will surface normally on the next transcribe request.
+    void getPipeline().catch(() => {})
+    return
+  }
   if (msg.type !== 'transcribe') return
   activeJobId = Math.max(activeJobId, msg.jobId)
   if (msg.jobId < activeJobId) return
@@ -158,11 +168,12 @@ self.addEventListener('message', async (ev: MessageEvent<WorkerRequest>) => {
     // IMPORTANT: `onnx-community/whisper-tiny.en` is English-only and does not export
     // cross-attention tensors (`output_attentions=True`): passing `language`/`task` or
     // `return_timestamps: 'word'` throws in Transformers.js v3. Segment timestamps are fast & clean!
-    const output = await asr(msg.samples, {
-      return_timestamps: true,
-      chunk_length_s: 30,
-      stride_length_s: 4,
-    })
+    let output = await asr(msg.samples, { return_timestamps: true })
+    if (!output.text?.trim() && msg.samples.some((v) => Math.abs(v) > 0.02)) {
+      // tiny.en sometimes ends at once in timestamp mode; plain mode still hears the words.
+      console.log('[whisper-worker] empty window, retrying without timestamps', msg.windowIndex)
+      output = await asr(msg.samples, {})
+    }
     if (msg.jobId < activeJobId) return
     const tokens = normalizeChunks(output, msg.windowStartSec, windowDurSec)
     console.log('[whisper-worker] chunk done', {

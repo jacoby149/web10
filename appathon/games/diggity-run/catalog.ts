@@ -234,6 +234,13 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     description: 'Sci-fi journey to the far future',
     wikisourceHint: 'The Time Machine (Heinemann text)/Chapter 1',
     wikisourceTemplate: 'The Time Machine (Heinemann text)/Chapter {n}',
+    // The recording follows the 12-chapter edition; Wikisource splits the same text into 16.
+    wikisourceSpecial: Object.fromEntries(
+      [[1, 2], [3], [4], [5, 6], [7, 8], [9], [10], [11], [12], [13], [14], [15, 16]].map((chapters, i) => [
+        i,
+        chapters.map((n) => `The Time Machine (Heinemann text)/Chapter ${n}`),
+      ]),
+    ),
     suggestedTheme: 'aurora',
   },
   {
