@@ -43,6 +43,7 @@ import { RepostProvider } from '@/context/RepostContext';
 import { ComposerProvider } from '@/context/ComposerContext';
 import { UploadProvider, UploadsScreen, UploadDock } from '@/context/UploadContext';
 import { SaveProvider } from '@/context/SaveContext';
+import { isTorahProfile } from '@/lib/contentProfile';
 import { NewPostSheet } from '@/components/Feed/NewPostSheet';
 import { SaveSheet } from '@/components/Feed/SaveSheet';
 import type { PostRecord, MediaRecord, ResolvedMediaRef } from '@/data/types';
@@ -525,7 +526,7 @@ function App() {
           <Route path="/shorts/:postId" element={<ShortsScreen />} />
           <Route path="/music" element={<MusicScreen key="music" />} />
           <Route path="/shiurim" element={<MusicScreen key="shiur" tag="shiur" />} />
-          <Route path="/podcasts" element={<MusicScreen key="podcast" tag="podcast" />} />
+          <Route path="/podcasts" element={isTorahProfile() ? <Navigate to="/shiurim" replace /> : <MusicScreen key="podcast" tag="podcast" />} />
           <Route path="/uploads" element={isAnon ? <section className="mx-auto max-w-lg p-6"><h1 className="font-display text-2xl font-semibold text-foreground">Your private uploads</h1><p className="mt-3 text-sm text-muted-foreground">Log in to the original account to recover its pending posts.</p><Button variant="brand" className="mt-4 min-h-11" onClick={handleLogin}>Log in</Button></section> : <UploadsScreen />} />
           <Route path="/groups" element={<GroupsScreen />} />
           <Route path="/groups/:groupId" element={<GroupDetailRoute />} />

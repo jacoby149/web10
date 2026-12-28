@@ -1015,6 +1015,15 @@ test('Web10 Worlds: pointer lock returns after //wand, chat Escape, Game menu, a
   // Resuming from the Game menu re-acquires pointer lock.
   await page.keyboard.press('Escape')
   await expect(page.locator('#pause-dialog')).toBeVisible()
+  // Screenshot mode hides menus/HUD with a top-right Back to menu button (and Escape also returns).
+  await page.getByRole('button', { name: 'Screenshot mode' }).click()
+  await expect(page.locator('#pause-dialog')).toBeHidden()
+  await expect(page.locator('body')).toHaveAttribute('data-screenshot', '')
+  await expect(page.locator('#screenshot-back')).toBeVisible()
+  await expect(page.locator('#hud')).toBeHidden()
+  await page.locator('#screenshot-back').click()
+  await expect(page.locator('body')).not.toHaveAttribute('data-screenshot', '')
+  await expect(page.locator('#pause-dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Back to game' }).click()
   await expect(page.locator('#pause-dialog')).toBeHidden()
   await expectLocked()
