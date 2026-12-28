@@ -10,6 +10,7 @@ const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
 const gameContracts = ['snake', 'bubble-shooter', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
+const rootBrandAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
 
 export default defineConfig({
   root,
@@ -25,11 +26,38 @@ export default defineConfig({
             .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="icon.svg" type="image/svg+xml" />')
             .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="icon-192.png" />')
         }
+        if (chunk.type === 'asset' && fileName === 'index.html' && typeof chunk.source === 'string') {
+          chunk.source = chunk.source
+            .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="./manifest.json" />')
+            .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="./icon.svg" type="image/svg+xml" />')
+            .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="./apple-touch-icon.png" />')
+            .replace(/<img class="brand-icon" src="[^"]*"/, '<img class="brand-icon" src="./icon.svg"')
+        }
+        if (chunk.type === 'asset' && (fileName === 'games/index.html' || fileName === 'art/index.html') && typeof chunk.source === 'string') {
+          const iconHref = fileName === 'art/index.html' ? './icon.svg' : '../icon.svg'
+          chunk.source = chunk.source
+            .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="../manifest.json" />')
+            .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, `<link rel="icon" href="${iconHref}" type="image/svg+xml" />`)
+            .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="../apple-touch-icon.png" />')
+            .replace(/<img class="brand-icon" src="[^"]*"/, `<img class="brand-icon" src="${iconHref}"`)
+        }
       }
       this.emitFile({
         type: 'asset',
         fileName: '_headers',
         source: readFileSync(resolve(root, '_headers')),
+      })
+      for (const asset of rootBrandAssets) {
+        this.emitFile({
+          type: 'asset',
+          fileName: asset,
+          source: readFileSync(resolve(root, asset)),
+        })
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'art/icon.svg',
+        source: readFileSync(resolve(root, 'art/icon.svg')),
       })
       for (const hub of hubs) {
         this.emitFile({

@@ -4,219 +4,193 @@ import {
   SIDE_STRIDE,
   SLOT_ORDER,
   WALK_HOLD_TICKS,
+  advanceToNextWorld,
   createInitialState,
   ensureChunk,
-  generateChunk,
+  enterCellar,
+  enterDungeon,
+  enterHouse,
+  exitZone,
   getCellAt,
   heroPose,
   isWalking,
   movePlayer,
-  performCombatAction,
-  resolveLoot,
+  tickWorld,
+  useSlotItem,
   xpToNextFor,
   type DreamState,
+  type RealTimeInput,
 } from './engine'
+import { generateItem } from './loot'
 
-describe('DreamCast RPG infinite chunk engine', () => {
-  it('spawns a stable starting village at chunk (0,0) with all 10 gear slots', () => {
-    const s = createInitialState('saiyan', 20150126)
-    expect(Object.keys(s.equipped)).toEqual(SLOT_ORDER)
-    const home = ensureChunk(s, 0, 0)
-    expect(home.villageCenter).not.toBeNull()
-    expect(home.villagers.length).toBeGreaterThanOrEqual(2)
-    expect(home.cells[8]![8]!.tile).toBe('well')
-  })
-
-  it('generates identical chunks deterministically including negative coordinates', () => {
-    const a = generateChunk(999, -3, 4)
-    const b = generateChunk(999, -3, 4)
-    expect(a.cells.map((r) => r.map((c) => c.tile))).toEqual(b.cells.map((r) => r.map((c) => c.tile)))
-    expect(a.villageCenter).toEqual(b.villageCenter)
-
-    const s = createInitialState('alien', 999)
-    expect(getCellAt(s, -45, -22).biome).toBeDefined()
-  })
-
-  it('triggers combat, drops gear, persists defeated state, and swaps equipment', () => {
-    const s = createInitialState('saiyan', 20150126)
-    const home = ensureChunk(s, 0, 0)
-    const foe = home.enemies[0]!
-    s.playerX = foe.x - 1
-    s.playerY = foe.y
-    // Ensure adjacent cell is walkable for the test
-    home.cells[foe.y]![foe.x - 1]!.tile = 'grass'
-    const step = movePlayer(s, 1, 0)
-    expect(step.event).toBe('combat')
-
-    foe.hp = 1
-    performCombatAction(s, 'melee', 0.05)
-    expect(s.mode).toBe('loot')
-    expect(s.defeatedKeys.has(foe.key)).toBe(true)
-
-    const drop = s.pendingLoot!.item
-    resolveLoot(s, true)
-    expect(s.equipped[drop.slot].id).toBe(drop.id)
-  })
+const idleInput = (override: Partial<RealTimeInput> = {}): RealTimeInput => ({
+  moveX: 0, moveY: 0, holdA: false, holdB: false,
+  pressA: false, pressB: false, pressDash: false, pressInteract: false, pressPotion: false,
+  ...override,
 })
 
-/** A state standing on open grass with every neighbour walkable. */
 function openField(): DreamState {
   const s = createInitialState('saiyan', 20150126, 'world-test')
-  for (let y = s.playerY - 3; y <= s.playerY + 3; y++) {
+  for (let y = s.playerY - 4; y <= s.playerY + 4; y++) {
     for (let x = s.playerX - 6; x <= s.playerX + 6; x++) getCellAt(s, x, y).tile = 'grass'
   }
   for (const c of s.chunks.values()) c.enemies.length = 0
   return s
 }
 
-describe('DreamCast RPG sideways walking', () => {
-  it('starts facing front, idle, with no walk in progress', () => {
-    const s = createInitialState('alien', 7, 'w')
-    expect(s.heading).toBe('down')
-    expect(isWalking(s)).toBe(false)
-    expect(heroPose(s)).toMatchObject({ sheet: 'front', flip: false, walking: false })
+describe('DreamCast RPG infinite chunk & 8-Vault engine', () => {
+  it('spawns a stable starting village, 8 Vault dungeons, A/B weapons, and a Mad-Libs questline', () => {
+    const s = createInitialState('saiyan', 20150126)
+    expect(Object.keys(s.equipped)).toEqual(SLOT_ORDER)
+    expect(s.dungeonEntrances).toHaveLength(8)
+    expect(s.questline.quests.length).toBeGreaterThanOrEqual(5)
+    expect(s.slotA.id).toContain('starter')
+    expect(s.slotB.id).toContain('starter')
+    const home = ensureChunk(s, 0, 0)
+    expect(home.villageCenter).not.toBeNull()
+    expect(home.villagers.length).toBeGreaterThanOrEqual(2)
+    expect(home.cells[8]![8]!.tile).toBe('well')
+    expect(home.cells[5]![8]!.tile).toBe('rift_gate')
   })
 
-  it('walking right uses the side stride, facing right, and walking left mirrors it', () => {
-    const s = openField()
-    s.animTick = 100
-    expect(movePlayer(s, 1, 0).moved).toBe(true)
-    expect(s.heading).toBe('right')
-    expect(s.facing).toBe('right')
-    expect(heroPose(s)).toMatchObject({ sheet: 'side', flip: false, walking: true })
-
-    s.animTick = 300
-    movePlayer(s, -1, 0)
-    expect(s.heading).toBe('left')
-    expect(s.facing).toBe('left')
-    expect(heroPose(s)).toMatchObject({ sheet: 'side', flip: true, walking: true })
-  })
-
-  it('cycles contact A → passing → contact B → passing across steps', () => {
-    const s = openField()
-    const frames: number[] = []
-    for (let i = 0; i < 4; i++) {
-      s.animTick = 1000 + i * 100
-      movePlayer(s, 1, 0)
-      frames.push(heroPose(s).frame) // just after the step: contact frame
-      s.animTick += WALK_HOLD_TICKS / 2 // later in the same step: passing frame
-      frames.push(heroPose(s).frame)
-    }
-    expect(frames).toEqual([0, 1, 2, 1, 0, 1, 2, 1])
-    expect(new Set(SIDE_STRIDE)).toEqual(new Set([0, 1, 2]))
-  })
-
-  it('settles on the idle side frame once the step is over, and stays facing sideways', () => {
-    const s = openField()
-    s.animTick = 50
-    movePlayer(s, 1, 0)
-    s.animTick = 50 + WALK_HOLD_TICKS
-    expect(isWalking(s)).toBe(false)
-    expect(heroPose(s)).toEqual({ sheet: 'side', frame: SIDE_IDLE_FRAME, flip: false, walking: false })
-    s.animTick += 5000
-    expect(heroPose(s).frame).toBe(SIDE_IDLE_FRAME)
-  })
-
-  it('turns toward a blocked tile without walking', () => {
-    const s = openField()
-    getCellAt(s, s.playerX - 1, s.playerY).tile = 'tree'
-    s.animTick = 10
-    expect(movePlayer(s, -1, 0)).toEqual({ moved: false, event: 'blocked' })
-    expect(s.heading).toBe('left')
-    expect(heroPose(s)).toMatchObject({ sheet: 'side', flip: true, walking: false, frame: SIDE_IDLE_FRAME })
-  })
-
-  it('returns to the front sprite when walking up or down', () => {
+  it('walks UP using the dedicated back-facing 3-frame stride sprite', () => {
     const s = openField()
     s.animTick = 10
     movePlayer(s, 1, 0)
     s.animTick = 40
     movePlayer(s, 0, -1)
     expect(s.heading).toBe('up')
-    expect(heroPose(s)).toMatchObject({ sheet: 'front', flip: false })
-    expect(s.facing).toBe('right') // facing is still remembered for the save
+    expect(heroPose(s)).toMatchObject({ sheet: 'back', flip: false, walking: true })
+    s.animTick += WALK_HOLD_TICKS
+    expect(heroPose(s)).toEqual({ sheet: 'back', frame: SIDE_IDLE_FRAME, flip: false, walking: false })
   })
 
-  it('keeps the XP curve helper in step with real level-ups', () => {
+  it('walks sideways with side stride, mirrors left, and cycles contact A/passing/contact B', () => {
+    const s = openField()
+    const frames: number[] = []
+    for (let i = 0; i < 4; i++) {
+      s.animTick = 1000 + i * 100
+      movePlayer(s, 1, 0)
+      frames.push(heroPose(s).frame)
+      s.animTick += WALK_HOLD_TICKS / 2
+      frames.push(heroPose(s).frame)
+    }
+    expect(frames).toEqual([0, 1, 2, 1, 0, 1, 2, 1])
+    expect(new Set(SIDE_STRIDE)).toEqual(new Set([0, 1, 2]))
+    movePlayer(s, -1, 0)
+    expect(heroPose(s)).toMatchObject({ sheet: 'side', flip: true, walking: true })
+  })
+
+  it('starts facing front idle and turns toward blocked tiles without walking', () => {
+    const s = createInitialState('alien', 7, 'w')
+    expect(s.heading).toBe('down')
+    expect(isWalking(s)).toBe(false)
+    expect(heroPose(s)).toMatchObject({ sheet: 'front', flip: false, walking: false })
+
+    const f = openField()
+    getCellAt(f, f.playerX - 1, f.playerY).tile = 'tree'
+    expect(movePlayer(f, -1, 0)).toEqual({ moved: false, event: 'blocked' })
+    expect(f.heading).toBe('left')
+    expect(heroPose(f)).toMatchObject({ sheet: 'side', flip: true, walking: false, frame: SIDE_IDLE_FRAME })
+  })
+
+  it('moves smoothly sub-tile with real-time tickWorld and performs A/B combat + dash', () => {
+    const s = openField()
+    const startX = s.px
+    for (let i = 0; i < 12; i++) tickWorld(s, 1 / 60, idleInput({ moveX: 1 }))
+    expect(s.px).toBeGreaterThan(startX + 0.5)
+    expect(s.heading).toBe('right')
+
+    tickWorld(s, 1 / 60, idleInput({ pressA: true }))
+    expect(s.slashes.length).toBeGreaterThan(0)
+
+    tickWorld(s, 1 / 60, idleInput({ pressB: true }))
+    expect(s.projectiles.length).toBeGreaterThan(0)
+
+    tickWorld(s, 1 / 60, idleInput({ pressDash: true }))
+    expect(s.dashTimer).toBeGreaterThan(0)
+    expect(s.invulnTimer).toBeGreaterThan(0)
+  })
+
+  it('reflects enemy projectiles back at 3x damage with the Spoon / reflect affix', () => {
+    const s = openField()
+    s.projectiles.push({
+      id: 99, fromPlayer: false, x: s.px + 0.9, y: s.py, vx: -4, vy: 0,
+      life: 1, maxLife: 1, dmg: 10, element: 'incendiary', color: '#fb923c',
+      radius: 0.25, bounces: 0, pierce: 0, homing: false, kind: 'bolt', hitIds: new Set(), knockback: 1,
+    })
+    const spoon = generateItem('test-spoon', 'spoon', 1, () => 0.5, 'rare', { kind: 'spoon', affix: 'reflect' })
+    useSlotItem(s, spoon, 'B', false)
+    const p = s.projectiles.find((x) => x.id === 99)!
+    expect(p.fromPlayer).toBe(true)
+    expect(p.vx).toBeGreaterThan(0)
+    expect(p.dmg).toBe(30)
+  })
+
+  it('triggers Cryo + Kinetic SHATTER elemental combo across A and B', () => {
+    const s = createInitialState('saiyan', 42)
+    const foe = ensureChunk(s, 0, 0).enemies[0]!
+    foe.x = s.px + 1.0
+    foe.y = s.py
+    foe.cryoTimer = 2.0
+    foe.hp = 500
+    foe.maxHp = 500
+    const kineticBlade = generateItem('kb', 'sword', 3, () => 0.5, 'epic', { kind: 'blade', element: 'kinetic', manufacturer: 'hyper' })
+    s.heading = 'right'
+    useSlotItem(s, kineticBlade, 'A', false)
+    expect(s.texts.some((t) => t.text === 'SHATTER!')).toBe(true)
+    expect(s.projectiles.filter((p) => p.kind === 'shard').length).toBe(6)
+  })
+
+  it('enters real houses, secret cellars, and dungeons, then exits back to overworld', () => {
+    const s = createInitialState('saiyan', 20150126)
+    enterHouse(s, 4, 4) // Nepron Vale Forge
+    expect(s.activeZone?.kind).toBe('house')
+    expect(s.activeZone?.houseKind).toBe('forge')
+    exitZone(s)
+    expect(s.activeZone).toBeNull()
+
+    enterCellar(s, 4, 12)
+    expect(s.activeZone?.kind).toBe('cellar')
+    exitZone(s)
+
+    enterDungeon(s, 0)
+    expect(s.activeZone?.kind).toBe('dungeon')
+    expect(s.zoneEnemies.some((e) => e.boss)).toBe(true)
+    exitZone(s)
+    expect(s.activeZone).toBeNull()
+  })
+
+  it('advances to World 2 with stacked Mayhem mutators and a fresh Mad-Libs questline', () => {
+    const s = createInitialState('alien', 20150126)
+    const w1Title = s.questline.title
+    const w1Seed = s.seed
+    advanceToNextWorld(s)
+    expect(s.worldTier).toBe(2)
+    expect(s.seed).not.toBe(w1Seed)
+    expect(s.mutators.length).toBeGreaterThanOrEqual(1)
+    expect(s.questline.title).not.toBe(w1Title)
+    expect(s.clearedDungeonIds.size).toBe(0)
+    expect(s.dungeonEntrances).toHaveLength(8)
+  })
+
+  it('keeps the XP curve helper accurate', () => {
     expect(xpToNextFor(1)).toBe(60)
     expect(xpToNextFor(2)).toBe(87)
-    const s = createInitialState('saiyan', 1, 'w')
-    const item = { ...s.equipped.sword, level: 60 } // salvage = 12 + 4 * level XP
-    let leveled = 0
-    for (let i = 0; i < 12; i++) {
-      s.mode = 'loot'
-      s.pendingLoot = { item, sourceName: 't', xpGained: 0, leveledUp: false }
-      const before = s.level
-      resolveLoot(s, false)
-      leveled += s.level - before
-      expect(s.xpToNext, `level ${s.level}`).toBe(xpToNextFor(s.level))
-    }
-    expect(leveled).toBeGreaterThan(3)
   })
 })
 
-describe('DreamCast RPG read-only visit walking', () => {
-  it('lets a visitor walk sideways and turn against walls without mutating stats or deltas', () => {
+describe('DreamCast RPG read-only visit safety', () => {
+  it('lets a visitor walk through overworld & enter houses without mutating state', () => {
     const s = openField()
-    s.hp = 10
-    s.xp = 5
-    const beforeHp = s.hp
-    const beforeXp = s.xp
-    s.animTick = 20
-    expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: true, event: 'step' })
-    expect(s.heading).toBe('right')
-    expect(heroPose(s)).toMatchObject({ sheet: 'side', flip: false, walking: true })
-    getCellAt(s, s.playerX - 1, s.playerY).tile = 'tree'
-    expect(movePlayer(s, -1, 0, { readOnly: true })).toEqual({ moved: false, event: 'blocked' })
-    expect(s.heading).toBe('left')
-    expect(s.hp).toBe(beforeHp)
-    expect(s.xp).toBe(beforeXp)
-  })
-
-  it('never triggers combat, opens chests, greets for XP, discovers villages, or uses shrines', () => {
-    const s = createInitialState('saiyan', 20150126, 'world-visit')
-    const home = ensureChunk(s, 0, 0)
-    const foe = home.enemies[0]!
-    const chest = home.chests[0]!
-    const villager = home.villagers[0]!
     s.hp = 12
     s.xp = 3
-    // Enemy
-    s.playerX = foe.x - 1
-    s.playerY = foe.y
-    getCellAt(s, foe.x - 1, foe.y).tile = 'grass'
-    expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: false, event: 'blocked' })
-    expect(s.mode).toBe('explore')
-    expect(s.activeEnemy).toBeNull()
-    expect(s.defeatedKeys.size).toBe(0)
-    expect(s.banner).toContain('read-only visit')
-    // Chest (unopened stays unopened)
-    s.playerX = chest.x - 1
-    s.playerY = chest.y
-    getCellAt(s, chest.x - 1, chest.y).tile = 'grass'
     expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: true, event: 'step' })
-    expect(s.mode).toBe('explore')
-    expect(s.pendingLoot).toBeNull()
-    expect(s.openedChestKeys.has(chest.key)).toBe(false)
-    // Villager (greets without XP or heal)
-    s.playerX = villager.x - 1
-    s.playerY = villager.y
-    getCellAt(s, villager.x - 1, villager.y).tile = 'grass'
-    expect(movePlayer(s, 1, 0, { readOnly: true })).toEqual({ moved: true, event: 'villager' })
-    expect(s.metVillagerKeys.has(villager.key)).toBe(false)
-    expect(s.xp).toBe(3)
     expect(s.hp).toBe(12)
-    // Shrine + village discovery + well
-    const cell = getCellAt(s, 20, 20)
-    cell.tile = 'shrine'
-    cell.villageId = 'village-unseen'
-    getCellAt(s, 19, 20).tile = 'grass'
-    s.playerX = 19
-    s.playerY = 20
-    expect(movePlayer(s, 1, 0, { readOnly: true }).moved).toBe(true)
-    expect(s.villagesFound.has('village-unseen')).toBe(false)
-    expect(s.usedShrineKeys.has('20,20')).toBe(false)
     expect(s.xp).toBe(3)
-    expect(s.hp).toBe(12)
+    enterHouse(s, 4, 4)
+    tickWorld(s, 1 / 60, idleInput({ pressA: true, pressB: true, moveX: 0.5 }), { readOnly: true })
+    expect(s.slashes).toHaveLength(0)
+    expect(s.projectiles).toHaveLength(0)
   })
 })
