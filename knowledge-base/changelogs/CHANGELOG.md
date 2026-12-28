@@ -20,6 +20,7 @@ feat(appathon): add **web10 Math** (`appathon/math/`), small-step math sheets th
 - **Checking (`progress.ts`)**: a grown-up marks wrong answers, the student corrects until all are right, and the first-try score plus writing time suggests next sheet, repeat, or teacher's choice. Work saves in the browser only.
 - **Plan (`knowledge-base/strategy/web10-math.md`)**: teacher roster, optional web10 accounts and Gemma 4 grading come next.
 Verified: `tsc --noEmit`, unit tests, `BUILD_MATH=1 vite build`, `e2e/math.pw.ts` (4/4: full write/check/fix loop with reload, phone view, palm rejection, Letter and A4 page counts), and desktop/tablet/375px screenshots plus a PDF. A real printer, a physical tablet with stylus, and student use remain open; not deployed.
+
 6.83.2 || 28.12.2026
 docs(demo): record VM 103 social-only redeploy at `d935bc5` (`6.83.1`, PR #1842 + #1868) in `whitelabel-demo/OPS-LOG.md`. Verified `CONTENT_PROFILE=torah`, internal `200` on `/`, `/shiurim`, `/shorts`, and both SVG logos, expected bundle markers in `index-BdpKXZRW.js`, sealed external gate (`302`/`401`), and `200` on prod. `api`/`ui`/`clickhouse`/`minio`/`rtc`/`authelia` untouched; rollback tag `web10-torah-demo-social:pre-1868-backup` retained.
 
