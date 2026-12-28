@@ -324,8 +324,8 @@ test('an already-approved signed-in player auto-saves a new best even without op
   })
   await page.clock.runFor(8000)
   await expect.poll(() => created.length).toBe(1)
-  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', score: 40 } })
-  await expect(page.locator('#lb-toast')).toContainText('New best · 40 pts')
+  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', mode: 'classic', score: 40 } })
+  await expect(page.locator('#lb-toast')).toContainText('New best · Classic · 40 pts')
   await expect(page.locator('#lb-toast')).toContainText('Saved to leaderboard')
   expect(await page.evaluate(() => localStorage.getItem('web10-games:scores-linked'))).toBe('1')
 })
@@ -404,11 +404,35 @@ test('Snake: eat, pause, crash, keep the best score', async ({ page }) => {
   await expect(page.locator('#snake-best')).not.toHaveText('0')
 })
 
-test('Snake: has no wrap-edges toggle and ends at the blanket edge', async ({ page }) => {
+test('Snake: has Classic and Bonus modes in the URL and ends at the border', async ({ page }) => {
   await page.goto('/games/snake/')
   await expect(page.locator('#snake-edges')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Bonus' }).click()
+  await expect(page).toHaveURL(/\?mode=bonus$/)
+  await expect(page.getByRole('button', { name: 'Bonus' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Classic' }).click()
+  await expect(page).toHaveURL(/\/games\/snake\/$/)
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('#snake-hint')).toBeVisible()
   await page.keyboard.press('ArrowUp')
   await expect(page.locator('#snake-overlay')).toContainText('Ouch!')
+})
+
+test('Snake: confirms switching modes mid-round and keeps the current round on cancel', async ({ page }) => {
+  await page.goto('/games/snake/')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('#snake-hint')).toBeHidden()
+  await page.getByRole('button', { name: 'Bonus' }).click()
+  await expect(page.locator('#snake-restart-dialog')).toContainText('Switch to Bonus mode?')
+  await page.getByRole('button', { name: 'Keep playing' }).click()
+  await expect(page).toHaveURL(/\/games\/snake\/$/)
+  await expect(page.getByRole('button', { name: 'Classic' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Bonus' }).click()
+  await page.getByRole('button', { name: 'Switch mode' }).click()
+  await expect(page).toHaveURL(/\?mode=bonus$/)
+  await expect(page.getByRole('button', { name: 'Bonus' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#snake-hint')).toBeVisible()
 })
 
 test('Snake: steers from the pad and by swiping on a phone', async ({ page }) => {

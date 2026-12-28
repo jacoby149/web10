@@ -2,21 +2,22 @@
   "contract_version": "appathon-local-game-0.1",
   "app": "Snake",
   "status": "local-playable-game",
-  "purpose": "Steer a growing snake around a picnic blanket without connecting an account.",
+  "purpose": "Steer a growing snake across a smooth lane-free field in Classic (single apple) or Bonus (timed 50-point pie) mode.",
   "network_access": false,
   "persistence": "best-score-in-this-browser-only",
   "capabilities": [
     { "id": "read_current_round", "effect": "read-local-state", "confirmation_required": false },
     { "id": "turn", "effect": "local-gameplay", "confirmation_required": false },
     { "id": "pause_resume", "effect": "local-gameplay", "confirmation_required": false },
-    { "id": "change_edges", "effect": "replace-local-round", "confirmation_required": true },
+    { "id": "change_mode", "effect": "replace-local-round", "confirmation_required": true },
     { "id": "restart_round", "effect": "replace-local-round", "confirmation_required": true },
     { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
   ],
   "boundaries": [
-    "Only the best score for each edge setting is kept, in this browser.",
-    "No web10 profile, friend, group, provider, or API is accessed.",
-    "Restarting or changing the edges discards a round in progress only after confirmation.",
-    "The assistant may inspect the visible round but cannot publish a score."
+    "Only the best score for each mode (classic or bonus) is kept, in this browser.",
+    "Classic mode keeps one apple on the field at a time with no bonus pie.",
+    "Bonus mode adds a timed 50-point star every fifth bite.",
+    "Restarting or changing mode discards a round in progress only after confirmation.",
+    "No web10 profile, friend, group, provider, or API is accessed by the local engine."
   ]
 }

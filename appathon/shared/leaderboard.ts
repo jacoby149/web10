@@ -92,6 +92,14 @@ const bubbleShooterMode = (): string => {
   return raw === 'waves' ? 'waves' : 'ceiling'
 }
 
+const snakeMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-mode][aria-pressed="true"]')?.dataset.mode
+  const raw = pressed ?? paramValue('mode')
+  return raw === 'bonus' ? 'bonus' : 'classic'
+}
+
 const diggityMode = (): string => {
   const pressed = typeof document === 'undefined'
     ? undefined
@@ -121,9 +129,11 @@ const MATH_RUN_MODES: readonly ScoreModeOption[] = [
 export const GAMES: Record<string, GameScoreConfig> = {
   snake: {
     slug: 'snake', label: 'Snake', unit: 'pts', direction: 'desc',
+    modes: [{ id: 'classic', label: 'Classic' }, { id: 'bonus', label: 'Bonus' }],
+    currentMode: snakeMode,
     read: () => {
       const score = intFrom('#snake-score')
-      return score !== null && score > 0 ? { score } : null
+      return score !== null && score > 0 ? { score, mode: snakeMode() } : null
     },
   },
   tetris: {

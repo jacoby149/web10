@@ -5,10 +5,11 @@ in `../shared/`; each game's rules and state stay in its own folder.
 
 ## Sequence
 
-1. **Snake** — playable local picnic-blanket game with wrap-edges mode,
-   timed bonus pie, keyboard/touch/swipe controls, pause, restart confirmation,
-   local best score, and tests. (The older connected score demo remains
-   separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
+1. **Snake** — playable local smooth-field game in **Classic** (single apple,
+   no bonus star) and **Bonus** (timed 50-point star every fifth bite) modes,
+   buffered keyboard/touch/swipe controls with collision grace, pause, restart
+   confirmation, per-mode local best score, and tests. (The older connected
+   score demo remains separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
 2. **Bubble Shooter** — playable local hex-grid game with two URL-backed scored modes: **Ceiling** (lowering ceiling every few shots, clearing advances the level with a bonus) and **Waves** (foul pips pushing new top rows in on misses across escalating waves), plus unit and browser tests.
 3. **Tetris** — playable with keyboard/touch, pause, restart confirmation, line scoring, and a local profile link.
 4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.

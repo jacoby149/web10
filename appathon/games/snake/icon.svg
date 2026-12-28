@@ -1,1 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512"><rect width="200" height="200" fill="#fff6e6"/><g fill="#de4236" fill-opacity=".24"><path d="M0 0h40v200H0zM80 0h40v200H80zM160 0h40v200h-40z"/><path d="M0 0h200v40H0zM0 80h200v40H0zM0 160h200v40H0z"/></g><g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M40 160H100V100H50V50H140V108" stroke="#1f5c1c" stroke-width="32"/><path d="M40 160H100V100H50V50H140V108" stroke="#4caf32" stroke-width="25"/><path d="M40 160H100V100H50V50H140V108" stroke="#8fd94a" stroke-width="25" stroke-dasharray="1 42"/></g><path d="M140 124v12l-5 6m5-6l5 6" fill="none" stroke="#d3202c" stroke-width="4" stroke-linecap="round"/><g fill="#fff" stroke="#1f5c1c" stroke-width="2"><circle cx="131" cy="108" r="7"/><circle cx="149" cy="108" r="7"/></g><circle cx="131" cy="110" r="3.500"/><circle cx="149" cy="110" r="3.500"/><circle cx="154" cy="166" r="22" fill="#fff"/><path d="M154 182c-20-12-14-25 0-21c14-4 20 9 0 21" fill="#e5303a"/><path d="M144 159l10-5 10 5-10 4z" fill="#3f8f2a"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512" shape-rendering="crispEdges">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="68%">
+      <stop offset="0%" stop-color="#1d3b1e"/>
+      <stop offset="100%" stop-color="#0f2111"/>
+    </radialGradient>
+  </defs>
+  <rect width="200" height="200" rx="26" fill="#0d1d0f"/>
+  <rect x="8" y="8" width="184" height="184" rx="18" fill="url(#bg)" stroke="#72d635" stroke-width="6"/>
+  <!-- Pixel viper coil -->
+  <g>
+    <path d="M36 146h76v-40H48V62h84v32" fill="none" stroke="#12230a" stroke-width="34" stroke-linejoin="round" stroke-linecap="square"/>
+    <path d="M36 146h76v-40H48V62h84v32" fill="none" stroke="#315412" stroke-width="26" stroke-linejoin="round" stroke-linecap="square"/>
+    <path d="M36 146h76v-40H48V62h84v32" fill="none" stroke="#5b8d1d" stroke-width="22" stroke-linejoin="round" stroke-linecap="square"/>
+    <!-- Pillow scales -->
+    <rect x="44" y="137" width="14" height="10" rx="2" fill="#8bc62b"/>
+    <rect x="68" y="137" width="14" height="10" rx="2" fill="#8bc62b"/>
+    <rect x="92" y="137" width="14" height="10" rx="2" fill="#8bc62b"/>
+    <rect x="40" y="88" width="12" height="14" rx="2" fill="#8bc62b"/>
+    <rect x="40" y="68" width="12" height="14" rx="2" fill="#8bc62b"/>
+    <rect x="64" y="53" width="14" height="10" rx="2" fill="#8bc62b"/>
+    <rect x="90" y="53" width="14" height="10" rx="2" fill="#8bc62b"/>
+    <rect x="114" y="53" width="14" height="10" rx="2" fill="#8bc62b"/>
+    <rect x="46" y="139" width="6" height="3" fill="#c0ed57"/>
+    <rect x="70" y="139" width="6" height="3" fill="#c0ed57"/>
+    <rect x="94" y="139" width="6" height="3" fill="#c0ed57"/>
+    <rect x="66" y="55" width="6" height="3" fill="#c0ed57"/>
+    <rect x="92" y="55" width="6" height="3" fill="#c0ed57"/>
+  </g>
+  <!-- Fierce viper head facing down -->
+  <g transform="translate(106 86)">
+    <rect x="6" y="0" width="40" height="32" fill="#12230a"/>
+    <rect x="10" y="34" width="32" height="8" fill="#12230a"/>
+    <rect x="14" y="42" width="24" height="4" fill="#12230a"/>
+    <rect x="10" y="2" width="32" height="30" fill="#5b8d1d"/>
+    <rect x="14" y="28" width="24" height="10" fill="#5b8d1d"/>
+    <rect x="18" y="36" width="16" height="6" fill="#5b8d1d"/>
+    <rect x="20" y="4" width="12" height="22" fill="#8bc62b"/>
+    <rect x="22" y="6" width="8" height="12" fill="#c0ed57"/>
+    <!-- Fierce angled eyes -->
+    <rect x="10" y="12" width="10" height="6" fill="#12230a"/>
+    <rect x="32" y="12" width="10" height="6" fill="#12230a"/>
+    <rect x="12" y="16" width="8" height="6" fill="#d9f26e"/>
+    <rect x="32" y="16" width="8" height="6" fill="#d9f26e"/>
+    <rect x="16" y="16" width="4" height="6" fill="#12230a"/>
+    <rect x="32" y="16" width="4" height="6" fill="#12230a"/>
+    <!-- Nostrils -->
+    <rect x="20" y="36" width="3" height="3" fill="#12230a"/>
+    <rect x="29" y="36" width="3" height="3" fill="#12230a"/>
+  </g>
+  <!-- Crisp pixel apple -->
+  <g transform="translate(142 134)">
+    <rect x="14" y="0" width="4" height="8" fill="#693f1f"/>
+    <rect x="18" y="2" width="10" height="6" fill="#49b830"/>
+    <rect x="20" y="2" width="6" height="3" fill="#8ee852"/>
+    <rect x="4" y="8" width="24" height="24" fill="#3b0b0e"/>
+    <rect x="0" y="12" width="32" height="16" fill="#3b0b0e"/>
+    <rect x="4" y="12" width="24" height="16" fill="#e62e2e"/>
+    <rect x="8" y="8" width="16" height="24" fill="#e62e2e"/>
+    <rect x="6" y="14" width="6" height="8" fill="#ff7d7d"/>
+    <rect x="8" y="14" width="3" height="4" fill="#ffe1e1"/>
+    <rect x="20" y="16" width="6" height="12" fill="#a8161f"/>
+  </g>
+</svg>
