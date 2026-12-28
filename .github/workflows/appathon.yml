@@ -41,3 +41,7 @@ jobs:
         run: bun run build
         env:
           BUILD_INK: '1'
+      - name: Build with web10 Math (not in the default published site)
+        run: bun run build
+        env:
+          BUILD_MATH: '1'
