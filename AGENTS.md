@@ -328,7 +328,7 @@ do not privacy-wash D56 or put content/credentials into events or recordings.
   most apps are local-only. `drive/` (web10 Drive) signs in and stores files on
   web10, and Social shows its files inside posts. The score games publish new
   personal bests to `web10_game_scores` automatically once the player has signed
-  in and approved (no Save button); DreamCast RPG and Web10 Worlds instead keep
+  in and approved (no Save button); Web10 Quest and Web10 Worlds instead keep
   stateful worlds on web10 (`web10_dreamcast_worlds` with read-only `?visit=<docId>`,
   and `web10_worlds` with multiple named saves, per-world `owner`/`builder`/`viewer`/`link`
   groups, last-write-wins block merging, live WebRTC multiplayer, per-world

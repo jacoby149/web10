@@ -1,14 +1,14 @@
 import { expect, test, type Page } from '@playwright/test'
-import { createInitialState } from '../games/dreamcast-rpg/engine'
-import { serializeWorld, type WorldSave } from '../games/dreamcast-rpg/save'
+import { createInitialState } from '../games/web10-quest/engine'
+import { serializeWorld, type WorldSave } from '../games/web10-quest/save'
 
-const GAMES = ['snake', 'sky-flap', '2048', 'stack', 'block-blast', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
+const GAMES = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
-  snake: '#snake-canvas', 'sky-flap': '#sky-flap-canvas', '2048': '#g2048-board', stack: '#stack-canvas', 'block-blast': '#bb-canvas',
-  tetris: '#tetris-canvas', minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
-  'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'dreamcast-rpg': '#dc-canvas', 'math-run': '#math-canvas',
+  snake: '#snake-canvas', 'sky-flap': '#sky-flap-canvas', '2048': '#g2048-board', stack: '#stack-canvas', 'web10-blocks': '#bb-canvas',
+   minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
+  'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'web10-quest': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
   'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas', 'fractal-maker': '#fractal-canvas',
 }
@@ -37,7 +37,7 @@ for (const viewport of [{ width: 375, height: 667 }, { width: 375, height: 812 }
 }
 
 test('help lives in the URL and back closes it', async ({ page }) => {
-  await page.goto('/games/tetris/')
+  await page.goto('/games/stack/')
   await page.getByRole('button', { name: 'How to play' }).click()
   await expect(page).toHaveURL(/view=how-to-play/)
   await page.reload()
@@ -49,7 +49,7 @@ test('help lives in the URL and back closes it', async ({ page }) => {
 
 test('the shelf links to every game and tool', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.tile')).toHaveCount(17)
+  await expect(page.locator('.tile')).toHaveCount(16)
   await expect(page.locator('.brand-icon')).toBeVisible()
   expect(await page.locator('.brand-icon').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
   await expect(page.getByRole('link', { name: 'web10 games' })).toBeVisible()
@@ -89,7 +89,7 @@ test('contracts stay available to assistants', async ({ page }) => {
       expect(contract, path).toMatchObject({ network_access: 'only-when-playing-online', persistence: 'avatar-in-this-browser-only' })
     } else if (path === '/games/web10-worlds/') {
       expect(contract, path).toMatchObject({ network_access: 'user-initiated', persistence: 'save-in-this-browser-and-optional-web10-sync' })
-    } else if (path === '/games/dreamcast-rpg/') {
+    } else if (path === '/games/web10-quest/') {
       expect(contract, path).toMatchObject({ network_access: 'user-initiated', persistence: 'save-in-this-browser-and-optional-web10-sync' })
     } else if (path === '/games/snake/') {
       expect(contract, path).toMatchObject({ network_access: false, persistence: 'best-score-in-this-browser-only' })
@@ -146,7 +146,7 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   for (const name of GAMES) {
     await page.goto(`/games/${name}/`)
     // These two keep worlds, not scores, so they have no leaderboard.
-    await expect(page.locator('#scores-open'), name).toHaveCount(['dreamcast-rpg', 'web10-worlds'].includes(name) ? 0 : 1)
+    await expect(page.locator('#scores-open'), name).toHaveCount(['web10-quest', 'web10-worlds'].includes(name) ? 0 : 1)
   }
 })
 
@@ -233,7 +233,7 @@ test('the leaderboard has no Save score button, only sign-in, and sends nothing 
   const writes: string[] = []
   page.on('request', (request) => { if (request.method() === 'POST' && /\/v3\/(create|query)/.test(request.url())) writes.push(request.url()) })
   await page.route('**/v3/query', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
-  await page.goto('/games/tetris/')
+  await page.goto('/games/stack/')
   await page.waitForTimeout(2200) // longer than the 1.5s score watcher
   expect(writes).toEqual([])
   await page.getByRole('button', { name: 'Leaderboard' }).click()
@@ -295,10 +295,10 @@ test('a signed-in player shares only new personal bests, automatically', async (
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ doc_id: `doc-${created.length}` }) })
   })
   await page.clock.install() // the 6s settle window and 1.5s score watcher run on a fake clock
-  await page.goto('/games/tetris/')
+  await page.goto('/games/stack/')
   // The game rewrites its score element every frame, so pin what the watcher reads.
   const show = (score: number) => page.evaluate((n) => {
-    const el = document.querySelector('#tetris-score') as HTMLElement & { __score?: number }
+    const el = document.querySelector('#stack-score') as HTMLElement & { __score?: number }
     if (el.__score === undefined) Object.defineProperty(el, 'textContent', { get: () => String(el.__score), set: () => undefined })
     el.__score = n
   }, score)
@@ -316,7 +316,7 @@ test('a signed-in player shares only new personal bests, automatically', async (
   await expect(page.locator('#lb-toast')).toContainText('New best · 1,500 pts')
   await wait(8000) // settled
   await expect.poll(() => created.length).toBe(1)
-  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'tetris', score: 1500 } })
+  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'stack', score: 1500 } })
   await expect(page.locator('#lb-toast')).toContainText('Saved to leaderboard')
 
   await show(1400) // worse than the new best
@@ -476,55 +476,25 @@ test('Snake: steers from the pad and by swiping on a phone', async ({ page }) =>
   await expect(page.locator('#snake-hint')).toBeHidden()
 })
 
-test('Tetris: drop, pause, restart; an Escaped confirm keeps the game', async ({ page }) => {
-  await page.goto('/games/tetris/')
-  const score = page.locator('#tetris-score')
-  await page.keyboard.press('Space')
-  await expect(score).not.toHaveText('0')
-  await page.getByRole('button', { name: 'Restart' }).click()
-  await page.getByRole('button', { name: 'Start over' }).click()
-  await expect(score).toHaveText('0')
-  await page.getByRole('button', { name: 'B Drop' }).click()
-  await expect(score).not.toHaveText('0')
-  await page.getByRole('button', { name: 'Restart' }).click()
-  await page.keyboard.press('Escape')
-  await expect(score).not.toHaveText('0')
-  await page.keyboard.press('p')
-  await expect(page.locator('#tetris-overlay')).toBeVisible()
-  await page.getByRole('button', { name: 'Resume' }).click()
-  await expect(page.locator('#tetris-overlay')).toBeHidden()
-})
-
-test('Tetris: after closing Scores or Help, Space drops the piece instead of reopening the dialog', async ({ page }) => {
+test('Stack: after closing Scores or Help, Space plays instead of reopening the dialog', async ({ page }) => {
   await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
-  await page.goto('/games/tetris/')
-  const score = page.locator('#tetris-score')
+  await page.goto('/games/stack/')
+  const status = page.locator('#stack-status')
   await page.getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page.locator('#scores-dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#scores-dialog')).toBeHidden()
   await page.keyboard.press('Space')
   await expect(page.locator('#scores-dialog')).toBeHidden()
-  await expect(score).not.toHaveText('0')
+  await expect(status).toHaveText('Tower started')
 
-  const before = Number(await score.textContent())
   await page.getByRole('button', { name: 'How to play' }).click()
   await expect(page.locator('#help')).toBeVisible()
   await page.locator('#help').getByRole('button', { name: 'Play' }).click()
   await expect(page.locator('#help')).toBeHidden()
   await page.keyboard.press('Space')
   await expect(page.locator('#help')).toBeHidden()
-  await expect.poll(async () => Number(await score.textContent())).toBeGreaterThan(before)
-})
-
-test('Tetris: holding a direction slides the piece', async ({ page }) => {
-  await page.goto('/games/tetris/')
-  const down = (await page.getByRole('button', { name: 'Soft drop' }).boundingBox())!
-  await page.mouse.move(down.x + 20, down.y + 20)
-  await page.mouse.down()
-  await page.waitForTimeout(500)
-  await page.mouse.up()
-  expect(Number(await page.locator('#tetris-score').innerText())).toBeGreaterThan(3)
+  await expect(status).not.toHaveText('Tower started')
 })
 
 test('Minesweeper: safe dig, right-click flag, presets', async ({ page }) => {
@@ -625,14 +595,14 @@ test('Stack: starts and drops slabs on tap/Space', async ({ page }) => {
   await expect(page.locator('#stack-score')).not.toHaveText('0')
 })
 
-test('Block Blast: selects tray piece and places with keyboard', async ({ page }) => {
-  await page.goto('/games/block-blast/')
+test('Web10 Blocks: selects tray piece and places with keyboard', async ({ page }) => {
+  await page.goto('/games/web10-blocks/')
   await expect(page.locator('#bb-tray .slot')).toHaveCount(3)
   await page.keyboard.press('1')
   await expect(page.locator('#bb-tray .slot').first()).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Space')
-  await expect(page.locator('#block-blast-score')).not.toHaveText('0')
+  await expect(page.locator('#blocks-score')).not.toHaveText('0')
 })
 
 /** Plays whatever moves tapping offers, to prove cards really travel. */
@@ -843,7 +813,7 @@ test('Web10 Worlds: world name sets the seed, optional seed overrides, duplicate
   await expect(page.locator('#worlds li')).toContainText('Cedar Cove')
 })
 
-test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the URL', async ({ page }) => {
+test('Web10 Worlds: side worlds, portal wand, and Explore tab live in the URL', async ({ page }) => {
   await page.route('**/v3/groups/directory**', (r) => r.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -873,7 +843,7 @@ test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the 
   await expect(page.locator('#explore-list')).toContainText('Alice Plaza')
   await expect(page.locator('#explore-list')).toContainText('open build')
 
-  await page.getByRole('tab', { name: 'Multiverse' }).click()
+  await page.getByRole('tab', { name: 'Side worlds' }).click()
   await expect(page).toHaveURL(/panel=multiverse/)
   await page.locator('#realm-name').fill('Sky Studio')
   await page.getByLabel('World terrain style').selectOption('flat')
@@ -884,7 +854,7 @@ test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the 
   await page.reload()
   await expect(page).toHaveURL(/dim=sky-studio/)
 
-  // Pick the Portal wand and place a portal linking back to Overworld.
+  // Pick the Portal wand and place a portal linking back to the main world.
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await page.keyboard.press('e')
   await page.locator('#kit').getByRole('button', { name: 'Portal' }).click()
@@ -894,7 +864,7 @@ test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the 
     expect(await page.locator('#portal-dialog').isVisible()).toBe(true)
   }).toPass()
   await page.locator('#portal-form').getByRole('button', { name: 'Place portal' }).click()
-  await expect(page.locator('#toast')).toContainText('Portal linked to Overworld')
+  await expect(page.locator('#toast')).toContainText('Portal linked to Main world')
 })
 
 test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', async ({ page }) => {
@@ -903,8 +873,8 @@ test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', 
   await page.keyboard.press('/')
   await expect(page.locator('#chat-form')).toBeVisible()
   await page.locator('#chat-help').click()
-  await expect(page.locator('#chat-list')).toContainText('/mv create')
-  await page.locator('#chat-input').fill('/mv create FlatLab flat')
+  await expect(page.locator('#chat-list')).toContainText('/side create')
+  await page.locator('#chat-input').fill('/side create FlatLab flat')
   await page.locator('#chat-send').click()
   await expect(page.locator('#chat-list')).toContainText('Created FlatLab')
   await page.locator('#chat-input').fill('/wand portal')
@@ -955,7 +925,7 @@ test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', 
   await page.getByRole('button', { name: 'Back to game' }).click()
   await expect(page.locator('#pause-dialog')).toBeHidden()
   await expect(page.locator('body')).toHaveAttribute('data-mode', 'play')
-  // Typing /wand (or //wand) equips the real WorldEdit selection wand right away.
+  // Typing /wand (or //wand) equips the selection wand right away.
   await page.keyboard.press('/')
   await page.locator('#chat-input').fill('//wand')
   await page.locator('#chat-send').click()
@@ -1102,7 +1072,7 @@ test('Web10 Worlds: ?join= syncs live warps, retries failed layer fetches, and r
       at: Date.now() - 10_000,
       name: 'Alice Fort',
       net: { gid, account: 'api.localhost/alice', layer: layerDoc, pending: false },
-      dims: [{ id: 'overworld', name: 'Overworld', seed: 42, style: 'biomes', access: 'builders' }],
+      dims: [{ id: 'overworld', name: 'Main world', seed: 42, style: 'biomes', access: 'builders' }],
       portals: [],
       warps: [],
     }))
@@ -1145,7 +1115,7 @@ test('Web10 Worlds: ?join= syncs live warps, retries failed layer fetches, and r
         body: {
           kind: 'world', v: 1, tags: ['world'], world: gid, name: 'Alice Fort', seed: 42, terrain: 3,
           blocks: 3, mods: [], builders: ['samhanks'], publicBuild: true, discoverable: true,
-          dimensions: [{ id: 'overworld', name: 'Overworld', seed: 42, style: 'biomes', access: 'builders' }],
+          dimensions: [{ id: 'overworld', name: 'Main world', seed: 42, style: 'biomes', access: 'builders' }],
           portals: [],
           warps: [{ id: 'w1', name: 'home', dim: 'overworld', x: 12.5, y: 26, z: 18.5, yaw: 0, pitch: 0 }],
           at: Date.now(),
@@ -1527,8 +1497,8 @@ test('Diggity Run: loads Archive.org chapters and silently fetches Wikisource te
   await expect(page.locator('#p-sync-pill')).toBeVisible()
 })
 
-test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then stands still', async ({ page }) => {
-  await page.goto('/games/dreamcast-rpg/')
+test('Web10 Quest: walks sideways with the profile sprite, mirrors left, then stands still', async ({ page }) => {
+  await page.goto('/games/web10-quest/')
   const canvas = page.locator('#dc-canvas')
   await canvas.focus()
   await expect(canvas).toHaveAttribute('data-pose', /^front-/) // spawns facing front
@@ -1547,10 +1517,10 @@ test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then 
   await expect(canvas).toHaveAttribute('data-pose', /^back-/) // up walks the new back-facing sprite!
 })
 
-test('DreamCast RPG: autosaves locally, survives a refresh, and sends nothing while signed out', async ({ page }) => {
+test('Web10 Quest: autosaves locally, survives a refresh, and sends nothing while signed out', async ({ page }) => {
   const calls: string[] = []
   page.on('request', (request) => { if (/\/v3\//.test(request.url()) || /wapi\.js/.test(request.url())) calls.push(request.url()) })
-  await page.goto('/games/dreamcast-rpg/')
+  await page.goto('/games/web10-quest/')
   await expect(page.locator('#dc-save-chip')).toContainText('Saved')
   await page.locator('#dc-canvas').focus()
   await page.keyboard.press('ArrowRight')
@@ -1566,8 +1536,8 @@ test('DreamCast RPG: autosaves locally, survives a refresh, and sends nothing wh
   expect(calls).toEqual([])
 })
 
-test('DreamCast RPG: the save dialog explains sync and offers sign-in', async ({ page }) => {
-  await page.goto('/games/dreamcast-rpg/')
+test('Web10 Quest: the save dialog explains sync and offers sign-in', async ({ page }) => {
+  await page.goto('/games/web10-quest/')
   await page.getByRole('button', { name: /Saved/ }).click()
   const dialog = page.locator('#dc-save-dialog')
   await expect(dialog).toBeVisible()
@@ -1578,7 +1548,7 @@ test('DreamCast RPG: the save dialog explains sync and offers sign-in', async ({
   await expect(dialog).toBeHidden()
 })
 
-/** A fake web10 node for the DreamCast cloud save: one private group, one doc list. */
+/** A fake web10 node for the Web10 Quest cloud save: one private group, one doc list. */
 async function mockWorldsNode(page: Page, docs: Array<{ doc_id: string; body: WorldSave }>) {
   const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
@@ -1608,10 +1578,10 @@ const remoteWorld = (id: string, iso: string, tweak: (s: ReturnType<typeof creat
   return serializeWorld(s, { username: 'alice', provider: 'api.localhost' }, new Date(iso))
 }
 
-test('DreamCast RPG: signed in, steps are written to web10 as one versioned world document', async ({ page }) => {
+test('Web10 Quest: signed in, steps are written to web10 as one versioned world document', async ({ page }) => {
   const docs: Array<{ doc_id: string; body: WorldSave }> = []
   const calls = await mockWorldsNode(page, docs)
-  await page.goto('/games/dreamcast-rpg/')
+  await page.goto('/games/web10-quest/')
   await expect(page.locator('#dc-save-chip')).toContainText('Synced')
   await page.locator('#dc-canvas').focus()
   await page.keyboard.press('ArrowRight')
@@ -1627,10 +1597,10 @@ test('DreamCast RPG: signed in, steps are written to web10 as one versioned worl
   await expect(page.locator('#dc-save-dialog')).toContainText('Synced to web10 as @alice')
 })
 
-test('DreamCast RPG: a fresh device pulls the web10 world without asking', async ({ page }) => {
+test('Web10 Quest: a fresh device pulls the web10 world without asking', async ({ page }) => {
   const docs = [{ doc_id: 'doc-1', body: remoteWorld('world-cloud', '2026-12-26T10:00:00Z', (s) => { s.playerX = 14; s.kills = 7 }) }]
   await mockWorldsNode(page, docs)
-  await page.goto('/games/dreamcast-rpg/')
+  await page.goto('/games/web10-quest/')
   await expect(page.locator('#dc-pos')).toHaveText('14,9')
   await expect(page.locator('#dc-ko')).toHaveText('7')
   await expect(page.locator('#dc-conflict-dialog')).toBeHidden()
@@ -1638,13 +1608,13 @@ test('DreamCast RPG: a fresh device pulls the web10 world without asking', async
   expect(local.world_id).toBe('world-cloud')
 })
 
-test('DreamCast RPG: two different worlds ask first, and nothing is overwritten until you choose', async ({ page }) => {
+test('Web10 Quest: two different worlds ask first, and nothing is overwritten until you choose', async ({ page }) => {
   const cloud = remoteWorld('world-cloud', '2026-12-27T12:00:00Z', (s) => { s.playerX = 20; s.kills = 9 })
   const docs = [{ doc_id: 'doc-1', body: cloud }]
   const local = remoteWorld('world-local', '2026-12-26T09:00:00Z', (s) => { s.playerX = 9; s.kills = 2 })
   await page.addInitScript((save) => { if (!localStorage.getItem('web10-dreamcast-rpg:save:v1')) localStorage.setItem('web10-dreamcast-rpg:save:v1', JSON.stringify(save)) }, local)
   const calls = await mockWorldsNode(page, docs)
-  await page.goto('/games/dreamcast-rpg/')
+  await page.goto('/games/web10-quest/')
   await expect(page.locator('#dc-pos')).toHaveText('9,9') // this device's world loaded first
   const dialog = page.locator('#dc-conflict-dialog')
   await expect(dialog).toBeVisible()
@@ -1659,12 +1629,12 @@ test('DreamCast RPG: two different worlds ask first, and nothing is overwritten 
   await expect(page.locator('#dc-pos')).toHaveText('9,9')
 })
 
-test('DreamCast RPG: choosing the web10 world replaces this device and keeps a backup', async ({ page }) => {
+test('Web10 Quest: choosing the web10 world replaces this device and keeps a backup', async ({ page }) => {
   const docs = [{ doc_id: 'doc-1', body: remoteWorld('world-cloud', '2026-12-27T12:00:00Z', (s) => { s.playerX = 20; s.kills = 9 }) }]
   const local = remoteWorld('world-local', '2026-12-26T09:00:00Z', (s) => { s.playerX = 9; s.kills = 2 })
   await page.addInitScript((save) => { if (!localStorage.getItem('web10-dreamcast-rpg:save:v1')) localStorage.setItem('web10-dreamcast-rpg:save:v1', JSON.stringify(save)) }, local)
   await mockWorldsNode(page, docs)
-  await page.goto('/games/dreamcast-rpg/')
+  await page.goto('/games/web10-quest/')
   await page.locator('#dc-conflict-dialog').getByRole('button', { name: 'Use the web10 save' }).click()
   await expect(page.locator('#dc-pos')).toHaveText('20,9')
   await expect(page.locator('#dc-ko')).toHaveText('9')
@@ -1673,7 +1643,7 @@ test('DreamCast RPG: choosing the web10 world replaces this device and keeps a b
   await expect(page.locator('#dc-save-chip')).toContainText('Synced')
 })
 
-test('DreamCast RPG: signed out of web10 on a linked device shows Sign in and never writes', async ({ page }) => {
+test('Web10 Quest: signed out of web10 on a linked device shows Sign in and never writes', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('web10-dreamcast-rpg:cloud-linked', '1'))
   const writes: string[] = []
   await page.route('**/v3/**', (r) => {
@@ -1681,7 +1651,7 @@ test('DreamCast RPG: signed out of web10 on a linked device shows Sign in and ne
     if (path !== '/v3/apps/register') writes.push(path) // the SDK's own anonymous app ping is not a save
     return r.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
   })
-  await page.goto('/games/dreamcast-rpg/')
+  await page.goto('/games/web10-quest/')
   await expect(page.locator('#dc-save-chip')).toContainText('Sign in')
   await page.locator('#dc-canvas').focus()
   await page.keyboard.press('ArrowRight')
@@ -1690,7 +1660,7 @@ test('DreamCast RPG: signed out of web10 on a linked device shows Sign in and ne
   await expect(page.locator('#dc-pos')).toHaveText('9,9') // play continues, saved on the device
 })
 
-test('DreamCast RPG: owner shares a world with viewer role, removes a viewer, toggles link, and lists shared worlds', async ({ page }) => {
+test('Web10 Quest: owner shares a world with viewer role, removes a viewer, toggles link, and lists shared worlds', async ({ page }) => {
   const b64 = (obj: object) => Buffer.from(JSON.stringify(obj)).toString('base64url')
   const jwt = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
   await page.context().addCookies([{ name: 'token', value: jwt, url: `http://127.0.0.1:${process.env.APPATHON_E2E_PORT ?? 4173}` }])
@@ -1698,7 +1668,7 @@ test('DreamCast RPG: owner shares a world with viewer role, removes a viewer, to
 
   const aliceWorld = remoteWorld('world-alice', '2026-12-27T10:00:00Z', (s) => { s.playerX = 12; s.kills = 4 })
   const bobWorld = (() => {
-    const s = createInitialState('saiyan', 888, 'world-bob')
+    const s = createInitialState('ranger', 888, 'world-bob')
     s.playerX = 9
     s.kills = 6
     return serializeWorld(s, { username: 'bob', provider: 'api.localhost' }, new Date('2026-12-27T11:00:00Z'))
@@ -1764,7 +1734,7 @@ test('DreamCast RPG: owner shares a world with viewer role, removes a viewer, to
     return json({})
   })
 
-  await page.goto('/games/dreamcast-rpg/')
+  await page.goto('/games/web10-quest/')
   await expect(page.locator('#dc-save-chip')).toContainText('Synced')
   await page.getByRole('button', { name: /Synced/ }).click()
   const sharedList = page.locator('#dc-shared-list')
@@ -1801,7 +1771,7 @@ test('DreamCast RPG: owner shares a world with viewer role, removes a viewer, to
   await expect(page).not.toHaveURL(/dialog=share/)
 })
 
-test('DreamCast RPG: signed-out visitor walks through a shared world read-only without touching localStorage or web10', async ({ page }) => {
+test('Web10 Quest: signed-out visitor walks through a shared world read-only without touching localStorage or web10', async ({ page }) => {
   const localOwn = remoteWorld('world-mine', '2026-12-26T08:00:00Z', (s) => { s.playerX = 10; s.kills = 2 })
   await page.addInitScript((save) => {
     if (!localStorage.getItem('web10-dreamcast-rpg:save:v1')) {
@@ -1827,7 +1797,7 @@ test('DreamCast RPG: signed-out visitor walks through a shared world read-only w
     return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ detail: 'not found' }) })
   })
 
-  await page.goto('/games/dreamcast-rpg/?visit=doc-shared')
+  await page.goto('/games/web10-quest/?visit=doc-shared')
   await expect(page.locator('#dc-visit-chip')).toContainText('Visiting @alice')
   await expect(page.locator('#dc-save-chip')).toBeHidden()
   await expect(page.locator('#dc-restart')).toBeHidden()
@@ -1854,13 +1824,13 @@ test('DreamCast RPG: signed-out visitor walks through a shared world read-only w
   await expect(page.locator('#dc-ko')).toHaveText('2')
 })
 
-test('DreamCast RPG: missing or private visit link shows a clean error with Back to my world', async ({ page }) => {
+test('Web10 Quest: missing or private visit link shows a clean error with Back to my world', async ({ page }) => {
   await page.route('**/v3/**', async (route) => {
     const path = new URL(route.request().url()).pathname.replace('/v3/', '')
     if (path === 'read') return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ detail: 'Forbidden' }) })
     return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' })
   })
-  await page.goto('/games/dreamcast-rpg/?visit=doc-private')
+  await page.goto('/games/web10-quest/?visit=doc-private')
   const dialog = page.locator('#dc-visit-dialog')
   await expect(dialog).toBeVisible()
   await expect(dialog).toContainText('Sign in to visit')
@@ -1869,8 +1839,8 @@ test('DreamCast RPG: missing or private visit link shows a clean error with Back
   await expect(page).not.toHaveURL(/visit=/)
 })
 
-test('DreamCast RPG: move, switch class, and inspect 10 gear slots', async ({ page }) => {
-  await page.goto('/games/dreamcast-rpg/')
+test('Web10 Quest: move, switch class, and inspect 10 gear slots', async ({ page }) => {
+  await page.goto('/games/web10-quest/')
   await page.getByRole('button', { name: 'Alien' }).click()
   await expect(page).toHaveURL(/hero=alien/)
   await page.keyboard.press('ArrowRight')
@@ -1879,8 +1849,8 @@ test('DreamCast RPG: move, switch class, and inspect 10 gear slots', async ({ pa
   await page.keyboard.press('Escape')
 })
 
-test('DreamCast RPG: real-time A/B controls, Mad-Libs quest log, and 8 Vaults atlas', async ({ page }) => {
-  await page.goto('/games/dreamcast-rpg/')
+test('Web10 Quest: real-time A/B controls, Mad-Libs quest log, and 8 Vaults atlas', async ({ page }) => {
+  await page.goto('/games/web10-quest/')
   await page.locator('#dc-canvas').focus()
   await page.keyboard.press('KeyZ') // Slot A slash
   await page.keyboard.press('KeyX') // Slot B shot
@@ -1913,7 +1883,7 @@ test('account button appears across shelves, hubs, games, and art with zero netw
   page.on('request', (request) => {
     if (/\/v3\//.test(request.url()) || /wapi\.js/.test(request.url())) calls.push(request.url())
   })
-  for (const path of ['/', '/games/', '/art/', '/hubs/', '/games/tetris/', '/art/art-toys/']) {
+  for (const path of ['/', '/games/', '/art/', '/hubs/', '/games/stack/', '/art/art-toys/']) {
     await page.goto(path)
     await expect(page.locator('#web10-account-open'), path).toBeVisible()
   }
@@ -1958,7 +1928,7 @@ test('account menu shows web10 profile, lazy-loads groups, previews before switc
     return json({})
   })
 
-  await page.goto('/games/tetris/')
+  await page.goto('/games/stack/')
   await expect(page.locator('#web10-account-open img.w10-acc-avatar')).toHaveAttribute('src', 'https://media.web10.app/alice.jpg')
   // Eligible groups are never fetched until the popover opens.
   expect(calls.filter((p) => p === '/v3/groups/list')).toEqual([])

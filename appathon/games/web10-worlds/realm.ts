@@ -25,7 +25,7 @@ export const OPS = ['readAll', 'create', 'updateOwn', 'deleteOwn']
 export const CHAT_OPS = ['readAll', 'create', 'deleteOwn']
 const ROLES = [
   { name: 'owner', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS, group: ['manageRoles', 'assignRoles', 'revokeRoles', 'deleteGroup'] } },
-  // LuckPerms-style moderator: builds, chats, and manages builder/viewer invites.
+  // Moderator: builds, chats, and manages builder/viewer invites.
   { name: 'mod', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS, group: ['assignRoles', 'revokeRoles'] } },
   { name: 'builder', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS } },
   { name: 'viewer', permissions: { [SERVICE]: ['readAll'], [CHAT_SERVICE]: CHAT_OPS } },

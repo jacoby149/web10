@@ -46,10 +46,10 @@ async function approve(page: Page, tap: () => Promise<void>): Promise<void> {
   }).toPass({ timeout: 30_000 })
 }
 
-test('DreamCast RPG: real sign-in, sync, second device, share and visit', async ({ browser }) => {
+test('Web10 Quest: real sign-in, sync, second device, share and visit', async ({ browser }) => {
   const [ada, bob] = [await account('ada'), await account('bob')]
   const a = await device(browser, ada)
-  await a.goto('/games/dreamcast-rpg/')
+  await a.goto('/games/web10-quest/')
   await a.keyboard.press('ArrowRight')
   await a.keyboard.press('ArrowRight')
   await a.locator('#dc-save-chip').click()
@@ -62,13 +62,13 @@ test('DreamCast RPG: real sign-in, sync, second device, share and visit', async 
   await expect(a.locator('#dc-share-people')).toContainText(bob.username)
 
   const second = await device(browser, ada)
-  await second.goto('/games/dreamcast-rpg/')
+  await second.goto('/games/web10-quest/')
   await second.locator('#dc-save-chip').click()
   await approve(second, () => second.getByRole('button', { name: 'Sign in & sync' }).click())
   await expect(second.locator('#dc-pos')).toHaveText('10,9')
 
   const b = await device(browser, bob)
-  await b.goto('/games/dreamcast-rpg/')
+  await b.goto('/games/web10-quest/')
   await b.locator('#dc-save-chip').click()
   await approve(b, () => b.getByRole('button', { name: 'Sign in & sync' }).click())
   await expect(b.locator('#dc-save-chip')).toContainText('Synced')
@@ -161,7 +161,7 @@ test('Web10 Worlds: two people build in one world, live, and the group decides w
   await worldSignIn(a)
   await saved(a)
   await a.getByRole('button', { name: 'My worlds' }).click()
-  await a.getByRole('button', { name: 'WorldGuard & invite' }).click()
+  await a.getByRole('button', { name: 'Edit rules & invite' }).click()
   await expect(a).toHaveURL(/panel=invite/)
   const link = a.url().replace(/&?panel=invite/, '')
 
@@ -236,7 +236,7 @@ test('Web10 Worlds: two people build in one world, live, and the group decides w
 
   // Down to looking: Bob's blocks stay, he adds no more, and as an invited viewer he can still chat.
   await a.getByRole('button', { name: 'My worlds' }).click()
-  await a.getByRole('button', { name: 'WorldGuard & invite' }).click()
+  await a.getByRole('button', { name: 'Edit rules & invite' }).click()
   await a.getByLabel(`What ${bob.username} can do`).selectOption('viewer')
   await expect(a.locator('#people select')).toHaveValue('viewer')
   await later.reload()

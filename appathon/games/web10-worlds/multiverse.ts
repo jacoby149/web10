@@ -1,4 +1,4 @@
-/** Pure Multiverse (dimensions & portals) and LuckPerms/WorldGuard-lite permission helpers. */
+/** Pure side world (dimensions & portals) and permission helpers. */
 import { validSeed } from './world'
 
 export type DimensionStyle = 'biomes' | 'flat' | 'peaks' | 'oasis'
@@ -83,7 +83,7 @@ export function cleanDimensionName(name: unknown): string {
 }
 
 export function makeOverworld(seed: number): DimensionSpec {
-  return { id: OVERWORLD_ID, name: 'Overworld', seed, style: 'biomes', access: 'builders' }
+  return { id: OVERWORLD_ID, name: 'Main world', seed, style: 'biomes', access: 'builders' }
 }
 
 /** Validates a custom spawn point for a dimension. */
@@ -220,7 +220,7 @@ export const isMod = (card: PermCard, name: string | undefined): boolean =>
 
 export const canManageMembers = (card: PermCard, name: string | undefined): boolean => isMod(card, name)
 
-/** Effective build permission combining LuckPerms-style world role + WorldGuard-lite dimension policy. */
+/** Effective build permission combining world role + per-dimension edit rule. */
 export function canBuildInDimension(
   card: PermCard,
   name: string | undefined,

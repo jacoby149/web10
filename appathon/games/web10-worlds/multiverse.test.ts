@@ -24,7 +24,7 @@ describe('multiverse dimensions and portals', () => {
       { id: 'studio', name: 'Dup', seed: 2, style: 'peaks', access: 'builders' },
     ], 7)
     expect(dims).toEqual([
-      { id: 'overworld', name: 'Overworld', seed: 7, style: 'biomes', access: 'mods', spawn: { x: 10.13, y: 24, z: -8.55, yaw: 1.235, pitch: -0.1 } },
+      { id: 'overworld', name: 'Main world', seed: 7, style: 'biomes', access: 'mods', spawn: { x: 10.13, y: 24, z: -8.55, yaw: 1.235, pitch: -0.1 } },
       { id: 'studio', name: 'Studio', seed: 42, style: 'flat', access: 'builders' },
     ])
   })
@@ -43,7 +43,7 @@ describe('multiverse dimensions and portals', () => {
     expect(portalAtCell(portals, 'overworld', 10, 21, -5)?.id).toBe('p1')
   })
 
-  it('enforces LuckPerms-style roles combined with per-dimension policies', () => {
+  it('enforces roles combined with per-dimension policies', () => {
     const card = { owner: 'ada', mods: ['mika'], builders: ['bob'], publicBuild: false }
     expect(canManageMembers(card, 'ada')).toBe(true)
     expect(canManageMembers(card, 'mika')).toBe(true)

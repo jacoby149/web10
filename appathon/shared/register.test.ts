@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { registerStoreApp } from './register'
 
-function mockPage({ href, hostname, title = 'Tetris · web10 games', description = 'Classic falling blocks.', icon = 'icon.svg', apiMeta, manifestHref }: {
+function mockPage({ href, hostname, title = 'Stack · web10 games', description = 'One-tap tower.', icon = 'icon.svg', apiMeta, manifestHref }: {
   href: string
   hostname: string
   title?: string
@@ -33,7 +33,7 @@ describe('App Store registration', () => {
     const fetchSpy = vi.fn(() => Promise.resolve({ status: 200 }))
     vi.stubGlobal('fetch', fetchSpy)
     for (const host of ['127.0.0.1', 'localhost', 'games.localhost', 'example.com']) {
-      mockPage({ href: `http://${host}/games/tetris/`, hostname: host })
+      mockPage({ href: `http://${host}/games/stack/`, hostname: host })
       registerStoreApp()
     }
     expect(fetchSpy).not.toHaveBeenCalled()
@@ -42,17 +42,17 @@ describe('App Store registration', () => {
   it('registers canonical public metadata on games.web10.app', () => {
     const fetchSpy = vi.fn(() => Promise.resolve({ status: 200 }))
     vi.stubGlobal('fetch', fetchSpy)
-    mockPage({ href: 'https://games.web10.app/games/tetris/index.html?view=how-to-play#top', hostname: 'games.web10.app' })
+    mockPage({ href: 'https://games.web10.app/games/stack/index.html?view=how-to-play#top', hostname: 'games.web10.app' })
     registerStoreApp()
     expect(fetchSpy).toHaveBeenCalledOnce()
     const [endpoint, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
     expect(endpoint).toBe('https://api.web10.app/v3/apps/register')
     expect(JSON.parse(String(init.body))).toEqual({
       body: {
-        url: 'https://games.web10.app/games/tetris/',
-        name: 'Tetris',
-        description: 'Classic falling blocks.',
-        icon_url: 'https://games.web10.app/games/tetris/icon.svg',
+        url: 'https://games.web10.app/games/stack/',
+        name: 'Stack',
+        description: 'One-tap tower.',
+        icon_url: 'https://games.web10.app/games/stack/icon.svg',
       },
     })
   })
@@ -77,14 +77,14 @@ describe('App Store registration', () => {
     const fetchSpy = vi.fn(() => Promise.resolve({ status: 200 }))
     vi.stubGlobal('fetch', fetchSpy)
     mockPage({
-      href: 'https://games.web10.app/games/tetris/level/4?mode=marathon',
+      href: 'https://games.web10.app/games/stack/level/4?mode=marathon',
       hostname: 'games.web10.app',
-      manifestHref: '/games/tetris/manifest.json',
+      manifestHref: '/games/stack/manifest.json',
     })
     registerStoreApp()
     const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
-    expect(JSON.parse(String(init.body)).body.url).toBe('https://games.web10.app/games/tetris/')
-    expect(JSON.parse(String(init.body)).body.icon_url).toBe('https://games.web10.app/games/tetris/icon.svg')
+    expect(JSON.parse(String(init.body)).body.url).toBe('https://games.web10.app/games/stack/')
+    expect(JSON.parse(String(init.body)).body.icon_url).toBe('https://games.web10.app/games/stack/icon.svg')
   })
 
   it('ignores cross-origin manifest links', () => {

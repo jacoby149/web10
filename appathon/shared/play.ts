@@ -39,7 +39,7 @@ if (help) {
 
 // Native <dialog>.close() restores focus to the top-bar icon that opened it
 // (Scores, Help, Restart, Gallery). Left there, the next Space press in a game
-// like Tetris reopens the dialog instead of dropping the piece.
+// like Stack reopens the dialog instead of dropping the slab.
 document.addEventListener('close', () => {
   const release = (): void => {
     const active = document.activeElement

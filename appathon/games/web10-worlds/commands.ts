@@ -38,16 +38,16 @@ export const HELP_LINES: readonly string[] = [
   '/warp <name> — Teleport to a named warp',
   '/warps — List all named warps',
   '/delwarp <name> — Delete a named warp',
-  '/mv list — List Multiverse worlds',
-  '/mv create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]',
-  '/mv flat <name> — Shortcut for a totally flat grassland world',
-  '/mv tp <world> — Jump to a Multiverse world',
-  '/mv portal <world> — Place a portal at your feet',
-  '/wand [name|list] — Equip WorldEdit wand (left click pos1, right click pos2)',
-  '/pos1, /pos2, /set <block> — Select & fill with WorldEdit',
+  '/side list — List side worlds',
+  '/side create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]',
+  '/side flat <name> — Shortcut for a totally flat grassland world',
+  '/side tp <world> — Jump to a side world',
+  '/side portal <world> — Place a portal at your feet',
+  '/wand [name|list] — Equip a build wand (left click pos1, right click pos2)',
+  '/pos1, /pos2, /set <block> — Select & fill an area',
   '/copy, /cut, /paste, /rotate [90|180|270] — Copy & paste selections',
-  '/rg [builders|mods|locked] — View or set WorldGuard edit rule',
-  '/lp — Open WorldGuard & invite',
+  '/rules [builders|mods|locked] — View or set the edit rule',
+  '/invite — Open edit rules & invite',
   '/explore — Browse public worlds',
   '/tp <player> — Jump to an online player',
 ]
@@ -64,22 +64,23 @@ export function parseCommand(raw: string): Command | null {
 
   if (!head || head === 'help' || head === '?') return { kind: 'help' }
 
-  if (head === 'mv' || head === 'multiverse') {
+  // The short aliases stay so existing players' habits keep working.
+  if (head === 'side' || head === 'mv' || head === 'multiverse') {
     const sub = (rest[0] ?? 'list').toLowerCase()
     if (sub === 'list' || sub === 'ls') return { kind: 'mv-list' }
     if (sub === 'flat') {
       const name = rest.slice(1).join(' ').trim().slice(0, 32)
       return name
         ? { kind: 'mv-create', name, style: 'flat', access: 'builders' }
-        : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv flat <name>' }
+        : { kind: 'unknown', raw: trimmed, message: 'Usage: /side flat <name>' }
     }
     if (sub === 'tp' || sub === 'go') {
       const target = rest.slice(1).join(' ').trim()
-      return target ? { kind: 'mv-tp', target } : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv tp <world>' }
+      return target ? { kind: 'mv-tp', target } : { kind: 'unknown', raw: trimmed, message: 'Usage: /side tp <world>' }
     }
     if (sub === 'portal') {
       const target = rest.slice(1).join(' ').trim()
-      return target ? { kind: 'mv-portal', target } : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv portal <world>' }
+      return target ? { kind: 'mv-portal', target } : { kind: 'unknown', raw: trimmed, message: 'Usage: /side portal <world>' }
     }
     if (sub === 'create' || sub === 'new') {
       const tokens = [...rest.slice(1)]
@@ -94,9 +95,9 @@ export function parseCommand(raw: string): Command | null {
       const name = tokens.join(' ').trim().slice(0, 32)
       return name
         ? { kind: 'mv-create', name, style, access }
-        : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]' }
+        : { kind: 'unknown', raw: trimmed, message: 'Usage: /side create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]' }
     }
-    return { kind: 'unknown', raw: trimmed, message: 'Unknown /mv subcommand. Try /help.' }
+    return { kind: 'unknown', raw: trimmed, message: 'Unknown /side subcommand. Try /help.' }
   }
 
   if (head === 'pos1') return { kind: 'pos', which: 1 }
@@ -115,20 +116,20 @@ export function parseCommand(raw: string): Command | null {
     if (deg === '270' || deg === '3') return { kind: 'rotate', steps: 3 }
     return { kind: 'unknown', raw: trimmed, message: 'Usage: /rotate [90|180|270]' }
   }
-  if (head === 'wand' || head === 'we' || head === 'worldedit') {
+  if (head === 'wand' || head === 'we') {
     const id = (rest[0] ?? '').toLowerCase()
-    // Classic WorldEdit: /wand with no args equips the selection wand right away.
+    // /wand with no args equips the selection wand right away.
     if (!id) return { kind: 'wand-set', wand: 'wand' }
     if (id === 'list' || id === 'ls') return { kind: 'wand-list' }
     if (WAND_IDS.has(id)) return { kind: 'wand-set', wand: id as WandId }
     return { kind: 'unknown', raw: trimmed, message: `Unknown wand "${rest[0]}". Try /wand list.` }
   }
 
-  if (head === 'rg' || head === 'worldguard' || head === 'wg') {
+  if (head === 'rules' || head === 'rg') {
     const arg = (rest[0] ?? '').toLowerCase()
     if (!arg || arg === 'info') return { kind: 'rg-info' }
     if (DIMENSION_ACCESS_LEVELS.includes(arg as DimensionAccess)) return { kind: 'rg-set', access: arg as DimensionAccess }
-    return { kind: 'unknown', raw: trimmed, message: 'Usage: /rg [builders|mods|locked]' }
+    return { kind: 'unknown', raw: trimmed, message: 'Usage: /rules [builders|mods|locked]' }
   }
 
   if (head === 'setspawn') return { kind: 'setspawn' }

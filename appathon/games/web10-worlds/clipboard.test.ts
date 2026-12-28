@@ -3,7 +3,7 @@ import { AIR, BRICK, GLASS } from './blocks'
 import { copyRegion, pasteChanges, rotateClipboard } from './clipboard'
 import { World } from './world'
 
-describe('WorldEdit clipboard (copy, rotate, paste)', () => {
+describe('clipboard (copy, rotate, paste)', () => {
   it('copies non-air blocks relative to min corner and pastes anywhere (including negative coords)', () => {
     const world = new World(7)
     world.edit([[2, 40, 2, BRICK], [4, 41, 2, GLASS]])

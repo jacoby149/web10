@@ -581,7 +581,7 @@ export function parseCellKey(key: string): [number, number, number, number] {
   return [parts[0]!, parts[1]!, parts[2]!, parts[3]!]
 }
 
-/** Upper-triangular staircase layout matching classic Puzzle Baron grids. */
+/** Upper-triangular staircase layout matching classic logic grids. */
 export function staircaseLayout(numCats: number): {
   rowCats: number[]
   colCats: number[]
@@ -947,7 +947,7 @@ function buildCluePool(
     return { cat, idx: solution[cat]!.indexOf(e) }
   }
 
-  // 1. Delta clues (ordered category numeric differences) — iconic Puzzle Baron clues.
+  // 1. Delta clues (ordered category numeric differences) — a classic clue type.
   for (let eA = 0; eA < numItems; eA += 1) {
     for (let eB = 0; eB < numItems; eB += 1) {
       if (eA === eB) continue
@@ -991,7 +991,7 @@ function buildCluePool(
   }
 
   // 3. Either / Or clues ("Of X and Y, one was P and the other was Q").
-  // Prefer same-category pairs for effortless Puzzle Baron readability.
+  // Prefer same-category pairs for easier reading.
   const eitherAttempts = numItems * numCats * 6
   const seenEither = new Set<string>()
   for (let attempt = 0; attempt < eitherAttempts; attempt += 1) {
