@@ -55,7 +55,7 @@ describe('web10 social leaderboard helpers', () => {
     expect(resolveScoreMode(mine, 'unknown')).toBe('beginner')
     expect(modeLabel(mine, 'intermediate')).toBe('Intermediate')
     expect(resolveScoreMode(GAMES.tetris!, 'anything')).toBeUndefined()
-    expect(GAMES.snake!.modes?.map((m) => m.id)).toEqual(['walls', 'wrap'])
+    expect(resolveScoreMode(GAMES.snake!, 'anything')).toBeUndefined()
     expect(GAMES.solitaire!.modes?.map((m) => m.id)).toEqual(['draw-1', 'draw-3'])
     expect(GAMES.spider!.modes?.map((m) => m.id)).toEqual(['1-suit', '2-suit', '4-suit'])
     expect(GAMES['diggity-run']!.modes?.map((m) => m.id)).toEqual(['run', 'read'])

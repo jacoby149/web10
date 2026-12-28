@@ -92,8 +92,8 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
               { author_key: 'bob', body: JSON.stringify({ display_name: 'Bob' }) },
             ]
           : [
-              { author_key: 'alice', score: 1240, mode: 'wrap' },
-              { author_key: 'bob', score: 880, mode: 'wrap' },
+              { author_key: 'alice', score: 1240 },
+              { author_key: 'bob', score: 880 },
             ],
       }),
     })
@@ -105,7 +105,6 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   await page.goto('/games/snake/')
   await page.getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page).toHaveURL(/scores=following/)
-  await expect(page).toHaveURL(/score_mode=walls/)
   await expect(page.locator('#scores-dialog')).toBeVisible()
   await page.getByRole('tab', { name: 'Everyone' }).click()
   await expect(page).toHaveURL(/scores=everyone/)
@@ -295,7 +294,7 @@ test('multi-mode games auto-share personal bests independently per mode', async 
     const body = r.request().postDataJSON() as { sql?: string }
     const sql = body.sql ?? ''
     seenSql.push(sql)
-    const rows = sql.includes("'wrap'") ? [{ author_key: 'alice', score: 100, mode: 'wrap' }] : []
+    const rows = sql.includes("'read'") ? [{ author_key: 'alice', score: 100, mode: 'read' }] : []
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows }) })
   })
   await page.route('**/v3/create', async (r) => {
@@ -303,9 +302,9 @@ test('multi-mode games auto-share personal bests independently per mode', async 
     await r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ doc_id: `doc-${created.length}` }) })
   })
   await page.clock.install()
-  await page.goto('/games/snake/?edges=wrap')
+  await page.goto('/games/diggity-run/?mode=read')
   const show = (score: number) => page.evaluate((n) => {
-    const el = document.querySelector('#snake-score') as HTMLElement & { __score?: number }
+    const el = document.querySelector('#diggity-score') as HTMLElement & { __score?: number }
     if (el.__score === undefined) Object.defineProperty(el, 'textContent', { get: () => String(el.__score), set: () => undefined })
     el.__score = n
   }, score)
@@ -314,16 +313,16 @@ test('multi-mode games auto-share personal bests independently per mode', async 
   await show(500)
   await wait(8000)
   await expect.poll(() => created.length).toBe(1)
-  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', score: 500, mode: 'wrap' } })
-  expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'wrap'"))).toBe(true)
+  expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'diggity-run', score: 500, mode: 'read' } })
+  expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'read'"))).toBe(true)
 
-  // Switch to walls mode with a lower score than wrap (300 < 500): it must still share as walls' best.
-  await page.goto('/games/snake/?edges=walls')
+  // Switch to run mode with a lower score than read (300 < 500): it must still share as run's best.
+  await page.goto('/games/diggity-run/?mode=run')
   await show(300)
   await wait(8000)
   await expect.poll(() => created.length).toBe(2)
-  expect(created[1]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', score: 300, mode: 'walls' } })
-  expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'walls'"))).toBe(true)
+  expect(created[1]).toMatchObject({ service: 'web10_game_scores', body: { game: 'diggity-run', score: 300, mode: 'run' } })
+  expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'run'"))).toBe(true)
 })
 
 test('every game and art tool exposes an App Store manifest and icons', async ({ page }) => {
@@ -357,21 +356,11 @@ test('Snake: eat, pause, crash, keep the best score', async ({ page }) => {
   await expect(page.locator('#snake-best')).not.toHaveText('0')
 })
 
-test('Snake: wrapping edges lives in the address and asks before ending a round', async ({ page }) => {
+test('Snake: has no wrap-edges toggle and ends at the blanket edge', async ({ page }) => {
   await page.goto('/games/snake/')
-  await page.keyboard.press('ArrowRight')
-  await page.getByRole('button', { name: 'Wrap edges' }).click()
-  await page.getByRole('button', { name: 'Keep playing' }).click()
-  await expect(page).not.toHaveURL(/edges=wrap/)
-  await page.getByRole('button', { name: 'Wrap edges' }).click()
-  await page.getByRole('button', { name: 'Start over' }).click()
-  await expect(page).toHaveURL(/edges=wrap/)
-  await page.reload()
+  await expect(page.locator('#snake-edges')).toHaveCount(0)
   await page.keyboard.press('ArrowUp')
-  await page.waitForTimeout(2500)
-  await expect(page.locator('#snake-overlay')).toBeHidden()
-  await page.goBack()
-  await expect(page.getByRole('button', { name: 'Wrap edges' })).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#snake-overlay')).toContainText('Ouch!')
 })
 
 test('Snake: steers from the pad and by swiping on a phone', async ({ page }) => {

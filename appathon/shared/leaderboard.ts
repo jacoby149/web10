@@ -69,8 +69,6 @@ const minesweeperMode = (): string => {
   return raw === 'intermediate' || raw === 'expert' ? raw : 'beginner'
 }
 
-const snakeMode = (): string => (paramValue('edges') === 'wrap' ? 'wrap' : 'walls')
-
 const solitaireMode = (): string => (paramValue('draw') === '3' ? 'draw-3' : 'draw-1')
 
 const spiderMode = (): string => {
@@ -96,11 +94,9 @@ const MATH_RUN_MODES: readonly ScoreModeOption[] = [
 export const GAMES: Record<string, GameScoreConfig> = {
   snake: {
     slug: 'snake', label: 'Snake', unit: 'pts', direction: 'desc',
-    modes: [{ id: 'walls', label: 'Walls' }, { id: 'wrap', label: 'Wrap' }],
-    currentMode: snakeMode,
     read: () => {
       const score = intFrom('#snake-score')
-      return score !== null && score > 0 ? { score, mode: snakeMode() } : null
+      return score !== null && score > 0 ? { score } : null
     },
   },
   tetris: {

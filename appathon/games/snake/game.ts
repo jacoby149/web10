@@ -1,5 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
-import { COLS, PIE_STEPS, ROWS, VECTORS, createState, step, stepDelay, turn, type Cell, type Direction, type Edges, type SnakeState } from './engine'
+import { COLS, PIE_STEPS, ROWS, VECTORS, createState, step, stepDelay, turn, type Cell, type Direction, type SnakeState } from './engine'
 
 const $ = <T extends Element>(selector: string): T => document.querySelector<T>(selector)!
 const canvas = $<HTMLCanvasElement>('#snake-canvas')
@@ -13,7 +13,6 @@ const overlayTitle = $<HTMLElement>('#snake-overlay-title')
 const overlayText = $<HTMLElement>('#snake-overlay-text')
 const overlayAction = $<HTMLButtonElement>('#snake-overlay-action')
 const pauseButton = $<HTMLButtonElement>('#snake-pause')
-const edgesButton = $<HTMLButtonElement>('#snake-edges')
 const dialog = $<HTMLDialogElement>('#snake-restart-dialog')
 const ctx = canvas.getContext('2d')!
 const cloth = document.createElement('canvas')
@@ -24,9 +23,7 @@ const EDGE_MARGIN = 0.5
 
 interface Crumb { x: number; y: number; vx: number; vy: number; born: number; color: string }
 
-const edgesFromUrl = (): Edges => new URLSearchParams(location.search).get('edges') === 'wrap' ? 'wrap' : 'stop'
-let state: SnakeState = createState(edgesFromUrl())
-let pendingEdges: Edges = state.edges
+let state: SnakeState = createState()
 let steps = 0
 let lastStepAt = 0
 let pausedAt = 0
@@ -36,7 +33,7 @@ let crumbs: Crumb[] = []
 let floats: Array<Cell & { text: string; born: number }> = []
 let newBest = false
 
-const bestKey = (): string => `web10-snake-best-${state.edges}`
+const bestKey = (): string => 'web10-snake-best-stop'
 function readBest(): number {
   try { return Number(localStorage.getItem(bestKey())) || 0 } catch { return 0 }
 }
@@ -223,25 +220,14 @@ function drawSnake(t: number, now: number): void {
     const bulge = bites.reduce((sum, bite) => sum + 0.13 * Math.exp(-(((along - (travelled - bite)) / 0.45) ** 2)), 0)
     return Math.min(0.39, 0.13 + fromTail * 0.13) + bulge
   }
-  const xs = points.map(({ x }) => x)
-  const ys = points.map(({ y }) => y)
-  // In wrap mode the line runs off the blanket, so repeat it one blanket over.
-  for (let sx = Math.floor(Math.min(...xs) / COLS) - 1; sx <= Math.ceil(Math.max(...xs) / COLS); sx += 1) {
-    for (let sy = Math.floor(Math.min(...ys) / ROWS) - 1; sy <= Math.ceil(Math.max(...ys) / ROWS); sy += 1) {
-      if (state.edges === 'stop' && (sx !== 0 || sy !== 0)) continue
-      ctx.save()
-      ctx.translate(-sx * COLS, -sy * ROWS)
-      for (let i = last; i >= 0; i -= 1) if (points[i]) disc(points[i]!.x + 0.05, points[i]!.y + 0.13, radius(i) + 0.05, '#d9a99a')
-      for (let i = last; i >= 0; i -= 1) if (points[i]) disc(points[i]!.x, points[i]!.y, radius(i) + 0.05, SKIN.edge)
-      for (let i = last; i >= 0; i -= 1) {
-        const band = (((travelled - i / 10) % 1.5) + 1.5) % 1.5 < 0.45
-        if (points[i]) disc(points[i]!.x, points[i]!.y, radius(i) - 0.02, band ? SKIN.band : SKIN.body)
-      }
-      for (let i = last; i >= 0; i -= 3) if (points[i]) disc(points[i]!.x - 0.09, points[i]!.y - 0.11, radius(i) * 0.24, SKIN.shine)
-      drawHead(points[0]!, now)
-      ctx.restore()
-    }
+  for (let i = last; i >= 0; i -= 1) if (points[i]) disc(points[i]!.x + 0.05, points[i]!.y + 0.13, radius(i) + 0.05, '#d9a99a')
+  for (let i = last; i >= 0; i -= 1) if (points[i]) disc(points[i]!.x, points[i]!.y, radius(i) + 0.05, SKIN.edge)
+  for (let i = last; i >= 0; i -= 1) {
+    const band = (((travelled - i / 10) % 1.5) + 1.5) % 1.5 < 0.45
+    if (points[i]) disc(points[i]!.x, points[i]!.y, radius(i) - 0.02, band ? SKIN.band : SKIN.body)
   }
+  for (let i = last; i >= 0; i -= 3) if (points[i]) disc(points[i]!.x - 0.09, points[i]!.y - 0.11, radius(i) * 0.24, SKIN.shine)
+  drawHead(points[0]!, now)
 }
 
 function paint(now: number): void {
@@ -256,7 +242,6 @@ function paint(now: number): void {
   ctx.drawImage(cloth, 0, 0)
   ctx.setTransform(unit, 0, 0, unit, unit * EDGE_MARGIN, unit * EDGE_MARGIN)
   ctx.save()
-  if (state.edges === 'wrap') { ctx.beginPath(); ctx.rect(0, 0, COLS, ROWS); ctx.clip() }
   if (state.food) plate(state.food, now, 260, FOODS[state.eaten % FOODS.length]!.draw)
   if (state.pie) plate(state.pie, now, 120, () => drawPie(state.pie!.left))
   const clock = state.status === 'paused' ? pausedAt : now
@@ -294,7 +279,6 @@ function refresh(message?: string): void {
   pauseButton.disabled = mode !== 'playing' && mode !== 'paused'
   pauseButton.setAttribute('aria-label', mode === 'paused' ? 'Resume' : 'Pause')
   pauseButton.title = mode === 'paused' ? 'Resume' : 'Pause'
-  edgesButton.setAttribute('aria-pressed', String(state.edges === 'wrap'))
   overlayTitle.textContent = mode === 'paused' ? 'Paused' : mode === 'won' ? 'You ate it all!' : 'Ouch!'
   overlayText.textContent = mode === 'paused' ? '' : newBest ? `${score} points, a new best` : `${score} points`
   overlayText.hidden = mode === 'paused'
@@ -302,9 +286,8 @@ function refresh(message?: string): void {
   if (message) status.textContent = message
 }
 
-function reset(edges: Edges = state.edges): void {
-  state = createState(edges)
-  pendingEdges = edges
+function reset(): void {
+  state = createState()
   best = readBest()
   steps = 0
   bites = []
@@ -313,7 +296,7 @@ function reset(edges: Edges = state.edges): void {
   newBest = false
   refresh('New game.')
   canvas.focus({ preventScroll: true })
-  console.info('[games-snake] new game', { edges })
+  console.info('[games-snake] new game')
 }
 
 function finish(now: number): void {
@@ -325,7 +308,7 @@ function finish(now: number): void {
   }
   if (state.status === 'over') { blanket.classList.remove('bump'); void blanket.offsetWidth; blanket.classList.add('bump') }
   refresh(`Game over. ${state.score} points.`)
-  console.info('[games-snake] over', { score: state.score, eaten: state.eaten, edges: state.edges })
+  console.info('[games-snake] over', { score: state.score, eaten: state.eaten })
 }
 
 function advance(now: number): void {
@@ -360,14 +343,6 @@ function togglePause(): void {
 }
 
 const underway = (): boolean => state.status === 'paused' || state.status === 'playing'
-
-function setEdges(edges: Edges): void {
-  const url = new URL(location.href)
-  if (edges === 'wrap') url.searchParams.set('edges', 'wrap')
-  else url.searchParams.delete('edges')
-  history.pushState(null, '', url)
-  reset(edges)
-}
 
 let heldAt: number | null = null
 function tick(now: number): void {
@@ -420,25 +395,16 @@ canvas.addEventListener('pointermove', (event) => {
 for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, () => { swipe = null })
 
 function restart(): void {
-  pendingEdges = state.edges
   if (underway()) ask(dialog)
   else reset()
 }
 $<HTMLButtonElement>('#snake-restart').addEventListener('click', restart)
 pauseButton.addEventListener('click', togglePause)
-edgesButton.addEventListener('click', () => {
-  pendingEdges = state.edges === 'wrap' ? 'stop' : 'wrap'
-  if (underway()) ask(dialog)
-  else setEdges(pendingEdges)
-})
 dialog.addEventListener('close', () => {
-  if (dialog.returnValue !== 'restart') return
-  if (pendingEdges === state.edges) reset()
-  else setEdges(pendingEdges)
+  if (dialog.returnValue === 'restart') reset()
 })
 overlayAction.addEventListener('click', () => state.status === 'paused' ? togglePause() : reset())
-window.addEventListener('popstate', () => { if (edgesFromUrl() !== state.edges) reset(edgesFromUrl()) })
 document.addEventListener('visibilitychange', () => { if (document.hidden && state.status === 'playing') togglePause() })
 refresh('Ready.')
 window.requestAnimationFrame(tick)
-console.info('[games-snake] ready', { edges: state.edges })
+console.info('[games-snake] ready')

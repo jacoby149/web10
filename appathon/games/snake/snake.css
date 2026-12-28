@@ -23,13 +23,8 @@
 .bar { background: linear-gradient(180deg, rgb(95 156 51 / 0.88), rgb(95 156 51 / 0)); }
 .brand { opacity: 0.9; }
 .tags { display: flex; flex: none; align-items: center; gap: 8px; font-size: 16px; font-weight: 500; }
-.tags p, .tags button { display: flex; min-height: 40px; align-items: center; gap: 7px; margin: 0; padding: 0 14px; border: 0; border-radius: 999px; color: #43261c; background: #fff8ea; box-shadow: 0 2px 0 rgb(23 51 12 / 0.3); white-space: nowrap; }
+.tags p { display: flex; min-height: 40px; align-items: center; gap: 7px; margin: 0; padding: 0 14px; border: 0; border-radius: 999px; color: #43261c; background: #fff8ea; box-shadow: 0 2px 0 rgb(23 51 12 / 0.3); white-space: nowrap; }
 .tags strong { min-width: 1.2em; font-size: 20px; font-variant-numeric: tabular-nums; font-weight: 600; }
-.tags button { min-height: 44px; }
-.tags i { position: relative; width: 34px; height: 20px; border-radius: 999px; background: #a08c7d; transition: background 0.15s; }
-.tags i::after { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; content: ""; transition: translate 0.15s; }
-.tags [aria-pressed="true"] i { background: #3f8f2a; }
-.tags [aria-pressed="true"] i::after { translate: 14px; }
 
 .fit { width: 100%; }
 /* 17 x 15 squares plus half a square of fringe on every side. */
@@ -63,6 +58,6 @@
 @media (max-width: 480px) {
   .stage { padding-inline: 6px; }
   .tags { gap: 6px; font-size: 14px; }
-  .tags p, .tags button { padding-inline: 11px; }
+  .tags p { padding-inline: 11px; }
   .dpad { display: grid; margin-bottom: 6px; }
 }
