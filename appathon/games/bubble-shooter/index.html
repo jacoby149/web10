@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#58c7f3" />
-    <meta name="description" content="Aim, pop, drop the lot." />
+    <meta name="description" content="Aim, pop, drop the lot before the wall closes in." />
     <meta name="assistant-contract" content="assistant-contract.json" />
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -21,15 +21,31 @@
       <div class="actions"><button class="icon" id="restart-button" type="button" aria-label="Restart" title="Restart"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 5v6h-6"/></svg></button><button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.200-1.500 2.300M12 18.500v.01"/></svg></button></div>
     </header>
     <main class="stage">
-      <div class="scores"><span>Score <strong id="score-value">0</strong></span><span>Shots <strong id="shots-value">0</strong></span></div>
+      <div class="hud">
+        <div class="mode-switch" role="group" aria-label="Game mode">
+          <button type="button" data-mode="ceiling" aria-pressed="true">Ceiling</button>
+          <button type="button" data-mode="waves" aria-pressed="false">Waves</button>
+        </div>
+        <div class="scores">
+          <span>Score <strong id="score-value">0</strong></span>
+          <span><span id="stage-label">Lv</span> <strong id="stage-value">1</strong></span>
+          <span>Shots <strong id="shots-value">0</strong></span>
+        </div>
+      </div>
       <div class="fit"><canvas id="bubble-canvas" tabindex="0" aria-label="Bubble board. Arrow keys aim, Space shoots."></canvas>
-        <div class="result" id="result" hidden><strong id="result-title"></strong><button class="btn" id="again" type="button">Play again</button></div>
+        <div class="result" id="result" hidden><strong id="result-title"></strong><p class="result-meta" id="result-meta"></p><button class="btn" id="again" type="button">Play again</button></div>
       </div>
       <p class="sr" id="game-status" role="status"></p>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
-      <ul><li>Drag to aim, let go to shoot. Shots bounce off the walls.</li><li>Three or more of a colour pop.</li><li>Anything left hanging falls, for double points.</li><li>Stay above the dotted line.</li><li>Keys: arrows to aim, Space to shoot.</li></ul>
+      <ul>
+        <li>Drag to aim, let go to shoot. Shots bounce off the walls.</li>
+        <li>Three or more of a colour pop. Anything left hanging falls for double points.</li>
+        <li><strong>Ceiling mode:</strong> every few shots, the ceiling drops a row. Clear the board for the next level and a bonus.</li>
+        <li><strong>Waves mode:</strong> misses burn the pips beside the cannon. Hit zero and a new row pushes in from the top.</li>
+        <li>Stay above the dotted line. Keys: arrows to aim, Space to shoot.</li>
+      </ul>
       <form method="dialog"><button class="btn">Play</button></form>
     </dialog>
     <dialog id="restart-dialog" aria-labelledby="restart-dialog-title">
