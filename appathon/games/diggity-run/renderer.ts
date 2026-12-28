@@ -1,10 +1,10 @@
 /** Retina HiDPI Canvas renderer for Diggity Run.
- * Visualizes live narrator voice energy (from Web Audio AnalyserNode), 4 curated sky themes,
- * parallax cityscapes, shooting stars, squash-and-stretch hero sprites, phrase platforms,
- * and an optional crisp read-along caption band.
+ * Pairs the living 24-minute Minecraft-style day/night world (`worldArt.ts`) with
+ * crisp voice-reactive phrase platforms, bookmark ribbons, hero scarf/headphones/blinks,
+ * orbiting streak aura, shooting stars, and a clean read-along caption bar.
  */
 
-import { SKY_THEMES, type SkyThemeId } from './catalog'
+import type { SkyThemeId } from './catalog'
 import {
   PLAYER_H,
   PLAYER_W,
@@ -13,9 +13,18 @@ import {
   WORLD_W,
   type DiggityState,
 } from './engine'
+import {
+  cssRgb,
+  drawLivingWorld,
+  formatWorldClock,
+  sampleSkyPalette,
+  type SkyPalette,
+} from './worldArt'
 
 export interface RenderExtras {
   themeId: SkyThemeId
+  /** Continuous `[0, 1)` position in the 24-minute Minecraft-style day/night cycle. */
+  worldPhase: number
   energy: number
   bands: readonly number[]
   showCaptions: boolean
@@ -26,40 +35,12 @@ export interface RenderExtras {
   trailHistory: ReadonlyArray<{ x: number; y: number }>
 }
 
-const STARS = Array.from({ length: 78 }, (_, i) => ({
-  x: (i * 197.3) % WORLD_W,
-  y: ((i * 83.7) % 270) + 14,
-  size: i % 5 === 0 ? 7 : i % 3 === 0 ? 4 : 2.5,
-  cross: i % 5 === 0,
-  phase: i * 0.9,
-}))
-
-const FAR_TOWERS = Array.from({ length: 24 }, (_, i) => ({
-  x: i * 52,
-  w: 36 + (i * 17) % 28,
-  h: 72 + (i * 39) % 130,
-}))
-
-const NEAR_TOWERS = Array.from({ length: 18 }, (_, i) => ({
-  x: i * 74,
-  w: 48 + (i * 23) % 34,
-  h: 98 + (i * 47) % 146,
-  windows: i % 3 !== 0,
-}))
-
-const DUST = Array.from({ length: 22 }, (_, i) => ({
-  x: (i * 149) % WORLD_W,
-  y: 70 + (i * 97) % 390,
-  r: 1.4 + (i % 3) * 0.8,
-  phase: i * 1.4,
-}))
-
 export function renderFrame(
   ctx: CanvasRenderingContext2D,
   state: DiggityState,
   extras: RenderExtras,
 ): void {
-  const theme = SKY_THEMES[extras.themeId] ?? SKY_THEMES.neon
+  const pal = sampleSkyPalette(extras.worldPhase, extras.themeId)
   const energy = Math.max(0, Math.min(1, extras.energy))
 
   ctx.save()
@@ -67,186 +48,48 @@ export function renderFrame(
     ctx.translate((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 7)
   }
 
-  // Sky gradient
-  const sky = ctx.createLinearGradient(0, 0, 0, WORLD_H)
-  sky.addColorStop(0, theme.skyTop)
-  sky.addColorStop(0.52, theme.skyMid)
-  sky.addColorStop(1, theme.skyBot)
-  ctx.fillStyle = sky
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H)
+  // Living 24-minute parallax skyworld!
+  drawLivingWorld(ctx, pal, {
+    worldW: WORLD_W,
+    worldH: WORLD_H,
+    scrollX: state.scrollX,
+    animTime: state.animTime,
+    energy,
+    bands: extras.bands,
+    themeId: extras.themeId,
+  })
 
-  // Audio-reactive nebula glows
-  const glowScale = 1 + energy * 0.25
-  const glowA = ctx.createRadialGradient(WORLD_W * 0.26, 128, 10, WORLD_W * 0.26, 128, 250 * glowScale)
-  glowA.addColorStop(0, theme.glowA)
-  glowA.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = glowA
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H)
-
-  const glowB = ctx.createRadialGradient(WORLD_W * 0.78, 102, 10, WORLD_W * 0.78, 102, 230 * glowScale)
-  glowB.addColorStop(0, theme.glowB)
-  glowB.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = glowB
-  ctx.fillRect(0, 0, WORLD_W, WORLD_H)
-
-  // Aurora ribbons when on Aurora theme
-  if (extras.themeId === 'aurora') {
-    ctx.save()
-    ctx.globalAlpha = 0.22 + energy * 0.16
-    for (let r = 0; r < 2; r++) {
-      const g = ctx.createLinearGradient(0, 60 + r * 55, WORLD_W, 180 + r * 40)
-      g.addColorStop(0, '#34d399')
-      g.addColorStop(0.5, '#38bdf8')
-      g.addColorStop(1, '#a78bfa')
-      ctx.strokeStyle = g
-      ctx.lineWidth = 34
+  // Shooting stars (strongest at dusk & midnight!)
+  if (pal.nightness > 0.35) {
+    for (const s of state.shootingStars) {
+      const a = Math.max(0, s.life / s.maxLife) * pal.nightness
+      const sg = ctx.createLinearGradient(s.x, s.y, s.x - s.vx * 0.14, s.y - s.vy * 0.14)
+      sg.addColorStop(0, `rgba(255, 255, 255, ${a})`)
+      sg.addColorStop(1, 'rgba(255, 255, 255, 0)')
+      ctx.strokeStyle = sg
+      ctx.lineWidth = 2.6
       ctx.beginPath()
-      for (let x = -20; x <= WORLD_W + 20; x += 36) {
-        const y = 110 + r * 48 + Math.sin(x * 0.006 + state.animTime * 0.65 + r * 2.1) * 28
-        if (x === -20) ctx.moveTo(x, y)
-        else ctx.lineTo(x, y)
-      }
+      ctx.moveTo(s.x, s.y)
+      ctx.lineTo(s.x - s.vx * 0.14, s.y - s.vy * 0.14)
       ctx.stroke()
     }
-    ctx.restore()
   }
 
-  // Moon with circular voice-spectrum aura!
-  const moonX = WORLD_W - 116
-  const moonY = 104
-  if (energy > 0.02 || extras.isAudiobook) {
-    const barCount = extras.bands.length
-    ctx.save()
-    ctx.translate(moonX, moonY)
-    for (let b = 0; b < barCount; b++) {
-      const v = extras.bands[b] ?? 0
-      const angle = (b / barCount) * Math.PI * 2 + state.animTime * 0.25
-      const r0 = 36
-      const r1 = r0 + 4 + v * 28
-      ctx.strokeStyle = RAINBOW[b % RAINBOW.length]!
-      ctx.globalAlpha = 0.35 + v * 0.55
-      ctx.lineWidth = 3
-      ctx.lineCap = 'round'
-      ctx.beginPath()
-      ctx.moveTo(Math.cos(angle) * r0, Math.sin(angle) * r0)
-      ctx.lineTo(Math.cos(angle) * r1, Math.sin(angle) * r1)
-      ctx.stroke()
-    }
-    ctx.restore()
-  }
-
-  ctx.save()
-  ctx.shadowColor = theme.moonGlow
-  ctx.shadowBlur = 22 + energy * 24
-  ctx.fillStyle = theme.moonFill
-  ctx.beginPath()
-  ctx.arc(moonX, moonY, 27 + energy * 3, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.restore()
-  ctx.fillStyle = theme.moonCut
-  ctx.beginPath()
-  ctx.arc(moonX + 12, moonY - 8, 24, 0, Math.PI * 2)
-  ctx.fill()
-
-  // Twinkling Nyan cross-stars
-  for (const s of STARS) {
-    const sx = ((s.x - state.scrollX * 0.05) % WORLD_W + WORLD_W) % WORLD_W
-    const alpha = Math.min(1, 0.38 + 0.5 * Math.sin(state.animTime * 2.8 + s.phase) + energy * 0.2)
-    ctx.fillStyle = `rgba(255,255,255,${alpha.toFixed(2)})`
-    if (s.cross) {
-      const r = s.size * (0.72 + 0.28 * Math.sin(state.animTime * 4 + s.phase))
-      ctx.fillRect(sx - r, s.y - 1.2, r * 2, 2.4)
-      ctx.fillRect(sx - 1.2, s.y - r, 2.4, r * 2)
-    } else {
-      ctx.beginPath()
-      ctx.arc(sx, s.y, s.size / 2, 0, Math.PI * 2)
-      ctx.fill()
-    }
-  }
-
-  // Shooting stars
-  for (const s of state.shootingStars) {
-    const alpha = Math.max(0, s.life / s.maxLife)
-    const nx = s.vx / Math.hypot(s.vx, s.vy)
-    const ny = s.vy / Math.hypot(s.vx, s.vy)
-    const grad = ctx.createLinearGradient(s.x, s.y, s.x - nx * s.len, s.y - ny * s.len)
-    grad.addColorStop(0, `rgba(255,255,255,${(alpha * 0.9).toFixed(2)})`)
-    grad.addColorStop(1, 'rgba(255,255,255,0)')
-    ctx.strokeStyle = grad
-    ctx.lineWidth = 2.2
-    ctx.beginPath()
-    ctx.moveTo(s.x, s.y)
-    ctx.lineTo(s.x - nx * s.len, s.y - ny * s.len)
-    ctx.stroke()
-  }
-
-  // Layered clouds
-  ctx.fillStyle = theme.cloudColor
-  for (let i = 0; i < 6; i++) {
-    const cx = ((i * 215 - state.scrollX * 0.11) % (WORLD_W + 260) + (WORLD_W + 260)) % (WORLD_W + 260) - 130
-    const cy = 316 + (i % 2) * 28
-    ctx.beginPath()
-    ctx.roundRect(cx, cy, 144, 44, 22)
-    ctx.fill()
-    ctx.beginPath()
-    ctx.arc(cx + 44, cy, 24, 0, Math.PI * 2)
-    ctx.arc(cx + 86, cy - 8, 30, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  // Far skyline
-  ctx.fillStyle = theme.farTower
-  for (const t of FAR_TOWERS) {
-    const tx = ((t.x - state.scrollX * 0.18) % (WORLD_W + 240) + (WORLD_W + 240)) % (WORLD_W + 240) - 80
-    ctx.fillRect(tx, WORLD_H - t.h - 46, t.w, t.h + 46)
-  }
-
-  // Near skyline with warm lit windows
-  for (const t of NEAR_TOWERS) {
-    const tx = ((t.x - state.scrollX * 0.34) % (WORLD_W + 280) + (WORLD_W + 280)) % (WORLD_W + 280) - 100
-    ctx.fillStyle = theme.nearTower
-    ctx.fillRect(tx, WORLD_H - t.h - 24, t.w, t.h + 24)
-    if (t.windows) {
-      ctx.fillStyle = theme.windowColor
-      for (let wy = WORLD_H - t.h - 8; wy < WORLD_H - 46; wy += 20) {
-        for (let wx = 10; wx < t.w - 14; wx += 14) {
-          if (Math.round(wx + wy + t.w) % 3 !== 0) {
-            ctx.fillRect(tx + wx, wy, 5, 8)
-          }
-        }
-      }
-    }
-  }
-
-  // Drifting ambient dust motes
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
-  for (const d of DUST) {
-    const dx = ((d.x - state.scrollX * 0.45) % WORLD_W + WORLD_W) % WORLD_W
-    const dy = d.y + Math.sin(state.animTime * 1.4 + d.phase) * 8
-    ctx.beginPath()
-    ctx.arc(dx, dy, d.r, 0, Math.PI * 2)
-    ctx.fill()
-  }
-
-  ctx.fillStyle = theme.ground
-  ctx.fillRect(0, WORLD_H - 34, WORLD_W, 34)
-
-  // Voice-reactive rainbow ribbon trail
-  if (extras.trailHistory.length >= 2) {
+  // Smooth voice-energy-reactive rainbow ribbon trail behind hero
+  if (state.phase === 'playing' && extras.trailHistory.length > 1) {
     ctx.save()
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    const bandH = 4.6 + energy * 1.2
-    const waveAmp = 2.6 + energy * 5.2
+    const bandH = 4.6 + energy * 2.2
     for (let b = 0; b < RAINBOW.length; b++) {
       ctx.strokeStyle = RAINBOW[b]!
       ctx.lineWidth = bandH
-      ctx.globalAlpha = 0.85
+      ctx.globalAlpha = 0.72 + energy * 0.25
       ctx.beginPath()
       for (let i = 0; i < extras.trailHistory.length; i++) {
         const pt = extras.trailHistory[i]!
-        const wave = Math.sin(state.animTime * 11 + i * 0.55) * waveAmp
-        const py = pt.y + 8 + b * bandH + wave
+        const wave = Math.sin(state.animTime * 11 - i * 0.45) * (3 + energy * 2)
+        const py = pt.y + 8 + b * 4.5 + wave
         if (i === 0) ctx.moveTo(pt.x, py)
         else ctx.lineTo(pt.x, py)
       }
@@ -255,77 +98,95 @@ export function renderFrame(
     ctx.restore()
   }
 
-  // Platforms (crisp phrase pills OR ambient neon sky-pads when streaming audio without text)
+  // Phrase platforms (crisp storybook pills + golden bookmark ribbon on sentence endings!)
   for (const plat of state.platforms) {
     const px = plat.x
     const py = plat.y
     const active = plat.index === state.spokenWordIndex && plat.index >= 0
+    const upcoming = plat.index === state.spokenWordIndex + 1 && state.spokenWordIndex >= 0
 
     ctx.save()
     if (active) {
-      ctx.shadowColor = theme.platActiveBorder
-      ctx.shadowBlur = 18 + energy * 12
+      ctx.shadowColor = cssRgb(pal.accent)
+      ctx.shadowBlur = 18 + energy * 14
     }
 
-    // Drop shadow
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)'
+    // Soft drop shadow
+    ctx.fillStyle = pal.nightness > 0.35 ? 'rgba(0, 0, 0, 0.38)' : 'rgba(15, 23, 42, 0.26)'
     ctx.beginPath()
     ctx.roundRect(px + 3, py + 6, plat.width, plat.height, 12)
     ctx.fill()
 
-    // Gradient pill fill
+    // Gradient pill fill modulated by sky mood
     const grad = ctx.createLinearGradient(0, py, 0, py + plat.height)
     if (active) {
-      grad.addColorStop(0, theme.platActiveTop)
-      grad.addColorStop(1, theme.platActiveBot)
+      grad.addColorStop(0, cssRgb(pal.platActiveTop))
+      grad.addColorStop(1, cssRgb(pal.platActiveBot))
     } else if (plat.visited) {
-      grad.addColorStop(0, theme.platVisitedTop)
-      grad.addColorStop(1, theme.platVisitedBot)
+      grad.addColorStop(0, cssRgb(pal.platTop, 0.72))
+      grad.addColorStop(1, cssRgb(pal.platBot, 0.8))
     } else {
-      grad.addColorStop(0, theme.platTop)
-      grad.addColorStop(1, theme.platBot)
+      grad.addColorStop(0, cssRgb(pal.platTop, 0.96))
+      grad.addColorStop(1, cssRgb(pal.platBot, 0.98))
     }
     ctx.fillStyle = grad
     ctx.beginPath()
     ctx.roundRect(px, py, plat.width, plat.height, 12)
     ctx.fill()
 
-    // Gloss sheen
-    ctx.fillStyle = active ? 'rgba(254, 240, 138, 0.34)' : 'rgba(255, 255, 255, 0.16)'
+    // Top glass highlight
+    ctx.fillStyle = active ? 'rgba(254, 240, 138, 0.34)' : upcoming ? 'rgba(255, 255, 255, 0.24)' : 'rgba(255, 255, 255, 0.14)'
     ctx.beginPath()
-    ctx.roundRect(px + 5, py + 3, plat.width - 10, 9, 5)
+    ctx.roundRect(px + 5, py + 3, Math.max(8, plat.width - 10), 9, 5)
     ctx.fill()
 
-    // Border (gold accent on sentence endings!)
+    // Border (gold accent on active & sentence ends, soft highlight on upcoming phrase!)
     ctx.strokeStyle = active
-      ? theme.platActiveBorder
+      ? cssRgb(pal.accent)
       : plat.sentenceEnd
-        ? 'rgba(253, 224, 71, 0.6)'
-        : theme.platBorder
-    ctx.lineWidth = active ? 2.5 : 1.5
+        ? cssRgb(pal.accent, 0.65)
+        : upcoming
+          ? 'rgba(255, 255, 255, 0.72)'
+          : cssRgb(pal.platBorder, 0.65)
+    ctx.lineWidth = active ? 2.6 : upcoming ? 2 : 1.5
     ctx.beginPath()
     ctx.roundRect(px, py, plat.width, plat.height, 12)
     ctx.stroke()
 
-    // Active progress shimmer bar inside time-synced platform!
+    // Golden bookmark ribbon tucked under sentence endings!
+    if (plat.sentenceEnd && plat.width >= 60) {
+      const rx = px + plat.width - 18
+      const ry = py + plat.height - 2
+      ctx.fillStyle = cssRgb(pal.accent, 0.9)
+      ctx.beginPath()
+      ctx.moveTo(rx, ry)
+      ctx.lineTo(rx + 10, ry)
+      ctx.lineTo(rx + 10, ry + 11)
+      ctx.lineTo(rx + 5, ry + 7)
+      ctx.lineTo(rx, ry + 11)
+      ctx.closePath()
+      ctx.fill()
+    }
+
+    // Active progress shimmer bar inside time-synced platform
     if (active && plat.startSec !== undefined && plat.endSec !== undefined && plat.endSec > plat.startSec) {
       const frac = Math.max(0, Math.min(1, (state.clockSec - plat.startSec) / (plat.endSec - plat.startSec)))
-      ctx.fillStyle = 'rgba(253, 224, 71, 0.25)'
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.3)'
       ctx.beginPath()
-      ctx.roundRect(px + 2, py + plat.height - 8, (plat.width - 4) * frac, 5, 3)
+      ctx.roundRect(px + 3, py + plat.height - 8, Math.max(0, (plat.width - 6) * frac), 5, 3)
       ctx.fill()
     }
     ctx.restore()
 
     if (plat.word) {
-      ctx.fillStyle = active ? theme.platActiveText : theme.platText
+      ctx.fillStyle = active ? '#fef08a' : '#f8fafc'
       ctx.font = '700 18px "Fredoka Variable", "Fredoka", system-ui, sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(plat.word, px + plat.width / 2, py + plat.height / 2, plat.width - 20)
+      ctx.fillText(plat.word, px + plat.width / 2, py + plat.height / 2, Math.max(12, plat.width - 18))
     } else {
-      // Ambient audiobook pad: render a tiny equalizer pulse inside the pill.
-      const bars = 7
+      // Ambient equalizer pad while audio plays / Whisper syncs window #0.
+      const bars = Math.max(3, Math.min(7, Math.floor((plat.width - 16) / 11)))
       const bw = 5
       const gap = 5
       const total = bars * bw + (bars - 1) * gap
@@ -333,33 +194,35 @@ export function renderFrame(
       for (let b = 0; b < bars; b++) {
         const bv = active ? Math.max(0.2, extras.bands[b % extras.bands.length] ?? 0.2) : 0.16
         const bh = 6 + bv * 22
-        ctx.fillStyle = active ? theme.platActiveBorder : 'rgba(255,255,255,0.28)'
+        ctx.fillStyle = active ? cssRgb(pal.accent) : 'rgba(255,255,255,0.34)'
         ctx.beginPath()
         ctx.roundRect(bx0 + b * (bw + gap), py + (plat.height - bh) / 2, bw, bh, 3)
         ctx.fill()
       }
     }
 
-    // Floating collectible star
+    // Rotating 4-point collectible star
     if (plat.hasStar && !plat.starTaken) {
       const sx = px + plat.width / 2
       const sy = py - 42 + Math.sin(state.animTime * 5 + plat.index) * 5
       ctx.save()
+      ctx.translate(sx, sy)
+      ctx.rotate(Math.sin(state.animTime * 2 + plat.index) * 0.22)
       ctx.shadowColor = '#fde047'
       ctx.shadowBlur = 12 + energy * 10
       ctx.fillStyle = '#fde047'
       ctx.beginPath()
-      ctx.arc(sx, sy, 7, 0, Math.PI * 2)
+      ctx.arc(0, 0, 7, 0, Math.PI * 2)
       ctx.fill()
       ctx.fillStyle = '#ffffff'
-      ctx.fillRect(sx - 1.5, sy - 11, 3, 22)
-      ctx.fillRect(sx - 11, sy - 1.5, 22, 3)
+      ctx.fillRect(-1.5, -11, 3, 22)
+      ctx.fillRect(-11, -1.5, 22, 3)
       ctx.restore()
     }
   }
 
-  // Hero sprite (with squash-and-stretch + fever glow!)
-  drawHero(ctx, state, energy)
+  // Hero sprite (scarf, headphones, blinking eyes, squash-and-stretch, streak aura!)
+  drawHero(ctx, state, energy, extras.isAudiobook, pal)
 
   // Particles
   for (const p of state.particles) {
@@ -378,223 +241,248 @@ export function renderFrame(
     const a = Math.max(0, pop.life / pop.maxLife)
     ctx.globalAlpha = a
     ctx.font = '700 18px "Fredoka Variable", "Fredoka", system-ui, sans-serif'
-    ctx.fillStyle = '#090924'
-    ctx.fillText(pop.text, pop.x + 1, pop.y + 2)
+    ctx.strokeStyle = '#090b20'
+    ctx.lineWidth = 4
+    ctx.strokeText(pop.text, pop.x, pop.y)
     ctx.fillStyle = pop.color
     ctx.fillText(pop.text, pop.x, pop.y)
   }
   ctx.globalAlpha = 1
 
-  // Top caption band (phrase context OR live audiobook chapter pill)
-  if (extras.showCaptions && state.phase !== 'title') {
-    drawCaptionBand(ctx, state, extras, theme.platActiveBorder)
+  // Crisp top caption bar with live world clock
+  if (extras.showCaptions) {
+    drawCaptionBar(ctx, state, extras, pal)
   }
 
   ctx.restore()
 }
 
-function drawHero(ctx: CanvasRenderingContext2D, state: DiggityState, energy: number): void {
-  if (state.invulnTimer > 0 && Math.floor(state.animTime * 16) % 2 === 0) return
-  const bob = state.grounded ? Math.sin(state.animTime * 15) * 2 : 0
-  const cx = state.playerX + PLAYER_W / 2
-  const cy = state.playerY + PLAYER_H / 2 + bob
-
+function drawHero(
+  ctx: CanvasRenderingContext2D,
+  state: DiggityState,
+  energy: number,
+  isListening: boolean,
+  pal: SkyPalette,
+): void {
+  const bob = state.grounded ? Math.sin(state.animTime * 12) * 2.1 : 0
+  const blink = (state.animTime % 4.3) > 4.18
   ctx.save()
-  ctx.translate(cx, cy)
+  ctx.translate(state.playerX + PLAYER_W / 2, state.playerY + PLAYER_H + bob)
   ctx.rotate((state.tiltDeg * Math.PI) / 180)
   ctx.scale(state.squashX, state.squashY)
+  ctx.translate(-PLAYER_W / 2, -PLAYER_H)
 
-  const px = -PLAYER_W / 2
-  const py = -PLAYER_H / 2
-  const legSwap = Math.floor(state.animTime * 12) % 2 === 0
+  // Golden streak fever ring + orbiting sparkles when combo >= 5!
+  if (state.combo >= 5) {
+    ctx.save()
+    ctx.shadowColor = '#fde047'
+    ctx.shadowBlur = 18 + Math.min(18, state.combo)
+    ctx.strokeStyle = cssRgb(pal.accent, 0.35 + Math.sin(state.animTime * 6) * 0.15)
+    ctx.lineWidth = 2.5
+    ctx.beginPath()
+    ctx.ellipse(PLAYER_W * 0.5, PLAYER_H * 0.5, 44, 30, 0, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.restore()
+  }
 
-  // Fever / voice aura
-  const fever = state.combo >= 10
-  const auraR = (fever ? 56 : 46) + energy * 10
-  const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, auraR)
-  aura.addColorStop(
-    0,
-    fever
-      ? 'rgba(250, 204, 21, 0.5)'
-      : state.hero === 'kitty'
-        ? 'rgba(255, 94, 168, 0.38)'
-        : 'rgba(56, 189, 248, 0.36)',
-  )
-  aura.addColorStop(1, 'rgba(0,0,0,0)')
-  ctx.fillStyle = aura
+  // Fluttering wind scarf tucked behind the hero
+  ctx.save()
+  ctx.strokeStyle = '#ff5ea8'
+  ctx.lineWidth = 6
+  ctx.lineCap = 'round'
   ctx.beginPath()
-  ctx.arc(0, 0, auraR, 0, Math.PI * 2)
+  ctx.moveTo(16, 28)
+  ctx.quadraticCurveTo(
+    -4,
+    24 + Math.sin(state.animTime * 13) * 5,
+    -20,
+    30 + Math.cos(state.animTime * 11) * 7,
+  )
+  ctx.stroke()
+  ctx.strokeStyle = '#fde047'
+  ctx.lineWidth = 2
+  ctx.stroke()
+  ctx.restore()
+
+  // Tiny legs
+  const legSwing = state.grounded ? Math.sin(state.animTime * 18) * 3 : 4
+  ctx.fillStyle = '#94a3b8'
+  ctx.strokeStyle = '#09090b'
+  ctx.lineWidth = 2
+  ctx.fillRect(14 + legSwing, 34, 8, 9)
+  ctx.strokeRect(14 + legSwing, 34, 8, 9)
+  ctx.fillRect(34 - legSwing, 34, 8, 9)
+  ctx.strokeRect(34 - legSwing, 34, 8, 9)
+
+  // Pop-Tart body
+  ctx.fillStyle = '#f8cfa2'
+  ctx.strokeStyle = '#09090b'
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.roundRect(6, 4, 42, 32, 6)
+  ctx.fill()
+  ctx.stroke()
+
+  // Frosting
+  ctx.fillStyle = state.hero === 'kitty' ? '#ff9ecf' : '#67e8f9'
+  ctx.beginPath()
+  ctx.roundRect(11, 9, 32, 22, 4)
   ctx.fill()
 
-  // Tail
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(px - 10, py + 16 + (legSwap ? -2 : 2), 14, 10)
-  ctx.fillStyle = state.hero === 'kitty' ? '#94a3b8' : '#d99b52'
-  ctx.fillRect(px - 8, py + 18 + (legSwap ? -2 : 2), 10, 6)
-
-  // Feet
-  ctx.fillStyle = state.hero === 'kitty' ? '#64748b' : '#b45309'
-  ctx.fillRect(px + (legSwap ? 8 : 12), py + 38, 9, 6)
-  ctx.fillRect(px + (legSwap ? 24 : 20), py + 38, 9, 6)
-  ctx.fillRect(px + (legSwap ? 40 : 44), py + 38, 9, 6)
-
-  // Pop-Tart crust & frosting
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(px + 2, py + 2, 46, 36)
-  ctx.fillStyle = '#f8cfa2'
-  ctx.fillRect(px + 5, py + 5, 40, 30)
-  ctx.fillStyle = state.hero === 'kitty' ? '#ff99cc' : '#38bdf8'
-  ctx.fillRect(px + 9, py + 9, 32, 22)
-
   // Sprinkles
-  const sprinkles = state.hero === 'kitty'
-    ? ([[13, 13, '#d946ef'], [21, 18, '#be185d'], [29, 12, '#ec4899'], [35, 22, '#f43f5e'], [17, 25, '#a21caf'], [27, 26, '#fde047']] as const)
-    : ([[13, 13, '#ec4899'], [21, 18, '#facc15'], [29, 12, '#c084fc'], [35, 22, '#f43f5e'], [17, 25, '#a855f7'], [27, 26, '#fde047']] as const)
-  for (const [sx, sy, col] of sprinkles) {
-    ctx.fillStyle = col
-    ctx.fillRect(px + sx, py + sy, 4, 4)
+  const sprinkleColors = state.hero === 'kitty'
+    ? ['#ec4899', '#facc15', '#38bdf8', '#a855f7']
+    : ['#0284c7', '#facc15', '#ec4899', '#4ade80']
+  for (let i = 0; i < 6; i++) {
+    ctx.fillStyle = sprinkleColors[i % sprinkleColors.length]!
+    ctx.fillRect(15 + (i % 3) * 10, 14 + Math.floor(i / 3) * 9, 4, 4)
   }
 
   // Head
-  const hx = px + 34
-  const hy = py + 8
+  const headX = 36
+  const headY = 8
+  ctx.fillStyle = state.hero === 'kitty' ? '#cbd5e1' : '#d97706'
+  ctx.strokeStyle = '#09090b'
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.roundRect(headX, headY, 28, 26, 5)
+  ctx.fill()
+  ctx.stroke()
+
+  // Ears
   if (state.hero === 'kitty') {
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx + 2, hy - 8, 8, 10)
-    ctx.fillRect(hx + 20, hy - 8, 8, 10)
-    ctx.fillStyle = '#cbd5e1'
-    ctx.fillRect(hx + 4, hy - 5, 4, 6)
-    ctx.fillRect(hx + 22, hy - 5, 4, 6)
-    ctx.fillStyle = '#f472b6'
-    ctx.fillRect(hx + 5, hy - 3, 2, 3)
-    ctx.fillRect(hx + 23, hy - 3, 2, 3)
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 2, hy, 32, 26)
-    ctx.fillStyle = '#cbd5e1'
-    ctx.fillRect(hx + 1, hy + 3, 26, 20)
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 5, hy + 13, 5, 2)
-    ctx.fillRect(hx - 5, hy + 17, 5, 2)
-    ctx.fillRect(hx + 27, hy + 13, 5, 2)
-    ctx.fillRect(hx + 27, hy + 17, 5, 2)
+    ctx.beginPath()
+    ctx.moveTo(headX + 2, headY + 2)
+    ctx.lineTo(headX + 6, headY - 8)
+    ctx.lineTo(headX + 12, headY + 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.moveTo(headX + 16, headY + 2)
+    ctx.lineTo(headX + 22, headY - 8)
+    ctx.lineTo(headX + 26, headY + 2)
+    ctx.closePath()
+    ctx.fill()
+    ctx.stroke()
   } else {
-    const earFlop = state.grounded ? 0 : Math.min(4, Math.max(-3, -state.vy * 0.008))
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 2, hy, 34, 27)
-    ctx.fillStyle = '#fcd34d'
-    ctx.fillRect(hx + 1, hy + 3, 28, 21)
     ctx.fillStyle = '#92400e'
-    ctx.fillRect(hx + 3, hy + 5, 10, 12)
-    ctx.fillStyle = '#09090b'
-    ctx.fillRect(hx - 8, hy + 4 + earFlop, 9, 20)
-    ctx.fillRect(hx + 27, hy + 4 + earFlop, 9, 20)
-    ctx.fillStyle = '#b45309'
-    ctx.fillRect(hx - 6, hy + 6 + earFlop, 6, 16)
-    ctx.fillRect(hx + 28, hy + 6 + earFlop, 6, 16)
+    ctx.beginPath()
+    ctx.roundRect(headX - 3, headY + 5, 7, 15, 3)
+    ctx.fill()
+    ctx.stroke()
+    ctx.beginPath()
+    ctx.roundRect(headX + 24, headY + 5, 7, 15, 3)
+    ctx.fill()
+    ctx.stroke()
   }
 
-  // Eyes, blush & smile
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(hx + 6, hy + 9, 5, 5)
-  ctx.fillRect(hx + 18, hy + 9, 5, 5)
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(hx + 7, hy + 10, 2, 2)
-  ctx.fillRect(hx + 19, hy + 10, 2, 2)
-  ctx.fillStyle = '#fb7185'
-  ctx.fillRect(hx + 3, hy + 16, 4, 4)
-  ctx.fillRect(hx + 21, hy + 16, 4, 4)
-  ctx.fillStyle = '#09090b'
-  ctx.fillRect(hx + 13, hy + 14, 3, 3)
-  ctx.fillRect(hx + 9, hy + 18, 10, 2)
-  ctx.fillRect(hx + 13, hy + 19, 2, 3)
-
-  // Tiny cozy headphones while streaming a real audiobook!
-  if (state.storyId === 'audiobook') {
+  // Cute headphones with voice-energy pulse ring when listening!
+  if (isListening) {
     ctx.strokeStyle = '#facc15'
     ctx.lineWidth = 3
     ctx.beginPath()
-    ctx.arc(hx + 14, hy + 6, 18, Math.PI * 1.1, Math.PI * 1.9)
+    ctx.arc(headX + 14, headY + 6, 15, Math.PI, 0)
     ctx.stroke()
-    ctx.fillStyle = '#facc15'
+    ctx.fillStyle = energy > 0.25 ? '#fde047' : '#38bdf8'
     ctx.beginPath()
-    ctx.roundRect(hx - 6, hy + 7, 5, 11, 2)
-    ctx.roundRect(hx + 29, hy + 7, 5, 11, 2)
+    ctx.roundRect(headX - 3, headY + 7, 6, 11, 2)
     ctx.fill()
+    ctx.beginPath()
+    ctx.roundRect(headX + 25, headY + 7, 6, 11, 2)
+    ctx.fill()
+    if (energy > 0.2) {
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(energy * 0.65).toFixed(2)})`
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.arc(headX + 29, headY + 12, 6 + energy * 8, -0.7, 0.7)
+      ctx.stroke()
+    }
   }
+
+  // Expressive blinking eyes & cheeks
+  ctx.fillStyle = '#09090b'
+  if (blink) {
+    ctx.fillRect(headX + 6, headY + 11, 6, 2)
+    ctx.fillRect(headX + 18, headY + 11, 6, 2)
+  } else {
+    ctx.fillRect(headX + 7, headY + 9, 4, 5)
+    ctx.fillRect(headX + 19, headY + 9, 4, 5)
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(headX + 8, headY + 9.5, 1.5, 1.5)
+    ctx.fillRect(headX + 20, headY + 9.5, 1.5, 1.5)
+  }
+  ctx.fillStyle = state.hero === 'kitty' ? '#f472b6' : '#fef3c7'
+  ctx.fillRect(headX + 4, headY + 16, 4, 3)
+  ctx.fillRect(headX + 22, headY + 16, 4, 3)
+  ctx.fillStyle = state.hero === 'kitty' ? '#ec4899' : '#09090b'
+  ctx.fillRect(headX + 13, headY + 15, 4, 3)
 
   ctx.restore()
 }
 
-function drawCaptionBand(
+function drawCaptionBar(
   ctx: CanvasRenderingContext2D,
   state: DiggityState,
   extras: RenderExtras,
-  accent: string,
+  pal: SkyPalette,
 ): void {
+  const barX = 18
+  const barY = 14
+  const barW = WORLD_W - 36
+  const barH = 44
   ctx.save()
-  ctx.fillStyle = 'rgba(9, 11, 36, 0.78)'
-  ctx.beginPath()
-  ctx.roundRect(18, 14, WORLD_W - 36, 52, 14)
-  ctx.fill()
-  ctx.strokeStyle = 'rgba(196, 181, 253, 0.28)'
+  ctx.fillStyle = 'rgba(10, 12, 34, 0.76)'
+  ctx.strokeStyle = cssRgb(pal.platBorder, 0.42)
   ctx.lineWidth = 1.5
+  ctx.beginPath()
+  ctx.roundRect(barX, barY, barW, barH, 12)
+  ctx.fill()
   ctx.stroke()
 
-  const hasText = state.words.some((w) => w.length > 0)
-  if (!hasText) {
-    // Clean audiobook status bar with live audio-spectrum mini bars
-    const bx = 36
-    for (let i = 0; i < 8; i++) {
-      const bv = Math.max(0.18, extras.bands[i % extras.bands.length] ?? 0.18)
-      const bh = 6 + bv * 22
-      ctx.fillStyle = accent
-      ctx.beginPath()
-      ctx.roundRect(bx + i * 7, 40 - bh / 2, 4, bh, 2)
-      ctx.fill()
-    }
-    ctx.textAlign = 'left'
-    ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#f8fafc'
-    ctx.font = '600 16px "Inter Variable", "Inter", system-ui, sans-serif'
-    ctx.fillText(extras.chapterTitle || state.storyTitle, 108, 40, WORLD_W - 290)
+  const activeIdx = Math.max(0, state.spokenWordIndex)
+  const prev = state.words[activeIdx - 1] ?? ''
+  const cur = state.words[activeIdx] ?? ''
+  const next = state.words[activeIdx + 1] ?? ''
+  const hasWords = Boolean(cur || prev || next)
 
-    ctx.textAlign = 'right'
-    ctx.fillStyle = accent
-    ctx.font = '600 12px "Inter Variable", "Inter", system-ui, sans-serif'
-    ctx.fillText(extras.syncLabel || extras.audioStatus, WORLD_W - 36, 40)
-    ctx.restore()
-    return
-  }
-
-  const active = Math.max(0, state.spokenWordIndex)
-  const start = Math.max(0, active - 1)
-  const end = Math.min(state.words.length, start + 3)
-
+  ctx.font = '600 15px "Inter Variable", "Inter", system-ui, sans-serif'
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
-  let cx = 36
-  const maxRight = extras.syncLabel ? WORLD_W - 140 : WORLD_W - 36
 
-  for (let idx = start; idx < end; idx++) {
-    const phrase = state.words[idx] ?? ''
-    if (!phrase) continue
-    const isActive = idx === active
-    ctx.font = isActive
-      ? '700 17px "Inter Variable", "Inter", system-ui, sans-serif'
-      : '500 15px "Inter Variable", "Inter", system-ui, sans-serif'
-    ctx.fillStyle = isActive ? '#fde047' : idx < active ? '#c4b5fd' : '#94a3b8'
-    const tw = ctx.measureText(phrase + '  ').width
-    if (cx + tw > maxRight && idx > start) break
-    ctx.fillText(phrase, cx, 40, Math.max(80, maxRight - cx))
-    cx += tw + 6
+  if (hasWords) {
+    let cursorX = barX + 18
+    const midY = barY + barH / 2
+    if (prev) {
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.58)'
+      ctx.fillText(prev, cursorX, midY, 210)
+      cursorX += Math.min(210, ctx.measureText(prev).width) + 14
+    }
+    if (cur) {
+      ctx.fillStyle = cssRgb(pal.accent)
+      ctx.font = '700 16px "Inter Variable", "Inter", system-ui, sans-serif'
+      ctx.fillText(cur, cursorX, midY, 270)
+      cursorX += Math.min(270, ctx.measureText(cur).width) + 14
+    }
+    if (next) {
+      ctx.font = '600 15px "Inter Variable", "Inter", system-ui, sans-serif'
+      ctx.fillStyle = 'rgba(226, 232, 240, 0.52)'
+      ctx.fillText(next, cursorX, midY, Math.max(0, barW - 220 - (cursorX - barX)))
+    }
+  } else {
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.85)'
+    ctx.fillText(extras.chapterTitle || 'Diggity Run', barX + 18, barY + barH / 2, barW - 240)
   }
 
-  if (extras.syncLabel) {
-    ctx.textAlign = 'right'
-    ctx.fillStyle = 'rgba(250, 204, 21, 0.9)'
-    ctx.font = '600 11px "Inter Variable", "Inter", system-ui, sans-serif'
-    ctx.fillText(extras.syncLabel, WORLD_W - 34, 40)
-  }
-
+  // Right-hand status & live 24-minute Minecraft-style world clock!
+  const clock = formatWorldClock(extras.worldPhase)
+  const rightIcon = clock.isNight ? '☾' : '☀'
+  const badge = extras.syncLabel
+    ? `${extras.syncLabel} · ${rightIcon} ${clock.label}`
+    : `${rightIcon} ${clock.label}`
+  ctx.textAlign = 'right'
+  ctx.font = '700 11px "Inter Variable", "Inter", system-ui, sans-serif'
+  ctx.fillStyle = extras.isAudiobook ? cssRgb(pal.accent, 0.92) : 'rgba(226, 232, 240, 0.72)'
+  ctx.fillText(badge, barX + barW - 14, barY + barH / 2)
   ctx.restore()
 }

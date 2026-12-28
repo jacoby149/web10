@@ -161,8 +161,13 @@ export interface AudiobookEntry {
   runtimeLabel: string
   downloads?: number
   description?: string
-  /** Optional matching Wikisource page hint for one-click read-along text. */
+  /** Optional matching Wikisource page hint for one-click/silent background read-along text. */
   wikisourceHint?: string
+  /** Exact Wikisource chapter template using `{n}` (Arabic) or `{R}` (Roman), or `'standalone'` for story-titled MP3s. */
+  wikisourceTemplate?: string
+  /** Optional special-case page titles keyed by 0-based chapter index (e.g. Frankenstein letters / Moby-Dick etymology). */
+  wikisourceSpecial?: Record<number, readonly string[]>
+  /** Optional suffix pages appended on specific MP3 titles (e.g. Moby-Dick "and Epilogue"). */
   suggestedTheme?: SkyThemeId
 }
 
@@ -179,7 +184,7 @@ export interface AudiobookChapter {
   textUrl?: string
 }
 
-/** Curated public-domain LibriVox audiobooks verified on Archive.org (28.12.2026). */
+/** Curated public-domain LibriVox audiobooks verified on Archive.org + Wikisource (28.12.2026). */
 export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
   {
     id: 'alice_in_wonderland_librivox',
@@ -188,6 +193,7 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     runtimeLabel: '2h 58m',
     description: 'Whimsical classic · 12 short chapters',
     wikisourceHint: "Alice's Adventures in Wonderland (1866)/Chapter 1",
+    wikisourceTemplate: "Alice's Adventures in Wonderland (1866)/Chapter {n}",
     suggestedTheme: 'neon',
   },
   {
@@ -197,6 +203,7 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     runtimeLabel: '1h 12m',
     description: 'Crisp, punchy strategy classic',
     wikisourceHint: 'The Art of War (Sun)/Section I',
+    wikisourceTemplate: 'The Art of War (Sun)/Section {R}',
     suggestedTheme: 'library',
   },
   {
@@ -205,7 +212,8 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     author: 'Jane Austen',
     runtimeLabel: '13h 06m',
     description: 'Witty romance & sharp dialogue',
-    wikisourceHint: 'Pride and Prejudice/Chapter 1',
+    wikisourceHint: 'Pride and Prejudice (1817)/Chapter 1',
+    wikisourceTemplate: 'Pride and Prejudice (1817)/Chapter {n}',
     suggestedTheme: 'sunset',
   },
   {
@@ -215,6 +223,7 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     runtimeLabel: '10h 17m',
     description: '12 crisp detective mysteries',
     wikisourceHint: 'A Scandal in Bohemia',
+    wikisourceTemplate: 'standalone',
     suggestedTheme: 'library',
   },
   {
@@ -223,7 +232,8 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     author: 'H. G. Wells',
     runtimeLabel: '3h 39m',
     description: 'Sci-fi journey to the far future',
-    wikisourceHint: 'The Time Machine (1895)/Chapter 1',
+    wikisourceHint: 'The Time Machine (Heinemann text)/Chapter 1',
+    wikisourceTemplate: 'The Time Machine (Heinemann text)/Chapter {n}',
     suggestedTheme: 'aurora',
   },
   {
@@ -232,7 +242,16 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     author: 'Mary Shelley',
     runtimeLabel: '8h 14m',
     description: 'Gothic science fiction masterpiece',
-    wikisourceHint: 'Frankenstein, or the Modern Prometheus/Letter 1',
+    wikisourceHint: 'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Chapter 1',
+    wikisourceTemplate: 'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Chapter {n}',
+    wikisourceSpecial: {
+      0: [
+        'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Letter 1',
+        'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Letter 2',
+        'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Letter 3',
+        'Frankenstein, or the Modern Prometheus (Revised Edition, 1831)/Letter 4',
+      ],
+    },
     suggestedTheme: 'aurora',
   },
   {
@@ -242,6 +261,7 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     runtimeLabel: '11h 18m',
     description: 'Epic voyage home across the wine-dark sea',
     wikisourceHint: 'The Odyssey (Butler)/Book I',
+    wikisourceTemplate: 'The Odyssey (Butler)/Book {R}',
     suggestedTheme: 'sunset',
   },
   {
@@ -251,6 +271,12 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     runtimeLabel: '6h 59m',
     description: 'Timeless Stoic reflections',
     wikisourceHint: 'The Thoughts of the Emperor Marcus Aurelius Antoninus/Book I',
+    wikisourceTemplate: 'The Thoughts of the Emperor Marcus Aurelius Antoninus/Book {R}',
+    wikisourceSpecial: {
+      // Bonus intro & George Long essay aren't Books I–XII; let Whisper transcribe them verbatim.
+      0: [],
+      14: [],
+    },
     suggestedTheme: 'library',
   },
   {
@@ -260,6 +286,7 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     runtimeLabel: '7h 32m',
     description: 'High-seas adventure & buried gold',
     wikisourceHint: 'Treasure Island (1883)/Chapter 1',
+    wikisourceTemplate: 'Treasure Island (1883)/Chapter {n}',
     suggestedTheme: 'sunset',
   },
   {
@@ -268,6 +295,8 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     author: 'F. Scott Fitzgerald',
     runtimeLabel: '5h 38m',
     description: 'Jazz Age longing & green lights',
+    wikisourceHint: 'The Great Gatsby (1953)/Chapter 1',
+    wikisourceTemplate: 'The Great Gatsby (1953)/Chapter {n}',
     suggestedTheme: 'neon',
   },
   {
@@ -276,6 +305,8 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     author: 'Bram Stoker',
     runtimeLabel: '16h 31m',
     description: 'Late-night epistolary horror',
+    wikisourceHint: 'Dracula/Chapter 1',
+    wikisourceTemplate: 'Dracula/Chapter {n}',
     suggestedTheme: 'library',
   },
   {
@@ -284,6 +315,12 @@ export const CURATED_AUDIOBOOKS: readonly AudiobookEntry[] = [
     author: 'Herman Melville',
     runtimeLabel: '24h 37m',
     description: 'The grand American sea epic',
+    wikisourceHint: 'Moby-Dick (1851) US edition/Chapter 1',
+    wikisourceTemplate: 'Moby-Dick (1851) US edition/Chapter {n}',
+    wikisourceSpecial: {
+      0: ['Moby-Dick (1851) US edition/Etymology', 'Moby-Dick (1851) US edition/Extracts'],
+      43: ['Moby-Dick (1851) US edition/Chapter 135', 'Moby-Dick (1851) US edition/Epilogue'],
+    },
     suggestedTheme: 'aurora',
   },
 ]
@@ -377,14 +414,24 @@ export function parseArchiveChapters(identifier: string, payload: unknown): Audi
     return 2
   }
 
-  // Group duplicate encodings of the same chapter by normalized stem.
+  // Group duplicate encodings of the same chapter by normalized stem,
+  // preserving `track` and `title` metadata from VBR siblings when 64Kbps lacks them.
   const byStem = new Map<string, ArchiveFileRecord>()
   for (const rec of mp3s) {
     const name = rec.name!
     const stem = name.toLowerCase().replace(/_(?:64|128)kb\.mp3$/i, '.mp3')
     const existing = byStem.get(stem)
-    if (!existing || rank(rec.format) < rank(existing.format)) {
-      byStem.set(stem, rec)
+    if (!existing) {
+      byStem.set(stem, { ...rec })
+    } else if (rank(rec.format) < rank(existing.format)) {
+      byStem.set(stem, {
+        ...rec,
+        track: rec.track ?? existing.track,
+        title: rec.title ?? existing.title,
+      })
+    } else {
+      if (!existing.track && rec.track) existing.track = rec.track
+      if (!existing.title && rec.title) existing.title = rec.title
     }
   }
 
@@ -549,10 +596,16 @@ export async function fetchWikisourcePage(pageTitle: string, signal?: AbortSigna
     origin: '*',
     format: 'json',
     formatversion: '2',
+    redirects: '1',
     prop: 'text',
     page: pageTitle,
   })
   const res = await fetch(`https://en.wikisource.org/w/api.php?${params.toString()}`, { signal })
+  if (res.status === 429) {
+    const err = new Error('Wikisource rate limit (429)')
+    ;(err as Error & { status?: number }).status = 429
+    throw err
+  }
   if (!res.ok) throw new Error(`Wikisource load failed (${res.status})`)
   const data = (await res.json()) as { parse?: { text?: string } }
   const html = data.parse?.text ?? ''

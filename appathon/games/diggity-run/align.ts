@@ -448,7 +448,7 @@ export function alignTokensToGroundTruth(
   // Evaluate match ratio across the transcribed span (discounting any leading LibriVox disclaimer).
   const firstAnchorW = anchors[0]?.wIdx ?? 0
   const lastAnchorW = anchors[anchors.length - 1]?.wIdx ?? (expanded.length - 1)
-  const disclaimerAllowance = Math.min(firstAnchorW, 55)
+  const disclaimerAllowance = Math.min(firstAnchorW, 120)
   const evaluatedCount = Math.max(1, expanded.length - disclaimerAllowance)
   const matchRatio = anchors.length / evaluatedCount
   const spanRatio = anchors.length / Math.max(1, lastAnchorW - firstAnchorW + 1)
@@ -530,9 +530,22 @@ export function alignTokensToGroundTruth(
     }
   }
 
+  // Prepend Whisper's real spoken intro cues right before `introEndSec` (e.g. LibriVox disclaimer)
+  // so players see real synced intro words, then seamlessly enter exact book text at Chapter 1!
+  const introWhisperTokens = firstAnchor.wIdx > 0 ? expanded.slice(0, firstAnchor.wIdx) : []
+  const introCues = introWhisperTokens.length > 0
+    ? tokensToCues(introWhisperTokens).filter((c) => c.startSec < introEndSec - 0.1)
+    : []
+  const clippedIntroCues: PhraseCue[] = introCues.map((c, idx) => ({
+    ...c,
+    index: idx,
+    endSec: Math.min(c.endSec, Math.max(c.startSec + 0.25, introEndSec - 0.05)),
+    hasStar: idx >= 1 && (idx % 3 === 0 || c.sentenceEnd),
+  }))
+
   // Project word timestamps onto readable phrase platforms while guaranteeing monotonic order.
-  const cues: PhraseCue[] = []
-  let prevEnd = 0
+  const cues: PhraseCue[] = [...clippedIntroCues]
+  let prevEnd = clippedIntroCues.length > 0 ? clippedIntroCues[clippedIntroCues.length - 1]!.endSec : 0
   for (let p = 0; p < phrases.length; p++) {
     const range = phraseRanges[p]!
     const phrase = phrases[p]!
@@ -544,14 +557,15 @@ export function alignTokensToGroundTruth(
       ? Math.max(startSec + 0.35, rawEnd)
       : startSec + weightFloor
     prevEnd = endSec
+    const index = cues.length
     cues.push({
-      index: p,
+      index,
       text: phrase.text,
       startSec,
       endSec,
       sentenceEnd: phrase.sentenceEnd,
       paragraphEnd: phrase.paragraphEnd,
-      hasStar: p >= 1 && (p % 3 === 0 || phrase.sentenceEnd),
+      hasStar: index >= 1 && (index % 3 === 0 || phrase.sentenceEnd),
     })
   }
 
