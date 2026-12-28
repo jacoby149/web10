@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0d1118" />
-    <meta name="description" content="Explore an infinite seeded 2D world of villages, biomes, battles, and loot upgrades." />
+    <meta name="description" content="Real-time 2D Zelda × Borderlands pixel RPG: endless 8-dungeon Worlds, enterable houses, secret cellars, A/B weapon combos, and 729M Mad-Libs quests." />
     <meta name="assistant-contract" content="assistant-contract.json" />
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
@@ -19,6 +19,9 @@
       <a class="brand" href="../">web10 games</a>
       <h1>DreamCast RPG</h1>
       <div class="actions">
+        <button class="icon" id="dc-mute" type="button" aria-label="Toggle sound" title="Sound on/off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path id="dc-mute-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
+        </button>
         <button class="icon" id="dc-restart" type="button" aria-label="Restart" title="New seed">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
         </button>
@@ -30,14 +33,22 @@
 
     <main class="stage">
       <div class="hud">
-        <p>HP<strong id="dc-hp">0/0</strong></p>
-        <p>LVL / XP<strong id="dc-lvl">L1 0/60</strong></p>
-        <p>POS<strong id="dc-pos">8,9</strong></p>
-        <p>LOOT / KO<strong id="dc-ko">0</strong></p>
+        <div class="hud-stats">
+          <p>HP<strong id="dc-hp">0/0</strong></p>
+          <p>LVL / XP<strong id="dc-lvl">L1 0/60</strong></p>
+          <p>WORLD<strong id="dc-world">W1 · 0/8</strong></p>
+          <p>GOLD · BOMB<strong id="dc-pack">25g · 5</strong></p>
+          <p>POS<strong id="dc-pos">8,9</strong></p>
+          <p>KO<strong id="dc-ko">0</strong></p>
+        </div>
         <div class="hud-tools">
+          <button class="chip ab-chip" id="dc-slot-a" type="button" title="Swap Slot A (G)"><span class="keycap">A</span><span class="elem-dot" id="dc-dot-a"></span><span id="dc-label-a">Blade</span></button>
+          <button class="chip ab-chip" id="dc-slot-b" type="button" title="Swap Slot B (G)"><span class="keycap">B</span><span class="elem-dot" id="dc-dot-b"></span><span id="dc-label-b">Blaster</span></button>
           <button class="chip" id="dc-hero-saiyan" type="button" aria-pressed="true">Saiyan</button>
           <button class="chip" id="dc-hero-alien" type="button" aria-pressed="false">Alien</button>
-          <button class="chip" id="dc-gear-chip" type="button">Gear (10)</button>
+          <button class="chip" id="dc-quests-chip" type="button" title="World Questline (Q)">Quests</button>
+          <button class="chip" id="dc-atlas-chip" type="button" title="8 Vaults Map (M)">Vaults</button>
+          <button class="chip" id="dc-gear-chip" type="button" title="Gear & A/B Bag (G)">Gear (10)</button>
           <button class="chip save-chip" id="dc-save-chip" type="button" data-state="local" aria-haspopup="dialog">
             <span class="save-dot" aria-hidden="true"></span><span id="dc-save-chip-text">Saved</span>
           </button>
@@ -49,35 +60,9 @@
       </div>
 
       <div class="fit" id="dc-area">
-        <canvas id="dc-canvas" tabindex="0" aria-label="DreamCast RPG infinite world. Use Arrow keys, WASD, or tap any tile to walk."></canvas>
+        <canvas id="dc-canvas" tabindex="0" aria-label="DreamCast RPG real-time world. Move with WASD or Arrow keys, A (Z/Space) to attack, B (X/K) for secondary item, Shift to dash, E to interact."></canvas>
 
-        <div class="modal-card" id="dc-combat-modal" hidden>
-          <div class="panel-box">
-            <h2 id="dc-combat-title">Battle</h2>
-            <div class="versus">
-              <div class="fighter-card">
-                <canvas id="dc-hero-portrait" width="128" height="128" aria-hidden="true"></canvas>
-                <strong id="dc-hero-name">Saiyan</strong>
-                <div class="hp-bar"><span id="dc-hero-bar"></span></div>
-                <span id="dc-hero-hp-label"></span>
-              </div>
-              <strong class="vs-badge">VS</strong>
-              <div class="fighter-card">
-                <canvas id="dc-enemy-portrait" width="128" height="128" aria-hidden="true"></canvas>
-                <strong id="dc-enemy-name">Enemy</strong>
-                <div class="hp-bar enemy"><span id="dc-enemy-bar"></span></div>
-                <span id="dc-enemy-hp-label"></span>
-              </div>
-            </div>
-            <div class="log-box" id="dc-combat-log"></div>
-            <div class="combat-actions">
-              <button class="btn" id="dc-act-melee" type="button">Melee</button>
-              <button class="btn ghost" id="dc-act-magic" type="button">Arcane</button>
-              <button class="btn ghost" id="dc-act-social" type="button">Persuade</button>
-              <button class="btn ghost" id="dc-act-run" type="button">Run</button>
-            </div>
-          </div>
-        </div>
+        <button class="shop-prompt" id="dc-shop-btn" type="button" hidden>Shop [E]</button>
 
         <div class="modal-card" id="dc-loot-modal" hidden>
           <div class="panel-box">
@@ -86,9 +71,11 @@
               <div class="item-box" id="dc-loot-new"></div>
               <div class="item-box" id="dc-loot-old"></div>
             </div>
-            <div class="combat-actions">
-              <button class="btn" id="dc-loot-take" type="button">Take &amp; Equip</button>
-              <button class="btn ghost" id="dc-loot-salvage" type="button">Salvage (+XP)</button>
+            <div class="combat-actions loot-actions">
+              <button class="btn" id="dc-loot-take" type="button">Equip Gear</button>
+              <button class="btn ghost" id="dc-loot-a" type="button" hidden>Set Slot A</button>
+              <button class="btn ghost" id="dc-loot-b" type="button" hidden>Set Slot B</button>
+              <button class="btn ghost" id="dc-loot-salvage" type="button">Salvage (+XP/g)</button>
             </div>
           </div>
         </div>
@@ -97,25 +84,65 @@
           <div class="panel-box" style="text-align:center;">
             <h2 id="dc-end-title">Fallen in the wilds</h2>
             <p id="dc-end-sub" style="font-size:13px;margin:0 0 14px;"></p>
-            <button class="btn" id="dc-end-restart" type="button">New world</button>
+            <div class="combat-actions">
+              <button class="btn" id="dc-end-respawn" type="button">Respawn at village</button>
+              <button class="btn ghost" id="dc-end-restart" type="button">New world</button>
+            </div>
           </div>
         </div>
       </div>
 
       <p class="banner-bar" id="dc-banner">Emerald Meadow · Nepron Vale</p>
-      <div class="dpad" aria-label="Move controls">
-        <button class="up" data-dir="0,-1" type="button" aria-label="Move up">▲</button>
-        <button class="left" data-dir="-1,0" type="button" aria-label="Move left">◀</button>
-        <button class="down" data-dir="0,1" type="button" aria-label="Move down">▼</button>
-        <button class="right" data-dir="1,0" type="button" aria-label="Move right">▶</button>
+
+      <div class="touch-rig" aria-label="Touch controls">
+        <div class="dpad" aria-label="Move controls">
+          <button class="up" data-dir="0,-1" type="button" aria-label="Move up">▲</button>
+          <button class="left" data-dir="-1,0" type="button" aria-label="Move left">◀</button>
+          <button class="down" data-dir="0,1" type="button" aria-label="Move down">▼</button>
+          <button class="right" data-dir="1,0" type="button" aria-label="Move right">▶</button>
+        </div>
+        <div class="ab-pad" aria-label="Action buttons">
+          <button class="pad-btn small" id="dc-touch-dash" type="button" aria-label="Dash">Dash</button>
+          <button class="pad-btn small" id="dc-touch-e" type="button" aria-label="Interact">E</button>
+          <button class="pad-btn b-btn" id="dc-touch-b" type="button" aria-label="Use Slot B">B</button>
+          <button class="pad-btn a-btn" id="dc-touch-a" type="button" aria-label="Use Slot A">A</button>
+        </div>
       </div>
     </main>
 
     <dialog id="dc-gear-dialog" aria-labelledby="dc-gear-title">
-      <h2 id="dc-gear-title">Equipped Gear &amp; Stats</h2>
+      <h2 id="dc-gear-title">Loadout, Bag &amp; 10 Gear Slots</h2>
+      <div class="ab-current" id="dc-ab-current"></div>
+      <h3 class="subhead">A / B Weapon Bag</h3>
+      <div class="bag-grid" id="dc-bag-grid"></div>
+      <h3 class="subhead">Stats &amp; Equipment</h3>
       <div class="stat-grid" id="dc-stat-grid"></div>
       <div class="gear-grid" id="dc-gear-grid"></div>
       <form method="dialog"><button class="btn">Close</button></form>
+    </dialog>
+
+    <dialog id="dc-quests-dialog" aria-labelledby="dc-quests-title">
+      <h2 id="dc-quests-title">World Questline</h2>
+      <p class="quest-saga" id="dc-quest-saga"></p>
+      <p class="quest-combo" id="dc-quest-combo"></p>
+      <ul class="quest-list" id="dc-quest-list"></ul>
+      <form method="dialog"><button class="btn">Close</button></form>
+    </dialog>
+
+    <dialog id="dc-atlas-dialog" aria-labelledby="dc-atlas-title">
+      <h2 id="dc-atlas-title">World Atlas · 8 Vault Dungeons</h2>
+      <p class="save-note" id="dc-atlas-summary"></p>
+      <div class="mutator-row" id="dc-mutator-row"></div>
+      <ul class="vault-list" id="dc-vault-list"></ul>
+      <form method="dialog"><button class="btn">Close</button></form>
+    </dialog>
+
+    <dialog id="dc-shop-dialog" aria-labelledby="dc-shop-title">
+      <h2 id="dc-shop-title">Town Shop</h2>
+      <p class="save-note" id="dc-shop-note"></p>
+      <p class="shop-status" id="dc-shop-status" role="status"></p>
+      <div class="shop-actions" id="dc-shop-actions"></div>
+      <form method="dialog" style="margin-top:12px;"><button class="btn ghost">Leave</button></form>
     </dialog>
 
     <dialog id="dc-save-dialog" aria-labelledby="dc-save-title">
@@ -136,7 +163,7 @@
 
     <dialog id="dc-share-dialog" aria-labelledby="dc-share-title">
       <h2 id="dc-share-title">Share your world</h2>
-      <p class="save-note">Viewers can walk through your world read-only. They can’t fight, open chests, or change your save.</p>
+      <p class="save-note">Viewers can walk through your world, houses, and dungeons read-only. They can’t fight, open chests, or change your save.</p>
       <form class="share-form" id="dc-share-form">
         <input class="share-input" id="dc-share-input" type="text" aria-label="web10 username" placeholder="web10 username" autocapitalize="none" autocorrect="off" spellcheck="false" />
         <button class="btn" id="dc-share-add" type="submit">Share</button>
@@ -183,12 +210,15 @@
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <ul>
-        <li>Roam forever in any direction — terrain, biomes, and villages generate deterministically from your world seed and stay identical when you return.</li>
-        <li>Step onto villagers to greet them (+XP &amp; heal), cottages or village wells to rest, and chests for rare gear.</li>
-        <li>Step onto enemies to battle: Melee (Attack), Arcane (Magic, ignores armor), Persuade (Speech + Stealth + Alchemy), or Run.</li>
-        <li>Take stronger enemy drops across all 10 equipment slots or salvage them for XP. Stronger foes and rarer loot spawn farther from (0,0).</li>
-        <li>Switch between Saiyan and Alien anytime, or tap Restart for a fresh world seed.</li>
-        <li>Your adventure saves itself on this device at every safe step, so a refresh never loses progress. Sign in from the Saved chip to keep a copy on your own web10, share a read-only link for others to visit, or explore worlds shared with you.</li>
+        <li><strong>Move:</strong> WASD / Arrow keys (smooth 4-direction Zelda movement with corner-sliding &amp; walk-up back sprites!).</li>
+        <li><strong>A (`Z` / `J` / `Space`):</strong> Use Slot A item. <strong>Hold A</strong> with a melee weapon to charge a 360° Spin Attack!</li>
+        <li><strong>B (`X` / `K`):</strong> Use Slot B item (blaster, bomb pouch, spoon deflect, Persuade Horn, orb staff, etc.).</li>
+        <li><strong>Dash (`Shift`):</strong> Dodge roll with brief invulnerability. <strong>Potion (`P`):</strong> drink a healing flask.</li>
+        <li><strong>Interact (`E`):</strong> Open chests, grab glowing Borderlands loot beams, talk to NPCs, or open house shops.</li>
+        <li><strong>Houses &amp; Cellars:</strong> Walk right into any cottage door! Nepron Vale has a Forge, Alchemist, and a secret trapdoor Cellar!</li>
+        <li><strong>8-Dungeon Zelda Worlds:</strong> Press <strong>M</strong> (Vaults) to track all 8 themed dungeons. Grab the Small Key, bomb cracked walls for secrets, slay each Boss for a Vault Key, then enter the Rift Gate to warp to World N+1 with stacked Mayhem mutators and a brand-new 729M-combo Mad-Libs questline (<strong>Q</strong>)!</li>
+        <li><strong>Borderlands × WoW Loot:</strong> Common, Uncommon, Rare, Epic, Legendary, and Mythic drops with manufacturers, elements (Cryo+Kinetic = Shatter, Shock+Water = Chain Arc, Void = Pull, Spoon = Reflect 3x!), and wild red-text affixes. Swap A/B anytime with <strong>G</strong>.</li>
+        <li>Saves locally automatically (v2 with v1 auto-upgrade); sign in via the Saved chip to sync to web10 or share a read-only visit link.</li>
       </ul>
       <form method="dialog"><button class="btn">Play</button></form>
     </dialog>
