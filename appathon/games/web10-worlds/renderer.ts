@@ -1,13 +1,12 @@
 import { BLOCKS } from './blocks'
-import { CHUNK, CHUNKS } from './light'
 import type { ChunkMesh } from './mesh'
 import { GHOST_FRAG, GHOST_VERT, SHADE_FRAG, SHADE_VERT, SKY_FRAG, SKY_VERT, WORLD_FRAG, WORLD_VERT } from './shaders'
 import { linearColor, unit, type Sky, type V3 } from './sky'
-import { at, SX, SY, SZ } from './terrain'
+import { CHUNK, SY } from './terrain'
 import type { Change } from './wands'
 
 export interface Figure { at: V3; yaw: number; tint: V3 }
-export interface View { eye: V3; yaw: number; pitch: number; sky: Sky; sea: boolean; wet: boolean; time: number; frame: V3 | null; people?: Figure[] }
+export interface View { eye: V3; yaw: number; pitch: number; sky: Sky; sea: boolean; wet: boolean; time: number; frame: V3 | null; fogDist?: number; people?: Figure[] }
 /** A blocky person facing -z, feet at zero: size, middle, and how dark. */
 const FIGURE: Array<[size: V3, middle: V3, shade: number]> = [
   [[0.2, 0.7, 0.24], [-0.13, 0.35, 0], 0.42], [[0.2, 0.7, 0.24], [0.13, 0.35, 0], 0.42],
@@ -16,9 +15,11 @@ const FIGURE: Array<[size: V3, middle: V3, shade: number]> = [
 ]
 type Mat = Float32Array
 interface Part { vao: WebGLVertexArrayObject; buffer: WebGLBuffer; quads: number }
+interface ChunkEntry { cx: number; cz: number; list: Part[] }
 interface Program { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 
 const SHADOW = 2048
+const SHADOW_REACH = 96
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
 const dot = (a: V3, b: V3): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const times = (a: Mat, b: Mat): Mat => Float32Array.from({ length: 16 }, (_, i) => {
@@ -47,7 +48,7 @@ export class Renderer {
   private readonly ghost: Program
   private readonly quads: WebGLBuffer
   private readonly empty: WebGLVertexArrayObject
-  private readonly parts: Array<Part[] | null> = Array(CHUNKS * CHUNKS).fill(null)
+  private readonly parts = new Map<string, ChunkEntry>()
   private readonly shadowMap: WebGLTexture
   private readonly shadowTarget: WebGLFramebuffer
   private readonly ghostVao: WebGLVertexArrayObject
@@ -106,8 +107,9 @@ export class Renderer {
     gl.enableVertexAttribArray(0)
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0)
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ghostCells)
+    // Float32 handles negative and large world coordinates without wrapping.
     gl.enableVertexAttribArray(1)
-    gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 0, 0)
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0)
     gl.vertexAttribDivisor(1, 1)
     gl.bindVertexArray(null)
   }
@@ -128,22 +130,30 @@ export class Renderer {
     return { id, at: (name) => { if (!known.has(name)) known.set(name, gl.getUniformLocation(id, name)); return known.get(name)! } }
   }
 
-  setChunk(index: number, { solid, plants, clear }: ChunkMesh): void {
+  setChunk(key: string, cx: number, cz: number, { solid, plants, clear }: ChunkMesh): void {
     const { gl } = this
-    this.parts[index] ??= [0, 1, 2].map(() => {
-      const vao = gl.createVertexArray()!, buffer = gl.createBuffer()!
-      gl.bindVertexArray(vao)
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-      gl.enableVertexAttribArray(0)
-      gl.enableVertexAttribArray(1)
-      gl.vertexAttribPointer(0, 4, gl.UNSIGNED_BYTE, false, 8, 0)
-      gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 8, 4)
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quads)
-      return { vao, buffer, quads: 0 }
-    })
+    let entry = this.parts.get(key)
+    if (!entry) {
+      entry = {
+        cx,
+        cz,
+        list: [0, 1, 2].map(() => {
+          const vao = gl.createVertexArray()!, buffer = gl.createBuffer()!
+          gl.bindVertexArray(vao)
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
+          gl.enableVertexAttribArray(0)
+          gl.enableVertexAttribArray(1)
+          gl.vertexAttribPointer(0, 4, gl.UNSIGNED_BYTE, false, 8, 0)
+          gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, false, 8, 4)
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quads)
+          return { vao, buffer, quads: 0 }
+        }),
+      }
+      this.parts.set(key, entry)
+    }
     gl.bindVertexArray(null)
     for (const [i, bytes] of [solid, plants, clear].entries()) {
-      const part = this.parts[index]![i]!
+      const part = entry.list[i]!
       gl.bindBuffer(gl.ARRAY_BUFFER, part.buffer)
       gl.bufferData(gl.ARRAY_BUFFER, bytes, gl.DYNAMIC_DRAW)
       part.quads = bytes.length / 32
@@ -151,31 +161,56 @@ export class Renderer {
     this.shadowFor = ''
   }
 
+  dropChunk(key: string): void {
+    const entry = this.parts.get(key)
+    if (!entry) return
+    const { gl } = this
+    for (const { vao, buffer } of entry.list) {
+      gl.deleteBuffer(buffer)
+      gl.deleteVertexArray(vao)
+    }
+    this.parts.delete(key)
+    this.shadowFor = ''
+  }
+
+  clearChunks(): void {
+    for (const key of [...this.parts.keys()]) this.dropChunk(key)
+  }
+
   /** Cells walled in by other ghosts are left out; they could never be seen. */
   setGhost(changes: Change[], digging: boolean): void {
     const { gl } = this
-    const all = new Set(changes.map(([x, y, z]) => at(x, y, z)))
-    const layer = SX * SZ
-    const shown = changes.filter(([x, y, z]) => {
-      const i = at(x, y, z)
-      return !(all.has(i - 1) && all.has(i + 1) && all.has(i - SX) && all.has(i + SX) && all.has(i - layer) && all.has(i + layer))
+    const cellKey = (x: number, y: number, z: number): string => `${x},${y},${z}`
+    const all = new Set(changes.map(([x, y, z]) => cellKey(x, y, z)))
+    const shown = changes.filter(([x, y, z]) => !(
+      all.has(cellKey(x - 1, y, z)) && all.has(cellKey(x + 1, y, z))
+      && all.has(cellKey(x, y, z - 1)) && all.has(cellKey(x, y, z + 1))
+      && all.has(cellKey(x, y - 1, z)) && all.has(cellKey(x, y + 1, z))
+    ))
+    const data = new Float32Array(shown.length * 4)
+    shown.forEach(([x, y, z, block], i) => {
+      data[i * 4] = x
+      data[i * 4 + 1] = y
+      data[i * 4 + 2] = z
+      data[i * 4 + 3] = block
     })
     gl.bindBuffer(gl.ARRAY_BUFFER, this.ghostCells)
-    gl.bufferData(gl.ARRAY_BUFFER, Uint8Array.from(shown.flat()), gl.DYNAMIC_DRAW)
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW)
     this.ghosts = shown.length
     this.digging = digging
   }
 
-  private castShadows(sun: V3): void {
+  private castShadows(sun: V3, eye: V3): void {
     const { gl } = this
-    const key = sun.map((v) => v.toFixed(4)).join()
+    const mx = Math.floor(eye[0] / 8) * 8
+    const mz = Math.floor(eye[2] / 8) * 8
+    const key = `${sun.map((v) => v.toFixed(4)).join()},${mx},${mz}`
     if (key === this.shadowFor) return
     this.shadowFor = key
-    const middle: V3 = [SX / 2, SY / 2, SZ / 2]
+    const middle: V3 = [mx, SY / 2, mz]
     const f = sun.map((v) => -v) as V3
     const r = unit(cross(f, [0, 1, 0])), u = cross(r, f)
-    const reach = Math.hypot(...middle)
-    const box = new Float32Array([1 / reach, 0, 0, 0, 0, 1 / reach, 0, 0, 0, 0, -1 / reach, 0, 0, 0, 0, 1])
+    const box = new Float32Array([1 / SHADOW_REACH, 0, 0, 0, 0, 1 / SHADOW_REACH, 0, 0, 0, 0, -1 / SHADOW_REACH, 0, 0, 0, 0, 1])
     this.shadeMatrix = times(box, looking(middle, f, r, u))
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowTarget)
     gl.viewport(0, 0, SHADOW, SHADOW)
@@ -188,7 +223,13 @@ export class Renderer {
     gl.polygonOffset(1.5, 3)
     gl.useProgram(this.shade.id)
     gl.uniformMatrix4fv(this.shade.at('uShade'), false, this.shadeMatrix)
-    for (const parts of this.parts) if (parts) this.drawPart(parts[0]!)
+    const offsetLoc = this.shade.at('uChunkOffset')
+    for (const entry of this.parts.values()) {
+      const part = entry.list[0]!
+      if (!part.quads) continue
+      gl.uniform2f(offsetLoc, entry.cx * CHUNK, entry.cz * CHUNK)
+      this.drawPart(part)
+    }
     gl.disable(gl.POLYGON_OFFSET_FILL)
     gl.bindFramebuffer(gl.FRAMEBUFFER, null)
   }
@@ -206,13 +247,13 @@ export class Renderer {
     return ahead < 0.3 ? null : [dot(to, right) / ahead / wide, dot(to, up) / ahead / tall]
   }
 
-  draw({ eye, yaw, pitch, sky, sea, wet, time, frame, people = [] }: View): void {
+  draw({ eye, yaw, pitch, sky, sea, wet, time, frame, fogDist = 96, people = [] }: View): void {
     const { gl, canvas } = this
     if (gl.isContextLost()) return
     const ratio = Math.min(devicePixelRatio || 1, 2) * this.scale
     const width = Math.max(1, Math.round(canvas.clientWidth * ratio)), height = Math.max(1, Math.round(canvas.clientHeight * ratio))
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
-    this.castShadows(sky.sun)
+    this.castShadows(sky.sun, eye)
 
     const [wide, tall] = spread(width / height)
     const { forward, right, up } = basis(yaw, pitch)
@@ -230,6 +271,7 @@ export class Renderer {
       gl.uniform1f(program.at('uStars'), sky.stars)
       gl.uniform1f(program.at('uLamps'), sky.lamps)
       gl.uniform1f(program.at('uWet'), Number(wet))
+      gl.uniform1f(program.at('uFogDist'), fogDist)
       gl.uniform1i(program.at('uFloor'), Number(sea))
     }
 
@@ -237,6 +279,7 @@ export class Renderer {
     airOf(this.world)
     gl.uniformMatrix4fv(this.world.at('uCamera'), false, camera)
     gl.uniformMatrix4fv(this.world.at('uShade'), false, this.shadeMatrix)
+    const offsetLoc = this.world.at('uChunkOffset')
     gl.activeTexture(gl.TEXTURE0)
     gl.bindTexture(gl.TEXTURE_2D, this.shadowMap)
     gl.enable(gl.DEPTH_TEST)
@@ -244,10 +287,18 @@ export class Renderer {
     gl.disable(gl.BLEND)
     gl.enable(gl.CULL_FACE)
     gl.uniform1i(this.world.at('uPass'), 0)
-    for (const parts of chunks) this.drawPart(parts[0]!)
+    for (const entry of chunks) {
+      if (!entry.list[0]!.quads) continue
+      gl.uniform2f(offsetLoc, entry.cx * CHUNK, entry.cz * CHUNK)
+      this.drawPart(entry.list[0]!)
+    }
     gl.disable(gl.CULL_FACE)
     gl.uniform1i(this.world.at('uPass'), 1)
-    for (const parts of chunks) this.drawPart(parts[1]!)
+    for (const entry of chunks) {
+      if (!entry.list[1]!.quads) continue
+      gl.uniform2f(offsetLoc, entry.cx * CHUNK, entry.cz * CHUNK)
+      this.drawPart(entry.list[1]!)
+    }
 
     airOf(this.sky)
     gl.uniform3fv(this.sky.at('uForward'), forward)
@@ -261,7 +312,12 @@ export class Renderer {
     gl.depthMask(false)
     gl.useProgram(this.world.id)
     gl.uniform1i(this.world.at('uPass'), 2)
-    for (const parts of chunks.reverse()) this.drawPart(parts[2]!)
+    for (let i = chunks.length - 1; i >= 0; i -= 1) {
+      const entry = chunks[i]!
+      if (!entry.list[2]!.quads) continue
+      gl.uniform2f(offsetLoc, entry.cx * CHUNK, entry.cz * CHUNK)
+      this.drawPart(entry.list[2]!)
+    }
 
     gl.useProgram(this.ghost.id)
     gl.uniformMatrix4fv(this.ghost.at('uCamera'), false, camera)
@@ -314,11 +370,10 @@ export class Renderer {
   }
 
   /** Chunks in view, nearest first. */
-  private visible(m: Mat, eye: V3): Part[][] {
-    const found: Array<{ parts: Part[]; far: number }> = []
-    this.parts.forEach((parts, index) => {
-      if (!parts) return
-      const x = index % CHUNKS * CHUNK, z = Math.floor(index / CHUNKS) * CHUNK
+  private visible(m: Mat, eye: V3): ChunkEntry[] {
+    const found: Array<{ entry: ChunkEntry; far: number }> = []
+    for (const entry of this.parts.values()) {
+      const x = entry.cx * CHUNK, z = entry.cz * CHUNK
       const out = [0, 0, 0, 0, 0]
       for (let i = 0; i < 8; i += 1) {
         const px = x + (i & 1) * CHUNK, py = (i >> 1 & 1) * SY, pz = z + (i >> 2) * CHUNK
@@ -329,8 +384,8 @@ export class Renderer {
         if (cy > cw) out[3]! += 1
         if (cw < 0) out[4]! += 1
       }
-      if (!out.includes(8)) found.push({ parts, far: Math.hypot(x + CHUNK / 2 - eye[0], z + CHUNK / 2 - eye[2]) })
-    })
-    return found.sort((a, b) => a.far - b.far).map(({ parts }) => parts)
+      if (!out.includes(8)) found.push({ entry, far: Math.hypot(x + CHUNK / 2 - eye[0], z + CHUNK / 2 - eye[2]) })
+    }
+    return found.sort((a, b) => a.far - b.far).map(({ entry }) => entry)
   }
 }

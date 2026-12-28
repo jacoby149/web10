@@ -3,8 +3,8 @@ import { normalizeUsername } from '../../shared/username'
 import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
 import { EYE, moveBody, overlapsBody, stuck, type Body, type Intent } from './body'
 import { chatColor, formatChatTime, teleportSpot, type ChatMessage } from './chat'
-import { Ledger, unpack, type Mark, type Run } from './ledger'
-import { CHUNKS, Light } from './light'
+import { Ledger, unpack, type ChunkChange, type Mark, type Run } from './ledger'
+import { Light } from './light'
 import { meshChunk } from './mesh'
 import { Online, type Net } from './online'
 import { canBuild, cleanName, groupFrom, joinCode, ownerOf, type Card, type Role } from './realm'
@@ -12,7 +12,7 @@ import { basis, Renderer, spread, type Figure } from './renderer'
 import { blendSky, HOURS, SKIES, type Hour, type V3 } from './sky'
 import { knock, setMuted } from './sound'
 import * as store from './store'
-import { SX, SY, SZ, WORLD_TYPES, type WorldType } from './terrain'
+import { CHUNK, chunkCoord, chunkKey, parseChunkKey, SY } from './terrain'
 import { boxCells, plan, raycast, REACH, WAND_REACH, WANDS, type Aim, type Change } from './wands'
 import { parseWorld, validSeed, World, type Bounds, type Cell, type WorldDocument } from './world'
 
@@ -20,7 +20,7 @@ const $ = <T extends Element = HTMLElement>(selector: string): T => document.que
 const canvas = $<HTMLCanvasElement>('#world-canvas')
 const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
-const seedInput = $<HTMLInputElement>('#seed'), openInput = $<HTMLInputElement>('#open-file')
+const seedInput = $<HTMLInputElement>('#seed'), startNameInput = $<HTMLInputElement>('#start-name'), startError = $('#start-error'), seedOpt = $<HTMLDetailsElement>('#seed-opt'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
 const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog')
 const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
@@ -33,17 +33,33 @@ let feedItems: ChatMessage[] = []
 let feedTimer = 0
 const placeBar = $('#place'), toastLine = $('#toast'), stick = $('#stick'), fileStatus = $('#file-status')
 const calm = matchMedia('(prefers-reduced-motion: reduce)')
-const NAMES: Record<WorldType, string> = { skylands: 'Skylands', island: 'Island', meadow: 'Meadow' }
+
+/**
+ * Measured on Apple M3 (8 cores, 16 GB RAM): generate 0.53 ms + light 0.80 ms +
+ * mesh 2.08 ms = 3.22 ms per chunk. At sprint speed (8.2 cells/s) a player moves
+ * 0.026 cells during one chunk build; LOAD_RADIUS = 5 (80 blocks) gives broad
+ * sightlines, ~390 ms entry, and ample headroom. Drop radius is always load + 2.
+ */
+const LOAD_RADIUS = 5
+const DROP_RADIUS = LOAD_RADIUS + 2
+const FOG_DIST = LOAD_RADIUS * CHUNK * 0.9
+const AUTOSAVE_MS = 4000
 
 let storage: Storage | null = null
 try { storage = localStorage } catch { /* Play goes on; nothing is kept. */ }
 
 let renderer: Renderer | null = null
 let world: World, light: Light, ledger: Ledger
-/** Which save this is, when several grow from one world number. */
+/** Which save this is, when several grow from one world seed. */
 let slot0 = ''
 let title = ''
-let dirty: number[] = []
+/** True once a world has been entered to play, saved, edited, or synced so exploring keeps it in My worlds. */
+let persistLocal = false
+let seedEdited = false
+let lastSavedKey = ''
+let autosaveTimer = 0
+const dirty = new Set<string>()
+const meshed = new Set<string>()
 const body: Body = { position: [0, 0, 0], velocity: [0, 0, 0], grounded: false, flying: false }
 let yaw = 0, pitch = 0
 let playing = false
@@ -62,12 +78,17 @@ let clock = 0
 
 // --- Worlds and their addresses
 
-interface Address { type: WorldType; seed: number; slot: string; hour: Hour | null }
+interface Address { name: string; seed: number; slot: string; hour: Hour | null }
+const nameFor = (seed: number): string => `World ${seed}`
 const hourInUrl = (): Hour | null => { const time = new URLSearchParams(location.search).get('time') as Hour; return HOURS.includes(time) ? time : null }
 const fromUrl = (): Address | null => {
   const query = new URLSearchParams(location.search)
-  const type = query.get('world') as WorldType, seed = Number(query.get('seed') ?? NaN), slot = query.get('save') ?? ''
-  return WORLD_TYPES.includes(type) && validSeed(seed) && store.validSlot(slot) ? { type, seed, slot, hour: hourInUrl() } : null
+  const rawName = query.get('world'), rawSeed = query.get('seed'), slot = query.get('save') ?? ''
+  if (!store.validSlot(slot) || (rawName === null && rawSeed === null)) return null
+  const name = rawName ? cleanName(rawName) : ''
+  const parsedSeed = rawSeed !== null && rawSeed !== '' ? Number(rawSeed) : NaN
+  const seed = validSeed(parsedSeed) ? parsedSeed : name ? store.seedFromName(name) : NaN
+  return validSeed(seed) ? { name: name || nameFor(seed), seed, slot, hour: hourInUrl() } : null
 }
 const invitedTo = (): string | null => groupFrom(new URLSearchParams(location.search).get('join'), online.node)
 
@@ -75,28 +96,41 @@ function writeUrl(push: boolean): void {
   const url = new URL(location.href)
   const set = (key: string, value: string): void => { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key) }
   const { net } = online
+  const explicitSeed = world.seed !== store.seedFromName(title)
   set('join', net ? joinCode(net.gid) : '')
-  set('world', net ? '' : world.type)
-  set('seed', net ? '' : String(world.seed))
+  set('world', net ? '' : title)
+  set('seed', net || !explicitSeed ? '' : String(world.seed))
   set('save', net ? '' : slot0)
   set('time', hour)
   if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
 
-const nameFor = (type: WorldType, seed: number): string => `${NAMES[type]} ${seed}`
-interface Entry { type: WorldType; seed: number; slot?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string }
+const knownListings = (): store.Listing[] => storage ? store.list(storage) : []
+const setStartError = (message: string): void => { startError.textContent = message; startError.hidden = !message }
 
-function enter({ type, seed, slot = '', hour: wanted = null, push = false, file, card, name }: Entry): void {
+interface Entry { seed: number; slot?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string }
+
+function enter({ seed, slot = '', hour: wanted = null, push = false, file, card, name }: Entry): void {
   keep()
-  const saved = file ? null : storage && store.load(storage, type, seed, slot)
+  const saved = file ? null : storage && store.load(storage, seed, slot)
   slot0 = slot
-  title = card?.name ?? name ?? (saved?.name || nameFor(type, seed))
-  world = new World(type, seed)
+  title = card?.name ?? name ?? (saved?.name || nameFor(seed))
+  persistLocal = Boolean(saved || file || card)
+  lastSavedKey = ''
+  world = new World(seed)
   ledger = new Ledger()
-  const runs: Array<[Run[], boolean]> = saved?.own ? [[saved.others!, false], [saved.own, true]] : [[(file ?? saved?.document)?.edits.map(([start, length, block]) => [start, length, block, file ? Date.now() : 1] as Run) ?? [], true]]
-  for (const [some, mine] of runs) world.patch(ledger.merge(unpack(some), world.blocks, mine))
+  const runs: Array<[Run[], boolean]> = saved?.own
+    ? [[saved.others!, false], [saved.own, true]]
+    : [[(file ?? saved?.document)?.edits.map(([chunk, start, length, block]) => [chunk, start, length, block, file ? Date.now() : 1] as Run) ?? [], true]]
+  for (const [some, mine] of runs) {
+    const changes = ledger.merge(unpack(some), () => -1, mine)
+    world.retainEdits(changes)
+  }
   world.onWrite = (cells, values) => online.wrote(ledger.write(cells, values))
   light = new Light(world)
+  dirty.clear()
+  meshed.clear()
+  renderer?.clearChunks()
   const pose = saved?.pose
   body.position = [...(pose?.position ?? world.spawn)]
   // Guests arrive around the owner, not inside them.
@@ -105,10 +139,11 @@ function enter({ type, seed, slot = '', hour: wanted = null, push = false, file,
   body.flying = pose?.flying ?? false
   yaw = pose?.yaw ?? world.spawnYaw
   pitch = pose?.pitch ?? -0.05
+  // Generate, light and mesh the load radius before the first frame.
+  syncChunks(true)
   freeBody()
   cancelCorner()
   setHour(wanted ?? saved?.hour ?? hour, true)
-  redrawAll()
   gate = ''
   online.enter(saved?.net ?? (card ? { gid: card.gid, account: null, layer: null, pending: false } : null), card ?? null)
   unread = 0
@@ -118,23 +153,27 @@ function enter({ type, seed, slot = '', hour: wanted = null, push = false, file,
   renderChatFeed()
   touched()
   writeUrl(push)
-  seedInput.value = String(seed)
+  const explicitSeed = seed !== store.seedFromName(title)
+  startNameInput.value = title
+  seedInput.value = explicitSeed ? String(seed) : ''
+  seedEdited = false
+  seedOpt.open = explicitSeed
+  setStartError('')
   nameInput.value = title
-  for (const button of document.querySelectorAll<HTMLElement>('[data-type]')) button.setAttribute('aria-pressed', String(button.dataset.type === type))
   canvas.setAttribute('aria-label', title)
 }
 
 /** A world on web10 keeps its own save here, so it opens at once and works offline. */
 function enterCard(card: Card, push: boolean): void {
-  const known = storage && store.list(storage).find(({ gid }) => gid === card.gid)
-  enter({ ...(known ?? { type: card.type, seed: card.seed, slot: card.gid.split('/web10-world-')[1]! }), hour: hourInUrl(), push, card })
+  const known = storage && store.list(storage).find((item) => !item.retired && item.gid === card.gid)
+  enter({ ...(known ? { seed: known.seed, slot: known.slot } : { seed: card.seed, slot: card.gid.split('/web10-world-')[1]! }), hour: hourInUrl(), push, card })
 }
 
 let gate = ''
 /** Follows an invitation. Until it is answered there is only a view, no world to play. */
 async function answerInvite(gid: string, push = false): Promise<void> {
-  const known = storage && store.list(storage).find((item) => item.gid === gid)
-  if (known) { enter({ ...known, hour: hourInUrl(), push }); return }
+  const known = storage && store.list(storage).find((item) => !item.retired && item.gid === gid)
+  if (known) { enter({ seed: known.seed, slot: known.slot, hour: hourInUrl(), push }); return }
   gate = `Opening ${ownerOf(gid)}’s world…`
   refresh()
   try {
@@ -149,13 +188,70 @@ async function answerInvite(gid: string, push = false): Promise<void> {
   refresh()
 }
 
-/** Nearest chunks first, so the ground arrives under your feet. */
-function redrawAll(): void {
-  const far = (index: number): number => Math.hypot(index % CHUNKS * 16 + 8 - body.position[0], Math.floor(index / CHUNKS) * 16 + 8 - body.position[2])
-  dirty = Array.from({ length: CHUNKS * CHUNKS }, (_, i) => i).sort((a, b) => far(a) - far(b))
+function buildChunk(cx: number, cz: number): void {
+  const key = chunkKey(cx, cz)
+  world.ensureChunk(cx, cz)
+  if (!light.has(cx, cz)) light.solveChunk(cx, cz)
+  if (renderer) renderer.setChunk(key, cx, cz, meshChunk(world, light, cx, cz))
+  meshed.add(key)
+  dirty.delete(key)
 }
 
-const randomSeed = (): number => Math.floor(Math.random() * 1_000_000)
+/** Keeps chunks inside LOAD_RADIUS generated/lit/meshed and drops chunks outside DROP_RADIUS. */
+function syncChunks(immediate: boolean): void {
+  if (!world) return
+  const pcx = chunkCoord(body.position[0]), pcz = chunkCoord(body.position[2])
+
+  for (const key of [...world.chunks.keys()]) {
+    const coords = parseChunkKey(key)
+    if (!coords) continue
+    if (Math.max(Math.abs(coords[0] - pcx), Math.abs(coords[1] - pcz)) > DROP_RADIUS) {
+      world.dropChunk(coords[0], coords[1])
+      light.dropChunk(coords[0], coords[1])
+      renderer?.dropChunk(key)
+      meshed.delete(key)
+      dirty.delete(key)
+    }
+  }
+
+  if (immediate) {
+    const todo: Array<[number, number]> = []
+    for (let dz = -LOAD_RADIUS; dz <= LOAD_RADIUS; dz += 1) {
+      for (let dx = -LOAD_RADIUS; dx <= LOAD_RADIUS; dx += 1) {
+        const cx = pcx + dx, cz = pcz + dz
+        world.ensureChunk(cx, cz)
+        todo.push([cx, cz])
+      }
+    }
+    for (const [cx, cz] of todo) light.solveChunk(cx, cz)
+    if (renderer) {
+      for (const [cx, cz] of todo) {
+        const key = chunkKey(cx, cz)
+        renderer.setChunk(key, cx, cz, meshChunk(world, light, cx, cz))
+        meshed.add(key)
+      }
+    }
+    dirty.clear()
+    return
+  }
+
+  for (let dz = -LOAD_RADIUS; dz <= LOAD_RADIUS; dz += 1) {
+    for (let dx = -LOAD_RADIUS; dx <= LOAD_RADIUS; dx += 1) {
+      const cx = pcx + dx, cz = pcz + dz
+      const key = chunkKey(cx, cz)
+      const near = Math.abs(dx) <= 1 && Math.abs(dz) <= 1
+      if (!world.hasChunk(cx, cz) || !light.has(cx, cz) || !meshed.has(key)) {
+        if (near) buildChunk(cx, cz)
+        else dirty.add(key)
+      }
+    }
+  }
+}
+
+/** Marks every currently loaded chunk dirty for re-meshing. */
+function redrawAll(): void {
+  for (const key of world.chunks.keys()) dirty.add(key)
+}
 
 // --- Keeping what was built
 
@@ -170,23 +266,52 @@ function touched(): void {
   refresh()
 }
 
+const poseKey = (): string => `${body.position.map((v) => Math.round(v * 100) / 100).join(',')}:${yaw.toFixed(2)}:${pitch.toFixed(2)}:${Number(body.flying)}:${hour}:${changed}:${title}`
+
 function keep(): void {
   clearTimeout(saveTimer)
   saveTimer = 0
   if (!world || !storage) return
-  if (!changed && !online.net) { store.forget(storage, world.type, world.seed, slot0); return }
+  if (!changed && !online.net && !persistLocal) { store.forget(storage, world.seed, slot0); return }
   const pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
-  const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now(), name: title, own: ledger.own(), others: ledger.others(world.blocks), net: online.net }, slot0)
+  const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now(), name: title, own: ledger.own(), others: ledger.others(), net: online.net }, slot0)
+  if (ok) lastSavedKey = poseKey()
   if (!ok && !warned) { warned = true; toast(online.net ? 'This browser is full, so this world is only on web10.' : 'This browser has no room left. Sign in to keep this on web10.', 6000) }
 }
 
-/** Other people's blocks: shown and kept, but not yours to undo. */
+function autosave(): void {
+  if (!playing || !world || !storage) return
+  if (!changed && !online.net && !persistLocal) return
+  if (poseKey() !== lastSavedKey) keep()
+}
+
+function relightLoaded(changes: ChunkChange[]): void {
+  const touched = new Set<string>()
+  for (const [key] of changes) {
+    if (!world.chunks.has(key)) continue
+    const coords = parseChunkKey(key)
+    if (!coords) continue
+    for (let dz = -1; dz <= 1; dz += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        const nk = chunkKey(coords[0] + dx, coords[1] + dz)
+        if (world.chunks.has(nk)) touched.add(nk)
+      }
+    }
+  }
+  for (const key of touched) {
+    const coords = parseChunkKey(key)
+    if (!coords) continue
+    light.solveChunk(coords[0], coords[1])
+    dirty.add(key)
+  }
+}
+
+/** Other people's blocks: shown (if loaded) or retained for chunk generation, never yours to undo. */
 function incoming(marks: Mark[]): void {
-  const bounds = world.patch(ledger.merge(marks, world.blocks))
-  if (!bounds) return
-  const [dx, , dz] = bounds.max.map((v, axis) => v - bounds.min[axis]!)
-  // Relighting one huge box is slower than starting the light again.
-  if (dx! * dz! > 2500) { light = new Light(world); redrawAll() } else dirty = [...new Set([...light.update(bounds), ...dirty])]
+  const changes = ledger.merge(marks, (chunk, index) => world.loadedBlock(chunk, index) ?? -1)
+  if (!changes.length) return
+  world.retainEdits(changes)
+  relightLoaded(changes)
   freeBody()
   touched()
   clearTimeout(saveTimer)
@@ -197,7 +322,7 @@ const online: Online = new Online({
   incoming,
   own: () => ledger.own(),
   adopt: (marks) => ledger.adopt(marks),
-  plan: () => ({ name: title, type: world.type, seed: world.seed, blocks: changed }),
+  plan: () => ({ name: title, seed: world.seed, blocks: changed }),
   settled: (_net: Net, card: Card) => { title = card.name; keep(); writeUrl(false) },
   chat: (fresh) => {
     renderChat()
@@ -259,12 +384,12 @@ async function settleIn(): Promise<void> {
   if (gid) await answerInvite(gid)
   else { online.saveSoon(0); void online.pull().catch(() => undefined) }
   if (storage) for (const item of store.list(storage)) {
-    if (item.gid || !item.blocks || (item.type === world.type && item.seed === world.seed && item.slot === slot0)) continue
-    const saved = store.load(storage, item.type, item.seed, item.slot)
+    if (item.retired || item.gid || !item.blocks || (item.seed === world.seed && item.slot === slot0)) continue
+    const saved = store.load(storage, item.seed, item.slot)
     if (!saved) continue
     try {
-      const card = await online.realm.publish({ name: item.name || nameFor(item.type, item.seed), type: item.type, seed: item.seed, blocks: item.blocks })
-      const layer = await online.realm.saveLayer(null, card.gid, saved.own ?? saved.document.edits.map(([start, length, block]) => [start, length, block, 1]))
+      const card = await online.realm.publish({ name: item.name || nameFor(item.seed), seed: item.seed, blocks: item.blocks })
+      const layer = await online.realm.saveLayer(null, card.gid, saved.own ?? saved.document.edits.map(([chunk, start, length, block]) => [chunk, start, length, block, 1]))
       store.save(storage, { ...saved, name: card.name, net: { gid: card.gid, account: online.account, layer, pending: false } }, item.slot)
     } catch (error) { console.warn('[worlds] an older world did not reach web10; it will be tried again', error); return }
   }
@@ -276,7 +401,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) keep(
 
 function edited(bounds: Bounds | null): boolean {
   if (!bounds) return false
-  dirty = [...new Set([...light.update(bounds), ...dirty])]
+  for (const key of light.update(bounds)) dirty.add(key)
   freeBody()
   touched()
   clearTimeout(saveTimer)
@@ -312,7 +437,7 @@ function aimAt(dig: boolean): Aim {
     const far = Math.max(2, Math.hypot(...anchor.cell.map((v, i) => v + 0.5 - eye[i]!)))
     target = eye.map((v, i) => Math.floor(v + toward[i]! * far)) as Cell
   }
-  if (target) target = target.map((v, i) => Math.max(0, Math.min([SX, SY, SZ][i]! - 1, v))) as Cell
+  if (target) target = [target[0], Math.max(0, Math.min(SY - 1, target[1])), target[2]]
   return { wand: wand.id, dig, block: slots[slot]!, hit, anchor: anchor?.cell ?? null, target }
 }
 
@@ -492,6 +617,11 @@ function capture(): void {
 
 function play(): void {
   if (!renderer || gate) return
+  if (!applyStartForm()) return
+  persistLocal = true
+  keep()
+  clearInterval(autosaveTimer)
+  autosaveTimer = window.setInterval(autosave, AUTOSAVE_MS)
   playing = true
   online.setPlaying(true)
   page.dataset.mode = 'play'
@@ -502,6 +632,8 @@ function play(): void {
 function pause(): void {
   if (!playing) return
   playing = false
+  clearInterval(autosaveTimer)
+  autosaveTimer = 0
   if (chatOpen) closeChat()
   online.setPlaying(false)
   page.dataset.mode = 'title'
@@ -532,18 +664,60 @@ undoButton.addEventListener('click', undo)
 redoButton.addEventListener('click', redo)
 for (const id of ['#wand', '#bag']) $(id).addEventListener('click', () => openDialog(kit))
 $('#fly').addEventListener('click', () => setFlying(!body.flying))
-for (const item of document.querySelectorAll<HTMLElement>('[data-type]')) item.addEventListener('click', () => { if (item.dataset.type !== world.type) enter({ type: item.dataset.type as WorldType, seed: world.seed, push: true }) })
-$('#shuffle').addEventListener('click', () => enter({ type: world.type, seed: randomSeed(), push: true }))
-function visitTyped(): void {
-  const seed = seedInput.value.trim() === '' ? NaN : Number(seedInput.value)
-  if (!validSeed(seed)) { seedInput.value = String(world.seed); return }
-  if (seed !== world.seed) enter({ type: world.type, seed, push: true })
+$('#shuffle').addEventListener('click', () => {
+  const name = store.pickWorldName(knownListings())
+  enter({ name, seed: store.seedFromName(name), push: true })
+})
+function applyStartForm(push = true): boolean {
+  const rawName = cleanName(startNameInput.value)
+  if (!rawName) {
+    startNameInput.value = title
+    setStartError('')
+    return true
+  }
+  const sameName = store.worldNameKey(rawName) === store.worldNameKey(title)
+  const rawSeed = seedEdited || sameName ? seedInput.value.trim() : ''
+  const parsedSeed = rawSeed === '' ? NaN : Number(rawSeed)
+  if (rawSeed !== '' && !validSeed(parsedSeed)) {
+    setStartError('Seed must be a whole number between 0 and 4294967295.')
+    return false
+  }
+  const targetSeed = rawSeed !== '' ? parsedSeed : store.seedFromName(rawName)
+  if (!sameName && store.isNameTaken(rawName, knownListings(), { seed: world.seed, slot: slot0 })) {
+    setStartError(`You already have a world named "${rawName}". Pick another name or open it in My worlds.`)
+    return false
+  }
+  setStartError('')
+  if (sameName && targetSeed === world.seed) {
+    if (rawName !== title) {
+      title = rawName
+      nameInput.value = title
+      writeUrl(false)
+      if (persistLocal || changed || online.net) keep()
+    }
+    return true
+  }
+  const prevSeed = world.seed, prevSlot = slot0
+  const replaceEmpty = sameName && !changed && !online.net && targetSeed !== prevSeed
+  const taken = knownListings().some((item) => !item.retired && item.seed === targetSeed && !item.slot)
+  if (replaceEmpty) {
+    persistLocal = false
+    if (storage) store.forget(storage, prevSeed, prevSlot)
+  }
+  enter({ name: rawName, seed: targetSeed, slot: taken ? crypto.randomUUID().slice(0, 8) : '', push })
+  persistLocal = true
+  keep()
+  return true
 }
-seedInput.addEventListener('change', visitTyped)
-$('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); visitTyped() })
+startNameInput.addEventListener('input', () => setStartError(''))
+startNameInput.addEventListener('change', () => { applyStartForm(true) })
+seedInput.addEventListener('input', () => { seedEdited = true; setStartError('') })
+seedInput.addEventListener('change', () => { seedEdited = true; applyStartForm(true) })
+$('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); applyStartForm(true) })
 addEventListener('popstate', () => {
   const gid = invitedTo(), wanted = fromUrl(), time = hourInUrl()
-  if (gid) { if (gid !== online.net?.gid) void answerInvite(gid) } else if (wanted && (online.net || wanted.type !== world.type || wanted.seed !== world.seed || wanted.slot !== slot0)) enter(wanted)
+  if (gid) { if (gid !== online.net?.gid) void answerInvite(gid) }
+  else if (wanted && (online.net || wanted.seed !== world.seed || wanted.slot !== slot0 || wanted.name !== title)) enter(wanted)
   if (time && time !== hour) setHour(time)
   syncPanel()
 })
@@ -655,7 +829,7 @@ for (const [id, code] of [['#rise', 'Space'], ['#sink', 'KeyC']] as const) {
 
 // --- Files
 
-const fileName = (kind: string): string => `web10-worlds-${world.type}-${world.seed}.${kind}`
+const fileName = (kind: string): string => `web10-worlds-${world.seed}.${kind}`
 function download(blob: Blob, name: string): void {
   const link = document.createElement('a')
   link.href = URL.createObjectURL(blob)
@@ -664,7 +838,10 @@ function download(blob: Blob, name: string): void {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-interface Shelved { name: string; about: string; href: string; here: boolean; go(): void; remove: { ask: string; note: string; yes: string; run(): Promise<void> } }
+interface Shelved {
+  name: string; about: string; href: string; here: boolean; retired?: boolean; go(): void
+  remove: { ask: string; note: string; yes: string; run(): Promise<void> }
+}
 let shelf = 0
 async function fillShelf(): Promise<void> {
   const turn = shelf += 1
@@ -674,15 +851,27 @@ async function fillShelf(): Promise<void> {
     if (turn !== shelf) return // A slower, older answer would bring back what was just deleted.
     const byGroup = new Map(cards.map((card) => [card.gid, card]))
     const count = (n: number): string => `${n.toLocaleString()} ${n === 1 ? 'block' : 'blocks'}`
+    const members = (card: Card): string => {
+      const total = card.builders.length + 1
+      return `${total} ${total === 1 ? 'member' : 'members'}`
+    }
     const drop = (item: store.Listing | undefined, known: Card | null) => async (): Promise<void> => {
+      if (item?.retired && item.legacyKey && storage) {
+        store.forgetLegacy(storage, item.legacyKey)
+        await fillShelf()
+        return
+      }
       // Deleting only this browser's copy would bring the world back from web10.
       if (item?.gid && online.status !== 'ready') { fileStatus.textContent = 'This world is on web10. Sign in to delete it.'; return }
       const card = known ?? (item?.gid ? await online.realm.card(item.gid) : null)
-      const here = item ? item.type === world.type && item.seed === world.seed && item.slot === slot0 : card?.gid === online.net?.gid
+      const here = item ? item.seed === world.seed && item.slot === slot0 : card?.gid === online.net?.gid
       if (card) await online.realm.leave(card)
-      if (here) { changed = 0; world = new World(world.type, world.seed); online.enter(null, null); slot0 = item?.slot ?? slot0 }
-      if (item && storage) store.forget(storage, item.type, item.seed, item.slot)
-      if (here) enter({ type: world.type, seed: randomSeed(), push: true })
+      if (here) { changed = 0; persistLocal = false; world = new World(world.seed); online.enter(null, null); slot0 = item?.slot ?? slot0 }
+      if (item && storage) store.forget(storage, item.seed, item.slot)
+      if (here) {
+        const nextName = store.pickWorldName(knownListings())
+        enter({ name: nextName, seed: store.seedFromName(nextName), push: true })
+      }
       await fillShelf()
     }
     const removal = (name: string, owner: string, mine: boolean, run: () => Promise<void>): Shelved['remove'] => !mine
@@ -690,21 +879,62 @@ async function fillShelf(): Promise<void> {
       : { ask: `Delete ${name}?`, note: owner ? 'It goes from web10 and for everyone you invited. This cannot be undone.' : 'This cannot be undone.', yes: 'Delete', run }
     const rows: Shelved[] = [
       ...local.map((item) => {
+        if (item.retired) {
+          return {
+            name: item.name,
+            about: 'Retired (version 1)',
+            href: '',
+            here: false,
+            retired: true,
+            go: () => undefined,
+            remove: { ask: `Delete ${item.name}?`, note: 'This version 1 save is retired and cannot be opened.', yes: 'Delete', run: drop(item, null) },
+          }
+        }
         const card = item.gid ? byGroup.get(item.gid) ?? null : null
         if (item.gid) byGroup.delete(item.gid)
-        const name = card?.name ?? (item.name || nameFor(item.type, item.seed)), owner = item.gid ? ownerOf(item.gid) : ''
+        const name = card?.name ?? (item.name || nameFor(item.seed)), owner = item.gid ? ownerOf(item.gid) : ''
         const mine = !owner || owner === online.me?.username || !!item.account?.endsWith(`/${owner}`)
-        return { name, about: `${count(item.blocks)} · ${mine ? item.gid ? 'on web10' : 'in this browser' : `by ${owner}`}`, href: item.gid ? `?join=${joinCode(item.gid)}` : `?world=${item.type}&seed=${item.seed}${item.slot && `&save=${item.slot}`}`,
-          here: item.type === world.type && item.seed === world.seed && item.slot === slot0, go: () => enter({ ...item, push: true, ...card ? { card } : {} }), remove: removal(name, owner, mine, drop(item, card)) }
+        const detail = card ? `${count(item.blocks)} · ${members(card)} · ${mine ? 'on web10' : `by ${owner}`}`
+          : `${count(item.blocks)} · seed ${item.seed} · ${mine ? item.gid ? 'on web10' : 'in this browser' : `by ${owner}`}`
+        const explicitSeed = item.seed !== store.seedFromName(name)
+        return {
+          name,
+          about: detail,
+          href: item.gid ? `?join=${joinCode(item.gid)}` : `?world=${encodeURIComponent(name)}${explicitSeed ? `&seed=${item.seed}` : ''}${item.slot && `&save=${item.slot}`}`,
+          here: item.seed === world.seed && item.slot === slot0,
+          go: () => enter({ seed: item.seed, slot: item.slot, push: true, ...card ? { card } : {} }),
+          remove: removal(name, owner, mine, drop(item, card)),
+        }
       }),
-      ...[...byGroup.values()].map((card) => ({ name: card.name, about: `${count(card.blocks)} · ${card.owner === online.me?.username ? 'on web10' : `by ${card.owner}${canBuild(card, online.me?.username) ? ', you can build' : ''}`}`, href: `?join=${joinCode(card.gid)}`, here: false, go: () => enterCard(card, true), remove: removal(card.name, card.owner, card.owner === online.me?.username, drop(undefined, card)) })),
+      ...[...byGroup.values()].map((card) => ({
+        name: card.name,
+        about: `${count(card.blocks)} · ${members(card)} · ${card.owner === online.me?.username ? 'on web10' : `by ${card.owner}${canBuild(card, online.me?.username) ? ', you can build' : ''}`}`,
+        href: `?join=${joinCode(card.gid)}`,
+        here: false,
+        go: () => enterCard(card, true),
+        remove: removal(card.name, card.owner, card.owner === online.me?.username, drop(undefined, card)),
+      })),
     ]
     $('#shelf-wrap').hidden = !rows.length
-    $('#worlds').replaceChildren(...rows.map(({ name, about, href, here, go, remove }) => {
-      const item = document.createElement('li'), link = document.createElement('a'), note = document.createElement('span')
+    $('#worlds').replaceChildren(...rows.map(({ name, about, href, here, retired, go, remove }) => {
+      const item = document.createElement('li'), note = document.createElement('span')
+      note.textContent = about
+      if (retired) {
+        const label = document.createElement('div')
+        label.className = 'retired'
+        label.append(name, note)
+        item.append(label, button(remove.yes + ' ' + name, '&times;', false, () => {
+          $('#delete-title').textContent = remove.ask
+          $('#delete-note').textContent = remove.note
+          $('#delete-yes').textContent = remove.yes
+          deleteDialog.onclose = () => { if (deleteDialog.returnValue === 'delete') void remove.run().catch((error) => { console.warn('[worlds] delete failed', error); fileStatus.textContent = 'That did not work. Try again in a moment.' }) }
+          ask(deleteDialog)
+        }))
+        return item
+      }
+      const link = document.createElement('a')
       link.href = href
       if (here) link.setAttribute('aria-current', 'true')
-      note.textContent = about
       link.append(name, note)
       link.addEventListener('click', (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey) return
@@ -827,6 +1057,7 @@ function renderChat(): void {
       body.velocity = [0, 0, 0]
       yaw = spot.yaw
       pitch = -0.05
+      syncChunks(true)
       freeBody()
       closeChat()
       toast(`Jumped to ${friend.name}`)
@@ -866,18 +1097,32 @@ $('#chat-form').addEventListener('submit', async (event) => {
 })
 
 function rename(): void {
-  const next = cleanName(nameInput.value) || nameFor(world.type, world.seed)
+  const next = cleanName(nameInput.value) || nameFor(world.seed)
+  if (store.worldNameKey(next) === store.worldNameKey(title)) {
+    nameInput.value = title
+    return
+  }
+  if (store.isNameTaken(next, knownListings(), { seed: world.seed, slot: slot0 })) {
+    fileStatus.textContent = `You already have a world named "${next}". Pick another name.`
+    nameInput.value = title
+    return
+  }
+  fileStatus.textContent = ''
   nameInput.value = next
-  if (next === title) return
   title = next
+  startNameInput.value = next
   if (online.net) { online.net.pending = true; if (online.card) online.card.name = next; online.saveSoon(0) }
+  persistLocal = true
   keep()
+  writeUrl(false)
   void fillShelf()
 }
 nameInput.addEventListener('change', rename)
 $('#naming').addEventListener('submit', (event) => { event.preventDefault(); rename() })
 $('#copy-save').addEventListener('click', () => {
-  enter({ type: world.type, seed: world.seed, slot: crypto.randomUUID().slice(0, 8), file: world.serialize(), name: cleanName(`${title.slice(0, 33)} copy`), push: true })
+  const copyName = store.uniqueWorldName(`${title.slice(0, 33)} copy`, knownListings())
+  enter({ seed: world.seed, slot: crypto.randomUUID().slice(0, 8), file: world.serialize(), name: copyName, push: true })
+  persistLocal = true
   keep()
   online.saveSoon(0)
   fileStatus.textContent = 'Saved as a new world. You are in it now.'
@@ -960,8 +1205,10 @@ $('#clear').addEventListener('click', () => {
 clearDialog.addEventListener('close', () => {
   if (clearDialog.returnValue !== 'clear') return
   world.reset()
-  light = new Light(world)
-  redrawAll()
+  for (const key of world.chunks.keys()) {
+    const coords = parseChunkKey(key)
+    if (coords) { light.solveChunk(coords[0], coords[1]); dirty.add(key) }
+  }
   freeBody()
   touched()
   keep()
@@ -975,10 +1222,10 @@ openInput.addEventListener('change', async () => {
   if (!file) return
   const result = parseWorld(await file.text().catch(() => ''))
   if (!result.ok) { fileStatus.textContent = result.error; return }
-  const { type, seed } = result.document
+  const { seed } = result.document
   keep()
-  const taken = !!storage && store.list(storage).some((item) => item.type === type && item.seed === seed && !item.slot)
-  enter({ type, seed, slot: taken ? crypto.randomUUID().slice(0, 8) : '', file: result.document, push: true })
+  const taken = !!storage && store.list(storage).some((item) => !item.retired && item.seed === seed && !item.slot)
+  enter({ seed, slot: taken ? crypto.randomUUID().slice(0, 8) : '', file: result.document, push: true })
   keep()
   online.saveSoon(0)
   menu.close()
@@ -1000,13 +1247,12 @@ function walk(dt: number): void {
   pitch = Math.max(-1.55, Math.min(1.55, pitch + (Number(held.has('ArrowUp')) - Number(held.has('ArrowDown'))) * looking))
   const want = intent()
   for (let left = dt; left > 0; left -= 1 / 60) moveBody(world, body, want, Math.min(left, 1 / 60))
-  const margin = world.type === 'island' ? -0.5 : 20
-  for (const axis of [0, 2]) body.position[axis] = Math.max(-margin, Math.min(SX + margin, body.position[axis]!))
   body.position[1] = Math.min(SY + 40, body.position[1])
   if (body.position[1] < -22) {
     body.position = [...world.spawn]
     body.velocity = [0, 0, 0]
     yaw = world.spawnYaw
+    syncChunks(true)
     freeBody()
     toast('The clouds put you back')
   }
@@ -1015,15 +1261,14 @@ function walk(dt: number): void {
   if (button0 && clock >= button0.next) { act(button0.dig); button0.next = clock + 0.16 }
 }
 
-/** On the title screen the camera drifts round the whole world. */
+/** On the title screen the camera drifts around the player's spot. */
 function titleView(): { eye: V3; yaw: number; pitch: number } {
   const around = -1.75 + (calm.matches ? 0 : clock * 0.035)
   const narrow = canvas.clientWidth < canvas.clientHeight
-  const [height, middle, away] = world.type === 'skylands' ? [68, 30, 98] : world.type === 'island' ? [58, 22, 96] : [34, 15, 78]
-  const far = away * (narrow ? 1.35 : 1)
-  // Sit left of centre on wide screens so the title does not cover the island.
-  const eye: V3 = [64 + Math.sin(around) * far, height * (narrow ? 1.3 : 1), 64 + Math.cos(around) * far]
-  return { eye, yaw: around + (narrow ? 0 : 0.17), pitch: -Math.atan2(eye[1] - middle + (narrow ? 34 : 0), far) }
+  const far = 56 * (narrow ? 1.3 : 1)
+  const cx = body.position[0], cz = body.position[2]
+  const eye: V3 = [cx + Math.sin(around) * far, Math.max(body.position[1] + 24, 48) * (narrow ? 1.2 : 1), cz + Math.cos(around) * far]
+  return { eye, yaw: around + (narrow ? 0 : 0.17), pitch: -Math.atan2(eye[1] - body.position[1] - 4 + (narrow ? 16 : 0), far) }
 }
 
 function draw(clean = false): void {
@@ -1032,7 +1277,7 @@ function draw(clean = false): void {
   if (clean) { renderer!.setGhost([], false); ghostKey = '' }
   const wet = world.get(Math.floor(view.eye[0]), Math.floor(view.eye[1] + 0.12), Math.floor(view.eye[2])) === WATER
   const people = clean ? [] : drawNames(view)
-  renderer!.draw({ ...view, sky, sea: world.type === 'island', wet, time: calm.matches ? 0 : clock, frame, people })
+  renderer!.draw({ ...view, sky, sea: true, wet, time: calm.matches ? 0 : clock, frame, fogDist: FOG_DIST, people })
 }
 
 /** Glides everyone toward where they last said they were, and floats their names over them. */
@@ -1074,14 +1319,24 @@ function tick(now: number): void {
   clock += dt
   if (skyAt < 1) { skyAt = Math.min(1, skyAt + dt / 1.4); sky = blendSky(skyFrom, SKIES[hour], skyAt * skyAt * (3 - 2 * skyAt)) }
   if (playing && !uiOpen()) walk(dt)
-  const until = performance.now() + 12
-  while (dirty.length && performance.now() < until) {
-    const index = dirty.shift()!
-    renderer.setChunk(index, meshChunk(world, light, index % CHUNKS, Math.floor(index / CHUNKS)))
+  syncChunks(false)
+  if (dirty.size) {
+    const pcx = chunkCoord(body.position[0]), pcz = chunkCoord(body.position[2])
+    const ordered = [...dirty].map((key) => {
+      const coords = parseChunkKey(key)!
+      const dist = (coords[0] - pcx) ** 2 + (coords[1] - pcz) ** 2
+      return [key, coords[0], coords[1], dist] as const
+    }).sort((a, b) => a[3] - b[3])
+    const until = performance.now() + 12
+    for (const [key, cx, cz] of ordered) {
+      if (performance.now() >= until && meshed.size > 0) break
+      if (!dirty.has(key)) continue
+      buildChunk(cx, cz)
+    }
   }
   // Trade sharpness for smoothness once a machine has shown it is struggling.
   // One long gap is a hidden tab or a new world, so it never counts for more than a third.
-  if (!dirty.length) slow = Math.max(0, slow + (spent > 0.028 ? Math.min(14, spent / 0.028) : -2))
+  if (!dirty.size) slow = Math.max(0, slow + (spent > 0.028 ? Math.min(14, spent / 0.028) : -2))
   if (slow > 40 && renderer.scale > 0.3) { renderer.scale = Math.max(0.3, renderer.scale * 0.75); slow = 0 }
   draw()
   if (playing && clock - posed > 0.1) { posed = clock; online.pose({ at: [...body.position], yaw, pitch }) }
@@ -1105,8 +1360,9 @@ page.toggleAttribute('data-touch', touch)
 const arrived = location.href
 start()
 const invitation = invitedTo()
-const last: store.Place | undefined = storage ? store.list(storage)[0] : undefined
-enter({ ...(invitation ? { type: 'skylands', seed: 7, slot: 'waiting' } : fromUrl() ?? last ?? { type: 'skylands', seed: 7 }), hour: hourInUrl() })
+const last: store.Listing | undefined = storage ? store.list(storage).find((item) => !item.retired) : undefined
+const fresh = !invitation && !fromUrl() && !last ? store.pickWorldName([]) : ''
+enter({ ...(invitation ? { seed: 7, slot: 'waiting' } : fromUrl() ?? (last ? { seed: last.seed, slot: last.slot } : { name: fresh, seed: store.seedFromName(fresh) })), hour: hourInUrl() })
 drawBar()
 requestAnimationFrame((now) => { before = now; tick(now) })
 void (async () => {

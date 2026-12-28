@@ -7,7 +7,7 @@
 import type { Web10Client, Web10User } from '../../shared/web10-sdk'
 import { parseChatWire, type ChatMessage } from './chat'
 import { readRuns, type Run } from './ledger'
-import { TERRAIN_VERSION, WORLD_TYPES, type WorldType } from './terrain'
+import { TERRAIN_VERSION } from './terrain'
 import { validSeed } from './world'
 
 export const SERVICE = 'web10_worlds'
@@ -25,7 +25,7 @@ const ROLES = [
 ]
 
 export type Role = 'builder' | 'viewer'
-export interface Plan { name: string; type: WorldType; seed: number; blocks: number }
+export interface Plan { name: string; seed: number; blocks: number }
 export interface Card extends Plan { gid: string; doc: string; owner: string; builders: string[]; at: number }
 export interface Row { doc: string; author: string; kind: string; at: string; age: number; label: string }
 export interface Person { name: string; role: Role }
@@ -44,9 +44,9 @@ export const cleanName = (name: string): string => name.replace(/\s+/g, ' ').tri
 export function readCard(doc: { doc_id: string; author_key?: string; body: unknown }, gid: string): Card | null {
   const body = doc.body as Record<string, unknown> | null
   if (!body || body.kind !== 'world' || body.world !== gid || doc.author_key !== ownerOf(gid)) return null
-  if (body.terrain !== TERRAIN_VERSION || !WORLD_TYPES.includes(body.type as WorldType) || !validSeed(body.seed)) return null
+  if (body.terrain !== TERRAIN_VERSION || !validSeed(body.seed)) return null
   return {
-    gid, doc: doc.doc_id, owner: doc.author_key, type: body.type as WorldType, seed: body.seed,
+    gid, doc: doc.doc_id, owner: doc.author_key, seed: body.seed,
     name: cleanName(typeof body.name === 'string' ? body.name : '') || 'A world', blocks: Number(body.blocks) || 0, at: Number(body.at) || 0,
     builders: Array.isArray(body.builders) ? body.builders.filter((name): name is string => typeof name === 'string') : [],
   }
@@ -102,8 +102,8 @@ export class Realm {
     return card
   }
 
-  private cardBody({ gid, name, type, seed, blocks, builders, at }: Card): Record<string, unknown> {
-    return { kind: 'world', v: 1, tags: ['world'], world: gid, name, type, seed, terrain: TERRAIN_VERSION, blocks, builders, at }
+  private cardBody({ gid, name, seed, blocks, builders, at }: Card): Record<string, unknown> {
+    return { kind: 'world', v: 1, tags: ['world'], world: gid, name, seed, terrain: TERRAIN_VERSION, blocks, builders, at }
   }
   async saveCard(card: Card): Promise<void> { await this.client!.update(card.doc, this.cardBody(card)) }
 

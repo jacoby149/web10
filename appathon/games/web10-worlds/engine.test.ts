@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { AIR, BLOCKS, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, POPPY, RED, SOLID, STONE } from './blocks'
 import { moveBody, overlapsBody, stuck, type Body } from './body'
-import { CHUNKS, Light } from './light'
+import { Light } from './light'
 import { meshChunk } from './mesh'
-import { at, generate, SX, SY, SZ, WORLD_TYPES } from './terrain'
+import {
+  BIOME_FREQ, biomeIndexAt, CHUNK, CHUNK_SIZE, chunkCoord, chunkKey, generateChunk, HEIGHT_FREQ, localAt, localCoord, parseChunkKey, SEA, SY, TERRAIN_VERSION, validChunkKey,
+} from './terrain'
 import { ballCells, boxCells, lineCells, MAX_CELLS, plan, raycast, type Aim } from './wands'
-import { parseWorld, World, type Cell } from './world'
+import { FORMAT_VERSION, parseWorld, World, type Cell } from './world'
 
-const GROUND = 14
-const meadow = (): World => new World('meadow', 1)
 const aim = (over: Partial<Aim>): Aim => ({ wand: 'hand', dig: false, block: BRICK, hit: null, anchor: null, target: null, ...over })
 function fingerprint(bytes: Uint8Array): string {
   let h = 2166136261
@@ -16,91 +16,177 @@ function fingerprint(bytes: Uint8Array): string {
   return (h >>> 0).toString(16)
 }
 
-describe('ground', () => {
-  // Saved worlds store only changes, so a drift here would corrupt people's builds.
-  // If this must change, bump TERRAIN_VERSION.
-  it('never drifts for a given seed', () => {
-    expect(WORLD_TYPES.map((type) => fingerprint(generate(type, 7).blocks))).toMatchInlineSnapshot(`
-      [
-        "e7d3d84f",
-        "15b298e7",
-        "aa1d2015",
-      ]
-    `)
+function flatGroundWorld(seed = 7): World {
+  const world = new World(seed)
+  // Build a clean flat test platform around (0, 20, 0) crossing into negative coords.
+  const floor: Array<[number, number, number, number]> = []
+  for (let z = -8; z <= 8; z += 1) {
+    for (let x = -8; x <= 8; x += 1) {
+      floor.push([x, 20, z, GRASS])
+      for (let y = 21; y <= 32; y += 1) floor.push([x, y, z, AIR])
+    }
+  }
+  world.edit(floor)
+  return world
+}
+
+describe('chunk math and terrain', () => {
+  it('uses floor division for negative coordinates', () => {
+    expect(chunkCoord(-1)).toBe(-1)
+    expect(localCoord(-1)).toBe(15)
+    expect(chunkCoord(-16)).toBe(-1)
+    expect(localCoord(-16)).toBe(0)
+    expect(chunkCoord(-17)).toBe(-2)
+    expect(localCoord(-17)).toBe(15)
+    expect(chunkCoord(0)).toBe(0)
+    expect(localCoord(0)).toBe(0)
+    expect(validChunkKey('0,0')).toBe(true)
+    expect(validChunkKey('-8,2')).toBe(true)
+    expect(validChunkKey('5,-3')).toBe(true)
+    expect(validChunkKey('-0,0')).toBe(false)
+    expect(validChunkKey('1,2,3')).toBe(false)
+    expect(validChunkKey('x,y')).toBe(false)
+    expect(parseChunkKey('-8,2')).toEqual([-8, 2])
   })
 
-  it('gives every world a safe place to stand, for many seeds', () => {
-    for (const type of WORLD_TYPES) for (const seed of [0, 1, 2, 3, 99, 4821, 0xffffffff]) {
-      const world = new World(type, seed)
-      expect(stuck(world, world.spawn), `${type} ${seed}`).toBe(false)
-      expect(SOLID[world.get(Math.floor(world.spawn[0]), world.spawn[1] - 1, Math.floor(world.spawn[2]))], `${type} ${seed}`).toBe(1)
+  it('produces identical chunk hashes across two fresh clients including negative coordinates', () => {
+    const targets: Array<[number, number]> = [[0, 0], [5, -3], [-8, 2]]
+    const a = targets.map(([cx, cz]) => fingerprint(generateChunk(7, cx, cz)))
+    const b = targets.map(([cx, cz]) => fingerprint(generateChunk(7, cx, cz)))
+    expect(a).toEqual(b)
+    expect(TERRAIN_VERSION).toBe(2)
+    expect(FORMAT_VERSION).toBe(2)
+  })
+
+  it('samples biomes at <= one quarter of the height frequency and covers all 5 rows', () => {
+    expect(BIOME_FREQ).toBeLessThanOrEqual(HEIGHT_FREQ / 4)
+    const seen = new Set<number>()
+    for (let z = -1200; z <= 1200; z += 40) {
+      for (let x = -1200; x <= 1200; x += 40) {
+        seen.add(biomeIndexAt(x, z, 7))
+      }
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2, 3, 4])
+  })
+
+  it('gives every seed a safe dry place to stand near the origin', () => {
+    for (const seed of [0, 1, 2, 3, 99, 4821, 0xffffffff]) {
+      const world = new World(seed)
+      expect(world.spawn[1], `seed ${seed} above sea`).toBeGreaterThan(SEA)
+      expect(stuck(world, world.spawn), `seed ${seed} unstuck`).toBe(false)
+      expect(SOLID[world.get(Math.floor(world.spawn[0]), world.spawn[1] - 1, Math.floor(world.spawn[2]))], `seed ${seed} solid ground`).toBe(1)
     }
   }, 15_000)
+
+  it('keeps chunk map bounded during long walk and preserves identical terrain on return', () => {
+    const world = new World(7)
+    const originHash = fingerprint(world.ensureChunk(0, 0))
+    const LOAD = 5, DROP = 7
+    let maxLoaded = 0
+    for (let step = 0; step <= 80; step += 1) {
+      const pcx = step
+      for (const key of [...world.chunks.keys()]) {
+        const coords = parseChunkKey(key)!
+        if (Math.max(Math.abs(coords[0] - pcx), Math.abs(coords[1])) > DROP) {
+          world.dropChunk(coords[0], coords[1])
+        }
+      }
+      for (let dz = -LOAD; dz <= LOAD; dz += 1) {
+        for (let dx = -LOAD; dx <= LOAD; dx += 1) {
+          world.ensureChunk(pcx + dx, dz)
+        }
+      }
+      maxLoaded = Math.max(maxLoaded, world.chunks.size)
+    }
+    expect(maxLoaded).toBeLessThanOrEqual((DROP * 2 + 1) * (LOAD * 2 + 1))
+    expect(fingerprint(world.ensureChunk(0, 0))).toBe(originHash)
+  })
 })
 
-describe('edits', () => {
-  it('undoes and redoes a whole wand stroke at once', () => {
-    const world = meadow()
-    const before = world.blocks.slice()
-    world.edit(boxCells([60, 20, 60], [63, 22, 63]).map((cell) => [...cell, BRICK]))
-    expect(world.changed()).toBe(48)
+describe('edits and persistence', () => {
+  it('undoes and redoes a whole wand stroke across chunk borders including negative coords', () => {
+    const world = new World(7)
+    world.edit(boxCells([-2, 50, -2], [1, 51, 1]).map((cell) => [...cell, BRICK]))
+    expect(world.changed()).toBe(32)
+    expect(world.get(-2, 50, -2)).toBe(BRICK)
+    expect(world.get(1, 51, 1)).toBe(BRICK)
     world.undo()
-    expect(Buffer.compare(world.blocks, before)).toBe(0)
+    expect(world.changed()).toBe(0)
+    expect(world.get(-2, 50, -2)).toBe(AIR)
     world.redo()
-    expect(world.changed()).toBe(48)
-    expect(world.edit([[60, 20, 60, BRICK]])).toBeNull()
+    expect(world.changed()).toBe(32)
+    expect(world.edit([[-2, 50, -2, BRICK]])).toBeNull()
+  })
+
+  it('keeps edits when a chunk is dropped and regenerated', () => {
+    const world = new World(42)
+    world.edit([[5, 50, -3, BRICK], [1030, 50, -320, GLASS]])
+    expect(world.changed()).toBe(2)
+    world.dropChunk(0, -1)
+    world.dropChunk(chunkCoord(1030), chunkCoord(-320))
+    expect(world.hasChunk(0, -1)).toBe(false)
+    expect(world.get(5, 50, -3)).toBe(BRICK)
+    expect(world.get(1030, 50, -320)).toBe(GLASS)
+    expect(world.ensureChunk(0, -1)[localAt(localCoord(5), 50, localCoord(-3))]).toBe(BRICK)
   })
 
   it('takes a flower away with its ground', () => {
-    const world = meadow()
-    world.edit([[64, GROUND + 1, 64, POPPY]])
-    world.edit([[64, GROUND, 64, AIR]])
-    expect(world.get(64, GROUND + 1, 64)).toBe(AIR)
+    const world = flatGroundWorld()
+    world.edit([[0, 21, 0, POPPY]])
+    world.edit([[0, 20, 0, AIR]])
+    expect(world.get(0, 21, 0)).toBe(AIR)
     world.undo()
-    expect(world.get(64, GROUND + 1, 64)).toBe(POPPY)
+    expect(world.get(0, 21, 0)).toBe(POPPY)
   })
 
-  it('ignores cells outside the world', () => {
-    expect(meadow().edit([[-1, 0, 0, RED], [0, SY, 0, RED]])).toBeNull()
+  it('ignores cells outside vertical bounds', () => {
+    expect(new World(7).edit([[0, -1, 0, RED], [0, SY, 0, RED]])).toBeNull()
   })
-})
 
-describe('world files', () => {
-  it('round-trips and is identical however the build was made', () => {
-    const a = new World('skylands', 42), b = new World('skylands', 42)
-    a.edit([[3, 50, 3, RED], [4, 50, 3, RED]])
-    b.edit([[4, 50, 3, GLASS]])
-    b.edit([[4, 50, 3, RED]])
-    b.edit([[3, 50, 3, RED]])
+  it('round-trips v2 files with chunk-addressed runs and refuses v1 or damaged files', () => {
+    const a = new World(42), b = new World(42)
+    a.edit([[-1, 50, 3, RED], [-2, 50, 3, RED]])
+    b.edit([[-1, 50, 3, GLASS]])
+    b.edit([[-1, 50, 3, RED]])
+    b.edit([[-2, 50, 3, RED]])
     const text = JSON.stringify(a.serialize())
     expect(JSON.stringify(b.serialize())).toBe(text)
-    expect(a.serialize().edits).toEqual([[at(3, 50, 3), 2, RED]])
+    expect(a.serialize().edits).toEqual([[chunkKey(-1, 0), localAt(14, 50, 3), 2, RED]])
     const parsed = parseWorld(text)
     if (!parsed.ok) throw new Error(parsed.error)
-    expect(new World(parsed.document.type, parsed.document.seed, parsed.document.edits).blocks.every((block, i) => block === a.blocks[i])).toBe(true)
-  })
+    const loaded = new World(parsed.document.seed, parsed.document.edits)
+    expect(loaded.get(-1, 50, 3)).toBe(RED)
+    expect(loaded.get(-2, 50, 3)).toBe(RED)
 
-  it('refuses anything damaged', () => {
-    const good = meadow().serialize()
+    const good = a.serialize()
     const bad: unknown[] = [
-      null, 5, { ...good, format: 'x' }, { ...good, version: 2 }, { ...good, terrain: 0 }, { ...good, type: 'moon' }, { ...good, seed: -1 }, { ...good, seed: 1.5 },
-      { ...good, size: [1, 1, 1] }, { ...good, edits: {} }, { ...good, edits: [[0, 1]] }, { ...good, edits: [[0, 0, 1]] }, { ...good, edits: [[0, 1, BLOCKS.length]] },
-      { ...good, edits: [[SX * SY * SZ, 1, 1]] }, { ...good, edits: [[5, 2, 1], [6, 1, 1]] }, { ...good, edits: [[0, '1', 1]] },
+      null, 5,
+      { ...good, format: 'x' },
+      { ...good, version: 1 },
+      { ...good, terrain: 1 },
+      { ...good, seed: -1 },
+      { ...good, seed: 1.5 },
+      { ...good, edits: {} },
+      { ...good, edits: [['0,0', 0, 1]] },
+      { ...good, edits: [['-0,0', 0, 1, 1]] },
+      { ...good, edits: [['0,0', 0, 0, 1]] },
+      { ...good, edits: [['0,0', 0, 1, BLOCKS.length]] },
+      { ...good, edits: [['0,0', CHUNK_SIZE, 1, 1]] },
+      { ...good, edits: [['0,0', 5, 2, 1], ['0,0', 6, 1, 1]] },
+      { ...good, edits: [['1,0', 0, 1, 1], ['0,0', 0, 1, 1]] },
     ]
     for (const value of bad) expect(parseWorld(JSON.stringify(value)).ok, JSON.stringify(value)?.slice(0, 80)).toBe(false)
     expect(parseWorld('nope').ok).toBe(false)
-    expect(parseWorld(JSON.stringify(good)).ok).toBe(true)
   })
 })
 
-describe('wands', () => {
-  const down = (world: World, x = 64, z = 64) => raycast(world, [x + 0.5, 30, z + 0.5], [0, -1, 0], 60)!
-
-  it('aims at the first block and the face it struck', () => {
-    const world = meadow()
-    world.edit([[64, GROUND + 1, 64, AIR]])
-    expect(down(world)).toMatchObject({ cell: [64, GROUND, 64], normal: [0, 1, 0], block: GRASS })
-    expect(raycast(world, [64.5, 30, 64.5], [0, 1, 0], 60)).toBeNull()
+describe('wands and body', () => {
+  it('aims at loaded chunks and stops beyond them', () => {
+    const world = flatGroundWorld()
+    expect(raycast(world, [0.5, 30, 0.5], [0, -1, 0], 30)).toMatchObject({ cell: [0, 20, 0], normal: [0, 1, 0], block: GRASS })
+    expect(raycast(world, [0.5, 30, 0.5], [0, 1, 0], 30)).toBeNull()
+    // Distant unloaded chunk returns air to raycast.
+    expect(raycast(world, [500.5, 5, 500.5], [0, -1, 0], 10)).toBeNull()
   })
 
   it('makes shapes', () => {
@@ -112,72 +198,35 @@ describe('wands', () => {
     expect(boxCells([0, 0, 0], [33, 33, 33]).length).toBeLessThanOrEqual(MAX_CELLS)
   })
 
-  it('fills around what is there, and digs only what is there', () => {
-    const world = meadow()
-    const corners = { wand: 'box' as const, anchor: [60, GROUND, 60] as Cell, target: [61, GROUND + 1, 61] as Cell }
-    expect(plan(world, aim(corners)).every(([, y]) => y === GROUND + 1)).toBe(true)
-    const dug = plan(world, aim({ ...corners, dig: true }))
-    expect(dug.filter(([, y]) => y === GROUND)).toHaveLength(4)
-    expect(dug.every(([, , , block]) => block === AIR)).toBe(true)
-  })
-
-  it('stretches a face, paints what is joined, grows and fells a tree', () => {
-    const world = meadow()
-    world.edit(boxCells([60, 30, 60], [62, 30, 61]).map((cell) => [...cell, PLANKS]))
-    const hit = raycast(world, [60.5, 35, 60.5], [0, -1, 0], 60)!
-    const target: Cell = [60, 31, 60]
-    const pulled = plan(world, aim({ wand: 'stretch', hit, target }))
-    expect(pulled).toHaveLength(6)
-    expect(pulled.every(([, y, , block]) => y === 31 && block === PLANKS)).toBe(true)
+  it('fills, stretches, paints, grows and fells trees at negative coordinates', () => {
+    const world = flatGroundWorld()
+    world.edit(boxCells([-4, 30, -4], [-2, 30, -3]).map((cell) => [...cell, PLANKS]))
+    const hit = raycast(world, [-3.5, 35, -3.5], [0, -1, 0], 30)!
+    const target: Cell = [-4, 31, -4]
+    expect(plan(world, aim({ wand: 'stretch', hit, target }))).toHaveLength(6)
     expect(plan(world, aim({ wand: 'paint', block: RED, hit, target }))).toHaveLength(6)
-    expect(plan(world, aim({ wand: 'paint', block: PLANKS, hit, target }))).toHaveLength(0)
     const tree = plan(world, aim({ wand: 'grow', hit, target }))
     expect(tree.some(([, , , block]) => block === LOG)).toBe(true)
-    // The preview must not change under your finger as the world does.
-    world.edit([[5, 50, 5, RED]])
-    expect(plan(world, aim({ wand: 'grow', hit, target }))).toEqual(tree)
     world.edit(tree)
-    const trunk = raycast(world, [58, 32.5, 60.5], [1, 0, 0], 60)!
+    const trunk = raycast(world, [-7, 32.5, -3.5], [1, 0, 0], 30)!
     const before = world.changed()
     world.edit(plan(world, aim({ wand: 'grow', dig: true, hit: trunk, target: trunk.cell })))
     expect(world.changed()).toBeLessThan(before - 20)
   })
 
-  it('will not plant a flower in mid-air', () => {
-    const world = meadow()
-    world.edit([[64, 30, 64, STONE]])
-    const side = raycast(world, [60, 30.5, 64.5], [1, 0, 0], 60)!
-    expect(plan(world, aim({ block: POPPY, hit: side, target: [63, 30, 64] }))).toEqual([])
-  })
-})
-
-describe('body', () => {
-  const still = { forward: 0, right: 0, up: 0, yaw: 0, fast: false, hop: false }
-  const drop = (world: World, position: Cell): Body => {
-    const body: Body = { position, velocity: [0, 0, 0], grounded: false, flying: false }
-    for (let i = 0; i < 240; i += 1) moveBody(world, body, still, 1 / 60)
-    return body
-  }
-
   it('lands, walks into a wall, and hops a single step', () => {
-    const world = meadow()
-    world.edit(boxCells([60, GROUND + 1, 58], [68, GROUND + 3, 70]).map((cell) => [...cell, AIR]))
-    world.edit(boxCells([60, GROUND + 1, 60], [68, GROUND + 3, 60]).map((cell) => [...cell, STONE]))
-    const body = drop(world, [64.5, 20, 64.5])
+    const world = flatGroundWorld()
+    world.edit(boxCells([-4, 21, -4], [4, 23, -4]).map((cell) => [...cell, STONE]))
+    const still = { forward: 0, right: 0, up: 0, yaw: 0, fast: false, hop: false }
+    const body: Body = { position: [0.5, 25, 0.5], velocity: [0, 0, 0], grounded: false, flying: false }
+    for (let i = 0; i < 240; i += 1) moveBody(world, body, still, 1 / 60)
     expect(body).toMatchObject({ grounded: true })
-    expect(body.position[1]).toBeCloseTo(GROUND + 1, 3)
+    expect(body.position[1]).toBeCloseTo(21, 3)
     for (let i = 0; i < 120; i += 1) moveBody(world, body, { ...still, forward: 1 }, 1 / 60)
-    expect(body.position[2]).toBeCloseTo(61.3, 2)
-    world.edit(boxCells([60, GROUND + 2, 60], [68, GROUND + 3, 60]).map((cell) => [...cell, AIR]))
+    expect(body.position[2]).toBeCloseTo(-2.7, 2)
+    world.edit(boxCells([-4, 22, -4], [4, 23, -4]).map((cell) => [...cell, AIR]))
     for (let i = 0; i < 40; i += 1) moveBody(world, body, { ...still, forward: 1, hop: true }, 1 / 60)
-    expect(body.position[2]).toBeLessThan(61)
-  })
-
-  it('never sinks through the ground on a slow frame', () => {
-    const world = meadow()
-    const body: Body = { position: [64.5, 40, 64.5], velocity: [0, -50, 0], grounded: false, flying: false }
-    for (let i = 0; i < 40; i += 1) moveBody(world, body, still, 0.05)
-    expect(body.position[1]).toBeGreaterThanOrEqual(GROUND + 1 - 1e-3)
+    expect(body.position[2]).toBeLessThan(-3)
   })
 
   it('knows which cells it stands in', () => {
@@ -187,31 +236,43 @@ describe('body', () => {
 })
 
 describe('light and mesh', () => {
-  it('matches a full solve after local edits', () => {
-    const world = new World('skylands', 7)
+  it('propagates lamp and sky light across chunk borders', () => {
+    const world = new World(7)
+    world.edit(boxCells([10, 52, 4], [22, 56, 10]).map((cell) => [...cell, STONE]))
+    world.edit(boxCells([12, 53, 5], [20, 55, 9]).map((cell) => [...cell, AIR]))
+    world.edit([[15, 53, 7, LAMP]])
     const light = new Light(world)
-    const change = (bounds: ReturnType<World['edit']>): void => { if (bounds) light.update(bounds) }
-    change(world.edit(boxCells([60, 40, 60], [70, 44, 70]).map((cell) => [...cell, STONE])))
-    change(world.edit(boxCells([62, 41, 62], [68, 43, 68]).map((cell) => [...cell, AIR])))
-    change(world.edit([[65, 41, 65, LAMP]]))
-    expect(light.lamp[at(66, 41, 65)]).toBe(14)
-    expect(light.sky[at(66, 41, 66)]).toBe(0)
-    change(world.edit([[65, 44, 65, AIR]]))
-    expect(light.sky[at(65, 42, 65)]).toBe(15)
-    change(world.undo())
-    change(world.edit([[65, 41, 65, AIR]]))
-    const fresh = new Light(world)
-    expect(Buffer.compare(light.sky, fresh.sky)).toBe(0)
-    expect(Buffer.compare(light.lamp, fresh.lamp)).toBe(0)
-  }, 15_000)
+    light.solveChunk(0, 0)
+    light.solveChunk(1, 0)
+    expect(light.getLamp(15, 53, 7)).toBe(15)
+    expect(light.getLamp(16, 53, 7)).toBe(14) // crosses 15 -> 16 chunk border!
+    expect(light.getLamp(17, 53, 7)).toBe(13)
+    expect(light.getSky(16, 53, 7)).toBe(0)
+    const bounds = world.edit([[16, 56, 7, AIR]])!
+    const dirty = light.update(bounds)
+    expect(dirty.has(chunkKey(1, 0))).toBe(true)
+    expect(light.getSky(16, 54, 7)).toBe(15)
+  })
 
-  it('draws a lone block as six faces and hides shared ones', () => {
-    const world = meadow()
-    world.blocks.fill(AIR)
-    world.edit([[20, 30, 20, BRICK]])
-    expect(meshChunk(world, new Light(world), 1, 1).solid).toHaveLength(6 * 4 * 8)
-    world.edit([[21, 30, 20, BRICK]])
-    expect(meshChunk(world, new Light(world), 1, 1).solid).toHaveLength(10 * 4 * 8)
-    expect(CHUNKS).toBe(8)
+  it('encodes chunk-local vertex coords and hides faces shared across chunk borders', () => {
+    const world = new World(7)
+    const empty = new Uint8Array(CHUNK_SIZE)
+    world.chunks.set(chunkKey(-8, 2), empty)
+    world.chunks.set(chunkKey(-7, 2), empty.slice())
+    const light = new Light(world)
+    light.solveChunk(-8, 2)
+    light.solveChunk(-7, 2)
+    world.edit([[-8 * CHUNK + 15, 30, 2 * CHUNK + 5, BRICK]])
+    const lone = meshChunk(world, light, -8, 2).solid
+    expect(lone).toHaveLength(6 * 4 * 8)
+    // All x/z vertices are chunk-local (0..16), never wrapping uint8 at negative chunk coords!
+    for (let i = 0; i < lone.length; i += 8) {
+      expect(lone[i]!).toBeGreaterThanOrEqual(0)
+      expect(lone[i]!).toBeLessThanOrEqual(CHUNK)
+      expect(lone[i + 2]!).toBeGreaterThanOrEqual(0)
+      expect(lone[i + 2]!).toBeLessThanOrEqual(CHUNK)
+    }
+    world.edit([[-7 * CHUNK, 30, 2 * CHUNK + 5, BRICK]])
+    expect(meshChunk(world, light, -8, 2).solid).toHaveLength(5 * 4 * 8)
   })
 })

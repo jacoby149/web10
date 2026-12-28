@@ -81,7 +81,7 @@ export class Party {
       const chat = parseChatWire(message.c)
       if (chat) this.hooks.chat(name, chat)
     }
-    if (message.t === 'pose' && Array.isArray(message.p) && message.p.length === 5 && message.p.every((v) => Number.isFinite(v) && Math.abs(v as number) < 10_000)) {
+    if (message.t === 'pose' && Array.isArray(message.p) && message.p.length === 5 && message.p.every((v) => Number.isFinite(v) && Math.abs(v as number) < 1_000_000)) {
       const [x, y, z, yaw, pitch] = message.p as number[]
       const fresh = !this.friends.has(id)
       this.friends.set(id, { name, at: [x!, y!, z!], yaw: yaw!, pitch: pitch!, seen: performance.now() })

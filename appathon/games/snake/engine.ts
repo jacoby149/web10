@@ -6,7 +6,6 @@ export const PIE_STEPS = 45
 export const PIE_EVERY = 5
 
 export type Direction = 'up' | 'down' | 'left' | 'right'
-export type Edges = 'stop' | 'wrap'
 export interface Cell { x: number; y: number }
 
 export interface SnakeState {
@@ -20,7 +19,6 @@ export interface SnakeState {
   pie: (Cell & { left: number }) | null
   eaten: number
   score: number
-  edges: Edges
   status: 'ready' | 'playing' | 'paused' | 'over' | 'won'
 }
 
@@ -39,7 +37,7 @@ export function freeCell(taken: readonly (Cell | null)[], random: () => number):
   return free[Math.floor(random() * free.length)] ?? null
 }
 
-export function createState(edges: Edges = 'stop'): SnakeState {
+export function createState(): SnakeState {
   const y = Math.floor(ROWS / 2)
   return {
     snake: [5, 4, 3, 2].map((x) => ({ x, y })),
@@ -50,7 +48,6 @@ export function createState(edges: Edges = 'stop'): SnakeState {
     pie: null,
     eaten: 0,
     score: 0,
-    edges,
     status: 'ready',
   }
 }
@@ -68,8 +65,7 @@ export function step(state: SnakeState, random: () => number): SnakeState {
   const [next, ...queue] = state.queue
   const direction = next ?? state.direction
   const vector = VECTORS[direction]
-  let head: Cell = { x: state.snake[0]!.x + vector.x, y: state.snake[0]!.y + vector.y }
-  if (state.edges === 'wrap') head = { x: (head.x + COLS) % COLS, y: (head.y + ROWS) % ROWS }
+  const head: Cell = { x: state.snake[0]!.x + vector.x, y: state.snake[0]!.y + vector.y }
 
   const ateFood = same(head, state.food)
   const atePie = same(head, state.pie)

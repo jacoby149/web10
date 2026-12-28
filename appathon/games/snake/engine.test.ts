@@ -27,12 +27,9 @@ describe('Snake rules', () => {
     expect(state.snake).not.toContainEqual(state.food)
   })
 
-  it('ends at the edge, or comes back on the other side', () => {
+  it('ends at the edge', () => {
     const snake = [{ x: COLS - 1, y: 3 }, { x: COLS - 2, y: 3 }]
     expect(step(playing({ snake }), first).status).toBe('over')
-    const wrapped = step(playing({ snake, edges: 'wrap' }), first)
-    expect(wrapped.status).toBe('playing')
-    expect(wrapped.snake[0]).toEqual({ x: 0, y: 3 })
   })
 
   it('may follow its own tail but not bite its body', () => {
