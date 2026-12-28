@@ -1,4 +1,4 @@
-/** web10 sync for the DreamCast RPG save (the only network code in the game).
+/** web10 sync for the Web10 Quest save (the only network code in the game).
  *
  * Opt-in and quiet: until the player taps "Sign in & sync" once, the SDK is
  * never even fetched and nothing leaves the device. After that this device
@@ -204,7 +204,7 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
       }
       set({ kind: 'synced', user: me, at: new Date().toISOString() })
     } catch (error) {
-      console.warn('[dreamcast] web10 sync failed', error)
+      console.warn('[quest] web10 sync failed', error)
       set({ kind: 'error', user: me, message: message(error) })
     }
   }
@@ -216,7 +216,7 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
     try {
       await ensureSdk()
     } catch (error) {
-      console.warn('[dreamcast] web10 SDK unavailable', error)
+      console.warn('[quest] web10 SDK unavailable', error)
       set({ kind: 'error', user: null, message: 'Could not load web10 sign-in.' })
       return
     }
@@ -375,7 +375,7 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
       try {
         docs = await c.read(SAVE_SERVICE, { groups: [groupId], limit: PAGE, order: 'desc' })
       } catch (error) {
-        console.warn('[dreamcast] could not read shared group', groupId, error)
+        console.warn('[quest] could not read shared group', groupId, error)
         continue
       }
       for (const doc of docs) {
@@ -396,7 +396,7 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
     try {
       await ensureSdk()
     } catch (error) {
-      console.warn('[dreamcast] web10 SDK unavailable for visit', error)
+      console.warn('[quest] web10 SDK unavailable for visit', error)
       return { ok: false, kind: 'error', message: 'Could not load web10 to open this world.' }
     }
     const token = sdk!.readTokenCookie()
@@ -451,7 +451,7 @@ export function createCloud(hooks: CloudHooks, deps: CloudDeps = {}): Cloud {
           await push(local)
           set({ kind: 'synced', user: me, at: new Date().toISOString() })
         } catch (error) {
-          console.warn('[dreamcast] web10 save failed', error)
+          console.warn('[quest] web10 save failed', error)
           set({ kind: 'error', user: me, message: message(error) })
         }
       })

@@ -1,4 +1,4 @@
-/** Living 24-minute Minecraft-style day/night world art engine for Diggity Run.
+/** Living 24-minute day/night world art engine for Diggity Run.
  *
  * Pure Canvas 2D painter with zero DOM/network dependencies:
  * - Full 1440-second (24 real minutes) smooth atmospheric cycle across 8 keyframes
@@ -12,7 +12,7 @@
 
 import type { SkyThemeId } from './catalog'
 
-export const DAY_CYCLE_SECONDS = 24 * 60 // Exact Minecraft day/night duration: 24 real minutes.
+export const DAY_CYCLE_SECONDS = 24 * 60 // 24 real minutes.
 
 export interface RGB {
   r: number
@@ -397,7 +397,7 @@ export function sampleSkyPalette(rawPhase: number, themeId: SkyThemeId): SkyPale
   }
 }
 
-/** Convert cycle phase `[0, 1)` to a Minecraft-style 24-hour clock string (0.00 = 06:00). */
+/** Convert cycle phase `[0, 1)` to a 24-hour clock string (0.00 = 06:00). */
 export function formatWorldClock(rawPhase: number): { label: string; isNight: boolean; period: string } {
   const phase = ((rawPhase % 1) + 1) % 1
   const totalMinutes = Math.floor(((phase * 24 + 6) % 24) * 60)
@@ -559,7 +559,7 @@ export function drawLivingWorld(
     ctx.globalAlpha = 1
   }
 
-  // 3. Sun & Moon orbital arcs (true Minecraft-style opposite bodies!)
+  // 3. Sun & Moon orbital arcs (opposite bodies)
   drawCelestialBodies(ctx, W, H, animTime, energy, bands, pal)
 
   // 4. Multi-puff storybook clouds (warm rim-light at sunrise/sunset!)

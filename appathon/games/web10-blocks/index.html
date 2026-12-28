@@ -9,15 +9,15 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-192.png" />
-    <title>Block Blast · web10 games</title>
+    <title>Web10 Blocks · web10 games</title>
     <link rel="stylesheet" href="../../shared/play.css" />
-    <link rel="stylesheet" href="./block-blast.css" />
+    <link rel="stylesheet" href="./web10-blocks.css" />
     <script type="module" src="./game.ts"></script>
   </head>
   <body>
     <header class="bar">
       <a class="brand" href="../">web10 games</a>
-      <h1>Block Blast</h1>
+      <h1>Web10 Blocks</h1>
       <div class="actions">
         <button class="icon" id="bb-mute" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/></svg>
@@ -32,14 +32,14 @@
     </header>
     <main class="stage">
       <div class="stats">
-        <div class="pill">Score <strong id="block-blast-score">0</strong></div>
+        <div class="pill">Score <strong id="blocks-score">0</strong></div>
         <div class="pill best">Best <strong id="bb-best">0</strong></div>
         <div class="combo-pill" id="bb-combo" hidden>Combo ×2</div>
       </div>
       <div class="play-col">
         <div class="fit">
           <div class="board-wrap" id="bb-board-wrap">
-            <canvas id="bb-canvas" width="440" height="440" tabindex="0" aria-label="Block Blast 8 by 8 board"></canvas>
+            <canvas id="bb-canvas" width="440" height="440" tabindex="0" aria-label="Web10 Blocks 8 by 8 board"></canvas>
             <div class="float-pop" id="bb-pop" aria-hidden="true"></div>
             <div class="overlay" id="bb-overlay" hidden>
               <div class="card">

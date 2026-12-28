@@ -98,7 +98,7 @@ export const MADLIB_REWARDS: readonly string[] = [
   'permanent VIP access to the campfire',
   'a hand-drawn medal and serious power',
   'the respect of every pot in town',
-  'a big chest of Borderlands-grade nonsense',
+  'a big chest of top-grade nonsense',
   'the right to roast the villain in chat',
   'triple bragging rights on your web10 save',
   'a rare artifact forged in pure chaos',

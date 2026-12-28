@@ -3,14 +3,14 @@ import {
   BOARD_SIZE,
   SHAPE_POOL,
   canPlace,
-  createBlockBlastState,
+  createBlocksState,
   placePiece,
   previewClears,
 } from './engine'
 
-describe('block-blast engine', () => {
+describe('web10-blocks engine', () => {
   it('creates an empty 8x8 board with 3 tray pieces', () => {
-    const state = createBlockBlastState(100, 42)
+    const state = createBlocksState(100, 42)
     expect(state.board).toHaveLength(BOARD_SIZE)
     expect(state.board[0]).toHaveLength(BOARD_SIZE)
     expect(state.tray).toHaveLength(3)
@@ -18,7 +18,7 @@ describe('block-blast engine', () => {
   })
 
   it('rejects out-of-bounds or overlapping placements', () => {
-    const state = createBlockBlastState(0, 7)
+    const state = createBlocksState(0, 7)
     const sq3 = SHAPE_POOL.find((p) => p.id === 'sq3')!
     state.tray[0] = { piece: sq3, used: false }
     expect(canPlace(state.board, sq3, 6, 0)).toBe(false)
@@ -30,7 +30,7 @@ describe('block-blast engine', () => {
   })
 
   it('previews and clears simultaneous row + column with combo bonus', () => {
-    const state = createBlockBlastState(0, 123)
+    const state = createBlocksState(0, 123)
     const dot = SHAPE_POOL.find((p) => p.id === 'dot')!
     for (let c = 1; c < BOARD_SIZE; c += 1) state.board[0]![c] = 2
     for (let r = 1; r < BOARD_SIZE; r += 1) state.board[r]![0] = 3
@@ -50,7 +50,7 @@ describe('block-blast engine', () => {
   })
 
   it('refills tray after all 3 pieces are placed and detects true game over', () => {
-    const state = createBlockBlastState(0, 55)
+    const state = createBlocksState(0, 55)
     const dot = SHAPE_POOL.find((p) => p.id === 'dot')!
     state.tray = [
       { piece: dot, used: false },

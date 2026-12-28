@@ -1,4 +1,4 @@
-/** Borderlands × WoW procedural loot permutation engine (pure — no DOM, no network).
+/** Procedural loot permutation engine (pure — no DOM, no network).
  *
  * Multiplies Weapon Archetype × Manufacturer × Element × Rarity × Wild Red-Text Affix
  * across all 10 equipment slots and 10 stats. Every weapon changes real-time combat!
@@ -37,7 +37,7 @@ export const SLOT_PRIMARY_STAT: Record<SlotKey, StatKey> = {
   staff: 'destruction', helmet: 'health', chestplate: 'defense', ring: 'fortune', boots: 'speed',
 }
 
-/** WoW / Borderlands rarity ladder: Common → Uncommon → Rare → Epic → Legendary → Mythic. */
+/** Rarity ladder: Common → Uncommon → Rare → Epic → Legendary → Mythic. */
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'mythic'
 
 export const RARITY_ORDER: readonly Rarity[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic']
@@ -175,7 +175,7 @@ export const AFFIX_META: Record<AffixId, { prefix: string; redText: string }> = 
   split: { prefix: 'Fractal', redText: 'Two shots for the price of one crime.' },
   vampiric: { prefix: 'Leeching', redText: 'Tastes suspiciously like tomato soup.' },
   nova_kill: { prefix: 'Volcanic', redText: 'Every KO throws a tiny party.' },
-  hero_beam: { prefix: 'Radiant', redText: 'It is dangerous to go alone... zap.' },
+  hero_beam: { prefix: 'Radiant', redText: 'Best served at full health.' },
   dash_mine: { prefix: 'Trapper', redText: 'Leave a surprise in your dust.' },
   reflect: { prefix: 'Mirror', redText: 'No u.' },
   homing: { prefix: 'Seeking', redText: 'Good luck dodging that.' },
@@ -195,13 +195,13 @@ export interface Item {
   rarity: Rarity
   name: string
   stats: Partial<Record<StatKey, number>>
-  /** Borderlands-style combat metadata (optional for backward compatibility with v1 saves). */
+  /** Combat metadata (optional for backward compatibility with v1 saves). */
   kind?: WeaponKind
   element?: ElementType
   manufacturer?: Manufacturer
   affix?: AffixId
   redText?: string
-  /** Whether this item can be equipped into the active Zelda A / B slots. */
+  /** Whether this item can be equipped into the active A / B slots. */
   equippableAB?: boolean
 }
 
@@ -306,13 +306,13 @@ export function itemPower(item: Item): number {
   return total
 }
 
-export function makeStarterLoadout(heroClass: 'saiyan' | 'alien', rng: () => number): {
+export function makeStarterLoadout(heroClass: 'ranger' | 'alien', rng: () => number): {
   slotA: Item
   slotB: Item
   bag: Item[]
 } {
-  if (heroClass === 'saiyan') {
-    const slotA = generateItem('starter-saiyan-blade', 'sword', 1, rng, 'uncommon', {
+  if (heroClass === 'ranger') {
+    const slotA = generateItem('starter-ranger-blade', 'sword', 1, rng, 'uncommon', {
       kind: 'blade',
       element: 'incendiary',
       manufacturer: 'brute',
@@ -320,7 +320,7 @@ export function makeStarterLoadout(heroClass: 'saiyan' | 'alien', rng: () => num
     })
     slotA.name = 'Golden Energy Blade'
     slotA.redText = 'Hold A for a spinning aura slash!'
-    const slotB = generateItem('starter-saiyan-blaster', 'staff', 1, rng, 'uncommon', {
+    const slotB = generateItem('starter-ranger-blaster', 'staff', 1, rng, 'uncommon', {
       kind: 'blaster',
       element: 'shock',
       manufacturer: 'hyper',

@@ -1,5 +1,5 @@
 /**
- * Hand-crafted 16-bit SNES/NES pixel-art sprites & tiles (Zelda ALttP / Crystalis / Soul Blazer style).
+ * Hand-crafted 16-bit-era pixel-art sprites & tiles.
  * Every matrix uses hue-shifted color ramps with dark tinted selective outlines — never pure black MS-Paint strokes.
  */
 
@@ -33,10 +33,10 @@ function bakeMatrix(def: SpriteDef): HTMLCanvasElement {
 }
 
 // ---------------------------------------------------------------------------
-// Heroes — 16×22 true 3/4 top-down JRPG proportions (ALttP / Soul Blazer vibe)
+// Heroes — 16×22 true 3/4 top-down proportions
 // ---------------------------------------------------------------------------
 
-const SAIYAN_PAL: Palette = {
+const RANGER_PAL: Palette = {
   o: '#1a1426', // deep plum-ink outline
   H: '#fff4a3', // bright hair highlight
   h: '#f7c931', // golden hair mid
@@ -58,7 +58,7 @@ const SAIYAN_PAL: Palette = {
   K: '#211411', // boot shadow
 }
 
-const SAIYAN_ROWS_A: string[] = [
+const RANGER_ROWS_A: string[] = [
   '..o..o...o...o..',
   '.oHo.oHooHo.oHo.',
   '.ohhoHhhHhhohho.',
@@ -83,7 +83,7 @@ const SAIYAN_ROWS_A: string[] = [
   '....oo....oo....',
 ]
 
-const SAIYAN_ROWS_B: string[] = [
+const RANGER_ROWS_B: string[] = [
   '..o..o...o...o..',
   '.oHo.oHooHo.oHo.',
   '.ohhoHhhHhhohho.',
@@ -188,7 +188,7 @@ export const HERO_W = 16
 export const HERO_H = 22
 const BLANK_ROW = '................'
 
-const SAIYAN_SIDE_HEAD: string[] = [
+const RANGER_SIDE_HEAD: string[] = [
   '....o..o..o.....',
   '...oHo.oHoHo....',
   '..oHhooHhhHho...',
@@ -204,7 +204,7 @@ const SAIYAN_SIDE_HEAD: string[] = [
 ]
 
 // Near arm hangs, legs together.
-const SAIYAN_SIDE_TORSO_PASS: string[] = [
+const RANGER_SIDE_TORSO_PASS: string[] = [
   '.....oSSSo......',
   '....orrbbBRo....',
   '....orRbbBRo....',
@@ -213,7 +213,7 @@ const SAIYAN_SIDE_TORSO_PASS: string[] = [
   '....oRrrrrRo....',
 ]
 // Near arm swings back, far arm forward (contact A).
-const SAIYAN_SIDE_TORSO_A: string[] = [
+const RANGER_SIDE_TORSO_A: string[] = [
   '.....oSSSo......',
   '....orrbbBRo....',
   '...orRrbbBRoRo..',
@@ -222,25 +222,25 @@ const SAIYAN_SIDE_TORSO_A: string[] = [
   '..o.oRrrrrRo.o..',
 ]
 // Contact B swaps the arms: the same torso mirrored (the neck stays under the head).
-const SAIYAN_SIDE_TORSO_B: string[] = [
-  SAIYAN_SIDE_TORSO_A[0]!,
-  ...SAIYAN_SIDE_TORSO_A.slice(1).map((row) => [...row].reverse().join('')),
+const RANGER_SIDE_TORSO_B: string[] = [
+  RANGER_SIDE_TORSO_A[0]!,
+  ...RANGER_SIDE_TORSO_A.slice(1).map((row) => [...row].reverse().join('')),
 ]
 
-const SAIYAN_SIDE_LEGS_PASS: string[] = [
+const RANGER_SIDE_LEGS_PASS: string[] = [
   '.....oRrrRo.....',
   '.....okKKo......',
   '.....oKKKKo.....',
   '......oooooo....',
 ]
 // Front (near) leg reaches right, back leg trails left.
-const SAIYAN_SIDE_LEGS_A: string[] = [
+const RANGER_SIDE_LEGS_A: string[] = [
   '....oRrRoRrRo...',
   '...okKo..okKKo..',
   '..oKKKo...oKKKKo',
 ]
 // Mirror of A: near leg back, far leg forward.
-const SAIYAN_SIDE_LEGS_B: string[] = [
+const RANGER_SIDE_LEGS_B: string[] = [
   '....oRrRoRrRo...',
   '..okKo...okKKo..',
   '.oKKKo....oKKKKo',
@@ -309,24 +309,24 @@ const stride = (head: string[], torso: string[], legs: string[], dip: boolean): 
   dip ? [BLANK_ROW, ...head, ...torso, ...legs] : [...head, ...torso, ...legs]
 
 /** Frames in cycle order: [contact A, passing/idle, contact B]. */
-export const SAIYAN_SIDE_ROWS: string[][] = [
-  stride(SAIYAN_SIDE_HEAD, SAIYAN_SIDE_TORSO_A, SAIYAN_SIDE_LEGS_A, true),
-  stride(SAIYAN_SIDE_HEAD, SAIYAN_SIDE_TORSO_PASS, SAIYAN_SIDE_LEGS_PASS, false),
-  stride(SAIYAN_SIDE_HEAD, SAIYAN_SIDE_TORSO_B, SAIYAN_SIDE_LEGS_B, true),
+export const RANGER_SIDE_ROWS: string[][] = [
+  stride(RANGER_SIDE_HEAD, RANGER_SIDE_TORSO_A, RANGER_SIDE_LEGS_A, true),
+  stride(RANGER_SIDE_HEAD, RANGER_SIDE_TORSO_PASS, RANGER_SIDE_LEGS_PASS, false),
+  stride(RANGER_SIDE_HEAD, RANGER_SIDE_TORSO_B, RANGER_SIDE_LEGS_B, true),
 ]
 export const ALIEN_SIDE_ROWS: string[][] = [
   stride(ALIEN_SIDE_HEAD, ALIEN_SIDE_TORSO_A, ALIEN_SIDE_LEGS_A, true),
   stride(ALIEN_SIDE_HEAD, ALIEN_SIDE_TORSO_PASS, ALIEN_SIDE_LEGS_PASS, false),
   stride(ALIEN_SIDE_HEAD, ALIEN_SIDE_TORSO_B, ALIEN_SIDE_LEGS_B, true),
 ]
-export const SIDE_PALETTES: Record<'saiyan' | 'alien', Palette> = { saiyan: SAIYAN_PAL, alien: ALIEN_PAL }
+export const SIDE_PALETTES: Record<'ranger' | 'alien', Palette> = { ranger: RANGER_PAL, alien: ALIEN_PAL }
 
 // ---------------------------------------------------------------------------
 // Back-profile walk-UP cycle — same 16×22 grids & palettes, facing AWAY.
 // Cycle: [left-step A, idle/passing, right-step B]. Head dips 1px on steps.
 // ---------------------------------------------------------------------------
 
-const SAIYAN_BACK_HEAD: string[] = [
+const RANGER_BACK_HEAD: string[] = [
   '..o..o...o...o..',
   '.oHo.oHooHo.oHo.',
   '.ohhoHhhHhhohho.',
@@ -341,7 +341,7 @@ const SAIYAN_BACK_HEAD: string[] = [
   '...ooPPPPPPoo...',
 ]
 
-const SAIYAN_BACK_TORSO_PASS: string[] = [
+const RANGER_BACK_TORSO_PASS: string[] = [
   '..oRbbBggBbbRo..',
   '.orRbbbbbbbbRro.',
   '.orRBBBBBBBBRro.',
@@ -349,7 +349,7 @@ const SAIYAN_BACK_TORSO_PASS: string[] = [
   '..oRbbbggbbbRo..',
   '..oRrrrrrrrrRo..',
 ]
-const SAIYAN_BACK_TORSO_A: string[] = [
+const RANGER_BACK_TORSO_A: string[] = [
   '..oRbbBggBbbRo..',
   '.osRbbbbbbbbRro.',
   '.orRBBBBBBBBRro.',
@@ -357,7 +357,7 @@ const SAIYAN_BACK_TORSO_A: string[] = [
   '..oRbbbggbbbRo..',
   '..oRrrrrrrrrRo..',
 ]
-const SAIYAN_BACK_TORSO_B: string[] = [
+const RANGER_BACK_TORSO_B: string[] = [
   '..oRbbBggBbbRo..',
   '.orRbbbbbbbbRso.',
   '.orRBBBBBBBBRro.',
@@ -366,18 +366,18 @@ const SAIYAN_BACK_TORSO_B: string[] = [
   '..oRrrrrrrrrRo..',
 ]
 
-const SAIYAN_BACK_LEGS_PASS: string[] = [
+const RANGER_BACK_LEGS_PASS: string[] = [
   '...oRrr..rrRo...',
   '...okKo..okKo...',
   '...oKKo..oKKo...',
   '....oo....oo....',
 ]
-const SAIYAN_BACK_LEGS_A: string[] = [
+const RANGER_BACK_LEGS_A: string[] = [
   '...okKo..rrRo...',
   '...oKKo..okKo...',
   '....oo...oKKo...',
 ]
-const SAIYAN_BACK_LEGS_B: string[] = [
+const RANGER_BACK_LEGS_B: string[] = [
   '...oRrr..okKo...',
   '...okKo..oKKo...',
   '...oKKo...oo....',
@@ -446,17 +446,17 @@ const ALIEN_BACK_LEGS_B: string[] = [
 const fixAlienRow = (row: string) => row.replaceAll('s', 'g')
 
 /** Back-facing frames in cycle order: [step A, passing/idle, step B]. */
-export const SAIYAN_BACK_ROWS: string[][] = [
-  stride(SAIYAN_BACK_HEAD, SAIYAN_BACK_TORSO_A, SAIYAN_BACK_LEGS_A, true),
-  stride(SAIYAN_BACK_HEAD, SAIYAN_BACK_TORSO_PASS, SAIYAN_BACK_LEGS_PASS, false),
-  stride(SAIYAN_BACK_HEAD, SAIYAN_BACK_TORSO_B, SAIYAN_BACK_LEGS_B, true),
+export const RANGER_BACK_ROWS: string[][] = [
+  stride(RANGER_BACK_HEAD, RANGER_BACK_TORSO_A, RANGER_BACK_LEGS_A, true),
+  stride(RANGER_BACK_HEAD, RANGER_BACK_TORSO_PASS, RANGER_BACK_LEGS_PASS, false),
+  stride(RANGER_BACK_HEAD, RANGER_BACK_TORSO_B, RANGER_BACK_LEGS_B, true),
 ]
 export const ALIEN_BACK_ROWS: string[][] = [
   stride(ALIEN_BACK_HEAD, ALIEN_BACK_TORSO_A.map(fixAlienRow), ALIEN_BACK_LEGS_A, true),
   stride(ALIEN_BACK_HEAD, ALIEN_BACK_TORSO_PASS, ALIEN_BACK_LEGS_PASS, false),
   stride(ALIEN_BACK_HEAD, ALIEN_BACK_TORSO_B.map(fixAlienRow), ALIEN_BACK_LEGS_B, true),
 ]
-export const BACK_PALETTES: Record<'saiyan' | 'alien', Palette> = { saiyan: SAIYAN_PAL, alien: ALIEN_PAL }
+export const BACK_PALETTES: Record<'ranger' | 'alien', Palette> = { ranger: RANGER_PAL, alien: ALIEN_PAL }
 
 // ---------------------------------------------------------------------------
 // Enemies — authentic 16-bit monster design
@@ -605,7 +605,7 @@ const WARDEN_ROWS: string[] = [
 ]
 
 // ---------------------------------------------------------------------------
-// Villagers — cozy Soul Blazer / ALttP townsfolk (16×20)
+// Villagers — cozy townsfolk (16×20)
 // ---------------------------------------------------------------------------
 
 function makeVillagerDef(tunicLight: string, tunicDark: string, hair: string, hat?: string): SpriteDef {
@@ -1408,13 +1408,13 @@ function makeAlchemyTile(): HTMLCanvasElement {
 }
 
 export interface SpriteAtlas {
-  saiyan: [HTMLCanvasElement, HTMLCanvasElement]
+  ranger: [HTMLCanvasElement, HTMLCanvasElement]
   alien: [HTMLCanvasElement, HTMLCanvasElement]
   /** Side-profile stride frames [contact A, passing/idle, contact B], facing right. */
-  saiyanSide: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
+  rangerSide: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
   alienSide: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
   /** Back-facing walk-up stride frames [step A, passing/idle, step B]. */
-  saiyanBack: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
+  rangerBack: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
   alienBack: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
   enemies: Record<'slime' | 'bandit' | 'cultist' | 'knight' | 'warden' | 'bat' | 'turret' | 'mimic' | 'goblin', HTMLCanvasElement>
   villagers: Record<'Elder' | 'Smith' | 'Healer' | 'Scout', HTMLCanvasElement>
@@ -1479,17 +1479,17 @@ export function getAtlas(): SpriteAtlas {
   })
 
   cached = {
-    saiyan: [
-      bakeMatrix({ rows: SAIYAN_ROWS_A, palette: SAIYAN_PAL }),
-      bakeMatrix({ rows: SAIYAN_ROWS_B, palette: SAIYAN_PAL }),
+    ranger: [
+      bakeMatrix({ rows: RANGER_ROWS_A, palette: RANGER_PAL }),
+      bakeMatrix({ rows: RANGER_ROWS_B, palette: RANGER_PAL }),
     ],
     alien: [
       bakeMatrix({ rows: ALIEN_ROWS_A, palette: ALIEN_PAL }),
       bakeMatrix({ rows: ALIEN_ROWS_B, palette: ALIEN_PAL }),
     ],
-    saiyanSide: SAIYAN_SIDE_ROWS.map((rows) => bakeMatrix({ rows, palette: SAIYAN_PAL })) as SpriteAtlas['saiyanSide'],
+    rangerSide: RANGER_SIDE_ROWS.map((rows) => bakeMatrix({ rows, palette: RANGER_PAL })) as SpriteAtlas['rangerSide'],
     alienSide: ALIEN_SIDE_ROWS.map((rows) => bakeMatrix({ rows, palette: ALIEN_PAL })) as SpriteAtlas['alienSide'],
-    saiyanBack: SAIYAN_BACK_ROWS.map((rows) => bakeMatrix({ rows, palette: SAIYAN_PAL })) as SpriteAtlas['saiyanBack'],
+    rangerBack: RANGER_BACK_ROWS.map((rows) => bakeMatrix({ rows, palette: RANGER_PAL })) as SpriteAtlas['rangerBack'],
     alienBack: ALIEN_BACK_ROWS.map((rows) => bakeMatrix({ rows, palette: ALIEN_PAL })) as SpriteAtlas['alienBack'],
     enemies: {
       slime: bakeMatrix({ rows: SLIME_ROWS, palette: SLIME_PAL }),

@@ -1,4 +1,4 @@
-/** Pure Block Blast 8x8 polyomino tray, placement, clearing, combo, and game-over engine. */
+/** Pure Web10 Blocks 8x8 polyomino tray, placement, clearing, combo, and game-over engine. */
 
 export const BOARD_SIZE = 8
 export const TRAY_SIZE = 3
@@ -18,7 +18,7 @@ export interface TraySlot {
   used: boolean
 }
 
-export interface BlockBlastState {
+export interface BlocksState {
   board: CellColor[][]
   tray: TraySlot[]
   score: number
@@ -165,19 +165,19 @@ export function previewClears(
   return { rows, cols }
 }
 
-export function hasAnyLegalMove(state: BlockBlastState): boolean {
+export function hasAnyLegalMove(state: BlocksState): boolean {
   for (const slot of state.tray) {
     if (!slot.used && slot.piece && canPlaceAnywhere(state.board, slot.piece)) return true
   }
   return false
 }
 
-export function refillTray(state: BlockBlastState): void {
+export function refillTray(state: BlocksState): void {
   state.tray = Array.from({ length: TRAY_SIZE }, () => ({ piece: pickRandomShape(state), used: false }))
 }
 
-export function createBlockBlastState(best = 0, seed = Date.now() >>> 0): BlockBlastState {
-  const state: BlockBlastState = {
+export function createBlocksState(best = 0, seed = Date.now() >>> 0): BlocksState {
+  const state: BlocksState = {
     board: emptyBoard(),
     tray: [],
     score: 0,
@@ -193,7 +193,7 @@ export function createBlockBlastState(best = 0, seed = Date.now() >>> 0): BlockB
   return state
 }
 
-export function placePiece(state: BlockBlastState, slotIndex: number, row: number, col: number): PlacementResult {
+export function placePiece(state: BlocksState, slotIndex: number, row: number, col: number): PlacementResult {
   const fail: PlacementResult = {
     placed: false, clearedRows: [], clearedCols: [], totalLines: 0, points: 0, combo: state.combo, refilled: false, gameOver: state.over,
   }

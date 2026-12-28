@@ -1,4 +1,4 @@
-/** DreamCast RPG save document v2 (pure — no DOM, no network).
+/** Web10 Quest save document v2 (pure — no DOM, no network).
  *
  * One versioned JSON document per world, stored in the generic web10 service
  * `web10_dreamcast_worlds` (D60: the node learns nothing about RPGs).
@@ -35,6 +35,7 @@ import {
 } from './engine'
 import { WORLD_MUTATORS, type MutatorId } from './zones'
 
+// Storage names predate the Web10 Quest rename. Changing them would orphan saves, grants and share links.
 export const SAVE_SERVICE = 'web10_dreamcast_worlds'
 export const SAVE_SCHEMA_VERSION = 2
 export const LOCAL_SAVE_KEY = 'web10-dreamcast-rpg:save:v1'
@@ -209,7 +210,9 @@ export function parseWorldSave(raw: unknown): WorldSave | null {
 
   const h = raw.hero
   if (!isObj(h)) return null
-  if (h.heroClass !== 'saiyan' && h.heroClass !== 'alien') return null
+  // The Ranger was stored as 'saiyan' before 6.85.0; those saves must keep loading.
+  const heroClass: HeroClass | null = h.heroClass === 'ranger' || h.heroClass === 'saiyan' ? 'ranger' : h.heroClass === 'alien' ? 'alien' : null
+  if (!heroClass) return null
   if (h.facing !== 'left' && h.facing !== 'right') return null
   if (!int(h.playerX) || !int(h.playerY) || !int(h.level) || h.level < 1) return null
   if (!int(h.xp) || h.xp < 0 || !int(h.kills) || h.kills < 0) return null
@@ -232,7 +235,7 @@ export function parseWorldSave(raw: unknown): WorldSave | null {
   const usedShrineKeys = parseKeys(d.usedShrineKeys)
   if (!villagesFound || !defeatedKeys || !openedChestKeys || !metVillagerKeys || !usedShrineKeys) return null
 
-  const defaults = createInitialState(h.heroClass, raw.seed, raw.world_id)
+  const defaults = createInitialState(heroClass, raw.seed, raw.world_id)
   const worldTier = version === 2 && int(raw.world_tier) && raw.world_tier >= 1 ? raw.world_tier : 1
   const mutators: MutatorId[] = version === 2 && Array.isArray(raw.mutators)
     ? raw.mutators.filter((m): m is MutatorId => typeof m === 'string' && VALID_MUTATORS.has(m))
@@ -257,7 +260,7 @@ export function parseWorldSave(raw: unknown): WorldSave | null {
     mutators,
     owner,
     hero: {
-      heroClass: h.heroClass,
+      heroClass,
       playerX: h.playerX,
       playerY: h.playerY,
       facing: h.facing,
@@ -383,7 +386,7 @@ export function decideSync(local: WorldSave | null, remotes: readonly WorldSave[
 }
 
 export function describeSave(save: WorldSave): string {
-  const hero = save.hero.heroClass === 'saiyan' ? 'Saiyan' : 'Alien'
+  const hero = save.hero.heroClass === 'ranger' ? 'Ranger' : 'Alien'
   const when = new Date(save.updated_at)
   const stamp = Number.isNaN(when.getTime()) ? '' : ` · ${when.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
   const vaults = save.world_deltas.clearedDungeonIds.length

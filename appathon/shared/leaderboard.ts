@@ -151,10 +151,6 @@ export const GAMES: Record<string, GameScoreConfig> = {
       return score !== null && score > 0 ? { score, mode: snakeMode() } : null
     },
   },
-  tetris: {
-    slug: 'tetris', label: 'Tetris', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#tetris-score'); return score !== null && score > 0 ? { score } : null },
-  },
   'brick-breaker': {
     slug: 'brick-breaker', label: 'Brick Breaker', unit: 'pts', direction: 'desc',
     read: () => { const score = intFrom('#breaker-score'); return score !== null && score > 0 ? { score } : null },
@@ -255,9 +251,10 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'stack', label: 'Stack', unit: 'pts', direction: 'desc',
     read: () => { const score = intFrom('#stack-score'); return score !== null && score > 0 ? { score } : null },
   },
-  'block-blast': {
-    slug: 'block-blast', label: 'Block Blast', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#block-blast-score'); return score !== null && score > 0 ? { score } : null },
+  'web10-blocks': {
+    // Existing scores are stored under this id, so it outlives the rename.
+    slug: 'block-blast', label: 'Web10 Blocks', unit: 'pts', direction: 'desc',
+    read: () => { const score = intFrom('#blocks-score'); return score !== null && score > 0 ? { score } : null },
   },
   'web10-paintball': {
     slug: 'web10-paintball', label: 'web10 paintball', unit: 'pts', direction: 'desc',

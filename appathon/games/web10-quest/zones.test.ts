@@ -8,7 +8,7 @@ import {
   rollWorldMutators,
 } from './zones'
 
-describe('DreamCast RPG 8-Dungeon Zelda generator & interiors', () => {
+describe('Web10 Quest 8-Dungeon generator & interiors', () => {
   it('places 8 Vault entrances around spawn and every single dungeon is BFS-solvable', () => {
     const entrances = getDungeonEntrances(20150126, 1)
     expect(entrances).toHaveLength(8)
@@ -39,7 +39,7 @@ describe('DreamCast RPG 8-Dungeon Zelda generator & interiors', () => {
     expect(isReachable(cellar, cellar.spawnX, cellar.spawnY, 8.5, 2, false, true)).toBe(true)
   })
 
-  it('stacks Mayhem mutators starting in World 2', () => {
+  it('stacks World mutators starting in World 2', () => {
     expect(rollWorldMutators(20150126, 1)).toEqual([])
     expect(rollWorldMutators(20150126, 2).length).toBeGreaterThanOrEqual(2)
     expect(rollWorldMutators(20150126, 5)).toHaveLength(3)

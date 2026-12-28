@@ -151,12 +151,12 @@ function makeMemoryNode(initialUser: WorldOwner | null, opts?: { approved?: bool
   }
 }
 
-describe('DreamCast RPG cloud sharing & visiting', () => {
+describe('Web10 Quest cloud sharing & visiting', () => {
   const ALICE: WorldOwner = { username: 'alice', provider: 'api.localhost' }
   const BOB: WorldOwner = { username: 'bob', provider: 'api.localhost' }
 
   const makeSave = (owner: WorldOwner, id: string, iso = '2026-12-27T12:00:00Z') => {
-    const s = createInitialState('saiyan', 4242, id)
+    const s = createInitialState('ranger', 4242, id)
     s.openedChestKeys.add('chest-9')
     return serializeWorld(s, owner, new Date(iso))
   }

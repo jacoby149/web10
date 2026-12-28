@@ -1,8 +1,8 @@
 {
   "contract_version": "appathon-local-game-0.1",
-  "app": "DreamCast RPG",
+  "app": "Web10 Quest",
   "status": "local-playable-game",
-  "purpose": "Real-time 2D Zelda × Borderlands pixel RPG: smooth 4-direction movement (including walk-up back sprites), swappable A/B weapons with hold-to-charge spin attacks and elemental combos, enterable village houses and secret cellars, endless 8-dungeon Vault worlds with Rift Gate progression and stacked Mayhem mutators, 6-tier WoW/Borderlands loot, and a 729M-combo Mad-Libs questline.",
+  "purpose": "Real-time 2D pixel adventure: smooth 4-direction movement (including walk-up back sprites), swappable A/B weapons with hold-to-charge spin attacks and elemental combos, enterable village houses and secret cellars, endless 8-dungeon Vault worlds with Rift Gate progression and stacked world mutators, 6-tier loot, and a 729M-combo Mad-Libs questline.",
   "network_access": "user-initiated",
   "persistence": "save-in-this-browser-and-optional-web10-sync",
   "capabilities": [
@@ -25,7 +25,7 @@
     "Link sharing (anyone viewer) is opt-in via the switch in the Share dialog; copying a link never makes a private world public.",
     "Visiting another player's world (?visit=<docId>) is strictly read-only: visitors walk through overworld, houses, and dungeons without fighting, breaking pots, looting, modifying localStorage, or writing to web10.",
     "When this device and web10 hold different adventures, the player chooses which to keep; neither is overwritten silently.",
-    "DreamCast RPG has no public leaderboard: the save is private progress, not a high score.",
+    "Web10 Quest has no public leaderboard: the save is private progress, not a high score.",
     "Restart discards the current run only after confirmation."
   ]
 }

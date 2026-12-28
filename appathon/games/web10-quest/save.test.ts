@@ -48,7 +48,7 @@ function playedState(): DreamState {
   return s
 }
 
-describe('DreamCast RPG save document v2 (with v1 upgrade)', () => {
+describe('Web10 Quest save document v2 (with v1 upgrade)', () => {
   it('saves v2 schema with World tier, mutators, A/B loadout, bag, and dungeon deltas', () => {
     const save = serializeWorld(playedState(), { username: 'alice', provider: 'api.web10.app' }, new Date('2026-12-27T10:00:00Z'))
     expect(save.schema_version).toBe(2)
@@ -60,8 +60,17 @@ describe('DreamCast RPG save document v2 (with v1 upgrade)', () => {
     expect(SAVE_SERVICE).toBe('web10_dreamcast_worlds')
   })
 
+  it('loads saves written before the Ranger was renamed, with progress intact', () => {
+    const save = JSON.parse(JSON.stringify(serializeWorld(createInitialState('ranger', 424242, 'world-ranger', 2))))
+    const old = structuredClone(save) as unknown as { hero: { heroClass: string } }
+    old.hero.heroClass = 'saiyan'
+    expect(parseWorldSave(old)).toEqual(save)
+    old.hero.heroClass = 'wizard'
+    expect(parseWorldSave(old)).toBeNull()
+  })
+
   it('auto-upgrades legacy v1 saves cleanly without losing progress', () => {
-    const base = serializeWorld(createInitialState('saiyan', 123, 'legacy-world', 1))
+    const base = serializeWorld(createInitialState('ranger', 123, 'legacy-world', 1))
     const v1 = {
       schema_version: 1,
       world_id: base.world_id,
@@ -149,9 +158,9 @@ describe('DreamCast RPG save document v2 (with v1 upgrade)', () => {
   })
 })
 
-describe('DreamCast RPG sync, share, and visit helpers', () => {
+describe('Web10 Quest sync, share, and visit helpers', () => {
   const at = (iso: string, mutate?: (s: DreamState) => void, world = 'world-abc'): WorldSave => {
-    const s = createInitialState('saiyan', 99, world)
+    const s = createInitialState('ranger', 99, world)
     mutate?.(s)
     return serializeWorld(s, null, new Date(iso))
   }
@@ -169,7 +178,7 @@ describe('DreamCast RPG sync, share, and visit helpers', () => {
   })
 
   it('formats save descriptions with World tier and Vault count', () => {
-    expect(describeSave(at(T1, kills(3)))).toMatch(/^Saiyan Lv\.1 · W1 \(0\/8\) · 3 KO/)
+    expect(describeSave(at(T1, kills(3)))).toMatch(/^Ranger Lv\.1 · W1 \(0\/8\) · 3 KO/)
     expect(SAVE_SCHEMA_VERSION).toBe(2)
   })
 

@@ -5,7 +5,7 @@ import {
   type PieceShape,
   canPlace,
   canPlaceAnywhere,
-  createBlockBlastState,
+  createBlocksState,
   placePiece,
   previewClears,
 } from './engine'
@@ -34,7 +34,7 @@ const canvas = $<HTMLCanvasElement>('#bb-canvas')
 const ctx = canvas.getContext('2d')!
 const trayEl = $<HTMLElement>('#bb-tray')
 const ghostEl = $<HTMLElement>('#bb-ghost')
-const scoreEl = $<HTMLElement>('#block-blast-score')
+const scoreEl = $<HTMLElement>('#blocks-score')
 const bestEl = $<HTMLElement>('#bb-best')
 const comboEl = $<HTMLElement>('#bb-combo')
 const popEl = $<HTMLElement>('#bb-pop')
@@ -75,7 +75,7 @@ interface Shard {
   maxLife: number
 }
 
-let state = createBlockBlastState(readBest())
+let state = createBlocksState(readBest())
 let selectedSlot: number | null = null
 let hoverCell: { row: number; col: number } | null = null
 let drag: { slot: number; pointerId: number; isTouch: boolean; startX: number; startY: number; moved: boolean } | null = null
@@ -324,14 +324,14 @@ canvas.addEventListener('pointerdown', (e) => {
 })
 
 function startNewGame(): void {
-  state = createBlockBlastState(readBest())
+  state = createBlocksState(readBest())
   selectedSlot = null
   hoverCell = null
   shards.length = 0
   renderTray()
   syncHud()
   statusEl.textContent = 'New game started'
-  console.info('[games-block-blast] new game', { best: state.best })
+  console.info('[games-web10-blocks] new game', { best: state.best })
 }
 
 restartBtn.addEventListener('click', () => {

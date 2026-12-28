@@ -91,7 +91,7 @@ const dotA = document.querySelector<HTMLElement>('#dc-dot-a')!
 const dotB = document.querySelector<HTMLElement>('#dc-dot-b')!
 const labelA = document.querySelector<HTMLElement>('#dc-label-a')!
 const labelB = document.querySelector<HTMLElement>('#dc-label-b')!
-const saiyanBtn = document.querySelector<HTMLButtonElement>('#dc-hero-saiyan')!
+const rangerBtn = document.querySelector<HTMLButtonElement>('#dc-hero-ranger')!
 const alienBtn = document.querySelector<HTMLButtonElement>('#dc-hero-alien')!
 const questsChipBtn = document.querySelector<HTMLButtonElement>('#dc-quests-chip')!
 const atlasChipBtn = document.querySelector<HTMLButtonElement>('#dc-atlas-chip')!
@@ -165,7 +165,7 @@ const endSub = document.querySelector<HTMLElement>('#dc-end-sub')!
 
 const params = new URLSearchParams(location.search)
 const visitDocId = parseVisitId(location.search)
-const initialHero: HeroClass = params.get('hero') === 'alien' ? 'alien' : 'saiyan'
+const initialHero: HeroClass = params.get('hero') === 'alien' ? 'alien' : 'ranger'
 const atlas = getAtlas()
 
 let visiting: { docId: string; owner: string } | null = visitDocId ? { docId: visitDocId, owner: '' } : null
@@ -463,7 +463,7 @@ function drawWorld(): void {
     ctx.drawImage(img, sx, sy, TILE, TILE)
   }
 
-  // Draw Borderlands ground loot drops + vertical rarity beams!
+  // Draw ground loot drops + vertical rarity beams!
   const zid = state.activeZone?.id ?? `overworld-w${state.worldTier}`
   for (const d of state.drops) {
     if (d.zoneId !== zid) continue
@@ -507,9 +507,9 @@ function drawWorld(): void {
     const gx = g.x * TILE - startX
     const gy = g.y * TILE - startY + 14
     const sheet = g.heading === 'up'
-      ? (state.heroClass === 'saiyan' ? atlas.saiyanBack : atlas.alienBack)
+      ? (state.heroClass === 'ranger' ? atlas.rangerBack : atlas.alienBack)
       : (g.heading === 'left' || g.heading === 'right')
-        ? (state.heroClass === 'saiyan' ? atlas.saiyanSide : atlas.alienSide)
+        ? (state.heroClass === 'ranger' ? atlas.rangerSide : atlas.alienSide)
         : atlas[state.heroClass]
     ctx.globalAlpha = Math.max(0.08, g.life * 2.2)
     drawSpriteCrisp(ctx, sheet[0]!, gx, gy, 2.75, g.heading === 'left')
@@ -587,9 +587,9 @@ function drawWorld(): void {
       ctx.fillRect(cx - 14, by - 5, 28, 6)
       const pose = heroPose(state)
       const sheet = pose.sheet === 'back'
-        ? (state.heroClass === 'saiyan' ? atlas.saiyanBack : atlas.alienBack)
+        ? (state.heroClass === 'ranger' ? atlas.rangerBack : atlas.alienBack)
         : pose.sheet === 'side'
-          ? (state.heroClass === 'saiyan' ? atlas.saiyanSide : atlas.alienSide)
+          ? (state.heroClass === 'ranger' ? atlas.rangerSide : atlas.alienSide)
           : atlas[state.heroClass]
       ctx.save()
       if (state.invulnTimer > 0 && Math.floor(state.animTick / 3) % 2 === 0) ctx.globalAlpha = 0.55
@@ -610,7 +610,7 @@ function drawWorld(): void {
   actors.sort((a, b) => a.y - b.y)
   for (const a of actors) a.draw()
 
-  // Slash arcs & Zelda Spin rings
+  // Slash arcs & spin rings
   for (const sl of state.slashes) {
     const sx = sl.x * TILE - startX
     const sy = sl.y * TILE - startY
@@ -838,7 +838,7 @@ function syncUi(): void {
     ? `${state.activeZone.title}${state.smallKeys > 0 ? ` · Key×${state.smallKeys}` : ''}`
     : BIOME_NAMES[getCellAt(state, state.playerX, state.playerY).biome]
   bannerEl.textContent = `${loc} · ${state.banner}`
-  saiyanBtn.setAttribute('aria-pressed', String(state.heroClass === 'saiyan'))
+  rangerBtn.setAttribute('aria-pressed', String(state.heroClass === 'ranger'))
   alienBtn.setAttribute('aria-pressed', String(state.heroClass === 'alien'))
 
   shopBtn.hidden = !state.activeShop || state.mode !== 'explore' || Boolean(visiting)
@@ -1030,7 +1030,7 @@ function restart(): void {
 }
 
 // ---------------------------------------------------------------------------
-// Input: Hybrid crisp tap-to-step + smooth held real-time Zelda controls!
+// Input: Hybrid crisp tap-to-step + smooth held real-time controls!
 // ---------------------------------------------------------------------------
 
 const MOVE_CODES = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyS', 'KeyA', 'KeyD'])
@@ -1130,11 +1130,11 @@ document.querySelector('#dc-loot-salvage')!.addEventListener('click', () => { re
 document.querySelector('#dc-end-respawn')!.addEventListener('click', () => { respawnAtVillage(state); camX = state.px * TILE; camY = state.py * TILE; commit() })
 document.querySelector('#dc-end-restart')!.addEventListener('click', () => restart())
 
-saiyanBtn.addEventListener('click', () => {
+rangerBtn.addEventListener('click', () => {
   if (visiting) return
-  switchHeroClass(state, 'saiyan')
+  switchHeroClass(state, 'ranger')
   const url = new URL(location.href)
-  url.searchParams.set('hero', 'saiyan')
+  url.searchParams.set('hero', 'ranger')
   history.replaceState(null, '', url)
   commit()
 })
@@ -1249,7 +1249,7 @@ function renderSave(): void {
       break
     case 'needs-approval':
       line = `${user} · approval needed`
-      note = 'Allow DreamCast RPG to keep one private save document on your web10.'
+      note = 'Allow Web10 Quest to keep one private save document on your web10.'
       primary = 'Authorize'
       break
     case 'syncing':
@@ -1334,7 +1334,7 @@ function renderShareDialog(): void {
 async function runShareAction(work: () => Promise<void>): Promise<void> {
   shareBusy = true; showShareError(''); renderShareDialog()
   try { await work() } catch (error) {
-    console.warn('[dreamcast] share action failed', error)
+    console.warn('[quest] share action failed', error)
     showShareError(error instanceof Error && error.message ? error.message : 'Could not update sharing.')
   } finally { shareBusy = false; shareLinkPending = null; renderShareDialog() }
 }
@@ -1372,7 +1372,7 @@ async function refreshSharedList(): Promise<void> {
 }
 
 function applyVisitChrome(active: boolean, ownerLabel = ''): void {
-  saiyanBtn.hidden = active; alienBtn.hidden = active; saveChip.hidden = active; restartBtn.hidden = active
+  rangerBtn.hidden = active; alienBtn.hidden = active; saveChip.hidden = active; restartBtn.hidden = active
   visitChip.hidden = !active; visitExit.hidden = !active
   if (active) visitChipText.textContent = ownerLabel ? `Visiting @${ownerLabel.replace(/^@/, '')}` : 'Loading world…'
 }

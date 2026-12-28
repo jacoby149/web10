@@ -5,16 +5,16 @@ import {
   BACK_PALETTES,
   HERO_H,
   HERO_W,
-  SAIYAN_BACK_ROWS,
-  SAIYAN_SIDE_ROWS,
+  RANGER_BACK_ROWS,
+  RANGER_SIDE_ROWS,
   SIDE_PALETTES,
 } from './sprites'
 
-describe('DreamCast RPG side-profile & back-profile (walk-up) sprites', () => {
+describe('Web10 Quest side-profile & back-profile (walk-up) sprites', () => {
   for (const [label, name, frames, pal] of [
-    ['saiyan side', 'saiyan', SAIYAN_SIDE_ROWS, SIDE_PALETTES.saiyan],
+    ['ranger side', 'ranger', RANGER_SIDE_ROWS, SIDE_PALETTES.ranger],
     ['alien side', 'alien', ALIEN_SIDE_ROWS, SIDE_PALETTES.alien],
-    ['saiyan back', 'saiyan', SAIYAN_BACK_ROWS, BACK_PALETTES.saiyan],
+    ['ranger back', 'ranger', RANGER_BACK_ROWS, BACK_PALETTES.ranger],
     ['alien back', 'alien', ALIEN_BACK_ROWS, BACK_PALETTES.alien],
   ] as const) {
     it(`${label}: three 16×22 stride frames that only use the ${name} palette`, () => {

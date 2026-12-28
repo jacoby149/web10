@@ -1,11 +1,11 @@
 {
-  "name": "Block Blast · web10 games",
-  "short_name": "Block Blast",
-  "description": "Drag jewel blocks onto an 8×8 board, sweep rows and columns, and stack huge combo chains.",
+  "name": "Web10 Quest · web10 games",
+  "short_name": "Web10 Quest",
+  "description": "Real-time 2D pixel adventure: endless 8-dungeon Worlds, enterable houses, secret cellars, A/B weapon combos, and 729M Mad-Libs quests.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#18203c",
-  "theme_color": "#18203c",
+  "background_color": "#0d1118",
+  "theme_color": "#0d1118",
   "icons": [
     {
       "src": "icon.svg",

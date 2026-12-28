@@ -8,7 +8,7 @@ const seeded = (seed: number) => {
   return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296 }
 }
 
-describe('Borderlands × WoW loot permutations', () => {
+describe('loot permutations', () => {
   it('supports all 6 rarity tiers from Common through Legendary and Mythic', () => {
     expect(RARITY_ORDER).toEqual(['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'])
     const common = generateItem('c', 'sword', 5, seeded(1), 'common')
@@ -20,8 +20,8 @@ describe('Borderlands × WoW loot permutations', () => {
     expect(mythic.affix).toBeTruthy()
   })
 
-  it('produces rich starter A/B loadouts for both Saiyan and Alien', () => {
-    const s = makeStarterLoadout('saiyan', seeded(9))
+  it('produces rich starter A/B loadouts for both Ranger and Alien', () => {
+    const s = makeStarterLoadout('ranger', seeded(9))
     const a = makeStarterLoadout('alien', seeded(9))
     expect(s.slotA.kind).toBe('blade')
     expect(s.slotB.kind).toBe('blaster')

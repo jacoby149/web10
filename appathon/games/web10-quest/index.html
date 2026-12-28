@@ -4,20 +4,20 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0d1118" />
-    <meta name="description" content="Real-time 2D Zelda × Borderlands pixel RPG: endless 8-dungeon Worlds, enterable houses, secret cellars, A/B weapon combos, and 729M Mad-Libs quests." />
+    <meta name="description" content="Real-time 2D pixel adventure: endless 8-dungeon Worlds, enterable houses, secret cellars, A/B weapon combos, and 729M Mad-Libs quests." />
     <meta name="assistant-contract" content="assistant-contract.json" />
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-192.png" />
-    <title>DreamCast RPG · web10 games</title>
+    <title>Web10 Quest · web10 games</title>
     <link rel="stylesheet" href="../../shared/play.css" />
-    <link rel="stylesheet" href="./dreamcast-rpg.css" />
+    <link rel="stylesheet" href="./web10-quest.css" />
     <script type="module" src="./game.ts"></script>
   </head>
   <body>
     <header class="bar">
       <a class="brand" href="../">web10 games</a>
-      <h1>DreamCast RPG</h1>
+      <h1>Web10 Quest</h1>
       <div class="actions">
         <button class="icon" id="dc-mute" type="button" aria-label="Toggle sound" title="Sound on/off">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path id="dc-mute-wave" d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>
@@ -44,7 +44,7 @@
         <div class="hud-tools">
           <button class="chip ab-chip" id="dc-slot-a" type="button" title="Swap Slot A (G)"><span class="keycap">A</span><span class="elem-dot" id="dc-dot-a"></span><span id="dc-label-a">Blade</span></button>
           <button class="chip ab-chip" id="dc-slot-b" type="button" title="Swap Slot B (G)"><span class="keycap">B</span><span class="elem-dot" id="dc-dot-b"></span><span id="dc-label-b">Blaster</span></button>
-          <button class="chip" id="dc-hero-saiyan" type="button" aria-pressed="true">Saiyan</button>
+          <button class="chip" id="dc-hero-ranger" type="button" aria-pressed="true">Ranger</button>
           <button class="chip" id="dc-hero-alien" type="button" aria-pressed="false">Alien</button>
           <button class="chip" id="dc-quests-chip" type="button" title="World Questline (Q)">Quests</button>
           <button class="chip" id="dc-atlas-chip" type="button" title="8 Vaults Map (M)">Vaults</button>
@@ -60,7 +60,7 @@
       </div>
 
       <div class="fit" id="dc-area">
-        <canvas id="dc-canvas" tabindex="0" aria-label="DreamCast RPG real-time world. Move with WASD or Arrow keys, A (Z/Space) to attack, B (X/K) for secondary item, Shift to dash, E to interact."></canvas>
+        <canvas id="dc-canvas" tabindex="0" aria-label="Web10 Quest real-time world. Move with WASD or Arrow keys, A (Z/Space) to attack, B (X/K) for secondary item, Shift to dash, E to interact."></canvas>
 
         <button class="shop-prompt" id="dc-shop-btn" type="button" hidden>Shop [E]</button>
 
@@ -210,14 +210,14 @@
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <ul>
-        <li><strong>Move:</strong> WASD / Arrow keys (smooth 4-direction Zelda movement with corner-sliding &amp; walk-up back sprites!).</li>
+        <li><strong>Move:</strong> WASD / Arrow keys (smooth 4-direction movement with corner-sliding &amp; walk-up back sprites!).</li>
         <li><strong>A (`Z` / `J` / `Space`):</strong> Use Slot A item. <strong>Hold A</strong> with a melee weapon to charge a 360° Spin Attack!</li>
         <li><strong>B (`X` / `K`):</strong> Use Slot B item (blaster, bomb pouch, spoon deflect, Persuade Horn, orb staff, etc.).</li>
         <li><strong>Dash (`Shift`):</strong> Dodge roll with brief invulnerability. <strong>Potion (`P`):</strong> drink a healing flask.</li>
-        <li><strong>Interact (`E`):</strong> Open chests, grab glowing Borderlands loot beams, talk to NPCs, or open house shops.</li>
+        <li><strong>Interact (`E`):</strong> Open chests, grab glowing loot beams, talk to NPCs, or open house shops.</li>
         <li><strong>Houses &amp; Cellars:</strong> Walk right into any cottage door! Nepron Vale has a Forge, Alchemist, and a secret trapdoor Cellar!</li>
-        <li><strong>8-Dungeon Zelda Worlds:</strong> Press <strong>M</strong> (Vaults) to track all 8 themed dungeons. Grab the Small Key, bomb cracked walls for secrets, slay each Boss for a Vault Key, then enter the Rift Gate to warp to World N+1 with stacked Mayhem mutators and a brand-new 729M-combo Mad-Libs questline (<strong>Q</strong>)!</li>
-        <li><strong>Borderlands × WoW Loot:</strong> Common, Uncommon, Rare, Epic, Legendary, and Mythic drops with manufacturers, elements (Cryo+Kinetic = Shatter, Shock+Water = Chain Arc, Void = Pull, Spoon = Reflect 3x!), and wild red-text affixes. Swap A/B anytime with <strong>G</strong>.</li>
+        <li><strong>8-Dungeon Worlds:</strong> Press <strong>M</strong> (Vaults) to track all 8 themed dungeons. Grab the Small Key, bomb cracked walls for secrets, slay each Boss for a Vault Key, then enter the Rift Gate to warp to World N+1 with stacked world mutators and a brand-new 729M-combo Mad-Libs questline (<strong>Q</strong>)!</li>
+        <li><strong>Loot:</strong> Common, Uncommon, Rare, Epic, Legendary, and Mythic drops with manufacturers, elements (Cryo+Kinetic = Shatter, Shock+Water = Chain Arc, Void = Pull, Spoon = Reflect 3x!), and wild red-text affixes. Swap A/B anytime with <strong>G</strong>.</li>
         <li>Saves locally automatically (v2 with v1 auto-upgrade); sign in via the Saved chip to sync to web10 or share a read-only visit link.</li>
       </ul>
       <form method="dialog"><button class="btn">Play</button></form>

@@ -1,4 +1,4 @@
-/** Crisp jewel-pop Web Audio synth for Block Blast. */
+/** Crisp jewel-pop Web Audio synth for Web10 Blocks. */
 
 let ctx: AudioContext | null = null
 let muted = false

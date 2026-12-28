@@ -1,11 +1,11 @@
 {
-  "name": "Tetris · web10 games",
-  "short_name": "Tetris",
-  "description": "Tetris on a pocket-sized green screen.",
+  "name": "Web10 Blocks · web10 games",
+  "short_name": "Web10 Blocks",
+  "description": "Drag jewel blocks onto an 8×8 board, sweep rows and columns, and stack huge combo chains.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#d9a521",
-  "theme_color": "#d9a521",
+  "background_color": "#18203c",
+  "theme_color": "#18203c",
   "icons": [
     {
       "src": "icon.svg",

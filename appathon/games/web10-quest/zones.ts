@@ -1,4 +1,4 @@
-/** Houses, secret cellars, Mayhem mutators & 8-Dungeon Zelda generator (pure, deterministic).
+/** Houses, secret cellars, World mutators & 8-Dungeon generator (pure, deterministic).
  *
  * Every dungeon is a multi-room lock-and-key graph (BFS-verified so the Small Key is
  * always reachable BEFORE the Locked Gate, and the Boss Chamber is reachable WITH it).
@@ -83,7 +83,7 @@ export interface DungeonEntrance {
   name: string
 }
 
-/** Places 8 themed Dungeons in a clean Zelda ring around spawn village (8,8). */
+/** Places 8 themed Dungeons in a clean ring around spawn village (8,8). */
 export function getDungeonEntrances(seed: number, worldTier: number): DungeonEntrance[] {
   const out: DungeonEntrance[] = []
   const baseAngle = ((hashInt(seed, worldTier, 17) % 360) * Math.PI) / 180
@@ -257,7 +257,7 @@ export function generateHouseInterior(
       role: 'Smith',
       x: 5,
       y: 3,
-      greeting: 'Step up to upgrade your A/B gear or reroll its Borderlands chaos!',
+      greeting: 'Step up to upgrade your A/B gear or reroll its wild affixes!',
       shop: 'forge',
     })
   } else if (houseKind === 'alchemist') {
@@ -385,7 +385,7 @@ export function generateSecretCellar(
 }
 
 /**
- * Generates one of the 8 themed lock-and-key Zelda Dungeons for a World.
+ * Generates one of the 8 themed lock-and-key dungeons for a World.
  *
  * Layout (guaranteed connected & solvable by construction):
  *   5x1/3x2 room grid carved into a 42x30 tile canvas:

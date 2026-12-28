@@ -30,7 +30,7 @@ const idleInput = (override: Partial<RealTimeInput> = {}): RealTimeInput => ({
 })
 
 function openField(): DreamState {
-  const s = createInitialState('saiyan', 20150126, 'world-test')
+  const s = createInitialState('ranger', 20150126, 'world-test')
   for (let y = s.playerY - 4; y <= s.playerY + 4; y++) {
     for (let x = s.playerX - 6; x <= s.playerX + 6; x++) getCellAt(s, x, y).tile = 'grass'
   }
@@ -38,9 +38,9 @@ function openField(): DreamState {
   return s
 }
 
-describe('DreamCast RPG infinite chunk & 8-Vault engine', () => {
+describe('Web10 Quest infinite chunk & 8-Vault engine', () => {
   it('spawns a stable starting village, 8 Vault dungeons, A/B weapons, and a Mad-Libs questline', () => {
-    const s = createInitialState('saiyan', 20150126)
+    const s = createInitialState('ranger', 20150126)
     expect(Object.keys(s.equipped)).toEqual(SLOT_ORDER)
     expect(s.dungeonEntrances).toHaveLength(8)
     expect(s.questline.quests.length).toBeGreaterThanOrEqual(5)
@@ -128,7 +128,7 @@ describe('DreamCast RPG infinite chunk & 8-Vault engine', () => {
   })
 
   it('triggers Cryo + Kinetic SHATTER elemental combo across A and B', () => {
-    const s = createInitialState('saiyan', 42)
+    const s = createInitialState('ranger', 42)
     const foe = ensureChunk(s, 0, 0).enemies[0]!
     foe.x = s.px + 1.0
     foe.y = s.py
@@ -143,7 +143,7 @@ describe('DreamCast RPG infinite chunk & 8-Vault engine', () => {
   })
 
   it('enters real houses, secret cellars, and dungeons, then exits back to overworld', () => {
-    const s = createInitialState('saiyan', 20150126)
+    const s = createInitialState('ranger', 20150126)
     enterHouse(s, 4, 4) // Nepron Vale Forge
     expect(s.activeZone?.kind).toBe('house')
     expect(s.activeZone?.houseKind).toBe('forge')
@@ -161,7 +161,7 @@ describe('DreamCast RPG infinite chunk & 8-Vault engine', () => {
     expect(s.activeZone).toBeNull()
   })
 
-  it('advances to World 2 with stacked Mayhem mutators and a fresh Mad-Libs questline', () => {
+  it('advances to World 2 with stacked world mutators and a fresh Mad-Libs questline', () => {
     const s = createInitialState('alien', 20150126)
     const w1Title = s.questline.title
     const w1Seed = s.seed
@@ -180,7 +180,7 @@ describe('DreamCast RPG infinite chunk & 8-Vault engine', () => {
   })
 })
 
-describe('DreamCast RPG read-only visit safety', () => {
+describe('Web10 Quest read-only visit safety', () => {
   it('lets a visitor walk through overworld & enter houses without mutating state', () => {
     const s = openField()
     s.hp = 12

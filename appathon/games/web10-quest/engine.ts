@@ -70,7 +70,7 @@ export {
   type AffixId,
 }
 
-export type HeroClass = 'saiyan' | 'alien'
+export type HeroClass = 'ranger' | 'alien'
 export type GameMode = 'explore' | 'loot' | 'defeat'
 export type BiomeId = 'meadow' | 'ember' | 'frost' | 'dream'
 
@@ -469,10 +469,10 @@ export function computeStats(heroClass: HeroClass, level: number, equipped: Reco
     stealth: 4 + level,
     lockpick: 4 + level,
     alchemy: 4 + level,
-    attack: (heroClass === 'saiyan' ? 10 : 6) + level * 2,
+    attack: (heroClass === 'ranger' ? 10 : 6) + level * 2,
     destruction: (heroClass === 'alien' ? 11 : 5) + level * 2,
     health: 55 + level * 14,
-    defense: (heroClass === 'saiyan' ? 6 : 4) + level,
+    defense: (heroClass === 'ranger' ? 6 : 4) + level,
     fortune: 5 + level,
     speed: (heroClass === 'alien' ? 9 : 6) + level,
   }
@@ -487,7 +487,7 @@ function makeGear(prefix: string, level: number, heroClass: HeroClass, rng: () =
   const gear = {} as Record<SlotKey, Item>
   for (const slot of SLOT_ORDER) {
     const force: Rarity | undefined =
-      (heroClass === 'saiyan' && slot === 'sword') || (heroClass === 'alien' && slot === 'staff')
+      (heroClass === 'ranger' && slot === 'sword') || (heroClass === 'alien' && slot === 'staff')
         ? 'uncommon'
         : 'common'
     gear[slot] = generateItem(`${prefix}-${slot}`, slot, level, rng, force, { luckTier })
@@ -542,8 +542,8 @@ function makeEnemyEntity(
   opts?: { boss?: boolean; name?: string; spawnZoneId?: string; dungeonIndex?: number; worldTier?: number },
 ): Enemy {
   const isBoss = Boolean(opts?.boss)
-  const eq = makeGear(id, lv, kind === 'cultist' ? 'alien' : 'saiyan', rng)
-  const st = computeStats(kind === 'cultist' ? 'alien' : 'saiyan', lv, eq)
+  const eq = makeGear(id, lv, kind === 'cultist' ? 'alien' : 'ranger', rng)
+  const st = computeStats(kind === 'cultist' ? 'alien' : 'ranger', lv, eq)
   const hpMult = isBoss ? 4.2 : kind === 'slime' || kind === 'bat' ? 0.65 : kind === 'goblin' ? 0.9 : kind === 'knight' ? 1.25 : 0.9
   const maxHp = Math.max(20, Math.round(st.health * hpMult * (1 + ((opts?.worldTier ?? 1) - 1) * 0.2)))
   const affix: EnemyAffix | undefined = !isBoss && kind !== 'goblin' && rng() < 0.28 + ((opts?.worldTier ?? 1) - 1) * 0.08
@@ -879,7 +879,7 @@ export function newWorldId(): string {
 }
 
 export function createInitialState(
-  heroClass: HeroClass = 'saiyan',
+  heroClass: HeroClass = 'ranger',
   seed = 20150126,
   worldId: string = newWorldId(),
   worldTier = 1,
@@ -1316,7 +1316,7 @@ export function advanceToNextWorld(state: DreamState): void {
 }
 
 // ---------------------------------------------------------------------------
-// Real-time Zelda × Borderlands tick
+// Real-time tick
 // ---------------------------------------------------------------------------
 
 function currentZoneId(state: DreamState): string {
@@ -1349,7 +1349,7 @@ function moveWithSlide(state: DreamState, x: number, y: number, dx: number, dy: 
   if (dx !== 0 && clear(nx + dx, ny)) {
     nx += dx
   } else if (dx !== 0) {
-    // ALttP corner-slide assist!
+    // Corner-slide assist!
     if (clear(nx + dx, ny - 0.16)) ny -= Math.min(0.16, Math.abs(dx))
     else if (clear(nx + dx, ny + 0.16)) ny += Math.min(0.16, Math.abs(dx))
   }
@@ -1779,7 +1779,7 @@ export function useSlotItem(state: DreamState, item: Item, slot: 'A' | 'B', char
     })
     state.pendingSounds[charged ? 'spin' : 'slash'] = true
 
-    // Zelda full-HP Hero Beam (or charged melee beam!)
+    // Full-HP Hero Beam (or charged melee beam!)
     if ((item.affix === 'hero_beam' && state.hp >= state.maxHp * 0.9) || charged) {
       spawnProjectile(state, {
         fromPlayer: true,
@@ -2077,7 +2077,7 @@ function killEnemy(state: DreamState, e: Enemy): void {
     }
   }
 
-  // Borderlands Loot Fountain!
+  // Loot fountain!
   const dropGold = e.boss ? 75 + e.level * 12 : e.kind === 'goblin' ? 60 : 8 + e.level * 3
   state.drops.push({ id: `g-${state.nextProjId++}`, zoneId: currentZoneId(state), x: e.x, y: e.y, kind: 'gold', amount: dropGold, life: 45, bobPhase: Math.random() * 6 })
   if (Math.random() < 0.35 || e.boss) {

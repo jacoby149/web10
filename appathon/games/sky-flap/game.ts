@@ -250,50 +250,51 @@ function drawCloud(x: number, y: number, scale: number, color: string): void {
   ctx.fill()
 }
 
+/** Weathered stone spire: stacked courses ending in a broken edge at the gap. */
 function drawPipe(x: number, gapY: number, gapH: number): void {
   const topH = gapY - gapH / 2
   const botY = gapY + gapH / 2
-  const botH = PLAY_H - botY
+  const edge = [0, 5, 2, 7, 1, 4, 0]
 
-  const drawSegment = (py: number, ph: number, isTop: boolean): void => {
-    if (ph <= 0) return
+  const drawSegment = (gapEdge: number, farEdge: number): void => {
+    if (gapEdge === farEdge) return
+    const away = Math.sign(farEdge - gapEdge)
+    const step = PIPE_W / (edge.length - 1)
+    const shape = new Path2D()
+    shape.moveTo(x, farEdge)
+    edge.forEach((bite, i) => shape.lineTo(x + i * step, gapEdge + away * bite))
+    shape.lineTo(x + PIPE_W, farEdge)
+
     const grad = ctx.createLinearGradient(x, 0, x + PIPE_W, 0)
-    grad.addColorStop(0, '#3e8c5f')
-    grad.addColorStop(0.24, '#68ba78')
-    grad.addColorStop(0.55, '#4da068')
-    grad.addColorStop(1, '#2d6847')
+    grad.addColorStop(0, '#a59fbd')
+    grad.addColorStop(0.45, '#8a83a5')
+    grad.addColorStop(1, '#5f587d')
     ctx.fillStyle = grad
-    ctx.fillRect(x, py, PIPE_W, ph)
+    ctx.fill(shape)
 
-    ctx.strokeStyle = '#1d4430'
-    ctx.lineWidth = 2.5
-    ctx.strokeRect(x, py, PIPE_W, ph)
-
-    // Subtle sunlit vertical highlight
-    ctx.fillStyle = 'rgba(255,255,240,0.2)'
-    ctx.fillRect(x + 10, py + 2, 7, Math.max(0, ph - 4))
-
-    // Cap
-    const capX = x - 5
-    const capW = PIPE_W + 10
-    const capY = isTop ? py + ph - PIPE_CAP_H : py
-    const capGrad = ctx.createLinearGradient(capX, 0, capX + capW, 0)
-    capGrad.addColorStop(0, '#459a68')
-    capGrad.addColorStop(0.25, '#7dd087')
-    capGrad.addColorStop(0.6, '#50a66c')
-    capGrad.addColorStop(1, '#2a6242')
-    ctx.fillStyle = capGrad
-    drawRoundedRect(capX, capY, capW, PIPE_CAP_H, 6)
-    ctx.fill()
-    ctx.strokeStyle = '#1d4430'
-    ctx.lineWidth = 2.5
+    ctx.save()
+    ctx.clip(shape)
+    ctx.strokeStyle = 'rgba(48, 42, 74, 0.42)'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    for (let row = 1; row * PIPE_CAP_H < Math.abs(farEdge - gapEdge); row++) {
+      const y = gapEdge + away * row * PIPE_CAP_H
+      const joint = x + PIPE_W * (row % 2 ? 0.36 : 0.68)
+      ctx.moveTo(x, y)
+      ctx.lineTo(x + PIPE_W, y)
+      ctx.moveTo(joint, y)
+      ctx.lineTo(joint, y + away * PIPE_CAP_H)
+    }
     ctx.stroke()
-    ctx.fillStyle = 'rgba(255,255,240,0.24)'
-    ctx.fillRect(capX + 10, capY + 4, 8, PIPE_CAP_H - 8)
+    ctx.restore()
+
+    ctx.strokeStyle = '#342e50'
+    ctx.lineWidth = 2.5
+    ctx.stroke(shape)
   }
 
-  drawSegment(0, topH, true)
-  drawSegment(botY, botH, false)
+  drawSegment(topH, 0)
+  drawSegment(botY, PLAY_H)
 }
 
 function drawBird(x: number, y: number, angle: number, wingTimer: number, flapPulse: number, dead: boolean): void {
@@ -302,7 +303,7 @@ function drawBird(x: number, y: number, angle: number, wingTimer: number, flapPu
   ctx.rotate(angle)
 
   // Soft tail feathers
-  ctx.fillStyle = '#e05336'
+  ctx.fillStyle = '#4a2a9c'
   ctx.beginPath()
   ctx.moveTo(-14, 0)
   ctx.lineTo(-24, -7)
@@ -316,9 +317,9 @@ function drawBird(x: number, y: number, angle: number, wingTimer: number, flapPu
 
   // Body
   const bodyGrad = ctx.createRadialGradient(-4, -6, 3, 0, 0, BIRD_VISUAL_R + 4)
-  bodyGrad.addColorStop(0, '#ffe378')
-  bodyGrad.addColorStop(0.65, '#f6a631')
-  bodyGrad.addColorStop(1, '#e0672b')
+  bodyGrad.addColorStop(0, '#d9c2ff')
+  bodyGrad.addColorStop(0.65, '#8f63ee')
+  bodyGrad.addColorStop(1, '#5a35b4')
   ctx.fillStyle = bodyGrad
   ctx.beginPath()
   ctx.ellipse(0, 0, BIRD_VISUAL_R + 2, BIRD_VISUAL_R - 1, 0, 0, Math.PI * 2)

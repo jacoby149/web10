@@ -63,7 +63,7 @@ try { storage = localStorage } catch { /* Play goes on; nothing is kept. */ }
 
 let renderer: Renderer | null = null
 let world: World, light: Light, ledger: Ledger
-/** Multiverse state for the active world. */
+/** Side world state for the active world. */
 let dimensions: DimensionSpec[] = []
 let portals: Portal[] = []
 let warps: Warp[] = []
@@ -813,7 +813,7 @@ function openPortalDialog(spot: Cell): void {
   const options = dimensions
     .filter((d) => d.id !== activeDimId)
     .map((d) => new Option(`${d.name} (${STYLE_LABELS[d.style]})`, d.id))
-  dest.replaceChildren(...options, new Option('+ Create new realm…', '__new__'))
+  dest.replaceChildren(...options, new Option('+ Create new side world…', '__new__'))
   const showNew = dest.value === '__new__'
   $('#portal-new').hidden = !showNew
   $<HTMLInputElement>('#portal-new-name').value = ''
@@ -1185,7 +1185,7 @@ function applyStartForm(push = true): boolean {
   }
   const sameName = store.worldNameKey(rawName) === store.worldNameKey(title)
   const rawSeed = seedEdited || sameName ? seedInput.value.trim() : ''
-  // Accept any seed string (just like Minecraft): keep exact uint32 integers as-is, hash anything else.
+  // Accept any seed string: keep exact uint32 integers as-is, hash anything else.
   const asNum = /^\d+$/.test(rawSeed) ? Number(rawSeed) : NaN
   const overworldSeed = dimensions[0]?.seed ?? world.seed
   const targetSeed = rawSeed === '' ? store.seedFromName(rawName) : validSeed(asNum) ? asNum : store.seedFromName(rawSeed)
@@ -1539,7 +1539,7 @@ function showMenuTab(tab: 'worlds' | 'multiverse' | 'explore'): void {
   $('#tab-worlds').setAttribute('aria-selected', String(tab === 'worlds'))
   $('#tab-realms').setAttribute('aria-selected', String(tab === 'multiverse'))
   $('#tab-explore').setAttribute('aria-selected', String(tab === 'explore'))
-  $('#menu-title').textContent = tab === 'worlds' ? 'My worlds' : tab === 'multiverse' ? 'Multiverse' : 'Explore'
+  $('#menu-title').textContent = tab === 'worlds' ? 'My worlds' : tab === 'multiverse' ? 'Side worlds' : 'Explore'
   if (tab === 'worlds') void fillShelf()
   if (tab === 'multiverse') fillRealms()
   if (tab === 'explore') void fillExplore()
@@ -1786,24 +1786,24 @@ function runChatCommand(raw: string): boolean {
       break
     case 'mv-list':
       pushSysLines([
-        'Multiverse worlds:',
+        'Side worlds:',
         ...dimensions.map((d) => `• ${d.name} (${d.id}) — ${STYLE_LABELS[d.style]}, ${ACCESS_LABELS[d.access]}${d.id === activeDimId ? ' [here]' : ''}`),
       ])
       break
     case 'mv-create': {
-      if (!isOwner) { pushSysLines(['Only the world owner can create Multiverse worlds.']); break }
+      if (!isOwner) { pushSysLines(['Only the world owner can create side worlds.']); break }
       const id = dimensionSlug(cmd.name, new Set(dimensions.map((d) => d.id)))
       const seed = randomSeed()
       dimensions = [...dimensions, { id, name: cmd.name, seed, style: cmd.style, access: cmd.access }]
       if (online.net) { online.net.pending = true; online.saveSoon(0) }
       persistLocal = true
       keep()
-      pushSysLines([`Created ${cmd.name} (${id}) — ${STYLE_LABELS[cmd.style]}, seed ${seed}, ${ACCESS_LABELS[cmd.access]}. Use /mv tp ${id} to enter.`])
+      pushSysLines([`Created ${cmd.name} (${id}) — ${STYLE_LABELS[cmd.style]}, seed ${seed}, ${ACCESS_LABELS[cmd.access]}. Use /side tp ${id} to enter.`])
       break
     }
     case 'mv-tp': {
       const dest = findDimension(cmd.target)
-      if (!dest) { pushSysLines([`No Multiverse world matching "${cmd.target}". Try /mv list.`]); break }
+      if (!dest) { pushSysLines([`No side world matching "${cmd.target}". Try /side list.`]); break }
       switchDimension(dest.id, true)
       closeChat()
       break
@@ -1811,7 +1811,7 @@ function runChatCommand(raw: string): boolean {
     case 'mv-portal': {
       if (!mayBuildHere()) { pushSysLines(['You do not have build permission in this world.']); break }
       const dest = findDimension(cmd.target)
-      if (!dest) { pushSysLines([`No Multiverse world matching "${cmd.target}". Try /mv list.`]); break }
+      if (!dest) { pushSysLines([`No side world matching "${cmd.target}". Try /side list.`]); break }
       if (dest.id === activeDimId) { pushSysLines(['Pick a different destination world than the one you are in.']); break }
       const px = Math.floor(body.position[0] - Math.sin(yaw) * 2)
       const py = Math.max(0, Math.min(SY - 2, Math.floor(body.position[1])))
@@ -1825,7 +1825,7 @@ function runChatCommand(raw: string): boolean {
     }
     case 'wand-list':
       pushSysLines([
-        `WorldEdit wands (active: ${wand.name}):`,
+        `Build wands (active: ${wand.name}):`,
         ...WANDS.map((w) => `• /wand ${w.id} — ${w.hint}`),
       ])
       break
@@ -1835,7 +1835,7 @@ function runChatCommand(raw: string): boolean {
         pickWand(next)
         if (next.id === 'wand') {
           closeChat()
-          toast('WorldEdit wand: left click pos1, right click pos2', 3000)
+          toast('Build wand: left click pos1, right click pos2', 3000)
         } else {
           pushSysLines([`Equipped ${next.name} wand — ${next.hint}.`])
         }
@@ -1893,18 +1893,18 @@ function runChatCommand(raw: string): boolean {
     }
     case 'rg-info': {
       const cur = activeDim()
-      pushSysLines([`WorldGuard for ${cur.name}: ${ACCESS_LABELS[cur.access]} (${cur.access}). You ${mayBuildHere() ? 'can' : 'cannot'} edit here.`])
+      pushSysLines([`Edit rule for ${cur.name}: ${ACCESS_LABELS[cur.access]} (${cur.access}). You ${mayBuildHere() ? 'can' : 'cannot'} edit here.`])
       break
     }
     case 'rg-set': {
-      if (!isOwner) { pushSysLines(['Only the world owner can change WorldGuard edit rules.']); break }
+      if (!isOwner) { pushSysLines(['Only the world owner can change edit rules.']); break }
       const cur = activeDim()
       cur.access = cmd.access
       if (online.net) { online.net.pending = true; online.saveSoon(0) }
       persistLocal = true
       keep()
       refresh()
-      pushSysLines([`Set WorldGuard rule for ${cur.name} to: ${ACCESS_LABELS[cur.access]}.`])
+      pushSysLines([`Set edit rule for ${cur.name} to: ${ACCESS_LABELS[cur.access]}.`])
       break
     }
     case 'setspawn': {
@@ -2022,7 +2022,7 @@ function renderChat(): void {
   if (!entries.length) {
     const empty = document.createElement('li')
     empty.className = 'chat-empty'
-    empty.textContent = 'Type /help for Multiverse, WorldEdit & WorldGuard commands.'
+    empty.textContent = 'Type /help for building, side world and edit rule commands.'
     chatList.replaceChildren(empty)
     return
   }
@@ -2153,7 +2153,7 @@ async function fillPeople(): Promise<void> {
   $('#link-note').textContent = found.link ? 'No account needed. They cannot build.' : 'Off. Only the people above can come in.'
   $<HTMLInputElement>('#public-build').checked = found.publicBuild
   $<HTMLInputElement>('#public-build').disabled = !isOwner
-  $('#public-build-note').textContent = found.publicBuild ? 'On. Any signed-in web10 user can build in builder-open realms.' : 'Off. Only invited builders and moderators can edit.'
+  $('#public-build-note').textContent = found.publicBuild ? 'On. Any signed-in web10 user can build in builder-open worlds.' : 'Off. Only invited builders and moderators can edit.'
   $<HTMLInputElement>('#discover-open').checked = card.discoverable
   $<HTMLInputElement>('#discover-open').disabled = !isOwner
   $('#discover-note').textContent = card.discoverable ? 'On. Listed in Explore for everyone to find.' : 'Off. Hidden from Explore.'
