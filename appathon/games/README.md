@@ -14,7 +14,7 @@ in `../shared/`; each game's rules and state stay in its own folder.
 4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.
 5. **Solitaire (Klondike)** — playable with Draw-1/Draw-3 modes, legal moves, undo, auto-complete, and win detection.
 6. **Spider Solitaire** — playable with 1/2/4 suit presets, same-suit sequence moves, hints, undo, and automatic K–A run clears.
-7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, lives, pause, and restart confirmation.
+7. **Brick Breaker** — playable across 3 levels with multi-hit bricks, paddle angle control, 8 classic falling power-ups (`E` wide, `N` narrow hazard, `M` multi-ball, `C` catch, `L` lasers, `F` fireball, `S` slow, `+1` ship), lives, pause, and restart confirmation.
 8. **Diggity Run** — playable Pop-Tart Kitty/Dog audiobook platformer inspired by the 2017 `DiggityDog` project, with word platforms, Web Speech narration, built-in excerpts, custom text, Run/Read modes, and double-jump.
 9. **DreamCast RPG** — playable top-down pixel RPG inspired by the 2015 `DreamCast` repo and `Infinity Boxer` pixel art (Saiyan & Alien), with 4 realms, 10 equipment slots, 10 stats, melee/magic/social combat, and loot-compare upgrades.
 10. **Math Run** — playable multiplication grid runner inspired by the original `Math Run` concept, in Flow mode (passively learning multiplication tables across `R × C` tiled rectangles) with per-table focus (2×–12×).

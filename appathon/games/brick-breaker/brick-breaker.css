@@ -28,3 +28,15 @@
 #breaker-canvas:focus-visible { outline: none; }
 .overlay { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; cursor: auto; }
 .overlay strong { font-size: 42px; font-weight: 400; line-height: 1; text-shadow: 0 3px 0 #000, 0 0 30px #000; text-transform: uppercase; }
+.powerup-heading { margin: 4px 0 10px; color: #ffcf33; font-size: 13px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
+.powerup-legend { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; font-size: 13px; }
+.powerup-legend li { display: flex; align-items: center; gap: 8px; }
+.pill { display: inline-grid; flex: none; width: 32px; height: 18px; place-items: center; padding: 0 4px; border: 1px solid rgb(255 255 255 / 0.65); border-radius: 999px; color: #fff; font-size: 10px; line-height: 1; text-shadow: 0 1px 0 rgb(0 0 0 / 0.65); }
+.pill-expand { background: linear-gradient(180deg, #9ed0ff, #2b7fff 45%, #101829); }
+.pill-multi { background: linear-gradient(180deg, #b5f4ff, #14b8d4 45%, #101829); }
+.pill-catch { background: linear-gradient(180deg, #aef5cf, #22b568 45%, #101829); }
+.pill-laser { background: linear-gradient(180deg, #ffbab8, #e0332f 45%, #101829); }
+.pill-fire { background: linear-gradient(180deg, #ffe18f, #f28a1e 45%, #101829); }
+.pill-slow { background: linear-gradient(180deg, #ddd6fe, #8b5cf6 45%, #101829); }
+.pill-life { background: linear-gradient(180deg, #ffc2e6, #e040a0 45%, #101829); }
+.pill-shrink { border-style: dashed; border-color: #ffdfb0; background: repeating-linear-gradient(-45deg, #e65c2e 0 5px, #8c2d0e 5px 9px); }
