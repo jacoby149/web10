@@ -1,4 +1,6 @@
 import { appForExt, appInfo, splitName } from './apps.ts'
+import { ensureExt } from './format.ts'
+import { imageBlobToPdf, printNoteAsPdf } from './pdf.ts'
 import type { Sort, View } from './route.ts'
 import type { DriveFile, Payload } from './types.ts'
 
@@ -99,6 +101,15 @@ async function imagePreview(file: File): Promise<Payload['preview']> {
   }
 }
 
+export function downloadBytes(filename: string, bytes: Uint8Array, mime: string) {
+  const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 export function download(file: Pick<DriveFile, 'app' | 'title' | 'ext'>, payload: Payload) {
   const content = payload.content as { markdown?: string; elements?: unknown[]; files?: unknown } | undefined
   const data = payload.bytes
@@ -112,4 +123,30 @@ export function download(file: Pick<DriveFile, 'app' | 'title' | 'ext'>, payload
   link.download = file.ext ? `${file.title}.${file.ext}` : file.title
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
+/** Downloads a stored file as a PDF without ever modifying the stored version. */
+export async function downloadAsPdf(file: Pick<DriveFile, 'app' | 'title' | 'ext'>, payload: Payload): Promise<void> {
+  const pdfName = ensureExt(file.title, 'pdf')
+  if (file.app === 'pdf' && payload.bytes) {
+    downloadBytes(pdfName, payload.bytes, 'application/pdf')
+    return
+  }
+  if (file.app === 'note') {
+    const markdown = (payload.content as { markdown?: string } | undefined)?.markdown ?? ''
+    printNoteAsPdf(file.title, markdown)
+    return
+  }
+  if (file.app === 'board') {
+    const { boardPicture } = await import('./editors/boardPicture.ts')
+    const svg = await boardPicture(payload.content)
+    if (!svg) throw new Error('This board is empty.')
+    downloadBytes(pdfName, await imageBlobToPdf(svg), 'application/pdf')
+    return
+  }
+  if (payload.bytes && payload.mime.startsWith('image/')) {
+    downloadBytes(pdfName, await imageBlobToPdf(new Blob([payload.bytes as BlobPart], { type: payload.mime })), 'application/pdf')
+    return
+  }
+  throw new Error('Open this file to export it as a PDF.')
 }

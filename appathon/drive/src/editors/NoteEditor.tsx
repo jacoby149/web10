@@ -5,9 +5,11 @@ import { Markdown } from '@tiptap/markdown'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { Placeholder } from '@tiptap/extensions'
 import { Bold, Code, Heading1, Heading2, Italic, Link2, List, ListChecks, ListOrdered, Quote, Redo2, Strikethrough, Undo2 } from 'lucide-react'
+import { ensureExt } from '../format.ts'
+import { printNoteAsPdf } from '../pdf.ts'
 import type { EditorProps } from './types.ts'
 
-export default function NoteEditor({ initial, readOnly, onDirty, onHandle }: EditorProps) {
+export default function NoteEditor({ name, initial, readOnly, onDirty, onHandle }: EditorProps) {
   const content = initial?.content as { markdown?: string } | undefined
   const [linking, setLinking] = useState<string | null>(null)
   const editor = useEditor({
@@ -35,9 +37,13 @@ export default function NoteEditor({ initial, readOnly, onDirty, onHandle }: Edi
           preview: { kind: 'text', value: editor.getText({ blockSeparator: '\n' }).slice(0, 400) },
         }
       },
+      async exportPdf() {
+        printNoteAsPdf(ensureExt(name, 'pdf').replace(/\.pdf$/i, ''), editor.getMarkdown())
+        return null
+      },
     })
     return () => onHandle(null)
-  }, [editor, onHandle])
+  }, [editor, name, onHandle])
 
   const on = useEditorState({
     editor,

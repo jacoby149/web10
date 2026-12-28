@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-  ChevronRight, Clock, Copy, Download, ExternalLink, FolderInput, FolderPlus, HardDrive, LayoutGrid, List,
+  ChevronRight, Clock, Copy, Download, ExternalLink, FileDown, FolderInput, FolderPlus, HardDrive, LayoutGrid, List,
   MoreVertical, Pencil, Plus, RotateCcw, Search, Share2, Sparkles, Star, Trash2, Upload, UserMinus, Users, X, type LucideIcon,
 } from 'lucide-react'
-import { appInfo, apps, studio } from './apps.ts'
+import { appInfo, apps, canExportPdf, craftApps, studio } from './apps.ts'
 import { currentUser, getClient, listenForSignIn, signIn, signOut } from './auth.ts'
 import { CRAFT_ORIGIN, SHARING } from './config.ts'
-import { ago, bytesText, download, inTrash, insideOf, pathTo, readUpload, visible } from './files.ts'
+import { ago, bytesText, download, downloadAsPdf, inTrash, insideOf, pathTo, readUpload, visible } from './files.ts'
 import { go, useRoute, type Sort, type View } from './route.ts'
 import { DriveStore, errorText, needsApproval } from './store.ts'
 import type { DriveFile, Payload } from './types.ts'
@@ -97,7 +97,7 @@ export function App() {
     const first = blank(app)
     const file = first ? await store.createFile(init, first) : await store.createEmpty(init)
     put(file)
-    go({ file: file.id, version: null, panel: null })
+    go({ file: file.id, category: file.app, version: null, panel: null })
   })
 
   const upload = (list: Iterable<File>) => void act(async () => {
@@ -132,14 +132,27 @@ export function App() {
       if (!loaded) throw new Error('This file has nothing saved in it yet.')
       download(file, loaded.payload)
     }) }
+    const pdf: MenuItem | null = file.app !== 'pdf' && canExportPdf(file.app) ? {
+      label: 'Download as PDF',
+      icon: FileDown,
+      run: () => void act(async () => {
+        if (craftApps[file.app]?.exportPdf) {
+          go({ file: file.id, category: file.app, version: null, panel: null, download: 'pdf' })
+          return
+        }
+        const loaded = await store.load(file)
+        if (!loaded) throw new Error('This file has nothing saved in it yet.')
+        await downloadAsPdf(file, loaded.payload)
+      }),
+    } : null
     const copy: MenuItem = { label: 'Make a copy', icon: Copy, run: () => void act(async () => { put(await store.duplicate(file, null, file.mine ? file.folder : null)); say(file.mine ? 'Copy made' : 'Copied to My Drive') }) }
     if (file.trashed) return [
       { label: 'Restore', icon: RotateCcw, run: () => void act(() => patch(file, { trashed: false })) },
       { label: 'Delete forever', icon: Trash2, danger: true, run: () => setModal({ kind: 'delete', file }) },
     ]
-    if (!file.mine) return [copy, save, ...(file.share && !file.shared_groups?.length ? [null, { label: 'Remove from my Drive', icon: UserMinus, danger: true, run: () => void act(async () => { await store.leave(file); setShared((s) => s?.filter((f) => f.id !== file.id) ?? s) }) }] : [])]
+    if (!file.mine) return [copy, save, ...(pdf ? [pdf] : []), ...(file.share && !file.shared_groups?.length ? [null, { label: 'Remove from my Drive', icon: UserMinus, danger: true, run: () => void act(async () => { await store.leave(file); setShared((s) => s?.filter((f) => f.id !== file.id) ?? s) }) }] : [])]
     return [
-      ...(isFile ? [...(SHARING ? [{ label: 'Share', icon: Share2, run: () => setModal({ kind: 'share', file }) }] : []), copy, save, null] : []),
+      ...(isFile ? [...(SHARING ? [{ label: 'Share', icon: Share2, run: () => setModal({ kind: 'share', file }) }] : []), copy, save, ...(pdf ? [pdf] : []), null] : []),
       { label: 'Rename', icon: Pencil, run: () => setModal({ kind: 'rename', file }) },
       { label: 'Move', icon: FolderInput, run: () => setModal({ kind: 'move', file }) },
       { label: file.starred ? 'Remove star' : 'Add star', icon: Star, run: () => void act(() => patch(file, { starred: !file.starred })) },
@@ -174,7 +187,7 @@ export function App() {
   if (!me) return <Welcome busy={signing} problem={signProblem} onSignIn={login} />
 
   const files = mine ?? []
-  const open = (file: DriveFile) => file.kind === 'folder' ? go({ view: 'mine', folder: file.id, q: '' }) : go({ file: file.id, version: null, panel: null })
+  const open = (file: DriveFile) => file.kind === 'folder' ? go({ view: 'mine', folder: file.id, q: '' }) : go({ file: file.id, category: file.app, version: null, panel: null })
   const list = visible(files, shared ?? [], route)
   const crumbs = pathTo(files, route.folder)
   const title = VIEWS.find(([v]) => v === route.view)![1]
@@ -186,7 +199,7 @@ export function App() {
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDropping(false) }}
       onDrop={(e) => { setDropping(false); if (e.dataTransfer.files.length) { e.preventDefault(); upload(e.dataTransfer.files) } }}>
       <header className="top">
-        <a className="brand" href="./" onClick={(e) => { e.preventDefault(); go({ view: 'mine', folder: null, q: '', app: '' }) }}><HardDrive size={22} aria-hidden /><span>web10 <b>Drive</b></span></a>
+        <a className="brand" href="/drive/" onClick={(e) => { e.preventDefault(); go({ view: 'mine', folder: null, q: '', app: '' }) }}><HardDrive size={22} aria-hidden /><span>web10 <b>Drive</b></span></a>
         <label className="search"><Search size={18} aria-hidden /><input type="search" aria-label="Search Drive" placeholder="Search Drive" value={route.q}
           onChange={(e) => go({ q: e.target.value, ...(route.view === 'studio' ? { view: 'mine' as const } : {}) }, true)} /></label>
         <AccountMenu

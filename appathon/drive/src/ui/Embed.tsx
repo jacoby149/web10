@@ -12,7 +12,7 @@ const nothing = () => undefined
 
 /** One file, read-only, for a post or any other page. Large editors never load here. */
 export function Embed() {
-  const id = parseRoute(location.search).file
+  const id = parseRoute(location.search, location.pathname).file
   const [opened, setOpened] = useState<{ file: DriveFile; version: DriveVersion | null } | null>(null)
   const [closed, setClosed] = useState(!id)
 
