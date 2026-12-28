@@ -1,0 +1,22 @@
+{
+  "contract_version": "appathon-local-game-0.1",
+  "app": "Kiln Drop",
+  "status": "local-playable-game",
+  "purpose": "Play an original 9x16 falling ceramic-tile puzzle with glaze runs, heat streaks, and a side hold tray.",
+  "network_access": false,
+  "persistence": false,
+  "capabilities": [
+    { "id": "read_current_round", "effect": "read-local-state", "confirmation_required": false },
+    { "id": "move_rotate_drop_hold", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "switch_pace_mode", "effect": "replace-local-round", "confirmation_required": false },
+    { "id": "pause_resume", "effect": "local-gameplay", "confirmation_required": false },
+    { "id": "restart_round", "effect": "replace-local-round", "confirmation_required": true },
+    { "id": "publish_score", "effect": "external-write", "status": "not-implemented", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "Board state, streaks, and hold tray run locally in the browser.",
+    "No web10 profile, friend, group, provider, or API is accessed while signed out.",
+    "Only personal best scores and mute preference are kept in localStorage.",
+    "Restart discards an active round only after confirmation."
+  ]
+}

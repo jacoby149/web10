@@ -70,8 +70,10 @@ Game rules are free to reuse; someone else's name, characters and look are not.
   description, manifest, help text or contract, including "X-style" comparisons.
 - Draw original art. If a stranger would name another game from the cover alone,
   redraw it. No Game Boy greens, warp pipes, or pastry-and-rainbow cats.
-- Tetris was removed in 6.85.0 and does not come back under another name with the
-  same board and pieces. `_redirects` keeps old links working.
+- Tetris was removed in 6.85.0 and its trademark/handheld look do not return.
+  Our falling-block slot is **Kiln Drop** (`games/kiln-drop/`): an original
+  9×16 ceramic-tile puzzle with mixed 1–5-cell molds, glaze runs, heat streaks,
+  and a side hold tray. `_redirects` keeps old links working.
 
 ## Shared web10 account & identity picker
 

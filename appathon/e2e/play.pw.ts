@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { createInitialState } from '../games/web10-quest/engine'
 import { serializeWorld, type WorldSave } from '../games/web10-quest/save'
 
-const GAMES = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
+const GAMES = ['snake', 'kiln-drop', 'sky-flap', '2048', 'stack', 'web10-blocks', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
-  snake: '#snake-canvas', 'sky-flap': '#sky-flap-canvas', '2048': '#g2048-board', stack: '#stack-canvas', 'web10-blocks': '#bb-canvas',
+  snake: '#snake-canvas', 'kiln-drop': '#kiln-canvas', 'sky-flap': '#sky-flap-canvas', '2048': '#g2048-board', stack: '#stack-canvas', 'web10-blocks': '#bb-canvas',
    minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
   'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'web10-quest': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
@@ -2100,4 +2100,49 @@ test('account menu shows web10 profile, lazy-loads groups, previews before switc
   await page.locator('#web10-account-open').click()
   await panel.getByRole('button', { name: /Sign out @alice/ }).click()
   await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'none')
+})
+
+test('Kiln Drop: plays, swaps tray, pauses, confirms restart, and switches pace via URL', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.goto('/games/kiln-drop/')
+  await expect(page.locator('#kiln-canvas')).toBeVisible()
+  await expect(page.locator('#kiln-score')).toHaveText('0')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+
+  // Move, turn, hold/swap tray, and hard drop scores points.
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('KeyC')
+  await expect(page.locator('#kiln-hold-btn')).toBeDisabled()
+  await page.keyboard.press('Space')
+  await expect.poll(async () => Number(await page.locator('#kiln-score').textContent())).toBeGreaterThan(0)
+  await expect(page.locator('#kiln-hold-btn')).toBeEnabled()
+
+  // Pause & resume.
+  await page.keyboard.press('KeyP')
+  await expect(page.locator('#kiln-overlay-title')).toHaveText('Paused')
+  await page.locator('#kiln-overlay-action').click()
+  await expect(page.locator('#kiln-overlay')).toBeHidden()
+
+  // Restart requires confirmation; cancel keeps score, confirm resets.
+  const scoreBefore = await page.locator('#kiln-score').textContent()
+  await page.locator('#kiln-restart').click()
+  await page.getByRole('button', { name: 'Keep playing' }).click()
+  await expect(page.locator('#kiln-score')).toHaveText(scoreBefore!)
+  await page.locator('#kiln-restart').click()
+  await page.getByRole('button', { name: 'Start fresh' }).click()
+  await expect(page.locator('#kiln-score')).toHaveText('0')
+
+  // URL-backed Calm mode.
+  await page.getByRole('button', { name: 'Calm' }).click()
+  await expect(page).toHaveURL(/mode=calm/)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Calm' })).toHaveAttribute('aria-pressed', 'true')
+
+  // Mobile layout fits without horizontal overflow.
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect(page.locator('.controls')).toBeVisible()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  expect(errors).toEqual([])
 })

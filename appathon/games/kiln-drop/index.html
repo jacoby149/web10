@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#efe5d5" />
+    <meta name="description" content="Fit hand-glazed ceramic polyomino tiles into a 9x16 kiln tray for row clears, glaze runs, and heat streaks." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-192.png" />
+    <title>Kiln Drop · web10 games</title>
+    <link rel="stylesheet" href="../../shared/play.css" />
+    <link rel="stylesheet" href="./kiln-drop.css" />
+    <script type="module" src="./game.ts"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="../">web10 games</a>
+      <h1>Kiln Drop</h1>
+      <div class="actions">
+        <button class="icon" id="kiln-mute" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a9.5 9.5 0 0 1 0 14"/></svg>
+        </button>
+        <button class="icon" id="kiln-pause" type="button" aria-label="Pause" title="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg>
+        </button>
+        <button class="icon" id="kiln-restart" type="button" aria-label="Restart" title="Restart">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>
+        </button>
+        <button class="icon" id="help-open" type="button" aria-label="How to play" title="How to play">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 9a3.5 3.5 0 1 1 5 3.2c-1 .5-1.5 1.2-1.5 2.3M12 18.5v.01"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <div class="studio">
+        <aside class="rail">
+          <button class="tile-card" id="kiln-hold-btn" type="button" aria-label="Hold tile">
+            <span class="card-label"><span>Tray</span><span class="card-key">C</span></span>
+            <canvas class="preview-canvas" id="kiln-hold-canvas" role="img" aria-label="Held tile"></canvas>
+          </button>
+          <div class="mode-switch" role="group" aria-label="Pace">
+            <button type="button" data-mode="studio" aria-pressed="true">Studio</button>
+            <button type="button" data-mode="calm" aria-pressed="false">Calm</button>
+          </div>
+          <div class="stat"><span>Score</span><strong id="kiln-score">0</strong></div>
+          <div class="stat"><span>Best</span><strong id="kiln-best">0</strong></div>
+        </aside>
+
+        <section class="board-column">
+          <div class="mobile-strip">
+            <div class="stat"><span>Score</span><strong id="kiln-score-m">0</strong></div>
+            <div class="stat"><span>Rows</span><strong id="kiln-lines-m">0</strong></div>
+            <button class="mobile-mini" id="kiln-hold-btn-m" type="button" aria-label="Swap held tile">
+              <span>Tray</span>
+              <canvas id="kiln-hold-canvas-m" role="img" aria-label="Held tile"></canvas>
+            </button>
+            <div class="mobile-mini">
+              <span>Next</span>
+              <canvas id="kiln-next-canvas-m" role="img" aria-label="Next tile"></canvas>
+            </div>
+            <button class="mobile-mode" id="kiln-mode-m" type="button" aria-label="Switch pace">Studio</button>
+          </div>
+
+          <div class="tray-frame" id="kiln-frame" data-heat="0">
+            <div class="fit">
+              <canvas id="kiln-canvas" tabindex="0" aria-label="Kiln Drop 9 by 16 ceramic tray"></canvas>
+            </div>
+            <div class="callout" id="kiln-callout" hidden></div>
+            <div class="overlay" id="kiln-overlay" hidden>
+              <strong id="kiln-overlay-title">Paused</strong>
+              <p id="kiln-overlay-sub">Press Space or tap to resume.</p>
+              <button id="kiln-overlay-action" type="button">Resume</button>
+            </div>
+          </div>
+
+          <div class="controls" role="group" aria-label="Tile controls">
+            <button type="button" data-action="left" aria-label="Move left"><b>←</b><span>Left</span></button>
+            <button type="button" data-action="right" aria-label="Move right"><b>→</b><span>Right</span></button>
+            <button type="button" data-action="rotate" aria-label="Turn tile"><b>↻</b><span>Turn</span></button>
+            <button type="button" data-action="hard-drop" class="primary" aria-label="Drop tile"><b>⤓</b><span>Drop</span></button>
+            <button type="button" data-action="hold" aria-label="Swap tray"><b>⇄</b><span>Tray</span></button>
+          </div>
+        </section>
+
+        <aside class="rail">
+          <div class="tile-card">
+            <span class="card-label"><span>Next</span></span>
+            <canvas class="preview-canvas" id="kiln-next-canvas" role="img" aria-label="Next tile"></canvas>
+          </div>
+          <div class="stat"><span>Rows</span><strong id="kiln-lines">0</strong></div>
+          <div class="stat"><span>Level</span><strong id="kiln-level">1</strong></div>
+          <div class="stat heat" id="kiln-heat-card" data-active="false"><span>Heat</span><strong id="kiln-heat">×1</strong></div>
+        </aside>
+      </div>
+      <p class="sr" id="kiln-status" role="status"></p>
+    </main>
+
+    <dialog id="help" aria-labelledby="help-title">
+      <h2 id="help-title">How to play Kiln Drop</h2>
+      <ul>
+        <li>Fill any full row across the <strong>9×16</strong> kiln tray to fire and clear it.</li>
+        <li>Mixed <strong>1- to 5-cell</strong> ceramic molds fall from above. Every second bag includes a single amber <strong>Chip</strong> to patch tight corners.</li>
+        <li>Clear rows back-to-back to build <strong>Heat ×1–×4</strong>. Matching <strong>3+ adjacent tiles</strong> of the same glaze in a cleared row adds a glaze bonus.</li>
+        <li><strong>Arrows</strong> move · <strong>↑ / Z / X</strong> turn · <strong>Space</strong> drops · <strong>C</strong> swaps the side tray · <strong>P</strong> pauses · <strong>M</strong> mutes.</li>
+        <li>Switch between <strong>Studio</strong> (faster each level) and <strong>Calm</strong> (steady pace). On touch screens, drag across the tray, tap to turn, or swipe down to drop.</li>
+      </ul>
+      <form method="dialog"><button class="btn">Play</button></form>
+    </dialog>
+
+    <dialog id="kiln-restart-dialog" aria-labelledby="kiln-restart-title">
+      <h2 id="kiln-restart-title">Clear the kiln?</h2>
+      <p>Your current stack will be reset for a fresh round.</p>
+      <form method="dialog">
+        <button class="btn ghost" value="cancel">Keep playing</button>
+        <button class="btn" value="restart">Start fresh</button>
+      </form>
+    </dialog>
+  </body>
+</html>

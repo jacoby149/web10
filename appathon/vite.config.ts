@@ -8,7 +8,7 @@ import { inkFiles } from './ink/vite-plugin.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
-const gameContracts = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'bubble-shooter', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
+const gameContracts = ['snake', 'kiln-drop', 'sky-flap', '2048', 'stack', 'web10-blocks', 'bubble-shooter', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
 const rootBrandAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
@@ -147,6 +147,7 @@ export default defineConfig({
         games: resolve(root, 'games/index.html'),
         art: resolve(root, 'art/index.html'),
         snake: resolve(root, 'games/snake/index.html'),
+        kilnDrop: resolve(root, 'games/kiln-drop/index.html'),
         skyFlap: resolve(root, 'games/sky-flap/index.html'),
         game2048: resolve(root, 'games/2048/index.html'),
         stack: resolve(root, 'games/stack/index.html'),

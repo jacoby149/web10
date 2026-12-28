@@ -11,7 +11,7 @@ in `../shared/`; each game's rules and state stay in its own folder.
    confirmation, per-mode local best score, and tests. (The older connected
    score demo remains separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
 2. **Bubble Shooter** — playable local hex-grid game with two URL-backed scored modes: **Ceiling** (lowering ceiling every few shots, clearing advances the level with a bonus) and **Waves** (foul pips pushing new top rows in on misses across escalating waves), plus unit and browser tests.
-3. _Removed in 6.85.0 for trademark and look-alike reasons._
+3. **Kiln Drop** — original `9×16` ceramic polyomino falling-block game with mixed 1- to 5-cell glazed molds (plus a rare amber Chip every second bag), impressed non-color tile stamps, kiln-lane column guides, glaze-match bonuses, Heat streak multipliers (`×1`–`×4`), a side hold tray, URL-backed **Studio** / **Calm** modes (`?mode=studio|calm`), touch drag/tap/swipe controls, procedural ceramic Web Audio foley, and per-mode leaderboards.
 4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.
 5. **Solitaire (Klondike)** — playable with Draw-1/Draw-3 modes, legal moves, undo, auto-complete, and win detection.
 6. **Spider Solitaire** — playable with 1/2/4 suit presets, same-suit sequence moves, hints, undo, and automatic K–A run clears.

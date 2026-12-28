@@ -141,6 +141,14 @@ const MATH_RUN_MODES: readonly ScoreModeOption[] = [
   }),
 ]
 
+const kilnMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('.mode-switch button[aria-pressed="true"]')?.dataset.mode
+  const raw = pressed ?? paramValue('mode')
+  return raw === 'calm' ? 'calm' : 'studio'
+}
+
 export const GAMES: Record<string, GameScoreConfig> = {
   snake: {
     slug: 'snake', label: 'Snake', unit: 'pts', direction: 'desc',
@@ -149,6 +157,15 @@ export const GAMES: Record<string, GameScoreConfig> = {
     read: () => {
       const score = intFrom('#snake-score')
       return score !== null && score > 0 ? { score, mode: snakeMode() } : null
+    },
+  },
+  'kiln-drop': {
+    slug: 'kiln-drop', label: 'Kiln Drop', unit: 'pts', direction: 'desc',
+    modes: [{ id: 'studio', label: 'Studio' }, { id: 'calm', label: 'Calm' }],
+    currentMode: kilnMode,
+    read: () => {
+      const score = intFrom('#kiln-score')
+      return score !== null && score > 0 ? { score, mode: kilnMode() } : null
     },
   },
   'brick-breaker': {
