@@ -1,12 +1,18 @@
 /**
  * A world on web10. Each world has its own group, and the group is the door:
- * its members can come in, and `anyone` opens it to people with the link.
- * Inside are one world card, written by the owner, and a layer per person and
- * device holding the blocks they changed. Nobody writes to anyone else's.
+ * its members can come in, `anyone` opens it to people with the link,
+ * `authenticated` lets any signed-in player build (opt-in), and `discoverable`
+ * lists it in Explore. Inside are one world card (written by the owner, holding
+ * authoritative roles, dimensions, and portals), a layer per person and device,
+ * and per-world chat. Nobody writes to anyone else's layer.
  */
 import type { Web10Client, Web10User } from '../../shared/web10-sdk'
 import { parseChatWire, type ChatMessage } from './chat'
 import { readRuns, type Run } from './ledger'
+import {
+  canBuildInDimension, canManageMembers, makeOverworld, readDimensions, readPortals,
+  type DimensionAccess, type DimensionSpec, type Portal, type WorldRole,
+} from './multiverse'
 import { TERRAIN_VERSION } from './terrain'
 import { validSeed } from './world'
 
@@ -14,21 +20,34 @@ export const SERVICE = 'web10_worlds'
 export const CHAT_SERVICE = 'web10_world_chat'
 export const TAG = 'web10-world'
 export const ANYONE = 'anyone'
+export const AUTHENTICATED = 'authenticated'
 export const OPS = ['readAll', 'create', 'updateOwn', 'deleteOwn']
 export const CHAT_OPS = ['readAll', 'create', 'deleteOwn']
 const ROLES = [
   { name: 'owner', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS, group: ['manageRoles', 'assignRoles', 'revokeRoles', 'deleteGroup'] } },
+  // LuckPerms-style moderator: builds, chats, and manages builder/viewer invites.
+  { name: 'mod', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS, group: ['assignRoles', 'revokeRoles'] } },
   { name: 'builder', permissions: { [SERVICE]: OPS, [CHAT_SERVICE]: CHAT_OPS } },
   { name: 'viewer', permissions: { [SERVICE]: ['readAll'], [CHAT_SERVICE]: CHAT_OPS } },
   // Public-link passersby stay strictly read-only on both blocks and chat.
   { name: 'link', permissions: { [SERVICE]: ['readAll'], [CHAT_SERVICE]: ['readAll'] } },
 ]
 
-export type Role = 'builder' | 'viewer'
-export interface Plan { name: string; seed: number; blocks: number }
-export interface Card extends Plan { gid: string; doc: string; owner: string; builders: string[]; at: number }
+export type Role = WorldRole
+export interface Plan {
+  name: string; seed: number; blocks: number
+  dimensions?: DimensionSpec[]; portals?: Portal[]
+}
+export interface Card extends Plan {
+  gid: string; doc: string; owner: string
+  mods: string[]; builders: string[]
+  publicBuild: boolean; discoverable: boolean
+  dimensions: DimensionSpec[]; portals: Portal[]
+  at: number
+}
 export interface Row { doc: string; author: string; kind: string; at: string; age: number; label: string }
 export interface Person { name: string; role: Role }
+export interface DirectoryPerson { username: string; displayName: string }
 
 export const ownerOf = (gid: string): string => /\/groups\/users\/([^/]+)\/web10-world-[\w-]+$/.exec(gid)?.[1] ?? ''
 /** `alice~1f3c…` in the address. */
@@ -37,7 +56,10 @@ export function groupFrom(code: string | null, node: string): string | null {
   const [, owner, id] = /^([a-z0-9][a-z0-9-]{0,29})~([a-z0-9-]{8,64})$/.exec(code ?? '') ?? []
   return owner ? `${node}/groups/users/${owner}/web10-world-${id}` : null
 }
-export const canBuild = (card: Pick<Card, 'owner' | 'builders'>, name: string | undefined): boolean => !!name && (name === card.owner || card.builders.includes(name))
+export const canBuild = (card: Pick<Card, 'owner' | 'mods' | 'builders' | 'publicBuild'>, name: string | undefined, access: DimensionAccess = 'builders'): boolean =>
+  canBuildInDimension(card, name, access)
+export const canManage = (card: Pick<Card, 'owner' | 'mods' | 'builders'>, name: string | undefined): boolean =>
+  canManageMembers(card, name)
 export const cleanName = (name: string): string => name.replace(/\s+/g, ' ').trim().slice(0, 40)
 
 /** Any member can put records in a group, so a card only counts when the world's owner wrote it. */
@@ -45,10 +67,17 @@ export function readCard(doc: { doc_id: string; author_key?: string; body: unkno
   const body = doc.body as Record<string, unknown> | null
   if (!body || body.kind !== 'world' || body.world !== gid || doc.author_key !== ownerOf(gid)) return null
   if (body.terrain !== TERRAIN_VERSION || !validSeed(body.seed)) return null
+  const dimensions = readDimensions(body.dimensions, body.seed)
   return {
     gid, doc: doc.doc_id, owner: doc.author_key, seed: body.seed,
-    name: cleanName(typeof body.name === 'string' ? body.name : '') || 'A world', blocks: Number(body.blocks) || 0, at: Number(body.at) || 0,
+    name: cleanName(typeof body.name === 'string' ? body.name : '') || 'A world',
+    blocks: Number(body.blocks) || 0, at: Number(body.at) || 0,
+    mods: Array.isArray(body.mods) ? body.mods.filter((name): name is string => typeof name === 'string') : [],
     builders: Array.isArray(body.builders) ? body.builders.filter((name): name is string => typeof name === 'string') : [],
+    publicBuild: body.publicBuild === true,
+    discoverable: body.discoverable === true,
+    dimensions,
+    portals: readPortals(body.portals, dimensions),
   }
 }
 
@@ -70,6 +99,28 @@ export class Realm {
     const groups = (await this.client!.getMyGroups({ tags: [TAG] })).map(({ group_id }) => group_id).filter(ownerOf)
     const found = await Promise.all(groups.map((gid) => this.card(gid).catch(() => null)))
     return found.filter((card): card is Card => !!card).sort((a, b) => b.at - a.at)
+  }
+
+  /** Public discoverable worlds (works signed in or signed out). */
+  async explore(): Promise<Card[]> {
+    const response = await fetch(`${this.api}/v3/groups/directory?limit=50&sort=newest`, { signal: AbortSignal.timeout(12_000) })
+    if (!response.ok) throw Object.assign(new Error(`web10 answered ${response.status}`), { status: response.status })
+    const data = await response.json() as { groups?: Array<{ group_id?: string; slug?: string }> }
+    const gids = (data.groups ?? [])
+      .filter((g) => typeof g.group_id === 'string' && typeof g.slug === 'string' && g.slug.startsWith('web10-world-'))
+      .map((g) => g.group_id!)
+    const found = await Promise.all(gids.map((gid) => this.card(gid).catch(() => null)))
+    return found.filter((card): card is Card => !!card).sort((a, b) => b.at - a.at)
+  }
+
+  /** Directory usernames for Invite people search (returns [] if unavailable). */
+  async directoryPeople(): Promise<DirectoryPerson[]> {
+    if (!this.client?.listPeopleDirectory) return []
+    const page = await this.client.listPeopleDirectory({ limit: 80, offset: 0, sort: 'popular' }).catch(() => null)
+    if (!page?.users) return []
+    return page.users
+      .filter((u) => typeof u.username === 'string' && u.username.length > 0)
+      .map((u) => ({ username: u.username, displayName: typeof u.display_name === 'string' && u.display_name ? u.display_name : u.username }))
   }
 
   /** Null when the world is not there, or not open to this person. The node does not say which. */
@@ -97,13 +148,24 @@ export class Realm {
   async publish(plan: Plan): Promise<Card> {
     const { group_id: gid } = await this.client!.createGroup(`web10-world-${crypto.randomUUID()}`, 'invite', ROLES,
       [{ member_key: this.me!.username, role: 'owner' }], { discoverable: false, tags: [TAG], membership_visibility: 'hidden' }) as { group_id: string }
-    const card: Card = { ...plan, gid, doc: '', owner: this.me!.username, builders: [], at: Date.now() }
+    const card: Card = {
+      ...plan,
+      gid, doc: '', owner: this.me!.username,
+      mods: [], builders: [],
+      publicBuild: false, discoverable: false,
+      dimensions: plan.dimensions ?? [makeOverworld(plan.seed)],
+      portals: plan.portals ?? [],
+      at: Date.now(),
+    }
     card.doc = (await this.client!.create(SERVICE, this.cardBody(card), { groups: [gid] })).doc_id
     return card
   }
 
-  private cardBody({ gid, name, seed, blocks, builders, at }: Card): Record<string, unknown> {
-    return { kind: 'world', v: 1, tags: ['world'], world: gid, name, seed, terrain: TERRAIN_VERSION, blocks, builders, at }
+  private cardBody({ gid, name, seed, blocks, mods, builders, publicBuild, discoverable, dimensions, portals, at }: Card): Record<string, unknown> {
+    return {
+      kind: 'world', v: 1, tags: ['world'], world: gid, name, seed, terrain: TERRAIN_VERSION,
+      blocks, mods, builders, publicBuild, discoverable, dimensions, portals, at,
+    }
   }
   async saveCard(card: Card): Promise<void> { await this.client!.update(card.doc, this.cardBody(card)) }
 
@@ -143,29 +205,53 @@ export class Realm {
     return (await this.client!.create(CHAT_SERVICE, body, { groups: [gid] })).doc_id
   }
 
-  async people(gid: string): Promise<{ people: Person[]; link: boolean }> {
+  async people(gid: string): Promise<{ people: Person[]; link: boolean; publicBuild: boolean }> {
     const members = await this.client!.getGroupMembers(gid, { limit: 500 })
     return {
-      people: members.filter(({ member_key }) => member_key !== ANYONE && member_key !== ownerOf(gid)).map(({ member_key, role }) => ({ name: member_key, role: role === 'builder' ? 'builder' : 'viewer' })),
+      people: members
+        .filter(({ member_key }) => member_key !== ANYONE && member_key !== AUTHENTICATED && member_key !== ownerOf(gid))
+        .map(({ member_key, role }) => ({ name: member_key, role: role === 'mod' ? 'mod' : role === 'builder' ? 'builder' : 'viewer' })),
       link: members.some(({ member_key }) => member_key === ANYONE),
+      publicBuild: members.some(({ member_key }) => member_key === AUTHENTICATED),
     }
   }
 
   async allow(card: Card, name: string, role: Role): Promise<void> {
     await this.client!.addGroupMember(card.gid, name, role)
-    // The node lets any member add records, so the owner's card is what says whose blocks count.
-    card.builders = [...card.builders.filter((other) => other !== name), ...role === 'builder' ? [name] : []]
-    await this.saveCard(card)
+    // Owner's card is authoritative for whose blocks count (mods + builders).
+    if (card.owner === this.me?.username) {
+      card.mods = [...card.mods.filter((other) => other !== name), ...role === 'mod' ? [name] : []]
+      card.builders = [...card.builders.filter((other) => other !== name), ...role === 'builder' ? [name] : []]
+      await this.saveCard(card)
+    }
   }
   async remove(card: Card, name: string): Promise<void> {
     await this.client!.removeGroupMember(card.gid, name)
-    if (!card.builders.includes(name)) return
-    card.builders = card.builders.filter((other) => other !== name)
-    await this.saveCard(card)
+    if (card.owner === this.me?.username && (card.mods.includes(name) || card.builders.includes(name))) {
+      card.mods = card.mods.filter((other) => other !== name)
+      card.builders = card.builders.filter((other) => other !== name)
+      await this.saveCard(card)
+    }
   }
   async setLink(gid: string, open: boolean): Promise<void> {
     if (open) await this.client!.addGroupMember(gid, ANYONE, 'link')
     else await this.client!.removeGroupMember(gid, ANYONE)
+  }
+  async setPublicBuild(card: Card, open: boolean): Promise<void> {
+    if (open) await this.client!.addGroupMember(card.gid, AUTHENTICATED, 'builder')
+    else await this.client!.removeGroupMember(card.gid, AUTHENTICATED)
+    if (card.owner === this.me?.username) {
+      card.publicBuild = open
+      await this.saveCard(card)
+    }
+  }
+  async setDiscoverable(card: Card, open: boolean): Promise<void> {
+    if (!this.client?.updateGroup) throw new Error('Updating world visibility needs the latest web10 SDK.')
+    await this.client.updateGroup(card.gid, { discoverable: open })
+    if (card.owner === this.me?.username) {
+      card.discoverable = open
+      await this.saveCard(card)
+    }
   }
 
   /** The owner takes the world down for everyone; a guest just leaves. */

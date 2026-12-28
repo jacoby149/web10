@@ -615,6 +615,60 @@ test('Web10 Worlds: world name sets the seed, optional seed overrides, duplicate
   await expect(page.locator('#worlds li')).toContainText('Cedar Cove')
 })
 
+test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the URL', async ({ page }) => {
+  await page.route('**/v3/groups/directory**', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      groups: [{ group_id: 'api.localhost/groups/users/alice/web10-world-1234567890', slug: 'web10-world-1234567890' }],
+    }),
+  }))
+  await page.route('**/v3/read', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      doc_id: 'doc-1',
+      author_key: 'alice',
+      body: {
+        kind: 'world', v: 1, tags: ['world'],
+        world: 'api.localhost/groups/users/alice/web10-world-1234567890',
+        name: 'Alice Plaza', seed: 42, terrain: 2, blocks: 120,
+        mods: ['mika'], builders: ['bob'], publicBuild: true, discoverable: true,
+        at: Date.now(),
+      },
+    }]),
+  }))
+  await page.goto(WORLD)
+  await page.getByRole('button', { name: 'My worlds' }).click()
+  await page.getByRole('tab', { name: 'Explore' }).click()
+  await expect(page).toHaveURL(/panel=explore/)
+  await expect(page.locator('#explore-list')).toContainText('Alice Plaza')
+  await expect(page.locator('#explore-list')).toContainText('open build')
+
+  await page.getByRole('tab', { name: 'Realms' }).click()
+  await expect(page).toHaveURL(/panel=realms/)
+  await page.locator('#realm-name').fill('Sky Studio')
+  await page.getByLabel('Realm terrain style').selectOption('flat')
+  await page.getByRole('button', { name: 'Create realm' }).click()
+  await expect(page.locator('#realms-list')).toContainText('Sky Studio')
+  await page.locator('#realms-list li', { hasText: 'Sky Studio' }).getByRole('button', { name: 'Enter' }).click()
+  await expect(page).toHaveURL(/dim=sky-studio/)
+  await page.reload()
+  await expect(page).toHaveURL(/dim=sky-studio/)
+
+  // Pick the Portal wand and place a portal linking back to Overworld.
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.keyboard.press('e')
+  await page.locator('#kit').getByRole('button', { name: 'Portal' }).click()
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown', { delay: 80 })
+    await page.keyboard.press('Enter')
+    expect(await page.locator('#portal-dialog').isVisible()).toBe(true)
+  }).toPass()
+  await page.locator('#portal-form').getByRole('button', { name: 'Place portal' }).click()
+  await expect(page.locator('#toast')).toContainText('Portal linked to Overworld')
+})
+
 test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null })
   await page.goto(WORLD)

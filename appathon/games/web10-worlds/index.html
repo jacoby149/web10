@@ -81,26 +81,85 @@
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
     <dialog id="menu" aria-labelledby="menu-title">
-      <h2 id="menu-title">My worlds</h2>
-      <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
-      <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
-      <div class="file"><button class="btn sun" id="invite" type="button">Invite people</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
-      <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
-      <details><summary>Files and sound</summary>
-        <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
-      </details>
+      <div class="menu-head">
+        <h2 id="menu-title">My worlds</h2>
+        <div class="menu-tabs" role="tablist" aria-label="Worlds menu">
+          <button type="button" role="tab" id="tab-worlds" aria-selected="true">Worlds</button>
+          <button type="button" role="tab" id="tab-realms" aria-selected="false">Realms</button>
+          <button type="button" role="tab" id="tab-explore" aria-selected="false">Explore</button>
+        </div>
+      </div>
+      <div id="worlds-pane">
+        <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
+        <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
+        <div class="file"><button class="btn sun" id="invite" type="button">Permissions &amp; invite</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
+        <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
+        <details><summary>Files and sound</summary>
+          <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
+        </details>
+      </div>
+      <div id="realms-pane" hidden>
+        <p class="small">Multiverse: create extra realms inside this world and link them with the <strong>Portal</strong> wand.</p>
+        <ul class="realms" id="realms-list" aria-label="Realms"></ul>
+        <form class="realm-form" id="realm-form">
+          <input class="line" id="realm-name" maxlength="32" placeholder="New realm name (e.g. Sky Studio)" aria-label="New realm name" autocomplete="off" />
+          <div class="realm-row">
+            <select class="line" id="realm-style" aria-label="Realm terrain style">
+              <option value="biomes">Biomes</option>
+              <option value="flat">Flat studio</option>
+              <option value="peaks">High peaks</option>
+              <option value="oasis">Oasis dunes</option>
+            </select>
+            <select class="line" id="realm-access" aria-label="Who can edit this realm">
+              <option value="builders">Builders can edit</option>
+              <option value="mods">Mods only</option>
+              <option value="locked">Owner only</option>
+            </select>
+          </div>
+          <button class="btn sun" type="submit">Create realm</button>
+        </form>
+        <h3 class="subhead" id="portals-head" hidden>Portals</h3>
+        <ul class="portals" id="portals-list" aria-label="Placed portals"></ul>
+      </div>
+      <div id="explore-pane" hidden>
+        <p class="small" id="explore-status" role="status">Public worlds listed by their owners.</p>
+        <ul class="worlds" id="explore-list" aria-label="Public worlds"></ul>
+      </div>
       <p id="file-status" role="status"></p>
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
     <dialog id="invite-dialog" aria-labelledby="invite-title">
-      <h2 id="invite-title">Invite people</h2>
-      <p>Everyone you add can walk around in here with you. Builders can change it too.</p>
-      <form class="inviting" id="inviting"><input class="line" id="invite-name" aria-label="web10 username" placeholder="web10 username" autocapitalize="none" autocomplete="off" spellcheck="false" /><select class="line" id="invite-role" aria-label="What they can do"><option value="builder">Can build</option><option value="viewer">Can look</option></select><button class="btn">Add</button></form>
-      <p class="small">Check the spelling. web10 can’t tell us here whether a name exists.</p>
+      <h2 id="invite-title">Permissions &amp; invite</h2>
+      <p>Pick what each person can do in this world. Moderators can invite builders and viewers.</p>
+      <form class="inviting" id="inviting"><input class="line" id="invite-name" aria-label="web10 username" placeholder="Search or enter username" autocapitalize="none" autocomplete="off" spellcheck="false" /><select class="line" id="invite-role" aria-label="What they can do"><option value="builder">Can build</option><option value="viewer">Can look</option><option value="mod">Moderator</option></select><button class="btn">Add</button></form>
+      <ul class="invite-suggest" id="invite-suggestions" aria-label="Suggested users" hidden></ul>
+      <p class="small">Check the spelling if adding a username manually.</p>
       <ul class="people" id="people" aria-label="People who can come in"></ul>
-      <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
+      <div class="toggles">
+        <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
+        <label class="open" id="public-build-row"><span><strong>Anyone signed in can build</strong><small id="public-build-note">Off. Only invited builders and moderators can edit.</small></span><input type="checkbox" role="switch" id="public-build" /></label>
+        <label class="open" id="discover-row"><span><strong>List in public worlds</strong><small id="discover-note">Off. Hidden from Explore.</small></span><input type="checkbox" role="switch" id="discover-open" /></label>
+      </div>
       <p id="invite-problem" role="alert"></p>
       <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn" id="invite-done" type="button">Done</button></div>
+    </dialog>
+    <dialog id="portal-dialog" aria-labelledby="portal-title">
+      <h2 id="portal-title">Place portal</h2>
+      <p class="small">Walk through this doorway to jump straight to the linked realm.</p>
+      <form id="portal-form">
+        <label class="small" for="portal-dest">Destination realm</label>
+        <select class="line" id="portal-dest" aria-label="Destination realm"></select>
+        <div id="portal-new" hidden>
+          <input class="line" id="portal-new-name" maxlength="32" placeholder="Realm name" aria-label="New realm name" autocomplete="off" />
+          <select class="line" id="portal-new-style" aria-label="New realm style">
+            <option value="flat">Flat studio</option>
+            <option value="biomes">Biomes</option>
+            <option value="peaks">High peaks</option>
+            <option value="oasis">Oasis dunes</option>
+          </select>
+        </div>
+        <div class="ends"><button class="btn ghost" id="portal-cancel" type="button">Cancel</button><button class="btn sun" type="submit">Place portal</button></div>
+      </form>
     </dialog>
     <dialog id="clear-dialog" aria-labelledby="clear-title">
       <h2 id="clear-title">Clear everything built here?</h2>

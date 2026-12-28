@@ -6,9 +6,14 @@ import { chatColor, formatChatTime, teleportSpot, type ChatMessage } from './cha
 import { Ledger, unpack, type ChunkChange, type Mark, type Run } from './ledger'
 import { Light } from './light'
 import { meshChunk } from './mesh'
+import {
+  ACCESS_LABELS, canBuildInDimension, cleanDimensionName, DIMENSION_ACCESS_LEVELS, dimensionSlug, makeOverworld,
+  OVERWORLD_ID, portalAt, portalAtCell, readDimensions, readPortals, STYLE_LABELS,
+  type DimensionAccess, type DimensionSpec, type DimensionStyle, type Portal,
+} from './multiverse'
 import { Online, type Net } from './online'
-import { canBuild, cleanName, groupFrom, joinCode, ownerOf, type Card, type Role } from './realm'
-import { basis, Renderer, spread, type Figure } from './renderer'
+import { canBuild, cleanName, groupFrom, joinCode, ownerOf, type Card, type DirectoryPerson, type Role } from './realm'
+import { basis, Renderer, spread, type Figure, type PortalDraw } from './renderer'
 import { blendSky, HOURS, SKIES, type Hour, type V3 } from './sky'
 import { knock, setMuted } from './sound'
 import * as store from './store'
@@ -22,7 +27,7 @@ const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
 const seedInput = $<HTMLInputElement>('#seed'), startNameInput = $<HTMLInputElement>('#start-name'), startError = $('#start-error'), seedOpt = $<HTMLDetailsElement>('#seed-opt'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
-const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog')
+const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog'), portalDialog = $<HTMLDialogElement>('#portal-dialog')
 const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
 const nameInput = $<HTMLInputElement>('#world-name')
 const chatInput = $<HTMLInputElement>('#chat-input'), chatStatus = $('#chat-status'), chatBadge = $('#chat-badge'), chatFeed = $('#chat-feed')
@@ -50,6 +55,14 @@ try { storage = localStorage } catch { /* Play goes on; nothing is kept. */ }
 
 let renderer: Renderer | null = null
 let world: World, light: Light, ledger: Ledger
+/** Multiverse state for the active world. */
+let dimensions: DimensionSpec[] = []
+let portals: Portal[] = []
+let activeDimId = OVERWORLD_ID
+const dimStates = new Map<string, { world: World; ledger: Ledger; pose: store.Pose | null }>()
+let portalCooldown = 0
+let pendingPortalSpot: Cell | null = null
+let directoryCache: DirectoryPerson[] | null = null
 /** Which save this is, when several grow from one world seed. */
 let slot0 = ''
 let title = ''
@@ -78,8 +91,10 @@ let clock = 0
 
 // --- Worlds and their addresses
 
-interface Address { name: string; seed: number; slot: string; hour: Hour | null }
+interface Address { name: string; seed: number; slot: string; dim: string; hour: Hour | null }
 const nameFor = (seed: number): string => `World ${seed}`
+const activeDim = (): DimensionSpec => dimensions.find((d) => d.id === activeDimId) ?? makeOverworld(world?.seed ?? 7)
+const dimFromUrl = (): string => new URLSearchParams(location.search).get('dim') ?? OVERWORLD_ID
 const hourInUrl = (): Hour | null => { const time = new URLSearchParams(location.search).get('time') as Hour; return HOURS.includes(time) ? time : null }
 const fromUrl = (): Address | null => {
   const query = new URLSearchParams(location.search)
@@ -88,7 +103,7 @@ const fromUrl = (): Address | null => {
   const name = rawName ? cleanName(rawName) : ''
   const parsedSeed = rawSeed !== null && rawSeed !== '' ? Number(rawSeed) : NaN
   const seed = validSeed(parsedSeed) ? parsedSeed : name ? store.seedFromName(name) : NaN
-  return validSeed(seed) ? { name: name || nameFor(seed), seed, slot, hour: hourInUrl() } : null
+  return validSeed(seed) ? { name: name || nameFor(seed), seed, slot, dim: dimFromUrl(), hour: hourInUrl() } : null
 }
 const invitedTo = (): string | null => groupFrom(new URLSearchParams(location.search).get('join'), online.node)
 
@@ -96,11 +111,13 @@ function writeUrl(push: boolean): void {
   const url = new URL(location.href)
   const set = (key: string, value: string): void => { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key) }
   const { net } = online
-  const explicitSeed = world.seed !== store.seedFromName(title)
+  const overworldSeed = dimensions[0]?.seed ?? world.seed
+  const explicitSeed = overworldSeed !== store.seedFromName(title)
   set('join', net ? joinCode(net.gid) : '')
   set('world', net ? '' : title)
-  set('seed', net || !explicitSeed ? '' : String(world.seed))
+  set('seed', net || !explicitSeed ? '' : String(overworldSeed))
   set('save', net ? '' : slot0)
+  set('dim', activeDimId === OVERWORLD_ID ? '' : activeDimId)
   set('time', hour)
   if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
@@ -108,37 +125,77 @@ function writeUrl(push: boolean): void {
 const knownListings = (): store.Listing[] => storage ? store.list(storage) : []
 const setStartError = (message: string): void => { startError.textContent = message; startError.hidden = !message }
 
-interface Entry { seed: number; slot?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string }
+interface Entry { seed: number; slot?: string; dim?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string }
 
-function enter({ seed, slot = '', hour: wanted = null, push = false, file, card, name }: Entry): void {
+const mayBuildHere = (): boolean => {
+  if (!online.mayBuild) return false
+  if (!online.net || !online.card) return true
+  return canBuildInDimension(online.card, online.me?.username, activeDim().access)
+}
+
+function buildDimState(spec: DimensionSpec, edits: store.SavedDim['edits'], own?: Run[], others?: Run[]): { world: World; ledger: Ledger; pose: store.Pose | null } {
+  const w = new World(spec.seed, [], spec.style)
+  const l = new Ledger()
+  const runs: Array<[Run[], boolean]> = own
+    ? [[others ?? [], false], [own, true]]
+    : [[edits.map(([chunk, start, length, block]) => [chunk, start, length, block, 1] as Run), true]]
+  for (const [some, mine] of runs) {
+    const changes = l.merge(unpack(some), () => -1, mine)
+    w.retainEdits(changes)
+  }
+  w.onWrite = (cells, values) => online.wrote(l.write(cells, values))
+  return { world: w, ledger: l, pose: null }
+}
+
+function enter({ seed, slot = '', dim: wantedDim = OVERWORLD_ID, hour: wanted = null, push = false, file, card, name }: Entry): void {
   keep()
   const saved = file ? null : storage && store.load(storage, seed, slot)
   slot0 = slot
   title = card?.name ?? name ?? (saved?.name || nameFor(seed))
   persistLocal = Boolean(saved || file || card)
   lastSavedKey = ''
-  world = new World(seed)
-  ledger = new Ledger()
-  const runs: Array<[Run[], boolean]> = saved?.own
-    ? [[saved.others!, false], [saved.own, true]]
-    : [[(file ?? saved?.document)?.edits.map(([chunk, start, length, block]) => [chunk, start, length, block, file ? Date.now() : 1] as Run) ?? [], true]]
-  for (const [some, mine] of runs) {
-    const changes = ledger.merge(unpack(some), () => -1, mine)
-    world.retainEdits(changes)
+  dimensions = readDimensions(card?.dimensions?.length ? card.dimensions : saved?.dims, seed)
+  portals = readPortals(card?.portals?.length ? card.portals : saved?.portals, dimensions)
+  dimStates.clear()
+  const overworldSpec = dimensions[0]!
+  const overworldEdits = (file ?? saved?.document)?.edits ?? []
+  const overworldState = buildDimState(
+    overworldSpec,
+    overworldEdits,
+    saved?.own,
+    saved?.others,
+  )
+  overworldState.pose = saved?.pose ?? null
+  dimStates.set(OVERWORLD_ID, overworldState)
+  for (const extra of saved?.extraDims ?? []) {
+    const spec = dimensions.find((d) => d.id === extra.id)
+    if (!spec || spec.id === OVERWORLD_ID) continue
+    const st = buildDimState(spec, extra.edits, extra.own, extra.others)
+    st.pose = extra.pose ?? null
+    dimStates.set(spec.id, st)
   }
-  world.onWrite = (cells, values) => online.wrote(ledger.write(cells, values))
+  activeDimId = dimensions.some((d) => d.id === wantedDim) ? wantedDim : OVERWORLD_ID
+  const current = dimStates.get(activeDimId) ?? (() => {
+    const spec = activeDim()
+    const created = buildDimState(spec, [])
+    dimStates.set(spec.id, created)
+    return created
+  })()
+  world = current.world
+  ledger = current.ledger
   light = new Light(world)
   dirty.clear()
   meshed.clear()
   renderer?.clearChunks()
-  const pose = saved?.pose
+  const pose = current.pose
   body.position = [...(pose?.position ?? world.spawn)]
   // Guests arrive around the owner, not inside them.
-  if (card && !pose) { const turn = Math.random() * Math.PI * 2; body.position[0] += Math.cos(turn) * 2; body.position[2] += Math.sin(turn) * 2 }
+  if (card && !pose && activeDimId === OVERWORLD_ID) { const turn = Math.random() * Math.PI * 2; body.position[0] += Math.cos(turn) * 2; body.position[2] += Math.sin(turn) * 2 }
   body.velocity = [0, 0, 0]
   body.flying = pose?.flying ?? false
   yaw = pose?.yaw ?? world.spawnYaw
   pitch = pose?.pitch ?? -0.05
+  portalCooldown = 1.5
   // Generate, light and mesh the load radius before the first frame.
   syncChunks(true)
   freeBody()
@@ -161,6 +218,40 @@ function enter({ seed, slot = '', hour: wanted = null, push = false, file, card,
   setStartError('')
   nameInput.value = title
   canvas.setAttribute('aria-label', title)
+}
+
+function switchDimension(dimId: string, push = true): void {
+  const spec = dimensions.find((d) => d.id === dimId)
+  if (!spec || dimId === activeDimId) return
+  const prev = dimStates.get(activeDimId)
+  if (prev) prev.pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
+  activeDimId = dimId
+  let next = dimStates.get(dimId)
+  if (!next) {
+    next = buildDimState(spec, [])
+    dimStates.set(dimId, next)
+  }
+  world = next.world
+  ledger = next.ledger
+  light = new Light(world)
+  dirty.clear()
+  meshed.clear()
+  renderer?.clearChunks()
+  const pose = next.pose
+  body.position = [...(pose?.position ?? world.spawn)]
+  body.velocity = [0, 0, 0]
+  body.flying = pose?.flying ?? false
+  yaw = pose?.yaw ?? world.spawnYaw
+  pitch = pose?.pitch ?? -0.05
+  portalCooldown = 1.8
+  syncChunks(true)
+  freeBody()
+  cancelCorner()
+  touched()
+  writeUrl(push)
+  persistLocal = true
+  keep()
+  toast(`Entered ${spec.name}`)
 }
 
 /** A world on web10 keeps its own save here, so it opens at once and works offline. */
@@ -266,15 +357,36 @@ function touched(): void {
   refresh()
 }
 
-const poseKey = (): string => `${body.position.map((v) => Math.round(v * 100) / 100).join(',')}:${yaw.toFixed(2)}:${pitch.toFixed(2)}:${Number(body.flying)}:${hour}:${changed}:${title}`
+const poseKey = (): string => `${activeDimId}:${body.position.map((v) => Math.round(v * 100) / 100).join(',')}:${yaw.toFixed(2)}:${pitch.toFixed(2)}:${Number(body.flying)}:${hour}:${changed}:${title}:${dimensions.length}:${portals.length}`
 
 function keep(): void {
   clearTimeout(saveTimer)
   saveTimer = 0
   if (!world || !storage) return
-  if (!changed && !online.net && !persistLocal) { store.forget(storage, world.seed, slot0); return }
-  const pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
-  const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now(), name: title, own: ledger.own(), others: ledger.others(), net: online.net }, slot0)
+  if (!changed && !online.net && !persistLocal && dimensions.length <= 1 && !portals.length) { store.forget(storage, dimensions[0]?.seed ?? world.seed, slot0); return }
+  const currentState = dimStates.get(activeDimId)
+  const activePose: store.Pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
+  if (currentState) currentState.pose = activePose
+  const overworld = dimStates.get(OVERWORLD_ID) ?? { world, ledger, pose: activePose }
+  const extraDims: store.SavedDim[] = []
+  for (const [id, st] of dimStates) {
+    if (id === OVERWORLD_ID) continue
+    extraDims.push({ id, edits: st.world.serialize().edits, own: st.ledger.own(), others: st.ledger.others(), pose: st.pose })
+  }
+  const ok = store.save(storage, {
+    document: overworld.world.serialize(),
+    blocks: overworld.world.changed(),
+    pose: overworld.pose,
+    hour,
+    at: Date.now(),
+    name: title,
+    own: overworld.ledger.own(),
+    others: overworld.ledger.others(),
+    net: online.net,
+    dims: dimensions,
+    portals,
+    extraDims,
+  }, slot0)
   if (ok) lastSavedKey = poseKey()
   if (!ok && !warned) { warned = true; toast(online.net ? 'This browser is full, so this world is only on web10.' : 'This browser has no room left. Sign in to keep this on web10.', 6000) }
 }
@@ -320,10 +432,18 @@ function incoming(marks: Mark[]): void {
 
 const online: Online = new Online({
   incoming,
-  own: () => ledger.own(),
-  adopt: (marks) => ledger.adopt(marks),
-  plan: () => ({ name: title, seed: world.seed, blocks: changed }),
-  settled: (_net: Net, card: Card) => { title = card.name; keep(); writeUrl(false) },
+  own: () => (dimStates.get(OVERWORLD_ID)?.ledger ?? ledger).own(),
+  adopt: (marks) => (dimStates.get(OVERWORLD_ID)?.ledger ?? ledger).adopt(marks),
+  plan: () => ({ name: title, seed: dimensions[0]?.seed ?? world.seed, blocks: changed, dimensions, portals }),
+  settled: (_net: Net, card: Card) => {
+    title = card.name
+    if (card.owner !== online.me?.username) {
+      dimensions = readDimensions(card.dimensions, dimensions[0]?.seed ?? world.seed)
+      portals = readPortals(card.portals, dimensions)
+    }
+    keep()
+    writeUrl(false)
+  },
   chat: (fresh) => {
     renderChat()
     if (!fresh.length) return
@@ -347,7 +467,8 @@ function refresh(): void {
   if (!world) return
   const { status, net, card, me, problem } = online
   const owner = card?.owner ?? (net ? ownerOf(net.gid) : ''), guest = !!net && owner !== me?.username && !(net.account?.endsWith(`/${owner}`))
-  const build = online.mayBuild
+  const build = mayBuildHere()
+  const manage = online.mayManage
   page.toggleAttribute('data-guest', guest)
   page.toggleAttribute('data-gate', !!gate)
   $('#gate').hidden = !gate
@@ -364,7 +485,7 @@ function refresh(): void {
     $(button).hidden = !act
   }
   $<HTMLButtonElement>('#clear').disabled = !changed || !build
-  $<HTMLButtonElement>('#invite').disabled = guest || !!gate
+  $<HTMLButtonElement>('#invite').disabled = (!manage && !!net) || !!gate
   nameInput.disabled = guest || !!gate
   const { friends } = online
   const names = [...new Set(friends.map(({ name }) => name))]
@@ -464,9 +585,64 @@ function commit(aim: Aim): void {
   cancelCorner()
 }
 
+function openPortalDialog(spot: Cell): void {
+  pendingPortalSpot = spot
+  const dest = $<HTMLSelectElement>('#portal-dest')
+  const options = dimensions
+    .filter((d) => d.id !== activeDimId)
+    .map((d) => new Option(`${d.name} (${STYLE_LABELS[d.style]})`, d.id))
+  dest.replaceChildren(...options, new Option('+ Create new realm…', '__new__'))
+  const showNew = dest.value === '__new__'
+  $('#portal-new').hidden = !showNew
+  $<HTMLInputElement>('#portal-new-name').value = ''
+  openDialog(portalDialog)
+}
+$('#portal-dest').addEventListener('change', ({ currentTarget }) => {
+  $('#portal-new').hidden = (currentTarget as HTMLSelectElement).value !== '__new__'
+})
+$('#portal-cancel').addEventListener('click', () => { pendingPortalSpot = null; portalDialog.close() })
+portalDialog.addEventListener('close', () => { pendingPortalSpot = null; canvas.focus({ preventScroll: true }); capture() })
+$('#portal-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  if (!pendingPortalSpot) { portalDialog.close(); return }
+  let toDim = $<HTMLSelectElement>('#portal-dest').value
+  if (toDim === '__new__') {
+    const rawName = cleanDimensionName($<HTMLInputElement>('#portal-new-name').value) || `Realm ${dimensions.length}`
+    const style = $<HTMLSelectElement>('#portal-new-style').value as DimensionStyle
+    const id = dimensionSlug(rawName, new Set(dimensions.map((d) => d.id)))
+    dimensions = [...dimensions, { id, name: rawName, seed: store.seedFromName(`${title}:${id}`), style, access: 'builders' }]
+    toDim = id
+  }
+  const [px, py, pz] = pendingPortalSpot
+  portals = [...portals.filter((p) => !(p.fromDim === activeDimId && p.x === px && p.y === py && p.z === pz)), { id: crypto.randomUUID().slice(0, 12), fromDim: activeDimId, x: px, y: py, z: pz, toDim }]
+  pendingPortalSpot = null
+  if (online.net) { online.net.pending = true; online.saveSoon(0) }
+  persistLocal = true
+  keep()
+  portalDialog.close()
+  const destName = dimensions.find((d) => d.id === toDim)?.name ?? toDim
+  toast(`Portal linked to ${destName}`)
+})
+
 function act(dig: boolean): void {
-  if (!online.mayBuild) { toast(online.me ? `Only looking. Ask ${online.card?.owner} to let you build.` : 'Only looking. Sign in to build.', 2600); return }
+  if (!mayBuildHere()) { toast(online.me ? `Only looking here. Ask ${online.card?.owner} for build access.` : 'Only looking. Sign in to build.', 2600); return }
   const aim = aimAt(dig)
+  if (wand.id === 'portal') {
+    if (dig) {
+      const hitPortal = (aim.hit && portalAtCell(portals, activeDimId, ...aim.hit.cell))
+        ?? (aim.target && portalAtCell(portals, activeDimId, ...aim.target))
+      if (!hitPortal) { toast('Point at a portal to remove it'); return }
+      portals = portals.filter((p) => p.id !== hitPortal.id)
+      if (online.net) { online.net.pending = true; online.saveSoon(0) }
+      persistLocal = true
+      keep()
+      toast('Portal removed')
+      return
+    }
+    if (!aim.target) { toast('Point at the ground to place a portal'); return }
+    openPortalDialog(aim.target)
+    return
+  }
   if (!wand.corners) { commit(aim); return }
   if (!anchor) {
     if (!aim.target) { toast('Too far away'); return }
@@ -491,7 +667,7 @@ function copyBlock(): void {
 
 let ghostKey = ''
 function showGhost(): Cell | null {
-  if (!playing || !online.mayBuild) { if (ghostKey) { renderer!.setGhost([], false); ghostKey = '' } return null }
+  if (!playing || !mayBuildHere()) { if (ghostKey) { renderer!.setGhost([], false); ghostKey = '' } return null }
   const dig = anchor?.dig ?? (touch && digMode)
   const idle = touch && !anchor
   const aim = pinned ?? aimAt(dig)
@@ -589,8 +765,8 @@ function nextHour(): void {
   if (playing) toast(hour[0]!.toUpperCase() + hour.slice(1))
 }
 
-const undo = (): void => { cancelCorner(); if (!online.mayBuild || !edited(world.undo())) toast('Nothing to undo') }
-const redo = (): void => { cancelCorner(); if (!online.mayBuild || !edited(world.redo())) toast('Nothing to redo') }
+const undo = (): void => { cancelCorner(); if (!mayBuildHere() || !edited(world.undo())) toast('Nothing to undo') }
+const redo = (): void => { cancelCorner(); if (!mayBuildHere() || !edited(world.redo())) toast('Nothing to redo') }
 
 // --- Playing and pausing
 
@@ -682,13 +858,14 @@ function applyStartForm(push = true): boolean {
     setStartError('Seed must be a whole number between 0 and 4294967295.')
     return false
   }
+  const overworldSeed = dimensions[0]?.seed ?? world.seed
   const targetSeed = rawSeed !== '' ? parsedSeed : store.seedFromName(rawName)
-  if (!sameName && store.isNameTaken(rawName, knownListings(), { seed: world.seed, slot: slot0 })) {
+  if (!sameName && store.isNameTaken(rawName, knownListings(), { seed: overworldSeed, slot: slot0 })) {
     setStartError(`You already have a world named "${rawName}". Pick another name or open it in My worlds.`)
     return false
   }
   setStartError('')
-  if (sameName && targetSeed === world.seed) {
+  if (sameName && targetSeed === overworldSeed) {
     if (rawName !== title) {
       title = rawName
       nameInput.value = title
@@ -697,8 +874,8 @@ function applyStartForm(push = true): boolean {
     }
     return true
   }
-  const prevSeed = world.seed, prevSlot = slot0
-  const replaceEmpty = sameName && !changed && !online.net && targetSeed !== prevSeed
+  const prevSeed = overworldSeed, prevSlot = slot0
+  const replaceEmpty = sameName && !changed && !online.net && targetSeed !== prevSeed && dimensions.length <= 1
   const taken = knownListings().some((item) => !item.retired && item.seed === targetSeed && !item.slot)
   if (replaceEmpty) {
     persistLocal = false
@@ -715,9 +892,10 @@ seedInput.addEventListener('input', () => { seedEdited = true; setStartError('')
 seedInput.addEventListener('change', () => { seedEdited = true; applyStartForm(true) })
 $('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); applyStartForm(true) })
 addEventListener('popstate', () => {
-  const gid = invitedTo(), wanted = fromUrl(), time = hourInUrl()
+  const gid = invitedTo(), wanted = fromUrl(), time = hourInUrl(), dim = dimFromUrl()
   if (gid) { if (gid !== online.net?.gid) void answerInvite(gid) }
-  else if (wanted && (online.net || wanted.seed !== world.seed || wanted.slot !== slot0 || wanted.name !== title)) enter(wanted)
+  else if (wanted && (online.net || wanted.seed !== (dimensions[0]?.seed ?? world.seed) || wanted.slot !== slot0 || wanted.name !== title)) enter(wanted)
+  else if (dim !== activeDimId && dimensions.some((d) => d.id === dim)) switchDimension(dim, false)
   if (time && time !== hour) setHour(time)
   syncPanel()
 })
@@ -852,7 +1030,7 @@ async function fillShelf(): Promise<void> {
     const byGroup = new Map(cards.map((card) => [card.gid, card]))
     const count = (n: number): string => `${n.toLocaleString()} ${n === 1 ? 'block' : 'blocks'}`
     const members = (card: Card): string => {
-      const total = card.builders.length + 1
+      const total = card.mods.length + card.builders.length + 1
       return `${total} ${total === 1 ? 'member' : 'members'}`
     }
     const drop = (item: store.Listing | undefined, known: Card | null) => async (): Promise<void> => {
@@ -986,27 +1164,173 @@ function closeChat(): void {
 }
 
 /** The open panel is part of the address, so back closes it and a refresh keeps it. */
-function setPanel(panel: 'worlds' | 'invite' | 'chat' | null): void {
+function setPanel(panel: 'worlds' | 'realms' | 'explore' | 'invite' | 'chat' | null): void {
   const url = new URL(location.href)
   if (panel) url.searchParams.set('panel', panel)
   else url.searchParams.delete('panel')
   if (url.href !== location.href) history[panel ? 'pushState' : 'replaceState'](null, '', url)
   syncPanel()
 }
+function showMenuTab(tab: 'worlds' | 'realms' | 'explore'): void {
+  $('#worlds-pane').hidden = tab !== 'worlds'
+  $('#realms-pane').hidden = tab !== 'realms'
+  $('#explore-pane').hidden = tab !== 'explore'
+  $('#tab-worlds').setAttribute('aria-selected', String(tab === 'worlds'))
+  $('#tab-realms').setAttribute('aria-selected', String(tab === 'realms'))
+  $('#tab-explore').setAttribute('aria-selected', String(tab === 'explore'))
+  $('#menu-title').textContent = tab === 'worlds' ? 'My worlds' : tab === 'realms' ? 'Realms' : 'Explore'
+  if (tab === 'worlds') void fillShelf()
+  if (tab === 'realms') fillRealms()
+  if (tab === 'explore') void fillExplore()
+}
 function syncPanel(): void {
   const panel = new URLSearchParams(location.search).get('panel')
-  if (panel !== 'worlds' && menu.open) menu.close()
+  const menuPanel = panel === 'worlds' || panel === 'realms' || panel === 'explore'
+  if (!menuPanel && menu.open) menu.close()
   if (panel !== 'invite' && inviteDialog.open) inviteDialog.close()
   if (panel !== 'chat' && chatOpen) closeChat()
-  if (panel === 'worlds' && !menu.open) { fileStatus.textContent = ''; openDialog(menu); void fillShelf() }
-  if (panel === 'invite' && !inviteDialog.open && online.me && online.card?.owner === online.me.username) { openDialog(inviteDialog); void fillPeople() }
+  if (menuPanel) {
+    if (!menu.open) { fileStatus.textContent = ''; openDialog(menu) }
+    showMenuTab(panel)
+  }
+  if (panel === 'invite' && !inviteDialog.open && online.me && online.mayManage) { openDialog(inviteDialog); void fillPeople(); void loadInviteSuggestions() }
   if (panel === 'chat' && !chatOpen) openChat()
 }
 $('#menu-open').addEventListener('click', () => { void online.load().catch(() => undefined); setPanel('worlds') })
-menu.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'worlds') setPanel(null) })
+$('#tab-worlds').addEventListener('click', () => setPanel('worlds'))
+$('#tab-realms').addEventListener('click', () => setPanel('realms'))
+$('#tab-explore').addEventListener('click', () => setPanel('explore'))
+menu.addEventListener('close', () => {
+  const panel = new URLSearchParams(location.search).get('panel')
+  if (panel === 'worlds' || panel === 'realms' || panel === 'explore') setPanel(null)
+})
 inviteDialog.addEventListener('close', () => { if (new URLSearchParams(location.search).get('panel') === 'invite') setPanel(null) })
 $('#chat-open').addEventListener('click', () => setPanel(chatOpen ? null : 'chat'))
 $('#chat-close').addEventListener('click', closeChat)
+
+function fillRealms(): void {
+  const isOwner = !online.net || (online.card ? online.me?.username === online.card.owner : true)
+  $('#realms-list').replaceChildren(...dimensions.map((dim) => {
+    const li = document.createElement('li')
+    if (dim.id === activeDimId) li.setAttribute('aria-current', 'true')
+    const meta = document.createElement('div')
+    meta.className = 'realm-meta'
+    const strong = document.createElement('strong')
+    strong.textContent = dim.name
+    const small = document.createElement('small')
+    small.textContent = `${STYLE_LABELS[dim.style]} · seed ${dim.seed}`
+    meta.append(strong, small)
+    const accessSel = document.createElement('select')
+    accessSel.className = 'line'
+    accessSel.setAttribute('aria-label', `Who can edit ${dim.name}`)
+    accessSel.disabled = !isOwner
+    for (const level of DIMENSION_ACCESS_LEVELS) accessSel.append(new Option(ACCESS_LABELS[level], level))
+    accessSel.value = dim.access
+    accessSel.addEventListener('change', () => {
+      dim.access = accessSel.value as DimensionAccess
+      if (online.net) { online.net.pending = true; online.saveSoon(0) }
+      persistLocal = true
+      keep()
+      refresh()
+    })
+    const enterBtn = document.createElement('button')
+    enterBtn.type = 'button'
+    enterBtn.className = 'btn ghost'
+    enterBtn.textContent = dim.id === activeDimId ? 'Here' : 'Enter'
+    enterBtn.disabled = dim.id === activeDimId
+    enterBtn.addEventListener('click', () => { menu.close(); switchDimension(dim.id, true) })
+    li.append(meta, accessSel, enterBtn)
+    return li
+  }))
+  $('#realm-form').hidden = !isOwner
+  $('#portals-head').hidden = !portals.length
+  $('#portals-list').replaceChildren(...portals.map((portal) => {
+    const li = document.createElement('li')
+    const fromName = dimensions.find((d) => d.id === portal.fromDim)?.name ?? portal.fromDim
+    const toName = dimensions.find((d) => d.id === portal.toDim)?.name ?? portal.toDim
+    const meta = document.createElement('div')
+    meta.className = 'portal-meta'
+    const strong = document.createElement('strong')
+    strong.textContent = `${fromName} → ${toName}`
+    const small = document.createElement('small')
+    small.textContent = `${portal.x}, ${portal.y}, ${portal.z}`
+    meta.append(strong, small)
+    const go = document.createElement('button')
+    go.type = 'button'
+    go.className = 'btn ghost'
+    go.textContent = 'Go'
+    go.addEventListener('click', () => { menu.close(); switchDimension(portal.toDim, true) })
+    li.append(meta, go)
+    if (mayBuildHere()) {
+      const del = button(`Remove portal to ${toName}`, '&times;', false, () => {
+        portals = portals.filter((p) => p.id !== portal.id)
+        if (online.net) { online.net.pending = true; online.saveSoon(0) }
+        persistLocal = true
+        keep()
+        fillRealms()
+      })
+      del.className = 'btn ghost'
+      li.append(del)
+    }
+    return li
+  }))
+}
+
+$('#realm-form').addEventListener('submit', (event) => {
+  event.preventDefault()
+  const nameInputEl = $<HTMLInputElement>('#realm-name')
+  const rawName = cleanDimensionName(nameInputEl.value)
+  if (!rawName) return
+  const style = $<HTMLSelectElement>('#realm-style').value as DimensionStyle
+  const access = $<HTMLSelectElement>('#realm-access').value as DimensionAccess
+  const id = dimensionSlug(rawName, new Set(dimensions.map((d) => d.id)))
+  dimensions = [...dimensions, { id, name: rawName, seed: store.seedFromName(`${title}:${id}`), style, access }]
+  nameInputEl.value = ''
+  if (online.net) { online.net.pending = true; online.saveSoon(0) }
+  persistLocal = true
+  keep()
+  fillRealms()
+  toast(`Created realm ${rawName}`)
+})
+
+let exploreTurn = 0
+async function fillExplore(): Promise<void> {
+  const turn = exploreTurn += 1
+  const statusEl = $('#explore-status')
+  const listEl = $('#explore-list')
+  statusEl.textContent = 'Loading public worlds…'
+  listEl.replaceChildren()
+  try {
+    const cards = await online.realm.explore()
+    if (turn !== exploreTurn) return
+    if (!cards.length) {
+      statusEl.textContent = 'No public worlds listed yet. Publish yours from Permissions & invite.'
+      return
+    }
+    statusEl.textContent = `${cards.length} public ${cards.length === 1 ? 'world' : 'worlds'}.`
+    listEl.replaceChildren(...cards.map((card) => {
+      const li = document.createElement('li')
+      const link = document.createElement('a')
+      link.href = `?join=${joinCode(card.gid)}`
+      const note = document.createElement('span')
+      const members = card.mods.length + card.builders.length + 1
+      note.textContent = `${card.blocks.toLocaleString()} ${card.blocks === 1 ? 'block' : 'blocks'} · ${members} ${members === 1 ? 'member' : 'members'} · by ${card.owner}${card.publicBuild ? ' · open build' : ''}`
+      link.append(card.name, note)
+      link.addEventListener('click', (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return
+        event.preventDefault()
+        menu.close()
+        enterCard(card, true)
+      })
+      li.append(link)
+      return li
+    }))
+  } catch (error) {
+    if (turn !== exploreTurn) return
+    console.warn('[worlds] explore failed', error)
+    statusEl.textContent = 'Could not load public worlds right now.'
+  }
+}
 
 function renderChatBadge(): void {
   chatBadge.hidden = unread <= 0
@@ -1097,12 +1421,13 @@ $('#chat-form').addEventListener('submit', async (event) => {
 })
 
 function rename(): void {
-  const next = cleanName(nameInput.value) || nameFor(world.seed)
+  const overworldSeed = dimensions[0]?.seed ?? world.seed
+  const next = cleanName(nameInput.value) || nameFor(overworldSeed)
   if (store.worldNameKey(next) === store.worldNameKey(title)) {
     nameInput.value = title
     return
   }
-  if (store.isNameTaken(next, knownListings(), { seed: world.seed, slot: slot0 })) {
+  if (store.isNameTaken(next, knownListings(), { seed: overworldSeed, slot: slot0 })) {
     fileStatus.textContent = `You already have a world named "${next}". Pick another name.`
     nameInput.value = title
     return
@@ -1146,22 +1471,68 @@ function withPeople(work: (card: Card) => Promise<void>): Promise<void> {
   })
   return inviting
 }
+async function loadInviteSuggestions(): Promise<void> {
+  if (!directoryCache && online.status === 'ready') {
+    directoryCache = await online.realm.directoryPeople()
+  }
+  renderInviteSuggestions()
+}
+
+function renderInviteSuggestions(): void {
+  const el = $('#invite-suggestions')
+  const query = $<HTMLInputElement>('#invite-name').value.trim().toLowerCase()
+  const list = (directoryCache ?? [])
+    .filter((u) => u.username !== online.me?.username)
+    .filter((u) => !query || u.username.toLowerCase().includes(query) || u.displayName.toLowerCase().includes(query))
+    .slice(0, 8)
+  el.hidden = !list.length
+  el.replaceChildren(...list.map((u) => {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.textContent = u.displayName !== u.username ? `${u.displayName} (@${u.username})` : u.username
+    btn.addEventListener('click', () => {
+      $<HTMLInputElement>('#invite-name').value = u.username
+      el.hidden = true
+      $<HTMLInputElement>('#invite-name').focus()
+    })
+    return btn
+  }))
+}
+$('#invite-name').addEventListener('input', renderInviteSuggestions)
+
 async function fillPeople(): Promise<void> {
   const { card } = online
   if (!card) return
+  const isOwner = online.me?.username === card.owner
   const found = await online.realm.people(card.gid).catch((error) => { console.warn('[worlds] people failed', error); trouble.textContent = 'Could not load who can come in.'; return null })
   if (!found) return
   $<HTMLInputElement>('#link-open').checked = found.link
+  $<HTMLInputElement>('#link-open').disabled = !isOwner
   $('#link-note').textContent = found.link ? 'No account needed. They cannot build.' : 'Off. Only the people above can come in.'
+  $<HTMLInputElement>('#public-build').checked = found.publicBuild
+  $<HTMLInputElement>('#public-build').disabled = !isOwner
+  $('#public-build-note').textContent = found.publicBuild ? 'On. Any signed-in web10 user can build in builder-open realms.' : 'Off. Only invited builders and moderators can edit.'
+  $<HTMLInputElement>('#discover-open').checked = card.discoverable
+  $<HTMLInputElement>('#discover-open').disabled = !isOwner
+  $('#discover-note').textContent = card.discoverable ? 'On. Listed in Explore for everyone to find.' : 'Off. Hidden from Explore.'
+  const modOption = $<HTMLSelectElement>('#invite-role').querySelector('option[value="mod"]') as HTMLOptionElement | null
+  if (modOption) modOption.hidden = !isOwner
   $('#people').replaceChildren(...found.people.map(({ name, role }) => {
     const row = document.createElement('li'), who = document.createElement('b'), can = document.createElement('select')
     who.textContent = name
     can.className = 'line'
     can.setAttribute('aria-label', `What ${name} can do`)
     can.append(new Option('Can build', 'builder'), new Option('Can look', 'viewer'))
+    if (isOwner || role === 'mod') can.append(new Option('Moderator', 'mod'))
     can.value = role
-    can.addEventListener('change', () => { const next = can.value as Role; void withPeople((card) => next === 'viewer' ? online.demote(name, (card) => online.realm.allow(card, name, next)) : online.realm.allow(card, name, next)) })
-    row.append(who, can, Object.assign(button(`Remove ${name}`, 'Remove', false, () => void withPeople(() => online.demote(name, (card) => online.realm.remove(card, name)))), { className: 'btn ghost' }))
+    can.disabled = !isOwner && role === 'mod'
+    can.addEventListener('change', () => {
+      const next = can.value as Role
+      void withPeople((card) => next === 'viewer' ? online.demote(name, (card) => online.realm.allow(card, name, next)) : online.realm.allow(card, name, next))
+    })
+    const removeBtn = Object.assign(button(`Remove ${name}`, 'Remove', false, () => void withPeople(() => online.demote(name, (card) => online.realm.remove(card, name)))), { className: 'btn ghost' })
+    removeBtn.disabled = !isOwner && role === 'mod'
+    row.append(who, can, removeBtn)
     return row
   }))
 }
@@ -1177,9 +1548,11 @@ $('#inviting').addEventListener('submit', (event) => {
   event.preventDefault()
   const input = $<HTMLInputElement>('#invite-name'), name = normalizeUsername(input.value), role = $<HTMLSelectElement>('#invite-role').value as Role
   if (!name || name === online.me?.username) { trouble.textContent = name ? 'This is your world already.' : 'Enter a web10 username, like ada.'; return }
-  void withPeople(async (card) => { await online.realm.allow(card, name, role); input.value = '' })
+  void withPeople(async (card) => { await online.realm.allow(card, name, role); input.value = ''; renderInviteSuggestions() })
 })
 $('#link-open').addEventListener('change', ({ currentTarget }) => { const { checked } = currentTarget as HTMLInputElement; void withPeople((card) => online.realm.setLink(card.gid, checked)) })
+$('#public-build').addEventListener('change', ({ currentTarget }) => { const { checked } = currentTarget as HTMLInputElement; void withPeople((card) => online.realm.setPublicBuild(card, checked)) })
+$('#discover-open').addEventListener('change', ({ currentTarget }) => { const { checked } = currentTarget as HTMLInputElement; void withPeople((card) => online.realm.setDiscoverable(card, checked)) })
 $('#copy-link').addEventListener('click', async ({ currentTarget }) => {
   const button = currentTarget as HTMLElement, link = `${location.origin}${location.pathname}?join=${joinCode(online.net!.gid)}`
   try { await navigator.clipboard.writeText(link); button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy link' }, 2000) } catch { trouble.textContent = link }
@@ -1271,13 +1644,26 @@ function titleView(): { eye: V3; yaw: number; pitch: number } {
   return { eye, yaw: around + (narrow ? 0 : 0.17), pitch: -Math.atan2(eye[1] - body.position[1] - 4 + (narrow ? 16 : 0), far) }
 }
 
+const PORTAL_TINTS: Record<DimensionStyle, V3> = {
+  biomes: [0.35, 0.85, 0.98],
+  flat: [0.72, 0.45, 0.98],
+  peaks: [0.65, 0.92, 1.0],
+  oasis: [1.0, 0.72, 0.3],
+}
+
 function draw(clean = false): void {
   const view = playing || clean ? { eye: [body.position[0], body.position[1] + EYE, body.position[2]] as V3, yaw, pitch } : titleView()
   const frame = clean ? null : showGhost()
   if (clean) { renderer!.setGhost([], false); ghostKey = '' }
   const wet = world.get(Math.floor(view.eye[0]), Math.floor(view.eye[1] + 0.12), Math.floor(view.eye[2])) === WATER
   const people = clean ? [] : drawNames(view)
-  renderer!.draw({ ...view, sky, sea: true, wet, time: calm.matches ? 0 : clock, frame, fogDist: FOG_DIST, people })
+  const portalDraws: PortalDraw[] = portals
+    .filter((p) => p.fromDim === activeDimId)
+    .map((p) => {
+      const destStyle = dimensions.find((d) => d.id === p.toDim)?.style ?? 'biomes'
+      return { at: [p.x, p.y, p.z], tint: PORTAL_TINTS[destStyle] }
+    })
+  renderer!.draw({ ...view, sky, sea: true, wet, time: calm.matches ? 0 : clock, frame, fogDist: FOG_DIST, people, portals: portalDraws })
 }
 
 /** Glides everyone toward where they last said they were, and floats their names over them. */
@@ -1318,7 +1704,14 @@ function tick(now: number): void {
   const dt = Math.min(spent, 0.1)
   clock += dt
   if (skyAt < 1) { skyAt = Math.min(1, skyAt + dt / 1.4); sky = blendSky(skyFrom, SKIES[hour], skyAt * skyAt * (3 - 2 * skyAt)) }
-  if (playing && !uiOpen()) walk(dt)
+  if (playing && !uiOpen()) {
+    walk(dt)
+    if (portalCooldown > 0) portalCooldown -= dt
+    else {
+      const hit = portalAt(portals, activeDimId, body.position[0], body.position[1], body.position[2])
+      if (hit) switchDimension(hit.toDim, true)
+    }
+  }
   syncChunks(false)
   if (dirty.size) {
     const pcx = chunkCoord(body.position[0]), pcz = chunkCoord(body.position[2])

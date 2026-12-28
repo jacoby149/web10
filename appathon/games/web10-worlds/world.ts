@@ -1,5 +1,6 @@
 import { AIR, BLOCKS, PLANT, SOLID } from './blocks'
 import type { ChunkChange } from './ledger'
+import type { DimensionStyle } from './multiverse'
 import {
   CHUNK, CHUNK_LAYER, CHUNK_SIZE, chunkCoord, chunkKey, findSpawn, generateChunk, localAt, localCell, localCoord, parseChunkKey, SY, TERRAIN_VERSION, validChunkKey,
 } from './terrain'
@@ -34,13 +35,13 @@ export class World {
   /** Told about every block this person changes, undo and redo included. */
   onWrite: ((cells: Array<[chunk: string, index: number]>, values: Uint8Array) => void) | null = null
 
-  constructor(readonly seed: number, edits: EditRun[] = []) {
+  constructor(readonly seed: number, edits: EditRun[] = [], readonly style: DimensionStyle = 'biomes') {
     for (const [chunk, start, length, block] of edits) {
       let map = this.edits.get(chunk)
       if (!map) { map = new Map(); this.edits.set(chunk, map) }
       for (let i = 0; i < length; i += 1) map.set(start + i, block)
     }
-    const found = findSpawn(seed, (x, y, z) => !SOLID[this.get(x, y, z)] && !SOLID[this.get(x, y + 1, z)])
+    const found = findSpawn(seed, (x, y, z) => !SOLID[this.get(x, y, z)] && !SOLID[this.get(x, y + 1, z)], style)
     this.spawn = found.spawn
     this.spawnYaw = found.yaw
   }
@@ -52,7 +53,7 @@ export class World {
     const key = chunkKey(cx, cz)
     const existing = this.chunks.get(key)
     if (existing) return existing
-    const ground = this.scratchCache.get(key) ?? generateChunk(this.seed, cx, cz)
+    const ground = this.scratchCache.get(key) ?? generateChunk(this.seed, cx, cz, this.style)
     this.scratchCache.delete(key)
     const blocks = ground.slice()
     const chunkEdits = this.edits.get(key)
@@ -88,7 +89,7 @@ export class World {
       this.scratchCache.delete(key)
       this.scratchCache.set(key, cached)
     } else {
-      cached = generateChunk(this.seed, cx, cz)
+      cached = generateChunk(this.seed, cx, cz, this.style)
       this.scratchCache.set(key, cached)
       if (this.scratchCache.size > SCRATCH_CACHE_LIMIT) {
         const oldest = this.scratchCache.keys().next().value
@@ -216,7 +217,7 @@ export class World {
     for (const [key, chunkEdits] of this.edits) {
       const coords = parseChunkKey(key)
       if (!coords) continue
-      const ground = this.grounds.get(key) ?? generateChunk(this.seed, coords[0], coords[1])
+      const ground = this.grounds.get(key) ?? generateChunk(this.seed, coords[0], coords[1], this.style)
       const loaded = this.chunks.get(key)
       for (const [index, block] of chunkEdits) {
         const g = ground[index]!

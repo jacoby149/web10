@@ -161,7 +161,7 @@ test('Web10 Worlds: two people build in one world, live, and the group decides w
   await worldSignIn(a)
   await saved(a)
   await a.getByRole('button', { name: 'My worlds' }).click()
-  await a.getByRole('button', { name: 'Invite people' }).click()
+  await a.getByRole('button', { name: 'Permissions & invite' }).click()
   await expect(a).toHaveURL(/panel=invite/)
   const link = a.url().replace(/&?panel=invite/, '')
 
@@ -236,7 +236,7 @@ test('Web10 Worlds: two people build in one world, live, and the group decides w
 
   // Down to looking: Bob's blocks stay, he adds no more, and as an invited viewer he can still chat.
   await a.getByRole('button', { name: 'My worlds' }).click()
-  await a.getByRole('button', { name: 'Invite people' }).click()
+  await a.getByRole('button', { name: 'Permissions & invite' }).click()
   await a.getByLabel(`What ${bob.username} can do`).selectOption('viewer')
   await expect(a.locator('#people select')).toHaveValue('viewer')
   await later.reload()

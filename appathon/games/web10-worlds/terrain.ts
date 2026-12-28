@@ -1,6 +1,7 @@
 import {
   AIR, AMBER, BLOSSOM, BLUEBELL, DAISY, EARTH, GRASS, LEAVES, LOG, OPAQUE, POPPY, SAND, SNOW, STONE, TALL, WATER,
 } from './blocks'
+import type { DimensionStyle } from './multiverse'
 
 export const CHUNK = 16
 export const SY = 64
@@ -108,8 +109,18 @@ export function biomeIndexAt(x: number, z: number, seed: number): number {
 
 export const biomeAt = (x: number, z: number, seed: number): Biome => BIOMES[biomeIndexAt(x, z, seed)]!
 
-/** Continuous ground height function with no radial falloff. */
-export function heightAt(x: number, z: number, seed: number): number {
+/** Continuous ground height function with no radial falloff. Supports per-dimension styles. */
+export function heightAt(x: number, z: number, seed: number, style: DimensionStyle = 'biomes'): number {
+  if (style === 'flat') return SEA
+  if (style === 'peaks') {
+    const ridge = 1 - Math.abs(fbm(x / 26, z / 26, seed + 3) * 2 - 1)
+    const lift = fbm(x / 22, z / 22, seed) * 16 + ridge * ridge * 38
+    return Math.min(SY - 8, Math.max(4, Math.floor(2 + lift)))
+  }
+  if (style === 'oasis') {
+    const dune = fbm(x / 32, z / 32, seed + 17) * 14 + noise(x / 12, z / 12, seed + 19) * 3
+    return Math.min(SY - 16, Math.floor(9 + dune))
+  }
   const ridge = 1 - Math.abs(fbm(x / 34, z / 34, seed + 3) * 2 - 1)
   const lift = fbm(x * HEIGHT_FREQ, z * HEIGHT_FREQ, seed) * 15 + ridge * ridge * ridge * 30
   return Math.min(SY - 14, Math.floor(4 + lift))
@@ -126,7 +137,15 @@ const scratchIndex = (sx: number, y: number, sz: number): number => (y * SCRATCH
  * Generates into a scratch buffer covering a MARGIN-cell border on each side,
  * then copies out the chunk's own 16 x 64 x 16 cells and discards the margin.
  */
-export function generateChunk(seed: number, cx: number, cz: number): Uint8Array {
+export function generateChunk(seed: number, cx: number, cz: number, style: DimensionStyle = 'biomes'): Uint8Array {
+  if (style === 'flat') {
+    const out = new Uint8Array(CHUNK_SIZE)
+    for (let y = 0; y <= SEA; y += 1) {
+      const block = y === SEA ? GRASS : y >= SEA - 2 ? EARTH : STONE
+      out.fill(block, y << 8, (y + 1) << 8)
+    }
+    return out
+  }
   const x0 = cx * CHUNK, z0 = cz * CHUNK
   const ox = x0 - MARGIN, oz = z0 - MARGIN
   scratch.fill(AIR)
@@ -154,11 +173,22 @@ export function generateChunk(seed: number, cx: number, cz: number): Uint8Array 
     const wz = oz + sz
     for (let sx = 0; sx < SCRATCH_W; sx += 1) {
       const wx = ox + sx
-      const h = heightAt(wx, wz, seed)
-      const biome = biomeAt(wx, wz, seed)
-      const peak = h > 32 + noise(wx / 6, wz / 6, seed + 4) * 5
-      const topBlock = h <= SEA + 1 ? (biome.top === GRASS ? SAND : biome.top) : peak ? SNOW : h > 28 ? STONE : biome.top
-      const underBlock = h <= SEA + 1 ? SAND : h <= 28 ? biome.under : STONE
+      const h = heightAt(wx, wz, seed, style)
+      let topBlock: number
+      let underBlock: number
+      if (style === 'oasis') {
+        topBlock = h <= SEA ? SAND : h === SEA + 1 ? GRASS : SAND
+        underBlock = h === SEA + 1 ? EARTH : SAND
+      } else if (style === 'peaks') {
+        const peak = h > 28 + noise(wx / 6, wz / 6, seed + 4) * 5
+        topBlock = h <= SEA + 1 ? SAND : peak ? SNOW : h > 22 ? STONE : GRASS
+        underBlock = h <= SEA + 1 ? SAND : h <= 22 ? EARTH : STONE
+      } else {
+        const biome = biomeAt(wx, wz, seed)
+        const peak = h > 32 + noise(wx / 6, wz / 6, seed + 4) * 5
+        topBlock = h <= SEA + 1 ? (biome.top === GRASS ? SAND : biome.top) : peak ? SNOW : h > 28 ? STONE : biome.top
+        underBlock = h <= SEA + 1 ? SAND : h <= 28 ? biome.under : STONE
+      }
       const col = sz * SCRATCH_W + sx
       for (let y = 0; y <= h; y += 1) {
         scratch[y * SCRATCH_LAYER + col] = y === h ? topBlock : y > h - 3 ? underBlock : STONE
@@ -178,12 +208,14 @@ export function generateChunk(seed: number, cx: number, cz: number): Uint8Array 
       const tz = gz * 6 + 1 + Math.floor(hash(gx, gz, seed + 32) * 4)
       if (tx < ox || tz < oz || tx >= ox + SCRATCH_W || tz >= oz + SCRATCH_W) continue
       const biome = biomeAt(tx, tz, seed)
-      if (hash(gx, gz, seed + 33) >= biome.trees) continue
+      const density = style === 'oasis' ? 0.35 : style === 'peaks' ? 0.28 : biome.trees
+      const leaf = style === 'oasis' ? LEAVES : style === 'peaks' ? LEAVES : biome.leaf
+      if (hash(gx, gz, seed + 33) >= density) continue
       const ty = surface(tx, tz)
       if (ty < 0 || ty + 11 >= SY) continue
       const ground = get(tx, ty, tz)
       if (ground !== GRASS && ground !== SNOW) continue
-      for (const [bx, by, bz, block] of treeCells(tx, ty + 1, tz, biome.leaf, seed, false)) {
+      for (const [bx, by, bz, block] of treeCells(tx, ty + 1, tz, leaf, seed, false)) {
         if (!OPAQUE[get(bx, by, bz)] || block === LOG) put(bx, by, bz, block)
       }
     }
@@ -201,6 +233,7 @@ export function generateChunk(seed: number, cx: number, cz: number): Uint8Array 
   }
 
   // Flowers pass on the chunk's own columns, using each column's biome flower.
+  if (style === 'oasis') return out
   for (let lz = 0; lz < CHUNK; lz += 1) {
     const wz = z0 + lz
     for (let lx = 0; lx < CHUNK; lx += 1) {
@@ -230,15 +263,17 @@ export function generateChunk(seed: number, cx: number, cz: number): Uint8Array 
 export function findSpawn(
   seed: number,
   isClear?: (x: number, y: number, z: number) => boolean,
+  style: DimensionStyle = 'biomes',
 ): { spawn: [number, number, number]; yaw: number } {
+  if (style === 'flat') return { spawn: [0.5, SEA + 1, 0.5], yaw: Math.PI }
   const gentle = (x: number, z: number, h: number): boolean => {
     for (const [ox, oz] of [[-2, 0], [2, 0], [0, -2], [0, 2]] as const) {
-      if (Math.abs(heightAt(x + ox, z + oz, seed) - h) > 2) return false
+      if (Math.abs(heightAt(x + ox, z + oz, seed, style) - h) > 2) return false
     }
     return true
   }
   const check = (x: number, z: number, needGentle: boolean): [number, number, number] | null => {
-    const h = heightAt(x, z, seed)
+    const h = heightAt(x, z, seed, style)
     if (h <= SEA + (needGentle ? 1 : 0)) return null
     if (needGentle && !gentle(x, z, h)) return null
     if (isClear && !isClear(x, h + 1, z)) return null
