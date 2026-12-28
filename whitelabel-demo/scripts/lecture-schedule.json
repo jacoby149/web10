@@ -222,7 +222,8 @@
     "lecture_id": "341846",
     "date_utc": "2025-01-02T03:50:40.000Z",
     "hashtags": [
-      "holidays"
+      "holidays",
+      "chanukah"
     ]
   },
   {
@@ -1073,6 +1074,116 @@
     "date_utc": "2026-12-24T16:25:00.000Z",
     "hashtags": [
       "kids"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Vayechi: One Heart",
+    "lecture_id": "500824",
+    "date_utc": "2026-12-22T00:21:36.000Z",
+    "hashtags": [
+      "parasha",
+      "vayechi"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Vayigash: It All Came From Hashem",
+    "lecture_id": "499088",
+    "date_utc": "2026-12-14T21:33:15.000Z",
+    "hashtags": [
+      "parasha",
+      "vayigash"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Mikeitz: Next Time",
+    "lecture_id": "497367",
+    "date_utc": "2026-12-07T18:54:28.000Z",
+    "hashtags": [
+      "parasha",
+      "mikeitz"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Vayeishev: Hashem Won't Forget",
+    "lecture_id": "495609",
+    "date_utc": "2026-11-30T18:47:49.000Z",
+    "hashtags": [
+      "parasha",
+      "vayeishev"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Vayishlach: Try Your Best and Daven Too",
+    "lecture_id": "493849",
+    "date_utc": "2026-11-24T01:44:10.000Z",
+    "hashtags": [
+      "parasha",
+      "vayishlach"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Vayeitzei: Hashem Sees It All",
+    "lecture_id": "492150",
+    "date_utc": "2026-11-16T23:09:41.000Z",
+    "hashtags": [
+      "parasha",
+      "vayeitzei"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Toldos: My Number One",
+    "lecture_id": "490616",
+    "date_utc": "2026-11-10T19:45:58.000Z",
+    "hashtags": [
+      "parasha",
+      "toldot"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Chayei Sarah: Wished It Was You",
+    "lecture_id": "488439",
+    "date_utc": "2026-11-03T19:27:19.000Z",
+    "hashtags": [
+      "parasha",
+      "chayeisarah"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Vayeira: Don't Walk — Just Run",
+    "lecture_id": "486786",
+    "date_utc": "2026-10-28T19:53:44.000Z",
+    "hashtags": [
+      "parasha",
+      "vayeira"
+    ]
+  },
+  {
+    "author": "demo",
+    "kind": "music",
+    "title": "Lech Lecha: It's Still True",
+    "lecture_id": "485338",
+    "date_utc": "2026-10-22T17:17:04.000Z",
+    "hashtags": [
+      "parasha",
+      "lechlecha"
     ]
   }
 ]
