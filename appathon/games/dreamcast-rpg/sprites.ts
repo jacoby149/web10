@@ -322,6 +322,143 @@ export const ALIEN_SIDE_ROWS: string[][] = [
 export const SIDE_PALETTES: Record<'saiyan' | 'alien', Palette> = { saiyan: SAIYAN_PAL, alien: ALIEN_PAL }
 
 // ---------------------------------------------------------------------------
+// Back-profile walk-UP cycle — same 16×22 grids & palettes, facing AWAY.
+// Cycle: [left-step A, idle/passing, right-step B]. Head dips 1px on steps.
+// ---------------------------------------------------------------------------
+
+const SAIYAN_BACK_HEAD: string[] = [
+  '..o..o...o...o..',
+  '.oHo.oHooHo.oHo.',
+  '.ohhoHhhHhhohho.',
+  '.oHhhhhhhhhhhdo.',
+  'oHhhhhhhhhhhhddo',
+  'ohhhdhhhhdhhhddo',
+  '.oppppppppppppo.',
+  '.oPPPPPPPPPPPPo.',
+  '.ohhPddhhddPhho.',
+  '..ohdPPPPPPdho..',
+  '..ooddPddPddoo..',
+  '...ooPPPPPPoo...',
+]
+
+const SAIYAN_BACK_TORSO_PASS: string[] = [
+  '..oRbbBggBbbRo..',
+  '.orRbbbbbbbbRro.',
+  '.orRBBBBBBBBRro.',
+  '.osRBBBBBBBBRso.',
+  '..oRbbbggbbbRo..',
+  '..oRrrrrrrrrRo..',
+]
+const SAIYAN_BACK_TORSO_A: string[] = [
+  '..oRbbBggBbbRo..',
+  '.osRbbbbbbbbRro.',
+  '.orRBBBBBBBBRro.',
+  '..oRBBBBBBBBRso.',
+  '..oRbbbggbbbRo..',
+  '..oRrrrrrrrrRo..',
+]
+const SAIYAN_BACK_TORSO_B: string[] = [
+  '..oRbbBggBbbRo..',
+  '.orRbbbbbbbbRso.',
+  '.orRBBBBBBBBRro.',
+  '.osRBBBBBBBBRo..',
+  '..oRbbbggbbbRo..',
+  '..oRrrrrrrrrRo..',
+]
+
+const SAIYAN_BACK_LEGS_PASS: string[] = [
+  '...oRrr..rrRo...',
+  '...okKo..okKo...',
+  '...oKKo..oKKo...',
+  '....oo....oo....',
+]
+const SAIYAN_BACK_LEGS_A: string[] = [
+  '...okKo..rrRo...',
+  '...oKKo..okKo...',
+  '....oo...oKKo...',
+]
+const SAIYAN_BACK_LEGS_B: string[] = [
+  '...oRrr..okKo...',
+  '...okKo..oKKo...',
+  '...oKKo...oo....',
+]
+
+const ALIEN_BACK_HEAD: string[] = [
+  '....oooooooo....',
+  '..ooGGggggGGoo..',
+  '.oGGggggggggGdo.',
+  '.oGggggggggggdo.',
+  '.ogggggggggggdo.',
+  '.ogggggggggggDo.',
+  '.odggggdggggdDo.',
+  '..odggggggggDo..',
+  '..odddggggddDo..',
+  '...ooddggddDo...',
+  '....ooddddDo....',
+]
+
+const ALIEN_BACK_TORSO_PASS: string[] = [
+  '...oBBBBBBBBo...',
+  '..ogBbbCCbbBgo..',
+  '.ogbBBbccbBBbgo.',
+  '.oDBBBBBBBBBBD..',
+  '..onBBBBBBBBno..',
+  '..onBnnnnnnBno..',
+  '..oBBBBooBBBBo..',
+]
+const ALIEN_BACK_TORSO_A: string[] = [
+  '...oBBBBBBBBo.P.',
+  '..ogBbbCCbbBgPpo',
+  '.osbBBbccbBBb.P.',
+  '.oDBBBBBBBBBBD..',
+  '..onBBBBBBBBno..',
+  '..onBnnnnnnBno..',
+  '..oBBBBooBBBBo..',
+]
+const ALIEN_BACK_TORSO_B: string[] = [
+  '.P.oBBBBBBBBo...',
+  'opPgBbbCCbbBgo..',
+  '.P.bBBbccbBBbso.',
+  '..DBBBBBBBBBBD..',
+  '..onBBBBBBBBno..',
+  '..onBnnnnnnBno..',
+  '..oBBBBooBBBBo..',
+]
+
+const ALIEN_BACK_LEGS_PASS: string[] = [
+  '...okKo..okKo...',
+  '...okKo..okKo...',
+  '...oKKo..oKKo...',
+  '....oo....oo....',
+]
+const ALIEN_BACK_LEGS_A: string[] = [
+  '...oKKo..okKo...',
+  '...okKo..oKKo...',
+  '....oo...oKKo...',
+]
+const ALIEN_BACK_LEGS_B: string[] = [
+  '...okKo..oKKo...',
+  '...oKKo..okKo...',
+  '...oKKo...oo....',
+]
+
+// Note: ALIEN_BACK_TORSO_A/B use `s` for shoulder edge? Make sure only valid ALIEN_PAL chars!
+const fixAlienRow = (row: string) => row.replaceAll('s', 'g')
+
+/** Back-facing frames in cycle order: [step A, passing/idle, step B]. */
+export const SAIYAN_BACK_ROWS: string[][] = [
+  stride(SAIYAN_BACK_HEAD, SAIYAN_BACK_TORSO_A, SAIYAN_BACK_LEGS_A, true),
+  stride(SAIYAN_BACK_HEAD, SAIYAN_BACK_TORSO_PASS, SAIYAN_BACK_LEGS_PASS, false),
+  stride(SAIYAN_BACK_HEAD, SAIYAN_BACK_TORSO_B, SAIYAN_BACK_LEGS_B, true),
+]
+export const ALIEN_BACK_ROWS: string[][] = [
+  stride(ALIEN_BACK_HEAD, ALIEN_BACK_TORSO_A.map(fixAlienRow), ALIEN_BACK_LEGS_A, true),
+  stride(ALIEN_BACK_HEAD, ALIEN_BACK_TORSO_PASS, ALIEN_BACK_LEGS_PASS, false),
+  stride(ALIEN_BACK_HEAD, ALIEN_BACK_TORSO_B.map(fixAlienRow), ALIEN_BACK_LEGS_B, true),
+]
+export const BACK_PALETTES: Record<'saiyan' | 'alien', Palette> = { saiyan: SAIYAN_PAL, alien: ALIEN_PAL }
+
+// ---------------------------------------------------------------------------
 // Enemies — authentic 16-bit monster design
 // ---------------------------------------------------------------------------
 
@@ -879,14 +1016,424 @@ function makeChest(opened: boolean): HTMLCanvasElement {
   })
 }
 
+const BAT_PAL: Palette = {
+  o: '#150d24',
+  p: '#7e22ce',
+  P: '#4c1d95',
+  l: '#c084fc',
+  e: '#facc15',
+  f: '#f8fafc',
+}
+
+const BAT_ROWS: string[] = [
+  '................',
+  '................',
+  '.oo..........oo.',
+  'olpo..oooo..oplo',
+  'oPppoopPPpooppPo',
+  'oPPPPPPeePPPPPPo',
+  '.oPPPPfoofPPPPo.',
+  '..oPPPppppPPPo..',
+  '...ooPooooPoo...',
+  '....o.o..o.o....',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+]
+
+const TURRET_PAL: Palette = {
+  o: '#111827',
+  s: '#94a3b8',
+  d: '#475569',
+  D: '#1e293b',
+  r: '#ef4444',
+  R: '#991b1b',
+  g: '#fde047',
+}
+
+const TURRET_ROWS: string[] = [
+  '................',
+  '.....oooooo.....',
+  '...oossssssoo...',
+  '..ossddddddss...',
+  '..osDrrggRrDso..',
+  '..osDrRRRRrDso..',
+  '..ossddddddss...',
+  '...oossssssoo...',
+  '....oDDDDDDo....',
+  '...osddddddso...',
+  '..ossDDDDDDsso..',
+  '..oDDDDDDDDDDo..',
+  '..oooooooooooo..',
+  '................',
+  '................',
+  '................',
+]
+
+const MIMIC_PAL: Palette = {
+  o: '#1f1010',
+  b: '#b45309',
+  B: '#78350f',
+  g: '#facc15',
+  m: '#991b1b',
+  t: '#f8fafc',
+  e: '#fde047',
+}
+
+const MIMIC_ROWS: string[] = [
+  '................',
+  '...oooooooooo...',
+  '..obbbbbbbbbbo..',
+  '.obBggggggggBbo.',
+  '.obBeeBggBeeBbo.',
+  '.oootototototo..',
+  '.oommmmmmmmmmo..',
+  '.oommmmmmmmmmo..',
+  '.oootototototo..',
+  '.obBBBBggBBBbo..',
+  '.obBBBBBBBBBBbo.',
+  '..oooooooooooo..',
+  '...oo......oo...',
+  '................',
+  '................',
+  '................',
+]
+
+const GOBLIN_PAL: Palette = {
+  o: '#122114',
+  g: '#4ade80',
+  G: '#15803d',
+  d: '#14532d',
+  e: '#facc15',
+  s: '#b45309',
+  S: '#78350f',
+  c: '#fde047',
+  C: '#f59e0b',
+}
+
+const GOBLIN_ROWS: string[] = [
+  '.......ooocoo...',
+  '......oCCccCoo..',
+  '..ooo..ossSSso..',
+  '.ogggooosSSSSo..',
+  'oGggeggosSSSSo..',
+  '.oGGGGgoosSSo...',
+  '..oGggGGoooo....',
+  '..odGGGGdddo....',
+  '..oSSSSssSdo....',
+  '...oGG..GGo.....',
+  '...oGG..GGo.....',
+  '...odd..ddo.....',
+  '....oo..oo......',
+  '................',
+  '................',
+  '................',
+]
+
+function makePot(broken: boolean): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: { o: '#21140d', c: '#b45309', l: '#d97706', d: '#78350f', s: '#451a03' },
+    rows: broken ? [
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '................',
+      '...oo....o......',
+      '..occo..odo.o...',
+      '...oo...oo.oco..',
+      '.....odo....oo..',
+      '..o..oo...odo...',
+      '.oco.......oo...',
+      '..oo............',
+      '................',
+    ] : [
+      '................',
+      '................',
+      '.....oooooo.....',
+      '....ollllllo....',
+      '.....oddddo.....',
+      '....occcccco....',
+      '...olccccccdo...',
+      '...olccccccdo...',
+      '...occcccccdo...',
+      '...occcccccdo...',
+      '...odccccccdo...',
+      '....oddddddo....',
+      '.....oooooo.....',
+      '................',
+      '................',
+      '................',
+    ],
+  })
+}
+
+function makePortal(open: boolean): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: {
+      o: '#161124',
+      s: '#64748b',
+      d: '#334155',
+      p: open ? '#e879f9' : '#475569',
+      P: open ? '#9333ea' : '#334155',
+      c: open ? '#67e8f9' : '#1e293b',
+      w: open ? '#f8fafc' : '#64748b',
+    },
+    rows: [
+      '....oooooooo....',
+      '..oossddddssoo..',
+      '.ossdPPPPPPdsso.',
+      '.osPPppppppPPso.',
+      'osPPppccccppPPso',
+      'osPppccwwccppPso',
+      'osPppccwwccppPso',
+      'osPppccwwccppPso',
+      'osPppccwwccppPso',
+      'osPPppccccppPPso',
+      '.osPPppppppPPso.',
+      '.ossdPPPPPPdsso.',
+      '..ossddddddss...',
+      '..ooddddddddoo..',
+      '..oooooooooooo..',
+      '................',
+    ],
+  })
+}
+
+function makeCrackedWall(): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: { o: '#0f172a', s: '#475569', l: '#64748b', d: '#334155', c: '#090d16', g: '#facc15' },
+    rows: [
+      'oooooooooooooooo',
+      'ollllllllllllllo',
+      'osssssscssssssso',
+      'osssssscssssssso',
+      'ossddddcdddddsoo',
+      'ooodddccdddddooo',
+      'osssccggcsssssso',
+      'ossscggggcssssso',
+      'osssscggccssssso',
+      'oddddddcdddddddo',
+      'ossssscddsssssso',
+      'osssscddssssssso',
+      'oddddccddddddddo',
+      'oossscddddsssooo',
+      'oddddddddddddddo',
+      'oooooooooooooooo',
+    ],
+  })
+}
+
+function makeDungeonGate(): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: { o: '#0f172a', b: '#94a3b8', d: '#475569', g: '#facc15', G: '#a16207', k: '#1e293b' },
+    rows: [
+      'oooooooooooooooo',
+      'obdbdbdbdbdbdbdo',
+      'obdbdbdbdbdbdbdo',
+      'obdbdbdbdbdbdbdo',
+      'obdbdbggggdbdbdo',
+      'obdbdggGGggbdbdo',
+      'obdbdggkkggbdbdo',
+      'obdbdggkkggbdbdo',
+      'obdbdggGGggbdbdo',
+      'obdbdbggggdbdbdo',
+      'obdbdbdbdbdbdbdo',
+      'obdbdbdbdbdbdbdo',
+      'obdbdbdbdbdbdbdo',
+      'oddddddddddddddo',
+      'oooooooooooooooo',
+      'oooooooooooooooo',
+    ],
+  })
+}
+
+function makeStairs(down: boolean): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: down
+      ? { o: '#090c12', a: '#475569', b: '#334155', c: '#1e293b', d: '#0f172a', e: '#090c12' }
+      : { o: '#090c12', a: '#cbd5e1', b: '#94a3b8', c: '#64748b', d: '#475569', e: '#fde68a' },
+    rows: [
+      'oooooooooooooooo',
+      'oaaaaaaaaaaaaaao',
+      'oaaaaaaaaaaaaaao',
+      'obbbbbbbbbbbbbbo',
+      'obbbbbbbbbbbbbbo',
+      'occcccccccccccco',
+      'occcccccccccccco',
+      'oddddddddddddddo',
+      'oddddddddddddddo',
+      'oeeeeeeeeeeeeeeo',
+      'oeeeeeeeeeeeeeeo',
+      'oeeeeeeeeeeeeeeo',
+      'oeeeeeeeeeeeeeeo',
+      'oddddddddddddddo',
+      'oooooooooooooooo',
+      'oooooooooooooooo',
+    ],
+  })
+}
+
+function makeBrazier(lit: boolean): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: {
+      o: '#1a1412',
+      s: '#64748b',
+      d: '#334155',
+      f: lit ? '#f97316' : '#475569',
+      y: lit ? '#fde047' : '#334155',
+      w: lit ? '#fffbeb' : '#475569',
+    },
+    rows: [
+      '................',
+      '.......ff.......',
+      '......fyyf......',
+      '.....fyyyyf.....',
+      '.....fywwyf.....',
+      '......fyyf......',
+      '...oooossoooo...',
+      '...osssssssso...',
+      '....oddddddo....',
+      '.....osssso.....',
+      '.....oddddo.....',
+      '.....oddddo.....',
+      '....osssssso....',
+      '....oooooooo....',
+      '................',
+      '................',
+    ],
+  })
+}
+
+function makeKeyIcon(): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: { o: '#1f1505', g: '#facc15', G: '#ca8a04', w: '#fef9c3' },
+    rows: [
+      '................',
+      '................',
+      '.....ooooo......',
+      '....ogwwwgo.....',
+      '...ogw...wgo....',
+      '...ogw...wgo....',
+      '....ogGGggo.....',
+      '.....oogoo......',
+      '......ogo.......',
+      '......ogGo......',
+      '......ogggo.....',
+      '......ogo.......',
+      '......ogggo.....',
+      '......ogGo......',
+      '.......oo.......',
+      '................',
+    ],
+  })
+}
+
+function makeBed(): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: { o: '#1f1410', w: '#78350f', W: '#b45309', p: '#f8fafc', b: '#dc2626', B: '#991b1b' },
+    rows: [
+      'oooooooooooooooo',
+      'oWWWWWWWWWWWWWWo',
+      'owwwwwwwwwwwwwwo',
+      'owppppppppppppwo',
+      'owppppppppppppwo',
+      'owbbbbbbbbbbbbwo',
+      'owbBBBBBBBBBBbwo',
+      'owbbbbbbbbbbbbwo',
+      'owbbbbbbbbbbbbwo',
+      'owbBBBBBBBBBBbwo',
+      'owbbbbbbbbbbbbwo',
+      'owBBBBBBBBBBBBwo',
+      'owwwwwwwwwwwwwwo',
+      'oWWWWWWWWWWWWWWo',
+      'oooooooooooooooo',
+      '................',
+    ],
+  })
+}
+
+function makeForgeTile(): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: { o: '#141010', s: '#475569', d: '#334155', f: '#f97316', y: '#fde047', a: '#94a3b8' },
+    rows: [
+      'oooooooooooooooo',
+      'osssssssssssssso',
+      'osddddddddddddso',
+      'osddfffyyfffddso',
+      'osddffyyyyffddso',
+      'osddfffyyfffddso',
+      'osddddddddddddso',
+      'ossssoooooosssso',
+      'ossssoaaaassssso',
+      'ossssoaaaassssso',
+      'ossssssoosssssso',
+      'ossssssoosssssso',
+      'oddddddddddddddo',
+      'oddddddddddddddo',
+      'oooooooooooooooo',
+      '................',
+    ],
+  })
+}
+
+function makeAlchemyTile(): HTMLCanvasElement {
+  return bakeMatrix({
+    palette: { o: '#141020', w: '#78350f', g: '#4ade80', c: '#38bdf8', p: '#e879f9', l: '#f8fafc' },
+    rows: [
+      'oooooooooooooooo',
+      'owwwwwwwwwwwwwwo',
+      'owwwoowwoowwooWo'.replace('W', 'w'),
+      'owwocloowgplooWo'.replace('W', 'w'),
+      'owwoccoowggpoowo',
+      'owwoooowwoooowwo',
+      'owwwwwwwwwwwwwwo',
+      'owwwwwwppwwwwwoW'.replace('W', 'o'),
+      'owwwwwppppwwwowo',
+      'owwwwwpggpwwwowo',
+      'owwwwwppppwwwowo',
+      'owwwwwwppwwwwowo',
+      'owwwwwwwwwwwwwwo',
+      'oooooooooooooooo',
+      '................',
+      '................',
+    ],
+  })
+}
+
 export interface SpriteAtlas {
   saiyan: [HTMLCanvasElement, HTMLCanvasElement]
   alien: [HTMLCanvasElement, HTMLCanvasElement]
   /** Side-profile stride frames [contact A, passing/idle, contact B], facing right. */
   saiyanSide: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
   alienSide: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
-  enemies: Record<'slime' | 'bandit' | 'cultist' | 'knight' | 'warden', HTMLCanvasElement>
+  /** Back-facing walk-up stride frames [step A, passing/idle, step B]. */
+  saiyanBack: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
+  alienBack: [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement]
+  enemies: Record<'slime' | 'bandit' | 'cultist' | 'knight' | 'warden' | 'bat' | 'turret' | 'mimic' | 'goblin', HTMLCanvasElement>
   villagers: Record<'Elder' | 'Smith' | 'Healer' | 'Scout', HTMLCanvasElement>
+  props: {
+    pot: HTMLCanvasElement
+    potBroken: HTMLCanvasElement
+    portalOpen: HTMLCanvasElement
+    portalLocked: HTMLCanvasElement
+    crackedWall: HTMLCanvasElement
+    dungeonGate: HTMLCanvasElement
+    stairsDown: HTMLCanvasElement
+    stairsUp: HTMLCanvasElement
+    brazierLit: HTMLCanvasElement
+    brazierOff: HTMLCanvasElement
+    keyIcon: HTMLCanvasElement
+    bed: HTMLCanvasElement
+    forgeTile: HTMLCanvasElement
+    alchemyTile: HTMLCanvasElement
+  }
   biomes: Record<'meadow' | 'ember' | 'frost' | 'dream', BiomeTileSet>
 }
 
@@ -942,12 +1489,34 @@ export function getAtlas(): SpriteAtlas {
     ],
     saiyanSide: SAIYAN_SIDE_ROWS.map((rows) => bakeMatrix({ rows, palette: SAIYAN_PAL })) as SpriteAtlas['saiyanSide'],
     alienSide: ALIEN_SIDE_ROWS.map((rows) => bakeMatrix({ rows, palette: ALIEN_PAL })) as SpriteAtlas['alienSide'],
+    saiyanBack: SAIYAN_BACK_ROWS.map((rows) => bakeMatrix({ rows, palette: SAIYAN_PAL })) as SpriteAtlas['saiyanBack'],
+    alienBack: ALIEN_BACK_ROWS.map((rows) => bakeMatrix({ rows, palette: ALIEN_PAL })) as SpriteAtlas['alienBack'],
     enemies: {
       slime: bakeMatrix({ rows: SLIME_ROWS, palette: SLIME_PAL }),
       bandit: bakeMatrix({ rows: BANDIT_ROWS, palette: BANDIT_PAL }),
       cultist: bakeMatrix({ rows: CULTIST_ROWS, palette: CULTIST_PAL }),
       knight: bakeMatrix({ rows: KNIGHT_ROWS, palette: KNIGHT_PAL }),
       warden: bakeMatrix({ rows: WARDEN_ROWS, palette: WARDEN_PAL }),
+      bat: bakeMatrix({ rows: BAT_ROWS, palette: BAT_PAL }),
+      turret: bakeMatrix({ rows: TURRET_ROWS, palette: TURRET_PAL }),
+      mimic: bakeMatrix({ rows: MIMIC_ROWS, palette: MIMIC_PAL }),
+      goblin: bakeMatrix({ rows: GOBLIN_ROWS, palette: GOBLIN_PAL }),
+    },
+    props: {
+      pot: makePot(false),
+      potBroken: makePot(true),
+      portalOpen: makePortal(true),
+      portalLocked: makePortal(false),
+      crackedWall: makeCrackedWall(),
+      dungeonGate: makeDungeonGate(),
+      stairsDown: makeStairs(true),
+      stairsUp: makeStairs(false),
+      brazierLit: makeBrazier(true),
+      brazierOff: makeBrazier(false),
+      keyIcon: makeKeyIcon(),
+      bed: makeBed(),
+      forgeTile: makeForgeTile(),
+      alchemyTile: makeAlchemyTile(),
     },
     villagers: {
       Elder: bakeMatrix(makeVillagerDef('#8b5cf6', '#5b21b6', '#cbd5e1', '#7c3aed')),

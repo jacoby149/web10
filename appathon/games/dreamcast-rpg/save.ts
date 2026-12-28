@@ -1,32 +1,42 @@
-/** DreamCast RPG save document (pure — no DOM, no network).
+/** DreamCast RPG save document v2 (pure — no DOM, no network).
  *
  * One versioned JSON document per world, stored in the generic web10 service
- * `web10_dreamcast_worlds` (D60: the node learns nothing about RPGs). It is
- * shaped so another player can later be granted read access and walk through
- * this world: the *world* (`seed` + `world_deltas`) is separate from the
- * *hero*, and `owner` says whose world it is.
+ * `web10_dreamcast_worlds` (D60: the node learns nothing about RPGs).
  *
- * Transient state is never saved: the active fight, pending loot, combat log,
- * banner, animation clock and the generated chunk cache (chunks regenerate
- * deterministically from `seed`).
+ * `parseWorldSave()` accepts BOTH v2 and legacy v1 documents (auto-upgrading v1
+ * into v2 with starter A/B loadout and World 1 Vault tracking so no existing
+ * player loses their adventure).
+ *
+ * Transient state is never saved: projectiles, particles, active zone cache,
+ * floating numbers, slash arcs, sound events, and generated chunk caches.
  */
 
 import {
+  AFFIXES,
+  ELEMENTS,
+  MANUFACTURERS,
+  RARITY_ORDER,
   SLOT_ORDER,
   STAT_KEYS,
+  WEAPON_KINDS,
   createInitialState,
   xpToNextFor,
   type ActorStats,
+  type AffixId,
   type DreamState,
+  type ElementType,
   type HeroClass,
   type Item,
+  type Manufacturer,
   type Rarity,
   type SlotKey,
   type StatKey,
+  type WeaponKind,
 } from './engine'
+import { WORLD_MUTATORS, type MutatorId } from './zones'
 
 export const SAVE_SERVICE = 'web10_dreamcast_worlds'
-export const SAVE_SCHEMA_VERSION = 1
+export const SAVE_SCHEMA_VERSION = 2
 export const LOCAL_SAVE_KEY = 'web10-dreamcast-rpg:save:v1'
 export const LOCAL_BACKUP_KEY = 'web10-dreamcast-rpg:save:v1:replaced'
 export const SHARE_TAG = 'web10-dreamcast-share'
@@ -39,9 +49,11 @@ export interface WorldOwner {
 }
 
 export interface WorldSave {
-  schema_version: 1
+  schema_version: 2
   world_id: string
   seed: number
+  world_tier: number
+  mutators: MutatorId[]
   owner: WorldOwner | null
   hero: {
     heroClass: HeroClass
@@ -52,8 +64,17 @@ export interface WorldSave {
     xp: number
     hp: number
     maxHp: number
+    gold: number
+    bombs: number
+    potions: number
+    smallKeys: number
     kills: number
+    potsSmashed: number
+    chestsOpenedCount: number
     equipped: Record<SlotKey, Item>
+    slotA: Item
+    slotB: Item
+    bag: Item[]
     stats: ActorStats
   }
   world_deltas: {
@@ -62,6 +83,10 @@ export interface WorldSave {
     openedChestKeys: string[]
     metVillagerKeys: string[]
     usedShrineKeys: string[]
+    clearedDungeonIds: string[]
+    completedQuestIds: string[]
+    unlockedGateIds: string[]
+    brokenWallKeys: string[]
   }
   updated_at: string
 }
@@ -69,22 +94,36 @@ export interface WorldSave {
 const sorted = (set: Set<string>): string[] => [...set].sort()
 
 export function serializeWorld(state: DreamState, owner: WorldOwner | null = null, now: Date = new Date()): WorldSave {
+  // Always save a safe overworld coordinate if the player is currently inside a house/dungeon
+  const saveX = state.activeZone ? state.activeZone.returnX : state.playerX
+  const saveY = state.activeZone ? state.activeZone.returnY : state.playerY
   return {
     schema_version: SAVE_SCHEMA_VERSION,
     world_id: state.worldId,
     seed: state.seed,
+    world_tier: state.worldTier,
+    mutators: [...state.mutators],
     owner: owner ? { username: owner.username, provider: owner.provider } : null,
     hero: {
       heroClass: state.heroClass,
-      playerX: state.playerX,
-      playerY: state.playerY,
+      playerX: saveX,
+      playerY: saveY,
       facing: state.facing,
       level: state.level,
       xp: state.xp,
-      hp: state.hp,
-      maxHp: state.maxHp,
+      hp: Math.max(1, Math.round(state.hp)),
+      maxHp: Math.max(1, Math.round(state.maxHp)),
+      gold: Math.max(0, Math.round(state.gold)),
+      bombs: Math.max(0, Math.round(state.bombs)),
+      potions: Math.max(0, Math.round(state.potions)),
+      smallKeys: Math.max(0, Math.round(state.smallKeys)),
       kills: state.kills,
+      potsSmashed: state.potsSmashed,
+      chestsOpenedCount: state.chestsOpenedCount,
       equipped: structuredClone(state.equipped),
+      slotA: structuredClone(state.slotA),
+      slotB: structuredClone(state.slotB),
+      bag: structuredClone(state.bag.slice(0, 48)),
       stats: { ...state.stats },
     },
     world_deltas: {
@@ -93,13 +132,16 @@ export function serializeWorld(state: DreamState, owner: WorldOwner | null = nul
       openedChestKeys: sorted(state.openedChestKeys),
       metVillagerKeys: sorted(state.metVillagerKeys),
       usedShrineKeys: sorted(state.usedShrineKeys),
+      clearedDungeonIds: sorted(state.clearedDungeonIds),
+      completedQuestIds: sorted(state.completedQuestIds),
+      unlockedGateIds: sorted(state.unlockedGateIds),
+      brokenWallKeys: sorted(state.brokenWallKeys),
     },
     updated_at: now.toISOString(),
   }
 }
 
-const RARITIES: readonly Rarity[] = ['common', 'uncommon', 'rare', 'mythic']
-
+const VALID_MUTATORS = new Set<string>(WORLD_MUTATORS.map((m) => m.id))
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 const int = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v)
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -116,10 +158,13 @@ function parseStats(raw: unknown): ActorStats | null {
   return out
 }
 
-function parseItem(raw: unknown, slot: SlotKey): Item | null {
-  if (!isObj(raw) || raw.slot !== slot) return null
+function parseItem(raw: unknown, requiredSlot?: SlotKey): Item | null {
+  if (!isObj(raw)) return null
+  if (!SLOT_ORDER.includes(raw.slot as SlotKey)) return null
+  const slot = raw.slot as SlotKey
+  if (requiredSlot && slot !== requiredSlot) return null
   if (!str(raw.id) || !str(raw.name) || !int(raw.level) || raw.level < 1) return null
-  if (!RARITIES.includes(raw.rarity as Rarity)) return null
+  if (!RARITY_ORDER.includes(raw.rarity as Rarity)) return null
   if (!STAT_KEYS.includes(raw.aspect as StatKey) || !isObj(raw.stats)) return null
   const stats: Partial<Record<StatKey, number>> = {}
   for (const key of STAT_KEYS) {
@@ -128,22 +173,31 @@ function parseItem(raw: unknown, slot: SlotKey): Item | null {
     if (!num(v)) return null
     stats[key] = v
   }
-  return { id: raw.id, slot, aspect: raw.aspect as StatKey, level: raw.level, rarity: raw.rarity as Rarity, name: raw.name, stats }
+  const item: Item = { id: raw.id, slot, aspect: raw.aspect as StatKey, level: raw.level, rarity: raw.rarity as Rarity, name: raw.name, stats }
+  if (raw.kind !== undefined && WEAPON_KINDS.includes(raw.kind as WeaponKind)) item.kind = raw.kind as WeaponKind
+  if (raw.element !== undefined && ELEMENTS.includes(raw.element as ElementType)) item.element = raw.element as ElementType
+  if (raw.manufacturer !== undefined && MANUFACTURERS.includes(raw.manufacturer as Manufacturer)) item.manufacturer = raw.manufacturer as Manufacturer
+  if (raw.affix !== undefined && AFFIXES.includes(raw.affix as AffixId)) item.affix = raw.affix as AffixId
+  if (typeof raw.redText === 'string' && raw.redText.length <= 200) item.redText = raw.redText
+  if (typeof raw.equippableAB === 'boolean') item.equippableAB = raw.equippableAB
+  return item
 }
 
 function parseKeys(raw: unknown): string[] | null {
   if (!Array.isArray(raw) || raw.length > 100_000) return null
   const out: string[] = []
   for (const v of raw) {
-    if (!str(v, 64)) return null
+    if (!str(v, 96)) return null
     out.push(v)
   }
   return out
 }
 
-/** Validate untrusted JSON (localStorage or another device's web10 doc). Null = unusable. */
+/** Validate untrusted JSON (localStorage or another device's web10 doc). Accepts v2 and upgrades v1 cleanly. */
 export function parseWorldSave(raw: unknown): WorldSave | null {
-  if (!isObj(raw) || raw.schema_version !== SAVE_SCHEMA_VERSION) return null
+  if (!isObj(raw)) return null
+  const version = raw.schema_version
+  if (version !== 1 && version !== SAVE_SCHEMA_VERSION) return null
   if (!str(raw.world_id, 96) || !int(raw.seed)) return null
   if (typeof raw.updated_at !== 'string' || Number.isNaN(Date.parse(raw.updated_at))) return null
 
@@ -178,26 +232,76 @@ export function parseWorldSave(raw: unknown): WorldSave | null {
   const usedShrineKeys = parseKeys(d.usedShrineKeys)
   if (!villagesFound || !defeatedKeys || !openedChestKeys || !metVillagerKeys || !usedShrineKeys) return null
 
+  const defaults = createInitialState(h.heroClass, raw.seed, raw.world_id)
+  const worldTier = version === 2 && int(raw.world_tier) && raw.world_tier >= 1 ? raw.world_tier : 1
+  const mutators: MutatorId[] = version === 2 && Array.isArray(raw.mutators)
+    ? raw.mutators.filter((m): m is MutatorId => typeof m === 'string' && VALID_MUTATORS.has(m))
+    : []
+
+  const slotA = version === 2 ? parseItem(h.slotA) ?? defaults.slotA : defaults.slotA
+  const slotB = version === 2 ? parseItem(h.slotB) ?? defaults.slotB : defaults.slotB
+  const bag: Item[] = version === 2 && Array.isArray(h.bag)
+    ? h.bag.map((it) => parseItem(it)).filter((it): it is Item => it !== null).slice(0, 48)
+    : defaults.bag
+
+  const clearedDungeonIds = version === 2 && d.clearedDungeonIds !== undefined ? (parseKeys(d.clearedDungeonIds) ?? []) : []
+  const completedQuestIds = version === 2 && d.completedQuestIds !== undefined ? (parseKeys(d.completedQuestIds) ?? []) : []
+  const unlockedGateIds = version === 2 && d.unlockedGateIds !== undefined ? (parseKeys(d.unlockedGateIds) ?? []) : []
+  const brokenWallKeys = version === 2 && d.brokenWallKeys !== undefined ? (parseKeys(d.brokenWallKeys) ?? []) : []
+
   return {
     schema_version: SAVE_SCHEMA_VERSION,
     world_id: raw.world_id,
     seed: raw.seed,
+    world_tier: worldTier,
+    mutators,
     owner,
     hero: {
-      heroClass: h.heroClass, playerX: h.playerX, playerY: h.playerY, facing: h.facing,
-      level: h.level, xp: h.xp, hp: h.hp, maxHp: h.maxHp, kills: h.kills, equipped, stats,
+      heroClass: h.heroClass,
+      playerX: h.playerX,
+      playerY: h.playerY,
+      facing: h.facing,
+      level: h.level,
+      xp: h.xp,
+      hp: h.hp,
+      maxHp: h.maxHp,
+      gold: version === 2 && int(h.gold) && h.gold >= 0 ? h.gold : 25,
+      bombs: version === 2 && int(h.bombs) && h.bombs >= 0 ? h.bombs : 5,
+      potions: version === 2 && int(h.potions) && h.potions >= 0 ? h.potions : 2,
+      smallKeys: version === 2 && int(h.smallKeys) && h.smallKeys >= 0 ? h.smallKeys : 0,
+      kills: h.kills,
+      potsSmashed: version === 2 && int(h.potsSmashed) && h.potsSmashed >= 0 ? h.potsSmashed : 0,
+      chestsOpenedCount: version === 2 && int(h.chestsOpenedCount) && h.chestsOpenedCount >= 0 ? h.chestsOpenedCount : 0,
+      equipped,
+      slotA,
+      slotB,
+      bag,
+      stats,
     },
-    world_deltas: { villagesFound, defeatedKeys, openedChestKeys, metVillagerKeys, usedShrineKeys },
+    world_deltas: {
+      villagesFound,
+      defeatedKeys,
+      openedChestKeys,
+      metVillagerKeys,
+      usedShrineKeys,
+      clearedDungeonIds,
+      completedQuestIds,
+      unlockedGateIds,
+      brokenWallKeys,
+    },
     updated_at: raw.updated_at,
   }
 }
 
 /** Rebuild a playable state. Always resumes in `explore` at the saved tile. */
 export function deserializeWorld(save: WorldSave): DreamState {
-  const state = createInitialState(save.hero.heroClass, save.seed, save.world_id)
+  const state = createInitialState(save.hero.heroClass, save.seed, save.world_id, save.world_tier)
   const h = save.hero
+  state.mutators = [...save.mutators]
   state.playerX = h.playerX
   state.playerY = h.playerY
+  state.px = h.playerX + 0.5
+  state.py = h.playerY + 0.5
   state.facing = h.facing
   state.heading = h.facing
   state.level = h.level
@@ -205,15 +309,28 @@ export function deserializeWorld(save: WorldSave): DreamState {
   state.xpToNext = xpToNextFor(h.level)
   state.maxHp = h.maxHp
   state.hp = Math.min(h.maxHp, Math.max(1, h.hp))
+  state.gold = h.gold
+  state.bombs = h.bombs
+  state.potions = h.potions
+  state.smallKeys = h.smallKeys
   state.kills = h.kills
+  state.potsSmashed = h.potsSmashed
+  state.chestsOpenedCount = h.chestsOpenedCount
   state.equipped = structuredClone(h.equipped)
+  state.slotA = structuredClone(h.slotA)
+  state.slotB = structuredClone(h.slotB)
+  state.bag = structuredClone(h.bag)
   state.stats = { ...h.stats }
   state.villagesFound = new Set(save.world_deltas.villagesFound)
   state.defeatedKeys = new Set(save.world_deltas.defeatedKeys)
   state.openedChestKeys = new Set(save.world_deltas.openedChestKeys)
   state.metVillagerKeys = new Set(save.world_deltas.metVillagerKeys)
   state.usedShrineKeys = new Set(save.world_deltas.usedShrineKeys)
-  state.banner = 'Welcome back — your adventure was restored.'
+  state.clearedDungeonIds = new Set(save.world_deltas.clearedDungeonIds)
+  state.completedQuestIds = new Set(save.world_deltas.completedQuestIds)
+  state.unlockedGateIds = new Set(save.world_deltas.unlockedGateIds)
+  state.brokenWallKeys = new Set(save.world_deltas.brokenWallKeys)
+  state.banner = `Welcome back to World ${save.world_tier} — ${state.clearedDungeonIds.size}/8 Vault Keys.`
   return state
 }
 
@@ -221,10 +338,6 @@ export function deserializeWorld(save: WorldSave): DreamState {
 export function sameProgress(a: WorldSave, b: WorldSave): boolean {
   return JSON.stringify({ ...a, owner: null, updated_at: '' }) === JSON.stringify({ ...b, owner: null, updated_at: '' })
 }
-
-// ---------------------------------------------------------------------------
-// Local storage (instant autosave — works signed out, never touches the network)
-// ---------------------------------------------------------------------------
 
 export type KeyValueStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
@@ -237,7 +350,6 @@ export function readLocalSave(store: KeyValueStore, key = LOCAL_SAVE_KEY): World
   }
 }
 
-/** False when the browser refuses (private mode, quota). The game keeps playing. */
 export function writeLocalSave(store: KeyValueStore, save: WorldSave, key = LOCAL_SAVE_KEY): boolean {
   try {
     store.setItem(key, JSON.stringify(save))
@@ -247,29 +359,15 @@ export function writeLocalSave(store: KeyValueStore, save: WorldSave, key = LOCA
   }
 }
 
-// ---------------------------------------------------------------------------
-// Sync decision — which copy wins when this device and web10 both have a save
-// ---------------------------------------------------------------------------
-
 export type SyncAction = 'noop' | 'push' | 'pull' | 'ask'
 
 export interface SyncDecision {
   action: SyncAction
-  /** The web10 copy the action concerns (`pull` / `ask`). */
   remote: WorldSave | null
 }
 
 const at = (s: WorldSave): number => Date.parse(s.updated_at)
 
-/**
- * Safe by construction — web10 copies are never overwritten by an older or
- * unrelated world, and this device's progress is never replaced silently:
- * - nothing on web10 → push; nothing here → pull;
- * - same world: newer side wins, but a newer web10 copy only replaces this
- *   device automatically when nothing was played since load (`localDirty`);
- * - a different world that is newer on web10 → ask. A different world that is
- *   older → push it as its own document (the other world stays on web10).
- */
 export function decideSync(local: WorldSave | null, remotes: readonly WorldSave[], localDirty: boolean): SyncDecision {
   const latest = remotes.reduce<WorldSave | null>((best, r) => (!best || at(r) > at(best) ? r : best), null)
   if (!local) return latest ? { action: 'pull', remote: latest } : { action: 'noop', remote: null }
@@ -284,25 +382,18 @@ export function decideSync(local: WorldSave | null, remotes: readonly WorldSave[
   return at(latest) > at(local) ? { action: 'ask', remote: latest } : { action: 'push', remote: null }
 }
 
-/** One line for the conflict dialog. */
 export function describeSave(save: WorldSave): string {
   const hero = save.hero.heroClass === 'saiyan' ? 'Saiyan' : 'Alien'
   const when = new Date(save.updated_at)
   const stamp = Number.isNaN(when.getTime()) ? '' : ` · ${when.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
-  const villages = save.world_deltas.villagesFound.length
-  return `${hero} Lv.${save.hero.level} · ${save.hero.kills} KO · ${villages} ${villages === 1 ? 'village' : 'villages'}${stamp}`
+  const vaults = save.world_deltas.clearedDungeonIds.length
+  return `${hero} Lv.${save.hero.level} · W${save.world_tier} (${vaults}/8) · ${save.hero.kills} KO${stamp}`
 }
 
-// ---------------------------------------------------------------------------
-// Sharing & visiting helpers (pure — modeled on appathon/drive/src/store.ts)
-// ---------------------------------------------------------------------------
-
-/** Group ids look like `{provider}/groups/users/{creator}/{slug}`. */
 export function groupCreator(groupId: string): string | null {
   return /\/groups\/users\/([^/]+)\/[^/]+$/.exec(groupId)?.[1] ?? null
 }
 
-/** Per-world share group slug (distinct from the private `web10-dreamcast` home group). */
 export function shareGroupName(docId: string): string {
   const safe = docId.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '')
   return `dreamcast-${safe}`
@@ -312,7 +403,6 @@ export function shareGroupId(owner: WorldOwner, docId: string): string {
   return `${owner.provider}/groups/users/${owner.username}/${shareGroupName(docId)}`
 }
 
-/** Extract a safe `?visit=<docId>` parameter from a query string. */
 export function parseVisitId(search: string): string | null {
   const raw = new URLSearchParams(search).get('visit')?.trim() ?? ''
   if (!raw || raw.length > 128) return null
@@ -320,10 +410,9 @@ export function parseVisitId(search: string): string | null {
   return raw
 }
 
-/** Build a read-only DreamState from someone else's save (same seed + world_deltas, fresh caches). */
 export function deserializeVisitedWorld(save: WorldSave, ownerLabel: string): DreamState {
   const state = deserializeWorld(save)
   const label = ownerLabel.replace(/^@/, '') || 'player'
-  state.banner = `Visiting @${label}'s world (read-only) — roam freely, nothing is changed.`
+  state.banner = `Visiting @${label}'s world (read-only) — roam overworld, houses & dungeons freely.`
   return state
 }
