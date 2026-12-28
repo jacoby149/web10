@@ -1,3 +1,6 @@
+6.66.1 || 27.12.2026
+feat(appathon): redesign Snake into pure classic Snake — removed the picnic blanket theme, caterpillar bulge, tongue animation, and every-5-bites bonus pie (`appathon/games/snake/`). Now strictly one glossy red apple at a time, each bite grows the snake by exactly one segment, on a clean dark slate checkerboard with a smooth emerald rounded snake. Preserves all existing IDs, `?edges=wrap`, keyboard/WASD/swipe/D-pad controls, and `FOOD_POINTS = 10` leaderboard compatibility.
+
 6.65.2 || 27.12.2026
 feat(hub): use the node's branding in the sign-in and consent screens, and add its new fields to Node Settings. Split from the Social and API work so the sign-in changes stay small to review. Standard web10 wording is unchanged.
 

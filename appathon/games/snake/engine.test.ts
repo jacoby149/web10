@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COLS, PIE_EVERY, PIE_POINTS, PIE_STEPS, ROWS, createState, freeCell, step, stepDelay, turn, type SnakeState } from './engine'
+import { COLS, FOOD_POINTS, ROWS, createState, freeCell, step, stepDelay, turn, type SnakeState } from './engine'
 
 const first = (): number => 0
 const playing = (over: Partial<SnakeState> = {}): SnakeState => ({ ...createState(), status: 'playing', ...over })
@@ -20,11 +20,18 @@ describe('Snake rules', () => {
     expect(turn(playing(), 'left').queue).toEqual([])
   })
 
-  it('grows, scores and moves the food off the snake', () => {
-    const state = step(playing({ food: { x: 6, y: 7 } }), first)
-    expect(state.snake).toHaveLength(5)
-    expect(state.score).toBe(10)
-    expect(state.snake).not.toContainEqual(state.food)
+  it('grows by exactly one per apple, keeps only one food item, and moves it off the snake', () => {
+    let state = playing({ food: { x: 6, y: 7 } })
+    for (let i = 1; i <= 6; i += 1) {
+      const head = state.snake[0]!
+      const nextFood = { x: head.x + 1, y: head.y }
+      state = step({ ...state, food: nextFood, direction: 'right', queue: [] }, first)
+      expect(state.snake).toHaveLength(4 + i)
+      expect(state.eaten).toBe(i)
+      expect(state.score).toBe(i * FOOD_POINTS)
+      expect(state.snake).not.toContainEqual(state.food)
+      expect('pie' in state).toBe(false)
+    }
   })
 
   it('ends at the edge, or comes back on the other side', () => {
@@ -41,17 +48,7 @@ describe('Snake rules', () => {
     expect(step(playing({ snake: [...loop, { x: 6, y: 4 }] }), first).status).toBe('over')
   })
 
-  it('serves a pie every few bites, which pays more and goes cold', () => {
-    let state = step(playing({ food: { x: 6, y: 7 }, eaten: PIE_EVERY - 1 }), first)
-    expect(state.pie?.left).toBe(PIE_STEPS)
-    expect(state.pie).not.toMatchObject(state.food!)
-    state = step({ ...state, pie: { x: 7, y: 7, left: 10 } }, first)
-    expect(state.score).toBe(10 + PIE_POINTS)
-    expect(state.pie).toBeNull()
-    expect(step({ ...state, pie: { x: 0, y: 0, left: 1 } }, first).pie).toBeNull()
-  })
-
-  it('wins by filling the blanket', () => {
+  it('wins by filling the board', () => {
     const cells = Array.from({ length: ROWS }, (_, y) => Array.from({ length: COLS }, (_, x) => ({ x: y % 2 ? COLS - 1 - x : x, y }))).flat()
     const food = cells[0]!
     const state = step(playing({ snake: cells.slice(1), direction: 'left', food }), first)
@@ -59,8 +56,8 @@ describe('Snake rules', () => {
     expect(freeCell(state.snake, first)).toBeNull()
   })
 
-  it('speeds up to a limit', () => {
+  it('speeds up smoothly to a limit', () => {
     expect(stepDelay(10)).toBeLessThan(stepDelay(0))
-    expect(stepDelay(500)).toBe(78)
+    expect(stepDelay(500)).toBe(76)
   })
 })
