@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { BRICK } from './blocks'
-import { forget, forgetLegacy, list, load, save, seedFromName, type Saved } from './store'
+import { forget, forgetLegacy, isNameTaken, list, load, pickWorldName, save, seedFromName, uniqueWorldName, type Saved } from './store'
 import { World } from './world'
 
 function memory(room = Infinity): Storage {
@@ -25,6 +25,19 @@ describe('keeping worlds in this browser', () => {
   it('derives deterministic seeds from world names', () => {
     expect(seedFromName('Castle')).toBe(seedFromName('  castle  '))
     expect(seedFromName('Castle')).not.toBe(seedFromName('Forest'))
+  })
+
+  it('prevents overlapping world names (case-insensitive, ignoring retired saves)', () => {
+    const existing = [
+      { name: 'Cedar Ridge', seed: 1, slot: '', retired: false },
+      { name: 'Old Place', seed: 2, slot: '', retired: true },
+    ]
+    expect(isNameTaken('  cedar   ridge ', existing)).toBe(true)
+    expect(isNameTaken('Cedar Ridge', existing, { seed: 1, slot: '' })).toBe(false)
+    expect(isNameTaken('Old Place', existing)).toBe(false)
+    expect(uniqueWorldName('Cedar Ridge', existing)).toBe('Cedar Ridge 2')
+    const picked = pickWorldName(existing)
+    expect(isNameTaken(picked, existing)).toBe(false)
   })
 
   it('brings back a v2 build, lists newest first, and forgets', () => {

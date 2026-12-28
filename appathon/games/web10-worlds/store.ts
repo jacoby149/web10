@@ -34,6 +34,47 @@ export function seedFromName(name: string): number {
   return h >>> 0
 }
 
+export const worldNameKey = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase()
+
+export function isNameTaken(
+  name: string,
+  listings: ReadonlyArray<Pick<Listing, 'name' | 'seed' | 'slot' | 'retired'>>,
+  ignore?: { seed: number; slot: string },
+): boolean {
+  const target = worldNameKey(name)
+  if (!target) return false
+  return listings.some((item) => !item.retired
+    && !(ignore && item.seed === ignore.seed && item.slot === ignore.slot)
+    && worldNameKey(item.name) === target)
+}
+
+export function uniqueWorldName(
+  base: string,
+  listings: ReadonlyArray<Pick<Listing, 'name' | 'seed' | 'slot' | 'retired'>>,
+): string {
+  const clean = base.trim().replace(/\s+/g, ' ').slice(0, 40) || 'New world'
+  if (!isNameTaken(clean, listings)) return clean
+  for (let n = 2; n < 1000; n += 1) {
+    const suffix = ` ${n}`
+    const candidate = `${clean.slice(0, 40 - suffix.length).trimEnd()}${suffix}`
+    if (!isNameTaken(candidate, listings)) return candidate
+  }
+  return `${clean.slice(0, 31)} ${Date.now().toString(36).slice(-6)}`
+}
+
+const NAME_FIRST = ['Cedar', 'Birch', 'Pine', 'Willow', 'Amber', 'Moss', 'Silver', 'Coral', 'Frost', 'River', 'Copper', 'Maple', 'Alder', 'Aspen', 'Juniper']
+const NAME_SECOND = ['Ridge', 'Hollow', 'Vale', 'Cove', 'Glen', 'Brook', 'Peak', 'Woods', 'Shore', 'Falls', 'Trail', 'Grove', 'Reach', 'Point', 'Drift']
+
+export function pickWorldName(listings: ReadonlyArray<Pick<Listing, 'name' | 'seed' | 'slot' | 'retired'>>): string {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const a = NAME_FIRST[Math.floor(Math.random() * NAME_FIRST.length)]!
+    const b = NAME_SECOND[Math.floor(Math.random() * NAME_SECOND.length)]!
+    const candidate = `${a} ${b}`
+    if (!isNameTaken(candidate, listings)) return candidate
+  }
+  return uniqueWorldName(`${NAME_FIRST[Math.floor(Math.random() * NAME_FIRST.length)]} ${NAME_SECOND[Math.floor(Math.random() * NAME_SECOND.length)]}`, listings)
+}
+
 function readPose(value: unknown): Pose | null {
   const pose = value as Partial<Pose> | null | undefined
   if (!pose || !Array.isArray(pose.position) || pose.position.length !== 3 || !finite([...pose.position, pose.yaw, pose.pitch])) return null

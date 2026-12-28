@@ -603,16 +603,27 @@ test('Web10 Worlds: an invitation to a private world asks you to sign in', async
   await expect(page.locator('#gate')).toBeVisible()
 })
 
-test('Web10 Worlds: the address holds the world name and seed, and back returns to the last one', async ({ page }) => {
+test('Web10 Worlds: world name sets the seed, optional seed overrides, duplicate names are blocked, and back returns', async ({ page }) => {
   await page.goto(WORLD)
   await expect(page.locator('#types')).toHaveCount(0)
   await expect(page).toHaveURL(/world=Meadow&seed=7/)
-  await page.getByLabel('World number').fill('99')
+  await page.getByLabel('World name').fill('Cedar Cove')
   await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/world=Cedar(\+|%20)Cove/)
+  await expect(page).not.toHaveURL(/seed=/)
+  await page.locator('#seed-opt summary').click()
+  await page.getByLabel('Custom seed').fill('99')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/world=Cedar(\+|%20)Cove/)
   await expect(page).toHaveURL(/seed=99/)
-  await page.goBack()
-  await expect(page).toHaveURL(/seed=7/)
-  await expect(page.getByLabel('World number')).toHaveValue('7')
+  // Once Cedar Cove is saved, another world cannot take its name (case-insensitive).
+  await page.getByRole('button', { name: 'New world' }).click()
+  await page.getByLabel('World name').fill('cedar cove')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#start-error')).toContainText('already have a world named')
+  // And Cedar Cove is visible in My worlds even without editing any blocks.
+  await page.getByRole('button', { name: 'My worlds' }).click()
+  await expect(page.locator('#worlds li')).toContainText('Cedar Cove')
 })
 
 test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {

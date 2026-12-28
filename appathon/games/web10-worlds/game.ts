@@ -20,7 +20,7 @@ const $ = <T extends Element = HTMLElement>(selector: string): T => document.que
 const canvas = $<HTMLCanvasElement>('#world-canvas')
 const { body: page } = document
 const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonElement>('#redo')
-const seedInput = $<HTMLInputElement>('#seed'), openInput = $<HTMLInputElement>('#open-file')
+const seedInput = $<HTMLInputElement>('#seed'), startNameInput = $<HTMLInputElement>('#start-name'), startError = $('#start-error'), seedOpt = $<HTMLDetailsElement>('#seed-opt'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
 const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog')
 const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
@@ -43,6 +43,7 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
 const LOAD_RADIUS = 5
 const DROP_RADIUS = LOAD_RADIUS + 2
 const FOG_DIST = LOAD_RADIUS * CHUNK * 0.9
+const AUTOSAVE_MS = 4000
 
 let storage: Storage | null = null
 try { storage = localStorage } catch { /* Play goes on; nothing is kept. */ }
@@ -52,6 +53,11 @@ let world: World, light: Light, ledger: Ledger
 /** Which save this is, when several grow from one world seed. */
 let slot0 = ''
 let title = ''
+/** True once a world has been entered to play, saved, edited, or synced so exploring keeps it in My worlds. */
+let persistLocal = false
+let seedEdited = false
+let lastSavedKey = ''
+let autosaveTimer = 0
 const dirty = new Set<string>()
 const meshed = new Set<string>()
 const body: Body = { position: [0, 0, 0], velocity: [0, 0, 0], grounded: false, flying: false }
@@ -90,13 +96,17 @@ function writeUrl(push: boolean): void {
   const url = new URL(location.href)
   const set = (key: string, value: string): void => { if (value) url.searchParams.set(key, value); else url.searchParams.delete(key) }
   const { net } = online
+  const explicitSeed = world.seed !== store.seedFromName(title)
   set('join', net ? joinCode(net.gid) : '')
   set('world', net ? '' : title)
-  set('seed', net ? '' : String(world.seed))
+  set('seed', net || !explicitSeed ? '' : String(world.seed))
   set('save', net ? '' : slot0)
   set('time', hour)
   if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url)
 }
+
+const knownListings = (): store.Listing[] => storage ? store.list(storage) : []
+const setStartError = (message: string): void => { startError.textContent = message; startError.hidden = !message }
 
 interface Entry { seed: number; slot?: string; hour?: Hour | null; push?: boolean; file?: WorldDocument; card?: Card; name?: string }
 
@@ -105,6 +115,8 @@ function enter({ seed, slot = '', hour: wanted = null, push = false, file, card,
   const saved = file ? null : storage && store.load(storage, seed, slot)
   slot0 = slot
   title = card?.name ?? name ?? (saved?.name || nameFor(seed))
+  persistLocal = Boolean(saved || file || card)
+  lastSavedKey = ''
   world = new World(seed)
   ledger = new Ledger()
   const runs: Array<[Run[], boolean]> = saved?.own
@@ -141,7 +153,12 @@ function enter({ seed, slot = '', hour: wanted = null, push = false, file, card,
   renderChatFeed()
   touched()
   writeUrl(push)
-  seedInput.value = String(seed)
+  const explicitSeed = seed !== store.seedFromName(title)
+  startNameInput.value = title
+  seedInput.value = explicitSeed ? String(seed) : ''
+  seedEdited = false
+  seedOpt.open = explicitSeed
+  setStartError('')
   nameInput.value = title
   canvas.setAttribute('aria-label', title)
 }
@@ -236,8 +253,6 @@ function redrawAll(): void {
   for (const key of world.chunks.keys()) dirty.add(key)
 }
 
-const randomSeed = (): number => Math.floor(Math.random() * 1_000_000)
-
 // --- Keeping what was built
 
 let changed = 0
@@ -251,14 +266,23 @@ function touched(): void {
   refresh()
 }
 
+const poseKey = (): string => `${body.position.map((v) => Math.round(v * 100) / 100).join(',')}:${yaw.toFixed(2)}:${pitch.toFixed(2)}:${Number(body.flying)}:${hour}:${changed}:${title}`
+
 function keep(): void {
   clearTimeout(saveTimer)
   saveTimer = 0
   if (!world || !storage) return
-  if (!changed && !online.net) { store.forget(storage, world.seed, slot0); return }
+  if (!changed && !online.net && !persistLocal) { store.forget(storage, world.seed, slot0); return }
   const pose = { position: body.position.map((v) => Math.round(v * 100) / 100) as Cell, yaw, pitch, flying: body.flying }
   const ok = store.save(storage, { document: world.serialize(), blocks: changed, pose, hour, at: Date.now(), name: title, own: ledger.own(), others: ledger.others(), net: online.net }, slot0)
+  if (ok) lastSavedKey = poseKey()
   if (!ok && !warned) { warned = true; toast(online.net ? 'This browser is full, so this world is only on web10.' : 'This browser has no room left. Sign in to keep this on web10.', 6000) }
+}
+
+function autosave(): void {
+  if (!playing || !world || !storage) return
+  if (!changed && !online.net && !persistLocal) return
+  if (poseKey() !== lastSavedKey) keep()
 }
 
 function relightLoaded(changes: ChunkChange[]): void {
@@ -593,6 +617,11 @@ function capture(): void {
 
 function play(): void {
   if (!renderer || gate) return
+  if (!applyStartForm()) return
+  persistLocal = true
+  keep()
+  clearInterval(autosaveTimer)
+  autosaveTimer = window.setInterval(autosave, AUTOSAVE_MS)
   playing = true
   online.setPlaying(true)
   page.dataset.mode = 'play'
@@ -603,6 +632,8 @@ function play(): void {
 function pause(): void {
   if (!playing) return
   playing = false
+  clearInterval(autosaveTimer)
+  autosaveTimer = 0
   if (chatOpen) closeChat()
   online.setPlaying(false)
   page.dataset.mode = 'title'
@@ -633,14 +664,56 @@ undoButton.addEventListener('click', undo)
 redoButton.addEventListener('click', redo)
 for (const id of ['#wand', '#bag']) $(id).addEventListener('click', () => openDialog(kit))
 $('#fly').addEventListener('click', () => setFlying(!body.flying))
-$('#shuffle').addEventListener('click', () => enter({ seed: randomSeed(), push: true }))
-function visitTyped(): void {
-  const seed = seedInput.value.trim() === '' ? NaN : Number(seedInput.value)
-  if (!validSeed(seed)) { seedInput.value = String(world.seed); return }
-  if (seed !== world.seed) enter({ seed, push: true })
+$('#shuffle').addEventListener('click', () => {
+  const name = store.pickWorldName(knownListings())
+  enter({ name, seed: store.seedFromName(name), push: true })
+})
+function applyStartForm(push = true): boolean {
+  const rawName = cleanName(startNameInput.value)
+  if (!rawName) {
+    startNameInput.value = title
+    setStartError('')
+    return true
+  }
+  const sameName = store.worldNameKey(rawName) === store.worldNameKey(title)
+  const rawSeed = seedEdited || sameName ? seedInput.value.trim() : ''
+  const parsedSeed = rawSeed === '' ? NaN : Number(rawSeed)
+  if (rawSeed !== '' && !validSeed(parsedSeed)) {
+    setStartError('Seed must be a whole number between 0 and 4294967295.')
+    return false
+  }
+  const targetSeed = rawSeed !== '' ? parsedSeed : store.seedFromName(rawName)
+  if (!sameName && store.isNameTaken(rawName, knownListings(), { seed: world.seed, slot: slot0 })) {
+    setStartError(`You already have a world named "${rawName}". Pick another name or open it in My worlds.`)
+    return false
+  }
+  setStartError('')
+  if (sameName && targetSeed === world.seed) {
+    if (rawName !== title) {
+      title = rawName
+      nameInput.value = title
+      writeUrl(false)
+      if (persistLocal || changed || online.net) keep()
+    }
+    return true
+  }
+  const prevSeed = world.seed, prevSlot = slot0
+  const replaceEmpty = sameName && !changed && !online.net && targetSeed !== prevSeed
+  const taken = knownListings().some((item) => !item.retired && item.seed === targetSeed && !item.slot)
+  if (replaceEmpty) {
+    persistLocal = false
+    if (storage) store.forget(storage, prevSeed, prevSlot)
+  }
+  enter({ name: rawName, seed: targetSeed, slot: taken ? crypto.randomUUID().slice(0, 8) : '', push })
+  persistLocal = true
+  keep()
+  return true
 }
-seedInput.addEventListener('change', visitTyped)
-$('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); visitTyped() })
+startNameInput.addEventListener('input', () => setStartError(''))
+startNameInput.addEventListener('change', () => { applyStartForm(true) })
+seedInput.addEventListener('input', () => { seedEdited = true; setStartError('') })
+seedInput.addEventListener('change', () => { seedEdited = true; applyStartForm(true) })
+$('#seed-form').addEventListener('submit', (event) => { event.preventDefault(); applyStartForm(true) })
 addEventListener('popstate', () => {
   const gid = invitedTo(), wanted = fromUrl(), time = hourInUrl()
   if (gid) { if (gid !== online.net?.gid) void answerInvite(gid) }
@@ -793,9 +866,12 @@ async function fillShelf(): Promise<void> {
       const card = known ?? (item?.gid ? await online.realm.card(item.gid) : null)
       const here = item ? item.seed === world.seed && item.slot === slot0 : card?.gid === online.net?.gid
       if (card) await online.realm.leave(card)
-      if (here) { changed = 0; world = new World(world.seed); online.enter(null, null); slot0 = item?.slot ?? slot0 }
+      if (here) { changed = 0; persistLocal = false; world = new World(world.seed); online.enter(null, null); slot0 = item?.slot ?? slot0 }
       if (item && storage) store.forget(storage, item.seed, item.slot)
-      if (here) enter({ seed: randomSeed(), push: true })
+      if (here) {
+        const nextName = store.pickWorldName(knownListings())
+        enter({ name: nextName, seed: store.seedFromName(nextName), push: true })
+      }
       await fillShelf()
     }
     const removal = (name: string, owner: string, mine: boolean, run: () => Promise<void>): Shelved['remove'] => !mine
@@ -819,11 +895,12 @@ async function fillShelf(): Promise<void> {
         const name = card?.name ?? (item.name || nameFor(item.seed)), owner = item.gid ? ownerOf(item.gid) : ''
         const mine = !owner || owner === online.me?.username || !!item.account?.endsWith(`/${owner}`)
         const detail = card ? `${count(item.blocks)} · ${members(card)} · ${mine ? 'on web10' : `by ${owner}`}`
-          : `${count(item.blocks)} · ${mine ? item.gid ? 'on web10' : 'in this browser' : `by ${owner}`}`
+          : `${count(item.blocks)} · seed ${item.seed} · ${mine ? item.gid ? 'on web10' : 'in this browser' : `by ${owner}`}`
+        const explicitSeed = item.seed !== store.seedFromName(name)
         return {
           name,
           about: detail,
-          href: item.gid ? `?join=${joinCode(item.gid)}` : `?world=${encodeURIComponent(name)}&seed=${item.seed}${item.slot && `&save=${item.slot}`}`,
+          href: item.gid ? `?join=${joinCode(item.gid)}` : `?world=${encodeURIComponent(name)}${explicitSeed ? `&seed=${item.seed}` : ''}${item.slot && `&save=${item.slot}`}`,
           here: item.seed === world.seed && item.slot === slot0,
           go: () => enter({ seed: item.seed, slot: item.slot, push: true, ...card ? { card } : {} }),
           remove: removal(name, owner, mine, drop(item, card)),
@@ -1021,10 +1098,21 @@ $('#chat-form').addEventListener('submit', async (event) => {
 
 function rename(): void {
   const next = cleanName(nameInput.value) || nameFor(world.seed)
+  if (store.worldNameKey(next) === store.worldNameKey(title)) {
+    nameInput.value = title
+    return
+  }
+  if (store.isNameTaken(next, knownListings(), { seed: world.seed, slot: slot0 })) {
+    fileStatus.textContent = `You already have a world named "${next}". Pick another name.`
+    nameInput.value = title
+    return
+  }
+  fileStatus.textContent = ''
   nameInput.value = next
-  if (next === title) return
   title = next
+  startNameInput.value = next
   if (online.net) { online.net.pending = true; if (online.card) online.card.name = next; online.saveSoon(0) }
+  persistLocal = true
   keep()
   writeUrl(false)
   void fillShelf()
@@ -1032,7 +1120,9 @@ function rename(): void {
 nameInput.addEventListener('change', rename)
 $('#naming').addEventListener('submit', (event) => { event.preventDefault(); rename() })
 $('#copy-save').addEventListener('click', () => {
-  enter({ seed: world.seed, slot: crypto.randomUUID().slice(0, 8), file: world.serialize(), name: cleanName(`${title.slice(0, 33)} copy`), push: true })
+  const copyName = store.uniqueWorldName(`${title.slice(0, 33)} copy`, knownListings())
+  enter({ seed: world.seed, slot: crypto.randomUUID().slice(0, 8), file: world.serialize(), name: copyName, push: true })
+  persistLocal = true
   keep()
   online.saveSoon(0)
   fileStatus.textContent = 'Saved as a new world. You are in it now.'
@@ -1271,7 +1361,8 @@ const arrived = location.href
 start()
 const invitation = invitedTo()
 const last: store.Listing | undefined = storage ? store.list(storage).find((item) => !item.retired) : undefined
-enter({ ...(invitation ? { seed: 7, slot: 'waiting' } : fromUrl() ?? (last ? { seed: last.seed, slot: last.slot } : { seed: 7 })), hour: hourInUrl() })
+const fresh = !invitation && !fromUrl() && !last ? store.pickWorldName([]) : ''
+enter({ ...(invitation ? { seed: 7, slot: 'waiting' } : fromUrl() ?? (last ? { seed: last.seed, slot: last.slot } : { name: fresh, seed: store.seedFromName(fresh) })), hour: hourInUrl() })
 drawBar()
 requestAnimationFrame((now) => { before = now; tick(now) })
 void (async () => {
