@@ -33,6 +33,8 @@ const undoButton = $<HTMLButtonElement>('#undo'), redoButton = $<HTMLButtonEleme
 const seedInput = $<HTMLInputElement>('#seed'), startNameInput = $<HTMLInputElement>('#start-name'), startError = $('#start-error'), seedOpt = $<HTMLDetailsElement>('#seed-opt'), openInput = $<HTMLInputElement>('#open-file')
 const kit = $<HTMLDialogElement>('#kit'), menu = $<HTMLDialogElement>('#menu')
 const clearDialog = $<HTMLDialogElement>('#clear-dialog'), deleteDialog = $<HTMLDialogElement>('#delete-dialog'), inviteDialog = $<HTMLDialogElement>('#invite-dialog'), portalDialog = $<HTMLDialogElement>('#portal-dialog'), pauseDialog = $<HTMLDialogElement>('#pause-dialog')
+const screenshotBack = $<HTMLButtonElement>('#screenshot-back')
+let screenshotMode = false
 const chatHud = $('#chat-dialog'), chatBar = $('#chat-bar'), chatList = $('#chat-list'), chatForm = $<HTMLFormElement>('#chat-form')
 const nameInput = $<HTMLInputElement>('#world-name')
 const chatInput = $<HTMLInputElement>('#chat-input'), chatStatus = $('#chat-status'), chatBadge = $('#chat-badge'), chatFeed = $('#chat-feed')
@@ -1069,6 +1071,7 @@ function openPauseMenu(): void {
 
 function exitToTitle(): void {
   if (!playing) return
+  if (screenshotMode) setScreenshotMode(false)
   hasSavedPose = true
   playing = false
   clearInterval(autosaveTimer)
@@ -1100,10 +1103,31 @@ pauseDialog.addEventListener('close', () => {
     capture()
   }
 })
+function setScreenshotMode(active: boolean): void {
+  screenshotMode = active
+  screenshotBack.hidden = !active
+  page.toggleAttribute('data-screenshot', active)
+  if (active) {
+    letGo()
+    cancelCorner()
+    if (document.pointerLockElement) document.exitPointerLock()
+    page.dataset.free = ''
+  }
+}
+
 $('#resume-game').addEventListener('click', () => {
   pauseDialog.returnValue = 'resume'
   pauseDialog.close()
   if (playing && !uiOpen()) { canvas.focus({ preventScroll: true }); capture() }
+})
+$('#pause-screenshot').addEventListener('click', () => {
+  pauseDialog.returnValue = 'nav'
+  pauseDialog.close()
+  setScreenshotMode(true)
+})
+screenshotBack.addEventListener('click', () => {
+  setScreenshotMode(false)
+  openPauseMenu()
 })
 $('#pause-worlds').addEventListener('click', () => { pauseDialog.returnValue = 'nav'; pauseDialog.close(); setPanel('worlds') })
 $('#pause-multiverse').addEventListener('click', () => { pauseDialog.returnValue = 'nav'; pauseDialog.close(); setPanel('multiverse') })
@@ -1215,6 +1239,7 @@ addEventListener('keydown', (event) => {
     closeChat()
     return
   }
+  if (event.code === 'Escape' && screenshotMode) { event.preventDefault(); setScreenshotMode(false); openPauseMenu(); return }
   if (!playing || uiOpen()) return
   if (touch) { touch = false; delete page.dataset.touch }
   const { code } = event
@@ -1227,6 +1252,10 @@ addEventListener('keydown', (event) => {
   if (onButton && (code === 'Enter' || code === 'Space')) return
   if (/^(Space|Arrow|Enter|Backspace)/.test(code)) event.preventDefault()
   held.add(code)
+  if (screenshotMode) {
+    if (code === 'KeyF') setFlying(!body.flying)
+    return
+  }
   if (code.startsWith('Digit') && code !== 'Digit0') pickSlot(Number(code.slice(5)) - 1)
   if (event.repeat && code !== 'KeyZ' && code !== 'KeyY') return
   if (code === 'Space') {
@@ -1241,11 +1270,16 @@ addEventListener('keydown', (event) => {
   else if (code === 'KeyY') redo()
   else if (code === 'Enter') { cursor = null; act(false) }
   else if (code === 'Backspace') { cursor = null; act(true) }
-  else if (code === 'Escape') { event.preventDefault(); if (anchor) cancelCorner(); else openPauseMenu() }
+  else if (code === 'Escape') {
+    event.preventDefault()
+    if (screenshotMode) { setScreenshotMode(false); openPauseMenu() }
+    else if (anchor) cancelCorner()
+    else openPauseMenu()
+  }
 })
 addEventListener('keyup', ({ code }) => held.delete(code))
 canvas.addEventListener('wheel', (event) => {
-  if (!playing || uiOpen() || Math.abs(event.deltaY) < 4) return
+  if (!playing || uiOpen() || screenshotMode || Math.abs(event.deltaY) < 4) return
   event.preventDefault()
   if (clock - lastWheel < 0.06) return
   lastWheel = clock
@@ -1269,7 +1303,7 @@ canvas.addEventListener('pointerdown', (event) => {
   const fingers = event.pointerType === 'touch'
   if (fingers !== touch) { touch = fingers; page.toggleAttribute('data-touch', touch); cancelCorner() }
   if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
-  if (event.button === 1) { event.preventDefault(); if (!document.pointerLockElement) pointAt(event); copyBlock(); return }
+  if (event.button === 1) { event.preventDefault(); if (!screenshotMode) { if (!document.pointerLockElement) pointAt(event); copyBlock() } return }
   if (document.pointerLockElement) {
     const dig = event.button === 0 && !event.ctrlKey
     act(dig)
@@ -1304,6 +1338,7 @@ canvas.addEventListener('pointerup', (event) => {
   drag = null
   if (!tapped || !playing || uiOpen()) return
   pointAt(event)
+  if (screenshotMode) return
   act(dig)
   if (!touch && !document.pointerLockElement) capture()
 })
@@ -2243,12 +2278,32 @@ function walk(dt: number): void {
   if (button0 && clock >= button0.next) { act(button0.dig); button0.next = clock + 0.16 }
 }
 
-/** On the title screen the camera orbits where you last left off (if signed in), or the world's spawn. */
+/** On the title screen: frame the player's saved position (when signed in with one) or the custom spawn
+ *  along its look direction so builds stay in view; fresh default worlds keep the high aerial orbit. */
 function titleView(): { eye: V3; yaw: number; pitch: number } {
+  const custom = activeDim().spawn
+  const [cx, cy, cz] = titleFocus()
+  const useSaved = hasAccount() && hasSavedPose
+  if (useSaved || custom) {
+    const viewBaseYaw = useSaved ? yaw : custom!.yaw
+    const viewBasePitch = useSaved ? pitch : custom!.pitch
+    const sway = calm.matches ? 0 : Math.sin(clock * 0.22) * 0.14
+    const viewYaw = viewBaseYaw + sway
+    const fx = -Math.sin(viewBaseYaw), fz = -Math.cos(viewBaseYaw)
+    const eyeY = cy + EYE + 2.4
+    // Step back gently for framing, stopping before any solid block behind the camera.
+    let back = 0
+    for (let d = 1; d <= 6; d += 1) {
+      const tx = cx - fx * d, tz = cz - fz * d
+      if (SOLID[world.get(Math.floor(tx), Math.floor(eyeY), Math.floor(tz))] || SOLID[world.get(Math.floor(tx), Math.floor(eyeY - 1), Math.floor(tz))]) break
+      back = d
+    }
+    const eye: V3 = [cx - fx * back, back > 0 ? eyeY : cy + EYE, cz - fz * back]
+    return { eye, yaw: viewYaw, pitch: Math.max(-0.45, Math.min(0.45, viewBasePitch - (back > 0 ? 0.08 : 0))) }
+  }
   const around = -1.75 + (calm.matches ? 0 : clock * 0.035)
   const narrow = canvas.clientWidth < canvas.clientHeight
   const far = 56 * (narrow ? 1.3 : 1)
-  const [cx, cy, cz] = titleFocus()
   const eye: V3 = [cx + Math.sin(around) * far, Math.max(cy + 24, 48) * (narrow ? 1.2 : 1), cz + Math.cos(around) * far]
   return { eye, yaw: around + (narrow ? 0 : 0.17), pitch: -Math.atan2(eye[1] - cy - 4 + (narrow ? 16 : 0), far) }
 }
@@ -2261,9 +2316,10 @@ const PORTAL_TINTS: Record<DimensionStyle, V3> = {
 }
 
 function draw(clean = false): void {
+  const hideUi = clean || screenshotMode
   const view = playing || clean ? { eye: [body.position[0], body.position[1] + EYE, body.position[2]] as V3, yaw, pitch } : titleView()
-  const frame = clean ? null : showGhost()
-  if (clean) { renderer!.setGhost([], false); ghostKey = '' }
+  const frame = hideUi ? null : showGhost()
+  if (hideUi) { renderer!.setGhost([], false); ghostKey = '' }
   const wet = world.get(Math.floor(view.eye[0]), Math.floor(view.eye[1] + 0.12), Math.floor(view.eye[2])) === WATER
   const people = clean ? [] : drawNames(view)
   const portalDraws: PortalDraw[] = portals

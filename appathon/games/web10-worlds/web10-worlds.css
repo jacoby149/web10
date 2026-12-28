@@ -275,6 +275,24 @@ dialog .warp-form .btn { flex: none; }
 .invite-suggest button:hover { background: var(--hover); }
 .toggles { display: grid; gap: 6px; margin-bottom: 12px; }
 .toggles .open { margin-bottom: 0; }
+body[data-screenshot] .bar, body[data-screenshot] .hud, body[data-screenshot] .names, body[data-screenshot] .chat-hud { display: none; }
+.shot-back {
+  position: fixed;
+  z-index: 4;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  color: var(--paper);
+  background: rgb(22 34 74 / 0.78);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.shot-back:hover { background: var(--night); }
 .pause-menu { display: grid; gap: 8px; min-width: min(260px, 76vw); }
 .pause-menu .btn { width: 100%; }
 dialog #portal-form { display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 10px; }
