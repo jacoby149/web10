@@ -36,7 +36,7 @@ export interface ShareSession {
 
 export type ShareState =
   | { kind: 'idle' }
-  | { kind: 'waiting' }
+  | { kind: 'waiting'; score: number }
   | { kind: 'signed-out'; score: number }
   | { kind: 'publishing'; score: number }
   | { kind: 'shared'; score: number }
@@ -104,10 +104,10 @@ export function createAutoShare(deps: AutoShareDeps): AutoShare {
     try { deps.store.setItem(deps.storeKey, JSON.stringify(reading)) } catch { /* storage unavailable: still shares this session */ }
   }
 
-  function arm(): void {
+  function arm(score: number): void {
     if (timer !== null) clearTimer(timer)
     timer = setTimer(() => { timer = null; void flush() }, settleMs)
-    emit({ kind: 'waiting' })
+    emit({ kind: 'waiting', score })
   }
 
   function poll(): void {
@@ -116,7 +116,7 @@ export function createAutoShare(deps: AutoShareDeps): AutoShare {
     remember(reading)
     pending = reading
     retries = 0
-    arm()
+    arm(reading.score)
   }
 
   async function run(): Promise<void> {
@@ -127,6 +127,9 @@ export function createAutoShare(deps: AutoShareDeps): AutoShare {
     try {
       if (boardUser !== session.user) { boardUser = session.user; onBoard = undefined }
       if (onBoard === undefined) onBoard = await session.fetchStoredBest()
+      if (onBoard !== null && isNewBest(onBoard, best?.score, deps.direction)) {
+        remember({ score: onBoard, ...(candidate.mode ? { mode: candidate.mode } : {}) })
+      }
       if (!isNewBest(candidate.score, onBoard, deps.direction)) {
         if (pending === candidate) pending = null
         emit({ kind: 'not-better', score: candidate.score })

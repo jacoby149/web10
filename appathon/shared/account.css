@@ -57,10 +57,10 @@
 .w10-acc-trigger {
   position: relative;
   display: grid;
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
   padding: 0;
   place-items: center;
   border: 0;
@@ -86,27 +86,28 @@
 }
 
 .w10-acc-trigger-icon {
-  width: 21px;
-  height: 21px;
+  width: 20px;
+  height: 20px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
 .w10-acc-avatar {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   place-items: center;
   overflow: hidden;
   border-radius: 9999px;
-  border: 1.5px solid rgba(255, 255, 255, 0.24);
+  border: 1.5px solid rgba(255, 255, 255, 0.36);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
   color: #fafafa;
   background: var(--w10-acc-brand-600);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: -0.01em;
   text-transform: uppercase;
