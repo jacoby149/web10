@@ -32,7 +32,7 @@
     <main class="title" id="title">
       <h1>Web10<br />Worlds</h1>
       <form class="seed" id="seed-form"><label for="start-name">World name</label><input id="start-name" maxlength="40" autocomplete="off" placeholder="Cedar Ridge" /><button type="button" id="shuffle">New world</button></form>
-      <details class="seed-opt" id="seed-opt"><summary>Seed (optional)</summary><div class="seed-row"><label for="seed">Custom seed</label><input id="seed" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="From name" /></div></details>
+      <details class="seed-opt" id="seed-opt"><summary>Seed (optional)</summary><div class="seed-row"><label for="seed">Custom seed</label><input id="seed" maxlength="64" autocomplete="off" placeholder="Any text or number" /></div></details>
       <p class="name-error" id="start-error" role="alert" hidden></p>
       <p class="gate" id="gate" role="status" hidden></p>
       <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="menu-open" type="button">My worlds</button></div>
@@ -45,6 +45,7 @@
       <section class="chat-hud" id="chat-dialog" aria-label="World chat">
         <div class="chat-bar" id="chat-bar" hidden>
           <div class="chat-players" id="chat-players" aria-label="Players here"></div>
+          <button class="chat-help" id="chat-help" type="button" title="Command help (/help)">/help</button>
           <button class="chat-x" id="chat-close" type="button" aria-label="Close chat">×</button>
         </div>
         <ul class="chat-feed" id="chat-feed" aria-live="polite"></ul>
@@ -74,33 +75,100 @@
     <output class="sr" id="world-changed">0</output><output class="sr" id="world-place"></output>
 
     <dialog id="kit" aria-labelledby="kit-title">
-      <h2 id="kit-title">Wands</h2>
-      <div class="wands" id="wands" role="group" aria-label="Wands"></div>
+      <h2 id="kit-title">WorldEdit wands</h2>
+      <div class="wands" id="wands" role="group" aria-label="WorldEdit wands"></div>
       <h2>Blocks</h2>
       <div class="blocks" id="blocks" role="group" aria-label="All blocks"></div>
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
     <dialog id="menu" aria-labelledby="menu-title">
-      <h2 id="menu-title">My worlds</h2>
-      <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
-      <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
-      <div class="file"><button class="btn sun" id="invite" type="button">Invite people</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
-      <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
-      <details><summary>Files and sound</summary>
-        <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
-      </details>
+      <div class="menu-head">
+        <h2 id="menu-title">My worlds</h2>
+        <div class="menu-tabs" role="tablist" aria-label="Worlds menu">
+          <button type="button" role="tab" id="tab-worlds" aria-selected="true">Worlds</button>
+          <button type="button" role="tab" id="tab-realms" aria-selected="false">Multiverse</button>
+          <button type="button" role="tab" id="tab-explore" aria-selected="false">Explore</button>
+        </div>
+      </div>
+      <div id="worlds-pane">
+        <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
+        <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
+        <div class="file"><button class="btn sun" id="invite" type="button">WorldGuard &amp; invite</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
+        <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
+        <details><summary>Files and sound</summary>
+          <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
+        </details>
+      </div>
+      <div id="realms-pane" hidden>
+        <p class="small"><strong>Multiverse:</strong> create extra worlds inside this world, set <strong>WorldGuard</strong> edit rules, and link them with the <strong>WorldEdit Portal</strong> wand.</p>
+        <ul class="realms" id="realms-list" aria-label="Multiverse worlds"></ul>
+        <form class="realm-form" id="realm-form">
+          <input class="line" id="realm-name" maxlength="32" placeholder="New world name (e.g. Sky Studio)" aria-label="New multiverse world name" autocomplete="off" />
+          <div class="realm-row">
+            <select class="line" id="realm-style" aria-label="World terrain style">
+              <option value="biomes">Biomes</option>
+              <option value="flat">Flat studio</option>
+              <option value="peaks">High peaks</option>
+              <option value="oasis">Oasis dunes</option>
+            </select>
+            <select class="line" id="realm-access" aria-label="WorldGuard edit rule">
+              <option value="builders">Builders can edit</option>
+              <option value="mods">Mods only</option>
+              <option value="locked">Owner only</option>
+            </select>
+          </div>
+          <button class="btn sun" type="submit">Create world</button>
+        </form>
+        <h3 class="subhead" id="warps-head">Warps</h3>
+        <ul class="portals" id="warps-list" aria-label="Named warps"></ul>
+        <form class="warp-form" id="warp-form">
+          <input class="line" id="warp-name" maxlength="32" placeholder="Warp name (e.g. Base)" aria-label="New warp name" autocomplete="off" />
+          <button class="btn" type="submit">Set warp here</button>
+        </form>
+        <h3 class="subhead" id="portals-head" hidden>Portals</h3>
+        <ul class="portals" id="portals-list" aria-label="Placed portals"></ul>
+      </div>
+      <div id="explore-pane" hidden>
+        <p class="small" id="explore-status" role="status">Public worlds listed by their owners.</p>
+        <ul class="worlds" id="explore-list" aria-label="Public worlds"></ul>
+      </div>
       <p id="file-status" role="status"></p>
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
     <dialog id="invite-dialog" aria-labelledby="invite-title">
-      <h2 id="invite-title">Invite people</h2>
-      <p>Everyone you add can walk around in here with you. Builders can change it too.</p>
-      <form class="inviting" id="inviting"><input class="line" id="invite-name" aria-label="web10 username" placeholder="web10 username" autocapitalize="none" autocomplete="off" spellcheck="false" /><select class="line" id="invite-role" aria-label="What they can do"><option value="builder">Can build</option><option value="viewer">Can look</option></select><button class="btn">Add</button></form>
-      <p class="small">Check the spelling. web10 can’t tell us here whether a name exists.</p>
+      <h2 id="invite-title">WorldGuard &amp; invite</h2>
+      <p>Permissions for this world. Moderators can invite builders and viewers.</p>
+      <form class="inviting" id="inviting"><input class="line" id="invite-name" aria-label="web10 username" placeholder="Search or enter username" autocapitalize="none" autocomplete="off" spellcheck="false" /><select class="line" id="invite-role" aria-label="What they can do"><option value="builder">Can build</option><option value="viewer">Can look</option><option value="mod">Moderator</option></select><button class="btn">Add</button></form>
+      <ul class="invite-suggest" id="invite-suggestions" aria-label="Suggested users" hidden></ul>
+      <p class="small">Check the spelling if adding a username manually.</p>
       <ul class="people" id="people" aria-label="People who can come in"></ul>
-      <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
+      <div class="toggles">
+        <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
+        <label class="open" id="public-build-row"><span><strong>Anyone signed in can build</strong><small id="public-build-note">Off. Only invited builders and moderators can edit.</small></span><input type="checkbox" role="switch" id="public-build" /></label>
+        <label class="open" id="discover-row"><span><strong>List in public worlds</strong><small id="discover-note">Off. Hidden from Explore.</small></span><input type="checkbox" role="switch" id="discover-open" /></label>
+      </div>
       <p id="invite-problem" role="alert"></p>
       <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn" id="invite-done" type="button">Done</button></div>
+    </dialog>
+    <dialog id="portal-dialog" aria-labelledby="portal-title">
+      <h2 id="portal-title">Place portal</h2>
+      <p class="small">Walk through this doorway to jump to the linked Multiverse world.</p>
+      <form id="portal-form">
+        <label class="small" for="portal-label">Portal name (optional)</label>
+        <input class="line" id="portal-label" maxlength="32" placeholder="e.g. North Gate" aria-label="Portal name (optional)" autocomplete="off" />
+        <label class="small" for="portal-dest">Destination world</label>
+        <select class="line" id="portal-dest" aria-label="Destination world"></select>
+        <div id="portal-new" hidden>
+          <input class="line" id="portal-new-name" maxlength="32" placeholder="World name" aria-label="New portal world name" autocomplete="off" />
+          <select class="line" id="portal-new-style" aria-label="New portal world style">
+            <option value="flat">Flat studio</option>
+            <option value="biomes">Biomes</option>
+            <option value="peaks">High peaks</option>
+            <option value="oasis">Oasis dunes</option>
+          </select>
+        </div>
+        <div class="ends"><button class="btn ghost" id="portal-cancel" type="button">Cancel</button><button class="btn sun" type="submit">Place portal</button></div>
+      </form>
     </dialog>
     <dialog id="clear-dialog" aria-labelledby="clear-title">
       <h2 id="clear-title">Clear everything built here?</h2>
@@ -122,7 +190,7 @@
         <div><dt>E</dt><dd>All blocks and wands. Q takes the next wand.</dd></div>
         <div><dt>1 to 9</dt><dd>Pick a block. Middle click copies one.</dd></div>
         <div><dt>Z, Y</dt><dd>Undo, redo</dd></div>
-        <div><dt>M</dt><dd>Open this world’s chat and jump to friends.</dd></div>
+        <div><dt>M or /</dt><dd>Open chat and commands (type /help).</dd></div>
         <div><dt>Arrows</dt><dd>Look. Enter builds, Backspace digs.</dd></div>
       </dl>
       <ul class="touch"><li>Left thumb walks. Drag anywhere else to look.</li><li>Tap to build. Switch to Dig to take blocks away.</li><li>Fly lifts you up, and the arrows move you up and down.</li></ul>

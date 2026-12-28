@@ -1,17 +1,23 @@
 import { readRuns, type Run } from './ledger'
+import { readDimensions, readPortals, readWarps, type DimensionSpec, type Portal, type Warp } from './multiverse'
 import type { Net } from './online'
 import type { Hour } from './sky'
-import { FORMAT, parseWorld, validSeed, type Cell, type WorldDocument } from './world'
+import { FORMAT, parseWorld, validSeed, type Cell, type EditRun, type WorldDocument } from './world'
 
 export interface Pose { position: Cell; yaw: number; pitch: number; flying: boolean }
 /** Several saves can grow from one world seed, told apart by `slot`. The first has none. */
 export interface Place { seed: number; slot: string }
+export interface SavedDim { id: string; edits: EditRun[]; own?: Run[]; others?: Run[]; pose?: Pose | null }
 export interface Saved {
   document: WorldDocument; blocks: number; pose: Pose | null; hour: Hour | null; at: number
   name?: string
   /** Blocks this person changed, and blocks others did, each with its time. Older saves have neither. */
   own?: Run[]; others?: Run[]
   net?: Net | null
+  dims?: DimensionSpec[]
+  portals?: Portal[]
+  warps?: Warp[]
+  extraDims?: SavedDim[]
 }
 export interface Listing extends Place {
   blocks: number; at: number; name: string; gid: string | null; account: string | null
@@ -97,6 +103,21 @@ export function load(storage: Storage, seed: number, slot = ''): Saved | null {
     if (own && others) Object.assign(saved, { own, others })
     if (typeof value.name === 'string') saved.name = value.name
     if (value.net) saved.net = readNet(value.net)
+    if (Array.isArray(value.dims)) {
+      const dims = readDimensions(value.dims, parsed.document.seed)
+      saved.dims = dims
+      if (Array.isArray(value.portals)) saved.portals = readPortals(value.portals, dims)
+      if (Array.isArray(value.warps)) saved.warps = readWarps(value.warps, dims)
+    }
+    if (Array.isArray(value.extraDims)) {
+      saved.extraDims = value.extraDims.filter((d): d is SavedDim => Boolean(d && typeof d.id === 'string' && Array.isArray(d.edits))).map((d) => ({
+        id: d.id,
+        edits: d.edits,
+        own: readRuns(d.own) ?? undefined,
+        others: readRuns(d.others) ?? undefined,
+        pose: readPose(d.pose),
+      }))
+    }
     return saved
   } catch { return null }
 }
@@ -135,9 +156,9 @@ export function list(storage: Storage): Listing[] {
         })
         continue
       }
-      // Legacy version 1 save: show as retired, never offer for entry.
+      // Legacy older-version save: show as retired, never offer for entry.
       const value = JSON.parse(storage.getItem(key)!) as Partial<Saved> & { document?: { format?: string; terrain?: number; seed?: number } }
-      if (value?.document?.format !== FORMAT || value.document.terrain !== 1) continue
+      if (value?.document?.format !== FORMAT || typeof value.document.terrain !== 'number' || value.document.terrain >= 3) continue
       const seed = validSeed(value.document.seed) ? value.document.seed : 0
       found.push({
         seed, slot: '', blocks: Number(value.blocks) || 0, at: Number(value.at) || 0,

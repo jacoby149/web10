@@ -666,7 +666,7 @@ test('Web10 Worlds: world name sets the seed, optional seed overrides, duplicate
   await page.goto(WORLD)
   await expect(page.locator('#types')).toHaveCount(0)
   await expect(page).toHaveURL(/world=Meadow&seed=7/)
-  await page.getByLabel('World name').fill('Cedar Cove')
+  await page.locator('#start-name').fill('Cedar Cove')
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/world=Cedar(\+|%20)Cove/)
   await expect(page).not.toHaveURL(/seed=/)
@@ -677,12 +677,105 @@ test('Web10 Worlds: world name sets the seed, optional seed overrides, duplicate
   await expect(page).toHaveURL(/seed=99/)
   // Once Cedar Cove is saved, another world cannot take its name (case-insensitive).
   await page.getByRole('button', { name: 'New world' }).click()
-  await page.getByLabel('World name').fill('cedar cove')
+  await page.locator('#start-name').fill('cedar cove')
   await page.keyboard.press('Enter')
   await expect(page.locator('#start-error')).toContainText('already have a world named')
   // And Cedar Cove is visible in My worlds even without editing any blocks.
   await page.getByRole('button', { name: 'My worlds' }).click()
   await expect(page.locator('#worlds li')).toContainText('Cedar Cove')
+})
+
+test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the URL', async ({ page }) => {
+  await page.route('**/v3/groups/directory**', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      groups: [{ group_id: 'api.localhost/groups/users/alice/web10-world-1234567890', slug: 'web10-world-1234567890' }],
+    }),
+  }))
+  await page.route('**/v3/read', (r) => r.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      doc_id: 'doc-1',
+      author_key: 'alice',
+      body: {
+        kind: 'world', v: 1, tags: ['world'],
+        world: 'api.localhost/groups/users/alice/web10-world-1234567890',
+        name: 'Alice Plaza', seed: 42, terrain: 3, blocks: 120,
+        mods: ['mika'], builders: ['bob'], publicBuild: true, discoverable: true,
+        at: Date.now(),
+      },
+    }]),
+  }))
+  await page.goto(WORLD)
+  await page.getByRole('button', { name: 'My worlds' }).click()
+  await page.getByRole('tab', { name: 'Explore' }).click()
+  await expect(page).toHaveURL(/panel=explore/)
+  await expect(page.locator('#explore-list')).toContainText('Alice Plaza')
+  await expect(page.locator('#explore-list')).toContainText('open build')
+
+  await page.getByRole('tab', { name: 'Multiverse' }).click()
+  await expect(page).toHaveURL(/panel=multiverse/)
+  await page.locator('#realm-name').fill('Sky Studio')
+  await page.getByLabel('World terrain style').selectOption('flat')
+  await page.getByRole('button', { name: 'Create world' }).click()
+  await expect(page.locator('#realms-list')).toContainText('Sky Studio')
+  await page.locator('#realms-list li', { hasText: 'Sky Studio' }).getByRole('button', { name: 'Enter' }).click()
+  await expect(page).toHaveURL(/dim=sky-studio/)
+  await page.reload()
+  await expect(page).toHaveURL(/dim=sky-studio/)
+
+  // Pick the Portal wand and place a portal linking back to Overworld.
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.keyboard.press('e')
+  await page.locator('#kit').getByRole('button', { name: 'Portal' }).click()
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown', { delay: 80 })
+    await page.keyboard.press('Enter')
+    expect(await page.locator('#portal-dialog').isVisible()).toBe(true)
+  }).toPass()
+  await page.locator('#portal-form').getByRole('button', { name: 'Place portal' }).click()
+  await expect(page.locator('#toast')).toContainText('Portal linked to Overworld')
+})
+
+test('Web10 Worlds: chat slash commands (/help, /mv, /wand, /rg) work offline', async ({ page }) => {
+  await page.goto(WORLD)
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.keyboard.press('/')
+  await expect(page.locator('#chat-form')).toBeVisible()
+  await page.locator('#chat-help').click()
+  await expect(page.locator('#chat-list')).toContainText('/mv create')
+  await page.locator('#chat-input').fill('/mv create FlatLab flat')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-list')).toContainText('Created FlatLab')
+  await page.locator('#chat-input').fill('/wand portal')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#wand')).toHaveText('Portal')
+  await page.locator('#chat-input').fill('/rg locked')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-list')).toContainText('Owner only')
+  await page.locator('#chat-input').fill('/mv tp flatlab')
+  await page.locator('#chat-send').click()
+  await expect(page).toHaveURL(/dim=flatlab/)
+  // Set a named warp, reload, list it, warp back to it, and delete it.
+  await page.keyboard.press('/')
+  await page.locator('#chat-input').fill('/setwarp Studio')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-list')).toContainText('Saved warp "Studio"')
+  await page.reload()
+  await page.getByRole('button', { name: 'Play', exact: true }).click()
+  await page.keyboard.press('/')
+  await page.locator('#chat-input').fill('/warps')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-list')).toContainText('Studio')
+  await page.locator('#chat-input').fill('/warp studio')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#toast')).toContainText('Warped to Studio')
+  await page.keyboard.press('/')
+  await page.locator('#chat-input').fill('/delwarp studio')
+  await page.locator('#chat-send').click()
+  await expect(page.locator('#chat-list')).toContainText('Deleted warp "Studio"')
 })
 
 test('Web10 Worlds: says so when the browser has no 3D', async ({ page }) => {

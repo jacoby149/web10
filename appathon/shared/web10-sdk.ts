@@ -98,6 +98,8 @@ export interface Web10Client {
   getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<Array<{ member_key: string; role?: string }>>
   addGroupMember(groupId: string, memberKey: string, role: string): Promise<unknown>
   removeGroupMember(groupId: string, memberKey: string): Promise<unknown>
+  updateGroup?(groupId: string, opts?: { join_policy?: string; roles?: Record<string, unknown>[]; discoverable?: boolean; tags?: string[]; membership_visibility?: string }): Promise<unknown>
+  listPeopleDirectory?(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest' }): Promise<{ users: Array<{ username: string; display_name?: string; avatar_url?: string }>; limit: number; offset: number }>
   leaveGroup(groupId: string): Promise<unknown>
   deleteGroup(groupId: string): Promise<unknown>
   documentAttachment(docId: string, groupId: string, opts?: { attached?: boolean }): Promise<unknown>

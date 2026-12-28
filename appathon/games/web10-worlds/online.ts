@@ -58,8 +58,10 @@ export class Online {
   get linked(): boolean { try { return localStorage.getItem(LINK_KEY) === '1' } catch { return false } }
   get account(): string | null { return this.me && `${this.me.provider}/${this.me.username}` }
   get friends(): Friend[] { return [...this.party?.friends.values() ?? []] }
-  /** Your own worlds always; someone else's only when they said so. */
+  /** Your own worlds always; someone else's according to role & publicBuild. */
   get mayBuild(): boolean { return !this.net || (this.card ? canBuild(this.card, this.me?.username) : this.net.account !== null && this.net.account === (this.account ?? this.net.account)) }
+  /** Owner or Moderator can manage invites & roles. */
+  get mayManage(): boolean { return !this.net || (this.card ? (this.me?.username === this.card.owner || this.card.mods.includes(this.me?.username ?? '')) : false) }
   /** Owner, builders, and invited viewers can chat; link-only passersby stay read-only. */
   get mayChat(): boolean {
     if (this.status !== 'ready' || !this.me || !this.net || !this.card) return false
@@ -157,7 +159,16 @@ export class Online {
         }
         net.account = this.account
         net.layer = await this.realm.saveLayer(net.layer, net.gid, runs)
-        if (card.owner === this.me!.username) await this.realm.saveCard(Object.assign(card, { blocks: plan.blocks, at: Date.now(), name: plan.name }))
+        if (card.owner === this.me!.username) {
+          await this.realm.saveCard(Object.assign(card, {
+            blocks: plan.blocks,
+            at: Date.now(),
+            name: plan.name,
+            ...plan.dimensions ? { dimensions: plan.dimensions } : {},
+            ...plan.portals ? { portals: plan.portals } : {},
+            ...plan.warps ? { warps: plan.warps } : {},
+          }))
+        }
         net.pending = visit === this.visit && edits !== this.edits
         if (visit === this.visit) this.stage.settled(net, card)
         this.problem = ''
@@ -188,7 +199,7 @@ export class Online {
     if (!card) return
     this.card = card
     if (this.me) {
-      if (card.owner === this.me.username || card.builders.includes(this.me.username)) {
+      if (card.owner === this.me.username || card.mods.includes(this.me.username) || card.builders.includes(this.me.username)) {
         this.isInvitedMember = true
       } else if (this.status === 'ready') {
         const mine = await this.client!.getMyGroups({ tags: [TAG] }).catch(() => [])
@@ -278,7 +289,7 @@ export class Online {
   /** What someone built stays when they lose the right to build; the owner's layer takes it over first. */
   async demote(name: string, then: (card: Card) => Promise<void>): Promise<void> {
     const net = this.net!, card = this.card!
-    if (card.builders.includes(name)) {
+    if (card.builders.includes(name) || card.mods.includes(name)) {
       for (const row of await this.realm.rows(net.gid)) if (row.kind === 'layer' && row.author === name) {
         const runs = await this.realm.layer(row.doc, net.gid)
         if (runs) { const marks = [...unpack(runs)]; this.stage.incoming(marks); this.stage.adopt(marks) }

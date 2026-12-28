@@ -2,7 +2,7 @@ import { AIR, AMBER, BLOSSOM, LEAVES, LOG, OPAQUE, PLANT, SOFT, SOLID } from './
 import { hash, SY, treeCells } from './terrain'
 import type { Cell, World } from './world'
 
-export type WandId = 'hand' | 'box' | 'walls' | 'ball' | 'line' | 'stretch' | 'paint' | 'grow'
+export type WandId = 'hand' | 'box' | 'walls' | 'ball' | 'line' | 'stretch' | 'paint' | 'grow' | 'portal' | 'copy' | 'paste'
 export interface Wand { id: WandId; name: string; hint: string; corners: boolean }
 export const WANDS: Wand[] = [
   { id: 'hand', name: 'Hand', hint: 'One block at a time', corners: false },
@@ -13,6 +13,9 @@ export const WANDS: Wand[] = [
   { id: 'stretch', name: 'Stretch', hint: 'Pull a whole face outward', corners: false },
   { id: 'paint', name: 'Paint', hint: 'Recolour what is joined up', corners: false },
   { id: 'grow', name: 'Grow', hint: 'A tree, right there', corners: false },
+  { id: 'copy', name: 'Copy', hint: 'Two corners to copy (dig cuts)', corners: true },
+  { id: 'paste', name: 'Paste', hint: 'Stamp what you copied', corners: false },
+  { id: 'portal', name: 'Portal', hint: 'Link a door to another realm', corners: false },
 ]
 export type Change = [number, number, number, number]
 export interface Hit { cell: Cell; normal: Cell; block: number; distance: number }
@@ -92,12 +95,13 @@ export function plan(world: World, { wand, dig, block, hit, anchor, target }: Ai
     .filter((cell) => inHeight(cell[1]) && (dig ? world.get(...cell) !== AIR : SOFT[world.get(...cell)]))
     .map((cell) => [...cell, dig ? AIR : block])
   if (anchor && target) {
-    if (wand === 'box') return fill(boxCells(anchor, target))
+    if (wand === 'box' || wand === 'copy') return fill(boxCells(anchor, target))
     if (wand === 'walls') return fill(boxCells(anchor, target, true))
     if (wand === 'ball') return fill(ballCells(anchor, target))
     if (wand === 'line') return fill(lineCells(anchor, target))
   }
   if (!hit || !target) return []
+  if (wand === 'portal' || wand === 'paste') return []
   if (wand === 'stretch' && !PLANT[hit.block]) {
     const face = faceCells(world, hit)
     return dig ? fill(face) : face.map((cell) => add(cell, hit.normal)).filter((cell) => inHeight(cell[1]) && SOFT[world.get(...cell)]).map((cell) => [...cell, hit.block])

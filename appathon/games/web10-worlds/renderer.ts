@@ -6,7 +6,8 @@ import { CHUNK, SY } from './terrain'
 import type { Change } from './wands'
 
 export interface Figure { at: V3; yaw: number; tint: V3 }
-export interface View { eye: V3; yaw: number; pitch: number; sky: Sky; sea: boolean; wet: boolean; time: number; frame: V3 | null; fogDist?: number; people?: Figure[] }
+export interface PortalDraw { at: V3; tint: V3 }
+export interface View { eye: V3; yaw: number; pitch: number; sky: Sky; sea: boolean; wet: boolean; time: number; frame: V3 | null; fogDist?: number; people?: Figure[]; portals?: PortalDraw[] }
 /** A blocky person facing -z, feet at zero: size, middle, and how dark. */
 const FIGURE: Array<[size: V3, middle: V3, shade: number]> = [
   [[0.2, 0.7, 0.24], [-0.13, 0.35, 0], 0.42], [[0.2, 0.7, 0.24], [0.13, 0.35, 0], 0.42],
@@ -247,7 +248,7 @@ export class Renderer {
     return ahead < 0.3 ? null : [dot(to, right) / ahead / wide, dot(to, up) / ahead / tall]
   }
 
-  draw({ eye, yaw, pitch, sky, sea, wet, time, frame, fogDist = 96, people = [] }: View): void {
+  draw({ eye, yaw, pitch, sky, sea, wet, time, frame, fogDist = 96, people = [], portals = [] }: View): void {
     const { gl, canvas } = this
     if (gl.isContextLost()) return
     const ratio = Math.min(devicePixelRatio || 1, 2) * this.scale
@@ -341,6 +342,34 @@ export class Renderer {
       }
       gl.enable(gl.BLEND)
       gl.depthMask(false)
+      gl.enableVertexAttribArray(1)
+    }
+    if (portals.length) {
+      // Shimmering 2-block-tall multiverse doorway drawn through the existing ghost pass (no block-ID changes).
+      gl.disableVertexAttribArray(1)
+      gl.enable(gl.BLEND)
+      gl.depthMask(true)
+      gl.uniform1i(this.ghost.at('uMode'), 4)
+      gl.uniform1f(this.ghost.at('uSwell'), 0)
+      gl.uniform2f(this.ghost.at('uTurn'), 1, 0)
+      const pulse = 0.78 + 0.22 * Math.sin(time * 3.2)
+      for (const { at: [px, py, pz], tint } of portals) {
+        // Inner glowing doorway slab
+        gl.uniform3f(this.ghost.at('uSize'), 0.72, 1.82, 0.26)
+        gl.uniform3f(this.ghost.at('uTint'), Math.min(1, tint[0] * pulse), Math.min(1, tint[1] * pulse), Math.min(1, tint[2] * pulse))
+        gl.vertexAttrib4f(1, px, py + 0.48, pz, 0)
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, 1)
+        // Dark obsidian-like side pillars and top lintel
+        gl.uniform3f(this.ghost.at('uTint'), 0.14, 0.11, 0.24)
+        gl.uniform3f(this.ghost.at('uSize'), 0.16, 2.08, 0.34)
+        gl.vertexAttrib4f(1, px - 0.42, py + 0.54, pz, 0)
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, 1)
+        gl.vertexAttrib4f(1, px + 0.42, py + 0.54, pz, 0)
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, 1)
+        gl.uniform3f(this.ghost.at('uSize'), 1.0, 0.2, 0.36)
+        gl.vertexAttrib4f(1, px, py + 1.5, pz, 0)
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, 1)
+      }
       gl.enableVertexAttribArray(1)
     }
     gl.uniform3f(this.ghost.at('uSize'), 1, 1, 1)

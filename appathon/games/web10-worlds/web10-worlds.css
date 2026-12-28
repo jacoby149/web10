@@ -76,7 +76,7 @@ body[data-gate] #play { display: none; }
   text-shadow: 1px 1px 0 rgb(0 0 0 / 0.78);
 }
 body[data-chat] .chat-hud { pointer-events: auto; }
-body[data-chat] .chat-feed { display: none; }
+body[data-chat] .chat-feed, body[data-chat] .stick, body[data-chat] .pad { display: none; }
 body[data-mode="title"] .chat-hud { display: none; }
 .chat-bar {
   display: flex;
@@ -98,6 +98,9 @@ body[data-mode="title"] .chat-hud { display: none; }
   text-shadow: 1px 1px 0 rgb(0 0 0 / 0.8);
 }
 .chat-players button:hover { background: rgb(255 255 255 / 0.22); }
+.chat-help { min-height: 26px; padding: 0 8px; border: 0; color: #55ffff; background: rgb(0 0 0 / 0.45); font-size: 12px; font-weight: 700; text-shadow: 1px 1px 0 rgb(0 0 0 / 0.8); }
+.chat-help:hover { background: rgb(255 255 255 / 0.22); }
+.chat-sys { color: #55ffff !important; font-size: 13px; }
 .chat-x {
   width: 28px;
   height: 28px;
@@ -251,6 +254,29 @@ summary { min-height: 44px; padding-top: 12px; font-weight: 600; cursor: pointer
 .worlds a span, .worlds .retired span { font-size: 13px; font-weight: 400; }
 .worlds button { width: 44px; border: 0; border-radius: 4px; background: none; font-size: 20px; }
 .worlds button:hover { background: var(--hover); }
+.menu-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.menu-head h2 { margin: 0; }
+.menu-tabs { display: flex; gap: 4px; padding: 3px; border-radius: 6px; background: var(--hover); }
+.menu-tabs button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 4px; color: inherit; background: none; font-size: 14px; font-weight: 700; cursor: pointer; }
+.menu-tabs button[aria-selected="true"] { color: var(--paper); background: var(--night); }
+.realms, .portals, .invite-suggest { display: grid; gap: 6px; margin: 0 0 12px; padding: 0; list-style: none; }
+.realms li, .portals li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 4px; background: var(--hover); }
+.realms li[aria-current] { box-shadow: inset 3px 0 0 #d6541f; }
+.realms .realm-meta, .portals .portal-meta { min-width: 0; flex: 1; display: grid; }
+.realms .realm-meta small, .portals .portal-meta small { font-size: 12px; opacity: 0.78; }
+.realms select.line { width: auto; min-height: 36px; font-size: 13px; padding: 0 8px; }
+dialog .realm-form { display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 8px; margin-bottom: 12px; }
+dialog .warp-form { display: flex; gap: 8px; margin-bottom: 12px; }
+dialog .warp-form .btn { flex: none; }
+.realm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.subhead { margin: 12px 0 6px; font-size: 15px; }
+.invite-suggest { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+.invite-suggest button { min-height: 36px; padding: 4px 10px; border: 1px solid rgb(22 34 74 / 0.25); border-radius: 4px; color: var(--night); background: #fff; font-size: 13px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.invite-suggest button:hover { background: var(--hover); }
+.toggles { display: grid; gap: 6px; margin-bottom: 12px; }
+.toggles .open { margin-bottom: 0; }
+dialog #portal-form { display: grid; grid-template-columns: 1fr; justify-items: stretch; gap: 10px; }
+#portal-new { display: grid; gap: 8px; }
 .keys { display: grid; gap: 8px; margin: 0 0 16px; font-size: 15px; line-height: 1.35; }
 .keys div { display: grid; grid-template-columns: 96px 1fr; gap: 12px; }
 .keys dt { font-weight: 800; }
@@ -267,6 +293,12 @@ summary { min-height: 44px; padding-top: 12px; font-weight: 600; cursor: pointer
   .slots button:nth-child(n + 8) { display: none; }
   .wand { height: 54px; }
   .chat-hud { left: 8px; bottom: 142px; width: calc(100vw - 16px); font-size: 14px; }
+}
+@media (max-width: 520px) {
+  .realms li, .portals li { flex-wrap: wrap; }
+  .realms .realm-meta, .portals .portal-meta { flex: 1 1 100%; }
+  .realms select.line { flex: 1; }
+  .realm-row { grid-template-columns: 1fr; }
 }
 @media (max-height: 520px) {
   .title { gap: 8px; }
