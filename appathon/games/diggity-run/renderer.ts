@@ -1,5 +1,5 @@
 /** Retina HiDPI Canvas renderer for Diggity Run.
- * Pairs the living 24-minute Minecraft-style day/night world (`worldArt.ts`) with
+ * Pairs the living 24-minute day/night world (`worldArt.ts`) with
  * crisp voice-reactive phrase platforms, bookmark ribbons, hero scarf/headphones/blinks,
  * orbiting streak aura, shooting stars, and a clean read-along caption bar.
  */
@@ -8,7 +8,6 @@ import type { SkyThemeId } from './catalog'
 import {
   PLAYER_H,
   PLAYER_W,
-  RAINBOW,
   WORLD_H,
   WORLD_W,
   type DiggityState,
@@ -21,9 +20,11 @@ import {
   type SkyPalette,
 } from './worldArt'
 
+const RIBBON = ['#ff5ea8', '#fde047']
+
 export interface RenderExtras {
   themeId: SkyThemeId
-  /** Continuous `[0, 1)` position in the 24-minute Minecraft-style day/night cycle. */
+  /** Continuous `[0, 1)` position in the 24-minute day/night cycle. */
   worldPhase: number
   energy: number
   bands: readonly number[]
@@ -75,21 +76,21 @@ export function renderFrame(
     }
   }
 
-  // Smooth voice-energy-reactive rainbow ribbon trail behind hero
+  // Two-tone bookmark ribbon trailing behind the hero, waving with the voice
   if (state.phase === 'playing' && extras.trailHistory.length > 1) {
     ctx.save()
     ctx.lineCap = 'round'
     ctx.lineJoin = 'round'
-    const bandH = 4.6 + energy * 2.2
-    for (let b = 0; b < RAINBOW.length; b++) {
-      ctx.strokeStyle = RAINBOW[b]!
+    const bandH = 8 + energy * 3
+    for (let b = 0; b < RIBBON.length; b++) {
+      ctx.strokeStyle = RIBBON[b]!
       ctx.lineWidth = bandH
       ctx.globalAlpha = 0.72 + energy * 0.25
       ctx.beginPath()
       for (let i = 0; i < extras.trailHistory.length; i++) {
         const pt = extras.trailHistory[i]!
         const wave = Math.sin(state.animTime * 11 - i * 0.45) * (3 + energy * 2)
-        const py = pt.y + 8 + b * 4.5 + wave
+        const py = pt.y + 15 + b * 8 + wave
         if (i === 0) ctx.moveTo(pt.x, py)
         else ctx.lineTo(pt.x, py)
       }
@@ -314,34 +315,46 @@ function drawHero(
   ctx.fillRect(34 - legSwing, 34, 8, 9)
   ctx.strokeRect(34 - legSwing, 34, 8, 9)
 
-  // Pop-Tart body
-  ctx.fillStyle = '#f8cfa2'
+  // Storybook body: page block, cloth cover, spine and a gold star
+  const cover = state.hero === 'kitty' ? '#6d3fc4' : '#0f7a6c'
+  ctx.fillStyle = '#fff6df'
   ctx.strokeStyle = '#09090b'
   ctx.lineWidth = 2.5
   ctx.beginPath()
-  ctx.roundRect(6, 4, 42, 32, 6)
+  ctx.roundRect(8, 8, 40, 29, 3)
   ctx.fill()
   ctx.stroke()
-
-  // Frosting
-  ctx.fillStyle = state.hero === 'kitty' ? '#ff9ecf' : '#67e8f9'
+  ctx.strokeStyle = '#c9b48a'
+  ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.roundRect(11, 9, 32, 22, 4)
+  ctx.moveTo(12, 32.5)
+  ctx.lineTo(46, 32.5)
+  ctx.moveTo(12, 34.5)
+  ctx.lineTo(46, 34.5)
+  ctx.stroke()
+  ctx.fillStyle = cover
+  ctx.strokeStyle = '#09090b'
+  ctx.lineWidth = 2.5
+  ctx.beginPath()
+  ctx.roundRect(6, 3, 42, 27, 3)
   ctx.fill()
-
-  // Sprinkles
-  const sprinkleColors = state.hero === 'kitty'
-    ? ['#ec4899', '#facc15', '#38bdf8', '#a855f7']
-    : ['#0284c7', '#facc15', '#ec4899', '#4ade80']
-  for (let i = 0; i < 6; i++) {
-    ctx.fillStyle = sprinkleColors[i % sprinkleColors.length]!
-    ctx.fillRect(15 + (i % 3) * 10, 14 + Math.floor(i / 3) * 9, 4, 4)
+  ctx.stroke()
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.28)'
+  ctx.fillRect(8, 5, 5, 23)
+  ctx.fillStyle = '#fcd34d'
+  ctx.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 === 0 ? 7 : 3
+    const a = -Math.PI / 2 + (i * Math.PI) / 5
+    ctx.lineTo(24 + Math.cos(a) * r, 16.5 + Math.sin(a) * r)
   }
+  ctx.closePath()
+  ctx.fill()
 
   // Head
   const headX = 36
   const headY = 8
-  ctx.fillStyle = state.hero === 'kitty' ? '#cbd5e1' : '#d97706'
+  ctx.fillStyle = state.hero === 'kitty' ? '#f59a4a' : '#b98a5e'
   ctx.strokeStyle = '#09090b'
   ctx.lineWidth = 2.5
   ctx.beginPath()
@@ -474,7 +487,7 @@ function drawCaptionBar(
     ctx.fillText(extras.chapterTitle || 'Diggity Run', barX + 18, barY + barH / 2, barW - 240)
   }
 
-  // Right-hand status & live 24-minute Minecraft-style world clock!
+  // Right-hand status & live 24-minute world clock!
   const clock = formatWorldClock(extras.worldPhase)
   const rightIcon = clock.isNight ? '☾' : '☀'
   const badge = extras.syncLabel

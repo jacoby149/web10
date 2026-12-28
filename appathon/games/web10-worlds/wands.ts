@@ -16,7 +16,7 @@ export const WANDS: Wand[] = [
   { id: 'grow', name: 'Grow', hint: 'A tree, right there', corners: false },
   { id: 'copy', name: 'Copy', hint: 'Two corners to copy (dig cuts)', corners: true },
   { id: 'paste', name: 'Paste', hint: 'Stamp what you copied', corners: false },
-  { id: 'portal', name: 'Portal', hint: 'Link a door to another realm', corners: false },
+  { id: 'portal', name: 'Portal', hint: 'Link a door to another world', corners: false },
 ]
 export type Change = [number, number, number, number]
 export interface Hit { cell: Cell; normal: Cell; block: number; distance: number }

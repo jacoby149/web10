@@ -359,7 +359,7 @@ export class Renderer {
         gl.uniform3f(this.ghost.at('uTint'), Math.min(1, tint[0] * pulse), Math.min(1, tint[1] * pulse), Math.min(1, tint[2] * pulse))
         gl.vertexAttrib4f(1, px, py + 0.48, pz, 0)
         gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, 1)
-        // Dark obsidian-like side pillars and top lintel
+        // Dark side pillars and top lintel
         gl.uniform3f(this.ghost.at('uTint'), 0.14, 0.11, 0.24)
         gl.uniform3f(this.ghost.at('uSize'), 0.16, 2.08, 0.34)
         gl.vertexAttrib4f(1, px - 0.42, py + 0.54, pz, 0)

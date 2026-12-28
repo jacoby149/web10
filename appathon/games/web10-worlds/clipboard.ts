@@ -1,4 +1,4 @@
-/** Pure WorldEdit-style copy, cut, rotate, and paste helpers. */
+/** Pure copy, cut, rotate, and paste helpers. */
 import { AIR } from './blocks'
 import { SY } from './terrain'
 import { boxCells, type Change } from './wands'

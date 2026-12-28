@@ -54,4 +54,5 @@ link.
   can show a one-cell brightness difference at the shared border if the neighbor
   is lit later under a different loaded set, until either chunk is relit by an edit.
 
-Out of scope until separately agreed: survival mode. No Minecraft name, assets or code.
+Out of scope until separately agreed: survival mode. No Minecraft name, assets or code, and no
+Minecraft plugin names in anything a player reads (`/mv`, `/rg` and `/lp` remain as unlisted aliases).

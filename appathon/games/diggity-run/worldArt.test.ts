@@ -6,7 +6,7 @@ import {
 } from './worldArt'
 
 describe('Diggity Run 24-minute world cycle', () => {
-  it('uses an exact 24-minute Minecraft-style cycle duration', () => {
+  it('uses an exact 24-minute cycle duration', () => {
     expect(DAY_CYCLE_SECONDS).toBe(1440)
   })
 

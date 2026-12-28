@@ -9,8 +9,11 @@ describe('chat slash commands', () => {
 
   it('parses /help, /mv, /wand, /rg, /lp, /explore, and /tp', () => {
     expect(parseCommand('/help')).toEqual({ kind: 'help' })
-    expect(HELP_LINES.some((l) => l.includes('/mv create'))).toBe(true)
+    expect(HELP_LINES.some((l) => l.includes('/side create'))).toBe(true)
+    expect(HELP_LINES.join(' ')).not.toMatch(/worldedit|worldguard|luckperms|multiverse/i)
+    expect(parseCommand('/side list')).toEqual({ kind: 'mv-list' })
     expect(parseCommand('/mv list')).toEqual({ kind: 'mv-list' })
+    expect(parseCommand('/rules locked')).toEqual({ kind: 'rg-set', access: 'locked' })
     expect(parseCommand('/mv create Sky Studio flat mods')).toEqual({
       kind: 'mv-create', name: 'Sky Studio', style: 'flat', access: 'mods',
     })

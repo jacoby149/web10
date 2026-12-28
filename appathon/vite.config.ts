@@ -8,7 +8,7 @@ import { inkFiles } from './ink/vite-plugin.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
-const gameContracts = ['snake', 'sky-flap', '2048', 'stack', 'block-blast', 'bubble-shooter', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
+const gameContracts = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'bubble-shooter', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
 const rootBrandAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
@@ -69,6 +69,11 @@ export default defineConfig({
         type: 'asset',
         fileName: '_headers',
         source: readFileSync(resolve(root, '_headers')),
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: '_redirects',
+        source: readFileSync(resolve(root, '_redirects')),
       })
       for (const asset of rootBrandAssets) {
         this.emitFile({
@@ -145,16 +150,15 @@ export default defineConfig({
         skyFlap: resolve(root, 'games/sky-flap/index.html'),
         game2048: resolve(root, 'games/2048/index.html'),
         stack: resolve(root, 'games/stack/index.html'),
-        blockBlast: resolve(root, 'games/block-blast/index.html'),
+        web10Blocks: resolve(root, 'games/web10-blocks/index.html'),
         bubbleShooter: resolve(root, 'games/bubble-shooter/index.html'),
-        tetris: resolve(root, 'games/tetris/index.html'),
         minesweeper: resolve(root, 'games/minesweeper/index.html'),
         logicGrid: resolve(root, 'games/logic-grid/index.html'),
         solitaire: resolve(root, 'games/solitaire/index.html'),
         spider: resolve(root, 'games/spider/index.html'),
         brickBreaker: resolve(root, 'games/brick-breaker/index.html'),
         diggityRun: resolve(root, 'games/diggity-run/index.html'),
-        dreamcastRpg: resolve(root, 'games/dreamcast-rpg/index.html'),
+        web10Quest: resolve(root, 'games/web10-quest/index.html'),
         mathRun: resolve(root, 'games/math-run/index.html'),
         web10Worlds: resolve(root, 'games/web10-worlds/index.html'),
         web10Paintball: resolve(root, 'games/web10-paintball/index.html'),

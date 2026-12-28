@@ -25,9 +25,9 @@ describe('web10 social leaderboard helpers', () => {
   })
 
   it('builds safe D73 score queries for Everyone and Following with per-mode separation (no profile join)', () => {
-    const everyone = buildScoreQuery('tetris', 'desc')
+    const everyone = buildScoreQuery('stack', 'desc')
     expect(everyone).toContain(`FROM ${SCORE_SERVICE}`)
-    expect(everyone).toContain("WHERE JSONExtractString(body, 'game') = 'tetris'")
+    expect(everyone).toContain("WHERE JSONExtractString(body, 'game') = 'stack'")
     expect(everyone).toContain("PARTITION BY author_key, JSONExtractString(body, 'mode')")
     expect(everyone).toContain('ORDER BY score DESC')
     expect(everyone).not.toContain('author_key IN')
@@ -43,7 +43,7 @@ describe('web10 social leaderboard helpers', () => {
   })
 
   it('rejects unsafe game slugs, modes, and empty author lists', () => {
-    expect(() => buildScoreQuery("tetris'; DROP TABLE", 'desc')).toThrow()
+    expect(() => buildScoreQuery("stack'; DROP TABLE", 'desc')).toThrow()
     expect(() => buildScoreQuery('minesweeper', 'asc', undefined, "expert'; DROP")).toThrow()
     expect(() => buildScoreQuery('snake', 'desc', ["bad'user"])).toThrow()
   })
@@ -83,7 +83,7 @@ describe('web10 social leaderboard helpers', () => {
     expect(resolveScoreMode(mine, 'expert')).toBe('expert')
     expect(resolveScoreMode(mine, 'unknown')).toBe('beginner')
     expect(modeLabel(mine, 'intermediate')).toBe('Intermediate')
-    expect(resolveScoreMode(GAMES.tetris!, 'anything')).toBeUndefined()
+    expect(resolveScoreMode(GAMES.stack!, 'anything')).toBeUndefined()
     expect(GAMES.snake!.modes?.map((m) => m.id)).toEqual(['classic', 'bonus'])
     expect(resolveScoreMode(GAMES.snake!, 'bonus')).toBe('bonus')
     expect(resolveScoreMode(GAMES.snake!, 'unknown')).toBe('classic')
@@ -160,17 +160,18 @@ describe('web10 social leaderboard helpers', () => {
     expect(safeHttpUrl('https://user:pass@evil.example/')).toBeNull()
   })
 
-  it('covers the 15 score games and formats scores cleanly', () => {
-    expect(Object.keys(GAMES)).toHaveLength(15)
+  it('covers the 14 score games and formats scores cleanly', () => {
+    expect(Object.keys(GAMES)).toHaveLength(14)
     expect(formatScore(1240, 'pts')).toBe('1,240 pts')
     expect(formatScore(42, 's')).toBe('42 s')
   })
 
   it('keeps the stateful worlds off the leaderboard — they save a world, not a high score', () => {
-    expect(Object.keys(GAMES)).not.toContain('dreamcast-rpg')
+    expect(Object.keys(GAMES)).not.toContain('web10-quest')
     expect(Object.keys(GAMES)).not.toContain('web10-worlds')
-    expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('dreamcast-rpg')
-    expect(Object.keys(GAMES)).toHaveLength(15)
-    for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key)
+    expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('web10-quest')
+    expect(Object.keys(GAMES)).toHaveLength(14)
+    // Web10 Blocks keeps its pre-rename score id so earlier scores stay on the board.
+    for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key === 'web10-blocks' ? 'block-blast' : key)
   })
 })
