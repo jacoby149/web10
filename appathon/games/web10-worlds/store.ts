@@ -156,9 +156,9 @@ export function list(storage: Storage): Listing[] {
         })
         continue
       }
-      // Legacy version 1 save: show as retired, never offer for entry.
+      // Legacy older-version save: show as retired, never offer for entry.
       const value = JSON.parse(storage.getItem(key)!) as Partial<Saved> & { document?: { format?: string; terrain?: number; seed?: number } }
-      if (value?.document?.format !== FORMAT || value.document.terrain !== 1) continue
+      if (value?.document?.format !== FORMAT || typeof value.document.terrain !== 'number' || value.document.terrain >= 3) continue
       const seed = validSeed(value.document.seed) ? value.document.seed : 0
       found.push({
         seed, slot: '', blocks: Number(value.blocks) || 0, at: Number(value.at) || 0,

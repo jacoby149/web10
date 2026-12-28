@@ -32,7 +32,7 @@
     <main class="title" id="title">
       <h1>Web10<br />Worlds</h1>
       <form class="seed" id="seed-form"><label for="start-name">World name</label><input id="start-name" maxlength="40" autocomplete="off" placeholder="Cedar Ridge" /><button type="button" id="shuffle">New world</button></form>
-      <details class="seed-opt" id="seed-opt"><summary>Seed (optional)</summary><div class="seed-row"><label for="seed">Custom seed</label><input id="seed" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="From name" /></div></details>
+      <details class="seed-opt" id="seed-opt"><summary>Seed (optional)</summary><div class="seed-row"><label for="seed">Custom seed</label><input id="seed" maxlength="64" autocomplete="off" placeholder="Any text or number" /></div></details>
       <p class="name-error" id="start-error" role="alert" hidden></p>
       <p class="gate" id="gate" role="status" hidden></p>
       <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="menu-open" type="button">My worlds</button></div>

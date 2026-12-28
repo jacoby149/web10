@@ -684,7 +684,7 @@ test('Web10 Worlds: multiverse realms, portal wand, and Explore tab live in the 
       body: {
         kind: 'world', v: 1, tags: ['world'],
         world: 'api.localhost/groups/users/alice/web10-world-1234567890',
-        name: 'Alice Plaza', seed: 42, terrain: 2, blocks: 120,
+        name: 'Alice Plaza', seed: 42, terrain: 3, blocks: 120,
         mods: ['mika'], builders: ['bob'], publicBuild: true, discoverable: true,
         at: Date.now(),
       },

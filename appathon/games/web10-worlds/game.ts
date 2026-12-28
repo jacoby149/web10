@@ -110,8 +110,9 @@ const fromUrl = (): Address | null => {
   const rawName = query.get('world'), rawSeed = query.get('seed'), slot = query.get('save') ?? ''
   if (!store.validSlot(slot) || (rawName === null && rawSeed === null)) return null
   const name = rawName ? cleanName(rawName) : ''
-  const parsedSeed = rawSeed !== null && rawSeed !== '' ? Number(rawSeed) : NaN
-  const seed = validSeed(parsedSeed) ? parsedSeed : name ? store.seedFromName(name) : NaN
+  // Accept exact integers or arbitrary text seed strings in ?seed=...
+  const parsedSeed = rawSeed !== null && rawSeed !== '' ? (/^\d+$/.test(rawSeed) ? Number(rawSeed) : NaN) : NaN
+  const seed = validSeed(parsedSeed) ? parsedSeed : rawSeed ? store.seedFromName(rawSeed) : name ? store.seedFromName(name) : NaN
   return validSeed(seed) ? { name: name || nameFor(seed), seed, slot, dim: dimFromUrl(), hour: hourInUrl() } : null
 }
 const invitedTo = (): string | null => groupFrom(new URLSearchParams(location.search).get('join'), online.node)
@@ -948,13 +949,10 @@ function applyStartForm(push = true): boolean {
   }
   const sameName = store.worldNameKey(rawName) === store.worldNameKey(title)
   const rawSeed = seedEdited || sameName ? seedInput.value.trim() : ''
-  const parsedSeed = rawSeed === '' ? NaN : Number(rawSeed)
-  if (rawSeed !== '' && !validSeed(parsedSeed)) {
-    setStartError('Seed must be a whole number between 0 and 4294967295.')
-    return false
-  }
+  // Accept any seed string (just like Minecraft): keep exact uint32 integers as-is, hash anything else.
+  const asNum = /^\d+$/.test(rawSeed) ? Number(rawSeed) : NaN
   const overworldSeed = dimensions[0]?.seed ?? world.seed
-  const targetSeed = rawSeed !== '' ? parsedSeed : store.seedFromName(rawName)
+  const targetSeed = rawSeed === '' ? store.seedFromName(rawName) : validSeed(asNum) ? asNum : store.seedFromName(rawSeed)
   if (!sameName && store.isNameTaken(rawName, knownListings(), { seed: overworldSeed, slot: slot0 })) {
     setStartError(`You already have a world named "${rawName}". Pick another name or open it in My worlds.`)
     return false

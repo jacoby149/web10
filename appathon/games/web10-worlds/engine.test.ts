@@ -4,7 +4,7 @@ import { moveBody, overlapsBody, stuck, type Body } from './body'
 import { Light } from './light'
 import { meshChunk } from './mesh'
 import {
-  BIOME_FREQ, biomeIndexAt, CHUNK, CHUNK_SIZE, chunkCoord, chunkKey, generateChunk, HEIGHT_FREQ, localAt, localCoord, parseChunkKey, SEA, SY, TERRAIN_VERSION, validChunkKey,
+  BIOME_FREQ, biomeIndexAt, CHUNK, CHUNK_SIZE, chunkCoord, chunkKey, generateChunk, HEIGHT_FREQ, heightAt, localAt, localCoord, parseChunkKey, SEA, SY, TERRAIN_VERSION, validChunkKey,
 } from './terrain'
 import { ballCells, boxCells, lineCells, MAX_CELLS, plan, raycast, type Aim } from './wands'
 import { FORMAT_VERSION, parseWorld, World, type Cell } from './world'
@@ -54,19 +54,23 @@ describe('chunk math and terrain', () => {
     const a = targets.map(([cx, cz]) => fingerprint(generateChunk(7, cx, cz)))
     const b = targets.map(([cx, cz]) => fingerprint(generateChunk(7, cx, cz)))
     expect(a).toEqual(b)
-    expect(TERRAIN_VERSION).toBe(2)
+    expect(TERRAIN_VERSION).toBe(3)
     expect(FORMAT_VERSION).toBe(2)
   })
 
-  it('samples biomes at <= one quarter of the height frequency and covers all 5 rows', () => {
-    expect(BIOME_FREQ).toBeLessThanOrEqual(HEIGHT_FREQ / 4)
+  it('generates smooth rolling terrain with < 2% steep steps and covers all 5 biome rows', () => {
+    expect(BIOME_FREQ).toBeLessThan(HEIGHT_FREQ)
     const seen = new Set<number>()
-    for (let z = -1200; z <= 1200; z += 40) {
-      for (let x = -1200; x <= 1200; x += 40) {
+    let steep = 0, total = 0
+    for (let z = -1600; z <= 1600; z += 40) {
+      for (let x = -1600; x <= 1600; x += 40) {
         seen.add(biomeIndexAt(x, z, 7))
+        if (Math.abs(heightAt(x + 1, z, 7) - heightAt(x, z, 7)) >= 2) steep += 1
+        total += 1
       }
     }
     expect([...seen].sort()).toEqual([0, 1, 2, 3, 4])
+    expect(steep / total).toBeLessThan(0.02)
   })
 
   it('gives every seed a safe dry place to stand near the origin', () => {
@@ -163,7 +167,7 @@ describe('edits and persistence', () => {
       null, 5,
       { ...good, format: 'x' },
       { ...good, version: 1 },
-      { ...good, terrain: 1 },
+      { ...good, terrain: 2 },
       { ...good, seed: -1 },
       { ...good, seed: 1.5 },
       { ...good, edits: {} },

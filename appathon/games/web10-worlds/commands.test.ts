@@ -17,6 +17,9 @@ describe('chat slash commands', () => {
     expect(parseCommand('/mv create Oasis oasis')).toEqual({
       kind: 'mv-create', name: 'Oasis', style: 'oasis', access: 'builders',
     })
+    expect(parseCommand('/mv flat Studio')).toEqual({
+      kind: 'mv-create', name: 'Studio', style: 'flat', access: 'builders',
+    })
     expect(parseCommand('/mv tp sky-studio')).toEqual({ kind: 'mv-tp', target: 'sky-studio' })
     expect(parseCommand('/mv portal Overworld')).toEqual({ kind: 'mv-portal', target: 'Overworld' })
     expect(parseCommand('/wand')).toEqual({ kind: 'wand-list' })

@@ -16,11 +16,11 @@ export const SEA = 14
  */
 export const MARGIN = 3
 /** Bump when the same seed would make different ground: saved worlds only store what changed. */
-export const TERRAIN_VERSION = 2
+export const TERRAIN_VERSION = 3
 
-export const HEIGHT_FREQ = 1 / 24
-/** Sampled well below one quarter of the height frequency (1/96) so biomes span minutes on foot. */
-export const BIOME_FREQ = 1 / 160
+export const HEIGHT_FREQ = 1 / 100
+/** Sampled well below one quarter of the height frequency so biomes span minutes on foot. */
+export const BIOME_FREQ = 1 / 180
 const BIOME_SEED_OFFSET = 101
 
 const MAX_CHUNK_COORD = 1_000_000
@@ -93,37 +93,72 @@ export function treeCells(x: number, y: number, z: number, leaf: number, seed: n
 
 export interface Biome { top: number; under: number; leaf: number; trees: number; flower: number }
 export const BIOMES: Biome[] = [
-  { top: GRASS, under: EARTH, leaf: LEAVES, trees: 0.42, flower: DAISY },
-  { top: GRASS, under: EARTH, leaf: BLOSSOM, trees: 0.8, flower: POPPY },
-  { top: GRASS, under: EARTH, leaf: AMBER, trees: 0.75, flower: BLUEBELL },
-  { top: SNOW, under: STONE, leaf: LEAVES, trees: 0.45, flower: AIR },
-  { top: SAND, under: SAND, leaf: LEAVES, trees: 0.14, flower: AIR },
+  { top: GRASS, under: EARTH, leaf: LEAVES, trees: 0.14, flower: DAISY },
+  { top: GRASS, under: EARTH, leaf: BLOSSOM, trees: 0.78, flower: POPPY },
+  { top: GRASS, under: EARTH, leaf: AMBER, trees: 0.68, flower: BLUEBELL },
+  { top: SNOW, under: STONE, leaf: LEAVES, trees: 0.22, flower: AIR },
+  { top: SAND, under: SAND, leaf: LEAVES, trees: 0.0, flower: AIR },
 ]
 
-/** Independent low-frequency biome selection noise, returning 0..BIOMES.length-1. */
+/** Two independent climate fields (temperature × humidity) with organic domain warp. */
+function climateAt(x: number, z: number, seed: number): [temp: number, humid: number] {
+  const wx = x + (noise(x / 90, z / 90, seed + 211) - 0.5) * 48
+  const wz = z + (noise(x / 90, z / 90, seed + 223) - 0.5) * 48
+  const temp = fbm(wx / 220, wz / 220, seed + BIOME_SEED_OFFSET)
+  const humid = fbm(wx / 200, wz / 200, seed + 157)
+  return [temp, humid]
+}
+
+/**
+ * Whittaker-style 2-axis climate selection returning 0..BIOMES.length-1:
+ *   Cold + wet  → Blossom grove (1)    Cold + dry  → Snow tundra (3)
+ *   Hot + dry   → Desert dunes  (4)    Warm + wet  → Amber forest (2)
+ *   Temperate   → Meadow plains (0)
+ * Snow and Desert are separated by temperate biomes so they never abruptly collide.
+ */
 export function biomeIndexAt(x: number, z: number, seed: number): number {
-  const raw = fbm(x * BIOME_FREQ, z * BIOME_FREQ, seed + BIOME_SEED_OFFSET)
-  const stretched = Math.max(0, Math.min(0.9999, (raw - 0.25) / 0.5))
-  return Math.floor(stretched * BIOMES.length)
+  const [temp, humid] = climateAt(x, z, seed)
+  if (temp < 0.42) return humid > 0.56 ? 1 : 3
+  if (temp > 0.58 && humid < 0.48) return 4
+  if (humid > 0.54) return 2
+  return 0
 }
 
 export const biomeAt = (x: number, z: number, seed: number): Biome => BIOMES[biomeIndexAt(x, z, seed)]!
 
-/** Continuous ground height function with no radial falloff. Supports per-dimension styles. */
+const smooth = (e0: number, e1: number, x: number): number => {
+  const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
+  return t * t * (3 - 2 * t)
+}
+
+/**
+ * Continuous rolling ground height function with no radial falloff.
+ * Mostly gentle, walkable plains, hills, lakes, and beaches (~0.3% steep steps),
+ * with occasional distant mountain ranges masked by a slow continent field.
+ */
 export function heightAt(x: number, z: number, seed: number, style: DimensionStyle = 'biomes'): number {
   if (style === 'flat') return SEA
   if (style === 'peaks') {
-    const ridge = 1 - Math.abs(fbm(x / 26, z / 26, seed + 3) * 2 - 1)
-    const lift = fbm(x / 22, z / 22, seed) * 16 + ridge * ridge * 38
-    return Math.min(SY - 8, Math.max(4, Math.floor(2 + lift)))
+    const ridge = 1 - Math.abs(fbm(x / 52, z / 52, seed + 3) * 2 - 1)
+    const lift = fbm(x / 64, z / 64, seed) * 14 + ridge * ridge * 32
+    return Math.min(SY - 8, Math.max(6, Math.floor(8 + lift)))
   }
   if (style === 'oasis') {
-    const dune = fbm(x / 32, z / 32, seed + 17) * 14 + noise(x / 12, z / 12, seed + 19) * 3
-    return Math.min(SY - 16, Math.floor(9 + dune))
+    const dune = fbm(x / 64, z / 64, seed + 17) * 10 + noise(x / 22, z / 22, seed + 19) * 2.5
+    return Math.min(SY - 16, Math.floor(11 + dune))
   }
-  const ridge = 1 - Math.abs(fbm(x / 34, z / 34, seed + 3) * 2 - 1)
-  const lift = fbm(x * HEIGHT_FREQ, z * HEIGHT_FREQ, seed) * 15 + ridge * ridge * ridge * 30
-  return Math.min(SY - 14, Math.floor(4 + lift))
+  const [temp, humid] = climateAt(x, z, seed)
+  const cont = fbm(x * HEIGHT_FREQ, z * HEIGHT_FREQ, seed)
+  const hills = fbm(x / 48, z / 48, seed + 13) - 0.5
+  const detail = noise(x / 20, z / 20, seed + 29) - 0.5
+  // Cool highlands rise naturally into alpine peaks; deserts and meadows stay open & rolling.
+  const coolBoost = smooth(0.55, 0.25, temp)
+  const desertFlat = smooth(0.50, 0.72, temp) * smooth(0.56, 0.34, humid)
+  const mtnMask = smooth(0.50, 0.74, fbm(x / 140, z / 140, seed + 47)) * (0.45 + 0.85 * coolBoost) * (1 - 0.7 * desertFlat)
+  const ridge = 1 - Math.abs(fbm(x / 64, z / 64, seed + 3) * 2 - 1)
+  const mtn = mtnMask * ridge * ridge * 26
+  const hillAmp = 8 * (1 - 0.45 * desertFlat)
+  return Math.min(SY - 10, Math.max(6, Math.floor(17 + (cont - 0.5) * 18 + hills * hillAmp + detail * 2.2 + mtn)))
 }
 
 const SCRATCH_W = CHUNK + MARGIN * 2

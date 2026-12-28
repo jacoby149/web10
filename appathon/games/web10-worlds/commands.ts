@@ -34,6 +34,7 @@ export const HELP_LINES: readonly string[] = [
   '/delwarp <name> — Delete a named warp',
   '/mv list — List Multiverse worlds',
   '/mv create <name> [biomes|flat|peaks|oasis] [builders|mods|locked]',
+  '/mv flat <name> — Shortcut for a totally flat grassland world',
   '/mv tp <world> — Jump to a Multiverse world',
   '/mv portal <world> — Place a portal at your feet',
   '/wand [name] — List or equip WorldEdit wands (hand, box, walls, ball, line, stretch, paint, grow, copy, paste, portal)',
@@ -59,6 +60,12 @@ export function parseCommand(raw: string): Command | null {
   if (head === 'mv' || head === 'multiverse') {
     const sub = (rest[0] ?? 'list').toLowerCase()
     if (sub === 'list' || sub === 'ls') return { kind: 'mv-list' }
+    if (sub === 'flat') {
+      const name = rest.slice(1).join(' ').trim().slice(0, 32)
+      return name
+        ? { kind: 'mv-create', name, style: 'flat', access: 'builders' }
+        : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv flat <name>' }
+    }
     if (sub === 'tp' || sub === 'go') {
       const target = rest.slice(1).join(' ').trim()
       return target ? { kind: 'mv-tp', target } : { kind: 'unknown', raw: trimmed, message: 'Usage: /mv tp <world>' }
