@@ -9,8 +9,8 @@ A page is a drawing measured in millimetres, 196 by 264, which fits both Letter
 and A4. The same drawing is printed, written on, and (for Math) filled in as the
 answer key. So an answer box is in the same place everywhere.
 
-Every page carries corner marks and a QR code such as `W10MATH/1/4-071a`: subject,
-generator version, level, sheet and side. They are there so a photo can be
+Every page carries corner marks and a QR code such as `W10MATH/2/M2.1-03p1`: subject,
+generator version, set, sheet and side. They are there so a photo can be
 straightened and recognized later. Nothing reads them yet.
 
 ## What happens to a sheet
@@ -28,7 +28,8 @@ flowchart LR
   question at a time.
 - **Check.** Unfinished questions start out marked. The grown-up taps the others
   that are wrong. Math shows the right answers here only.
-- **Fix.** Wrong ones stay ringed. The first-try score does not change.
+- **Fix.** Wrong ones stay ringed. The first-try score does not change. Tests skip
+  this step.
 
 ## Handwriting
 
@@ -39,7 +40,7 @@ It stays sharp at any size and can be cut out box by box for
 ## Saving
 
 Work is in this browser's `localStorage`, one entry per sheet
-(`web10-math:v1:4-071`). Nothing is sent anywhere. Two children on one device share
+(`web10-math:v2:M2.1-03`). Nothing is sent anywhere. Two children on one device share
 the same sheets until student records exist.
 
 ## Sheets never change quietly
@@ -55,7 +56,9 @@ version is then ignored instead of landing on different questions.
 |---|---|
 | `subject.ts` | What a subject must supply |
 | `app.ts` | Choosing, writing, checking, printing |
-| `course.ts` | Levels, blocks and sheet ids |
+| `course.ts` | Units, sets, tests and sheet ids |
+| `curriculum.ts` | The whole path and the list of aptitude tests |
+| `placement.ts` | Turns a test result into a starting point |
 | `deal.ts` | Seeded shuffling that covers every item before repeating |
 | `frame.ts` | Corner marks, header, QR code |
 | `ink.ts` | Strokes, erasing, "is there writing here?" |

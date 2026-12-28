@@ -33,7 +33,7 @@ score for children's handwriting, so we have to measure that ourselves.
 - **Tracing** is already checked by code: how much of each letter the pen followed.
   No model is needed.
 - **Reading aloud** needs a listener. A grown-up does that for now.
-- **Written sentences** (from Kumon AI on) can have several right answers. Gemma
+- **Written sentences** can have several right answers. Gemma
   can transcribe them, but a person judges.
 
 ## Where it runs

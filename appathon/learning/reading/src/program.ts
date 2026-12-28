@@ -1,4 +1,6 @@
-import { makeCourse, type BlockInfo, type LevelInfo } from '../../sheets/course.ts'
+/** Our own early-reading sequence: named units of sets, each sized to its skill. */
+
+import { makeCourse, type SetInfo, type Stage, type UnitInfo } from '../../sheets/course.ts'
 
 export interface Line {
   text: string
@@ -16,9 +18,11 @@ export type Rule =
   | { kind: 'lines'; lines: Line[] }
   /** Three lines that belong together, read on the front and again on the back. */
   | { kind: 'stories'; stories: Line[][] }
+  /** One question for each listed set, for the front and the back. A set may be listed more than once. */
+  | { kind: 'test'; pages: [string[], string[]] }
 
-export interface Block extends BlockInfo { rule: Rule }
-export type Level = LevelInfo<Block>
+export interface ReadingSet extends SetInfo { rule: Rule }
+export type ReadingUnit = UnitInfo<ReadingSet>
 
 /** Words for each letter's sound. `x` is heard at the end. */
 export const LETTER_WORDS: Record<string, string[]> = {
@@ -51,7 +55,7 @@ const PHRASES: Line[] = [
   line('a hot pan', 'pan', 'hot'), line('a fat rat', 'rat', 'fat'), line('ten men', 'men', 'ten'), line('a red bus', 'bus', 'red'),
   line('a big bed', 'bed', 'big'), line('a tin can', 'can', 'tin'), line('a bad bug', 'bug', 'bad'), line('a big hat', 'hat', 'big'),
   line('a wet net', 'net', 'wet'), line('a red cup', 'cup', 'red'), line('a hot bun', 'bun', 'hot'), line('a mad fox', 'fox', 'mad'),
-  line('a big log', 'log', 'big'), line('a fun kid', 'kid', 'fun'), line('a big van', 'van', 'big'), line('a tan bag', 'bag', 'tan'),
+  line('a big log', 'log', 'big'), line('a fun kid', 'kid', 'fun'),
 ]
 
 const SHORT: Line[] = [
@@ -59,7 +63,7 @@ const SHORT: Line[] = [
   line('The pan is hot.', 'hot', 'pan', 'pan'), line('The hen is fat.', 'fat', 'hen', 'hen'), line('I can run.', 'run', 'can'), line('I can win.', 'win', 'can'),
   line('Dad has a map.', 'map', 'has'), line('Mom has a mug.', 'mug', 'has'), line('The bug is red.', 'red', 'bug', 'bug'), line('The man is mad.', 'mad', 'man', 'man'),
   line('I see a jet.', 'jet', 'see'), line('The bus is big.', 'big', 'bus', 'bus'), line('I hug my dog.', 'hug', 'dog'), line('The fox can dig.', 'dig', 'fox', 'fox'),
-  line('I can nap.', 'nap', 'can'), line('The kid is hot.', 'hot', 'kid', 'kid'), line('I see a bat.', 'bat', 'see'), line('The rat can run.', 'run', 'rat', 'rat'),
+  line('I can nap.', 'nap', 'can'), line('The kid is hot.', 'hot', 'kid', 'kid'),
 ]
 
 const LONGER: Line[] = [
@@ -67,7 +71,7 @@ const LONGER: Line[] = [
   line('The dog is on the bed.', 'bed', 'on'), line('The hen is on the box.', 'box', 'hen'), line('The fox is in the fog.', 'fog', 'in'), line('The nut is in the pan.', 'nut', 'pan'),
   line('The jam is on the bun.', 'jam', 'bun'), line('The man is in the van.', 'van', 'man'), line('The rat is on the rug.', 'rat', 'rug'), line('I see a cat and a dog.', 'dog', 'and'),
   line('I see a hen and a fox.', 'fox', 'hen'), line('The kid has a red hat.', 'kid', 'red'), line('The dog has a red tag.', 'tag', 'has'), line('The map is in the bag.', 'bag', 'map'),
-  line('The pot is big and hot.', 'pot', 'and'), line('Mom has ham and jam.', 'ham', 'has'), line('The bat is in the hut.', 'hut', 'bat'), line('Dad is on the jet.', 'jet', 'on'),
+  line('The pot is big and hot.', 'pot', 'and'), line('Mom has ham and jam.', 'ham', 'has'),
 ]
 
 const STORIES: Line[][] = [
@@ -83,42 +87,101 @@ const STORIES: Line[][] = [
   [line('The kid has a nut.', 'nut', 'kid', 'kid'), line('The rat can see the nut.', 'see', 'rat', 'rat'), line('The rat has the nut.', 'has', 'nut', 'nut')],
 ]
 
-// Straight strokes, then round ones, then humps, loops and slants. Kumon's published
-// table gives the order of the sections but not of the letters; this order is ours.
-const LETTER_GROUPS = ['litj', 'ocae', 'dgqs', 'nmhr', 'bpuf', 'vwxy', 'zk']
-
-type Draft = Pick<Block, 'name' | 'detail' | 'rule'>
-
-const letterBlocks: Draft[] = LETTER_GROUPS.map((letters, i) => ({
-  name: `Letters ${[...letters].join(' ')}`, detail: i === LETTER_GROUPS.length - 1 ? 'then every letter' : 'say the sound, trace the letter',
-  rule: { kind: 'letters', letters, known: LETTER_GROUPS.slice(0, i).join('') },
-}))
-
-const { a1, a2, i, o, e, u } = SOUND_SETS
-const sounds = (name: string, detail: string, sets: string[][], review: string[]): Draft => ({ name, detail, rule: { kind: 'sounds', sets, review } })
-
-const drafts: Draft[] = [
-  ...letterBlocks,
-  sounds('Middle sound a', 'as in cat and fan', a1, []),
-  sounds('More a', 'as in map, bag and sad', a2, flat(a1)),
-  sounds('Middle sound i', 'as in pig and pin', i, flat(a1, a2)),
-  sounds('Middle sound o', 'as in pot and dog', o, flat(a1, a2, i)),
-  sounds('Middle sound e', 'as in pen and net', e, flat(a1, a2, i, o)),
-  sounds('Middle sound u', 'as in bug and sun', u, flat(a1, a2, i, o, e)),
-  sounds('Change the middle', 'cat, cut, cot', MIDDLES, flat(a1, a2, i, o, e, u)),
-  sounds('All the middle sounds', 'mixed', [], flat(a1, a2, i, o, e, u)),
-  { name: 'The alphabet', detail: 'a to z in order', rule: { kind: 'alphabet' } },
-  { name: 'Two words together', detail: 'a red hen', rule: { kind: 'lines', lines: PHRASES } },
-  { name: 'Short sentences', detail: 'The cat is sad.', rule: { kind: 'lines', lines: SHORT } },
-  { name: 'Longer sentences', detail: 'The pig is in the tub.', rule: { kind: 'lines', lines: LONGER } },
-  { name: 'Tiny stories', detail: 'three sentences each', rule: { kind: 'stories', stories: STORIES } },
+// Straight strokes, round ones, curves & tails, humps, loops, slants, zigzags.
+const LETTER_GROUPS: Array<{ label: string; letters: string }> = [
+  { label: 'Straight strokes', letters: 'litj' },
+  { label: 'Round strokes', letters: 'ocae' },
+  { label: 'Curves & tails', letters: 'dgqs' },
+  { label: 'Humps & arches', letters: 'nmhr' },
+  { label: 'Loops & stems', letters: 'bpuf' },
+  { label: 'Slants', letters: 'vwxy' },
+  { label: 'Zigzags', letters: 'zk' },
 ]
 
-// Levels 1-2 (repeating and reciting) come before this one. It has no target time.
-export const LEVELS: Level[] = [{
-  id: 3, name: 'Letters, sounds and first sentences',
-  blocks: drafts.map((draft, index) => ({ ...draft, level: 3, first: index * 10 + 1, minutes: null })),
-}]
+type Draft = Pick<ReadingSet, 'name' | 'detail' | 'sheets' | 'rule'>
 
-export const course = makeCourse(LEVELS)
-export const { blockOf } = course
+const unit = (id: string, name: string, drafts: Draft[], pages: [string[], string[]]): ReadingUnit => ({
+  id, name,
+  sets: [
+    ...drafts.map((draft, i) => ({ ...draft, unit: id, code: `${id}.${i + 1}`, minutes: null })),
+    { unit: id, code: `${id}.T`, name: `${id} unit test`, detail: name, sheets: 1, minutes: null, rule: { kind: 'test', pages }, test: { kind: 'unit', covers: [id] } },
+  ],
+})
+
+const codes = (id: string, count: number, each = 1) => Array.from({ length: count * each }, (_, i) => `${id}.${Math.floor(i / each) + 1}`)
+/** Every letter once, 13 to a side. */
+const everyLetter = LETTER_GROUPS.flatMap(({ letters }, i) => [...letters].map(() => `R1.${i + 1}`))
+
+const { a1, a2, i, o, e, u } = SOUND_SETS
+const sounds = (name: string, detail: string, sheets: number, sets: string[][], review: string[]): Draft => ({
+  name, detail, sheets, rule: { kind: 'sounds', sets, review },
+})
+
+export const UNITS: ReadingUnit[] = [
+  unit('R1', 'Letter Shapes & Sounds', LETTER_GROUPS.map(({ label, letters }, idx) => ({
+    name: `${label}: ${[...letters].join(' ')}`,
+    detail: idx === LETTER_GROUPS.length - 1 ? 'then review all 26' : 'say the sound, trace the letter',
+    sheets: letters.length * 2,
+    rule: { kind: 'letters', letters, known: LETTER_GROUPS.slice(0, idx).map((g) => g.letters).join('') },
+  })), [everyLetter.slice(0, 13), everyLetter.slice(13)]),
+  unit('R2', 'Sound Families', [
+    sounds('Short a', 'cat, hat, fan, man', 6, a1, []),
+    sounds('More short a', 'map, bag, sad', 6, a2, flat(a1)),
+    sounds('Short i', 'pig, pin, sit, six', 6, i, flat(a1, a2)),
+    sounds('Short o', 'pot, dog, fox, top', 6, o, flat(a1, a2, i)),
+    sounds('Short e', 'pen, net, bed', 6, e, flat(a1, a2, i, o)),
+    sounds('Short u', 'bug, sun, nut, bus', 6, u, flat(a1, a2, i, o, e)),
+    sounds('One sound changes', 'cat, cut, cot', 4, MIDDLES, flat(a1, a2, i, o, e, u)),
+    sounds('All short vowels', 'mixed review', 4, [], flat(a1, a2, i, o, e, u)),
+  ], [codes('R2', 8), codes('R2', 8)]),
+  unit('R3', 'Alphabet & First Reading', [
+    { name: 'Alphabet order', detail: 'a to z in order', sheets: 5, rule: { kind: 'alphabet' } },
+    { name: 'Short phrases', detail: 'a red hen', sheets: 9, rule: { kind: 'lines', lines: PHRASES } },
+    { name: 'Short sentences', detail: 'The cat is sad.', sheets: 9, rule: { kind: 'lines', lines: SHORT } },
+    { name: 'Longer sentences', detail: 'The pig is in the tub.', sheets: 9, rule: { kind: 'lines', lines: LONGER } },
+    { name: 'Mini-stories', detail: 'three sentences each', sheets: 10, rule: { kind: 'stories', stories: STORIES } },
+  ], [codes('R3', 5), codes('R3', 5)]),
+]
+
+const aptitude = (n: number, covers: string[], detail: string, pages: [string[], string[]]): ReadingSet => ({
+  unit: covers[0]!, code: `R.A${n}`, name: `Aptitude test ${n}`, detail, sheets: 1, minutes: null,
+  rule: { kind: 'test', pages }, test: { kind: 'aptitude', covers },
+})
+
+export const APTITUDE: ReadingSet[] = [
+  aptitude(1, ['R1', 'R2'], 'Letters and short words', [codes('R1', 7, 2), codes('R2', 8)]),
+  aptitude(2, ['R2', 'R3'], 'Short words and first reading', [codes('R2', 8), codes('R3', 5)]),
+]
+
+/** The whole path, built or not. */
+export const PATH: Stage[] = [
+  { name: 'First letters & words', units: [
+    { id: 'R0', name: 'Listening & Rhyme', summary: 'Hear sounds, match pictures, clap syllables' },
+    { id: 'R1', name: 'Letter Shapes & Sounds', summary: 'All 26 letters, traced by stroke' },
+    { id: 'R2', name: 'Sound Families', summary: 'Short vowels in three-letter words' },
+    { id: 'R3', name: 'Alphabet & First Reading', summary: 'Phrases, sentences and mini-stories' },
+  ] },
+  { name: 'Fluent reading', units: [
+    { id: 'R4', name: 'Letter Teams', summary: 'sh, ch, th, and blends like st and br' },
+    { id: 'R5', name: 'Long Vowels', summary: 'Magic e, and pairs like ai, ee and oa' },
+    { id: 'R6', name: 'Capitals & Punctuation', summary: 'Write whole sentences on your own' },
+    { id: 'R7', name: 'Longer Words', summary: 'Syllables, endings and compound words' },
+    { id: 'R8', name: 'Reading Aloud', summary: 'Smooth reading of one-page stories' },
+  ] },
+  { name: 'Understanding', units: [
+    { id: 'R9', name: 'Facts & Details', summary: 'Who, what, where, when and why' },
+    { id: 'R10', name: 'How Stories Work', summary: 'Characters, problems, turning points' },
+    { id: 'R11', name: 'Word Parts & Meaning', summary: 'Roots, prefixes, and clues in context' },
+    { id: 'R12', name: 'Main Ideas', summary: 'Find the point and what supports it' },
+    { id: 'R13', name: 'Reading to Learn', summary: 'Articles, charts, maps and sources' },
+  ] },
+  { name: 'Thinking & writing', units: [
+    { id: 'R14', name: 'In Your Own Words', summary: 'Retell, shorten and combine' },
+    { id: 'R15', name: 'Claims & Evidence', summary: 'Judge an argument, then write one' },
+    { id: 'R16', name: 'Poems & Plays', summary: 'Sound, image and voice' },
+    { id: 'R17', name: 'Books & Essays', summary: 'Whole books, and what you make of them' },
+  ] },
+]
+
+export const course = makeCourse(UNITS, APTITUDE, PATH)
+export const { setOf } = course

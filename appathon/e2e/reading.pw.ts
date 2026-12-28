@@ -3,7 +3,7 @@ import { layout } from '../learning/reading/src/page.ts'
 import { sample } from '../learning/reading/src/letters.ts'
 import type { Side } from '../learning/sheets/course.ts'
 
-const FIRST = { level: 3, sheet: 1 }
+const FIRST = { unit: 'R1', set: 'R1.1', sheet: 1 }
 
 /** Follows the gray letters of one question with the mouse. */
 async function trace(page: Page, side: Side, index: number, ref = FIRST) {
@@ -35,21 +35,21 @@ const said = (page: Page) => page.evaluate(() => (window as unknown as { said: s
 test('web10 Reading: trace, listen, try again and finish a sheet', async ({ page }) => {
   const outside: string[] = []
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1') && !r.url().startsWith('data:')) outside.push(r.url()) })
-  await page.goto('/learning/reading/')
-  await page.getByRole('link', { name: 'Sheet 1, not started' }).click()
+  await page.goto('/learning/reading/?unit=R1')
+  await page.getByRole('link', { name: 'Sheet R1.1-01, not started' }).click()
 
   await page.locator('.speaker').first().click()
   expect(await said(page)).toEqual(['leg'])
   await expect(ink(page)).toHaveCount(0)
 
-  await trace(page, 'a', 0)
-  await trace(page, 'a', 1)
+  await trace(page, 'p1', 0)
+  await trace(page, 'p1', 1)
   await page.getByTestId('next').click()
-  for (let i = 0; i < 3; i++) await trace(page, 'b', i)
+  for (let i = 0; i < 3; i++) await trace(page, 'p2', i)
   await page.getByTestId('next').click()
   await expect(page.getByRole('heading', { name: 'One is not traced yet' })).toBeVisible()
   await page.getByRole('button', { name: 'Go back' }).click()
-  await trace(page, 'b', 3)
+  await trace(page, 'p2', 3)
   await page.getByTestId('next').click()
 
   await expect(page.getByText('Grown-ups: listen')).toBeVisible()
@@ -70,28 +70,28 @@ test('web10 Reading: trace, listen, try again and finish a sheet', async ({ page
 
 test('web10 Reading: a phone shows the sentence above a full-width writing box', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 })
-  const ref = { level: 3, sheet: 171 }
-  await page.goto('/learning/reading/?sheet=3-171')
+  const ref = { unit: 'R3', set: 'R3.3', sheet: 1 }
+  await page.goto('/learning/reading/?sheet=R3.3-01')
   await expect(page.locator('#aside')).toBeVisible()
   await page.getByRole('button', { name: 'Hear it' }).click()
   expect(await said(page)).toEqual(['The cat is sad.'])
-  await trace(page, 'a', 0, ref)
+  await trace(page, 'p1', 0, ref)
   await expect(ink(page)).not.toHaveCount(0)
   await page.getByTestId('next').click()
   await expect(page).toHaveURL(/q=2/)
-  for (const path of ['?sheet=3-171&q=1', '?level=3', '?print=3-001&n=1']) {
+  for (const path of ['?sheet=R3.3-01&q=1', '?unit=R3', '?print=R1.1-01&n=1']) {
     await page.goto(`/learning/reading/${path}`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   }
 })
 
 test('web10 Reading: prints one page per side with no answer pages or speakers', async ({ page }) => {
-  await page.goto('/learning/reading/?print=3-001&n=5')
-  await expect(page.locator('.pages > .page')).toHaveCount(10)
+  await page.goto('/learning/reading/?print=R1.1-01&n=4')
+  await expect(page.locator('.pages > .page')).toHaveCount(8)
   await expect(page.locator('.key-page, .speaker')).toHaveCount(0)
   await expect(page.getByTestId('toggle-key')).toHaveCount(0)
   for (const format of ['Letter', 'A4']) {
     const pdf = (await page.pdf({ format })).toString('latin1')
-    expect(pdf.match(/\/Type \/Page\b/g), format).toHaveLength(10)
+    expect(pdf.match(/\/Type \/Page\b/g), format).toHaveLength(8)
   }
 })

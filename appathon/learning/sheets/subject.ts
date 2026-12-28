@@ -18,6 +18,8 @@ export interface Subject {
   hasKey: boolean
   printNote: string
   coach: { write: string; check: string; fix(count: number): string }
+  /** The set each question of a test comes from. */
+  sourceOf(ref: SheetRef, side: Side, index: number): string
   /** What to say aloud for a question, if this subject talks. */
   speech?(ref: SheetRef, side: Side, index: number): string
 }

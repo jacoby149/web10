@@ -1,10 +1,12 @@
 import '@fontsource-variable/fredoka'
 import './styles.css'
 import { createHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from '../../art/painter-studio/engine.ts'
-import { SHEETS_PER_BLOCK, SIDES, sheetId, type SheetRef, type Side } from './course.ts'
+import { SIDES, sheetId, type SheetRef, type Side, type UnitInfo } from './course.ts'
+import { drawAptitude, drawPath, type UnitProgress } from './curriculum.ts'
 import { PAGE, type Rect } from './frame.ts'
 import { PEN_WIDTH, erase, strokePath, type Stroke } from './ink.ts'
-import { advise, finishCheck, load, newWork, questionKey, save, totalQuestions, type Work } from './progress.ts'
+import { PASS, place } from './placement.ts'
+import { advise, finishCheck, load, newWork, questionKey, save, totalQuestions, type Attempt, type Work } from './progress.ts'
 import { canSpeak, hush, say } from './speech.ts'
 import type { Subject } from './subject.ts'
 
@@ -54,49 +56,91 @@ window.addEventListener('popstate', route)
 
 // ── Choosing a sheet ─────────────────────────────────────────────────────
 
-function whereNext(): SheetRef {
-  let ref: SheetRef = { level: subject.course.levels[0]!.id, sheet: 1 }
-  let last: { at: string; ref: SheetRef; again: boolean } | null = null
-  for (const level of subject.course.levels) {
-    for (const block of level.blocks) {
-      for (let i = 0; i < SHEETS_PER_BLOCK; i++) {
-        const here = { level: level.id, sheet: block.first + i }
-        const work = load(subject, here)
-        const attempt = work?.history.at(-1)
-        if (attempt && (!last || attempt.at > last.at)) last = { at: attempt.at, ref: here, again: advise(attempt, block.minutes) === 'again' }
-      }
-    }
+/** Where a finished sheet or test leads. */
+function onward(ref: SheetRef, attempt: Attempt): SheetRef {
+  const set = subject.course.setOf(ref)!
+  if (set.test?.kind === 'aptitude') return place(subject.course, testedSets(ref), attempt.missed ?? []).start ?? ref
+  const again = set.test ? attempt.right / attempt.total < PASS : advise(attempt, set.minutes) === 'again'
+  return again ? ref : subject.course.nextSheet(ref) ?? ref
+}
+
+const testedSets = (ref: SheetRef) => SIDES.flatMap((side) => subject.layout(ref, side).map((_, i) => subject.sourceOf(ref, side, i)))
+
+function everySheet(): SheetRef[] {
+  const sets = [...subject.course.aptitude, ...subject.course.units.flatMap((u) => u.sets)]
+  return sets.flatMap((set) => Array.from({ length: set.sheets }, (_, i) => ({ unit: set.unit, set: set.code, sheet: i + 1 })))
+}
+
+function whereNext(): SheetRef | null {
+  let last: { attempt: Attempt; ref: SheetRef } | null = null
+  for (const ref of everySheet()) {
+    const attempt = load(subject, ref)?.history.at(-1)
+    if (attempt && (!last || attempt.at > last.attempt.at)) last = { attempt, ref }
   }
-  if (last) ref = last.again ? last.ref : subject.course.nextSheet(last.ref) ?? last.ref
-  return ref
+  return last && onward(last.ref, last.attempt)
+}
+
+type State = 'again' | 'done' | 'started' | 'new'
+const STATE_LABEL: Record<State, string> = { again: 'do again', done: 'finished', started: 'started', new: 'not started' }
+
+function stateOf(ref: SheetRef): State {
+  const set = subject.course.setOf(ref)!
+  const work = load(subject, ref)
+  const attempt = work?.history.at(-1)
+  if (attempt) {
+    const again = set.test ? attempt.right / attempt.total < PASS : advise(attempt, set.minutes) === 'again'
+    return again ? 'again' : 'done'
+  }
+  return work && (work.ink.p1.length || work.ink.p2.length) ? 'started' : 'new'
+}
+
+function progressOf(unitId: string): UnitProgress {
+  const { sets } = subject.course.units.find((u) => u.id === unitId)!
+  const states = (test: boolean) => sets.filter((s) => Boolean(s.test) === test)
+    .flatMap((set) => Array.from({ length: set.sheets }, (_, i) => stateOf({ unit: unitId, set: set.code, sheet: i + 1 })))
+  return { done: states(false).filter((s) => s === 'done').length, passed: states(true).includes('done') }
 }
 
 function showHome(params: URLSearchParams): void {
+  const unit = subject.course.units.find((u) => u.id === params.get('unit'))
+  if (unit) return showUnit(unit)
   document.title = subject.name
-  const upNext = whereNext()
-  const level = subject.course.levels.find((l) => l.id === Number(params.get('level'))) ?? subject.course.levels.find((l) => l.id === upNext.level)!
+  const next = whereNext()
+  const first = subject.course.units[0]!.sets[0]!
+  const go = next ?? { unit: first.unit, set: first.code, sheet: 1 }
   root.innerHTML = `
     <main class="home">
       <header class="home-head">
         <div><a class="up" href="../">web10 Learning</a><h1>${subject.name}</h1><p>${subject.tagline}</p></div>
-        <a class="button primary" data-go href="?sheet=${sheetId(upNext)}" data-testid="continue">Start sheet ${sheetId(upNext)}</a>
+        <a class="button primary" data-go href="?sheet=${sheetId(go)}" data-testid="continue">${next ? 'Continue' : 'Start'} ${sheetId(go)}</a>
       </header>
-      <nav class="levels" aria-label="Level" ${subject.course.levels.length > 1 ? '' : 'data-single'}>${subject.course.levels.map((l) => `
-        <a data-go href="?level=${l.id}" ${l === level ? 'aria-current="page"' : ''}><b>Level ${l.id}</b><span>${l.name}</span></a>`).join('')}
-      </nav>
-      <ol class="blocks">${level.blocks.map((block) => {
-        const first = sheetId({ level: level.id, sheet: block.first })
+      <section class="find"><h2>Find where to start</h2><p>Each test covers a range of units and suggests a first sheet.</p>${drawAptitude(subject.course)}</section>
+      <section><h2>The whole curriculum</h2>${drawPath(subject.course, '', progressOf)}</section>
+    </main>`
+}
+
+function showUnit(unit: UnitInfo): void {
+  document.title = `${unit.id} · ${subject.name}`
+  root.innerHTML = `
+    <main class="home">
+      <header class="home-head">
+        <div><a class="up" data-go href="?">${subject.name}</a><h1>${unit.id} · ${unit.name}</h1></div>
+      </header>
+      <ol class="blocks">${unit.sets.map((set) => {
+        const first = { unit: unit.id, set: set.code, sheet: 1 }
+        const link = (ref: SheetRef, text: string) => {
+          const state = stateOf(ref)
+          return `<a data-go data-state="${state}" href="?sheet=${sheetId(ref)}" aria-label="${set.test ? 'Unit test' : 'Sheet'} ${sheetId(ref)}, ${STATE_LABEL[state]}" title="${STATE_LABEL[state]}">${text}</a>`
+        }
+        const print = `<a class="button quiet" data-go href="?print=${sheetId(first)}&n=${Math.min(4, set.sheets)}" aria-label="Print ${set.name}, ${set.detail}">${ICONS.print}<span>Print</span></a>`
+        if (set.test) {
+          return `<li class="unit-test"><div class="block-name"><h2>Unit test</h2><p>A little of everything in ${unit.id} · ${PASS * 100}% to pass</p></div>
+            <div class="sheets">${link(first, 'Take the test')}</div>${print}</li>`
+        }
         return `<li>
-          <div class="block-name"><h2>${block.name}</h2><p>${block.detail}${block.minutes ? ` · ${block.minutes.join('–')} min a sheet` : ''}</p></div>
-          <div class="sheets">${Array.from({ length: SHEETS_PER_BLOCK }, (_, i) => {
-            const ref = { level: level.id, sheet: block.first + i }
-            const work = load(subject, ref)
-            const attempt = work?.history.at(-1)
-            const state = attempt ? (advise(attempt, block.minutes) === 'again' ? 'again' : 'done') : work && (work.ink.a.length || work.ink.b.length) ? 'started' : 'new'
-            const label = { again: 'do again', done: 'finished', started: 'started', new: 'not started' }[state]
-            return `<a data-go data-state="${state}" href="?sheet=${sheetId(ref)}" aria-label="Sheet ${ref.sheet}, ${label}" title="${label}">${ref.sheet}</a>`
-          }).join('')}</div>
-          <a class="button quiet" data-go href="?print=${first}&n=5" aria-label="Print ${block.name}, ${block.detail}">${ICONS.print}<span>Print</span></a>
+          <div class="block-name"><h2>${set.code} · ${set.name}</h2><p>${set.detail} · ${set.sheets} sheets${set.minutes ? ` · ${set.minutes.join('–')} min each` : ''}</p></div>
+          <div class="sheets">${Array.from({ length: set.sheets }, (_, i) => link({ ...first, sheet: i + 1 }, String(i + 1))).join('')}</div>
+          ${print}
         </li>`
       }).join('')}</ol>
     </main>`
@@ -105,23 +149,24 @@ function showHome(params: URLSearchParams): void {
 // ── Printing ─────────────────────────────────────────────────────────────
 
 const pageSvg = (ref: SheetRef, side: Side, filled = false) =>
-  `<svg class="page" viewBox="0 0 ${PAGE.width} ${PAGE.height}" role="img" aria-label="Sheet ${sheetId(ref)}, side ${side}${filled ? ', answers' : ''}">${subject.drawPage(ref, side, { filled })}</svg>`
+  `<svg class="page" viewBox="0 0 ${PAGE.width} ${PAGE.height}" role="img" aria-label="Sheet ${sheetId(ref)}, ${side === 'p1' ? 'front' : 'back'}${filled ? ', answers' : ''}">${subject.drawPage(ref, side, { filled })}</svg>`
 
 function showPrint(start: SheetRef, params: URLSearchParams): void {
   const wanted = Number(params.get('n'))
-  const count = [1, 5, 10].includes(wanted) ? wanted : 5
+  const count = [1, 4, 6, 8].includes(wanted) ? wanted : 4
   const key = subject.hasKey && params.get('key') !== '0'
   const refs: SheetRef[] = []
-  for (let ref: SheetRef | null = start; ref && refs.length < count; ref = subject.course.nextSheet(ref)) refs.push(ref)
+  const test = subject.course.setOf(start)!.test
+  for (let ref: SheetRef | null = start; ref && refs.length < (test ? 1 : count); ref = subject.course.nextSheet(ref)) refs.push(ref)
   const sides = refs.flatMap((ref) => SIDES.map((side) => [ref, side] as const))
   const keys = Array.from({ length: Math.ceil(sides.length / 4) }, (_, i) => sides.slice(i * 4, i * 4 + 4))
   const id = sheetId(start)
   document.title = `${subject.name} ${id}`
   root.innerHTML = `
     <header class="bar">
-      <a class="icon-button" data-go href="?level=${start.level}" aria-label="Back to sheets">${ICONS.back}</a>
-      <h1>Print from ${id}</h1>
-      <div class="segmented" role="group" aria-label="How many sheets">${[1, 5, 10].map((n) => `
+      <a class="icon-button" data-go href="${test?.kind === 'aptitude' ? '?' : `?unit=${start.unit}`}" aria-label="Back to sheets">${ICONS.back}</a>
+      <h1>Print ${test ? '' : 'from '}${id}</h1>
+      <div class="segmented" role="group" aria-label="How many sheets" ${test ? 'hidden' : ''}>${[1, 4, 6, 8].map((n) => `
         <a data-go href="?print=${id}&n=${n}${key ? '' : '&key=0'}" ${n === count ? 'aria-current="true"' : ''}>${n}</a>`).join('')}<span>sheets</span></div>
       ${subject.hasKey ? `<a class="button quiet" data-go href="?print=${id}&n=${count}${key ? '&key=0' : ''}" data-testid="toggle-key">${key ? 'Leave out answers' : 'Add answers'}</a>` : ''}
       <button class="button primary" id="print">${ICONS.print}<span>Print</span></button>
@@ -143,12 +188,12 @@ const drawSpeaker = ({ x, y }: Rect) =>
 interface Step { side: Side; index: number }
 
 function showSheet(ref: SheetRef, params: URLSearchParams): void {
-  const block = subject.course.blockOf(ref)!
+  const set = subject.course.setOf(ref)!
   const id = sheetId(ref)
-  const cells = { a: subject.layout(ref, 'a'), b: subject.layout(ref, 'b') }
+  const cells = { p1: subject.layout(ref, 'p1'), p2: subject.layout(ref, 'p2') }
   const total = totalQuestions(subject, ref)
   let work: Work = load(subject, ref) ?? newWork(subject.generator)
-  let side: Side = params.get('side') === 'b' ? 'b' : 'a'
+  let side: Side = params.get('side') === 'p2' ? 'p2' : 'p1'
   // Phones show one question at a time so there is room to write.
   let zoomed = params.has('q') || (params.get('view') !== 'page' && matchMedia('(max-width: 700px)').matches)
   let index = Math.min(cells[side].length, Math.max(1, Number(params.get('q')) || 1)) - 1
@@ -156,15 +201,15 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   let erasing = false
   let penSeen = false
   const talks = Boolean(subject.speech) && canSpeak()
-  let histories: Record<Side, HistoryStack<Stroke[]>> = { a: createHistory(work.ink.a, 60), b: createHistory(work.ink.b, 60) }
+  let histories: Record<Side, HistoryStack<Stroke[]>> = { p1: createHistory(work.ink.p1, 60), p2: createHistory(work.ink.p2, 60) }
   document.title = `${id} · ${subject.name}`
 
   root.innerHTML = `
     <header class="bar">
-      <a class="icon-button" data-go href="?level=${ref.level}" aria-label="Back to sheets">${ICONS.back}</a>
-      <h1>${id}<span>${block.name}</span></h1>
+      <a class="icon-button" data-go href="${set.test?.kind === 'aptitude' ? '?' : `?unit=${ref.unit}`}" aria-label="Back to sheets">${ICONS.back}</a>
+      <h1>${id}<span>${set.name}</span></h1>
       <div class="segmented" role="group" aria-label="Side of the sheet">
-        <button data-side="a">Front</button><button data-side="b">Back</button>
+        <button data-side="p1">Front</button><button data-side="p2">Back</button>
       </div>
       <button class="button quiet" id="zoom"></button>
       <a class="icon-button" data-go href="?print=${id}&n=1" aria-label="Print this sheet">${ICONS.print}</a>
@@ -253,7 +298,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`)
     svg.style.setProperty('--ratio', String(w / h))
     svg.dataset.phase = phase
-    svg.setAttribute('aria-label', `Sheet ${id}, ${side === 'a' ? 'front' : 'back'}`)
+    svg.setAttribute('aria-label', `Sheet ${id}, ${side === 'p1' ? 'front' : 'back'}`)
     const print = subject.drawPage(ref, side)
     $('#print-layer').innerHTML = print
     const aside = close() ? cells[side][index]!.aside : undefined
@@ -272,16 +317,16 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     zoom.hidden = !writing()
     $('.tools').hidden = !writing()
     $('.tray').hidden = phase === 'done'
-    $('#hear').hidden = !talks || !close()
+    $('#hear').hidden = !talks || !close() || !cells[side][index]!.hear
     syncTools()
 
     const list = steps()
     const here = list.findIndex((s) => s.side === side && (!close() || s.index === index))
-    const last = close() ? here === list.length - 1 : side === 'b' || (phase === 'fix' && !list.some((s) => s.side === 'b'))
+    const last = close() ? here === list.length - 1 : side === 'p2' || (phase === 'fix' && !list.some((s) => s.side === 'p2'))
     nextButton.textContent = last ? { write: 'I’m done', fix: 'Check again', check: 'Finished checking', done: '' }[phase] : close() ? 'Next' : 'Turn over'
-    previousButton.hidden = close() ? here <= 0 : side === 'a'
+    previousButton.hidden = close() ? here <= 0 : side === 'p1'
     $('#coach').textContent = {
-      write: close() ? `Question ${here + 1} of ${list.length}` : subject.coach.write,
+      write: close() ? `Question ${here + 1} of ${list.length}` : set.test ? 'Do what you can. Leave out anything you don’t know.' : subject.coach.write,
       check: subject.coach.check,
       fix: subject.coach.fix(work.wrong.length),
       done: '',
@@ -302,20 +347,40 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     panel.hidden = work.phase !== 'done'
     if (work.phase !== 'done') return
     const attempt = work.history.at(-1)!
-    const advice = advise(attempt, block.minutes)
+    if (set.test) return drawTestResult(panel, attempt)
+    const advice = advise(attempt, set.minutes)
     const following = subject.course.nextSheet(ref)
     const seconds = Math.round(attempt.ms / 1000)
     const nextLink = following ? `<a class="button ${advice === 'again' ? 'quiet' : 'primary'}" data-go href="?sheet=${sheetId(following)}">Next sheet</a>` : ''
     panel.innerHTML = `
       <div><h2>${{ next: 'Ready for the next sheet', again: 'Do this sheet again', choose: 'Teacher’s choice' }[advice]}</h2>
-      <p><b>${attempt.right} of ${attempt.total}</b> right first time${block.minutes ? ` · <b>${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}</b> · goal ${block.minutes.join('–')} min` : ''}</p></div>
+      <p><b>${attempt.right} of ${attempt.total}</b> right first time${set.minutes ? ` · <b>${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}</b> · goal ${set.minutes.join('–')} min` : ''}</p></div>
       <div class="steps"><button class="button ${advice === 'again' || !following ? 'primary' : 'quiet'}" id="again">Do it again</button>${nextLink}</div>`
-    panel.querySelector('#again')!.addEventListener('click', () => {
-      work = newWork(subject.generator, work.history)
-      histories = { a: createHistory([], 60), b: createHistory([], 60) }
-      persist()
-      moveTo({ side: 'a', index: 0 })
-    })
+    panel.querySelector('#again')!.addEventListener('click', startOver)
+  }
+
+  function startOver(): void {
+    work = newWork(subject.generator, work.history)
+    histories = { p1: createHistory([], 60), p2: createHistory([], 60) }
+    persist()
+    moveTo({ side: 'p1', index: 0 })
+  }
+
+  function drawTestResult(panel: HTMLElement, attempt: Attempt): void {
+    const { start, practice } = place(subject.course, testedSets(ref), attempt.missed ?? [])
+    const passed = attempt.right / attempt.total >= PASS
+    const following = subject.course.nextSheet(ref)
+    const nameOf = (code: string) => subject.course.setOf({ unit: code.split('.')[0]!, set: code, sheet: 1 })!.name
+    const links = practice.map((code) => `<a data-go href="?sheet=${code}-01">${code} ${nameOf(code)}</a>`).join('')
+    const aptitude = set.test!.kind === 'aptitude'
+    const title = aptitude ? (start ? `Start at ${sheetId(start)}` : 'Ready for more than we have built') : passed ? 'Unit passed' : 'A little more practice first'
+    const target = aptitude ? start : passed ? following : null
+    const label = aptitude ? `Go to ${start ? sheetId(start) : ''}` : 'Next unit'
+    panel.innerHTML = `
+      <div><h2>${title}</h2><p><b>${attempt.right} of ${attempt.total}</b> right${aptitude && start ? `. ${nameOf(start.set)}, a comfortable place to begin` : ''}</p>
+      ${links ? `<p class="practice"><span>Practice:</span>${links}</p>` : ''}</div>
+      <div class="steps"><button class="button ${target ? 'quiet' : 'primary'}" id="again">Take it again</button>${target ? `<a class="button primary" data-go href="?sheet=${sheetId(target)}">${label}</a>` : ''}</div>`
+    panel.querySelector('#again')!.addEventListener('click', startOver)
   }
 
   function moveTo(step: Step, replace = false): void {
@@ -438,7 +503,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     work = { ...work, phase: 'check', wrong: blanks().map((s) => questionKey(s.side, s.index)) }
     log('ready to check', { sheet: id, ms: work.ms, unfinished: work.wrong.length })
     persist()
-    moveTo({ side: 'a', index: 0 })
+    moveTo({ side: 'p1', index: 0 })
   }
 
   const dialog = $<HTMLDialogElement>('#blank-dialog')
@@ -452,14 +517,15 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     if (close()) {
       const following = list[list.findIndex((s) => s.side === side && s.index === index) + 1]
       if (following) return moveTo(following)
-    } else if (side === 'a' && list.some((s) => s.side === 'b')) {
-      return moveTo(list.find((s) => s.side === 'b')!)
+    } else if (side === 'p1' && list.some((s) => s.side === 'p2')) {
+      return moveTo(list.find((s) => s.side === 'p2')!)
     }
     if (work.phase === 'check') {
-      work = finishCheck(work, total)
+      const missed = set.test && [...new Set(SIDES.flatMap((s) => cells[s].flatMap((_, i) => (work.wrong.includes(questionKey(s, i)) ? [subject.sourceOf(ref, s, i)] : []))))]
+      work = finishCheck(work, total, undefined, missed)
       log('checked', { sheet: id, phase: work.phase, first: work.first, wrong: work.wrong })
       persist()
-      return moveTo(work.phase === 'fix' ? steps()[0]! : { side: 'a', index: 0 })
+      return moveTo(work.phase === 'fix' ? steps()[0]! : { side: 'p1', index: 0 })
     }
     const empty = blanks().length
     if (!empty) return sendToCheck()
@@ -468,7 +534,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     dialog.showModal()
   })
   previousButton.addEventListener('click', () => {
-    if (!close()) return moveTo({ side: 'a', index: 0 })
+    if (!close()) return moveTo({ side: 'p1', index: 0 })
     const list = steps()
     const before = list[list.findIndex((s) => s.side === side && s.index === index) - 1]
     if (before) moveTo(before)

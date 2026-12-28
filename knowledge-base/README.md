@@ -27,8 +27,8 @@ pyramid, how to write docs) is not here — that's the portable cartridge in
   big-picture backlog, and the scan records. The *method* for how security work is
   done lives in the cartridge:
   [`ai-pack/ai-security-theory/`](../ai-pack/ai-security-theory/).
-- **[`learning/`](./learning/)** — **web10 Learning**: Math and Reading sheets that
-  follow the Kumon method. The method, every level, the sheet engine, decisions and
+- **[`learning/`](./learning/)** — **web10 Learning**: Math and Reading sheets with
+  our own curriculum. The method, every unit, tests, the sheet engine, decisions and
   roadmap. Code: [`appathon/learning/`](../appathon/learning/).
 - **[`scale/`](./scale/)** — the simple Scale V2 program: verify two shared
   request-path wins, take one measured no-schema surface cleanup at a time, and

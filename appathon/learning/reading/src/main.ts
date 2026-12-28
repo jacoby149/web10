@@ -1,5 +1,5 @@
 import { start } from '../../sheets/app.ts'
-import { GENERATOR_VERSION, itemsFor, spoken } from './generate.ts'
+import { GENERATOR_VERSION, itemsFor, sourceOf, spoken } from './generate.ts'
 import { drawPage, layout, traced, type Cell } from './page.ts'
 import { course } from './program.ts'
 
@@ -11,6 +11,7 @@ start({
   course,
   layout,
   drawPage,
+  sourceOf,
   finished: (cell, strokes) => traced(cell as Cell, strokes),
   unfinished: (count) => (count === 1 ? 'One is not traced yet' : `${count} are not traced yet`),
   hasKey: false,

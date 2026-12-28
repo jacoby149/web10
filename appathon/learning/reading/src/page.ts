@@ -1,10 +1,10 @@
 import { sheetId, type SheetRef, type Side } from '../../sheets/course.ts'
 import { BOTTOM, LEFT, WIDTH, drawFrame, rect, round, text, type Cell as SheetCell, type Rect } from '../../sheets/frame.ts'
-import { distance, type Stroke } from '../../sheets/ink.ts'
+import { distance, hasInk, type Stroke } from '../../sheets/ink.ts'
 import { GENERATOR_VERSION, itemsFor, type Item } from './generate.ts'
 import { LINES, placeWord, sample, wordWidth, type PenStroke, type PlacedLetter, type Point } from './letters.ts'
 import { PICTURES } from './pictures.ts'
-import { blockOf } from './program.ts'
+import { setOf } from './program.ts'
 
 interface Writing { letters: PlacedLetter[]; traced: boolean[]; x: number; y: number; unit: number }
 
@@ -22,8 +22,34 @@ function write(word: string, box: Rect, traced: (index: number) => boolean, larg
   return { letters: placeWord(word, x, y, unit), traced: [...word].map((_, i) => traced(i)), x, y, unit }
 }
 
+type WordItem = Extract<Item, { kind: 'word' }>
+
+/** Missing letters all take the width of an o, so the size of a gap gives nothing away. */
+const withStandIns = (word: string, missing: number[]) => [...word].map((l, i) => (missing.includes(i) ? 'o' : l)).join('')
+
+function testGrid(items: WordItem[]): Cell[] {
+  const rows = Math.ceil(items.length / 2)
+  const h = (BOTTOM - TOP) / rows
+  const w = WIDTH / 2
+  return items.map((item, i) => {
+    const x = LEFT + Math.floor(i / rows) * w
+    const y = TOP + (i % rows) * h
+    const size = Math.min(24, h - 6)
+    const picture = { x: x + 9, y: y + (h - size) / 2, w: size, h: size }
+    const box = { x: x + 36, y: y + 4, w: w - 40, h: Math.min(h - 6, 40), answer: item.trace.map((n) => item.word[n]).join('') }
+    return {
+      x, y, w, h, item, boxes: [box], picture, contentX: box.x,
+      hear: { x: x - 1, y: y + 9, w: size + 10, h: h - 10 },
+      aside: { x: x - 2, y: y + 1, w: 36, h: h - 2 },
+      writing: [write(withStandIns(item.word, item.trace), box, (n) => item.trace.includes(n), 2.2)],
+    }
+  })
+}
+
 export function layout(ref: SheetRef, side: Side): Cell[] {
   const items = itemsFor(ref, side)
+  // Words to write in a test are short, so they sit in two columns.
+  if (items.every((item) => item.kind === 'word' && item.blank)) return testGrid(items as WordItem[])
   const h = (BOTTOM - TOP) / items.length
   return items.map((item, i): Cell => {
     const y = TOP + i * h
@@ -38,8 +64,9 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
       const slot = r.w / 6
       const unit = Math.min(2.2, r.h / TALL)
       const top = r.y + (r.h - LINES.tail * unit) / 2
-      const letters = [...item.letters].flatMap((letter, n) => placeWord(letter, r.x + slot * (n + 0.5) - (wordWidth(letter) * unit) / 2, top, unit))
-      return { ...base, boxes: [r], picture: null, hear: { x: LEFT - 1, y: y + h / 2 - 5, w: 9, h: 10 },
+      const letters = [...(item.blank ? withStandIns(item.letters, item.trace) : item.letters)].flatMap((letter, n) => placeWord(letter, r.x + slot * (n + 0.5) - (wordWidth(letter) * unit) / 2, top, unit))
+      return { ...base, boxes: [item.blank ? { ...r, answer: item.trace.map((n) => item.letters[n]).join(' ') } : r], picture: null,
+        ...(item.blank ? {} : { hear: { x: LEFT - 1, y: y + h / 2 - 5, w: 9, h: 10 } }),
         writing: [{ letters, traced: letters.map((_, n) => item.trace.includes(n)), x: r.x, y: top, unit }] }
     }
 
@@ -47,8 +74,8 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
       const picture = { x: LEFT + 9, y: y + (h - 32) / 2, w: 32, h: 32 }
       const left = LEFT + 46
       const width = (WIDTH - 46 - (item.trace.length - 1) * 4) / item.trace.length
-      const boxes = item.trace.map((_, n) => box(left + n * (width + 4), width, 22))
-      return { ...base, boxes, picture, hear: hear(picture), aside: aside(LEFT + WIDTH), contentX: left, writing: item.trace.map((word, n) => write(word, boxes[n]!, () => true, 2.4)) }
+      const boxes = item.trace.map((word, n) => ({ ...box(left + n * (width + 4), width, 22), ...(item.blank ? { answer: word } : {}) }))
+      return { ...base, boxes, picture, ...(item.blank ? {} : { hear: hear(picture) }), aside: aside(LEFT + WIDTH), contentX: left, writing: item.trace.map((word, n) => write(word, boxes[n]!, () => true, 2.4)) }
     }
 
     if (item.kind === 'letter' && item.big) {
@@ -70,8 +97,11 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
   })
 }
 
+const isBlank = (item: Item) => item.kind !== 'letter' && Boolean(item.blank)
+
 /** Whether the pen followed most of every letter it was asked to. */
 export function traced(cell: Cell, strokes: Stroke[]): boolean {
+  if (isBlank(cell.item)) return cell.boxes.every((box) => hasInk(strokes, box))
   return cell.writing.every(({ letters, traced: wanted, unit }) => letters.every((letter, i) => {
     if (!wanted[i]) return true
     const points = letter.strokes.flatMap((stroke) => sample(stroke, unit * 0.6))
@@ -119,10 +149,16 @@ function drawHints(strokes: PenStroke[], unit: number): string {
   }).join('')
 }
 
-function drawWriting({ letters, traced: wanted, unit }: Writing, hints: boolean): string {
+function drawWriting({ letters, traced: wanted, unit, y }: Writing, hints: boolean, blank: boolean): string {
   return letters.map((letter, i) => {
     const d = letter.strokes.map(path).join('')
     if (!wanted[i]) return `<path d="${d}" class="solid-letters" stroke-width="${round(unit * 0.8)}"/>`
+    if (blank) {
+      // A gap among printed letters gets a line to show where the missing one goes.
+      if (wanted.every(Boolean)) return ''
+      const xs = letter.strokes.flat().map(([x]) => x)
+      return `<path d="M${round(Math.min(...xs) - unit * 0.6)} ${round(y + (LINES.base + 1) * unit)}H${round(Math.max(...xs) + unit * 0.6)}" class="gap"/>`
+    }
     return `<path d="${d}" class="ghost-letters" stroke-width="${round(unit * 1.5)}"/><path d="${d}" class="middle-letters"/>`
       + (hints ? drawHints(letter.strokes, unit) : '')
   }).join('')
@@ -139,7 +175,7 @@ const drawPicture = (name: string, { x, y, w }: Rect) =>
 
 function drawCell(cell: Cell, index: number): string {
   const { item, boxes, writing, picture, y, h } = cell
-  let out = item.kind === 'run' ? '' : text(LEFT, y + 7, 4, index + 1, 'class="label"')
+  let out = item.kind === 'run' && !item.blank ? '' : text(cell.x, y + 7, 4, index + 1, 'class="label"')
   if (picture) {
     const name = item.kind === 'sentence' ? item.picture : item.kind === 'run' ? '' : item.word
     if (PICTURES[name]) out += drawPicture(name, picture)
@@ -149,7 +185,7 @@ function drawCell(cell: Cell, index: number): string {
       out += text(picture.x + picture.w / 2, at, size, name, 'class="word" text-anchor="middle"')
     }
   }
-  if (item.kind === 'sentence') out += text(boxes[0]!.x, y + 15, 9.5, item.text, 'class="word"')
+  if (item.kind === 'sentence') out += text(boxes[0]!.x, y + 15, 9.5, item.blank ? withGap(item.text, item.trace[0]!) : item.text, 'class="word"')
   if (item.kind === 'word' && item.parts) {
     const part = (x: number, w: number, value: string) => {
       const r = { x, y: y + h / 2 - 9, w, h: 18 }
@@ -160,10 +196,16 @@ function drawCell(cell: Cell, index: number): string {
   boxes.forEach((box) => { out += rect(box, 'rx="3" class="answer-box"') })
   // One set of writing lines per box, even when a letter repeats across it.
   boxes.forEach((box, i) => { out += drawRules(box, writing[i]!) })
-  return out + writing.map((w) => drawWriting(w, item.kind === 'letter' && item.big)).join('')
+  return out + writing.map((w) => drawWriting(w, item.kind === 'letter' && item.big, isBlank(item))).join('')
 }
 
+const withGap = (text: string, word: string) => text.replace(new RegExp(`\\b${word}\\b(?!.*\\b${word}\\b)`), '_____')
+
 function instruction(item: Item): string {
+  if (isBlank(item)) {
+    if (item.kind === 'word') return item.trace.length === 1 ? 'Say the word. Write the missing letter.' : 'Say the word. Then write it.'
+    return 'Write what is missing. Read each line aloud.'
+  }
   if (item.kind === 'letter') return item.letter === 'x' ? 'Say the word. Say its last sound as you trace.' : 'Say the word. Say its first sound as you trace.'
   if (item.kind === 'run') return 'Say each letter. Trace the gray ones.'
   if (item.kind === 'sentence') return 'Read it aloud. Then trace.'
@@ -173,11 +215,11 @@ function instruction(item: Item): string {
 export const pageCode = (ref: SheetRef, side: Side) => `W10READ/${GENERATOR_VERSION}/${sheetId(ref)}${side}`
 
 export function drawPage(ref: SheetRef, side: Side): string {
-  const block = blockOf(ref)!
+  const set = setOf(ref)!
   const cells = layout(ref, side)
   return drawFrame({
     ref, side, timed: false,
-    title: block.name,
+    title: set.name,
     instruction: instruction(cells[0]!.item),
     code: pageCode(ref, side),
   }) + cells.map(drawCell).join('')

@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { SHEETS_PER_BLOCK, SIDES, type SheetRef } from '../../sheets/course.ts'
+import { SIDES, type SheetRef } from '../../sheets/course.ts'
 import { PAGE } from '../../sheets/frame.ts'
 import type { Stroke } from '../../sheets/ink.ts'
-import { itemsFor, type Item } from './generate.ts'
+import { itemsFor, sourceOf, type Item } from './generate.ts'
 import { ALPHABET, LINES, sample, wordWidth } from './letters.ts'
 import { drawPage, layout, pageCode, traced, type Cell } from './page.ts'
 import { PICTURES } from './pictures.ts'
-import { LETTER_WORDS, LEVELS, type Block } from './program.ts'
+import { LETTER_WORDS, PATH, UNITS, course, type ReadingSet } from './program.ts'
 
-const blocks = LEVELS[0]!.blocks
-const refs = (block: Block): SheetRef[] => Array.from({ length: SHEETS_PER_BLOCK }, (_, i) => ({ level: 3, sheet: block.first + i }))
-const sides = (block: Block): Item[][] => refs(block).flatMap((ref) => SIDES.map((side) => itemsFor(ref, side)))
-const everyCell = () => blocks.flatMap((b) => refs(b).flatMap((ref) => SIDES.flatMap((side) => layout(ref, side))))
+const everySet = [...UNITS.flatMap((unit) => unit.sets), ...course.aptitude]
+const sets = everySet.filter((s) => !s.test)
+const tests = everySet.filter((s) => s.test)
+const refs = (set: ReadingSet): SheetRef[] => Array.from({ length: set.sheets }, (_, i) => ({ unit: set.unit, set: set.code, sheet: i + 1 }))
+const sides = (set: ReadingSet): Item[][] => refs(set).flatMap((ref) => SIDES.map((side) => itemsFor(ref, side)))
+const everyCell = (from = everySet) => from.flatMap((s) => refs(s).flatMap((ref) => SIDES.flatMap((side) => layout(ref, side))))
 const tracedLetters = (item: Item): string[] =>
   item.kind === 'letter' ? [item.letter]
   : item.kind === 'word' ? item.trace.map((i) => item.word[i]!)
@@ -24,15 +26,15 @@ const follow = (cell: Cell, keep = (_index: number) => true): Stroke[] =>
     .map((stroke) => ({ color: '#000', points: sample(stroke, 1).flatMap(([x, y]) => [Math.round(x * 10), Math.round(y * 10)]) }))
 
 describe('program', () => {
-  it('follows the published sections: 7 letter, 8 sound, 1 review and 4 word blocks', () => {
-    expect(blocks.map((b) => b.rule.kind)).toEqual([
-      ...Array(7).fill('letters'), ...Array(8).fill('sounds'), 'alphabet', ...Array(3).fill('lines'), 'stories'])
-    expect(blocks.map((b) => b.first)).toEqual(Array.from({ length: 20 }, (_, i) => i * 10 + 1))
-    expect(blocks.every((b) => b.minutes === null)).toBe(true)
+  it('uses named units with variable-size sets and no target time', () => {
+    expect(UNITS.map((u) => u.id)).toEqual(['R1', 'R2', 'R3'])
+    expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
+    expect(sets.every((s) => s.minutes === null)).toBe(true)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(138)
   })
 
   it('teaches each letter once', () => {
-    const taught = blocks.flatMap((b) => (b.rule.kind === 'letters' ? [...b.rule.letters] : []))
+    const taught = sets.flatMap((s) => (s.rule.kind === 'letters' ? [...s.rule.letters] : []))
     expect([...taught].sort().join('')).toBe(ALPHABET)
   })
 
@@ -48,31 +50,31 @@ describe('program', () => {
 })
 
 describe('sheets', () => {
-  it.each(blocks.map((b) => [b.name, b] as const))('%s fills 20 sides without repeating a line on a side', (_name, block) => {
-    const all = sides(block)
-    expect(all).toHaveLength(20)
+  it.each(sets.map((s) => [`${s.code} ${s.name}`, s] as const))('%s fills all sides without repeating a line on a side', (_name, set) => {
+    const all = sides(set)
+    expect(all).toHaveLength(set.sheets * 2)
     for (const side of all) {
       expect(side.length).toBeGreaterThanOrEqual(2)
       for (const item of side) expect(tracedLetters(item).length).toBeGreaterThan(0)
-      if (block.rule.kind !== 'letters') expect(new Set(side.map((i) => JSON.stringify(i))).size).toBe(side.length)
+      if (set.rule.kind !== 'letters') expect(new Set(side.map((i) => JSON.stringify(i))).size).toBe(side.length)
     }
   })
 
   it('never asks for a letter before it has been taught', () => {
     let known = ''
-    for (const block of blocks) {
-      if (block.rule.kind !== 'letters') break
-      sides(block).forEach((side, i) => {
-        const letters = known + (block.rule.kind === 'letters' ? block.rule.letters.slice(0, Math.floor(i / 4) + 1) : '')
-        for (const letter of side.flatMap(tracedLetters)) expect(letters, `${block.name} side ${i + 1}`).toContain(letter)
+    for (const set of sets) {
+      if (set.rule.kind !== 'letters') break
+      sides(set).forEach((side, i) => {
+        const letters = known + (set.rule.kind === 'letters' ? set.rule.letters.slice(0, Math.floor(i / 4) + 1) : '')
+        for (const letter of side.flatMap(tracedLetters)) expect(letters, `${set.code} side ${i + 1}`).toContain(letter)
       })
-      known += block.rule.letters
+      known += set.rule.letters
     }
   })
 
   it('only asks for sounding out words with simple three-letter spellings', () => {
     const simple = /^[bcdfghjklmnprstvwyz][aeiou][bdgklmnptx]$/
-    const words = blocks.flatMap((b) => (b.rule.kind === 'sounds' ? sides(b).flat() : [])).flatMap((i) => (i.kind === 'word' ? [i.word] : []))
+    const words = sets.flatMap((s) => (s.rule.kind === 'sounds' ? sides(s).flat() : [])).flatMap((i) => (i.kind === 'word' ? [i.word] : []))
     // These end in s, sounded plainly.
     for (const word of new Set(words)) expect(simple.test(word) || word === 'bus', word).toBe(true)
   })
@@ -80,9 +82,9 @@ describe('sheets', () => {
   it('writes sentences only from sounded-out words and a short list learned by sight', () => {
     const sight = ['a', 'the', 'i', 'is', 'in', 'on', 'and', 'see', 'has', 'my', 'to']
     const simple = /^[bcdfghjklmnprstvwz][aeiou][bdgkmnptx]$/
-    for (const block of blocks) {
-      if (block.rule.kind !== 'lines' && block.rule.kind !== 'stories') continue
-      const lines = block.rule.kind === 'lines' ? block.rule.lines : block.rule.stories.flat()
+    for (const set of sets) {
+      if (set.rule.kind !== 'lines' && set.rule.kind !== 'stories') continue
+      const lines = set.rule.kind === 'lines' ? set.rule.lines : set.rule.stories.flat()
       for (const { text, trace, picture } of lines) {
         const words = text.toLowerCase().replace(/[.]/g, '').split(' ')
         for (const word of words) expect(sight.includes(word) || simple.test(word) || word === 'bus', `${word} in "${text}"`).toBe(true)
@@ -95,8 +97,49 @@ describe('sheets', () => {
 
   // Printed pages and saved handwriting depend on this. Bump GENERATOR_VERSION before changing it.
   it('never changes a published sheet', () => {
-    const page = (sheet: number) => itemsFor({ level: 3, sheet }, 'b').map((i) => (i.kind === 'sentence' ? `${i.text} [${i.trace}]` : JSON.stringify(i)))
-    expect([page(10), page(70), page(100), page(150), page(190), page(200)]).toMatchSnapshot()
+    const page = (unit: string, set: string, sheet: number) =>
+      itemsFor({ unit, set, sheet }, 'p2').map((i) => (i.kind === 'sentence' ? `${i.text} [${i.trace}]` : JSON.stringify(i)))
+    expect([page('R1', 'R1.1', 8), page('R1', 'R1.7', 4), page('R2', 'R2.1', 6), page('R3', 'R3.1', 5), page('R3', 'R3.5', 10)]).toMatchSnapshot()
+  })
+})
+
+describe('tests', () => {
+  it.each(tests.map((t) => [t.code, t] as const))('%s asks about every set it covers, without repeats or giveaways', (_code, set) => {
+    const ref = { unit: set.unit, set: set.code, sheet: 1 }
+    const asked = SIDES.flatMap((side) => itemsFor(ref, side).map((item, i) => ({ item, source: sourceOf(ref, side, i) })))
+    const covered = UNITS.filter((u) => set.test!.covers.includes(u.id)).flatMap((u) => u.sets).filter((s) => !s.test)
+    expect(new Set(asked.map((a) => a.source))).toEqual(new Set(covered.map((s) => s.code)))
+    expect(new Set(asked.map((a) => JSON.stringify(a.item))).size).toBe(asked.length)
+    for (const { item } of asked) {
+      if (item.kind === 'letter') throw new Error('tests leave letters out')
+      expect(item.blank).toBe(true)
+      if (item.kind === 'word') expect(PICTURES[item.word], item.word).toBeTruthy()
+      if (item.kind === 'sentence') {
+        expect(item.picture).toBe(item.trace[0])
+        expect(item.text.split(item.trace[0]!), item.text).toHaveLength(2)
+      }
+    }
+    for (const side of SIDES) {
+      const page = drawPage(ref, side)
+      expect(page).not.toContain('ghost-letters')
+      for (const cell of layout(ref, side)) {
+        expect(cell.boxes.every((box) => box.answer)).toBe(true)
+        expect(cell.boxes.every((box) => box.h >= 14)).toBe(true)
+        if (cell.item.kind === 'sentence') expect(page).not.toContain(`>${cell.item.text}<`)
+        if (cell.item.kind !== 'word') expect(cell.hear).toBeUndefined()
+      }
+    }
+  })
+
+  it('checks all 26 letters at the end of the letter unit', () => {
+    const letters = SIDES.flatMap((side) => itemsFor({ unit: 'R1', set: 'R1.T', sheet: 1 }, side)).flatMap(tracedLetters)
+    expect(letters.sort().join('')).toBe(ALPHABET)
+  })
+
+  it('shows every built unit on the path, in order', () => {
+    const path = PATH.flatMap((stage) => stage.units)
+    expect(path.map((u) => u.id)).toEqual(path.map((_, i) => `R${i}`))
+    for (const unit of UNITS) expect(path.find((u) => u.id === unit.id)?.name).toBe(unit.name)
   })
 })
 
@@ -117,21 +160,21 @@ describe('page', () => {
   })
 
   it('carries a code naming the page', () => {
-    expect(pageCode({ level: 3, sheet: 7 }, 'b')).toBe('W10READ/1/3-007b')
-    expect(drawPage({ level: 3, sheet: 7 }, 'b')).not.toContain('undefined')
+    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/2/R1.1-07p2')
+    expect(drawPage({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).not.toContain('undefined')
   })
 })
 
 describe('tracing', () => {
   it('accepts a careful trace of every question and nothing else', () => {
-    for (const cell of everyCell()) {
+    for (const cell of everyCell(sets)) {
       expect(traced(cell, follow(cell)), JSON.stringify(cell.item)).toBe(true)
       expect(traced(cell, [])).toBe(false)
     }
   })
 
   it('notices a missing letter', () => {
-    const cell = layout({ level: 3, sheet: 71 }, 'a')[0]!
+    const cell = layout({ unit: 'R2', set: 'R2.1', sheet: 1 }, 'p1')[0]!
     expect(traced(cell, follow(cell, (i) => i !== 1))).toBe(false)
   })
 

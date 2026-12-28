@@ -2,7 +2,7 @@ import type { SheetRef, Side } from '../../sheets/course.ts'
 import { sheetId } from '../../sheets/course.ts'
 import { BOTTOM, LEFT, WIDTH, drawFrame, rect, round, text, type Cell as SheetCell, type Rect } from '../../sheets/frame.ts'
 import { GENERATOR_VERSION, answers, problemsFor, type Problem } from './generate.ts'
-import { blockOf } from './program.ts'
+import { setOf } from './program.ts'
 
 export interface AnswerBox extends Rect { answer: number }
 export interface Cell extends SheetCell { problem: Problem; boxes: AnswerBox[]; scale: number; at: SumColumns }
@@ -20,8 +20,8 @@ function sumColumns(problems: Problem[]): SumColumns {
 }
 
 const hasExample = (ref: SheetRef, side: Side) => {
-  const block = blockOf(ref)!
-  return Boolean(block.example) && ref.sheet === block.first && side === 'a'
+  const set = setOf(ref)!
+  return Boolean(set.example) && ref.sheet === 1 && side === 'p1'
 }
 
 export function layout(ref: SheetRef, side: Side): Cell[] {
@@ -77,7 +77,7 @@ function drawCell(cell: Cell, index: number, filled: boolean, trace: boolean): s
 }
 
 function drawExample(ref: SheetRef): string {
-  const { op, a, b } = blockOf(ref)!.example!
+  const { op, a, b } = setOf(ref)!.example!
   const end = op === '+' ? a + b : a - b
   const low = Math.min(a, end)
   const count = b + 1
@@ -110,12 +110,12 @@ const instruction = (problem: Problem) =>
 
 /** The page's contents, shared by the screen, the printer and the answer key. */
 export function drawPage(ref: SheetRef, side: Side, options: { filled?: boolean } = {}): string {
-  const block = blockOf(ref)!
+  const set = setOf(ref)!
   const cells = layout(ref, side)
   const example = hasExample(ref, side)
   return drawFrame({
     ref, side, timed: true,
-    title: `${block.name}, ${block.detail}`,
+    title: `${set.name}, ${set.detail}`,
     instruction: instruction(cells[0]!.problem),
     code: pageCode(ref, side),
   }) + (example ? drawExample(ref) : '')

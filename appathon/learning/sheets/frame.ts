@@ -61,8 +61,8 @@ export function drawFrame({ ref, side, title, instruction, code, timed }: FrameO
   const line = (x: number, label: string, width: number) =>
     text(x, 20, 3.6, label, 'class="label"') + `<path d="M${x + label.length * 2.1 + 2} 20.6h${width}" class="line"/>`
   return `<rect width="${PAGE.width}" height="${PAGE.height}" class="paper"/>${corners}`
-    + text(LEFT, 11, 7, `${sheetId(ref)}${side}`, 'class="digits"')
-    + text(LEFT + 32, 11, 4.6, title, 'class="title"')
+    + text(LEFT, 11, 6.5, `${sheetId(ref)} ${side}`, 'class="digits"')
+    + text(LEFT + 38, 11, 4.6, title, 'class="title"')
     + line(LEFT, 'Name', 52) + (timed ? line(74, 'Start', 26) + line(114, 'Finish', 26) : line(74, 'Date', 40))
     + drawQr(code, 166, 2, 20)
     + text(LEFT, 32, 5.4, instruction, 'class="title"')

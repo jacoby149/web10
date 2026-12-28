@@ -1,46 +1,49 @@
 import { describe, expect, it } from 'vitest'
-import { SHEETS_PER_BLOCK, SHEETS_PER_LEVEL, SIDES, sheetId, type SheetRef } from '../../sheets/course.ts'
+import { SIDES, sheetId, type SheetRef } from '../../sheets/course.ts'
 import { PAGE } from '../../sheets/frame.ts'
 import { erase, hasInk, strokePath, type Stroke } from '../../sheets/ink.ts'
 import { advise, finishCheck, newWork, totalQuestions } from '../../sheets/progress.ts'
-import { answers, problemsFor, type Problem } from './generate.ts'
+import { place } from '../../sheets/placement.ts'
+import { answers, problemsFor, sourceOf, type Problem } from './generate.ts'
 import { drawPage, layout, pageCode } from './page.ts'
-import { LEVELS, blockOf, nextSheet, parseSheet, type Block } from './program.ts'
+import { PATH, UNITS, course, nextSheet, parseSheet, setOf, type MathSet } from './program.ts'
 
-const blocks = LEVELS.flatMap((level) => level.blocks)
-const refs = (block: Block): SheetRef[] => Array.from({ length: SHEETS_PER_BLOCK }, (_, i) => ({ level: block.level, sheet: block.first + i }))
-const sides = (block: Block): Problem[][] => refs(block).flatMap((ref) => SIDES.map((side) => problemsFor(ref, side)))
-const find = (level: number, sheet: number) => blockOf({ level, sheet })!
+const everySet = [...UNITS.flatMap((unit) => unit.sets), ...course.aptitude]
+const sets = everySet.filter((s) => !s.test)
+const tests = everySet.filter((s) => s.test)
+const refs = (set: MathSet): SheetRef[] => Array.from({ length: set.sheets }, (_, i) => ({ unit: set.unit, set: set.code, sheet: i + 1 }))
+const sides = (set: MathSet): Problem[][] => refs(set).flatMap((ref) => SIDES.map((side) => problemsFor(ref, side)))
+const find = (code: string) => sets.find((s) => s.code === code)!
 const sums = (problems: Problem[]) => problems.flatMap((p) => (p.kind === 'sum' ? [p] : []))
 
 describe('program', () => {
-  it('has 20 blocks of 10 sheets in every level', () => {
-    for (const level of LEVELS) {
-      expect(level.blocks.map((b) => b.first)).toEqual(Array.from({ length: 20 }, (_, i) => i * 10 + 1))
-    }
-    expect(blocks.length * SHEETS_PER_BLOCK).toBe(600)
+  it('uses named units with variable-size sets', () => {
+    expect(UNITS.map((u) => u.id)).toEqual(['M1', 'M2', 'M3', 'M4'])
+    expect(new Set(sets.map((s) => s.sheets)).size).toBeGreaterThan(2)
+    expect(sets.reduce((sum, s) => sum + s.sheets, 0)).toBe(244)
   })
 
   it('walks from the first sheet to the last without a gap', () => {
-    let ref: SheetRef | null = { level: 4, sheet: 1 }
+    let ref: SheetRef | null = { unit: 'M1', set: 'M1.1', sheet: 1 }
     let count = 0
     while (ref) { count++; ref = nextSheet(ref) }
-    expect(count).toBe(LEVELS.length * SHEETS_PER_LEVEL)
+    expect(count).toBe(244 + UNITS.length)
   })
 
   it('reads only real sheet ids', () => {
-    expect(parseSheet('4-071')).toEqual({ level: 4, sheet: 71 })
-    for (const bad of [null, '', '4-000', '4-201', '9-001', '4-71', '4-071a']) expect(parseSheet(bad)).toBeNull()
-    expect(sheetId({ level: 5, sheet: 3 })).toBe('5-003')
+    expect(parseSheet('M2.1-01')).toEqual({ unit: 'M2', set: 'M2.1', sheet: 1 })
+    for (const bad of [null, '', '4-071', 'M2.1-00', 'M2.1-99', 'M9.1-01', 'M2.1-1', 'M2.1-01a']) expect(parseSheet(bad)).toBeNull()
+    expect(sheetId({ unit: 'M2', set: 'M2.1', sheet: 3 })).toBe('M2.1-03')
+    expect(setOf({ unit: 'M2', set: 'M2.1', sheet: 1 })?.name).toBe('Plus 1')
   })
 })
 
 describe('problems', () => {
-  it.each(blocks.map((b) => [`${b.level}-${b.first} ${b.name}, ${b.detail}`, b] as const))('%s stays inside its limits', (_name, block) => {
-    const { rule } = block
-    for (const side of sides(block)) {
-      expect(side).toHaveLength(block.perSide)
-      expect(new Set(side.map((p) => JSON.stringify(p))).size).toBe(block.perSide)
+  it.each(sets.map((s) => [`${s.code} ${s.name}, ${s.detail}`, s] as const))('%s stays inside its limits', (_name, set) => {
+    const { rule } = set
+    for (const side of sides(set)) {
+      expect(side).toHaveLength(set.perSide)
+      expect(new Set(side.map((p) => JSON.stringify(p))).size).toBe(set.perSide)
       for (const p of side) {
         for (const n of answers(p)) expect(n).toBeGreaterThan(0)
         if (p.kind === 'run') {
@@ -63,35 +66,78 @@ describe('problems', () => {
   })
 
   it('keeps the added number fixed and counts up in order first', () => {
-    const [first] = sides(find(4, 71))
+    const [first] = sides(find('M2.1'))
     expect(sums(first!).map((p) => [p.a, p.b])).toEqual([[1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1]])
   })
 
-  it('reaches the limit of every block', () => {
-    for (const block of blocks) {
-      const all = sides(block).flat()
-      const top = Math.max(...all.map((p) => (p.kind === 'run' ? p.numbers.at(-1)! : block.rule.kind === 'within' && p.op === '+' ? p.a + p.b : p.a)))
-      const limit = block.rule.kind === 'fixed' ? Math.max(...block.rule.sets.map((s) => s.max)) : block.rule.max
-      expect(top, `${block.level}-${block.first}`).toBe(limit)
+  it('reaches the limit of every set', () => {
+    for (const set of sets) {
+      const all = sides(set).flat()
+      const top = Math.max(...all.map((p) => (p.kind === 'run' ? p.numbers.at(-1)! : set.rule.kind === 'within' && p.op === '+' ? p.a + p.b : p.a)))
+      const limit = set.rule.kind === 'fixed' ? Math.max(...set.rule.sets.map((s) => s.max)) : set.rule.kind === 'test' ? 0 : set.rule.max
+      expect(top, set.code).toBe(limit)
     }
   })
 
   it('gives most of a shuffled side to the new, larger numbers', () => {
-    const side = sums(sides(find(4, 81))[12]!)
-    expect(side.filter((p) => p.a > 12).length).toBeGreaterThanOrEqual(4)
+    const side = sums(sides(find('M2.2'))[10]!)
+    expect(side.filter((p) => p.a > 10).length).toBeGreaterThanOrEqual(4)
   })
 
   // Printed pages and stored grades depend on this. Bump GENERATOR_VERSION before changing it.
   it('never changes a published sheet', () => {
-    const page = (level: number, sheet: number) => sums(problemsFor({ level, sheet }, 'b')).map((p) => `${p.a}${p.op}${p.b}`).join(' ')
-    expect([page(4, 80), page(5, 200), page(6, 200)]).toMatchSnapshot()
+    const page = (unit: string, set: string, sheet: number) => sums(problemsFor({ unit, set, sheet }, 'p2')).map((p) => `${p.a}${p.op}${p.b}`).join(' ')
+    expect([page('M2', 'M2.1', 6), page('M3', 'M3.14', 4), page('M4', 'M4.9', 8)]).toMatchSnapshot()
+  })
+})
+
+describe('tests', () => {
+  it('ends every unit with a test and offers aptitude tests over the whole built range', () => {
+    for (const unit of UNITS) expect(unit.sets.at(-1)!.test).toEqual({ kind: 'unit', covers: [unit.id] })
+    expect(nextSheet({ unit: 'M1', set: 'M1.T', sheet: 1 })).toEqual({ unit: 'M2', set: 'M2.1', sheet: 1 })
+    expect([...new Set(course.aptitude.flatMap((t) => t.test!.covers))]).toEqual(['M1', 'M2', 'M3', 'M4'])
+    expect(parseSheet('M2.T')).toEqual({ unit: 'M2', set: 'M2.T', sheet: 1 })
+    expect(parseSheet('M.A1')?.set).toBe('M.A1')
+    for (const bad of ['M2.T-01', 'M.A9', 'M2.1', 'M.A1-01']) expect(parseSheet(bad)).toBeNull()
+  })
+
+  it.each(tests.map((t) => [t.code, t] as const))('%s asks about every set it covers, without repeats', (_code, set) => {
+    const ref = { unit: set.unit, set: set.code, sheet: 1 }
+    const asked = SIDES.flatMap((side) => problemsFor(ref, side).map((problem, i) => ({ problem, source: sourceOf(ref, side, i) })))
+    const covered = UNITS.filter((u) => set.test!.covers.includes(u.id)).flatMap((u) => u.sets).filter((s) => !s.test)
+    expect(new Set(asked.map((a) => a.source))).toEqual(new Set(covered.map((s) => s.code)))
+    expect(new Set(asked.map((a) => JSON.stringify(a.problem))).size).toBe(asked.length)
+    for (const { problem, source } of asked) expect(sides(find(source)).flat()).toContainEqual(problem)
+  })
+
+  it('shows every built unit on the path, in order', () => {
+    const path = PATH.flatMap((stage) => stage.units)
+    expect(path.map((u) => u.id)).toEqual(path.map((_, i) => `M${i}`))
+    for (const unit of UNITS) expect(path.find((u) => u.id === unit.id)?.name).toBe(unit.name)
+  })
+
+  it('places a student comfortably before the edge of what they know', () => {
+    const order = ['M1.1', 'M1.2', 'M1.3', 'M1.4', 'M1.5', 'M2.1', 'M2.2']
+    const start = (missed: string[]) => place(course, order, missed).start?.set
+    expect(start(['M1.4', 'M1.5', 'M2.1', 'M2.2'])).toBe('M1.3')
+    expect(start(order)).toBe('M1.1')
+    expect(start(['M1.2'])).toBe('M1.2')
+    expect(start(['M1.1', 'M2.1'])).toBe('M2.1')
+    expect(start([])).toBe('M3.1')
+    expect(place(course, ['M4.1'], []).start).toBeNull()
+  })
+
+  it('ends at the first check and remembers what was missed', () => {
+    const done = finishCheck({ ...newWork(2), phase: 'check', wrong: ['p1-1'], ms: 1 }, 10, '2026-12-28T00:00:00Z', ['M1.2'])
+    expect(done).toMatchObject({ phase: 'done', history: [{ right: 9, total: 10, missed: ['M1.2'] }] })
   })
 })
 
 describe('page', () => {
   it('keeps every answer box on the page and apart from the others', () => {
-    for (const block of blocks) {
-      for (const ref of [refs(block)[0]!, refs(block)[9]!]) {
+    for (const set of everySet) {
+      const list = refs(set)
+      for (const ref of [list[0]!, list.at(-1)!]) {
         for (const side of SIDES) {
           const boxes = layout(ref, side).flatMap((cell) => cell.boxes)
           boxes.forEach((box, i) => {
@@ -109,10 +155,10 @@ describe('page', () => {
   })
 
   it('shows answers only on the key', () => {
-    const ref = { level: 5, sheet: 60 }
-    expect(drawPage(ref, 'a')).not.toContain('class="digits key"')
-    expect(drawPage(ref, 'a', { filled: true }).match(/class="digits key"/g)).toHaveLength(10)
-    expect(pageCode(ref, 'a')).toBe('W10MATH/1/5-060a')
+    const ref: SheetRef = { unit: 'M3', set: 'M3.5', sheet: 3 }
+    expect(drawPage(ref, 'p1')).not.toContain('class="digits key"')
+    expect(drawPage(ref, 'p1', { filled: true }).match(/class="digits key"/g)).toHaveLength(10)
+    expect(pageCode(ref, 'p1')).toBe('W10MATH/2/M3.5-03p1')
   })
 })
 
@@ -139,10 +185,10 @@ describe('ink', () => {
 
 describe('checking', () => {
   it('keeps the first score through corrections', () => {
-    const ref = { level: 5, sheet: 60 }
+    const ref: SheetRef = { unit: 'M3', set: 'M3.5', sheet: 3 }
     const total = totalQuestions({ layout }, ref)
     expect(total).toBe(20)
-    const fixing = finishCheck({ ...newWork(1), phase: 'check', wrong: ['a1', 'b2'], ms: 60_000 }, total)
+    const fixing = finishCheck({ ...newWork(2), phase: 'check', wrong: ['p1-1', 'p2-2'], ms: 60_000 }, total)
     expect(fixing).toMatchObject({ phase: 'fix', first: { right: 18, total: 20 }, history: [] })
     const done = finishCheck({ ...fixing, phase: 'check', wrong: [], ms: 80_000 }, total, '2026-12-28T00:00:00Z')
     expect(done).toMatchObject({ phase: 'done', history: [{ right: 18, total: 20, ms: 80_000 }] })

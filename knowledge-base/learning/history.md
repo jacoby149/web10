@@ -1,19 +1,17 @@
 # Where this came from: Uncommon Core
 
 Between 2020 and 2023 Jacob built Uncommon Core: a worksheet generator, a PHP site
-for teachers and parents, and a grader that read scanned pages. Its aim was to
-teach math the way Kumon does. web10 Learning is the second attempt.
+for teachers and parents, and a grader that read scanned pages. It was inspired by
+the Kumon method. web10 Learning keeps the general ideas (small steps, daily practice,
+fixing mistakes) and uses its own curriculum.
 
-## Where the old progression differed
+## What the first version taught us
 
-| | Uncommon Core | Kumon |
-|---|---|---|
-| One-digit addition | One level, about 107 pages | 410 double-sided sheets |
-| What grows | Both numbers together | One number stays fixed while the other grows |
-| Mixing | Shuffled early | Mixed review after each small set |
-| Subtraction | Reused the addition pairs | Its own path: −1, −2, −3, then larger numbers |
-| Time | Not recorded | Decides whether to move on, with accuracy |
-| Placement | At the first level failed | Comfortably below it |
+- One level for all of one-digit addition was far too big a step.
+- Growing both numbers at once hid the pattern. Keep one fixed.
+- Shuffling came too early. Show the order first.
+- Without recording time, a slow perfect score looked the same as an easy one.
+- Placing a student at the first thing they failed made the start feel hard.
 
 ## What we kept
 
@@ -41,5 +39,5 @@ These came from a teacher who used the old sheets. They still apply:
 - It must work with a teacher alone, without a parent.
 - Teachers choose what to share with parents.
 
-**Not answered yet:** our first math level starts at numbers past 50. The slow work
-under 10 belongs to the counting and writing levels, which are not built.
+**Not answered yet:** M1 starts with number order to 20 and assumes a child can write
+digits. The slow work under 10 belongs to M0, which is not built.

@@ -1,55 +1,69 @@
 # The method
 
-Toru Kumon began writing sheets by hand in 1954 for his son Takeshi, who was
-struggling with second-grade math. Takeshi reached calculus by sixth grade
-([Kumon's history](https://kao.kumonglobal.com/continually-pursuing-potential-the-60-years-of-kumon)).
-Both of our subjects follow the method that grew from those sheets.
+web10 Learning uses mastery learning: short daily sheets, tiny steps, a comfortable
+starting point, and mistakes fixed before moving on. These are common teaching
+ideas. The sequence, sheets, pacing and tests are our own.
 
 ## The ideas
 
-**One small step at a time.** A main level is 200 double-sided sheets, in blocks
-of ten. Each block changes one thing. Adding 1 takes sixty sheets before adding 2
-begins.
+**One small step at a time.** Units hold named sets of double-sided sheets. Each
+set isolates one change — for example, keeping the added number fixed while the
+starting number grows — and carries as many sheets as that step actually needs.
 
-**Start below what the child can do.** A placement test finds the level, then the
-child starts lower, on work that feels easy. Early perfect scores build speed,
-focus and confidence. Age and school grade do not decide it
-([starting point](https://origin.kumon.co.jp/ktrie/english/column/page08.html)).
+**Start comfortably.** Placement finds the first shaky spot, then starts well
+before it on work that feels easy. Early perfect scores build focus, confidence,
+and steady habits. Ability, not age or school grade, sets the starting point.
 
-**Every sheet ends at 100%.** The child finds and fixes their own mistakes. The
-adult points to what is wrong, not to the answer, and marks as soon as possible
-([why 100%](https://origin.kumon.co.jp/ktrie/english/column/page09.html)).
+**Every sheet ends at 100%.** The student finds and fixes their own mistakes. The
+adult marks what is wrong without giving away the answer, and checks promptly.
 
-**Time shows mastery.** A perfect sheet done slowly is different from one done
-easily. Most levels have a fast and a slow time per sheet, corrections included
-([target time](https://origin.kumon.co.jp/ktrie/english/column/page10.html)):
+**Time shows ease.** A slow 100% is different from an effortless 100%. Where speed
+belongs (arithmetic fluency, not early letter tracing), each set carries a rough
+fast/slow pace computed from its question count:
 
-| Time | Next |
+| Time | Suggestion |
 |---|---|
-| At or under the fast time | Move on |
-| Between the two | The instructor decides |
-| At or over the slow time | Repeat |
+| At or under the fast target (with high accuracy) | Move on |
+| Between the two | Teacher's choice |
+| At or over the slow target (or low accuracy) | Repeat the sheet |
 
-It is a guide. An instructor may overrule it either way.
+It is only a guide. The teacher may overrule it either way.
 
-**Learn from the example.** New ideas arrive as a worked example on the sheet, not
-as a lecture
-([five features](https://www.kumongroup.com/eng/about-kumon/method/small-steps/explanation/)).
+**Learn from a worked example.** New operations arrive with a short visual example
+right on the sheet instead of a lecture.
 
-**Repeat the same sheet.** Repetition builds ease. It is not a punishment.
+**Repeat the same sheet.** Repetition builds fluency. It is not a punishment.
 
 ## How we apply it
 
 | Idea | In web10 Learning |
 |---|---|
-| Small steps | A block is ten sheets and one rule |
-| 100% | Wrong answers are ringed until the child fixes them; the first-try score is kept |
+| Small steps | Variable-size sets (`M2.1`, `R1.3`), each changing one thing |
+| 100% | Unfinished or wrong items stay ringed until fixed; the first-try score is kept |
 | Time | Starts at the first pencil mark, pauses while waiting to be checked |
-| Next step | "Next sheet", "Do it again" or "Teacher's choice" |
-| Same sheet again | A sheet always has the same questions |
+| Next step | "Ready for the next sheet", "Do this sheet again" or "Teacher's choice" |
+| Same sheet again | Deterministic seeded generation (`GENERATOR_VERSION`) |
 
 **Our own numbers:** at least 90% right first time counts as accurate, and under
-80% means repeat. Kumon's public pages do not give these cut-offs. They are a
-starting guess to tune with real students.
+80% suggests repeating. Our pace targets start at 5–6 seconds/question (fast) and
+10–14 seconds/question (slow). All cut-offs are starting guesses to tune with
+real students.
 
-Placement is not built yet; see the [roadmap](roadmap.md).
+## Tests
+
+**An aptitude test finds a starting point.** Each covers two units, and the tests
+overlap so there is one near most students. Questions run from easy to hard. The
+student leaves out what they do not know.
+
+| Result | Suggested start |
+|---|---|
+| Two misses close together | One set before the first of them |
+| Only misses that stand alone | The last set missed |
+| Nothing missed | The next unit after the test's range |
+
+**A unit test closes a unit.** At 90% or more the student moves on. Below that, the
+app lists the sets to practice.
+
+Tests are not timed, and there is no fixing step: the first check is the result.
+The rules and the 90% are our starting guesses. A teacher can always choose
+differently.

@@ -1,9 +1,9 @@
-import { SHEETS_PER_BLOCK, SIDES, type SheetRef, type Side } from '../../sheets/course.ts'
+import { SIDES, type SheetRef, type Side } from '../../sheets/course.ts'
 import { Bag, range, seeded, shuffle } from '../../sheets/deal.ts'
-import { blockOf, type Block, type Op } from './program.ts'
+import { course, setOf, type MathSet, type Op } from './program.ts'
 
 /** Bump when any printed problem would change, so old answer keys stay traceable. */
-export const GENERATOR_VERSION = 1
+export const GENERATOR_VERSION = 2
 
 export type Problem =
   | { kind: 'sum'; op: Op; a: number; b: number }
@@ -14,11 +14,7 @@ export function answers(problem: Problem): number[] {
   return [problem.op === '+' ? problem.a + problem.b : problem.a - problem.b]
 }
 
-const SIDES_PER_BLOCK = SHEETS_PER_BLOCK * 2
-/** Sides that count upward in order before the block starts shuffling. */
-const IN_ORDER = 8
-
-/** Mixes new material with review: 60% new whenever the block extends an earlier one. */
+/** Mixes new material with review: 60% new whenever the set extends an earlier one. */
 class Dealer<T> {
   private readonly fresh: Bag<T>
   private readonly review: Bag<T>
@@ -38,27 +34,42 @@ class Dealer<T> {
   }
 }
 
-/** How far the in-order sides have climbed: from what is known up to the block's limit. */
-function climb(side: number, from: number, to: number): number {
-  return Math.round(from * (to / from) ** (side / (IN_ORDER - 1)))
+/** How far the in-order sides have climbed: from what is known up to the set's limit. */
+function climb(side: number, inOrder: number, from: number, to: number): number {
+  if (inOrder <= 1) return to
+  return Math.round(from * (to / from) ** (side / (inOrder - 1)))
 }
 
-function build(block: Block): Problem[][] {
-  const { rule, perSide } = block
-  const random = seeded(`${block.level}-${block.first}-v${GENERATOR_VERSION}`)
-  const sides = range(0, SIDES_PER_BLOCK - 1)
+function build(set: MathSet): Problem[][] {
+  const { rule, perSide } = set
+  const totalSides = set.sheets * 2
+  const inOrder = Math.min(Math.ceil(totalSides * 0.4), 6)
+  const random = seeded(`${set.code}-v${GENERATOR_VERSION}`)
+  const sides = range(0, totalSides - 1)
+
+  if (rule.kind === 'test') {
+    const used = new Set<string>()
+    return rule.pages.map((codes) => codes.map((code) => {
+      const source = built(allSets.get(code)!)
+      // The last third of a set is where its hardest numbers are.
+      const pool = source.slice(Math.floor((source.length * 2) / 3)).flat()
+      const problem = shuffle(pool, random).find((p) => !used.has(JSON.stringify(p)))!
+      used.add(JSON.stringify(problem))
+      return problem
+    }))
+  }
 
   if (rule.kind === 'run') {
     const LENGTH = 5
     const starts = new Dealer(range(1, rule.max - LENGTH + 1), (s) => s + LENGTH - 1 > rule.prev, random)
     return sides.map((side) => {
       const span = perSide * LENGTH
-      const base = Math.max(1, climb(side, Math.max(rule.prev, span), rule.max) - span + 1)
-      const picked = side < IN_ORDER ? range(0, perSide - 1).map((row) => base + row * LENGTH) : starts.deal(perSide)
-      const missing = side < SIDES_PER_BLOCK / 2 ? rule.blanks[0] : rule.blanks[1]
+      const base = Math.max(1, climb(side, inOrder, Math.max(rule.prev, span), rule.max) - span + 1)
+      const picked = side < inOrder ? range(0, perSide - 1).map((row) => base + row * LENGTH) : starts.deal(perSide)
+      const missing = side < totalSides / 2 ? rule.blanks[0] : rule.blanks[1]
       return picked.map((start) => {
         // Counting on comes first; finding numbers backwards comes with the shuffle.
-        const open = side < IN_ORDER ? range(1, LENGTH - 1) : range(0, LENGTH - 1)
+        const open = side < inOrder ? range(1, LENGTH - 1) : range(0, LENGTH - 1)
         return { kind: 'run', numbers: range(start, start + LENGTH - 1), blanks: shuffle(open, random).slice(0, missing).sort((x, y) => x - y) }
       })
     })
@@ -70,10 +81,10 @@ function build(block: Block): Problem[][] {
     const dealer = new Dealer(pool, (p) => p.kind === 'sum' && p.a > rule.prev, random)
     const [only] = rule.sets
     return sides.map((side) => {
-      if (rule.sets.length > 1 || side >= IN_ORDER) return dealer.deal(perSide)
+      if (rule.sets.length > 1 || side >= inOrder) return dealer.deal(perSide)
       const { b, max } = only!
       const first = lowest(b)
-      const top = climb(side, Math.max(rule.prev, first + perSide - 1), max)
+      const top = climb(side, inOrder, Math.max(rule.prev, first + perSide - 1), max)
       const base = Math.max(first, top - perSide + 1)
       return range(base, base + perSide - 1).map((a) => ({ kind: 'sum', op: rule.op, a, b }))
     })
@@ -87,12 +98,23 @@ function build(block: Block): Problem[][] {
   return sides.map(() => dealer.deal(perSide))
 }
 
-const cache = new Map<Block, Problem[][]>()
+const allSets = new Map(course.units.flatMap((u) => u.sets).map((s) => [s.code, s]))
+const cache = new Map<MathSet, Problem[][]>()
+
+function built(set: MathSet): Problem[][] {
+  if (!cache.has(set)) cache.set(set, build(set))
+  return cache.get(set)!
+}
+
+/** The set a test question was drawn from. */
+export function sourceOf(ref: SheetRef, side: Side, index: number): string {
+  const rule = setOf(ref)?.rule
+  return rule?.kind === 'test' ? rule.pages[SIDES.indexOf(side)]![index]! : ref.set
+}
 
 /** The same sheet always has the same problems, on paper, on screen and in the answer key. */
 export function problemsFor(ref: SheetRef, side: Side): Problem[] {
-  const block = blockOf(ref)
-  if (!block) throw new Error(`No sheet ${ref.level}-${ref.sheet}`)
-  if (!cache.has(block)) cache.set(block, build(block))
-  return cache.get(block)![(ref.sheet - block.first) * 2 + SIDES.indexOf(side)]!
+  const set = setOf(ref)
+  if (!set) throw new Error(`No sheet ${ref.set}-${ref.sheet}`)
+  return built(set)[(ref.sheet - 1) * 2 + SIDES.indexOf(side)]!
 }

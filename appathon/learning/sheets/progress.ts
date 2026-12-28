@@ -5,41 +5,47 @@ import type { Subject } from './subject.ts'
 /** write → check → (fix → check)* → done */
 export type Phase = 'write' | 'check' | 'fix' | 'done'
 
-export interface Attempt { at: string; right: number; total: number; ms: number }
+export interface Attempt {
+  at: string; right: number; total: number; ms: number
+  /** Tests only: the sets whose questions were missed. */
+  missed?: string[]
+}
 
 export interface Work {
-  v: 1
+  v: 2
   generator: number
   phase: Phase
   /** Writing and fixing time. Waiting to be checked does not count. */
   ms: number
   ink: Record<Side, Stroke[]>
-  /** Question keys such as `a3` that were marked wrong at the last check. */
+  /** Question keys such as `p1-3` that were marked wrong at the last check. */
   wrong: string[]
   /** Score at the first check; corrections never change it. */
   first: { right: number; total: number } | null
   history: Attempt[]
 }
 
-export const questionKey = (side: Side, index: number) => `${side}${index}`
+export const questionKey = (side: Side, index: number) => `${side}-${index}`
 
 export const newWork = (generator: number, history: Attempt[] = []): Work => ({
-  v: 1, generator, phase: 'write', ms: 0, ink: { a: [], b: [] }, wrong: [], first: null, history,
+  v: 2, generator, phase: 'write', ms: 0, ink: { p1: [], p2: [] }, wrong: [], first: null, history,
 })
 
 export const totalQuestions = (subject: Pick<Subject, 'layout'>, ref: SheetRef) => SIDES.reduce((n, side) => n + subject.layout(ref, side).length, 0)
 
-export function finishCheck(work: Work, total: number, at = new Date().toISOString()): Work {
+/** A sheet is corrected until it is right. A test (`missed` given) ends at its first check. */
+export function finishCheck(work: Work, total: number, at = new Date().toISOString(), missed?: string[]): Work {
   const first = work.first ?? { right: total - work.wrong.length, total }
-  if (work.wrong.length) return { ...work, first, phase: 'fix' }
-  return { ...work, first, phase: 'done', history: [...work.history, { at, ...first, ms: work.ms }] }
+  if (work.wrong.length && !missed) return { ...work, first, phase: 'fix' }
+  return { ...work, first, phase: 'done', history: [...work.history, { at, ...first, ms: work.ms, ...(missed ? { missed } : {}) }] }
 }
 
 export type Advice = 'next' | 'again' | 'choose'
 
 /**
  * Quick and accurate moves on, slow or shaky repeats, and the middle is for the
- * teacher. Without target times only accuracy counts. The accuracy cut-offs are our starting guess, to tune with students.
+ * teacher. Without target times only accuracy counts. The accuracy cut-offs are our
+ * starting guess, to tune with students.
  */
 export function advise({ right, total, ms }: Pick<Attempt, 'right' | 'total' | 'ms'>, target: Minutes | null): Advice {
   const accuracy = right / total
@@ -50,12 +56,12 @@ export function advise({ right, total, ms }: Pick<Attempt, 'right' | 'total' | '
   return 'choose'
 }
 
-const storageKey = (subject: Subject, ref: SheetRef) => `web10-${subject.key}:v1:${sheetId(ref)}`
+const storageKey = (subject: Subject, ref: SheetRef) => `web10-${subject.key}:v2:${sheetId(ref)}`
 
 export function load(subject: Subject, ref: SheetRef): Work | null {
   try {
     const work = JSON.parse(localStorage.getItem(storageKey(subject, ref)) ?? 'null') as Work | null
-    return work?.v === 1 && work.generator === subject.generator ? work : null
+    return work?.v === 2 && work.generator === subject.generator ? work : null
   } catch (error) {
     console.error('[sheets] could not read saved sheet', sheetId(ref), error)
     return null

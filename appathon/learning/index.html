@@ -16,10 +16,16 @@
       <header class="home-head">
         <div><h1>web10 Learning</h1><p>One small step per sheet. Write on the screen or print it.</p></div>
       </header>
-      <nav class="subjects" aria-label="Subjects">
-        <a href="math/"><img src="math/icon.svg" alt="" /><h2>Math</h2><p>Counting on, adding and taking away</p></a>
-        <a href="reading/"><img src="reading/icon.svg" alt="" /><h2>Reading</h2><p>Letters, sounds and first sentences</p></a>
-      </nav>
+      <div class="subjects">
+        <section aria-labelledby="math">
+          <a class="subject" href="math/"><img src="math/icon.svg" alt="" /><h2 id="math">Math</h2><p>From counting to calculus</p></a>
+          <div data-subject="math"></div>
+        </section>
+        <section aria-labelledby="reading">
+          <a class="subject" href="reading/"><img src="reading/icon.svg" alt="" /><h2 id="reading">Reading</h2><p>From first letters to whole books</p></a>
+          <div data-subject="reading"></div>
+        </section>
+      </div>
     </main>
   </body>
 </html>

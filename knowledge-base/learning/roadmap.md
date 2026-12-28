@@ -1,38 +1,34 @@
 # Roadmap
 
-Nothing here authorizes deployment, real children's data or a paid model host.
+Nothing here authorizes real children's data or a paid model host.
 
 ## Done
 
-- [✓ 6.86.0 local] **MATH-1:** Levels 4–6, 600 sheets, print and handwriting.
-- [✓ 6.87.0 local] **READ-1:** Level 3, 200 sheets, on the shared engine.
-- [✓ 6.88.0 local] **LEARN-1:** one `learning/` home for both, and this knowledge base.
+- [✓ 6.86.0 live] **MATH-1:** Units M1 to M4, on paper and by hand on screen.
+- [✓ 6.86.0 live] **READ-1:** Units R1 to R3, on the shared engine.
+- [✓ 6.86.0 live] **LEARN-1:** one home, `learning.web10.app`, and this knowledge base.
+- [✓ 6.86.0 live] **LEARN-2:** the whole curriculum on show, aptitude tests, and a test
+  at the end of every built unit.
 
 ## Next
 
 - [ ] **MATH-2 Teacher app** (both subjects): roster, packets, time and score,
-  progress, advice. Done when a teacher can run a student with no account for a
-  week, and one family cannot read another's records.
+  progress, advice, test results. Done when a teacher can run a student with no
+  account for a week, and one family cannot read another's records.
   See [students and teachers](students-and-teachers.md).
-- [ ] **READ-2 Sounds:** record letter sounds and blends. Done when every Letter
-  and Sound sheet works without a grown-up saying the sound first.
+- [ ] **READ-2 Sounds:** record letter sounds. Done when every R1 and R2 sheet works
+  without a grown-up saying the sound first.
 - [ ] **TRY-1 A real trial:** one printer, one tablet with a stylus, one child.
-  Needed before the page layout is treated as final.
+  Needed before the page layout and test rules are treated as final.
 
 ## Later
 
+- [ ] **LEARN-3 Second test versions,** so a retake asks different questions.
 - [ ] **MATH-3 Linked accounts:** parents, students and co-teachers.
-- [ ] **MATH-4 Placement**, then Kumon levels B, C and D.
-- [ ] **MATH-5 Grading:** the handwriting test first. See [grading](grading.md).
-- [ ] **MATH-6 Levels 6A–4A, E and F.** G and above after that.
-- [ ] **READ-3 Level 4 (4A):** blends, `sh`/`ch`/`th`, rhyming, sentence tracing,
-  with target times.
-- [ ] **READ-4 Levels 5–6 (3A, 2A):** spelling patterns, syllables, copying, word
-  types, one-minute oral reading. Needs capital letters.
-- [ ] **READ-5 Levels 1–2 (7A, 6A):** mostly pictures and audio, so after READ-2.
-- [ ] **READ-6 Sentences (AI–CII):** needs 15 original stories and free writing.
-- [ ] **READ-7 Paragraphs onward:** real books. Several on Kumon's lists are in the
-  US public domain (*The Wizard of Oz*, *Black Beauty*, *Alice in Wonderland*,
-  *Tom Sawyer*). For newer ones we would choose others.
-
-MATH-5's handwriting test can run alongside MATH-2.
+- [ ] **MATH-4 Units M5 to M7,** then M0.
+- [ ] **MATH-5 Grading:** the handwriting test first. See [grading](grading.md). It can
+  run alongside MATH-2.
+- [ ] **MATH-6 Units M8 and up.**
+- [ ] **READ-3 Units R4 and R5,** after READ-2.
+- [ ] **READ-4 Units R6 to R8,** then R0.
+- [ ] **READ-5 Units R9 and up:** original passages and public-domain books.

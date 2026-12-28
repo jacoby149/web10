@@ -1,24 +1,24 @@
-# Adding a level
+# Adding a unit
 
-Work from the source to the sheet, in this order.
-
-1. **Read the published blocks.** Start from the [Math](math/program.md) or
-   [Reading](reading/program.md) program, then open the original table for exact
-   ranges, target times and the sample page.
-2. **Write down what the table does not say.** The steps inside each ten sheets
-   are ours. Record them in the subject's README before coding.
-3. **Add the blocks as data** in `program.ts`: 20 blocks, each with a name, detail,
-   rule and target time (`null` where speed should not count).
-4. **Add a rule only if none fits.** Rules live in `generate.ts`.
-5. **Draw it** in `page.ts`. `layout()` must return every answer box, because
-   writing, checking and grading all use it.
-6. **Write tests that hold the teaching rules**, not only the code: ranges, no
-   repeats on a side, nothing used before it is taught, boxes that do not overlap.
-7. **Look at the sheets.** Open the first, a middle and the last sheet of each
-   block, on a desktop, on a 375px phone and as a PDF. Check the production build
+1. **Pick the next planned unit** in the [Math](math/program.md) or
+   [Reading](reading/program.md) program.
+2. **Design the sets yourself.** List the skills in the order they depend on each
+   other. Give each set as many sheets as the step needs. Do not work from another
+   program's level chart or worksheets.
+3. **Write it down** in the subject's README before coding.
+4. **Add the sets as data** in `program.ts`. The unit test is added for you in Math;
+   in Reading, list which sets each page asks about.
+5. **Add an aptitude test** that overlaps the unit before it.
+6. **Add a rule only if none fits.** Rules live in `generate.ts`.
+7. **Draw it** in `page.ts`. `layout()` must return every answer box, because writing,
+   checking and grading all use it.
+8. **Write tests that hold the teaching rules**: ranges, no repeats on a side, nothing
+   used before it is taught, boxes that do not overlap.
+9. **Look at the sheets.** Open the first, a middle and the last sheet of each set, and
+   every test, on a desktop, on a 375px phone and as a PDF. Check the production build
    too: it once loaded styles in a different order from the dev server.
-8. **Update the docs**: the subject's README, the [roadmap](roadmap.md) and the
-   changelog.
+10. **Update the docs**: the subject's README and program, the [roadmap](roadmap.md)
+    and the changelog.
 
 ## Checks that have caught real mistakes
 
@@ -26,7 +26,8 @@ Work from the source to the sheet, in this order.
 - Can a child guess the answer without reading or calculating?
 - Is there room for a child's handwriting? Boxes are at least 14 mm tall.
 - Do sentences use only words already taught?
-- Does each new block still include some earlier material?
+- Does a test print its own answer, or hint at it with the size of a gap?
+- Does each new set still include some earlier material?
 
 ## Commands
 
