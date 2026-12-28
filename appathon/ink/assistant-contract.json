@@ -1,0 +1,27 @@
+{
+  "contract_version": "appathon-ink-0.1",
+  "app": "web10 Ink",
+  "status": "web10-connected-app",
+  "purpose": "Write, edit, save drafts, publish, and read long-form articles you own on web10 using the generic web10_ink_articles service.",
+  "network_access": "user-web10-node",
+  "persistence": "web10-node",
+  "services": ["web10_ink_articles"],
+  "capabilities": [
+    { "id": "browse_discover", "effect": "public-read", "confirmation_required": false },
+    { "id": "browse_following", "effect": "read-user-data", "confirmation_required": false },
+    { "id": "read_story", "effect": "public-read", "confirmation_required": false },
+    { "id": "read_author", "effect": "public-read", "confirmation_required": false },
+    { "id": "save_draft", "effect": "write-user-data", "confirmation_required": false },
+    { "id": "publish_story", "effect": "grant-public-read", "confirmation_required": true },
+    { "id": "unpublish_story", "effect": "revoke-public-read", "confirmation_required": true },
+    { "id": "post_to_social", "effect": "open-social-composer", "confirmation_required": true },
+    { "id": "delete_story", "effect": "destructive-write", "confirmation_required": true }
+  ],
+  "boundaries": [
+    "No Ink-specific API exists on the node; articles live in the generic web10_ink_articles service.",
+    "Drafts stay in the author's private web10-ink group; publishing attaches the article to the node's public Discover group.",
+    "Public Discover, author, and story reads work without signing in and omit app tokens for public profile faces.",
+    "Markdown renders through a ProseMirror schema with link protocol filtering and zero raw HTML injection.",
+    "Unpublishing detaches the article from Discover immediately on API 6.56.1 or newer."
+  ]
+}

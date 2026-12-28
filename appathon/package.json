@@ -14,7 +14,8 @@
     "test:stateful": "playwright test -c playwright.stateful.config.ts",
     "test:drive": "playwright test -c playwright.drive.config.ts",
     "craft": "node drive/scripts/fetch-craft.mjs",
-    "drive:sites": "node drive/scripts/build-sites.mjs"
+    "drive:sites": "node drive/scripts/build-sites.mjs",
+    "ink:site": "node ink/scripts/build-site.mjs"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
