@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="512" height="512">
+  <defs>
+    <radialGradient id="w10a-bg" cx="32%" cy="22%" r="84%">
+      <stop offset="0%" stop-color="#1a2c4f" />
+      <stop offset="52%" stop-color="#111319" />
+      <stop offset="100%" stop-color="#09090d" />
+    </radialGradient>
+    <linearGradient id="w10a-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7db6ff" stop-opacity="0.72" />
+      <stop offset="46%" stop-color="#27272a" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#0467f2" stop-opacity="0.48" />
+    </linearGradient>
+    <radialGradient id="w10a-glow" cx="50%" cy="52%" r="46%">
+      <stop offset="0%" stop-color="#0467f2" stop-opacity="0.48" />
+      <stop offset="100%" stop-color="#0467f2" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="w10a-pal" x1="18%" y1="0%" x2="84%" y2="100%">
+      <stop offset="0%" stop-color="#5ca4ff" />
+      <stop offset="48%" stop-color="#0467f2" />
+      <stop offset="100%" stop-color="#0642a3" />
+    </linearGradient>
+    <linearGradient id="w10a-sheen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="184" height="184" rx="44" fill="url(#w10a-bg)" stroke="url(#w10a-rim)" stroke-width="3" />
+  <circle cx="100" cy="104" r="72" fill="url(#w10a-glow)" />
+  <g transform="translate(100 102) scale(1.03) translate(-100 -102)">
+    <path d="M100 44 C64 44 37 68 37 101 C37 134 65 158 98 158 C109 158 117 151 117 142 C117 137 115 133 113 130 C110 126 112 120 118 119 C122 118 128 118 134 118 C151 118 164 106 164 90 C164 62 136 44 100 44 Z" fill="#000000" fill-opacity="0.4" transform="translate(0 7)" />
+    <path d="M100 44 C64 44 37 68 37 101 C37 134 65 158 98 158 C109 158 117 151 117 142 C117 137 115 133 113 130 C110 126 112 120 118 119 C122 118 128 118 134 118 C151 118 164 106 164 90 C164 62 136 44 100 44 Z" fill="url(#w10a-pal)" />
+    <path d="M100 48 C68 48 44 68 42 96 C62 84 82 78 106 78 C128 78 146 82 160 88 C157 63 131 48 100 48 Z" fill="url(#w10a-sheen)" />
+    <circle cx="88" cy="133" r="12" fill="#0f1522" stroke="#052359" stroke-opacity="0.5" stroke-width="3" />
+    <g fill="#052359" fill-opacity="0.34">
+      <circle cx="67" cy="96.5" r="10.5" />
+      <circle cx="84" cy="70.5" r="10.5" />
+      <circle cx="117" cy="68.5" r="10.5" />
+      <circle cx="138" cy="91.5" r="10.5" />
+    </g>
+    <circle cx="67" cy="94" r="10.5" fill="#ff5c7c" />
+    <circle cx="84" cy="68" r="10.5" fill="#facc15" />
+    <circle cx="117" cy="66" r="10.5" fill="#4ade80" />
+    <circle cx="138" cy="89" r="10.5" fill="#a8ceff" />
+  </g>
+</svg>
