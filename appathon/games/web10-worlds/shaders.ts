@@ -25,8 +25,9 @@ vec3 air(vec3 d) {
 }
 vec3 fog(vec3 color, vec3 toward, float far) {
   if (uWet > .5) return mix(color * vec3(.5, .85, 1.), uWater * .8, 1. - exp(-far * .07));
-  float dist = max(32., uFogDist);
-  return mix(color, air(vec3(toward.x, max(toward.y, 0.), toward.z)), 1. - exp(-pow(far / dist, 2.5)));
+  float dist = max(48., uFogDist);
+  float amount = smoothstep(dist * 0.65, dist, far);
+  return mix(color, air(vec3(toward.x, max(toward.y, 0.), toward.z)), amount * amount);
 }
 vec4 water(vec3 p, vec3 view, float lit, float sky) {
   vec2 q = p.xz;

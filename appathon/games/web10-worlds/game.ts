@@ -49,9 +49,9 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)')
  * 0.026 cells during one chunk build; LOAD_RADIUS = 5 (80 blocks) gives broad
  * sightlines, ~390 ms entry, and ample headroom. Drop radius is always load + 2.
  */
-const LOAD_RADIUS = 5
+const LOAD_RADIUS = 6
 const DROP_RADIUS = LOAD_RADIUS + 2
-const FOG_DIST = LOAD_RADIUS * CHUNK * 0.9
+const FOG_DIST = LOAD_RADIUS * CHUNK * 1.02
 const AUTOSAVE_MS = 4000
 
 let storage: Storage | null = null
