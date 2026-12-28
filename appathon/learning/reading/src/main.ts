@@ -14,7 +14,6 @@ start({
   sourceOf,
   finished: (cell, strokes) => traced(cell as Cell, strokes),
   unfinished: (count) => (count === 1 ? 'One is not traced yet' : `${count} are not traced yet`),
-  hasKey: false,
   printNote: 'Sit together: the reading aloud matters as much as the tracing.',
   coach: {
     write: 'Say each one aloud, then trace it.',

@@ -219,6 +219,13 @@ describe('page', () => {
     }
   })
 
+  it('has an answer key for every page', () => {
+    for (const set of everySet) for (const ref of refs(set)) for (const side of SIDES) {
+      const shown = (drawPage(ref, side, { filled: true }).match(/class="digits key"/g) ?? []).length
+      expect(shown, `${set.code}-${ref.sheet} ${side}`).toBeGreaterThanOrEqual(layout(ref, side).flatMap((c) => c.boxes).length)
+    }
+  })
+
   it('shows answers only on the key', () => {
     const ref: SheetRef = { unit: 'M3', set: 'M3.5', sheet: 3 }
     expect(drawPage(ref, 'p1')).not.toContain('class="digits key"')

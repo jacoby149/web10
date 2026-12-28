@@ -26,6 +26,7 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L17 | One app for teacher and student | Operator: "it is just one app" |
 | L18 | Finish the four operations before fractions or younger levels | Operator: "the most most important essential" |
 | L19 | Set everything on the printed page in Andika | It was made for beginning readers; digits share one width |
+| L20 | An answer key for every sheet and test, open to anyone | Operator: "if they cheat they cheat", and keys matter "across the board" |
 
 ## Open
 

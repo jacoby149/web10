@@ -15,7 +15,6 @@ start({
   sourceOf,
   finished: (cell, strokes) => cell.boxes.every((box) => hasInk(strokes, box)),
   unfinished: (count) => (count === 1 ? 'One question is empty' : `${count} questions are empty`),
-  hasKey: true,
   printNote: 'Write the start and finish time on each sheet.',
   coach: {
     write: 'Write your answers in the boxes.',

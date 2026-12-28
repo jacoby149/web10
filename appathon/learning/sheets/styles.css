@@ -143,6 +143,7 @@ dialog label { margin-top: 16px; }
 /* Words and letters to trace */
 .page .solid-letters { fill: none; stroke: var(--print); stroke-linecap: round; stroke-linejoin: round; }
 .page .ghost-letters { fill: none; stroke: #dadade; stroke-linecap: round; stroke-linejoin: round; }
+.page .key-letters { fill: none; stroke: var(--wrong); stroke-linecap: round; stroke-linejoin: round; }
 .page .middle-letters { fill: none; stroke: var(--print-soft); stroke-width: 0.35; stroke-dasharray: 1.6 1.4; }
 .page .gap { fill: none; stroke: var(--print); stroke-width: 0.7; stroke-linecap: round; }
 .page .rule { fill: none; stroke: #c7d9f5; stroke-width: 0.35; }
@@ -164,7 +165,7 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 #page { width: min(100cqw, calc(100cqh * var(--ratio))); aspect-ratio: var(--ratio); box-shadow: var(--shadow-float); touch-action: none; user-select: none; -webkit-user-select: none; }
 #aside { width: min(calc(100% - 24px), calc(24dvh * var(--ratio))); aspect-ratio: var(--ratio); flex: none; margin: 0 auto 12px; }
 /* The writing box is right below at full width. */
-#aside :is(.answer-box, .rule, .ghost-letters, .middle-letters, .solid-letters) { display: none; }
+#aside :is(.answer-box, .rule, .key-letters, .ghost-letters, .middle-letters, .solid-letters) { display: none; }
 #page:is([data-phase="write"], [data-phase="fix"]) { cursor: crosshair; }
 #ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
 #page text.answer { pointer-events: none; fill: var(--right); font-size: 5.5px; font-weight: 600; }
@@ -177,6 +178,7 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 
 .tray, .result { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(100%, 760px); margin: 0 auto; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
 .tools, .steps { display: flex; align-items: center; gap: 4px; }
+.extras { display: flex; gap: 8px; }
 .steps { gap: 8px; margin-left: auto; }
 .pen { width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; }
 .pen::before { display: block; width: 24px; height: 24px; margin: auto; border: 2px solid var(--color-background); border-radius: var(--radius-full); outline: 1px solid var(--color-muted-foreground); background: var(--pen); content: ""; }
@@ -215,7 +217,7 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
   .results :is(th, td) { padding-right: 8px; }
   .results td:last-child { white-space: normal; }
   .steps { width: 100%; }
-  .steps .button { flex: 1; }
+  .steps .button, .extras .button { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }

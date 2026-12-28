@@ -3,8 +3,9 @@ feat(appathon): finish the four operations in **web10 Math**, set sheets in a cl
 - **Units M5–M10 (`math/src/{program,generate,shape,page}.ts`)**: adding and taking away two and three digits in columns, times tables to 12, multiplying by one and two digits, dividing facts, remainders and long division. 714 new sheets (1,314 in all), three more aptitude tests and six more unit tests. Worked examples show the method step by step; the answer key shows long-division and multiplying work. Later planned units are renumbered M11–M21.
 - **Type**: printed pages use Andika (OFL), made for beginning readers. Header text is larger, sums have even spacing with equals signs lined up, and long titles no longer reach the page code.
 - **One app (`sheets/{app,students,progress}.ts`)**: add students by first name, each with their own sheets and progress in both subjects; enter paper sheets by tapping the wrong answers; a progress page; names printed on sheets. Saved in one browser only.
-- `GENERATOR_VERSION` is 6 for Math, so work saved on earlier Math sheets is not shown.
-Verified: `tsc --noEmit`, unit tests (213), Playwright (11/11), and reviewed sheets, answer keys and desktop/tablet/375px screens. A real printer, a stylus and a student remain open.
+- **Answer keys everywhere**: Reading sheets and tests now have keys too. Packets print with answers, without, or answers alone, and any sheet or test can show its answers on screen (`?answers=1`).
+- `GENERATOR_VERSION` is 6 for both subjects, so work saved on earlier sheets is not shown.
+Verified: `tsc --noEmit`, unit tests (215), Playwright (12/12), and reviewed sheets, answer keys and desktop/tablet/375px screens. A real printer, a stylus and a student remain open.
 
 6.87.0 || 28.12.2026
 feat(appathon): give **web10 Learning** its full amount of practice back and print packets on landscape 8.5 × 11 paper (`appathon/learning/`). Zero `api/` changes (D60).

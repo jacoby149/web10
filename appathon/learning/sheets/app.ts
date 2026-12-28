@@ -250,7 +250,8 @@ function paper([left, right]: SheetRef[]): string {
 function showPrint(start: SheetRef, params: URLSearchParams): void {
   const wanted = Number(params.get('n'))
   const count = COUNTS.includes(wanted) ? wanted : 4
-  const key = subject.hasKey && params.get('key') !== '0'
+  const wantedKey = params.get('key')
+  const key = wantedKey === '0' || wantedKey === 'only' ? wantedKey : 'with'
   const refs: SheetRef[] = []
   const test = subject.course.setOf(start)!.test
   for (let ref: SheetRef | null = start; ref && refs.length < (test ? 1 : count); ref = subject.course.nextSheet(ref)) refs.push(ref)
@@ -264,14 +265,15 @@ function showPrint(start: SheetRef, params: URLSearchParams): void {
       <a class="icon-button" data-go href="${test?.kind === 'aptitude' ? '?' : `?unit=${start.unit}`}" aria-label="Back to sheets">${ICONS.back}</a>
       <h1>Print ${test ? '' : 'from '}${id}</h1>
       <div class="segmented" role="group" aria-label="How many sheets" ${test ? 'hidden' : ''}>${COUNTS.map((n) => `
-        <a data-go href="?print=${id}&n=${n}${key ? '' : '&key=0'}" ${n === count ? 'aria-current="true"' : ''}>${n}</a>`).join('')}<span>sheets</span></div>
-      ${subject.hasKey ? `<a class="button quiet" data-go href="?print=${id}&n=${count}${key ? '&key=0' : ''}" data-testid="toggle-key">${key ? 'Leave out answers' : 'Add answers'}</a>` : ''}
+        <a data-go href="?print=${id}&n=${n}${key === 'with' ? '' : `&key=${key}`}" ${n === count ? 'aria-current="true"' : ''}>${n}</a>`).join('')}<span>sheets</span></div>
+      <div class="segmented" role="group" aria-label="What to print">${[['with', 'Both'], ['0', 'Sheets'], ['only', 'Answers']].map(([value, label]) => `
+        <a data-go href="?print=${id}&n=${count}${value === 'with' ? '' : `&key=${value}`}" ${value === key ? 'aria-current="true"' : ''}>${label}</a>`).join('')}</div>
       <button class="button primary" id="print">${ICONS.print}<span>Print</span></button>
     </header>
     <p class="print-note">8.5 × 11 paper, landscape, both sides, <b>flip on short edge</b>. Cut along the dashed line.${subject.printNote ? ` ${subject.printNote}` : ''}</p>
     <main class="pages">
-      ${pairs.map(paper).join('')}
-      ${key ? keys.map((eight) => `<section class="key-page" aria-label="Answers">${eight.map(([ref, side]) => pageSvg(ref, side, true)).join('')}</section>`).join('') : ''}
+      ${key === 'only' ? '' : pairs.map(paper).join('')}
+      ${key !== '0' ? keys.map((eight) => `<section class="key-page" aria-label="Answers">${eight.map(([ref, side]) => pageSvg(ref, side, true)).join('')}</section>`).join('') : ''}
     </main>`
   root.querySelector('#print')!.addEventListener('click', () => { log('print', { from: id, count, key }); window.print() })
 }
@@ -296,6 +298,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   let index = Math.min(cells[side].length, Math.max(1, Number(params.get('q')) || 1)) - 1
   let pen = PENS[0]![1]
   let erasing = false
+  let answersShown = params.get('answers') === '1'
   let penSeen = false
   const talks = Boolean(subject.speech) && canSpeak()
   let histories: Record<Side, HistoryStack<Stroke[]>> = { p1: createHistory(work.ink.p1, 60), p2: createHistory(work.ink.p2, 60) }
@@ -325,7 +328,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
           <button class="icon-button" id="redo" aria-label="Redo" title="Redo">${ICONS.redo}</button>
         </div>
         <button class="button quiet" id="hear">${ICONS.hear}<span>Hear it</span></button>
-        <button class="button quiet" id="paper">Done on paper</button>
+        <div class="extras"><button class="button quiet" id="paper">Done on paper</button><button class="button quiet" id="answers" data-answers></button></div>
         <div class="steps"><button class="button quiet" id="previous">Back</button><button class="button primary" id="next" data-testid="next"></button></div>
       </footer>
       <section class="result" id="result" hidden></section>
@@ -362,6 +365,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     const query = new URLSearchParams({ sheet: id, side })
     if (close()) query.set('q', String(index + 1))
     else if (!zoomed) query.set('view', 'page')
+    if (answersShown) query.set('answers', '1')
     history[replace ? 'replaceState' : 'pushState'](null, '', `?${query}`)
   }
 
@@ -402,7 +406,9 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     svg.style.setProperty('--ratio', String(w / h))
     svg.dataset.phase = phase
     svg.setAttribute('aria-label', `Sheet ${id}, ${side === 'p1' ? 'front' : 'back'}`)
-    const print = subject.drawPage(ref, side)
+    const print = subject.drawPage(ref, side, { filled: answersShown })
+    inkLayer.toggleAttribute('hidden', answersShown)
+    markLayer.toggleAttribute('hidden', answersShown && writing())
     $('#print-layer').innerHTML = print
     const aside = close() ? cells[side][index]!.aside : undefined
     const above = $<SVGSVGElement>('#aside')
@@ -418,7 +424,9 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     const zoom = $('#zoom')
     zoom.textContent = zoomed ? 'Whole page' : 'One at a time'
     zoom.hidden = !writing()
-    $('.tools').hidden = !writing()
+    $('.tools').hidden = !writing() || answersShown
+    $('#answers').textContent = answersShown ? 'Hide answers' : 'Answers'
+    $('#answers').setAttribute('aria-pressed', String(answersShown))
     $('.tray').hidden = phase === 'done'
     $('#paper').hidden = phase !== 'write' || work.ink.p1.length + work.ink.p2.length > 0
     $('#hear').hidden = !talks || !close() || !cells[side][index]!.hear
@@ -458,11 +466,14 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     panel.innerHTML = `
       <div><h2>${{ next: 'Ready for the next sheet', again: 'Do this sheet again', choose: 'Teacher’s choice' }[advice]}</h2>
       <p><b>${attempt.right} of ${attempt.total}</b> right first time${set.minutes && attempt.ms ? ` · <b>${clock(attempt.ms)}</b> · goal ${set.minutes.join('–')} min` : ''}</p></div>
-      <div class="steps"><button class="button ${advice === 'again' || !following ? 'primary' : 'quiet'}" id="again">Do it again</button>${nextLink}</div>`
+      <div class="steps">${answersButton()}<button class="button ${advice === 'again' || !following ? 'primary' : 'quiet'}" id="again">Do it again</button>${nextLink}</div>`
     panel.querySelector('#again')!.addEventListener('click', startOver)
   }
 
+  const answersButton = () => `<button class="button quiet" data-answers aria-pressed="${answersShown}">${answersShown ? 'Hide answers' : 'Answers'}</button>`
+
   function startOver(): void {
+    answersShown = false
     work = newWork(subject.generator, work.history)
     histories = { p1: createHistory([], 60), p2: createHistory([], 60) }
     persist()
@@ -482,7 +493,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     panel.innerHTML = `
       <div><h2>${title}</h2><p><b>${attempt.right} of ${attempt.total}</b> right${aptitude && start ? `. ${nameOf(start.set)}, a comfortable place to begin` : ''}</p>
       ${links ? `<p class="practice"><span>Practice:</span>${links}</p>` : ''}</div>
-      <div class="steps"><button class="button ${target ? 'quiet' : 'primary'}" id="again">Take it again</button>${target ? `<a class="button primary" data-go href="?sheet=${sheetId(target)}">${label}</a>` : ''}</div>`
+      <div class="steps">${answersButton()}<button class="button ${target ? 'quiet' : 'primary'}" id="again">Take it again</button>${target ? `<a class="button primary" data-go href="?sheet=${sheetId(target)}">${label}</a>` : ''}</div>`
     panel.querySelector('#again')!.addEventListener('click', startOver)
   }
 
@@ -525,7 +536,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     if (event.button !== 0 || live) return
     const heard = hearAt(event)
     if (heard >= 0) { say(subject.speech!(ref, side, heard)); return }
-    if (!writing()) return
+    if (!writing() || answersShown) return
     if (event.pointerType === 'pen') penSeen = true
     // Once a stylus is in use, a resting palm is not writing.
     if (penSeen && event.pointerType === 'touch') return
@@ -597,6 +608,10 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     moveTo(steps().find((s) => s.side === to) ?? { side: to, index: 0 })
   }))
   $('#hear').addEventListener('click', () => say(subject.speech!(ref, side, index)))
+  const toggleAnswers = () => { answersShown = !answersShown; syncUrl(false); draw() }
+  $('#answers').addEventListener('click', toggleAnswers)
+  // The result panel is redrawn, so its button is caught here.
+  $('#result').addEventListener('click', (event) => { if ((event.target as Element).closest('[data-answers]')) toggleAnswers() })
   $('#zoom').addEventListener('click', () => { zoomed = !zoomed; syncUrl(false); draw() })
 
   const blanks = (): Step[] => steps().filter((s) => !subject.finished(cells[s.side][s.index]!, work.ink[s.side]))

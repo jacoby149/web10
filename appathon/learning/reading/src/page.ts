@@ -27,7 +27,7 @@ type WordItem = Extract<Item, { kind: 'word' }>
 /** Missing letters all take the width of an o, so the size of a gap gives nothing away. */
 const withStandIns = (word: string, missing: number[]) => [...word].map((l, i) => (missing.includes(i) ? 'o' : l)).join('')
 
-function testGrid(items: WordItem[]): Cell[] {
+function testGrid(items: WordItem[], filled: boolean): Cell[] {
   const rows = Math.ceil(items.length / 2)
   const h = (BOTTOM - TOP) / rows
   const w = WIDTH / 2
@@ -41,15 +41,16 @@ function testGrid(items: WordItem[]): Cell[] {
       x, y, w, h, item, boxes: [box], picture, contentX: box.x,
       hear: { x: x - 1, y: y + 9, w: size + 10, h: h - 10 },
       aside: { x: x - 2, y: y + 1, w: 36, h: h - 2 },
-      writing: [write(withStandIns(item.word, item.trace), box, (n) => item.trace.includes(n), 2.2)],
+      writing: [write(filled ? item.word : withStandIns(item.word, item.trace), box, (n) => item.trace.includes(n), 2.2)],
     }
   })
 }
 
-export function layout(ref: SheetRef, side: Side): Cell[] {
+/** `filled` puts the missing letters of a test in place, for the answer key. */
+export function layout(ref: SheetRef, side: Side, filled = false): Cell[] {
   const items = itemsFor(ref, side)
   // Words to write in a test are short, so they sit in two columns.
-  if (items.every((item) => item.kind === 'word' && item.blank)) return testGrid(items as WordItem[])
+  if (items.every((item) => item.kind === 'word' && item.blank)) return testGrid(items as WordItem[], filled)
   const h = (BOTTOM - TOP) / items.length
   return items.map((item, i): Cell => {
     const y = TOP + i * h
@@ -64,7 +65,7 @@ export function layout(ref: SheetRef, side: Side): Cell[] {
       const slot = r.w / 6
       const unit = Math.min(2.4, r.h / TALL)
       const top = r.y + (r.h - LINES.tail * unit) / 2
-      const letters = [...(item.blank ? withStandIns(item.letters, item.trace) : item.letters)].flatMap((letter, n) => placeWord(letter, r.x + slot * (n + 0.5) - (wordWidth(letter) * unit) / 2, top, unit))
+      const letters = [...(item.blank && !filled ? withStandIns(item.letters, item.trace) : item.letters)].flatMap((letter, n) => placeWord(letter, r.x + slot * (n + 0.5) - (wordWidth(letter) * unit) / 2, top, unit))
       return { ...base, boxes: [item.blank ? { ...r, answer: item.trace.map((n) => item.letters[n]).join(' ') } : r], picture: null,
         ...(item.blank ? {} : { hear: { x: LEFT - 1, y: y + h / 2 - 5, w: 9, h: 10 } }),
         writing: [{ letters, traced: letters.map((_, n) => item.trace.includes(n)), x: r.x, y: top, unit }] }
@@ -149,10 +150,11 @@ function drawHints(strokes: PenStroke[], unit: number): string {
   }).join('')
 }
 
-function drawWriting({ letters, traced: wanted, unit, y }: Writing, hints: boolean, blank: boolean): string {
+function drawWriting({ letters, traced: wanted, unit, y }: Writing, hints: boolean, blank: boolean, filled: boolean): string {
   return letters.map((letter, i) => {
     const d = letter.strokes.map(path).join('')
     if (!wanted[i]) return `<path d="${d}" class="solid-letters" stroke-width="${round(unit * 0.8)}"/>`
+    if (filled) return `<path d="${d}" class="key-letters" stroke-width="${round(unit * 0.8)}"/>`
     if (blank) {
       // A gap among printed letters gets a line to show where the missing one goes.
       if (wanted.every(Boolean)) return ''
@@ -173,7 +175,7 @@ const drawPicture = (name: string, { x, y, w }: Rect) =>
   // Its own small canvas, because some source art runs past its edges.
   `<svg x="${round(x)}" y="${round(y)}" width="${w}" height="${w}" viewBox="0 0 128 128">${PICTURES[name]}</svg>`
 
-function drawCell(cell: Cell, index: number): string {
+function drawCell(cell: Cell, index: number, filled: boolean): string {
   const { item, boxes, writing, picture, y, h } = cell
   let out = item.kind === 'run' && !item.blank ? '' : text(cell.x, y + 8, 5, index + 1, 'class="label"')
   if (picture) {
@@ -196,7 +198,7 @@ function drawCell(cell: Cell, index: number): string {
   boxes.forEach((box) => { out += rect(box, 'rx="3" class="answer-box"') })
   // One set of writing lines per box, even when a letter repeats across it.
   boxes.forEach((box, i) => { out += drawRules(box, writing[i]!) })
-  return out + writing.map((w) => drawWriting(w, item.kind === 'letter' && item.big, isBlank(item))).join('')
+  return out + writing.map((w) => drawWriting(w, item.kind === 'letter' && item.big, isBlank(item), filled)).join('')
 }
 
 const withGap = (text: string, word: string) => text.replace(new RegExp(`\\b${word}\\b(?!.*\\b${word}\\b)`), '_____')
@@ -214,13 +216,14 @@ function instruction(item: Item): string {
 
 export const pageCode = (ref: SheetRef, side: Side) => `W10READ/${GENERATOR_VERSION}/${sheetId(ref)}${side}`
 
-export function drawPage(ref: SheetRef, side: Side): string {
+export function drawPage(ref: SheetRef, side: Side, options: { filled?: boolean } = {}): string {
   const set = setOf(ref)!
-  const cells = layout(ref, side)
+  const filled = Boolean(options.filled)
+  const cells = layout(ref, side, filled)
   return drawFrame({
     ref, side, timed: false,
     title: set.name,
     instruction: instruction(cells[0]!.item),
     code: pageCode(ref, side),
-  }) + cells.map(drawCell).join('')
+  }) + cells.map((cell, i) => drawCell(cell, i, filled)).join('')
 }

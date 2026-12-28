@@ -15,7 +15,6 @@ export interface Subject {
   /** Whether the student has done this question. Undone ones start out marked for another try. */
   finished(cell: Cell, strokes: Stroke[]): boolean
   unfinished(count: number): string
-  hasKey: boolean
   printNote: string
   coach: { write: string; check: string; fix(count: number): string }
   /** The set each question of a test comes from. */

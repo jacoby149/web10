@@ -5,7 +5,7 @@ import { PICTURES } from './pictures.ts'
 import { LETTER_WORDS, course, setOf, type ReadingSet } from './program.ts'
 
 /** Bump when any printed page would change. */
-export const GENERATOR_VERSION = 5
+export const GENERATOR_VERSION = 6
 
 /** `blank` items are for tests: the letters to write are left out instead of shown in gray. */
 export type Item =

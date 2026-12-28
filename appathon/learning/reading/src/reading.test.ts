@@ -3,7 +3,7 @@ import { SIDES, type SheetRef } from '../../sheets/course.ts'
 import { PAGE } from '../../sheets/frame.ts'
 import type { Stroke } from '../../sheets/ink.ts'
 import { itemsFor, sourceOf, type Item } from './generate.ts'
-import { ALPHABET, LINES, sample, wordWidth } from './letters.ts'
+import { ALPHABET, LINES, placeWord, sample, wordWidth } from './letters.ts'
 import { drawPage, layout, pageCode, traced, type Cell } from './page.ts'
 import { PICTURES } from './pictures.ts'
 import { LETTER_WORDS, PATH, UNITS, course, type ReadingSet } from './program.ts'
@@ -19,6 +19,8 @@ const tracedLetters = (item: Item): string[] =>
   : item.kind === 'word' ? item.trace.map((i) => item.word[i]!)
   : item.kind === 'run' ? item.trace.map((i) => item.letters[i]!)
   : [...item.trace.join('')]
+
+const wordStrokes = (letter: string) => placeWord(letter, 0, 0, 1)[0]!.strokes.length
 
 /** A steady hand following every gray letter. */
 const follow = (cell: Cell, keep = (_index: number) => true): Stroke[] =>
@@ -178,8 +180,21 @@ describe('page', () => {
     }
   })
 
+  it('has an answer key for every page, with nothing left out', () => {
+    for (const set of everySet) for (const ref of refs(set)) for (const side of SIDES) {
+      const key = drawPage(ref, side, { filled: true })
+      const asked = itemsFor(ref, side).flatMap((i) => (i.kind === 'letter' && !i.big ? [i.letter, i.letter, i.letter] : tracedLetters(i)))
+      expect(key.match(/class="key-letters"/g), `${set.code} ${side}`).toHaveLength(asked.length)
+      expect(key).not.toMatch(/ghost-letters|class="gap"/)
+      expect(drawPage(ref, side)).not.toContain('key-letters')
+    }
+    const cells = layout({ unit: 'R1', set: 'R1.T', sheet: 1 }, 'p1', true)
+    const spelled = cells.map((cell) => cell.writing[0]!.letters.map((l) => l.strokes.length))
+    expect(spelled).toEqual(cells.map(({ item }) => (item.kind === 'word' ? [...item.word].map((l) => wordStrokes(l)) : [])))
+  })
+
   it('carries a code naming the page', () => {
-    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/5/R1.1-07p2')
+    expect(pageCode({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).toBe('W10READ/6/R1.1-07p2')
     expect(drawPage({ unit: 'R1', set: 'R1.1', sheet: 7 }, 'p2')).not.toContain('undefined')
   })
 })

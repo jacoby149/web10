@@ -119,8 +119,27 @@ test('web10 Math: prints two sheets to a landscape Letter paper, then the answer
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
   expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(5)
   expect(new Set(pdf.match(/\/MediaBox \[[^\]]*\]/g))).toEqual(new Set(['/MediaBox [0 0 792 612]']))
-  await page.getByTestId('toggle-key').click()
+  await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await expect(page.locator('.key-page')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Answers' }).click()
+  await expect(page.locator('.paper-sheet')).toHaveCount(0)
+  await expect(page.locator('.key-page')).toHaveCount(1)
+})
+
+test('web10 Math: answers can be shown on any sheet or test', async ({ page }) => {
+  for (const path of ['math/?sheet=M10.3-02', 'math/?sheet=M.A4', 'reading/?sheet=R1.T', 'reading/?sheet=R2.3-02&q=1']) {
+    await page.goto(`/learning/${path}`)
+    const key = page.locator('#print-layer :is(.key, .key-letters)')
+    await expect(key).toHaveCount(0)
+    await page.getByRole('button', { name: 'Answers', exact: true }).click()
+    await expect(page).toHaveURL(/answers=1/)
+    await expect(key).not.toHaveCount(0)
+    await page.reload()
+    await expect(key).not.toHaveCount(0)
+    await page.getByRole('button', { name: 'Hide answers' }).click()
+    await expect(key).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Eraser' })).toBeVisible()
+  }
 })
 
 /** Answers every question, then marks the ones whose set is in `missed` as wrong. */

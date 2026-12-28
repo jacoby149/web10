@@ -85,11 +85,11 @@ test('web10 Reading: a phone shows the sentence above a full-width writing box',
   }
 })
 
-test('web10 Reading: prints two sheets to a paper with no answer pages or speakers', async ({ page }) => {
+test('web10 Reading: prints two sheets to a paper with an answer key and no speakers', async ({ page }) => {
   await page.goto('/learning/reading/?print=R1.1-01&n=4')
   await expect(page.locator('.paper-sheet .page')).toHaveCount(8)
-  await expect(page.locator('.key-page, .speaker')).toHaveCount(0)
-  await expect(page.getByTestId('toggle-key')).toHaveCount(0)
+  await expect(page.locator('.speaker')).toHaveCount(0)
+  await expect(page.locator('.key-page .page')).toHaveCount(8)
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
-  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(4)
+  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(5)
 })

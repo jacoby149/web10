@@ -6,7 +6,7 @@ Math and Reading are two sets of content on one engine,
 ## One page, three uses
 
 A page is a drawing 196 by 314 units, the shape of half a Letter sheet. On paper one
-unit is 0.64 mm. The same drawing is printed, written on, and (for Math) filled in as the
+unit is 0.64 mm. The same drawing is printed, written on, and filled in as the
 answer key. So an answer box is in the same place everywhere.
 
 Every page carries corner marks and a QR code such as `W10MATH/6/M2.1-03p1`: subject,
@@ -23,6 +23,14 @@ their answers fit on one more. An odd sheet or a test leaves the other half blan
 
 Margins are 7 mm. Answer boxes print at least 12 mm tall.
 
+## Answer keys
+
+Every sheet and test in both subjects has one. Packets print with it unless told otherwise,
+or it prints alone. On screen, **Answers** shows it at any time, before, during or after
+writing, and the student's own writing comes back when it is hidden. Nothing guards it: a
+student who looks is only skipping their own practice. Missing or traced letters are filled
+in red, and Math shows its working. Tests hold every page to having a complete key.
+
 ## What happens to a sheet
 
 ```mermaid
@@ -37,7 +45,7 @@ flowchart LR
   stylus is used, touch no longer draws, so a palm can rest. Phones show one
   question at a time.
 - **Check.** Unfinished questions start out marked. The grown-up taps the others
-  that are wrong. Math shows the right answers here only.
+  that are wrong. The right answers are shown.
 - **Fix.** Wrong ones stay ringed. The first-try score does not change. Tests skip
   this step.
 
