@@ -69,6 +69,14 @@ const minesweeperMode = (): string => {
   return raw === 'intermediate' || raw === 'expert' ? raw : 'beginner'
 }
 
+const logicGridMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-size][aria-pressed="true"]')?.dataset.size
+  const raw = pressed ?? paramValue('size')
+  return raw === 'medium' || raw === 'large' ? raw : 'small'
+}
+
 const solitaireMode = (): string => (paramValue('draw') === '3' ? 'draw-3' : 'draw-1')
 
 const spiderMode = (): string => {
@@ -162,6 +170,19 @@ export const GAMES: Record<string, GameScoreConfig> = {
     read: () => {
       const score = intFrom('#mine-status', /Cleared in (\d+) seconds/)
       return score !== null && score > 0 ? { score, mode: minesweeperMode() } : null
+    },
+  },
+  'logic-grid': {
+    slug: 'logic-grid', label: 'Logic Grid', unit: 's', direction: 'asc',
+    modes: [
+      { id: 'small', label: 'Small' },
+      { id: 'medium', label: 'Medium' },
+      { id: 'large', label: 'Large' },
+    ],
+    currentMode: logicGridMode,
+    read: () => {
+      const score = intFrom('#logic-status', /Solved in (\d+) seconds\.$/)
+      return score !== null && score > 0 ? { score, mode: logicGridMode() } : null
     },
   },
   'web10-paintball': {

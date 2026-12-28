@@ -7,7 +7,7 @@ import { driveFiles } from './drive/vite-plugin.ts'
 
 const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
-const gameContracts = ['snake', 'bubble-shooter', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
+const gameContracts = ['snake', 'bubble-shooter', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
 
@@ -84,6 +84,7 @@ export default defineConfig({
         bubbleShooter: resolve(root, 'games/bubble-shooter/index.html'),
         tetris: resolve(root, 'games/tetris/index.html'),
         minesweeper: resolve(root, 'games/minesweeper/index.html'),
+        logicGrid: resolve(root, 'games/logic-grid/index.html'),
         solitaire: resolve(root, 'games/solitaire/index.html'),
         spider: resolve(root, 'games/spider/index.html'),
         brickBreaker: resolve(root, 'games/brick-breaker/index.html'),
