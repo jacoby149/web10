@@ -2,11 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { createInitialState } from '../games/dreamcast-rpg/engine'
 import { serializeWorld, type WorldSave } from '../games/dreamcast-rpg/save'
 
-const GAMES = ['snake', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
+const GAMES = ['snake', 'sky-flap', '2048', 'stack', 'block-blast', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
-  snake: '#snake-canvas', tetris: '#tetris-canvas', minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
+  snake: '#snake-canvas', 'sky-flap': '#sky-flap-canvas', '2048': '#g2048-board', stack: '#stack-canvas', 'block-blast': '#bb-canvas',
+  tetris: '#tetris-canvas', minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
   'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'dreamcast-rpg': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
   'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas', 'fractal-maker': '#fractal-canvas',
@@ -48,7 +49,7 @@ test('help lives in the URL and back closes it', async ({ page }) => {
 
 test('the shelf links to every game and tool', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.tile')).toHaveCount(13)
+  await expect(page.locator('.tile')).toHaveCount(17)
   await expect(page.locator('.brand-icon')).toBeVisible()
   expect(await page.locator('.brand-icon').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
   await expect(page.getByRole('link', { name: 'web10 games' })).toBeVisible()
@@ -68,10 +69,16 @@ test('the root shelf exposes its manifest, icons, and Open Graph image', async (
   const manifest = await manifestResp.json()
   expect(manifest.name).toBe('web10 games')
   expect(manifest.icons.length).toBeGreaterThanOrEqual(3)
-  for (const asset of ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/og-image.png', '/art/icon.svg']) {
+  for (const asset of ['/icon.svg', '/icon-192.png', '/icon-512.png', '/apple-touch-icon.png', '/og-image.png', '/art/icon.svg', '/games/icon.svg', '/games/icon-192.png', '/games/icon-512.png', '/games/apple-touch-icon.png']) {
     const resp = await page.request.get(asset)
     expect(resp.status(), asset).toBe(200)
+    expect(resp.headers()['content-type'] ?? '', asset).not.toContain('text/html')
   }
+  const gamesManifestResp = await page.request.get('/games/manifest.json')
+  expect(gamesManifestResp.status()).toBe(200)
+  const gamesManifest = await gamesManifestResp.json()
+  expect(gamesManifest.name).toBe('web10 games')
+  expect(gamesManifest.icons.length).toBeGreaterThanOrEqual(3)
 })
 
 test('contracts stay available to assistants', async ({ page }) => {
@@ -95,6 +102,7 @@ test('contracts stay available to assistants', async ({ page }) => {
 })
 
 test('every game exposes a URL-backed web10 social leaderboard', async ({ page }) => {
+  test.setTimeout(60_000)
   // Two real reads: the score query (discover) and the face query (each
   // author's followers group, `FROM profile`). The mock splits on the SQL.
   await page.route('**/v3/query', async (route) => {
@@ -575,6 +583,58 @@ test('Logic Grid: marks X/O with Auto-X, undo, clue check-off, sizes, check, hin
   await page.getByRole('button', { name: 'Close' }).click()
 })
 
+test('Sky Flap: starts on tap/Space, hides prompt, and crashes cleanly', async ({ page }) => {
+  await page.goto('/games/sky-flap/')
+  await expect(page.locator('#sky-flap-prompt')).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#sky-flap-prompt')).toBeHidden()
+  await expect(page.locator('#sky-flap-live')).toBeVisible()
+  // Let gravity carry the bird to the ground to verify end card + quick restart
+  await expect(page.locator('#sky-flap-result')).toBeVisible({ timeout: 5000 })
+  await page.locator('#sky-flap-retry').click()
+  await expect(page.locator('#sky-flap-result')).toBeHidden()
+})
+
+test('2048: slides tiles, switches 4x4/5x5 URL modes, and marks undo unranked', async ({ page }) => {
+  await page.goto('/games/2048/')
+  await expect(page.locator('.cell')).toHaveCount(16)
+  await expect(page.locator('.tile')).toHaveCount(2)
+  for (let i = 0; i < 6; i += 1) {
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowDown')
+  }
+  await expect(page.locator('#g2048-undo')).toBeEnabled()
+  await page.locator('#g2048-undo').click()
+  await expect(page.locator('#g2048-unranked')).toBeVisible()
+  await expect(page.locator('#g2048-score')).toHaveAttribute('data-ranked', 'false')
+
+  await page.locator('[data-size="5"]').click()
+  const confirm = page.locator('#g2048-confirm-dialog')
+  if (await confirm.isVisible()) await confirm.getByRole('button', { name: 'New game' }).click()
+  await expect(page).toHaveURL(/size=5/)
+  await expect(page.locator('.cell')).toHaveCount(25)
+})
+
+test('Stack: starts and drops slabs on tap/Space', async ({ page }) => {
+  await page.goto('/games/stack/')
+  await expect(page.locator('#stack-prompt')).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#stack-prompt')).toBeHidden()
+  await page.waitForTimeout(1050)
+  await page.keyboard.press('Space')
+  await expect(page.locator('#stack-score')).not.toHaveText('0')
+})
+
+test('Block Blast: selects tray piece and places with keyboard', async ({ page }) => {
+  await page.goto('/games/block-blast/')
+  await expect(page.locator('#bb-tray .slot')).toHaveCount(3)
+  await page.keyboard.press('1')
+  await expect(page.locator('#bb-tray .slot').first()).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Space')
+  await expect(page.locator('#block-blast-score')).not.toHaveText('0')
+})
+
 /** Plays whatever moves tapping offers, to prove cards really travel. */
 async function tapUntilMoved(page: Page, moves: string): Promise<boolean> {
   const cards = page.locator('[data-card]')
@@ -905,12 +965,15 @@ test('web10 paintball: map, locker and online screens live in the URL', async ({
   await page.goto(PAINTBALL)
   await page.getByRole('button', { name: 'Next map' }).click()
   await expect(page).toHaveURL(/map=treehouse/)
+  await page.getByRole('button', { name: '3m' }).click()
+  await expect(page).toHaveURL(/mins=3/)
   await page.getByRole('button', { name: 'Your avatar' }).click()
   await expect(page).toHaveURL(/screen=locker/)
   await page.getByRole('button', { name: 'Hat' }).click()
   await page.getByRole('button', { name: 'crown' }).click()
   await page.reload()
   await expect(page.locator('#locker')).toBeVisible()
+  await expect(page).toHaveURL(/mins=3/)
   await page.getByRole('button', { name: 'Hat' }).click()
   await expect(page.getByRole('button', { name: 'crown' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Done' }).click()
@@ -919,10 +982,29 @@ test('web10 paintball: map, locker and online screens live in the URL', async ({
   await expect(page.locator('#online-note')).toContainText(/cannot be reached|No|Nobody|Looking/)
 })
 
-test('web10 paintball: move, throw, pause and leave', async ({ page }) => {
+test('web10 paintball: move, throw, live standings, mute, pause and leave', async ({ page }) => {
   await page.goto(PAINTBALL)
+  await page.getByRole('button', { name: '3m' }).click()
   await page.getByRole('button', { name: 'Play', exact: true }).click()
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'play')
+  await expect(page.locator('#time')).toHaveText(/^[23]:/)
+  await expect(page.locator('#live-board')).toBeVisible()
+  await expect(page.locator('#lead-pill')).toBeVisible()
+  await expect(page.locator('#board-rows li')).toHaveCount(5)
+  await expect(page.locator('#board-rows li.me')).toHaveCount(1)
+  await expect(page.locator('#radar')).toBeVisible()
+  await page.keyboard.press('l')
+  await expect(page.locator('#live-board')).toHaveAttribute('data-collapsed', 'true')
+  await page.keyboard.press('l')
+  await expect(page.locator('#live-board')).toHaveAttribute('data-collapsed', 'false')
+  await page.getByRole('button', { name: 'Open full scoreboard' }).click()
+  await expect(page.locator('#scores')).toBeVisible()
+  await page.locator('#scores').click()
+  await expect(page.locator('#scores')).toBeHidden()
+  await page.getByRole('button', { name: 'Mute sound' }).click()
+  await expect(page.locator('#mute-bar')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Unmute sound' }).click()
+  await expect(page.locator('#mute-bar')).toHaveAttribute('aria-pressed', 'false')
   const before = await page.locator('#debug').textContent()
   await page.keyboard.down('w')
   await expect.poll(() => page.locator('#debug').textContent()).not.toBe(before)
@@ -933,6 +1015,7 @@ test('web10 paintball: move, throw, pause and leave', async ({ page }) => {
   await expect(page.locator('#debug')).toContainText(/balls [1-9]/)
   await page.getByRole('button', { name: 'Pause' }).click()
   await expect(page.locator('#paused')).toBeVisible()
+  await expect(page.locator('#restart-solo')).toBeVisible()
   await page.getByRole('button', { name: 'Leave game' }).click()
   await expect(page.locator('body')).toHaveAttribute('data-screen', 'home')
 })
@@ -1106,6 +1189,10 @@ test.describe('touch', () => {
     await expect(page.locator('#stick')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Throw' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Jump' })).toBeVisible()
+    await expect(page.locator('#live-board')).toBeVisible()
+    const board = (await page.locator('#live-board').boundingBox())!
+    const throwBtn = (await page.getByRole('button', { name: 'Throw' }).boundingBox())!
+    expect(board.y + board.height).toBeLessThan(throwBtn.y)
     await page.getByRole('button', { name: 'Scores' }).tap()
     await expect(page.locator('#scores')).toBeVisible()
   })

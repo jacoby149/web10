@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="description" content="Write and publish long-form stories you own on web10." />
+    <meta name="assistant-contract" content="assistant-contract.json" />
+    <meta property="og:title" content="web10 Ink" />
+    <meta property="og:description" content="Write and publish long-form stories you own on web10." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://ink.web10.app/og-image.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="web10 Ink" />
+    <meta name="twitter:description" content="Write and publish long-form stories you own on web10." />
+    <meta name="twitter:image" content="https://ink.web10.app/og-image.png" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <title>web10 Ink</title>
+    <script>
+      document.documentElement.dataset.theme = new URLSearchParams(location.search).get('theme') || localStorage.getItem('ink-theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
+    </script>
+    <script src="./wapi.js"></script>
+    <script type="module" src="./src/main.tsx"></script>
+  </head>
+  <body><div id="root"></div></body>
+</html>

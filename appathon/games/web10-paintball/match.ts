@@ -16,7 +16,7 @@ export interface Wire {
   reach(to: string): void
   drop(to: string): void
 }
-export interface Player extends Seat { pose: Pose | null; safeUntil: number; heard: number; threwAt: number }
+export interface Player extends Seat { pose: Pose | null; safeUntil: number; heard: number; threwAt: number; banks: number; streak: number; bestStreak: number }
 interface Thrown { by: string; at: number; from: V3 }
 
 export interface Events {
@@ -27,11 +27,12 @@ export interface Events {
   posed(id: string, pose: Pose): void
   ended(why: 'full' | 'version' | 'lost'): void
 }
-export interface Options { me: string; name: string; look: Look; maps: readonly string[]; map: string; wire: Wire | null; events: Events; now?: () => number; random?: () => number }
+export interface Options { me: string; name: string; look: Look; maps: readonly string[]; map: string; wire: Wire | null; events: Events; durationMs?: number; now?: () => number; random?: () => number }
 
 /** One game as this browser knows it. Exactly one browser is the host and has the last word. */
 export class Match {
   readonly players = new Map<string, Player>()
+  readonly durationMs: number
   map: string
   phase: Phase = 'play'
   round = 1
@@ -51,10 +52,11 @@ export class Match {
   constructor(private readonly o: Options, host?: string) {
     this.now = o.now ?? Date.now
     this.random = o.random ?? Math.random
+    this.durationMs = o.durationMs ?? MATCH_MS
     this.me = o.me
     this.map = o.map
     this.host = host ?? o.me
-    this.endsAt = this.now() + MATCH_MS
+    this.endsAt = this.now() + this.durationMs
     this.hostHeard = this.now()
     if (this.hosting) {
       this.seated = true
@@ -76,7 +78,7 @@ export class Match {
     const taken = new Set([...this.players.values()].map(({ slot }) => slot))
     let slot = 0
     while (taken.has(slot)) slot += 1
-    const player: Player = { id, name, look, bot, slot, points: 0, taken: 0, pose: null, safeUntil: this.now() + SAFE_MS, heard: this.now(), threwAt: 0 }
+    const player: Player = { id, name, look, bot, slot, points: 0, taken: 0, pose: null, safeUntil: this.now() + SAFE_MS, heard: this.now(), threwAt: 0, banks: 0, streak: 0, bestStreak: 0 }
     this.players.set(id, player)
     return player
   }
@@ -128,11 +130,16 @@ export class Match {
       this.phase = 'play'
       this.round += 1
       this.map = this.o.maps[(this.o.maps.indexOf(this.map) + 1) % this.o.maps.length]!
-      this.endsAt = this.now() + MATCH_MS
+      this.endsAt = this.now() + this.durationMs
       this.thrown.clear()
-      for (const player of this.players.values()) { player.points = 0; player.taken = 0; player.pose = null }
+      for (const player of this.players.values()) { player.points = 0; player.taken = 0; player.pose = null; player.banks = 0; player.streak = 0; player.bestStreak = 0 }
     }
     this.tellTable()
+  }
+
+  /** Lets a solo player or host skip the post-round wait and launch the next map immediately. */
+  skipResults(): void {
+    if (!this.over && this.hosting && this.phase === 'results') this.turnOver()
   }
 
   // --- Throwing and hitting
@@ -180,8 +187,13 @@ export class Match {
 
   private apply(by: string, on: string, ball: number, at: V3, push: V3, bank: boolean, points: number): void {
     const thrower = this.players.get(by), victim = this.players.get(on)
-    if (thrower) thrower.points = points
-    if (victim) { victim.taken += 1; victim.safeUntil = this.now() + SAFE_MS }
+    if (thrower) {
+      thrower.points = points
+      if (bank) thrower.banks += 1
+      thrower.streak += 1
+      if (thrower.streak > thrower.bestStreak) thrower.bestStreak = thrower.streak
+    }
+    if (victim) { victim.taken += 1; victim.streak = 0; victim.safeUntil = this.now() + SAFE_MS }
     this.o.events.splat(by, on, ball, at, push, bank, points)
   }
 
@@ -245,7 +257,16 @@ export class Match {
     for (const id of this.players.keys()) if (!here.has(id)) this.players.delete(id)
     for (const seat of seats) {
       const old = this.players.get(seat.id)
-      this.players.set(seat.id, { ...seat, pose: fresh ? null : old?.pose ?? null, safeUntil: old?.safeUntil ?? 0, heard: this.now(), threwAt: old?.threwAt ?? 0 })
+      this.players.set(seat.id, {
+        ...seat,
+        pose: fresh ? null : old?.pose ?? null,
+        safeUntil: old?.safeUntil ?? 0,
+        heard: this.now(),
+        threwAt: old?.threwAt ?? 0,
+        banks: fresh ? 0 : old?.banks ?? 0,
+        streak: fresh ? 0 : old?.streak ?? 0,
+        bestStreak: fresh ? 0 : old?.bestStreak ?? 0,
+      })
     }
     this.o.events.table()
   }
