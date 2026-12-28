@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test'
 import { createInitialState } from '../games/dreamcast-rpg/engine'
 import { serializeWorld, type WorldSave } from '../games/dreamcast-rpg/save'
 
-const GAMES = ['snake', 'tetris', 'minesweeper', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
+const GAMES = ['snake', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'dreamcast-rpg', 'math-run', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
-  snake: '#snake-canvas', tetris: '#tetris-canvas', minesweeper: '#mine-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
+  snake: '#snake-canvas', tetris: '#tetris-canvas', minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
   'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'dreamcast-rpg': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
   'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas', 'fractal-maker': '#fractal-canvas',
@@ -48,7 +48,7 @@ test('help lives in the URL and back closes it', async ({ page }) => {
 
 test('the shelf links to every game and tool', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.tile')).toHaveCount(12)
+  await expect(page.locator('.tile')).toHaveCount(13)
   await expect(page.locator('.brand-icon')).toBeVisible()
   expect(await page.locator('.brand-icon').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
   await expect(page.getByRole('link', { name: 'web10 games' })).toBeVisible()
@@ -532,6 +532,49 @@ test('Minesweeper: safe dig, right-click flag, presets', async ({ page }) => {
   await expect(page).toHaveURL(/difficulty=expert/)
 })
 
+test('Logic Grid: marks X/O with Auto-X, undo, clue check-off, sizes, check, hint, and leaderboard modes', async ({ page }) => {
+  await page.goto('/games/logic-grid/?size=small&seed=42')
+  await expect(page.locator('#logic-title')).toBeVisible()
+  await expect(page.locator('.lg-cell')).toHaveCount(48) // 3 blocks * 4x4
+
+  // Cycle click: empty -> X -> O (with Auto-X filling row/col in sub-grid) -> Undo
+  const firstCell = page.locator('.lg-cell').first()
+  await firstCell.click()
+  await expect(firstCell).toHaveClass(/is-x/)
+  await firstCell.click()
+  await expect(firstCell).toHaveClass(/is-o/)
+  await expect(page.locator('.lg-cell.is-auto')).toHaveCount(6)
+  await page.locator('#logic-undo').click()
+  await expect(firstCell).toHaveClass(/is-x/)
+  await expect(page.locator('.lg-cell.is-auto')).toHaveCount(0)
+
+  // Check marks against the solution and cross off a clue
+  await page.locator('#logic-check').click()
+  await expect(page.locator('#logic-feedback')).toBeVisible()
+  const firstClue = page.locator('.clue-item').first()
+  await firstClue.click()
+  await expect(firstClue).toHaveClass(/is-done/)
+
+  // Hint reveals a true O and flags the puzzle as unranked
+  await page.locator('#logic-hint').click()
+  await expect(page.locator('#logic-ranked')).toContainText('Unranked')
+
+  // Switching size asks for confirmation while marks exist, then loads Medium (6*16=96) and Large (6*25=150)
+  await page.locator('[data-size="medium"]').click()
+  await page.locator('#logic-confirm-yes').click()
+  await expect(page).toHaveURL(/size=medium/)
+  await expect(page.locator('.lg-cell')).toHaveCount(96)
+  await page.locator('[data-size="large"]').click()
+  await expect(page).toHaveURL(/size=large/)
+  await expect(page.locator('.lg-cell')).toHaveCount(150)
+
+  // Separate leaderboard mode buttons exist per size
+  await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
+  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await expect(page.locator('[data-score-mode="large"]')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Close' }).click()
+})
+
 /** Plays whatever moves tapping offers, to prove cards really travel. */
 async function tapUntilMoved(page: Page, moves: string): Promise<boolean> {
   const cards = page.locator('[data-card]')
@@ -595,6 +638,19 @@ test('Brick Breaker: launch, score, pause', async ({ page }) => {
 
 test('Bubble Shooter: the opening shot pops', async ({ page }) => {
   await page.goto('/games/bubble-shooter/')
+  await page.keyboard.press('Space')
+  await expect(page.locator('#shots-value')).toHaveText('1')
+  await expect(page.locator('#score-value')).not.toHaveText('0')
+})
+
+test('Bubble Shooter: Ceiling and Waves modes switch via URL and controls', async ({ page }) => {
+  await page.goto('/games/bubble-shooter/')
+  await expect(page.locator('[data-mode="ceiling"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#stage-label')).toHaveText('Lv')
+  await page.locator('[data-mode="waves"]').click()
+  await expect(page).toHaveURL(/mode=waves/)
+  await expect(page.locator('[data-mode="waves"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('#stage-label')).toHaveText('Wave')
   await page.keyboard.press('Space')
   await expect(page.locator('#shots-value')).toHaveText('1')
   await expect(page.locator('#score-value')).not.toHaveText('0')
@@ -1103,6 +1159,7 @@ test('Diggity Run: play, jump, toggle hero, and load story', async ({ page }) =>
   await page.getByRole('button', { name: 'Read Mode' }).click()
   await expect(page).toHaveURL(/mode=read/)
   await expect(page.locator('#diggity-lives')).toHaveText('∞')
+  await expect(page.locator('#diggity-score')).toHaveText('0')
 })
 
 test('DreamCast RPG: walks sideways with the profile sprite, mirrors left, then stands still', async ({ page }) => {

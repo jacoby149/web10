@@ -10,7 +10,7 @@ in `../shared/`; each game's rules and state stay in its own folder.
    buffered keyboard/touch/swipe controls with collision grace, pause, restart
    confirmation, per-mode local best score, and tests. (The older connected
    score demo remains separately at [`/docs/snake/`](https://www.web10.app/docs/snake/).)
-2. **Bubble Shooter** — playable local hex-grid game with unit and browser tests.
+2. **Bubble Shooter** — playable local hex-grid game with two URL-backed scored modes: **Ceiling** (lowering ceiling every few shots, clearing advances the level with a bonus) and **Waves** (foul pips pushing new top rows in on misses across escalating waves), plus unit and browser tests.
 3. **Tetris** — playable with keyboard/touch, pause, restart confirmation, line scoring, and a local profile link.
 4. **Minesweeper** — playable with Beginner/Intermediate/Expert presets, safe first click, flags, timer, chord reveal, and tests.
 5. **Solitaire (Klondike)** — playable with Draw-1/Draw-3 modes, legal moves, undo, auto-complete, and win detection.
@@ -24,6 +24,10 @@ in `../shared/`; each game's rules and state stay in its own folder.
 12. **web10 paintball** — playable PG-13 3D ball shooter: eight arenas, customizable floating shapes, bots,
     ten-minute rounds, invite links, discover-board open lobbies, and web10 WebRTC multiplayer.
     See [`web10-paintball/NOTES.md`](web10-paintball/NOTES.md).
+13. **Logic Grid** — classic Puzzle-Baron-style logic grid puzzles in **Small** (`3×4`), **Medium** (`4×4`),
+    and **Large** (`4×5`) sizes, deterministically generated and verified uniquely solvable by pure deduction
+    with zero guessing, complete with Auto-X, multi-step Undo, clue check-off, Check errors, Hint (unranked),
+    shareable `?size=&seed=` links, and timed leaderboards per size.
 
 The separate [`../art/`](../art/) lane holds Voxel Painter, Painter Studio, and
 generative Art Toys. Voxel Painter is a creation tool; Web10 Worlds is the game.
