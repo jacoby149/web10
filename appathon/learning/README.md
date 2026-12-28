@@ -15,4 +15,11 @@ bun run dev                    # http://127.0.0.1:5173/learning/
 bunx vitest run learning
 bunx playwright test e2e/learning.pw.ts e2e/math.pw.ts e2e/reading.pw.ts
 BUILD_LEARNING=1 bun run build # not part of the default games.web10.app site
+bun run learning:site          # standalone dist-sites/learning for learning.web10.app
+```
+
+Deploy to Cloudflare Pages (`web10-learning`, custom domain `learning.web10.app`):
+
+```sh
+wrangler pages deploy dist-sites/learning --project-name web10-learning --branch dev
 ```

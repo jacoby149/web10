@@ -3,7 +3,8 @@ feat(appathon): give Math and Reading one home, **web10 Learning**, with its own
 - **One parent folder (`appathon/learning/`)**: `math/`, `reading/` and the engine they share (`sheets/`, was `shared/sheets/`), plus a front page linking both. Addresses are now `/learning/math/` and `/learning/reading/`; saved work keeps its keys. One `BUILD_LEARNING=1` replaces the two separate flags.
 - **Knowledge base (`knowledge-base/learning/`)**: the method, every Math and Reading level block by block, the sheet engine, how to add a level, students and teachers, grading, decisions, roadmap and history. The two plans in `strategy/` moved here.
 - **Fix**: in production builds the shared styles loaded after the Learning styles and replaced its lettering and spacing. They are now one stylesheet in a fixed order.
-Verified: `tsc --noEmit`, unit tests, `BUILD_LEARNING=1 vite build` with screenshots of the built pages, and Playwright (`learning`, `math`, `reading`). Not deployed.
+- **Build & deploy (`learning/scripts/build-site.mjs`, `package.json`)**: added `bun run learning:site` producing standalone `dist-sites/learning` (32 files, 0.94 MB) for Cloudflare Pages project `web10-learning` at `https://learning.web10.app` (`/` front page, `/math/`, `/reading/`, plus `/learning/*` 302 redirects). Deployed and verified live (`200` on all three routes, zero console/network errors).
+Verified: `tsc --noEmit`, unit tests, `BUILD_LEARNING=1 vite build`, `bun run learning:site`, Playwright (`learning`, `math`, `reading`), live `https://learning.web10.app` smoke check and screenshots.
 
 6.87.0 || 28.12.2026
 feat(appathon): add **web10 Reading** (`appathon/reading/`), 200 sheets that go from tracing a first letter to reading three-line stories, on paper or by hand on screen. Zero `api/` changes (D60); no network calls.

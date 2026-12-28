@@ -28,5 +28,5 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | Q2 | American or British sounds and spelling? | American, as built |
 | Q3 | Where does Gemma run? | Decide after the handwriting test |
 | Q4 | Are 90% and 80% the right cut-offs? | Tune with real students |
-| Q5 | Which web address? | Not chosen |
+| Q5 | Which web address? | `https://learning.web10.app/` (live on Cloudflare Pages) |
 | Q6 | What next: teacher app or more levels? | Teacher app |

@@ -11,8 +11,9 @@ It has two subjects, built on one sheet engine:
 | [web10 Math](math/README.md) | 600 sheets: numbers to 120, adding, taking away | [`appathon/learning/math/`](../../appathon/learning/math/README.md) |
 | [web10 Reading](reading/README.md) | 200 sheets: letters, sounds, first sentences | [`appathon/learning/reading/`](../../appathon/learning/reading/README.md) |
 
-**Status, 28 December 2026:** both run locally and save in the browser. There are
-no student records yet, nothing is deployed, and no child has used it.
+**Status, 28 December 2026:** live at [learning.web10.app](https://learning.web10.app/)
+(Cloudflare Pages `web10-learning`). Work still saves in the browser only — there
+are no student records yet, and no child has used it.
 
 ## Find what you need
 
