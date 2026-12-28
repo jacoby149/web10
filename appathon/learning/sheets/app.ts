@@ -1,4 +1,6 @@
 import '@fontsource-variable/fredoka'
+import '@fontsource/andika/400.css'
+import '@fontsource/andika/700.css'
 import './styles.css'
 import { createHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from '../../art/painter-studio/engine.ts'
 import { SIDES, sheetId, type SheetRef, type Side, type UnitInfo } from './course.ts'
@@ -8,6 +10,7 @@ import { PEN_WIDTH, erase, strokePath, type Stroke } from './ink.ts'
 import { PASS, place } from './placement.ts'
 import { advise, finishCheck, load, newWork, questionKey, save, totalQuestions, type Attempt, type Work } from './progress.ts'
 import { canSpeak, hush, say } from './speech.ts'
+import { addStudent, chooseStudent, currentStudent, escapeHtml, removeStudent, students } from './students.ts'
 import type { Subject } from './subject.ts'
 
 const root = document.querySelector<HTMLElement>('#root')!
@@ -41,6 +44,8 @@ function route(): void {
   document.body.dataset.view = print ? 'print' : sheet ? 'sheet' : 'home'
   if (print) showPrint(print, params)
   else if (sheet) showSheet(sheet, params)
+  else if (params.get('view') === 'students') showStudents()
+  else if (params.get('view') === 'progress') showProgress()
   else showHome(params)
 }
 
@@ -105,6 +110,7 @@ function showHome(params: URLSearchParams): void {
   const unit = subject.course.units.find((u) => u.id === params.get('unit'))
   if (unit) return showUnit(unit)
   document.title = subject.name
+  const student = currentStudent()
   const next = whereNext()
   const first = subject.course.units[0]!.sets[0]!
   const go = next ?? { unit: first.unit, set: first.code, sheet: 1 }
@@ -112,10 +118,85 @@ function showHome(params: URLSearchParams): void {
     <main class="home">
       <header class="home-head">
         <div><a class="up" href="../">web10 Learning</a><h1>${subject.name}</h1><p>${subject.tagline}</p></div>
-        <a class="button primary" data-go href="?sheet=${sheetId(go)}" data-testid="continue">${next ? 'Continue' : 'Start'} ${sheetId(go)}</a>
+        <nav class="home-nav" aria-label="Student">
+          <a class="button quiet" data-go href="?view=students" data-testid="who">${student ? escapeHtml(student.name) : 'Add a student'}</a>
+          <a class="button quiet" data-go href="?view=progress">Progress</a>
+          <a class="button primary" data-go href="?sheet=${sheetId(go)}" data-testid="continue">${next ? 'Continue' : 'Start'} ${sheetId(go)}</a>
+        </nav>
       </header>
       <section class="find"><h2>Find where to start</h2><p>Each test covers a range of units and suggests a first sheet.</p>${drawAptitude(subject.course)}</section>
       <section><h2>The whole curriculum</h2>${drawPath(subject.course, '', progressOf)}</section>
+    </main>`
+}
+
+interface Entry { ref: SheetRef; attempt: Attempt }
+
+/** Every finished sheet and test, newest first. */
+const entries = (): Entry[] => everySheet()
+  .flatMap((ref) => (load(subject, ref)?.history ?? []).map((attempt) => ({ ref, attempt })))
+  .sort((a, b) => b.attempt.at.localeCompare(a.attempt.at))
+
+const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.round(ms / 1000) % 60).padStart(2, '0')}`
+const dayOf = (at: string) => new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+
+const subHead = (title: string, note: string) => `
+  <header class="home-head"><div><a class="up" data-go href="?">${subject.name}</a><h1>${title}</h1><p>${note}</p></div></header>`
+
+function showStudents(): void {
+  document.title = `Students · ${subject.name}`
+  const list = students()
+  const current = currentStudent()
+  root.innerHTML = `
+    <main class="home narrow">
+      ${subHead('Who is learning?', 'Everyone keeps their own sheets and progress, in Math and in Reading.')}
+      <ul class="students">${list.map((s) => `
+        <li ${s.id === current?.id ? 'data-current' : ''}>
+          <button class="student" data-choose="${s.id}"><strong>${escapeHtml(s.name)}</strong><span>${s.id === current?.id ? 'Learning now' : 'Switch'}</span></button>
+          <button class="button quiet" data-remove="${s.id}" aria-label="Remove ${escapeHtml(s.name)}">Remove</button>
+        </li>`).join('')}</ul>
+      <form class="add-student"><label for="student-name">First name</label>
+        <div><input id="student-name" name="name" maxlength="30" autocomplete="off" required /><button class="button primary">Add student</button></div>
+      </form>
+      <p class="print-note">Saved in this browser only. Clearing its data erases the progress.</p>
+    </main>
+    <dialog id="remove-dialog"><form method="dialog"><h2 id="remove-title"></h2><p>This erases all of their sheets and progress, and cannot be undone.</p>
+      <menu><button class="button quiet" value="remove">Remove</button><button class="button primary" value="keep">Keep</button></menu></form></dialog>`
+  root.querySelectorAll<HTMLElement>('[data-choose]').forEach((b) => b.addEventListener('click', () => { chooseStudent(b.dataset.choose!); go('?') }))
+  const dialog = root.querySelector<HTMLDialogElement>('dialog')!
+  let leaving = ''
+  root.querySelectorAll<HTMLElement>('[data-remove]').forEach((b) => b.addEventListener('click', () => {
+    leaving = b.dataset.remove!
+    dialog.querySelector('h2')!.textContent = `Remove ${list.find((s) => s.id === leaving)!.name}?`
+    dialog.returnValue = ''
+    dialog.showModal()
+  }))
+  dialog.addEventListener('close', () => { if (dialog.returnValue === 'remove') { removeStudent(leaving); showStudents() } })
+  root.querySelector('form.add-student')!.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const name = root.querySelector<HTMLInputElement>('#student-name')!.value.trim()
+    if (!name) return
+    addStudent(name)
+    go('?')
+  })
+}
+
+function showProgress(): void {
+  const student = currentStudent()
+  const list = entries()
+  const days = new Set(list.map(({ attempt }) => new Date(attempt.at).toDateString()))
+  const accuracy = list.length ? Math.round((list.reduce((n, e) => n + e.attempt.right / e.attempt.total, 0) / list.length) * 100) : 0
+  document.title = `Progress · ${subject.name}`
+  root.innerHTML = `
+    <main class="home narrow">
+      ${subHead(student ? `${escapeHtml(student.name)}’s progress` : 'Progress', list.length
+        ? `<b>${list.length}</b> ${list.length === 1 ? 'sheet' : 'sheets'} · <b>${days.size}</b> ${days.size === 1 ? 'day' : 'days'} · <b>${accuracy}%</b> right first time`
+        : 'Finished sheets show up here, from the screen or from paper.')}
+      ${list.length ? `<table class="results"><thead><tr><th>Day</th><th>Sheet</th><th>Right</th><th>Time</th><th>Next</th></tr></thead><tbody>${list.map(({ ref, attempt }) => {
+        const set = subject.course.setOf(ref)!
+        const good = set.test ? attempt.right / attempt.total >= PASS : false
+        const said = set.test?.kind === 'aptitude' ? 'Placed' : set.test ? (good ? 'Passed' : 'Practice') : { next: 'Move on', again: 'Again', choose: 'You choose' }[advise(attempt, set.minutes)]
+        return `<tr><td>${dayOf(attempt.at)}</td><td><a data-go href="?sheet=${sheetId(ref)}">${sheetId(ref)}</a> <span>${set.name}${attempt.paper ? ' · paper' : ''}</span></td><td>${attempt.right}/${attempt.total}</td><td>${attempt.ms ? clock(attempt.ms) : '–'}</td><td data-said="${said}">${said}</td></tr>`
+      }).join('')}</tbody></table>` : `<a class="button primary" data-go href="?">Choose a sheet</a>`}
     </main>`
 }
 
@@ -149,7 +230,13 @@ function showUnit(unit: UnitInfo): void {
 // ── Printing ─────────────────────────────────────────────────────────────
 
 const pageSvg = (ref: SheetRef, side: Side, filled = false) =>
-  `<svg class="page" viewBox="0 0 ${PAGE.width} ${PAGE.height}" role="img" aria-label="Sheet ${sheetId(ref)}, ${side === 'p1' ? 'front' : 'back'}${filled ? ', answers' : ''}">${subject.drawPage(ref, side, { filled })}</svg>`
+  `<svg class="page" viewBox="0 0 ${PAGE.width} ${PAGE.height}" role="img" aria-label="Sheet ${sheetId(ref)}, ${side === 'p1' ? 'front' : 'back'}${filled ? ', answers' : ''}">${subject.drawPage(ref, side, { filled })}${filled ? '' : nameOnPaper()}</svg>`
+
+/** Fills in the name line, so a stack of sheets sorts itself. */
+const nameOnPaper = () => {
+  const student = currentStudent()
+  return student ? `<text x="25" y="22.6" font-size="5.6">${escapeHtml(student.name)}</text>` : ''
+}
 
 const COUNTS = [1, 2, 4, 6, 8, 10]
 
@@ -238,10 +325,16 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
           <button class="icon-button" id="redo" aria-label="Redo" title="Redo">${ICONS.redo}</button>
         </div>
         <button class="button quiet" id="hear">${ICONS.hear}<span>Hear it</span></button>
+        <button class="button quiet" id="paper">Done on paper</button>
         <div class="steps"><button class="button quiet" id="previous">Back</button><button class="button primary" id="next" data-testid="next"></button></div>
       </footer>
       <section class="result" id="result" hidden></section>
     </main>
+    <dialog id="paper-dialog"><form method="dialog">
+      <h2>Enter a paper sheet</h2><p>Next, tap every answer that was wrong on paper. The right answers are shown.</p>
+      ${set.minutes ? '<label for="paper-minutes">Minutes it took</label><input id="paper-minutes" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" />' : ''}
+      <menu><button class="button quiet" type="button" id="paper-cancel">Cancel</button><button class="button primary" value="mark">Mark it</button></menu>
+    </form></dialog>
     <dialog id="blank-dialog"><form method="dialog">
       <h2 id="blank-title"></h2><p>You can go back and finish, or check the sheet as it is.</p>
       <menu><button class="button quiet" value="check">Check anyway</button><button class="button primary" value="back">Go back</button></menu>
@@ -279,18 +372,18 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   function drawMarks(): void {
     const speakers = talks ? cells[side].map(({ hear }) => hear ? drawSpeaker(hear) : '').join('') : ''
     if (work.phase === 'write') { markLayer.innerHTML = speakers; return }
+    const answers: string[] = []
     markLayer.innerHTML = speakers + cells[side].map((cell, i) => {
       const wrong = work.wrong.includes(questionKey(side, i))
       const last = cell.boxes.at(-1)!
-      const shown = work.phase === 'check'
-        ? cell.boxes.filter((box) => box.answer !== undefined).map((box) => `<text x="${box.x + box.w / 2}" y="${box.y - 1.4}" class="answer" text-anchor="middle">${box.answer}</text>`).join('') : ''
+      if (work.phase === 'check') answers.push(...cell.boxes.filter((box) => box.answer !== undefined).map((box) => `<text x="${box.x + box.w / 2}" y="${box.below ? box.y + box.h + 4.6 : box.y - 1.4}" class="answer" text-anchor="middle">${box.answer}</text>`))
       const mark = wrong
         ? `<rect x="${cell.x - 2}" y="${cell.y + 1}" width="${cell.w - 2}" height="${cell.h - 2}" rx="5" class="wrong-ring"/><path d="M${last.x + last.w - 6} ${last.y + 2}l4 4m0-4l-4 4" class="wrong-mark"/>`
         : `<path d="M${last.x + last.w - 6.5} ${last.y + 4}l1.8 2 3-4" class="right-mark"/>`
       const tap = work.phase === 'check'
         ? `<rect x="${cell.x - 2}" y="${cell.y + 1}" width="${cell.w - 2}" height="${cell.h - 2}" rx="5" class="tap" data-question="${i}" role="checkbox" tabindex="0" aria-checked="${!wrong}" aria-label="Question ${i + 1} is right"/>` : ''
-      return shown + mark + tap
-    }).join('')
+      return mark + tap
+    }).join('') + answers.join('')
   }
 
   function view(): Rect {
@@ -327,6 +420,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     zoom.hidden = !writing()
     $('.tools').hidden = !writing()
     $('.tray').hidden = phase === 'done'
+    $('#paper').hidden = phase !== 'write' || work.ink.p1.length + work.ink.p2.length > 0
     $('#hear').hidden = !talks || !close() || !cells[side][index]!.hear
     syncTools()
 
@@ -337,7 +431,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     previousButton.hidden = close() ? here <= 0 : side === 'p1'
     $('#coach').textContent = {
       write: close() ? `Question ${here + 1} of ${list.length}` : set.test ? 'Do what you can. Leave out anything you don’t know.' : subject.coach.write,
-      check: subject.coach.check,
+      check: work.paper ? 'Tap every answer that was wrong on paper.' : subject.coach.check,
       fix: subject.coach.fix(work.wrong.length),
       done: '',
     }[phase]
@@ -360,11 +454,10 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     if (set.test) return drawTestResult(panel, attempt)
     const advice = advise(attempt, set.minutes)
     const following = subject.course.nextSheet(ref)
-    const seconds = Math.round(attempt.ms / 1000)
     const nextLink = following ? `<a class="button ${advice === 'again' ? 'quiet' : 'primary'}" data-go href="?sheet=${sheetId(following)}">Next sheet</a>` : ''
     panel.innerHTML = `
       <div><h2>${{ next: 'Ready for the next sheet', again: 'Do this sheet again', choose: 'Teacher’s choice' }[advice]}</h2>
-      <p><b>${attempt.right} of ${attempt.total}</b> right first time${set.minutes ? ` · <b>${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}</b> · goal ${set.minutes.join('–')} min` : ''}</p></div>
+      <p><b>${attempt.right} of ${attempt.total}</b> right first time${set.minutes && attempt.ms ? ` · <b>${clock(attempt.ms)}</b> · goal ${set.minutes.join('–')} min` : ''}</p></div>
       <div class="steps"><button class="button ${advice === 'again' || !following ? 'primary' : 'quiet'}" id="again">Do it again</button>${nextLink}</div>`
     panel.querySelector('#again')!.addEventListener('click', startOver)
   }
@@ -516,6 +609,18 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     moveTo({ side: 'p1', index: 0 })
   }
 
+  const paperDialog = $<HTMLDialogElement>('#paper-dialog')
+  $('#paper').addEventListener('click', () => { paperDialog.returnValue = ''; paperDialog.showModal() })
+  $('#paper-cancel').addEventListener('click', () => paperDialog.close())
+  paperDialog.addEventListener('close', () => {
+    if (paperDialog.returnValue !== 'mark') return
+    const minutes = Number(paperDialog.querySelector('input')?.value) || 0
+    work = { ...newWork(subject.generator, work.history), phase: 'check', ms: minutes * 60_000, paper: true }
+    log('marking from paper', { sheet: id, minutes })
+    persist()
+    moveTo({ side: 'p1', index: 0 })
+  })
+
   const dialog = $<HTMLDialogElement>('#blank-dialog')
   dialog.addEventListener('close', () => {
     if (dialog.returnValue === 'check') sendToCheck()
@@ -551,7 +656,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   })
 
   const onKey = (event: KeyboardEvent) => {
-    if (dialog.open) return
+    if (dialog.open || paperDialog.open) return
     if ((event.key === ' ' || event.key === 'Enter') && (event.target as Element).matches?.('[data-question]')) {
       event.preventDefault()
       toggleMark(event.target as Element)

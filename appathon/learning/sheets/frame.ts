@@ -15,7 +15,7 @@ export interface Rect { x: number; y: number; w: number; h: number }
 /** One question. Handwriting, checking and later photo grading all use its boxes. */
 export interface Cell extends Rect {
   /** `answer` is shown to whoever checks the sheet, when there is one to show. */
-  boxes: Array<Rect & { answer?: string | number }>
+  boxes: Array<Rect & { answer?: string | number; /** Show that answer under the box, where the question does not reach. */ below?: true }>
   /** Left edge when a phone shows this question alone. */
   contentX: number
   /** Right edge in that view; the last box if left out. */
@@ -62,11 +62,14 @@ export function drawFrame({ ref, side, title, instruction, code, timed }: FrameO
   const corners = [[0, 0], [PAGE.width - 5, 0], [0, PAGE.height - 5], [PAGE.width - 5, PAGE.height - 5]]
     .map(([x, y]) => rect({ x: x!, y: y!, w: 5, h: 5 }, 'class="solid"')).join('')
   const line = (x: number, label: string, width: number) =>
-    text(x, 20, 3.6, label, 'class="label"') + `<path d="M${x + label.length * 2.1 + 2} 20.6h${width}" class="line"/>`
+    text(x, 23, 5, label, 'class="label"') + `<path d="M${x + label.length * 2.7 + 2} 23.8h${width}" class="line"/>`
+  const id = sheetId(ref)
+  const heading = `${title} · ${side === 'p1' ? 'front' : 'back'}`
+  const titleX = LEFT + id.length * 4.7 + 4
   return `<rect width="${PAGE.width}" height="${PAGE.height}" class="paper"/>${corners}`
-    + text(LEFT, 11, 6.5, `${sheetId(ref)} ${side}`, 'class="digits"')
-    + text(LEFT + 38, 11, 4.6, title, 'class="title"')
-    + line(LEFT, 'Name', 52) + (timed ? line(74, 'Start', 26) + line(114, 'Finish', 26) : line(74, 'Date', 40))
+    + text(LEFT, 12.5, 8, id, 'class="title"')
+    + text(titleX, 12.5, round(Math.min(5.6, (162 - titleX) / (heading.length * 0.5))), heading, 'class="label"')
+    + line(LEFT, 'Name', 48) + (timed ? line(76, 'Start', 20) + line(115, 'Finish', 20) : line(76, 'Date', 40))
     + drawQr(code, 166, 2, 20)
-    + text(LEFT, 32, 5.4, instruction, 'class="title"')
+    + text(LEFT, 36, 7, instruction, 'class="title"')
 }

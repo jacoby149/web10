@@ -10,7 +10,7 @@ interface Writing { letters: PlacedLetter[]; traced: boolean[]; x: number; y: nu
 
 export interface Cell extends SheetCell { item: Item; writing: Writing[]; picture: Rect | null }
 
-const TOP = 38
+const TOP = 41
 /** Room for the tallest letter to the lowest tail, in letter units, with a margin. */
 const TALL = LINES.tail + 2.5
 
@@ -175,7 +175,7 @@ const drawPicture = (name: string, { x, y, w }: Rect) =>
 
 function drawCell(cell: Cell, index: number): string {
   const { item, boxes, writing, picture, y, h } = cell
-  let out = item.kind === 'run' && !item.blank ? '' : text(cell.x, y + 7, 4, index + 1, 'class="label"')
+  let out = item.kind === 'run' && !item.blank ? '' : text(cell.x, y + 8, 5, index + 1, 'class="label"')
   if (picture) {
     const name = item.kind === 'sentence' ? item.picture : item.kind === 'run' ? '' : item.word
     if (PICTURES[name]) out += drawPicture(name, picture)
@@ -185,7 +185,7 @@ function drawCell(cell: Cell, index: number): string {
       out += text(picture.x + picture.w / 2, at, size, name, 'class="word" text-anchor="middle"')
     }
   }
-  if (item.kind === 'sentence') out += text(boxes[0]!.x, y + 15, 9.5, item.blank ? withGap(item.text, item.trace[0]!) : item.text, 'class="word"')
+  if (item.kind === 'sentence') out += text(boxes[0]!.x, y + 15.5, 11, item.blank ? withGap(item.text, item.trace[0]!) : item.text, 'class="word"')
   if (item.kind === 'word' && item.parts) {
     const part = (x: number, w: number, value: string) => {
       const r = { x, y: y + h / 2 - 9, w, h: 18 }

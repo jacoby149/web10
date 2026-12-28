@@ -12,6 +12,7 @@
         "@fontsource-variable/jetbrains-mono": "^5.3.0",
         "@fontsource-variable/rubik": "^6.0.0",
         "@fontsource-variable/space-grotesk": "^5.3.0",
+        "@fontsource/andika": "^6",
         "@fontsource/bowlby-one": "^6.0.0",
         "@fontsource/cinzel": "^6.0.0",
         "@fontsource/gochi-hand": "^6.0.0",
@@ -203,6 +204,8 @@
     "@fontsource-variable/rubik": ["@fontsource-variable/rubik@6.0.0", "", {}, "sha512-qw1Pky8ivv3Gj7Uf3XXAyboB9T10JE6oG7SmRKGv9ry1TJsEjzOqAf/ZX0t+rCp85Gqav1WvhhPtHtLXGSxwNA=="],
 
     "@fontsource-variable/space-grotesk": ["@fontsource-variable/space-grotesk@5.3.1", "", {}, "sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg=="],
+
+    "@fontsource/andika": ["@fontsource/andika@6.0.1", "", {}, "sha512-MpXeTSlZ+aFbUspqXGoL7NHCNwmlpoHuY23arQC0ZnhHiiUU0QjcQ4cm1DYSfxS9glVPvprCDCwUMn6g9pMKoQ=="],
 
     "@fontsource/bowlby-one": ["@fontsource/bowlby-one@6.0.0", "", {}, "sha512-b2YradOi35PuU6VoJPz9/eIT8M58xsAdjL5fAC3+ZCT6Tio87gTF8OXjyJiRwN+jx6zFAIgGOReM/bM/HEEKxA=="],
 

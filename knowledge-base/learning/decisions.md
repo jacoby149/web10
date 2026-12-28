@@ -23,6 +23,9 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L14 | Live at `learning.web10.app` | Operator |
 | L15 | Keep about 600 Math and 200 Reading sheets in the built units, close to the first draft's practice per skill | Operator: only the numbering was too close; "should be the same amount of practice" |
 | L16 | Print two sheets per landscape 8.5 × 11 paper, both sides, to cut in half | Operator |
+| L17 | One app for teacher and student | Operator: "it is just one app" |
+| L18 | Finish the four operations before fractions or younger levels | Operator: "the most most important essential" |
+| L19 | Set everything on the printed page in Andika | It was made for beginning readers; digits share one width |
 
 ## Open
 
@@ -32,4 +35,4 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | Q2 | American or British sounds and spelling? | American, as built |
 | Q3 | Where does Gemma run? | Decide after the handwriting test |
 | Q4 | Are 90%, 80% and the placement rules right? | Tune with real students |
-| Q5 | What next: teacher app or more levels? | Teacher app |
+| Q5 | What next: saving on web10, or fractions? | Saving on web10 |

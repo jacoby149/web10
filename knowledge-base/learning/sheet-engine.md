@@ -9,7 +9,7 @@ A page is a drawing 196 by 314 units, the shape of half a Letter sheet. On paper
 unit is 0.64 mm. The same drawing is printed, written on, and (for Math) filled in as the
 answer key. So an answer box is in the same place everywhere.
 
-Every page carries corner marks and a QR code such as `W10MATH/5/M2.1-03p1`: subject,
+Every page carries corner marks and a QR code such as `W10MATH/6/M2.1-03p1`: subject,
 generator version, set, sheet and side. They are there so a photo can be
 straightened and recognized later. Nothing reads them yet.
 
@@ -50,8 +50,8 @@ It stays sharp at any size and can be cut out box by box for
 ## Saving
 
 Work is in this browser's `localStorage`, one entry per sheet
-(`web10-math:v2:M2.1-03`). Nothing is sent anywhere. Two children on one device share
-the same sheets until student records exist.
+(`web10-math:v2:<student>:M2.1-03`). Nothing is sent anywhere. See
+[students and teachers](students-and-teachers.md).
 
 ## Sheets never change quietly
 
@@ -72,5 +72,6 @@ version is then ignored instead of landing on different questions.
 | `deal.ts` | Seeded shuffling that covers every item before repeating |
 | `frame.ts` | Corner marks, header, QR code |
 | `ink.ts` | Strokes, erasing, "is there writing here?" |
+| `students.ts` | Who is learning on this device |
 | `progress.ts` | Checking, next-step advice, saving |
 | `speech.ts` | Reads words aloud with the device's own voice |
