@@ -157,6 +157,7 @@ let textChapters: TextChapter[] = []
 let activeTextChapterIdx = 0
 let customLoadedTitle = ''
 let customLoadedText = ''
+const bestByMode = new Map<PlayMode, number>()
 
 let activeAudiobook: AudiobookEntry | null = null
 let activeAudioChapters: AudiobookChapter[] = []
@@ -189,7 +190,7 @@ let state: DiggityState = createInitialState({
   hero: initialHero,
   mode: initialMode,
   storyId: initialStory,
-  bestScore: prefs.bestScore,
+  bestScore: 0,
   usePhrases: true,
   autoJump: prefs.autoJump,
 })
@@ -551,6 +552,7 @@ function restartTextMode(
   title?: string,
   text?: string,
   chapterIdx = 0,
+  nextMode?: PlayMode,
 ): void {
   audioPlayer.stop()
   narrator.cancel()
@@ -559,6 +561,11 @@ function restartTextMode(
   pairedTextRaw = ''
   pairedBaseCues = []
   syncOffsetSec = 0
+
+  if (state.bestScore > (bestByMode.get(state.mode) ?? 0)) {
+    bestByMode.set(state.mode, state.bestScore)
+  }
+  const targetMode = nextMode ?? state.mode
 
   if (newStory) activeStory = newStory
   if (title !== undefined) customLoadedTitle = title
@@ -580,11 +587,11 @@ function restartTextMode(
 
   state = createInitialState({
     hero: state.hero,
-    mode: state.mode,
+    mode: targetMode,
     storyId: activeStory,
     customTitle: displayTitle,
     customText: chapterText,
-    bestScore: Math.max(state.bestScore, prefs.bestScore),
+    bestScore: bestByMode.get(targetMode) ?? 0,
     usePhrases: true,
     autoJump: state.autoJump,
   })
@@ -965,11 +972,20 @@ optVoice.addEventListener('change', () => {
 kittyBtn.addEventListener('click', () => { state.hero = 'kitty'; syncUrl(); syncControls() })
 dogBtn.addEventListener('click', () => { state.hero = 'dog'; syncUrl(); syncControls() })
 modeToggle.addEventListener('click', () => {
-  state.mode = state.mode === 'read' ? 'run' : 'read'
-  if (!state.timeSynced) state.baseSpeed = state.mode === 'read' ? 168 : 205
-  syncUrl()
-  syncControls()
-  syncHud()
+  const nextMode: PlayMode = state.mode === 'read' ? 'run' : 'read'
+  if (state.timeSynced) {
+    state.mode = nextMode
+    syncUrl()
+    syncControls()
+    syncHud()
+    return
+  }
+  const keepPlaying = state.phase === 'playing'
+  restartTextMode(undefined, undefined, undefined, activeTextChapterIdx, nextMode)
+  if (keepPlaying) {
+    state.phase = 'playing'
+    syncHud()
+  }
 })
 autoJumpBtn.addEventListener('click', () => {
   state.autoJump = !state.autoJump
@@ -1066,6 +1082,9 @@ function loop(now: number): void {
       if (events.starCollected) sfx.star(state.combo)
       if (events.fell) sfx.bounce()
       if (events.finished) sfx.finish()
+      if (state.bestScore > (bestByMode.get(state.mode) ?? 0)) {
+        bestByMode.set(state.mode, state.bestScore)
+      }
       if (state.bestScore > prefs.bestScore) {
         prefs.bestScore = state.bestScore
         savePrefs({ bestScore: state.bestScore })

@@ -69,11 +69,27 @@ const minesweeperMode = (): string => {
   return raw === 'intermediate' || raw === 'expert' ? raw : 'beginner'
 }
 
-const solitaireMode = (): string => (paramValue('draw') === '3' ? 'draw-3' : 'draw-1')
+const solitaireMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-draw-mode][aria-pressed="true"]')?.dataset.drawMode
+  return (pressed ?? paramValue('draw')) === '3' ? 'draw-3' : 'draw-1'
+}
 
 const spiderMode = (): string => {
-  const raw = paramValue('suits')
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-suit-count][aria-pressed="true"]')?.dataset.suitCount
+  const raw = pressed ?? paramValue('suits')
   return raw === '2' ? '2-suit' : raw === '4' ? '4-suit' : '1-suit'
+}
+
+const bubbleShooterMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-mode][aria-pressed="true"]')?.dataset.mode
+  const raw = pressed ?? paramValue('mode')
+  return raw === 'waves' ? 'waves' : 'ceiling'
 }
 
 const snakeMode = (): string => {
@@ -84,10 +100,21 @@ const snakeMode = (): string => {
   return raw === 'bonus' ? 'bonus' : 'classic'
 }
 
-const diggityMode = (): string => (paramValue('mode') === 'read' ? 'read' : 'run')
+const diggityMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('#mode-toggle')?.getAttribute('aria-pressed')
+  if (pressed === 'true') return 'read'
+  if (pressed === 'false') return 'run'
+  return paramValue('mode') === 'read' ? 'read' : 'run'
+}
 
 const mathRunMode = (): string => {
-  const num = Number(paramValue('table'))
+  const selected = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLSelectElement>('#table-focus')?.value
+  const raw = selected ?? paramValue('table')
+  const num = Number(raw)
   return Number.isInteger(num) && num >= 2 && num <= 12 ? `${num}x` : 'mix'
 }
 
@@ -119,7 +146,12 @@ export const GAMES: Record<string, GameScoreConfig> = {
   },
   'bubble-shooter': {
     slug: 'bubble-shooter', label: 'Bubble Shooter', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#score-value'); return score !== null && score > 0 ? { score } : null },
+    modes: [{ id: 'ceiling', label: 'Ceiling' }, { id: 'waves', label: 'Waves' }],
+    currentMode: bubbleShooterMode,
+    read: () => {
+      const score = intFrom('#score-value')
+      return score !== null && score > 0 ? { score, mode: bubbleShooterMode() } : null
+    },
   },
   'diggity-run': {
     slug: 'diggity-run', label: 'Diggity Run', unit: 'pts', direction: 'desc',
@@ -157,6 +189,8 @@ export const GAMES: Record<string, GameScoreConfig> = {
     ],
     currentMode: spiderMode,
     read: () => {
+      const moves = intFrom('#spider-moves')
+      if (moves === null || moves <= 0) return null
       const score = intFrom('#spider-score')
       return score !== null && score > 0 ? { score, mode: spiderMode() } : null
     },
