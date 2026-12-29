@@ -961,7 +961,7 @@ No production source edit or new endpoint is authorized.
 
 ```text
 c8090940de0cad8ceecd6636e87cbb97d7c46ecb6b81add80c8f77cc935ae593  api/app/v3/endpoints/documents.py
-99468446cf730e7ba40cadd5258004126c9d08223d989094bc50fe7b9d26a617  api/app/v3/endpoints/groups.py
+d44ed7e8c40165c1e4c693c2fc69e73810c2689efbb8e1643130ed3af2d9f7f6  api/app/v3/endpoints/groups.py
 187090466a5615b4bc98342dbd8e431ce37911a7eaf5bf87a170bf0fe28bfddb  api/app/v3/services/clickhouse.py
 682f4da36670a9ec88e50cb5b4506626e7c0a105c10c514bcc0faed63a817679  api/app/v3/services/safe_query.py
 1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe  marketing/web10-social/src/data/feed.ts
@@ -983,6 +983,11 @@ d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/exper
 changed: `create_as` and `document_attachment` now also accept a local account
 in `author_as`. Calls without one follow the same path as before. This moves
 hashes only and admits no run.
+
+28 December source-refresh pin move: `groups.py` re-pin after following as
+another local account. Two hooked functions changed: `join_group` and
+`leave_group` accept `author_as`; calls without it follow the same path as
+before. This moves hashes only and admits no run.
 
 8 December source refresh: pin `core-feed-wire-v10.json` and
 `core-feed-next-page-v8.json` to the merged Social source. All four request
