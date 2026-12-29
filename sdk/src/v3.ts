@@ -236,6 +236,25 @@ export function pickThumbnail(resolvedMedia: V3ResolvedMedia[]): V3Thumbnail | n
   return null
 }
 
+/** The node identity grant, as the signed-in account sees it. */
+export interface V3IdentityGrant {
+  granted: boolean
+  services: string[]
+  memberships: boolean
+  accounts: string[]
+}
+
+/** Everything here is owned by the new account from the start. */
+export interface V3NewAccount {
+  username: string
+  password: string
+  phone?: string
+  email?: string
+  groups?: { slug: string; roles: { name: string; permissions: Record<string, string[]> }[]; join_policy?: string; discoverable?: boolean; tags?: string[]; membership_visibility?: 'public' | 'hidden'; public_role?: string }[]
+  /** `copy_media` maps a body field to the caller's own uploaded image. */
+  documents?: { service: string; body: Record<string, unknown>; slugs: string[]; copy_media?: Record<string, string> }[]
+}
+
 export interface V3GroupMember {
   group_id?: string
   member_key: string
@@ -1560,8 +1579,18 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       return v3Post<{ group_id: string; status: string }>('groups/heal-owner', { group_id: groupId })
     },
 
-    async joinGroup(groupId: string): Promise<V3GroupMember | { group_id: string; status: string }> {
-      return v3Post<V3GroupMember | { group_id: string; status: string }>('groups/join', { group_id: groupId })
+    async joinGroup(groupId: string, opts?: { author_as?: string }): Promise<V3GroupMember | { group_id: string; status: string }> {
+      return v3Post<V3GroupMember | { group_id: string; status: string }>('groups/join', { group_id: groupId, ...(opts?.author_as ? { author_as: opts.author_as } : {}) })
+    },
+
+    /** Local accounts this account may act as (the node identity grant). */
+    async listIdentities(): Promise<V3IdentityGrant> {
+      return v3Post<V3IdentityGrant>('identities/list', {})
+    },
+
+    /** Create an ordinary local account. Requires the node identity grant. */
+    async createAccount(account: V3NewAccount): Promise<{ username: string; created_by: string }> {
+      return v3Post<{ username: string; created_by: string }>('identities/create', { ...account })
     },
 
     async requestJoin(groupId: string): Promise<{ group_id: string; status: string }> {
@@ -1571,8 +1600,8 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       return v3Post<{ group_id: string; status: string }>('groups/join', { group_id: groupId })
     },
 
-    async leaveGroup(groupId: string): Promise<V3GroupMember> {
-      return v3Post<V3GroupMember>('groups/leave', { group_id: groupId })
+    async leaveGroup(groupId: string, opts?: { author_as?: string }): Promise<V3GroupMember> {
+      return v3Post<V3GroupMember>('groups/leave', { group_id: groupId, ...(opts?.author_as ? { author_as: opts.author_as } : {}) })
     },
 
     async getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<V3GroupMember[]> {
@@ -1978,9 +2007,11 @@ export interface V3Client {
   reconcileGroupContract(groupId: string, spec: V3GroupContractSpec): Promise<{ inSync: boolean; diff: V3GroupContractDiff; healed: boolean }>
    deleteGroup(groupId: string): Promise<{ group_id: string; status: string }>
    healGroupOwner(groupId: string): Promise<{ group_id: string; status: string }>
-   joinGroup(groupId: string): Promise<V3GroupMember | { group_id: string; status: string }>
+  joinGroup(groupId: string, opts?: { author_as?: string }): Promise<V3GroupMember | { group_id: string; status: string }>
+  listIdentities(): Promise<V3IdentityGrant>
+  createAccount(account: V3NewAccount): Promise<{ username: string; created_by: string }>
   requestJoin(groupId: string): Promise<{ group_id: string; status: string }>
-  leaveGroup(groupId: string): Promise<V3GroupMember>
+  leaveGroup(groupId: string, opts?: { author_as?: string }): Promise<V3GroupMember>
   getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<V3GroupMember[]>
   byUserGroups(user: string, opts?: { tag?: string; limit?: number; offset?: number }): Promise<V3UserGroupsPage>
   addGroupMember(groupId: string, memberKey: string, role: string): Promise<V3GroupMember>

@@ -8,7 +8,7 @@
     },
     "sdk": {
       "path": "sdk/src/v3.ts",
-      "sha256": "7351f2fef412ec9a58e92d5cbe3e70932a82e208ac72ce9f2e84d66a69fa9177"
+      "sha256": "0dcecb346af8df609afb50ff370d0967039714b95eb6c93c9b8c0aea559468e9"
     },
     "posts": {
       "path": "marketing/web10-social/src/data/posts.ts",
