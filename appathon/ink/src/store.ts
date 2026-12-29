@@ -67,7 +67,7 @@ function rowToDoc(row: Record<string, unknown>): V3Document | null {
     body,
     created_at: typeof row.created_at === 'string' ? row.created_at : now,
     updated_at: typeof row.updated_at === 'string' ? row.updated_at : (typeof row.created_at === 'string' ? row.created_at : now),
-  } as V3Document
+  } as unknown as V3Document
 }
 
 function buildBody(
