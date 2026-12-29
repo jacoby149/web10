@@ -21,6 +21,8 @@ export type {
   V3FeedPost,
   V3Group,
   V3GroupMember,
+  V3IdentityGrant,
+  V3NewAccount,
   V3GroupContractSpec,
   V3GroupContractDiff,
   V3UserGroupMembership,
