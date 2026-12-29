@@ -1,3 +1,6 @@
+6.92.1 || 28.12.2026
+docs(demo): record VM 103 conversion of the 10 rabbi groups to person accounts (`113` posts transferred with `posted_by='demo'` and copied MinIO avatars) and data-level fan layer (`64` follows, `84` likes, `27` comments, `12` poster text posts) in `whitelabel-demo/OPS-LOG.md`. Verified `167` total posts (`165` in `discover`), `Video 46 / Shorts 56 / Shiurim 120 / Music 10 / TextOnly 30`, `10/10` `prepare.face` avatars, `/v3/read` media signing, `0` leftover `new-group*` contracts/posts/identity docs, and sealed gate (`302`/`401`).
+
 6.92.0 || 28.12.2026
 feat(social): let a node's operator set up its content without a rebuild (`marketing/web10-social/src/{lib/socialSettings.ts,components/NodeSettings/ContentTab.tsx}`, `api/app/services/theme.py`).
 - **New Content tab in Node Settings:** choose the pages, their order and names, the content kinds authors pick from, and the upload limits. Changes apply the next time someone opens the app.
@@ -23,6 +26,7 @@ fix(social): place only portrait videos on **Shorts** under the TorahAnytime pro
 - Removed the torah-only "under 10 minutes" rule. Both profiles now share one rule: height > width is a Short and gets `#short`; landscape and square videos stay on Video, whatever their length.
 - Live on VM 103 (social container only): Video 46 → 102, Shorts 56 → 0, Shiurim 120 and Music 10 unchanged. All 102 video files matched their stored size and duration, so only 26 stale `short` tags were removed.
 - Demo data: 12 fan posts spread over Dec 15–28, comments 27 → 91, reactions 84 → 453, all dated after the post they belong to.
+
 6.90.2 || 28.12.2026
 fix(appathon): register **web10 Learning** with the web10 App Store and ship its PWA manifest and icon assets (`appathon/learning/{manifest.json,icon-192.png,icon-512.png,apple-touch-icon.png,index.html,main.ts,scripts/build-site.mjs}`, `appathon/vite.config.ts`, `appathon/shared/register.test.ts`, `appathon/e2e/learning.pw.ts`). Zero `api/` changes (D60).
 - Added `manifest.json`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` rendered from `appathon/learning/icon.svg`, and linked them from `appathon/learning/index.html` alongside `theme-color`.
