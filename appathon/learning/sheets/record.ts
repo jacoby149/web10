@@ -4,6 +4,7 @@
  * next, every chart) is worked out from this list.
  */
 
+import type { Repeating } from './heuristics.ts'
 import type { Attempt, Work } from './progress.ts'
 
 export interface ResultEntry extends Attempt {
@@ -17,8 +18,8 @@ export interface ResultEntry extends Attempt {
 /** A grown-up put the student at this sheet. */
 export interface PlaceEntry { id: string; kind: 'place'; subject: string; sheet: string; at: string }
 
-/** A grown-up chose how much to do. It counts from the next plan. */
-export interface PaceEntry { id: string; kind: 'pace'; subject: string; at: string; daily: number; weeks: number }
+/** A grown-up chose how much to do, and how readily work comes back. It counts from the next plan. */
+export interface PaceEntry { id: string; kind: 'pace'; subject: string; at: string; daily: number; weeks: number; repeating?: Repeating }
 
 /** A grown-up chose where the plan starts: a day of the last one, 0 for no repeats, or -1 for easier work. */
 export interface ChooseEntry { id: string; kind: 'choose'; subject: string; at: string; start: number }
@@ -35,11 +36,11 @@ const count = (value: unknown): value is number => typeof value === 'number' && 
 
 /** Null for anything that is not a well-formed entry, wherever it came from. */
 export function readEntry(value: unknown): Entry | null {
-  const e = value as (Partial<Omit<ResultEntry, 'kind'>> & { kind?: unknown; daily?: unknown; weeks?: unknown; start?: unknown }) | null
+  const e = value as (Partial<Omit<ResultEntry, 'kind'>> & { kind?: unknown; daily?: unknown; weeks?: unknown; repeating?: unknown; start?: unknown }) | null
   if (!e || !text(e.id, 80) || !text(e.subject, 20) || !text(e.at, 40) || Number.isNaN(Date.parse(e.at))) return null
   if (e.kind === 'pace') {
     const whole = (n: unknown, most: number): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= most
-    return whole(e.daily, 10) && whole(e.weeks, 4) ? { id: e.id, subject: e.subject, at: e.at, kind: 'pace', daily: e.daily, weeks: e.weeks } : null
+    return whole(e.daily, 10) && whole(e.weeks, 4) ? { id: e.id, subject: e.subject, at: e.at, kind: 'pace', daily: e.daily, weeks: e.weeks, ...(e.repeating === 'less' || e.repeating === 'usual' || e.repeating === 'more' ? { repeating: e.repeating } : {}) } : null
   }
   if (e.kind === 'choose') return Number.isInteger(e.start) && (e.start as number) >= -1 && (e.start as number) <= 60 ? { id: e.id, subject: e.subject, at: e.at, kind: 'choose', start: e.start as number } : null
   if (!text(e.sheet, 20)) return null

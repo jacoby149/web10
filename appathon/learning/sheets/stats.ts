@@ -83,7 +83,9 @@ export function project(course: Course, subject: string, log: Entry[], now = new
 
   // Being placed is a jump, not progress, so speed is measured from the last placement on.
   const placed = mine.reduce((last, e, i) => (e.kind === 'place' || (e.kind === 'result' && course.aptitude.some((t) => t.code === e.sheet)) ? i : last), -1)
-  const changed = Math.max(0, ...mine.flatMap((e) => (e.kind === 'pace' ? [Date.parse(e.at)] : [])))
+  const paces = mine.filter((e) => e.kind === 'pace')
+  // Changing only how much is repeated keeps what was measured.
+  const changed = Math.max(0, ...paces.filter((e, i) => e.daily !== paces[i - 1]?.daily || e.weeks !== paces[i - 1]?.weeks).map((e) => Date.parse(e.at)))
   const windowStart = Math.max(now.getTime() - WINDOW * DAY, changed)
   const since = mine.findIndex((e, i) => i > placed && e.kind === 'result' && Date.parse(e.at) >= windowStart)
   let pace = 0

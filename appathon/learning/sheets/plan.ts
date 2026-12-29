@@ -1,5 +1,5 @@
 import { sheetId, type Course, type SetInfo, type SheetRef } from './course.ts'
-import { examine, startDay, type Finding, type Sheet } from './heuristics.ts'
+import { examine, startDay, type Finding, type Repeating, type Sheet } from './heuristics.ts'
 import { PASS, place } from './placement.ts'
 import { advise } from './progress.ts'
 import type { Entry, ResultEntry } from './record.ts'
@@ -8,12 +8,12 @@ import type { Entry, ResultEntry } from './record.ts'
  * Work is planned in stretches of one or two weeks. A plan does not change while it runs:
  * a shaky sheet is corrected and the student carries on. When the plan ends, everything in
  * it is looked at together (`heuristics.ts`). The next plan goes back to the earliest day a
- * check points to and runs forward from there in order, good days included, because later
+ * rule points to and runs forward from there in order, good days included, because later
  * work leans on earlier work. A grown-up can choose differently.
  */
 
-/** Double-sided sheets a day: a packet. Five is a usual one; how much a student can take varies. */
-export const MOST = 10
+/** Double-sided sheets a day: a packet. How much a student can take varies. */
+export const PACKETS = [2, 3, 5]
 export const WEEKS = [1, 2]
 /** Practice days a week that a plan is sized for, so a missed day or two is fine. */
 export const DAYS = 5
@@ -37,7 +37,9 @@ export interface Review {
   sheets: Sheet[]
   days: number
   findings: Finding[]
-  /** What the checks suggest: a day, `NO_REPEATS` or `EASIER`. Null when a unit test decides. */
+  /** How readily work came back when it was judged. */
+  repeating: Repeating
+  /** What the rules suggest: a day, `NO_REPEATS` or `EASIER`. Null when a unit test decides. */
   suggested: number | null
   /** What a grown-up chose instead. */
   chosen: number | null
@@ -60,6 +62,8 @@ export interface Plan {
   pace: Pace
   /** Chosen for the next plan, when it differs. */
   nextPace: Pace | null
+  /** How readily work comes back when this plan ends. */
+  repeating: Repeating
   review: Review | null
   /** How far new work has come; repeats do not move it back. */
   at: SheetRef | null
@@ -74,6 +78,7 @@ interface State {
   from: SheetRef | null
   pace: Pace
   wanted: Pace
+  repeating: Repeating
   review: Review | null
   /** The plan before this one, so a grown-up can choose differently. */
   last: State | null
@@ -114,8 +119,8 @@ function stepBack(course: Course, ref: SheetRef): SheetRef {
   return { unit: set.unit, set: set.code, sheet: 1 }
 }
 
-/** Ends a plan: looks at all of it together and lays out the next one. `chosen` overrides the checks. */
-function close(course: Course, state: State, chosen: number | null = null): State {
+/** Ends a plan: looks at all of it together and lays out the next one. `chosen` overrides the rules. */
+function close(course: Course, state: State, chosen: number | null = null, repeating = state.repeating): State {
   const { items } = state
   const { daily } = state.pace
   const last = { ...state, last: null }
@@ -127,17 +132,17 @@ function close(course: Course, state: State, chosen: number | null = null): Stat
     const { minutes } = course.setOf(item.ref)!
     return [{ id: key(item.ref), day: Math.floor(at / daily) + 1, right, total, ms, slow: Boolean(minutes && ms >= minutes[1] * 60_000), repeat: item.repeat }]
   })
-  const findings = examine(sheets)
+  const findings = examine(sheets, repeating)
   const test = items.find((i) => i.done && isTest(i))
   const result = test && state.results.get(key(test.ref))!
   const failed = test && shaky(result!, course.setOf(test.ref)!) ? test.ref : null
   const missed = failed ? (result!.missed ?? []) : []
-  if (test) findings.unshift({ check: 'test', because: `${key(test.ref)} was ${result!.right} of ${result!.total}, so ${failed ? 'not yet' : 'it passed'}.`, days: [], sheets: [key(test.ref)] })
+  if (test) findings.unshift({ rule: 'test', because: `${key(test.ref)} was ${result!.right} of ${result!.total}, so ${failed ? 'not yet' : 'it passed'}.`, days: [], sheets: [key(test.ref)] })
 
-  const stuck = findings.find((f) => f.check === 'still-hard')
+  const stuck = findings.find((f) => f.rule === 'still-hard')
   const suggested = failed ? null : test ? NO_REPEATS : stuck ? EASIER : startDay(findings) ?? NO_REPEATS
   const start = chosen ?? suggested
-  const review: Review = { done: items.filter((i) => i.done).length, of: items.length, sheets, days: Math.ceil(items.length / daily), findings, suggested, chosen, missed, failed: failed?.unit ?? null }
+  const review: Review = { done: items.filter((i) => i.done).length, of: items.length, sheets, days: Math.ceil(items.length / daily), findings, repeating, suggested, chosen, missed, failed: failed?.unit ?? null }
   if (start === EASIER) {
     const from = course.parseSheet(stuck?.sheets[0] ?? sheets.find((s) => s.day === startDay(findings))?.id ?? sheets[0]?.id ?? null) ?? items[0]!.ref
     return { ...lay(course, state, [], stepBack(course, from)), review, last }
@@ -171,11 +176,13 @@ function afterAptitude(course: Course, state: State, test: SetInfo, entry: Resul
 
 function step(course: Course, before: State, entry: Entry, taken: Set<string>): State {
   let state = expire(course, before, Date.parse(entry.at))
-  if (entry.kind === 'choose') return state.last ? close(course, { ...state.last, wanted: state.wanted }, entry.start) : state
+  if (entry.kind === 'choose') return state.last ? close(course, { ...state.last, wanted: state.wanted, repeating: state.repeating }, entry.start, state.review!.repeating) : state
   if (entry.kind === 'pace') {
-    state = { ...state, wanted: { daily: entry.daily, weeks: entry.weeks } }
-    // A plan nobody has started can still change.
-    return state.placed && state.began === null && !state.test ? { ...lay(course, state, state.repeats, state.from), review: state.review, last: state.last } : state
+    const chosen = { wanted: { daily: entry.daily, weeks: entry.weeks }, repeating: entry.repeating ?? 'usual' }
+    state = { ...state, ...chosen }
+    // A plan nobody has started can still change, so it is made again from the one before.
+    if (!state.placed || state.began !== null || state.test) return state
+    return state.last ? close(course, { ...state.last, ...chosen }, state.review!.chosen) : lay(course, state, state.repeats, state.from)
   }
   const ref = course.parseSheet(entry.sheet)
   if (!ref) return state
@@ -199,7 +206,7 @@ function step(course: Course, before: State, entry: Entry, taken: Set<string>): 
 
 export function planFor(course: Course, subject: string, log: Entry[], now = new Date()): Plan {
   const taken = new Set<string>()
-  let state: State = { test: null, items: [], results: new Map(), began: null, repeats: [], from: null, pace: PACE, wanted: PACE, review: null, last: null, placed: false }
+  let state: State = { test: null, items: [], results: new Map(), began: null, repeats: [], from: null, pace: PACE, wanted: PACE, repeating: 'usual', review: null, last: null, placed: false }
   for (const entry of log) if (entry.subject === subject) state = step(course, state, entry, taken)
   state = expire(course, state, now.getTime())
   const { pace, wanted } = state
@@ -212,6 +219,7 @@ export function planFor(course: Course, subject: string, log: Entry[], now = new
     ends: endOf(state),
     pace,
     nextPace: pace.daily === wanted.daily && pace.weeks === wanted.weeks ? null : wanted,
+    repeating: state.repeating,
     review: state.review,
     at: state.test ? null : frontier(course, state),
   }

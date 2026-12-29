@@ -35,9 +35,11 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L26 | Show where a student's own pace leads | Operator: "projecting where you are going to be" |
 | L27 | Plans are fixed for one or two weeks; repetition is arranged when a plan ends, not after each sheet | Operator: "every week the programming is fixed... at end of the week coordinate the repetition" |
 | L28 | A new plan goes back to the first shaky day and repeats everything after it | Operator: "it starts next week on day three even if day 6 is 100%" |
-| L29 | Several small checks decide, each explained, and a grown-up can overrule them | Operator: "should be explainable... which of our heuristics... why it happened" |
+| L29 | A few rules decide, each explained, and a grown-up can overrule them | Operator: "should be explainable... which of our heuristics... why it happened" |
 | L30 | A packet starts at five double-sided sheets a day and varies by student | Operator: "like 5 double sided sheets... depending on how much the kid could take" |
-| L31 | The checks judge each day's packet, not single sheets | Operator: "more around day performance... performance per packet" |
+| L31 | The rules judge each day's packet, not single sheets | Operator: "more around day performance... performance per packet" |
+| L32 | Four rules instead of ten, and packets of 2, 3 or 5 sheets | Operator: "10 heuristics is so arbitrary. kumon does 3 sheets a day, 5 sheets a day 2 sheets a day" |
+| L33 | How much comes back is one setting for each student: less, usual or more | Operator: "can you tune this per kid" |
 
 ## Open
 
@@ -47,4 +49,4 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | Q2 | American or British sounds and spelling? | American, as built |
 | Q3 | Do samples of a student's own writing help the reader? | No gain in the first test; try again with children's writing |
 | Q4 | Are 90%, 80% and the placement rules right? | Tune with real students |
-| Q5 | Are the ten checks and their numbers right, and five days the right size for a week? | Tune with real students |
+| Q5 | Are the four rules and their numbers right, and five days the right size for a week? | Tune with real students |

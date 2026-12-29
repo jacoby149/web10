@@ -3,7 +3,7 @@ import type { Web10Client } from '../../shared/web10-sdk.ts'
 import { course } from '../math/src/program.ts'
 import { reconcile, RESULTS } from './cloud.ts'
 import { sheetId } from './course.ts'
-import { CHECKS, examine, startDay, type Sheet } from './heuristics.ts'
+import { examine, REPEATING, rulesFor, startDay, type Repeating, type Sheet } from './heuristics.ts'
 import { EASIER, indexOn, NO_REPEATS, pathOf, planFor, upcoming } from './plan.ts'
 import { addToLog, readEntry, readLog, type Entry } from './record.ts'
 import { plannedPace, project, skills, streak } from './stats.ts'
@@ -97,6 +97,23 @@ describe('a plan for the week', () => {
     expect(plan([put('M2.1-01'), pace(1, 1)]).items).toHaveLength(5)
   })
 
+  it('repeats less or more for each student', () => {
+    const repeating = (level: 'less' | 'usual' | 'more', day = 0): Entry => ({ ...pace(2, 1, day), repeating: level }) as Entry
+    const log = [put('M2.1-01'), ...week.map((s, i) => (i === 4 ? slip(s) : did(s)))]
+    expect(plan(log).repeating).toBe('usual')
+    // Not started yet, so the choice counts right away, and can be taken back.
+    expect(plan([...log, repeating('less')]).review).toMatchObject({ suggested: NO_REPEATS, repeating: 'less' })
+    expect(list([...log, repeating('less'), repeating('usual')])).toEqual(list(log))
+    // Once it has started, it stays, and is judged the new way when it ends.
+    const started = [...log, did(name(5)), repeating('less')]
+    expect(list(started)).toEqual(list([...log, did(name(5))]))
+    expect(plan(started)).toMatchObject({ repeating: 'less', nextPace: null, review: { suggested: 3, repeating: 'usual' } })
+    // Choosing another day does not judge the last plan again.
+    expect(plan([...started, { id: 'c', kind: 'choose', subject: 'math', start: 5, at: at() }])).toMatchObject({ repeating: 'less', review: { suggested: 3, chosen: 5, repeating: 'usual' } })
+    expect(readEntry({ ...repeating('more') })).toMatchObject({ repeating: 'more' })
+    expect(readEntry({ ...repeating('more'), repeating: 'lots' })).not.toHaveProperty('repeating')
+  })
+
   it('steps back to easier work when a repeat is still hard', () => {
     const first = [put('M2.2-01'), ...Array.from({ length: 10 }, (_, i) => slip(name(i + 1, 'M2.2')))]
     expect(list(first).every((s) => s.endsWith('*'))).toBe(true)
@@ -144,42 +161,64 @@ describe('a plan for the week', () => {
   }, 60_000)
 })
 
-describe('the checks', () => {
+describe('the rules', () => {
   type Score = number | string
   /** One list of percentages for each day; `s` after a number means slow, `r` a repeat. */
   const sheets = (...days: Score[][]): Sheet[] => days.flatMap((list, d) => list.map((score, i) => ({
     id: `d${d + 1}-${i + 1}`, day: d + 1, right: parseInt(String(score)) / 5, total: 20, ms: 60_000, slow: String(score).includes('s'), repeat: String(score).includes('r'),
   })))
-  const saw = (...days: Score[][]) => { const f = examine(sheets(...days)); return [startDay(f), ...f.map((x) => x.check)] }
+  const sawAt = (repeating: Repeating, ...days: Score[][]) => { const f = examine(sheets(...days), repeating); return [startDay(f), ...f.map((x) => x.rule)] }
+  const saw = (...days: Score[][]) => sawAt('usual', ...days)
   const fine: Score[] = [100, 95, 100, 90, 100]
   const eighties: Score[] = [85, 80, 85, 90, 85]
+  const seventies: Score[] = [75, 75, 80, 70, 75]
 
-  it('is quiet for a good week', () => expect(saw(fine, fine, fine, fine, fine)).toEqual([null]))
-  it('goes back for a rough packet, even with perfect days after', () => expect(saw(fine, fine, [80, 70, 75, 80, 70], fine, fine)).toEqual([3, 'rough']))
-  it('sees a 70 and a 65 that a decent average would hide', () => expect(saw(fine, fine, [100, 70, 65, 95, 100], fine, fine)).toEqual([3, 'several']))
-  it('forgives one hard sheet in a good packet', () => expect(saw(fine, [100, 65, 100, 100, 100], fine, fine, fine)).toEqual([null, 'one-sheet']))
-  it('sees two days of 80s in a row', () => expect(saw(fine, eighties, eighties, fine, fine)).toEqual([2, 'so-so']))
-  it('lets one day of 80s go when the next is fine', () => expect(saw(fine, eighties, fine, fine, fine)).toEqual([null, 'bounced']))
-  it('sees two slow days, not one', () => {
+  it('moves on after a good week', () => expect(saw(fine, fine, fine, fine, fine)).toEqual([null]))
+  it('goes back for a hard day, even with perfect days after', () => expect(saw(fine, fine, seventies, fine, fine)).toEqual([3, 'hard-day']))
+  it('goes back for two so-so days in a row, but not for one', () => {
+    expect(saw(fine, eighties, eighties, fine, fine)).toEqual([2, 'two-days'])
+    expect(saw(fine, eighties, fine, eighties, fine)).toEqual([null])
+    expect(saw(fine, [100, 70, 65, 95, 90], fine)).toEqual([null])
+  })
+  it('counts a mostly slow day as so-so', () => {
     const slow: Score[] = ['100s', '95s', '100s', 100, 95]
-    expect(saw(fine, slow, slow, fine)).toEqual([2, 'slow'])
+    expect(saw(fine, slow, slow, fine)).toEqual([2, 'two-days'])
+    expect(saw(fine, slow, eighties, fine)).toEqual([2, 'two-days'])
     expect(saw(fine, slow, fine, slow)).toEqual([null])
+    expect(saw([100, '100s'], ['100s', 100], [100, 100])).toEqual([null])
   })
-  it('sees it slipping day by day', () => expect(saw(fine, [100, 100, 100, 100, 100], [95, 90, 95, 90, 95], [90, 85, 85, 90, 90], fine)).toEqual([4, 'slide']))
-  it('starts a slide at its first weak day', () => expect(saw(fine, [90, 85, 90, 85, 90], [70, 75, 70, 80, 70], fine)).toEqual([2, 'rough', 'slide']))
-  it('does not send a good day back for being on the way down', () => expect(saw([100, 95, 100, 95, 100], [100, 95, 65, 100, 95], [100, 70, 65, 95, 90], fine, fine)).toEqual([3, 'several', 'one-sheet']))
-  it('does not guess after a shaky last packet', () => expect(saw(fine, fine, fine, fine, [85, 80, 85, 80, 85])).toEqual([5, 'finish']))
-  it('notices repeats that are still hard', () => expect(saw(['70r', '75r', '70r', 80, 75], fine)).toEqual([1, 'rough', 'still-hard']))
-  it('takes the earliest day when checks disagree', () => expect(saw(fine, eighties, eighties, [60, 60, 70, 60, 70], fine)[0]).toBe(2))
-  it('works for small packets, and never counts a single mistake', () => {
-    expect(saw([100], [65], [100])).toEqual([2, 'rough'])
-    expect(examine(Array.from({ length: 6 }, (_, i): Sheet => ({ id: `s${i}`, day: i + 1, right: 5, total: 6, ms: 0, slow: false, repeat: false })))).toEqual([])
+  it('starts at the earliest day, and only names what explains it', () => {
+    expect(saw(fine, eighties, seventies, fine)).toEqual([2, 'hard-day', 'two-days'])
+    expect(saw(fine, seventies, eighties, eighties)).toEqual([2, 'hard-day'])
   })
-  it('explains every finding with a known check and its numbers', () => {
-    const found = examine(sheets(['60r', '70r', '60r'], ['85s', '80s', '80s'], ['60s', '100s', '80s'], [100, 75, 100], [80, 80, 85]))
-    expect(found.length).toBeGreaterThan(3)
-    for (const f of found) { expect(CHECKS.some((c) => c.id === f.check)).toBe(true); expect(f.because).toMatch(/\d/); expect(f.days.length).toBeGreaterThan(0) }
-    expect(CHECKS).toHaveLength(10)
+  it('notices repeats that are still hard', () => {
+    expect(saw(['70r', '75r', '70r', 80, 75], fine)).toEqual([1, 'hard-day', 'still-hard'])
+    expect(saw(seventies, ['85r', '85r'], ['85r', '85r'])).toEqual([1, 'hard-day', 'still-hard'])
+    expect(saw(['85r', '85r'], fine)).toEqual([null])
+  })
+  it('works for two, three and five sheets a day', () => {
+    for (const size of [2, 3, 5]) {
+      const day = (score: number) => Array<Score>(size).fill(score)
+      expect(saw(day(100), day(75), day(100))).toEqual([2, 'hard-day'])
+      expect(saw(day(100), day(85), day(85))).toEqual([2, 'two-days'])
+    }
+  })
+  it('repeats less or more for a student', () => {
+    expect(sawAt('less', fine, seventies, fine)).toEqual([null])
+    expect(sawAt('less', fine, eighties, eighties)).toEqual([null])
+    expect(sawAt('less', fine, [65, 60, 70, 65, 60])).toEqual([2, 'hard-day'])
+    expect(sawAt('more', fine, [80, 85, 85, 80, 85], fine)).toEqual([2, 'hard-day'])
+    expect(sawAt('more', [90, 90], [90, 95])).toEqual([1, 'two-days'])
+  })
+  it('never counts a single mistake', () => {
+    const short = Array.from({ length: 6 }, (_, i): Sheet => ({ id: `s${i}`, day: i + 1, right: 5, total: 6, ms: 0, slow: false, repeat: false }))
+    for (const repeating of Object.keys(REPEATING) as Repeating[]) expect(examine(short, repeating)).toEqual([])
+  })
+  it('explains every finding with a known rule and its numbers', () => {
+    const found = examine(sheets(['85rs', '80rs'], [60, 70]), 'usual')
+    expect(found.map((f) => f.because)).toEqual(['Day 2 was 65%.', 'Day 1 was 83%, with 2 of 2 slow, and day 2 was 65%.', 'Day 1 was mostly repeats, and was 83% and slow.'])
+    for (const f of found) expect(rulesFor('usual').some((rule) => rule.id === f.rule)).toBe(true)
+    expect(rulesFor('less')[0]!.looks).toBe('A day under 70%.')
   })
 })
 
@@ -209,6 +248,7 @@ describe('looking ahead', () => {
     expect(smooth!.at - from).toBe(24)
     expect(bumpy!.pace).toBeLessThan(smooth!.pace)
     expect(project(course, 'math', [...go(false), pace(6, 1, 12)], today)!.measured).toBe(false)
+    expect(project(course, 'math', [...go(false), { ...pace(2, 1, 12), repeating: 'less' } as Entry], today)!.measured).toBe(true)
     expect(skills(course, 'math', go(true)).sticky[0]!.tries).toBeGreaterThan(1.4)
   })
   it('counts days in a row, and today is not over yet', () => {

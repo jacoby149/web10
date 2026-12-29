@@ -49,35 +49,39 @@ right on the sheet instead of a lecture.
 Work is set in **plans of one or two weeks**. A plan does not change while it runs. A
 shaky sheet is corrected until it is right, and the student carries on to the next one.
 
-When the plan ends, ten checks look at all of it together. The next plan starts from the
+When the plan ends, four rules look at all of it together. The next plan starts from the
 **earliest day any of them points to** and repeats everything after it, good days included,
 because later work leans on earlier work. New work follows. Sheets not reached carry over.
 
-The checks judge each day's **packet as a whole**. With 25 sheets in a week some will always
-be low, so single sheets are only the evidence.
+The rules judge each day's **packet as a whole**, so they read the same at two, three or five
+sheets a day. If none applies, the student moves on.
 
-| Check | Looks for | Then |
+| What happened | Next plan |
+|---|---|
+| A day under 80% | Starts again from that day |
+| Two days in a row under 90%, or mostly slow | Starts again from the first of them |
+| A repeated day is still hard | Drops back to easier work: the start of that set, or of the set before |
+| There was a unit test | 90% passes and moves on. Not yet: the last two sheets of each missed set, then the test again |
+
+**How much repeating** is set for each student and subject. The unit test stays at 90%.
+
+| Setting | A day goes back under | Two days in a row go back under |
 |---|---|---|
-| A rough packet | A day under 80% overall | Back to that day |
-| Several hard sheets in one packet | A third or more of its sheets, at least two, under 80% | Back to that day |
-| Two so-so packets in a row | Two days running from 80% to 90% | Back to the first |
-| Right, but slow | Two days running with half the sheets at the slow time | Back to the first |
-| Slipping day by day | Three days running, each lower, falling 10 points to under 90% | Back to the first of those days under 90% |
-| A shaky last packet | The last day under 85% | Back to the last day |
-| Still hard after a repeat | A packet of mostly repeats sets off a check above | The start of that set, or of the set before |
-| One hard sheet in a good packet | One sheet under 80% on a day at 90% | Nothing |
-| An off day, then back to normal | One day from 80% to 90%, the next at 90% | Nothing |
-| The unit test decides | 90% passes | Passed: moves on. Not yet: the last two sheets of each missed set, then the test again |
+| Less | 70% | 80% |
+| Usual | 80% | 90% |
+| More | 85% | 95% |
+
+Changing it counts right away if the plan has not been started, and otherwise when it ends.
 
 A single mistake never counts, because on a short page it is already a low score. Days
 follow the plan, not the calendar. The rules and their wording live in one file,
 `appathon/learning/sheets/heuristics.ts`.
 
-**It explains itself.** "See why" shows the last plan day by day, which checks were set off
-with the real numbers, what each looks for and why it matters. There a grown-up can start
+**It explains itself.** "See why" shows the last plan day by day, which rules were set off
+with the real numbers, and why they matter. There a grown-up can start
 from another day, skip the repeats or choose easier work. Their choice is recorded and shown.
 
-Each day has a **packet**: five double-sided sheets to begin with, from 1 to 10, set for
+Each day has a **packet**: five double-sided sheets to begin with, or two or three, set for
 each student and subject. How much a student can take varies, so Plan settings shows about
 how many minutes a day it comes to, from their own times once there are some. A plan is sized
 for five days a week, so five a day is 25 sheets. It ends when its days are up or every sheet is done, and a unit test always closes
