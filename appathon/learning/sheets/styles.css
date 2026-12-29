@@ -3,12 +3,15 @@
 
 :root {
   --font-digits: "Fredoka Variable", var(--font-sans);
+  /* Made for beginning readers: plain digits of equal width, and a and g as children write them. */
+  --font-sheet: "Andika", var(--font-sans);
   /* Paper stays white in both themes: it is the printed page. */
   --paper: #ffffff;
   --print: #27272a;
   --print-soft: #71717a;
   --print-line: #a1a1aa;
   --print-tint: #eef4ff;
+  --print-worked: #1d4ed8;
   --right: #166534;
   --wrong: #b91c1c;
 }
@@ -28,6 +31,7 @@ h1, h2 { font-family: var(--font-digits); font-weight: 600; letter-spacing: 0; }
 .button.primary:hover { color: var(--color-brand-foreground); background: var(--color-brand-600); }
 .button.quiet { border-color: var(--color-border); background: var(--color-surface); }
 .button.quiet:hover, .icon-button:hover { color: var(--color-foreground); background: var(--color-elevated); }
+.button:disabled { opacity: 0.5; pointer-events: none; }
 .button:active, .icon-button:active { transform: scale(0.97); }
 .icon-button[aria-pressed="true"] { color: var(--color-brand-300); background: var(--color-brand-muted); }
 
@@ -42,6 +46,31 @@ h1, h2 { font-family: var(--font-digits); font-weight: 600; letter-spacing: 0; }
 .subject img { width: 72px; height: 72px; grid-row: span 2; }
 .subject h2 { align-self: end; font-size: 1.5rem; line-height: 1.3; }
 .subject p { align-self: start; color: var(--color-muted-foreground); }
+
+.home-nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.narrow { max-width: 720px; }
+
+/* Students and progress */
+.students { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.students li { display: flex; align-items: center; gap: 8px; }
+.student { display: flex; min-height: 56px; flex: 1; align-items: center; justify-content: space-between; padding: 0 16px; border: 1px solid var(--color-border); border-radius: var(--radius); color: var(--color-foreground); background: var(--color-surface); text-align: left; }
+.student strong { font-size: 1.125rem; font-weight: 600; }
+.student span { color: var(--color-muted-foreground); font-size: 0.8125rem; }
+.student:hover, .students li[data-current] .student { border-color: var(--color-brand); }
+.students li[data-current] .student { background: var(--color-brand-muted); }
+.add-student { margin-top: 24px; }
+.add-student div { display: flex; gap: 8px; }
+label { display: block; margin-bottom: 4px; font-size: 0.8125rem; font-weight: 600; }
+input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--color-border); border-radius: var(--radius); color: var(--color-foreground); background: var(--color-surface); font: inherit; font-size: 1rem; }
+dialog label { margin-top: 16px; }
+.results { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.results :is(th, td) { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; }
+.results th { color: var(--color-muted-foreground); font-size: 0.8125rem; font-weight: 600; }
+.results td:not(:nth-child(2)) { white-space: nowrap; }
+.results td a { white-space: nowrap; font-weight: 600; }
+.results td span { color: var(--color-muted-foreground); font-size: 0.8125rem; }
+.results [data-said="Again"], .results [data-said="Practice"] { color: var(--color-warning); }
+.results [data-said="Move on"], .results [data-said="Passed"] { color: var(--color-success); }
 
 /* The whole curriculum */
 .home > section { margin-top: 32px; }
@@ -88,12 +117,12 @@ h1, h2 { font-family: var(--font-digits); font-weight: 600; letter-spacing: 0; }
 .segmented span { padding: 0 12px 0 4px; color: var(--color-muted-foreground); font-size: 0.8125rem; }
 
 /* The page itself */
-.page { display: block; border-radius: 4px; background: var(--paper); font-family: var(--font-digits); }
-.page text { fill: var(--print); font-family: var(--font-digits); font-weight: 500; }
+.page { display: block; border-radius: 4px; background: var(--paper); font-family: var(--font-sheet); }
+.page text { fill: var(--print); font-family: var(--font-sheet); font-weight: 400; }
 .page .paper { fill: var(--paper); }
 .page .solid { fill: #000; }
-.page text.label { fill: var(--print-soft); font-family: var(--font-sans); font-weight: 500; }
-.page text.title { font-family: var(--font-sans); font-weight: 600; }
+.page text.label { fill: var(--print-soft); }
+.page text.title { font-weight: 700; }
 .page .line { fill: none; stroke: var(--print-line); stroke-width: 0.3; }
 .page .answer-box { fill: var(--paper); stroke: var(--print); stroke-width: 0.5; }
 .page .given { fill: var(--print-tint); }
@@ -104,11 +133,18 @@ h1, h2 { font-family: var(--font-digits); font-weight: 600; letter-spacing: 0; }
 .page .hop { fill: none; stroke: var(--print); stroke-width: 0.6; stroke-linecap: round; stroke-linejoin: round; }
 .page text.trace { fill: #d4d4d8; }
 .page text.key { fill: var(--wrong); }
+.page text.worked { fill: var(--print-worked); }
+.page .sum-line { fill: none; stroke: var(--print); stroke-width: 0.8; stroke-linecap: round; stroke-linejoin: round; }
+.page .work-line { fill: none; stroke: var(--print-soft); stroke-width: 0.4; }
+.page .carry-box { fill: none; stroke: var(--print-line); stroke-width: 0.3; stroke-dasharray: 1 0.9; }
+.page .cross-out { stroke: var(--print-worked); stroke-width: 0.7; stroke-linecap: round; }
+.page .dot { fill: var(--print); }
+.page .group { fill: var(--paper); stroke: var(--print-line); stroke-width: 0.35; }
 
 /* Words and letters to trace */
-.page text.word { font-weight: 500; }
 .page .solid-letters { fill: none; stroke: var(--print); stroke-linecap: round; stroke-linejoin: round; }
 .page .ghost-letters { fill: none; stroke: #dadade; stroke-linecap: round; stroke-linejoin: round; }
+.page .key-letters { fill: none; stroke: var(--wrong); stroke-linecap: round; stroke-linejoin: round; }
 .page .middle-letters { fill: none; stroke: var(--print-soft); stroke-width: 0.35; stroke-dasharray: 1.6 1.4; }
 .page .gap { fill: none; stroke: var(--print); stroke-width: 0.7; stroke-linecap: round; }
 .page .rule { fill: none; stroke: #c7d9f5; stroke-width: 0.35; }
@@ -130,10 +166,11 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 #page { width: min(100cqw, calc(100cqh * var(--ratio))); aspect-ratio: var(--ratio); box-shadow: var(--shadow-float); touch-action: none; user-select: none; -webkit-user-select: none; }
 #aside { width: min(calc(100% - 24px), calc(24dvh * var(--ratio))); aspect-ratio: var(--ratio); flex: none; margin: 0 auto 12px; }
 /* The writing box is right below at full width. */
-#aside :is(.answer-box, .rule, .ghost-letters, .middle-letters, .solid-letters) { display: none; }
+#aside :is(.answer-box, .rule, .key-letters, .ghost-letters, .middle-letters, .solid-letters) { display: none; }
 #page:is([data-phase="write"], [data-phase="fix"]) { cursor: crosshair; }
 #ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-#page text.answer { fill: var(--right); font-size: 5.5px; font-weight: 600; }
+#page text.answer { pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 1.6px; fill: var(--right); font-size: 5.5px; font-weight: 600; }
+#page .read-as { fill: var(--wrong); }
 .wrong-ring { fill: none; stroke: var(--wrong); stroke-width: 0.7; stroke-dasharray: 3 2; }
 .wrong-mark { fill: none; stroke: var(--wrong); stroke-width: 1.1; stroke-linecap: round; }
 .right-mark { fill: none; stroke: var(--right); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
@@ -143,6 +180,7 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 
 .tray, .result { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(100%, 760px); margin: 0 auto; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
 .tools, .steps { display: flex; align-items: center; gap: 4px; }
+.extras { display: flex; gap: 8px; }
 .steps { gap: 8px; margin-left: auto; }
 .pen { width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: var(--radius-full); background: transparent; }
 .pen::before { display: block; width: 24px; height: 24px; margin: auto; border: 2px solid var(--color-background); border-radius: var(--radius-full); outline: 1px solid var(--color-muted-foreground); background: var(--pen); content: ""; }
@@ -154,13 +192,17 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 dialog { width: min(100% - 32px, 400px); padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); color: var(--color-foreground); background: var(--color-elevated); box-shadow: var(--shadow-float); }
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog h2 { margin-bottom: 8px; font-size: 1.25rem; }
+dialog p + p { margin-top: 8px; }
 dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
 /* Print preview */
 .print-note { padding: 16px; color: var(--color-muted-foreground); text-align: center; }
 .pages { display: grid; justify-content: center; gap: 24px; padding: 0 16px 64px; }
-.pages > .page { width: min(100%, 640px); box-shadow: var(--shadow-float); }
-.key-page { display: grid; width: min(100%, 640px); grid-template-columns: 1fr 1fr; gap: 8px; padding: 8px; border-radius: 4px; background: var(--paper); }
+/* Percentages of the paper's width, so the preview and the print match: 2.5% is 7 mm of Letter. */
+.paper-sheet, .key-page { display: grid; width: min(100vw - 32px, 960px); aspect-ratio: 11 / 8.5; padding: 2.5%; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow-float); }
+.paper-sheet { position: relative; grid-template-columns: 1fr 1fr; gap: 5%; align-content: center; }
+.paper-sheet::after { position: absolute; inset: 0 auto 0 50%; border-left: 1px dashed var(--print-line); content: ""; }
+.key-page { grid-template-columns: repeat(4, 22%); gap: 14px; align-content: center; justify-content: center; }
 
 @media (max-width: 760px) {
   .home { padding-top: 20px; }
@@ -174,19 +216,21 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
   body[data-view="sheet"] .bar .segmented > button { padding: 0 8px; }
   .tray, .result { align-items: stretch; flex-direction: column; }
   .tools { justify-content: space-between; }
+  .results td span { display: block; }
+  .results :is(th, td) { padding-right: 8px; }
+  .results td:last-child { white-space: normal; }
   .steps { width: 100%; }
-  .steps .button { flex: 1; }
+  .steps .button, .extras .button { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; } }
 
-@page { margin: 6mm; }
+@page { size: 11in 8.5in; margin: 0; }
 @media print {
   html, body { min-width: 0; background: none; }
   .bar, .print-note { display: none; }
   .pages { display: block; padding: 0; }
-  .pages > .page, .key-page { width: 196mm; height: 264mm; margin: 0 auto; border-radius: 0; box-shadow: none; break-after: page; break-inside: avoid; }
+  .paper-sheet, .key-page { width: 11in; height: 8.48in; aspect-ratio: auto; border-radius: 0; box-shadow: none; overflow: hidden; break-after: page; break-inside: avoid; }
   .pages > :last-child { break-after: auto; }
-  .key-page { padding: 0; align-content: start; }
   .page { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

@@ -16,11 +16,20 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L7 | One engine for both subjects | A fix to writing or printing helps both |
 | L8 | Students are records; accounts are optional | Operator, and young children have none |
 | L9 | One private group per student | Members can read everything in a group |
-| L10 | Gemma reads, code marks, the teacher decides | A model should not judge a child alone |
+| L10 | The model reads, code marks, a person has the last word | A model should not judge a child alone |
 | L11 | Show the whole curriculum, marking what is planned | Operator: "see the whole curriculum" |
 | L12 | Keep both subjects under `learning/`, in code and docs | Operator |
 | L13 | A few overlapping aptitude tests per subject, and a test at the end of every unit | Operator |
 | L14 | Live at `learning.web10.app` | Operator |
+| L15 | Keep about 600 Math and 200 Reading sheets in the built units, close to the first draft's practice per skill | Operator: only the numbering was too close; "should be the same amount of practice" |
+| L16 | Print two sheets per landscape 8.5 × 11 paper, both sides, to cut in half | Operator |
+| L17 | One app for teacher and student | Operator: "it is just one app" |
+| L18 | Finish the four operations before fractions or younger levels | Operator: "the most most important essential" |
+| L19 | Set everything on the printed page in Andika | It was made for beginning readers; digits share one width |
+| L20 | An answer key for every sheet and test, open to anyone | Operator: "if they cheat they cheat", and keys matter "across the board" |
+| L21 | Mark only finished sheets, on the user's own device | Operator: "only grade once the work is done, using the users equipment" |
+| L22 | Read with LFM3-VL-2B | Operator. It read 118 of 120 test numbers and passed no wrong answer |
+| L23 | Never show the model the right answer | Shown it, the model passed 13 of 60 wrong answers |
 
 ## Open
 
@@ -28,6 +37,6 @@ Calls that shape web10 Learning. Project-wide decisions are in
 |---|---|---|
 | Q1 | Who records the letter sounds? | A real person with a clear voice |
 | Q2 | American or British sounds and spelling? | American, as built |
-| Q3 | Where does Gemma run? | Decide after the handwriting test |
+| Q3 | Do samples of a student's own writing help the reader? | No gain in the first test; try again with children's writing |
 | Q4 | Are 90%, 80% and the placement rules right? | Tune with real students |
-| Q5 | What next: teacher app or more levels? | Teacher app |
+| Q5 | What next: saving on web10, or fractions? | Saving on web10 |

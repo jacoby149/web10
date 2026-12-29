@@ -3,29 +3,29 @@
 exports[`sheets > never changes a published sheet 1`] = `
 [
   [
+    "{"kind":"word","word":"tiger","trace":[0],"parts":false}",
     "{"kind":"word","word":"juice","trace":[0],"parts":false}",
-    "{"kind":"word","word":"tent","trace":[0],"parts":false}",
-    "{"kind":"word","word":"lion","trace":[0],"parts":false}",
     "{"kind":"word","word":"jeans","trace":[0],"parts":false}",
+    "{"kind":"word","word":"lion","trace":[0],"parts":false}",
   ],
   [
-    "{"kind":"word","word":"hat","trace":[0],"parts":false}",
-    "{"kind":"word","word":"robot","trace":[0],"parts":false}",
-    "{"kind":"word","word":"quiet","trace":[0],"parts":false}",
-    "{"kind":"word","word":"window","trace":[0],"parts":false}",
+    "{"kind":"word","word":"ax","trace":[0],"parts":false}",
+    "{"kind":"word","word":"ill","trace":[0],"parts":false}",
+    "{"kind":"word","word":"zebra","trace":[0],"parts":false}",
+    "{"kind":"word","word":"van","trace":[0],"parts":false}",
   ],
   [
+    "{"kind":"word","word":"pan","trace":[0,1,2],"parts":false}",
     "{"kind":"word","word":"ran","trace":[0,1,2],"parts":false}",
-    "{"kind":"word","word":"rat","trace":[0,1,2],"parts":false}",
     "{"kind":"word","word":"van","trace":[0,1,2],"parts":false}",
-    "{"kind":"word","word":"can","trace":[0,1,2],"parts":false}",
+    "{"kind":"word","word":"fan","trace":[0,1,2],"parts":false}",
   ],
   [
-    "{"kind":"run","letters":"abcde","trace":[0,1,2,3,4]}",
-    "{"kind":"run","letters":"fghij","trace":[0,1,2,3,4]}",
-    "{"kind":"run","letters":"klmno","trace":[0,1,2,3,4]}",
-    "{"kind":"run","letters":"pqrst","trace":[0,1,2,3,4]}",
-    "{"kind":"run","letters":"uvwxyz","trace":[0,1,2,3,4,5]}",
+    "{"kind":"run","letters":"abcde","trace":[0,1,2,3]}",
+    "{"kind":"run","letters":"fghij","trace":[0,1,3,4]}",
+    "{"kind":"run","letters":"klmno","trace":[0,1,2,3]}",
+    "{"kind":"run","letters":"pqrst","trace":[0,2,3,4]}",
+    "{"kind":"run","letters":"uvwxyz","trace":[0,1,2,4]}",
   ],
   [
     "The kid has a nut. [kid]",

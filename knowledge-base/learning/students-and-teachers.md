@@ -1,7 +1,21 @@
 # Students and teachers
 
-**Status: planned, not built.** This is MATH-2 and MATH-3 on the
-[roadmap](roadmap.md), and it serves both subjects.
+**There is one app.** Grown-ups and students use the same screens: whoever holds the
+device picks who is learning. There is no separate teacher app.
+
+## Built
+
+- **Students:** add a first name, switch, remove. Each has their own sheets and progress in
+  both subjects. Work done before anyone was added goes to the first student.
+- **Paper:** "Done on paper" on any untouched sheet asks for the minutes, then shows the right
+  answers to tap wrong ones against. Mistakes are fixed on the paper, so the sheet is finished
+  at once. Printed sheets carry the student's name.
+- **Progress:** every finished sheet with score, time and what to do next.
+
+All of it is in this browser's storage. It does not follow a student to another device, and
+clearing the browser erases it.
+
+## Planned: saved on web10
 
 A teacher has eight students. Five are too young for accounts. The teacher adds
 each one by first name, prints today's sheets, enters the time and score, and sees
@@ -14,8 +28,7 @@ invites that parent's web10 account, and nothing already recorded is lost.
 - **Linking is optional.** The teacher can invite a student's or parent's web10
   username later.
 - **Several adults per student**, as in the old project.
-- **Teacher screens:** roster, print today's packets, enter time and score,
-  progress, sharing.
+- **Same screens as now,** plus sharing a student with another adult.
 - **One roster for both subjects.** A child may be on a different level in each.
 
 ## Where it is stored

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 test('web10 Learning shows the whole curriculum and opens units and tests', async ({ page }) => {
   await page.goto('/learning/')
-  await expect(page.locator('[data-subject="math"] .path li')).toHaveCount(19)
+  await expect(page.locator('[data-subject="math"] .path li')).toHaveCount(22)
   await expect(page.locator('[data-subject="reading"] .path li')).toHaveCount(18)
   await expect(page.locator('.path li.planned a')).toHaveCount(0)
 

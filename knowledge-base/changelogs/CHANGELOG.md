@@ -1,3 +1,27 @@
+6.89.0 || 28.12.2026
+feat(appathon): **web10 Math** can mark a finished sheet on the student's own device (`appathon/learning/sheets/{answer,reader,reader.worker,app,progress,subject}.ts`). Zero `api/` changes (D60).
+- **Mark it for me**: after **I'm done**, LFM3-VL-2B reads each answer in the browser and code compares it with the key. What does not match is marked with what was read beside it, and a person can change any mark. After a correction only the redone questions are read again.
+- **Which writing counts**: the lowest line where the answer belongs, so a new answer under a crossed-out one is used.
+- **On the device**: the first use asks, then downloads about 1.3 GB from Hugging Face and jsDelivr, pinned to one revision. The writing is never uploaded. Needs WebGPU; without it, or if the reader fails, a person marks as before.
+- **Measured** on 120 pen-written numbers by 14 writers, half of them wrong on purpose: 118 read correctly in the browser, no wrong answer marked right, about a third of a second each. On three whole sheets, 6 of 6 wrong answers were caught and 3 of 44 right ones were misread and marked wrong. The model is never told the right answer: told, it passed 13 of 60 wrong ones.
+Not covered: children's handwriting, a real phone, and photos of paper sheets. LFM3-VL-2B's licence is free for commercial use only under $10M yearly revenue.
+Verified: `tsc --noEmit`, unit tests, learning site build, Playwright for Learning with a stand-in reader (no model download in CI), and the real reader in Chrome on an M3 Mac with desktop/375px screenshots.
+
+6.88.0 || 28.12.2026
+feat(appathon): finish the four operations in **web10 Math**, set sheets in a clearer typeface, and add students and progress to the one **web10 Learning** app (`appathon/learning/`). Zero `api/` changes (D60).
+- **Units M5–M10 (`math/src/{program,generate,shape,page}.ts`)**: adding and taking away two and three digits in columns, times tables to 12, multiplying by one and two digits, dividing facts, remainders and long division. 714 new sheets (1,314 in all), three more aptitude tests and six more unit tests. Worked examples show the method step by step; the answer key shows long-division and multiplying work. Later planned units are renumbered M11–M21.
+- **Type**: printed pages use Andika (OFL), made for beginning readers. Header text is larger, sums have even spacing with equals signs lined up, and long titles no longer reach the page code.
+- **One app (`sheets/{app,students,progress}.ts`)**: add students by first name, each with their own sheets and progress in both subjects; enter paper sheets by tapping the wrong answers; a progress page; names printed on sheets. Saved in one browser only.
+- **Answer keys everywhere**: Reading sheets and tests now have keys too. Packets print with answers, without, or answers alone, and any sheet or test can show its answers on screen (`?answers=1`).
+- `GENERATOR_VERSION` is 6 for both subjects, so work saved on earlier sheets is not shown.
+Verified: `tsc --noEmit`, unit tests (215), Playwright (12/12), and reviewed sheets, answer keys and desktop/tablet/375px screens. A real printer, a stylus and a student remain open.
+
+6.87.0 || 28.12.2026
+feat(appathon): give **web10 Learning** its full amount of practice back and print packets on landscape 8.5 × 11 paper (`appathon/learning/`). Zero `api/` changes (D60).
+- **Practice**: Math M1–M4 go from 282 to 600 sheets (55 sets) and Reading R1–R3 from 165 to 200, close to the first draft's practice per skill. Unit names, numbering and uneven set sizes stay our own. More steps between limits, more mixed sets, and no Math page appears more than twice in a set.
+- **Printing**: two sheets side by side on each face, backs swapped so they line up when flipped on the short edge, with a cut line. Four sheets use two papers plus one page of answers. The page is now the shape of half a Letter sheet, with taller answer boxes, on paper and on screen.
+- **Tests**: unit and aptitude tests spread over both sides when a unit has many sets; mixed pages say to look at each sign. `GENERATOR_VERSION` is 5, so work saved on earlier sheets is not shown.
+Verified: `tsc --noEmit`, unit tests (126), Playwright (10/10) including PDF paper size and front/back pairing, and reviewed PDFs and desktop/375px screenshots. A real printer remains open.
 6.86.5 || 28.12.2026
 fix(appathon): portal the shared web10 account menu to `document.body` and raise `.bar` stacking order so it always renders above game canvases/controls and never clips off-screen on mobile (`appathon/shared/{account.ts,account.css,play.css}`, `appathon/art/{art-toys/art-toys.css,voxel-painter/voxel-painter.css}`, `appathon/games/{web10-paintball/paintball.css,web10-worlds/web10-worlds.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 

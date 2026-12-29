@@ -5,7 +5,7 @@ import { PICTURES } from './pictures.ts'
 import { LETTER_WORDS, course, setOf, type ReadingSet } from './program.ts'
 
 /** Bump when any printed page would change. */
-export const GENERATOR_VERSION = 4
+export const GENERATOR_VERSION = 6
 
 /** `blank` items are for tests: the letters to write are left out instead of shown in gray. */
 export type Item =
@@ -78,7 +78,7 @@ function build(set: ReadingSet): Item[][] {
   if (rule.kind === 'alphabet') {
     const rows = [0, 5, 10, 15, 20].map((from) => ALPHABET.slice(from, from === 20 ? 26 : from + 5))
     return range(0, totalSides - 1).map((side) => rows.map((letters): Item => {
-      const count = side < 2 ? 2 : side < 4 ? 3 : side < 7 ? 4 : letters.length
+      const count = side < 3 ? 2 : side < 6 ? 3 : side < 10 ? 4 : letters.length
       return { kind: 'run', letters, trace: shuffle(range(0, letters.length - 1), random).slice(0, count).sort((a, b) => a - b) }
     }))
   }
@@ -90,7 +90,7 @@ function build(set: ReadingSet): Item[][] {
 
   const pass = (time: number, lines = rule.lines) => lines.map(({ text, trace, picture }): Item =>
     ({ kind: 'sentence', text, trace: time < 2 ? [trace[time]!] : inOrder(text, trace), picture }))
-  const deck = [...pass(0), ...pass(1), ...pass(2, shuffle(rule.lines, random))]
+  const deck = [...pass(0), ...pass(1), ...pass(2, shuffle(rule.lines, random)), ...pass(2, shuffle(rule.lines, random))]
   return range(0, totalSides - 1).map((side) => deck.slice(side * 3, side * 3 + 3))
 }
 

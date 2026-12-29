@@ -87,15 +87,16 @@ const STORIES: Line[][] = [
   [line('The kid has a nut.', 'nut', 'kid', 'kid'), line('The rat can see the nut.', 'see', 'rat', 'rat'), line('The rat has the nut.', 'has', 'nut', 'nut')],
 ]
 
+// `review` is how many sheets then mix every letter so far.
 // Straight strokes, round ones, curves & tails, humps, loops, slants, zigzags.
-const LETTER_GROUPS: Array<{ label: string; letters: string }> = [
-  { label: 'Straight strokes', letters: 'litj' },
-  { label: 'Round strokes', letters: 'ocae' },
-  { label: 'Curves & tails', letters: 'dgqs' },
-  { label: 'Humps & arches', letters: 'nmhr' },
-  { label: 'Loops & stems', letters: 'bpuf' },
-  { label: 'Slants', letters: 'vwxy' },
-  { label: 'Zigzags', letters: 'zk' },
+const LETTER_GROUPS: Array<{ label: string; letters: string; review: number }> = [
+  { label: 'Straight strokes', letters: 'litj', review: 1 },
+  { label: 'Round strokes', letters: 'ocae', review: 1 },
+  { label: 'Curves & tails', letters: 'dgqs', review: 2 },
+  { label: 'Humps & arches', letters: 'nmhr', review: 2 },
+  { label: 'Loops & stems', letters: 'bpuf', review: 3 },
+  { label: 'Slants', letters: 'vwxy', review: 3 },
+  { label: 'Zigzags', letters: 'zk', review: 6 },
 ]
 
 type Draft = Pick<ReadingSet, 'name' | 'detail' | 'sheets' | 'rule'>
@@ -118,27 +119,27 @@ const sounds = (name: string, detail: string, sheets: number, sets: string[][], 
 })
 
 export const UNITS: ReadingUnit[] = [
-  unit('R1', 'Letter Shapes & Sounds', LETTER_GROUPS.map(({ label, letters }, idx) => ({
+  unit('R1', 'Letter Shapes & Sounds', LETTER_GROUPS.map(({ label, letters, review }, idx) => ({
     name: `${label}: ${[...letters].join(' ')}`,
     detail: idx === LETTER_GROUPS.length - 1 ? 'then review all 26' : 'say the sound, trace the letter',
-    sheets: letters.length * 2 + (idx === LETTER_GROUPS.length - 1 ? 6 : 0),
+    sheets: letters.length * 2 + review,
     rule: { kind: 'letters', letters, known: LETTER_GROUPS.slice(0, idx).map((g) => g.letters).join('') },
   })), [everyLetter.slice(0, 13), everyLetter.slice(13)]),
   unit('R2', 'Sound Families', [
-    sounds('Short a', 'cat, hat, fan, man', 8, a1, []),
-    sounds('More short a', 'map, bag, sad', 8, a2, flat(a1)),
-    sounds('Short i', 'pig, pin, sit, six', 9, i, flat(a1, a2)),
-    sounds('Short o', 'pot, dog, fox, top', 9, o, flat(a1, a2, i)),
-    sounds('Short e', 'pen, net, bed', 8, e, flat(a1, a2, i, o)),
-    sounds('Short u', 'bug, sun, nut, bus', 9, u, flat(a1, a2, i, o, e)),
-    sounds('One sound changes', 'cat, cut, cot', 8, MIDDLES, flat(a1, a2, i, o, e, u)),
-    sounds('All short vowels', 'mixed review', 6, [], flat(a1, a2, i, o, e, u)),
+    sounds('Short a', 'cat, hat, fan, man', 10, a1, []),
+    sounds('More short a', 'map, bag, sad', 10, a2, flat(a1)),
+    sounds('Short i', 'pig, pin, sit, six', 11, i, flat(a1, a2)),
+    sounds('Short o', 'pot, dog, fox, top', 11, o, flat(a1, a2, i)),
+    sounds('Short e', 'pen, net, bed', 10, e, flat(a1, a2, i, o)),
+    sounds('Short u', 'bug, sun, nut, bus', 11, u, flat(a1, a2, i, o, e)),
+    sounds('One sound changes', 'cat, cut, cot', 9, MIDDLES, flat(a1, a2, i, o, e, u)),
+    sounds('All short vowels', 'mixed review', 8, [], flat(a1, a2, i, o, e, u)),
   ], [codes('R2', 8), codes('R2', 8)]),
   unit('R3', 'Alphabet & First Reading', [
-    { name: 'Alphabet order', detail: 'a to z in order', sheets: 5, rule: { kind: 'alphabet' } },
-    { name: 'Short phrases', detail: 'a red hen', sheets: 9, rule: { kind: 'lines', lines: PHRASES } },
-    { name: 'Short sentences', detail: 'The cat is sad.', sheets: 9, rule: { kind: 'lines', lines: SHORT } },
-    { name: 'Longer sentences', detail: 'The pig is in the tub.', sheets: 9, rule: { kind: 'lines', lines: LONGER } },
+    { name: 'Alphabet order', detail: 'a to z in order', sheets: 7, rule: { kind: 'alphabet' } },
+    { name: 'Short phrases', detail: 'a red hen', sheets: 11, rule: { kind: 'lines', lines: PHRASES } },
+    { name: 'Short sentences', detail: 'The cat is sad.', sheets: 11, rule: { kind: 'lines', lines: SHORT } },
+    { name: 'Longer sentences', detail: 'The pig is in the tub.', sheets: 11, rule: { kind: 'lines', lines: LONGER } },
     { name: 'Mini-stories', detail: 'three sentences each', sheets: 10, rule: { kind: 'stories', stories: STORIES } },
   ], [codes('R3', 5), codes('R3', 5)]),
 ]
