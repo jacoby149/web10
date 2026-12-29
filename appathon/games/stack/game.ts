@@ -1,4 +1,5 @@
 import { dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   BASE_SIZE,
   BLOCK_H,
@@ -49,6 +50,22 @@ function readMute(): boolean {
 
 let state = createStackState(readBest(), 26)
 let runStartBest = state.best
+
+registerShareProvider(() => {
+  const s = state.score
+  const best = Math.max(state.best, s)
+  return {
+    title: s > 0 ? `Height ${s} · Stack` : best > 0 ? `Best ${best} · Stack` : 'Stack',
+    description: s > 0 ? `Tower height ${s}${state.streak >= 2 ? ` · Perfect ×${state.streak}` : ''} · Best ${best}` : 'Minimalist isometric one-tap tower builder.',
+    url: location.href,
+    text: s > 0
+      ? `Stacked a tower ${s} high in Stack on web10! (Best: ${best})`
+      : best > 0
+        ? `My best tower in Stack is ${best}. Can you top it?`
+        : 'Playing Stack on web10 games!',
+    liveLabel: state.phase !== 'ready' ? 'My tower' : undefined,
+  }
+})
 let lastAt = performance.now()
 let popTimer: number | null = null
 

@@ -1,5 +1,6 @@
 import { canvasToThumb, registerGalleryAdapter } from '../../shared/gallery'
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   createHistory, floodFillPixels, hexToRgba, pushHistory, redoHistory, undoHistory,
   type HistoryStack, type PaintTool,
@@ -194,3 +195,10 @@ new ResizeObserver(fitPaper).observe(area)
 fitPaper()
 sync()
 console.info('[art-painter] ready', { width: canvas.width, height: canvas.height })
+registerShareProvider(() => ({
+  title: 'My painting · Painter',
+  description: 'A sheet of paper and a tray of paint on web10 art.',
+  url: location.href,
+  text: 'Painted this in Painter on web10 art!',
+  liveLabel: 'My painting',
+}))

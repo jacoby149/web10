@@ -4,10 +4,12 @@ import { initAccountButton } from './account'
 import { initGallery } from './gallery'
 import { initLeaderboard } from './leaderboard'
 import { registerStoreApp } from './register'
+import { initShare } from './share'
 
 registerStoreApp()
 initLeaderboard()
 initGallery()
+initShare()
 initAccountButton()
 
 const help = document.querySelector<HTMLDialogElement>('#help')

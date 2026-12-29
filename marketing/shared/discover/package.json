@@ -15,6 +15,7 @@
     "./hashtags": "./src/hashtags.ts",
     "./media-recovery": "./src/mediaRecovery.ts",
     "./drive-embed": "./src/DriveEmbed.tsx",
+    "./appathon-embed": "./src/AppathonEmbed.tsx",
     "./image": "./src/ReliableImage.tsx",
     "./video": "./src/ReliableVideo.tsx",
     "./source-controls": "./src/sourceControls.ts",

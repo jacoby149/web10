@@ -1,4 +1,5 @@
 import { dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   BIRD_VISUAL_R,
   BIRD_X,
@@ -68,6 +69,22 @@ interface Particle {
 const particles: Particle[] = []
 let state = createSkyFlapState(readNumber(BEST_KEY))
 let runStartBest = state.best
+
+registerShareProvider(() => {
+  const s = state.score
+  const best = Math.max(state.best, s)
+  return {
+    title: s > 0 ? `${s} · Sky Flap` : best > 0 ? `Best ${best} · Sky Flap` : 'Sky Flap',
+    description: s > 0 ? `Cleared ${s} pillar${s === 1 ? '' : 's'} · Best ${best}` : 'One-tap arcade flight through painted sky pillars.',
+    url: location.href,
+    text: s > 0
+      ? `Flew past ${s} pillar${s === 1 ? '' : 's'} in Sky Flap on web10! (Best: ${best})`
+      : best > 0
+        ? `My best in Sky Flap is ${best}. Can you beat it?`
+        : 'Playing Sky Flap on web10 games!',
+    liveLabel: state.phase !== 'ready' ? 'My flight' : undefined,
+  }
+})
 let acc = 0
 let lastAt = performance.now()
 let popTimer: number | null = null

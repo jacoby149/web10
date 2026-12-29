@@ -8,6 +8,7 @@ import { remarkHashtags } from './hashtags';
 import { parseEmbed, isEmbeddable } from './linkEmbeds';
 import { isUnfurlCandidate, unfurlEndpointHost } from './unfurl';
 import { DriveEmbed, driveFile } from './DriveEmbed';
+import { AppathonEmbed, parseAppathonLink } from './AppathonEmbed';
 import { UnfurlLink, YouTubeEmbed, VimeoEmbed } from './UnfurlLink';
 
 /**
@@ -101,6 +102,8 @@ export function MarkdownText({ text, className, onMentionClick, hashtagHref, onH
   const renderRichLink = (href: string, children: React.ReactNode): React.ReactNode => {
     const drive = driveFile(href);
     if (drive) return <DriveEmbed file={drive} />;
+    const appathon = parseAppathonLink(href);
+    if (appathon) return <AppathonEmbed link={appathon} />;
     const embed = parseEmbed(href);
     if (isEmbeddable(embed)) {
       return (

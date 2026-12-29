@@ -52,6 +52,7 @@ export default defineConfig({
       '@web10/discover/mentions': path.resolve(__dirname, '../shared/discover/src/mentions.ts'),
       '@web10/discover/hashtags': path.resolve(__dirname, '../shared/discover/src/hashtags.ts'),
       '@web10/discover/drive-embed': path.resolve(__dirname, '../shared/discover/src/DriveEmbed.tsx'),
+      '@web10/discover/appathon-embed': path.resolve(__dirname, '../shared/discover/src/AppathonEmbed.tsx'),
       '@web10/discover': path.resolve(__dirname, '../shared/discover/src/index.ts'),
     },
   },

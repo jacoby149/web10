@@ -8,6 +8,7 @@ import { isEmbeddable, parseEmbed } from '@/lib/linkEmbeds';
 import { isUnfurlCandidate } from '@/lib/unfurl';
 import { cn } from '@/lib/utils';
 import { DriveEmbed, driveFile } from '@web10/discover/drive-embed';
+import { AppathonEmbed, parseAppathonLink } from '@web10/discover/appathon-embed';
 import { remarkMentions } from '@web10/discover/mentions';
 import { remarkHashtags } from '@web10/discover/hashtags';
 import { Link, useInRouterContext } from 'react-router-dom';
@@ -122,6 +123,8 @@ function BodyLink({ href, children, density = 'full' }: { href?: string; childre
   if (topic) return <HashtagLink tag={topic[1]}>{children}</HashtagLink>;
   const drive = density === 'full' ? driveFile(href) : null;
   if (drive) return <DriveEmbed file={drive} />;
+  const appathon = density === 'full' ? parseAppathonLink(href) : null;
+  if (appathon) return <AppathonEmbed link={appathon} />;
   const embed = parseEmbed(href);
   if (embed && isEmbeddable(embed)) {
     return (

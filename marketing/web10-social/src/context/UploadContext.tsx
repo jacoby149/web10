@@ -53,12 +53,20 @@ function createIntent(row: SavedUpload): DeferredIntent {
 }
 function service(row: SavedUpload) { return row.draft.visibility === 'public' ? 'public_media' : 'media'; }
 
-/** `/feed?compose=1&url=…` lets another web10 app start a post. The person still reviews and posts it. */
+/** `/feed?compose=1&url=…&text=…` lets another web10 app start a post. The person still reviews and posts it. */
 export function sharedLink(value: string | null): string | undefined {
   try {
     const url = new URL(value ?? '');
     return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && url.href.length <= 2000 ? url.href : undefined;
   } catch { return undefined; }
+}
+
+/** Combines an optional safe short message with the shared URL for composer prefill. */
+export function sharedDraftText(urlValue: string | null, textValue: string | null): string | undefined {
+  const link = sharedLink(urlValue);
+  const cleanText = textValue ? textValue.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, 280) : '';
+  if (cleanText && link) return `${cleanText}\n\n${link}`;
+  return link || (cleanText || undefined);
 }
 
 export function UploadProvider({ children, sessionKey }: { children: ReactNode; sessionKey: string }) {
@@ -269,7 +277,7 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
   }, [sessionKey]);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get('compose') === '1' && currentUploadIdentity()) openComposer({ draftText: sharedLink(params.get('url')) });
+    if (params.get('compose') === '1' && currentUploadIdentity()) openComposer({ draftText: sharedDraftText(params.get('url'), params.get('text')) });
   }, [location.search, sessionKey]);
   useEffect(() => {
     const changed = () => {

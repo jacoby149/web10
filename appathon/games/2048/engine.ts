@@ -38,12 +38,29 @@ export interface Game2048State {
   lastMaxMerge: number
 }
 
+export interface MergeSource {
+  id: number
+  value: number
+  row: number
+  col: number
+}
+
+export interface MergeEvent {
+  fromA: MergeSource
+  fromB: MergeSource
+  toRow: number
+  toCol: number
+  newValue: number
+  resultId: number
+}
+
 export interface MoveResult {
   moved: boolean
   delta: number
   maxMerge: number
   reached2048: boolean
   gameOver: boolean
+  merges: MergeEvent[]
 }
 
 const MAX_UNDO = 12
@@ -116,7 +133,7 @@ export function hasMoves(size: BoardSize, tiles: readonly Tile[]): boolean {
 }
 
 export function slide(state: Game2048State, dir: Direction): MoveResult {
-  const emptyResult: MoveResult = { moved: false, delta: 0, maxMerge: 0, reached2048: false, gameOver: state.over }
+  const emptyResult: MoveResult = { moved: false, delta: 0, maxMerge: 0, reached2048: false, gameOver: state.over, merges: [] }
   if (state.over) return emptyResult
 
   const snapshot: Snapshot = {
@@ -142,6 +159,7 @@ export function slide(state: Game2048State, dir: Direction): MoveResult {
   let maxMerge = 0
   let reached2048 = false
   const nextTiles: Tile[] = []
+  const merges: MergeEvent[] = []
 
   const processLine = (coords: Array<[number, number]>): void => {
     const line: Tile[] = []
@@ -155,13 +173,20 @@ export function slide(state: Game2048State, dir: Direction): MoveResult {
       const [tr, tc] = coords[outIdx]!
       const nxt = line[i + 1]
       if (nxt && nxt.value === cur.value) {
-        // Merge nxt into cur so cur keeps identity and slides smoothly to target.
+        // Merge nxt into cur so cur keeps identity while exposing both sources for smooth slide-to-merge animation.
         const val = cur.value * 2
-        if (cur.row !== tr || cur.col !== tc || nxt.row !== tr || nxt.col !== tc) moved = true
         moved = true
         delta += val
         if (val > maxMerge) maxMerge = val
         if (val === 2048 && !state.won) reached2048 = true
+        merges.push({
+          fromA: { id: cur.id, value: cur.value, row: cur.row, col: cur.col },
+          fromB: { id: nxt.id, value: nxt.value, row: nxt.row, col: nxt.col },
+          toRow: tr,
+          toCol: tc,
+          newValue: val,
+          resultId: cur.id,
+        })
         nextTiles.push({ id: cur.id, value: val, row: tr, col: tc, merged: true })
         i += 1
       } else {
@@ -204,6 +229,7 @@ export function slide(state: Game2048State, dir: Direction): MoveResult {
     maxMerge,
     reached2048,
     gameOver: state.over,
+    merges,
   }
 }
 

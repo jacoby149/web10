@@ -9,6 +9,19 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="web10 games" />
+    <meta property="og:title" content="Web10 Worlds · web10 games" />
+    <meta property="og:description" content="An endless world of biomes, a bag of blocks and eight wands." />
+    <meta property="og:url" content="https://games.web10.app/games/web10-worlds/" />
+    <meta property="og:image" content="https://games.web10.app/games/web10-worlds/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Web10 Worlds cover artwork" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Web10 Worlds · web10 games" />
+    <meta name="twitter:description" content="An endless world of biomes, a bag of blocks and eight wands." />
+    <meta name="twitter:image" content="https://games.web10.app/games/web10-worlds/og-image.png" />
     <title>Web10 Worlds · web10 games</title>
     <link rel="stylesheet" href="../../shared/play.css" />
     <link rel="stylesheet" href="./web10-worlds.css" />
@@ -41,6 +54,10 @@
 
     <div class="names" id="names" aria-hidden="true"></div>
     <button class="shot-back" id="screenshot-back" type="button" hidden>Back to menu</button>
+    <div class="embed-badge" id="embed-badge" hidden>
+      <div class="embed-info"><strong id="embed-title">Web10 Worlds</strong><span id="embed-meta"></span></div>
+      <a id="embed-open" target="_blank" rel="noopener noreferrer">Open full world →</a>
+    </div>
     <div class="hud" id="hud">
       <p class="here" id="here" role="status"></p>
       <section class="chat-hud" id="chat-dialog" aria-label="World chat">
@@ -149,7 +166,7 @@
         <label class="open" id="discover-row"><span><strong>List in public worlds</strong><small id="discover-note">Off. Hidden from Explore.</small></span><input type="checkbox" role="switch" id="discover-open" /></label>
       </div>
       <p id="invite-problem" role="alert"></p>
-      <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn" id="invite-done" type="button">Done</button></div>
+      <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn sun" id="invite-share" type="button">Share to Social</button><button class="btn" id="invite-done" type="button">Done</button></div>
     </dialog>
     <dialog id="portal-dialog" aria-labelledby="portal-title">
       <h2 id="portal-title">Place portal</h2>
@@ -185,6 +202,7 @@
       <h2 id="pause-title">Game menu</h2>
       <div class="pause-menu">
         <button class="btn sun" id="resume-game" type="button">Back to game</button>
+        <button class="btn" id="pause-share" type="button">Share to web10 Social</button>
         <button class="btn" id="pause-screenshot" type="button">Screenshot mode</button>
         <button class="btn" id="pause-wands" type="button">Inventory &amp; wands</button>
         <button class="btn" id="pause-worlds" type="button">My worlds</button>
