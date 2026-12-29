@@ -80,7 +80,7 @@ try {
       assert.equal(await brand.getByText('social', { exact: true }).isVisible(), true);
       assert.equal(await brand.locator(`[data-brand-variant="${mode === 'dark' ? 'white' : 'dark'}"]`).isVisible(), true);
       const mark = page.getByTestId('social-conversation-illustration');
-      assert.equal(await mark.getAttribute('src'), '/social-conversation-pair-blue.png');
+      assert.equal(await mark.getAttribute('src'), '/social-group.png');
       assert.deepEqual(await mark.evaluate(el => {
         const css = getComputedStyle(el);
         return [el.naturalWidth, css.width, css.height, css.borderTopLeftRadius];

@@ -543,7 +543,7 @@ lockup: canonical keys (white on Dark, dark ink on Light), `web10` with the
 theme’s blue `10`, then lowercase `social` in the same upright display face,
 size and weight as `web10`. Keep the lockup and all controls on one line on
 narrow phones. The square catalog/install icon uses pale blue keys on black
-without lettering; the two-person artwork remains an illustration on Join.
+without lettering; Join shows three friends from the App Store cover as a small illustration.
 
 Video sound (operator correction, 27.11.2026): muted on a fresh load or reload,
 one in-memory video mute choice across Posts/Video/Shorts and shared video
@@ -1011,10 +1011,11 @@ canvas (`#2b2f32`), archive slate cards (`#33363b`), raised slate (`#424950`),
 light gray secondary text (`#cbcbcb`), and the hero's sky accent (`#87ceeb`).
 The startup browser tint matches the resolved canvas. Keep the fractal on `/`
 only; interior reading surfaces use flat colors. Shared marketing prose and
-controls use Jost; code keeps its mono face. Social's listing and canonical
-detail use the pink-and-blue pair on a solid blue tile in both themes. The
-tile crops through both figures below the waist, before the woman's legs
-show. Social’s top bar is wordmark-only. Hub keeps the original
+controls use Jost; code keeps its mono face. Social's cover is a flat group
+photo post in front of video and music cards, with a “Band practice!” message,
+on `#0467f2`. It matches the Drive and Ink covers. Don't use a man-and-woman
+pair or hearts for Social: it reads as a dating app. Sources:
+[brand/social-cover](brand/social-cover/README.md). Social’s top bar is wordmark-only. Hub keeps the original
 `/brand/icon-192.png`: white keys on near-black (`#09090b`), not cobalt.
 Other apps retain their artwork. App icons and the social, authenticator, and
 standalone demo interfaces do not inherit the marketing palette.
