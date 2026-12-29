@@ -115,6 +115,9 @@ def test_custom_theme_renders_safe_css_custom_properties(client):
         {"brand_tagline": "x" * 161},
         {"brand_nav_labels": {"unknown_tab": "Oops"}},
         {"brand_nav_labels": {"people": "x" * 25}},
+        {"app_settings": {"Bad App": {}}},
+        {"app_settings": {"web10-social": ["not", "an", "object"]}},
+        {"app_settings": {"web10-social": {"x": "y" * 20_000}}},
     ],
 )
 def test_config_update_rejects_invalid_theme_inputs(client, admin_token, bad_update):
@@ -167,3 +170,13 @@ def test_config_update_accepts_valid_theme_fields(client, admin_token):
         assert saved["brand_tagline"] == "Torah lectures and community."
         assert saved["brand_banner"] == "Today's learning preview"
         assert saved["brand_nav_labels"] == {"people": "Speakers", "video": "Shiurim"}
+
+
+def test_app_settings_are_served_without_being_interpreted(client):
+    saved = {"web10-social": {"surfaces": ["posts"], "anything": {"nested": [1, None]}}}
+    with patch("app.services.config.get_config", return_value={"app_settings": saved}):
+        first = client.get("/theme")
+    assert first.json()["app_settings"] == saved
+    with patch("app.services.config.get_config", return_value={"app_settings": {"BAD ID": {}}}):
+        broken = client.get("/theme")
+    assert broken.json()["app_settings"] == {} and broken.headers["etag"] != first.headers["etag"]

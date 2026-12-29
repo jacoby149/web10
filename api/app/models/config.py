@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.services.theme import (
+    validate_app_settings,
     validate_fonts,
     validate_logo_url,
     validate_nav_labels,
@@ -92,6 +93,8 @@ class ConfigUpdate(BaseModel):
     theme_light: dict[str, str] | None = None
     theme_dark: dict[str, str] | None = None
     theme_fonts: dict[str, str] | None = None
+    # Public per-app settings, served by GET /theme. Never put secrets here.
+    app_settings: dict[str, dict] | None = None
     token_expire_minutes: int | None = None
     admins: list[str] | None = None
 
@@ -129,6 +132,11 @@ class ConfigUpdate(BaseModel):
         if v is None:
             return None
         return validate_nav_labels(v)
+
+    @field_validator("app_settings")
+    @classmethod
+    def _check_app_settings(cls, v: dict[str, dict] | None):
+        return None if v is None else validate_app_settings(v)
 
     @field_validator("theme_light", "theme_dark")
     @classmethod

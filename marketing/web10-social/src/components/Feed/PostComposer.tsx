@@ -1,4 +1,4 @@
-import { composerKindChoices, isTorahProfile, type ContentKind } from '@/lib/contentProfile';
+import { composerKindChoices, usesContentKinds, type ContentKind } from '@/lib/contentProfile';
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { ReliableImage } from '@web10/discover/image';
 import { ReliableVideo } from '@web10/discover/video';
@@ -618,14 +618,14 @@ export default function PostComposer({
   // Music tab and the author's profile Music section.
   const [markAsMusic, setMarkAsMusic] = useState(false);
   const [markAsPodcast, setMarkAsPodcast] = useState(false);
-  const torahMode = isTorahProfile();
+  const usesKinds = usesContentKinds();
   const hasAudioMedia = mediaItems.some((m) => m.isAudio);
   const hasVideoMedia = mediaItems.some((m) => m.isVideo);
   const kindMediaType: 'audio' | 'video' | null = hasAudioMedia ? 'audio' : hasVideoMedia ? 'video' : null;
   const [contentKind, setContentKind] = useState<ContentKind>('shiur');
-  const effectiveContentKind: ContentKind | undefined = torahMode && kindMediaType
-    ? (kindMediaType === 'audio' ? (contentKind === 'music' ? 'music' : 'shiur') : (contentKind === 'general' ? 'general' : 'shiur'))
-    : undefined;
+  // A pick that does not apply to this media type falls back to the first that does.
+  const kindChoices = kindMediaType ? composerKindChoices(kindMediaType) : [];
+  const effectiveContentKind: ContentKind | undefined = (kindChoices.find((choice) => choice.value === contentKind) ?? kindChoices[0])?.value;
   const contentKindId = useId();
   const podcastEligible = mediaItems.length === 1 && (mediaItems[0].isAudio || mediaItems[0].isVideo);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1403,10 +1403,10 @@ export default function PostComposer({
         mediaItems[0].height > 0 &&
         mediaItems[0].width < mediaItems[0].height;
       // A music track (music.md): on default profile, auto-tag single audio as music.
-      // On the torah profile, the composer's content kind selector decides (`shiur` vs `music` vs `general`).
-      const isMusic = !torahMode && mediaItems.length === 1 && mediaItems[0].isAudio;
+      // When the node uses content kinds, the composer's content kind selector decides (`shiur` vs `music` vs `general`).
+      const isMusic = !effectiveContentKind && mediaItems.length === 1 && mediaItems[0].isAudio;
       const hasVideo = mediaItems.some((m) => m.isVideo);
-      const isMarkedMusic = !torahMode && markAsMusic && hasVideo;
+      const isMarkedMusic = !effectiveContentKind && markAsMusic && hasVideo;
       const composerTags: string[] = [];
       if ((isShort && !cropOnly) || (cropMediaId && cropTarget === 'shorts')) composerTags.push('short');
       if (isPodcast) composerTags.push('podcast');
@@ -1656,10 +1656,10 @@ export default function PostComposer({
                 </div>
               )}
 
-              {torahMode && kindMediaType && !isEditing && !repostingTo && (
+              {kindChoices.length > 0 && !isEditing && !repostingTo && (
                 <fieldset disabled={posting || uploading} className="mt-3 rounded-lg border border-border bg-surface px-3 pb-2" data-testid="content-kind-selector">
                   <legend className="px-1 text-sm font-medium text-foreground">Content kind</legend>
-                  {composerKindChoices(kindMediaType).map((choice) => (
+                  {kindChoices.map((choice) => (
                     <label key={choice.value} className="flex min-h-11 cursor-pointer items-center gap-2 px-1 py-1">
                       <input
                         type="radio"
@@ -1684,7 +1684,7 @@ export default function PostComposer({
                   sets the same `music` tag the audio flow sets, so the post
                   appears in the Music tab and the author's profile Music
                   section. No audio file, album art, or metadata required. */}
-              {!torahMode && mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
+              {!usesKinds && mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
                 <label className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface p-3 cursor-pointer select-none" data-testid="mark-as-music-toggle">
                   <input
                     type="checkbox"

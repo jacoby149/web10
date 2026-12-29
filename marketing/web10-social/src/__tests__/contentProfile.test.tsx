@@ -7,7 +7,7 @@ import {
   audioCardLabel,
   audioKindTag,
   composerKindChoices,
-  isTorahProfile,
+  usesContentKinds,
   resolveContentKind,
 } from '@/lib/contentProfile';
 import { listeningPath, listeningTag, musicTrackFromPost } from '@/data/musicTrack';
@@ -64,13 +64,15 @@ describe('contentProfile & content kind helpers (Part 1)', () => {
     expect(audioCardLabel(musicPost)).toBe('Music');
     expect(audioKindTag(musicPost)).toBe('#music');
     expect(audioKindTag(generalPost)).toBeUndefined();
+    expect(composerKindChoices('audio')).toEqual([]);
+    vi.stubEnv('VITE_CONTENT_PROFILE', 'torah');
     expect(composerKindChoices('audio').map((c) => c.value)).toEqual(['shiur', 'music']);
     expect(composerKindChoices('video').map((c) => c.value)).toEqual(['shiur', 'general']);
   });
 
   it('places only portrait videos on Shorts under the torah profile, whatever their duration', () => {
     vi.stubEnv('VITE_CONTENT_PROFILE', 'torah');
-    expect(isTorahProfile()).toBe(true);
+    expect(usesContentKinds()).toBe(true);
     const clip = (width: number, height: number, duration_seconds: number, tags = ['short', 'shiur']): PostRecord => ({
       _id: 'clip',
       created_at: '',

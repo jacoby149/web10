@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink, HardDrive, Headphones } from 'lucide-react';
-import { isTorahProfile } from '@/lib/contentProfile';
+import { getSocialSettings, type Surface } from '@/lib/socialSettings';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getWapi } from '@/data/wapi';
@@ -60,8 +60,10 @@ const shortsItem = { path: '/shorts', icon: Clapperboard, label: 'Shorts', testI
 const shiurimItem = { path: '/shiurim', icon: Headphones, label: 'Shiurim', testId: 'nav-shiurim' };
 const musicItem = { path: '/music', icon: Music, label: 'Music', testId: 'nav-music' };
 const podcastsPath = '/podcasts';
-// One consumption dock for signed-in and signed-out readers; never fork its order.
-const bottomNavItems = [feedItem, videoItem, shortsItem, musicItem];
+const podcastsItem = { path: podcastsPath, icon: Mic, label: 'Podcasts', testId: 'nav-podcasts' };
+const surfaceItems: Record<Surface, typeof feedItem> = {
+  posts: feedItem, video: videoItem, shorts: shortsItem, shiurim: shiurimItem, music: musicItem, podcasts: podcastsItem,
+};
 const peopleItem = { path: '/people', icon: Users, label: 'People', testId: 'nav-people' };
 const messagesItem = { path: '/messages', icon: MessageSquare, label: 'Messages', testId: 'nav-messages' };
 // The profile nav item shows the user's name/username (not the word "Profile")
@@ -145,12 +147,13 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // session state used by its routes; direct Layout tests fall back to a token.
   const isAnon = isAnonProp ?? !token;
   const profilePath = token ? `/u/${token.username}` : '/video';
-  const torahMode = isTorahProfile();
-  const primaryFeedItem = torahMode ? { ...feedItem, label: 'Feed' } : feedItem;
-  const activeBottomNavItems = torahMode ? [primaryFeedItem, videoItem, shortsItem, shiurimItem] : bottomNavItems;
-  const surfaceNavItems = torahMode
-    ? [primaryFeedItem, videoItem, shortsItem, shiurimItem, musicItem]
-    : [feedItem, videoItem, shortsItem, musicItem];
+  const nodeTheme = useNodeTheme();
+  const surfaces = getSocialSettings().surfaces.map((surface) => surfaceItems[surface]);
+  // Phones: the first four are the dock (one order for everyone), the rest sit
+  // in More. Desktop: all in the sidebar except Podcasts, which stays in More.
+  const activeBottomNavItems = surfaces.slice(0, 4);
+  const moreSurfaces = surfaces.slice(4);
+  const surfaceNavItems = surfaces.filter((item) => item !== podcastsItem);
   // Desktop retains its existing People-first public sidebar.
   const anonSidebarNavItems = [peopleItem, ...surfaceNavItems];
   // Signed-in: Profile at the top, then the pyramid (People, Posts/Feed, Video,
@@ -202,14 +205,16 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // | Analytics) is the section switcher — so the row highlights on ANY
   // /monetize section, not just the default.
   const isMonetize = pathname === '/monetize';
-  const { navLabels } = useNodeTheme();
+  const { navLabels } = nodeTheme;
   const displayNavLabel = (path: string, fallback: string) => {
     const key = path === '/people' ? 'people'
       : path === '/feed' ? 'posts'
         : path === '/video' ? 'video'
           : path === '/shorts' ? 'shorts'
             : path === '/music' ? 'music'
-              : '';
+              : path === '/shiurim' ? 'shiurim'
+                : path === podcastsPath ? 'podcasts'
+                  : '';
     return (key && navLabels[key]) || fallback;
   };
 
@@ -449,12 +454,12 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     {nodeSettingsItem.label}
                   </button>
                 )}
-                {!torahMode && (
+                {surfaces.includes(podcastsItem) && (
                   <button type="button" role="menuitem" data-testid="nav-podcasts-desktop"
                     aria-current={isActive(podcastsPath) ? 'page' : undefined}
                     onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
                     className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                    <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
+                    <Mic className="h-5 w-5" strokeWidth={1.75} />{displayNavLabel(podcastsPath, 'Podcasts')}
                   </button>
                 )}
                 <MoreDriveLink menu />
@@ -821,20 +826,13 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   <Users className="w-5 h-5" strokeWidth={1.75} />
                   {displayNavLabel(peopleItem.path, peopleItem.label)}
                 </button>
-                {torahMode && (
-                  <button type="button" data-testid="nav-music-mobile" onClick={() => go(musicItem.path)}
-                    aria-current={isActive(musicItem.path) ? 'page' : undefined}
-                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(musicItem.path) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                    <Music className="h-5 w-5" strokeWidth={1.75} />Music
+                {moreSurfaces.map(({ path, icon: Icon, label, testId }) => (
+                  <button key={path} type="button" data-testid={`${testId}-mobile`} onClick={() => go(path)}
+                    aria-current={isActive(path) ? 'page' : undefined}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(path) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                    <Icon className="h-5 w-5" strokeWidth={1.75} />{displayNavLabel(path, label)}
                   </button>
-                )}
-                {!torahMode && (
-                  <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
-                    aria-current={isActive(podcastsPath) ? 'page' : undefined}
-                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                    <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
-                  </button>
-                )}
+                ))}
                 <MoreDriveLink />
                 {/* Messages keeps its route/unread indicator, outside the primary dock. */}
                 {!isAnon && <button

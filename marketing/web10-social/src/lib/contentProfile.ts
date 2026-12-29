@@ -1,28 +1,23 @@
-// Content profile & content-kind helpers (client-side only; zero node surface, D60).
+// Content-kind helpers (client-side only; zero node surface, D60).
 //
-// The shared web10-social bundle serves both social.web10.app (default profile)
-// and partner-branded deployments such as torah.web10.app (VITE_CONTENT_PROFILE=torah).
-// On the torah profile:
-//   - Nav order: Feed, Video, Shorts, Shiurim, Music (Music secondary).
-//   - Media posts carry content_kind: 'shiur' | 'music' | 'general' (default 'shiur').
-//   - Shorts and Video split by orientation, exactly as on the default profile:
-//     portrait (height > width) is a Short, landscape and square are Video.
+// A node whose operator turns kinds on (Node Settings, Content) asks authors what
+// a media post is: 'shiur', 'music' or 'general'.
 //   - Shiurim is every post whose kind is 'shiur' (audio + video).
 //   - Music is every post whose kind is 'music', and nothing else.
+//   - Shorts and Video split by orientation on every node: portrait
+//     (height > width) is a Short, landscape and square are Video.
 
-export type ContentKind = 'shiur' | 'music' | 'general';
-export type ContentProfile = 'default' | 'torah';
+import { getSocialSettings, type ContentKind } from './socialSettings';
+
+export type { ContentKind };
 
 export function parseContentKind(value: unknown): ContentKind | undefined {
   return value === 'shiur' || value === 'music' || value === 'general' ? value : undefined;
 }
 
-export function getContentProfile(): ContentProfile {
-  return import.meta.env.VITE_CONTENT_PROFILE === 'torah' ? 'torah' : 'default';
-}
-
-export function isTorahProfile(): boolean {
-  return getContentProfile() === 'torah';
+/** Does this node ask authors for a content kind? */
+export function usesContentKinds(): boolean {
+  return getSocialSettings().kinds.length > 0;
 }
 
 /** Resolve the effective content kind from the explicit field, falling back to machine tags. */
@@ -57,14 +52,13 @@ export function audioKindTag(
 
 /** Allowed composer choices for the content kind selector. */
 export function composerKindChoices(mediaType: 'audio' | 'video'): { value: ContentKind; label: string; hint: string }[] {
-  if (mediaType === 'audio') {
-    return [
-      { value: 'shiur', label: 'Shiur', hint: 'Appears in Shiurim and Feed with #shiur' },
-      { value: 'music', label: 'Music', hint: 'Appears in Music and Feed with #music' },
-    ];
-  }
-  return [
+  const { kinds } = getSocialSettings();
+  const choices: { value: ContentKind; label: string; hint: string }[] = mediaType === 'audio' ? [
+    { value: 'shiur', label: 'Shiur', hint: 'Appears in Shiurim and Feed with #shiur' },
+    { value: 'music', label: 'Music', hint: 'Appears in Music and Feed with #music' },
+  ] : [
     { value: 'shiur', label: 'Shiur', hint: 'Appears in Shiurim as well as Video or Shorts' },
     { value: 'general', label: 'General', hint: 'Appears in Video or Shorts, not Shiurim' },
   ];
+  return choices.filter((choice) => kinds.includes(choice.value));
 }
