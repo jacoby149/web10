@@ -1,3 +1,8 @@
+6.95.0 || 29.12.2026
+feat(node): `ADMIN_ACT_AS_ANYONE` decides whether a node allows acting as other accounts (`api/app/settings.py`, `api/app/v3/services/identities.py`).
+- **Off by default**, so web10.app never allows it, even if an account holds the identity grant.
+- **Demo nodes set it to `true`.** Add it to the TorahAnytime demo's env file before deploying this version, or the `demo` account loses its account switcher until it is set.
+
 6.94.1 || 29.12.2026
 fix(node): stop a connected app's token from acting as the whole account (`api/app/v3/endpoints/auth_helper.py`, `api/app/services/auth.py`).
 - **The hole:** an approved assistant could change your recovery email or phone, use admin settings if you are an admin, approve other apps, and manage your groups.

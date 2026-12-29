@@ -1,6 +1,9 @@
 """The node identity grant: each abuse is attempted and must be denied."""
 
 import json
+import os
+import subprocess
+import sys
 
 import jwt
 import pytest
@@ -90,6 +93,7 @@ def node(monkeypatch):
     }
     for name, value in patches.items():
         monkeypatch.setattr(ch, name, value)
+    monkeypatch.setattr(settings, "ADMIN_ACT_AS_ANYONE", True)
     monkeypatch.setattr(documents, "_moderate_post", lambda *a: None)
     return n
 
@@ -185,3 +189,22 @@ def test_unknown_accounts_and_foreign_principals_are_refused(node):
 
 def test_the_property_table_is_closed_to_app_queries():
     assert "account_properties" in RAW_TABLES
+
+
+def test_a_stored_grant_does_nothing_unless_the_node_is_a_demo(node, monkeypatch):
+    monkeypatch.setattr(settings, "ADMIN_ACT_AS_ANYONE", False)
+    denied(post)
+    denied(lambda: documents.delete_document(request(), DeleteDocument(token=token(), doc_id="p1", author_as="rabbi")))
+    assert not (node.inserted or node.deleted)
+
+
+@pytest.mark.parametrize(
+    "value,expected", [(None, False), ("false", False), ("FALSE", False), ("0", False), ("", False), ("true", True)]
+)
+def test_only_an_explicit_yes_turns_the_switch_on(value, expected):
+    env = {k: v for k, v in os.environ.items() if k != "ADMIN_ACT_AS_ANYONE"}
+    if value is not None:
+        env["ADMIN_ACT_AS_ANYONE"] = value
+    code = "import app.settings as s; print(s.ADMIN_ACT_AS_ANYONE is True, bool(s.ADMIN_ACT_AS_ANYONE))"
+    result = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    assert result.stdout.split()[-2:] == [str(expected)] * 2

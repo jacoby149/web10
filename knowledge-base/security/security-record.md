@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Identity grant is off unless the node is a demo (`ADMIN_ACT_AS_ANYONE`, 29.12.2026) — bounded local change, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` put the whole identity grant behind a node setting that defaults to off, checked in the one function that reads the grant (`identities.grant_of`). A stored grant does nothing while it is off. Only `true`, `1` or `yes` turns it on; the settings loader, which copies env values as text and would have treated `false` as on, skips it. Covered in `test_identity_grant.py`, including a fresh process per value. Independent review and rollout remain OPEN.
+
 ## Connected-app token confinement (all token endpoints, 29.12.2026) — bounded local repair, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` found that a token carrying `client_id` (D92) was limited by its contract only on document, query and resumable-upload routes. Everywhere else it passed as the person. Replayed before the fix: it changed and marked verified the recovery email and phone, used admin routes when the person was an admin, approved another app for itself, and managed groups, media and blocks. After: `user()` and `principal()` in `api/app/v3/endpoints/auth_helper.py` refuse it with 403 unless the endpoint opts in, `check_admin` refuses it, and opted-in endpoints read the client and contract live, so disconnecting works on the next request. Opted in: documents, query, the caller's own group list and the people directory. `test_delegated_confinement.py`: 15 of 21 cases failed before, all pass after. Behavior change: an active delegated token can no longer mint authorization codes. Not covered: `/certify`, `/ice` and `/analytics/identity`, which expose no account changes. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
