@@ -5,7 +5,7 @@ Small-step sheets to print, or to write on by hand on screen.
 - [`math/`](math/README.md): numbers, adding and taking away
 - [`reading/`](reading/README.md): letters, sounds and first sentences
 - `sheets/`: what both use. `coach.ts` draws the front of the app, `record.ts` keeps results,
-  `plan.ts` picks the next sheet, `stats.ts` works out progress, `cloud.ts` saves to web10,
+  `plan.ts` sets each one- or two-week plan, `stats.ts` works out progress, `cloud.ts` saves to web10,
   and `app.ts` handles writing, checking and printing
 
 The method, every level, decisions and roadmap are in the

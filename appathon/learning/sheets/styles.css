@@ -69,8 +69,8 @@ dialog label { margin-top: 16px; }
 .results td:not(:nth-child(2)) { white-space: nowrap; }
 .results td a { white-space: nowrap; font-weight: 600; }
 .results td span { color: var(--color-muted-foreground); font-size: 0.8125rem; }
-.results [data-said="Again"], .results [data-said="Easier"], .results [data-said="Practice"] { color: var(--color-warning); }
-.results [data-said="Move on"], .results [data-said="Passed"] { color: var(--color-success); }
+.results [data-said="Shaky"], .results [data-said="Practice"] { color: var(--color-warning); }
+.results [data-said="Solid"], .results [data-said="Passed"] { color: var(--color-success); }
 
 /* The whole curriculum */
 .home > section { margin-top: 32px; }

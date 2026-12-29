@@ -10,14 +10,14 @@ import { drawAptitude, drawPath, type UnitProgress } from './curriculum.ts'
 import { PAGE, type Rect } from './frame.ts'
 import { PEN_WIDTH, erase, strokePath, type Stroke } from './ink.ts'
 import { PASS, place } from './placement.ts'
-import { nameOf, planFor, reason, repeats, upcoming } from './plan.ts'
+import { nameOf, planFor, reason, shaky, upcoming } from './plan.ts'
 import { finishCheck, load, newWork, questionKey, save, totalQuestions, type Attempt, type Work } from './progress.ts'
 import { DOWNLOAD, canRead, chooseReader, readNumbers, readerChoice, stopReader } from './reader.ts'
 import { canSpeak, hush, say } from './speech.ts'
 import { startCloud, sync } from './cloud.ts'
 import { addToLog, newId, readLog, type Entry } from './record.ts'
 import { doneOn } from './stats.ts'
-import { chooseStudent, currentStudent, dailyOf, escapeHtml, students, type Student } from './students.ts'
+import { chooseStudent, currentStudent, escapeHtml, students, type Student } from './students.ts'
 import type { Subject } from './subject.ts'
 
 const root = document.querySelector<HTMLElement>('#root')!
@@ -48,7 +48,7 @@ function route(): void {
   const params = new URLSearchParams(location.search)
   const asked = params.get('student')
   if (asked && students().some((s) => s.id === asked)) chooseStudent(asked)
-  const packet = params.get('print') === 'today' ? upcoming(subject.course, subject.key, log(), Number(params.get('n')) || 1) : null
+  const packet = params.get('print') === 'today' ? upcoming(planNow(), Number(params.get('n')) || 1, subject.course) : null
   const print = packet?.[0] ?? subject.course.parseSheet(params.get('print'))
   const sheet = subject.course.parseSheet(params.get('sheet'))
   document.body.dataset.view = print ? 'print' : sheet ? 'sheet' : 'home'
@@ -85,12 +85,12 @@ function record(entry: Entry): void {
 }
 
 type State = 'again' | 'done' | 'started' | 'new'
-const STATE_LABEL: Record<State, string> = { again: 'do again', done: 'finished', started: 'started', new: 'not started' }
+const STATE_LABEL: Record<State, string> = { again: 'was tricky', done: 'finished', started: 'started', new: 'not started' }
 
 function stateOf(ref: SheetRef, last = latest()): State {
   const set = subject.course.setOf(ref)!
   const entry = last.get(sheetId(ref))
-  if (entry) return repeats(entry, set, 1) ? 'again' : 'done'
+  if (entry) return shaky(entry, set) ? 'again' : 'done'
   const work = load(subject, ref)
   return work && (work.ink.p1.length || work.ink.p2.length) ? 'started' : 'new'
 }
@@ -423,25 +423,23 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     const attempt = work.history.at(-1)!
     if (set.test) return drawTestResult(panel, attempt)
     const plan = guided()
-    const here = plan.now && sheetId(plan.now) === id
-    const daily = dailyOf(student, subject.key)
+    const target = plan.now
+    const { daily } = plan.pace
     const done = doneOn(log(), subject.key)
     const enough = student && done >= daily
-    const following = subject.course.nextSheet(ref)
-    const nextLink = plan.now && !here ? `<a class="button ${enough ? 'quiet' : 'primary'}" data-go href="?sheet=${sheetId(plan.now)}&go=1${byPaper ? '&paper=1' : ''}">${enough ? 'One more' : 'Next sheet'}</a>` : ''
+    const inPlan = plan.items.some((i) => i.done)
+    const tricky = shaky({ ...attempt, id: '', kind: 'result', subject: subject.key, sheet: id }, set)
+    // The last sheet of a plan opens the next one straight away.
+    const ended = !inPlan && !plan.testing && plan.review !== null
+    const nextLink = target ? `<a class="button ${enough ? 'quiet' : 'primary'}" data-go href="?sheet=${sheetId(target)}&go=1${byPaper ? '&paper=1' : ''}">${enough ? 'One more' : 'Next sheet'}</a>` : ''
     panel.innerHTML = `
-      <div><h2>${here ? 'Good work. Once more to make it easy' : enough ? `Done for today${student ? `, ${escapeHtml(student.name)}` : ''}!` : 'Nice work!'}</h2>
+      <div><h2>${ended ? 'That’s the whole plan done!' : enough ? `Done for today${student ? `, ${escapeHtml(student.name)}` : ''}!` : 'Nice work!'}</h2>
       <p><b>${attempt.right} of ${attempt.total}</b> right first time${set.minutes && attempt.ms ? ` · <b>${clock(attempt.ms)}</b> · goal ${set.minutes.join('–')} min` : ''}</p>
-      <p>${plan.now && !here ? `Next: ${nameOf(subject.course, plan.now)}.${plan.why === 'next' ? '' : ` ${reason(plan)}.`}` : ''}${student ? ` ${Math.min(done, daily)} of ${daily} done today.` : ''}</p></div>
-      <div class="steps">${answersButton()}<button class="button ${here && !enough ? 'primary' : 'quiet'}" id="again">Do it again</button>
-        ${here && following ? '<button class="button quiet" id="skip">Move on anyway</button>' : nextLink}
-        ${enough ? `<a class="button primary" href="${homeOf(student)}">See progress</a>` : ''}</div>`
-    panel.dataset.done = String(Boolean(enough && !here))
+      <p>${ended ? 'The next plan is ready, with anything tricky brought back.' : tricky ? 'A tricky one, and now it’s all correct. We’ll look at it again when this plan ends.' : target ? `Next: ${nameOf(subject.course, target)}.` : ''}${student ? ` ${Math.min(done, daily)} of ${daily} done today.` : ''}</p></div>
+      <div class="steps">${answersButton()}<button class="button quiet" id="again">Do it again</button>${ended ? '' : nextLink}
+        ${ended || enough ? `<a class="button primary" href="${homeOf(student)}">${ended ? 'See the next plan' : 'See progress'}</a>` : ''}</div>`
+    panel.dataset.done = String(Boolean(ended || enough))
     panel.querySelector('#again')!.addEventListener('click', startOver)
-    panel.querySelector('#skip')?.addEventListener('click', () => {
-      record({ id: newId(), kind: 'place', subject: subject.key, sheet: sheetId(following!), at: new Date().toISOString() })
-      go(`?sheet=${sheetId(following!)}&go=1${byPaper ? '&paper=1' : ''}`)
-    })
   }
 
   const answersButton = () => `<button class="button quiet" data-answers aria-pressed="${answersShown}">${answersShown ? 'Hide answers' : 'Answers'}</button>`

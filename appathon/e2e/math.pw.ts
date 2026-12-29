@@ -67,7 +67,7 @@ test('web10 Math: write, check, correct and finish a sheet', async ({ page }) =>
   await page.getByTestId('next').click()
 
   await expect(page.locator('#result')).toContainText('10 of 12 right first time')
-  await page.getByRole('button', { name: 'Move on anyway' }).click()
+  await page.getByRole('link', { name: 'Next sheet' }).click()
   await expect(page).toHaveURL(/sheet=M2\.1-02/)
   await expect(ink(page)).toHaveCount(0)
   await page.goBack()

@@ -1,5 +1,5 @@
 import { sheetId, type Course } from './course.ts'
-import { indexOn, pathOf, planFor } from './plan.ts'
+import { DAYS, indexOn, pathOf, planFor } from './plan.ts'
 import { PASS } from './placement.ts'
 import type { Entry, ResultEntry } from './record.ts'
 
@@ -59,18 +59,18 @@ export interface Projection {
  * Where a student will be if they keep going. Repeats and days off are already in the
  * pace, because it counts how far they moved, not how many sheets they did.
  */
-export function project(course: Course, subject: string, log: Entry[], daily: number, now = new Date(), changed = ''): Projection | null {
+export function project(course: Course, subject: string, log: Entry[], now = new Date()): Projection | null {
   const mine = log.filter((e) => e.subject === subject)
-  const plan = planFor(course, subject, mine)
+  const plan = planFor(course, subject, mine, now)
   const path = pathOf(course)
-  if (!plan.now && !plan.finished) return null
-  const positionOf = (upTo: Entry[]): number | null => {
-    const p = planFor(course, subject, upTo)
-    if (p.finished) return path.length
-    const i = p.now ? indexOn(path, p.now) : -1
+  // Repeats sit beside the path, so only new work counts as moving.
+  const along = (p: ReturnType<typeof planFor>): number | null => {
+    if (p.testing || (!p.now && !p.finished)) return null
+    const i = p.at ? indexOn(path, p.at) : path.length
     return i < 0 ? null : i
   }
-  const at = positionOf(mine)
+  const positionOf = (upTo: Entry[]) => along(planFor(course, subject, upTo, new Date(upTo.at(-1)!.at)))
+  const at = along(plan)
   if (at === null) return null
 
   const past: Projection['past'] = []
@@ -82,20 +82,21 @@ export function project(course: Course, subject: string, log: Entry[], daily: nu
   })
 
   // Being placed is a jump, not progress, so speed is measured from the last placement on.
-  const placed = mine.reduce((last, e, i) => (e.kind === 'place' || course.aptitude.some((t) => t.code === e.sheet) ? i : last), -1)
-  const windowStart = Math.max(now.getTime() - WINDOW * DAY, Date.parse(changed) || 0)
-  const since = mine.findIndex((e, i) => i > placed && Date.parse(e.at) >= windowStart)
+  const placed = mine.reduce((last, e, i) => (e.kind === 'place' || (e.kind === 'result' && course.aptitude.some((t) => t.code === e.sheet)) ? i : last), -1)
+  const changed = Math.max(0, ...mine.flatMap((e) => (e.kind === 'pace' ? [Date.parse(e.at)] : [])))
+  const windowStart = Math.max(now.getTime() - WINDOW * DAY, changed)
+  const since = mine.findIndex((e, i) => i > placed && e.kind === 'result' && Date.parse(e.at) >= windowStart)
   let pace = 0
   let measured = false
   if (since >= 0 && mine.length - since >= ENOUGH) {
     const from = since > 0 ? positionOf(mine.slice(0, since)) : null
-    const start = from ?? indexOn(path, course.parseSheet(mine[since]!.sheet)!)
+    const start = from ?? indexOn(path, course.parseSheet((mine[since] as ResultEntry).sheet)!)
     const days = Math.max(1, (now.getTime() - Date.parse(mine[since]!.at)) / DAY + 1)
     pace = (at - start) / days
     measured = days >= 5 && pace > 0
   }
   // Until there is enough to go on: the plan, five days a week, with one sheet in five repeated.
-  if (!measured) pace = plannedPace(daily)
+  if (!measured) pace = plannedPace((plan.nextPace ?? plan.pace).daily)
 
   let index = 0
   const milestones: Milestone[] = []
@@ -106,7 +107,7 @@ export function project(course: Course, subject: string, log: Entry[], daily: nu
   return { at, of: path.length, pace, measured, past, milestones }
 }
 
-export const plannedPace = (daily: number) => (daily * 5 * 0.8) / 7
+export const plannedPace = (daily: number) => (daily * DAYS * 0.8) / 7
 
 export interface Skill { code: string; name: string; tries: number; right: number }
 
@@ -130,8 +131,8 @@ export function skills(course: Course, subject: string, log: Entry[]): { sticky:
 
 export const unitProgress = (course: Course, subject: string, log: Entry[]) => {
   const plan = planFor(course, subject, log)
-  if (!plan.now) return null
-  const unit = course.units.find((u) => u.id === plan.now!.unit)!
+  if (plan.testing || !plan.at) return null
+  const unit = course.units.find((u) => u.id === plan.at!.unit)!
   const sheets = unit.sets.flatMap((s) => Array.from({ length: s.sheets }, (_, i) => sheetId({ unit: unit.id, set: s.code, sheet: i + 1 })))
-  return { unit, at: Math.max(0, sheets.indexOf(sheetId(plan.now))), of: sheets.length }
+  return { unit, at: Math.max(0, sheets.indexOf(sheetId(plan.at))), of: sheets.length }
 }

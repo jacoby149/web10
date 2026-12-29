@@ -2,97 +2,159 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Web10Client } from '../../shared/web10-sdk.ts'
 import { course } from '../math/src/program.ts'
 import { reconcile, RESULTS } from './cloud.ts'
-import { sheetId, type SheetRef } from './course.ts'
+import { sheetId } from './course.ts'
 import { indexOn, pathOf, planFor, upcoming } from './plan.ts'
 import { addToLog, readEntry, readLog, type Entry } from './record.ts'
 import { plannedPace, project, skills, streak } from './stats.ts'
 import { addStudent, everyone, removeStudent, setAccount, students } from './students.ts'
 
 let n = 0
-const START = Date.parse('2026-12-01T10:00:00Z')
-const at = (day = 0) => new Date(START + day * 86_400_000 + n++ * 1000).toISOString()
-const did = (sheet: string, right = 1, minutes = 0.5, more: object = {}): Entry =>
-  readEntry({ id: `e${n}`, kind: 'result', subject: 'math', sheet, at: at(), right: right * 20, total: 20, ms: minutes * 60_000, ...more })!
-const put = (sheet: string): Entry => ({ id: `p${n}`, kind: 'place', subject: 'math', sheet, at: at() })
-const plan = (...log: Entry[]) => { const p = planFor(course, 'math', log); return [p.now && sheetId(p.now), p.why] }
-const easy = did('M2.1-01'), slow = (sheet: string) => did(sheet, 1, 60)
+const START = new Date(2026, 11, 1, 10).getTime()
+const DAY = 86_400_000
+const at = (day = 0) => new Date(START + day * DAY + n++ * 1000).toISOString()
+const did = (sheet: string, right = 1, minutes = 0.5, more: object = {}, day = 0): Entry =>
+  readEntry({ id: `e${n}`, kind: 'result', subject: 'math', sheet, at: at(day), right: right * 20, total: 20, ms: minutes * 60_000, ...more })!
+const put = (sheet: string, day = 0): Entry => ({ id: `p${n}`, kind: 'place', subject: 'math', sheet, at: at(day) })
+const pace = (daily: number, weeks: number, day = 0): Entry => ({ id: `w${n}`, kind: 'pace', subject: 'math', daily, weeks, at: at(day) })
+const on = (day: number) => new Date(START + day * DAY + 3_600_000)
+const plan = (log: Entry[], day = 0) => planFor(course, 'math', log, on(day))
+const now = (log: Entry[], day = 0) => { const p = plan(log, day); return p.now && sheetId(p.now) }
+const list = (log: Entry[], day = 0) => plan(log, day).items.map((i) => `${sheetId(i.ref)}${i.repeat ? '*' : ''}`)
+const name = (i: number, set = 'M2.1') => `${set}-${String(i).padStart(2, '0')}`
+/** M2.1 has eight sheets, so a ten-sheet week also reaches two of M2.2. */
+const week = [...Array.from({ length: 8 }, (_, i) => name(i + 1)), name(1, 'M2.2'), name(2, 'M2.2')]
+const slip = (sheet: string, day = 0) => did(sheet, 0.5, 0.5, {}, day)
 
-describe('what comes next', () => {
-  it('starts by finding a level', () => expect(plan()).toEqual([null, 'new']))
-  it('moves on when a sheet was easy', () => expect(plan(put('M2.1-01'), did('M2.1-01'))).toEqual(['M2.1-02', 'next']))
-  it('repeats a shaky or slow sheet', () => {
-    expect(plan(put('M2.1-01'), did('M2.1-01', 0.5))).toEqual(['M2.1-01', 'again'])
-    expect(plan(put('M2.1-01'), slow('M2.1-01'))).toEqual(['M2.1-01', 'again'])
-  })
-  it('steps back to easier work after three hard tries', () => {
-    expect(plan(put('M2.3-02'), did('M2.3-02', 0.5), did('M2.3-02', 0.5), did('M2.3-02', 0.5))).toEqual(['M2.2-01', 'easier'])
-  })
-  it('does a middling sheet once more, then leaves it', () => {
-    const middling = () => did('M2.1-01', 0.85)
-    expect(plan(put('M2.1-01'), middling())).toEqual(['M2.1-01', 'again'])
-    expect(plan(put('M2.1-01'), middling(), middling())).toEqual(['M2.1-02', 'next'])
-  })
-  it('trusts accuracy on paper when no time was given', () => expect(plan(put('M2.1-01'), did('M2.1-01', 0.95, 0))[0]).toBe('M2.1-02'))
-  it('ignores extra practice somewhere else', () => expect(plan(put('M2.1-01'), did('M4.1-01'))).toEqual(['M2.1-01', 'chosen']))
-  it('follows someone who carries on to the next sheet anyway', () => expect(plan(put('M2.1-01'), did('M2.1-01', 0.5), did('M2.1-02'))).toEqual(['M2.1-03', 'next']))
-  it('keeps subjects apart', () => expect(plan(put('M2.1-01'), { ...easy, subject: 'reading' })[0]).toBe('M2.1-01'))
+describe('a plan for the week', () => {
+  it('starts by finding a level', () => expect(plan([])).toMatchObject({ now: null, finished: false, items: [] }))
+  it('is ten sheets: two a day, five days', () => expect(list([put('M2.1-01')])).toEqual(week))
 
-  it('reviews weak sets after a failed unit test, then offers it again', () => {
+  it('does not change while it runs, however a sheet goes', () => {
+    const log = [put('M2.1-01'), slip(name(1)), slip(name(2)), slip(name(3))]
+    expect(list(log)).toEqual(week)
+    expect(now(log)).toBe('M2.1-04')
+    expect(plan(log).review).toBeNull()
+  })
+
+  it('looks at everything together when it ends, and brings a weak set back first', () => {
+    const log = [put('M2.1-01'), ...week.map((s, i) => (i % 2 && i < 8 ? slip(s) : did(s)))]
+    expect(plan(log).review).toMatchObject({ done: 10, of: 10, weak: ['M2.1'], solid: ['M2.2'], easier: false })
+    expect(list(log)).toEqual([...week.slice(0, 8).map((s) => `${s}*`), name(3, 'M2.2'), name(4, 'M2.2')])
+  })
+
+  it('does not bring a set back for one slip', () => {
+    const log = [put('M2.1-01'), slip(name(1)), ...week.slice(1).map((s) => did(s))]
+    expect(plan(log).review!.weak).toEqual([])
+    expect(list(log)[0]).toBe('M2.2-03')
+  })
+
+  it('ends after a week even if sheets are left, and carries them over', () => {
+    const log = [put('M2.1-01'), did(name(1)), slip(name(2)), did(name(3)), did(name(4))]
+    expect(list(log, 6)).toEqual(week)
+    expect(plan(log, 7).review).toMatchObject({ done: 4, of: 10 })
+    expect(list(log, 7)[0]).toBe('M2.1-05')
+    // The next week waits for the student, so a holiday does not use it up.
+    expect(plan(log, 40)).toMatchObject({ began: null, ends: null })
+    expect(list(log, 40)).toEqual(list(log, 7))
+  })
+
+  it('can run for two weeks', () => {
+    const log = [pace(2, 2), put('M2.1-01'), did(name(1))]
+    expect(plan(log).items).toHaveLength(20)
+    expect(now(log, 13)).toBe('M2.1-02')
+    expect(plan(log, 13).review).toBeNull()
+    expect(plan(log, 14).review).not.toBeNull()
+  })
+
+  it('keeps a running plan when the amount changes, and uses it next time', () => {
+    const log = [put('M2.1-01'), did(name(1)), pace(4, 1)]
+    expect(list(log)).toEqual(week)
+    expect(plan(log).nextPace).toEqual({ daily: 4, weeks: 1 })
+    expect(plan(log, 7).items).toHaveLength(20)
+    // Nobody has started this one, so it can still change.
+    expect(plan([put('M2.1-01'), pace(1, 1)]).items).toHaveLength(5)
+  })
+
+  it('steps back to easier work when a repeat is still hard', () => {
+    const first = [put('M2.2-01'), ...Array.from({ length: 10 }, (_, i) => slip(name(i + 1, 'M2.2')))]
+    expect(list(first).every((s) => s.endsWith('*'))).toBe(true)
+    const second = [...first, ...Array.from({ length: 10 }, (_, i) => slip(name(i + 1, 'M2.2'), 1))]
+    expect(plan(second, 1).review!.easier).toBe(true)
+    expect(list(second, 1)[0]).toBe('M2.1-01')
+  })
+
+  it('records extra practice without changing the plan', () => {
+    const log = [put('M2.1-01'), did('M4.1-01'), { ...did(name(1)), subject: 'reading' }]
+    expect(plan(log)).toMatchObject({ began: null })
+    expect(now(log)).toBe('M2.1-01')
+  })
+
+  it('closes on a unit test, then reviews the weak sets before trying it again', () => {
     const failed = [put('M4.T'), did('M4.T', 0.6, 1, { missed: ['M4.3'] })]
-    const review = upcoming(course, 'math', failed, 6).map(sheetId)
-    expect(review).toHaveLength(2)
-    expect(review.every((s) => s.startsWith('M4.3-'))).toBe(true)
-    expect(plan(...failed, ...review.map((s) => did(s)))).toEqual(['M4.T', 'retest'])
-    expect(plan(...failed, ...review.map((s) => did(s)), did('M4.T'))[0]).toBe('M5.1-01')
+    const p = plan(failed)
+    expect(p.review).toMatchObject({ failed: 'M4', weak: ['M4.3'] })
+    expect(p.items.map((i) => i.ref.set)).toEqual(['M4.3', 'M4.3', 'M4.T'])
+    const again = p.items.slice(0, 2).map((i) => did(sheetId(i.ref)))
+    expect(now([...failed, ...again])).toBe('M4.T')
+    expect(now([...failed, ...again, did('M4.T')])).toBe('M5.1-01')
+  })
+
+  it('prints the whole plan, or just today without a test in the stack', () => {
+    const p = plan([put('M2.1-01'), did(name(1))])
+    expect(upcoming(p, 2, course).map(sheetId)).toEqual(['M2.1-02', 'M2.1-03'])
+    expect(upcoming(p, 9, course)).toHaveLength(9)
   })
 
   it('offers a harder test after a perfect one, and an easier one when the first questions were missed', () => {
-    expect(plan(did('M.A1', 1, 1, { missed: [] }))).toEqual(['M.A2', 'test'])
+    expect(now([did('M.A1', 1, 1, { missed: [] })])).toBe('M.A2')
     const first = course.units.find((u) => u.id === 'M5')!.sets.slice(0, 2).map((s) => s.code)
-    expect(plan(did('M.A4', 0.1, 1, { missed: first }))).toEqual(['M.A3', 'test'])
+    expect(now([did('M.A4', 0.1, 1, { missed: first })])).toBe('M.A3')
     // Never back and forth between the same two.
-    expect(plan(did('M.A3', 1, 1, { missed: [] }), did('M.A4', 0.1, 1, { missed: first }))[1]).toBe('placed')
+    expect(plan([did('M.A3', 1, 1, { missed: [] }), did('M.A4', 0.1, 1, { missed: first })]).testing).toBe(false)
   })
 
-  it('reaches the end from the first sheet without getting stuck', () => {
-    const log = [put('M1.1-01')]
-    const path = pathOf(course)
-    let ref: SheetRef | null = path[0]!
-    for (const expected of path) { expect(sheetId(ref!)).toBe(sheetId(expected)); ref = course.nextSheet(ref!) }
-    log.push(did(sheetId(path.at(-1)!)))
-    expect(planFor(course, 'math', [put(sheetId(path.at(-1)!)), log[1]!])).toMatchObject({ now: null, finished: true })
-  })
+  it('reaches the end of everything built without getting stuck', () => {
+    const log: Entry[] = [pace(6, 2), put('M1.1-01')]
+    let sheets = 0
+    for (let next = now(log); next; next = now(log)) { log.push(did(next)); if (++sheets > 1400) throw new Error('stuck') }
+    expect(sheets).toBe(pathOf(course).length)
+    expect(plan(log).finished).toBe(true)
+  }, 60_000)
 })
 
 describe('looking ahead', () => {
-  const now = new Date(START + 12 * 86_400_000)
-  it('uses the daily plan until there is enough work to measure', () => {
-    const p = project(course, 'math', [put('M2.1-01')], 2, now)!
+  const today = new Date(START + 12 * DAY)
+  it('uses the plan until there is enough work to measure', () => {
+    const p = project(course, 'math', [put('M2.1-01')], today)!
     expect(p.measured).toBe(false)
     expect(p.pace).toBeCloseTo(plannedPace(2))
     expect(p.milestones[0]!.unit).toBe('M2')
   })
-  it('then uses how far the student really moved, not how many sheets they did', () => {
+  it('then uses how far new work has come, so repeats slow it down', () => {
     const path = pathOf(course)
     const from = indexOn(path, course.parseSheet('M2.1-01')!)
-    const log: Entry[] = [put('M2.1-01')]
-    for (let i = 0; i < 12; i++) {
-      const sheet = sheetId(path[from + i]!)
-      log.push({ ...did(sheet, 0.5), at: at(i) }, { ...did(sheet), at: at(i) })
+    const go = (hard: boolean) => {
+      const log: Entry[] = [put('M2.1-01')]
+      for (let day = 0; day < 12; day++) {
+        for (let k = 0; k < 2; k++) {
+          const sheet = sheetId(planFor(course, 'math', log, new Date(at(day))).now!)
+          log.push(did(sheet, hard && day < 5 ? 0.5 : 1, 0.5, {}, day))
+        }
+      }
+      return log
     }
-    const p = project(course, 'math', log, 6, now)!
-    expect(p.measured).toBe(true)
-    expect(p.at - from).toBe(12)
-    expect(p.pace).toBeGreaterThan(0.85)
-    expect(p.pace).toBeLessThan(1.1)
-    expect(project(course, 'math', log, 6, now, now.toISOString())!.measured).toBe(false)
-    expect(skills(course, 'math', log).sticky[0]!.tries).toBe(2)
+    const [smooth, bumpy] = [go(false), go(true)].map((log) => project(course, 'math', log, today)!)
+    expect(smooth!.measured && bumpy!.measured).toBe(true)
+    expect(smooth!.at - from).toBe(24)
+    expect(bumpy!.pace).toBeLessThan(smooth!.pace)
+    expect(project(course, 'math', [...go(false), pace(6, 1, 12)], today)!.measured).toBe(false)
+    expect(skills(course, 'math', go(true)).sticky[0]!.tries).toBeGreaterThan(1.4)
   })
   it('counts days in a row, and today is not over yet', () => {
-    const on = (day: number) => ({ ...did('M2.1-01'), at: new Date(now.getTime() - day * 86_400_000).toISOString() })
-    expect(streak([on(1), on(2), on(4)], now)).toBe(2)
-    expect(streak([on(0), on(1)], now)).toBe(2)
-    expect(streak([on(2)], now)).toBe(0)
+    const back = (day: number) => ({ ...did('M2.1-01'), at: new Date(today.getTime() - day * 86_400_000).toISOString() })
+    expect(streak([back(1), back(2), back(4)], today)).toBe(2)
+    expect(streak([back(0), back(1)], today)).toBe(2)
+    expect(streak([back(2)], today)).toBe(0)
   })
 })
 

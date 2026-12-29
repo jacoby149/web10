@@ -5,10 +5,6 @@ import { addToLog, dropLog, readLog } from './record.ts'
 export interface Student {
   id: string
   name: string
-  /** Sheets a day in each subject. */
-  daily: Record<string, number>
-  /** When each subject's daily amount was last changed, so old speed is not used to look ahead. */
-  since: Record<string, string>
   /** Last change to the details above, for picking the newest copy. */
   at: number
   /** The web10 account that keeps this student, such as `api.web10.app/ada`. */
@@ -16,9 +12,6 @@ export interface Student {
   /** Already saved there at least once. */
   saved?: true
 }
-
-export const DAILY = [1, 2, 4, 6]
-const DEFAULT_DAILY = 2
 
 const LIST = 'web10-learning:students'
 const CURRENT = 'web10-learning:student'
@@ -31,16 +24,9 @@ export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slic
 export function readStudent(value: unknown): Student | null {
   const s = value as Partial<Student> | null
   if (!s || typeof s.id !== 'string' || !/^s[a-z0-9]{4,40}$/.test(s.id) || typeof s.name !== 'string' || !cleanName(s.name)) return null
-  const pick = <T>(from: unknown, ok: (v: unknown) => v is T): Record<string, T> =>
-    Object.fromEntries(['math', 'reading'].flatMap((key) => {
-      const v = (from as Record<string, unknown> | undefined)?.[key]
-      return ok(v) ? [[key, v]] : []
-    }))
   return {
     id: s.id,
     name: cleanName(s.name),
-    daily: pick(s.daily, (v): v is number => DAILY.includes(v as number)),
-    since: pick(s.since, (v): v is string => typeof v === 'string' && !Number.isNaN(Date.parse(v))),
     at: Number(s.at) || 0,
     ...(typeof s.account === 'string' ? { account: s.account } : {}),
     ...(s.saved ? { saved: true as const } : {}),
@@ -71,8 +57,6 @@ export function currentStudent(): Student | null {
   return list.find((s) => s.id === localStorage.getItem(CURRENT)) ?? list[0] ?? null
 }
 
-export const dailyOf = (student: Student | null, subject: string) => student?.daily[subject] ?? DEFAULT_DAILY
-
 /** Where a student's saved sheets live. Before anyone is added there is no owner. */
 export const ownerPrefix = (student: Student | null) => (student ? `${student.id}:` : '')
 
@@ -82,7 +66,7 @@ const workKeys = () => Array.from({ length: localStorage.length }, (_, i) => loc
 
 export function addStudent(name: string): Student {
   const list = everyone()
-  const student: Student = { id: `s${crypto.randomUUID().replaceAll('-', '').slice(0, 20)}`, name: cleanName(name), daily: {}, since: {}, at: Date.now() }
+  const student: Student = { id: `s${crypto.randomUUID().replaceAll('-', '').slice(0, 20)}`, name: cleanName(name), at: Date.now() }
   // Sheets done before anyone was added belong to the first student.
   if (!list.length) {
     const earlier = readLog('')
@@ -103,11 +87,6 @@ export function addStudent(name: string): Student {
 export const putStudent = (student: Student) => {
   const list = everyone()
   keep(list.some((s) => s.id === student.id) ? list.map((s) => (s.id === student.id ? student : s)) : [...list, student])
-}
-
-export function setDaily(student: Student, subject: string, sheets: number): void {
-  const now = new Date()
-  putStudent({ ...student, daily: { ...student.daily, [subject]: sheets }, since: { ...student.since, [subject]: now.toISOString() }, at: now.getTime() })
 }
 
 /** Erases a student from this device. */

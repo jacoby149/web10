@@ -17,7 +17,10 @@ export interface ResultEntry extends Attempt {
 /** A grown-up put the student at this sheet. */
 export interface PlaceEntry { id: string; kind: 'place'; subject: string; sheet: string; at: string }
 
-export type Entry = ResultEntry | PlaceEntry
+/** A grown-up chose how much to do. It counts from the next plan. */
+export interface PaceEntry { id: string; kind: 'pace'; subject: string; at: string; daily: number; weeks: number }
+
+export type Entry = ResultEntry | PlaceEntry | PaceEntry
 
 const LOG = 'web10-learning:log:'
 const WORK = /^web10-(math|reading):v2:(?:(s[\w-]+):)?(.+)$/
@@ -29,10 +32,15 @@ const count = (value: unknown): value is number => typeof value === 'number' && 
 
 /** Null for anything that is not a well-formed entry, wherever it came from. */
 export function readEntry(value: unknown): Entry | null {
-  const e = value as Partial<ResultEntry> | null
-  if (!e || !text(e.id, 80) || !text(e.subject, 20) || !text(e.sheet, 20) || !text(e.at, 40) || Number.isNaN(Date.parse(e.at))) return null
+  const e = value as (Partial<Omit<ResultEntry, 'kind'>> & { kind?: unknown; daily?: unknown; weeks?: unknown }) | null
+  if (!e || !text(e.id, 80) || !text(e.subject, 20) || !text(e.at, 40) || Number.isNaN(Date.parse(e.at))) return null
+  if (e.kind === 'pace') {
+    const whole = (n: unknown, most: number): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= most
+    return whole(e.daily, 10) && whole(e.weeks, 4) ? { id: e.id, subject: e.subject, at: e.at, kind: 'pace', daily: e.daily, weeks: e.weeks } : null
+  }
+  if (!text(e.sheet, 20)) return null
   const base = { id: e.id, subject: e.subject, sheet: e.sheet, at: e.at }
-  if ((e.kind as string) === 'place') return { ...base, kind: 'place' }
+  if (e.kind === 'place') return { ...base, kind: 'place' }
   if (e.kind !== 'result' || !count(e.right) || !count(e.total) || !e.total || e.right > e.total || !count(e.ms)) return null
   const list = (codes: unknown) => (Array.isArray(codes) ? codes.filter((c): c is string => text(c, 20)).slice(0, 60) : undefined)
   const missed = list(e.missed)

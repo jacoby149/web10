@@ -88,6 +88,13 @@
 .projection .been-fill { fill: var(--color-brand); opacity: 0.14; } .projection .ahead { stroke: var(--color-brand-400); stroke-width: 3; stroke-dasharray: 2 9; stroke-linecap: round; }
 .projection .goal { fill: var(--sun); stroke: var(--color-surface); stroke-width: 3; } .projection .here { fill: var(--color-brand); stroke: var(--color-foreground); stroke-width: 3; }
 .pace { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; font-weight: 600; } .pace .segmented span { padding: 0; }
+.plan-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; margin: 16px 0; list-style: none; }
+.plan-items li { padding: 8px 10px; border: 2px solid var(--color-border); border-radius: 12px; font-variant-numeric: tabular-nums; } .plan-items b { display: block; font-family: var(--font-digits); font-weight: 600; white-space: nowrap; }
+.plan-items span { color: var(--color-muted-foreground); font-size: 0.8125rem; } .plan-items [data-repeat] { border-style: dashed; border-color: var(--color-warning); }
+.plan-items [data-done] { border: 2px solid transparent; background: color-mix(in srgb, var(--color-success) 16%, var(--color-surface)); } .plan-items [aria-current] { border: 2px solid var(--color-brand); background: var(--color-brand-muted); }
+.look-back { margin-top: 16px; padding: 16px; border-radius: 14px; background: var(--color-elevated); } .panel-card .look-back h3 { margin: 0 0 8px; }
+.look-back ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; } .look-back li { display: flex; gap: 8px; } .look-back svg { width: 22px; height: 22px; flex: none; fill: none; stroke: var(--color-success); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.look-back [data-kind="weak"] svg { stroke: var(--color-warning); } .look-back .button { margin-top: 12px; }
 .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 16px 0 0; } .tiles dt { color: var(--color-muted-foreground); font-size: 0.875rem; }
 .tiles dd { margin: 0; font-family: var(--font-digits); font-size: 2.25rem; font-weight: 600; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .bars { display: flex; height: 88px; align-items: flex-end; gap: 6px; } .bars i { max-width: 48px; height: calc(var(--h) * 100%); min-height: 4px; flex: 1; border-radius: 6px; background: var(--sun); } .bars i[data-good="true"] { background: var(--color-brand); }

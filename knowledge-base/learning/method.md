@@ -21,11 +21,11 @@ adult marks what is wrong without giving away the answer, and checks promptly.
 belongs (arithmetic fluency, not early letter tracing), each set carries a rough
 fast/slow pace computed from its question count:
 
-| Time | Suggestion |
+| Time | Reading |
 |---|---|
-| At or under the fast target (with high accuracy) | Move on |
-| Between the two | Teacher's choice |
-| At or over the slow target (or low accuracy) | Repeat the sheet |
+| At or under the fast target (with high accuracy) | Easy |
+| Between the two | Fine for now |
+| At or over the slow target (or low accuracy) | Shaky, so it counts toward bringing the set back |
 
 It is only a guide. The teacher may overrule it either way.
 
@@ -41,31 +41,40 @@ right on the sheet instead of a lecture.
 | Small steps | Variable-size sets (`M2.1`, `R1.3`), each changing one thing |
 | 100% | Unfinished or wrong items stay ringed until fixed; the first-try score is kept |
 | Time | Starts at the first pencil mark, pauses while waiting to be checked |
-| Next step | "Ready for the next sheet", "Do this sheet again" or "Teacher's choice" |
+| Next step | The next sheet in the plan; repeats are arranged when the plan ends |
 | Same sheet again | Deterministic seeded generation (`GENERATOR_VERSION`) |
 
-## What the app chooses
+## The plan
 
-A grown-up never has to look for a sheet. After each result the app decides:
+Work is set in **plans of one or two weeks**. A plan does not change while it runs. A
+shaky sheet is corrected until it is right, and the student carries on to the next one.
 
-| Result | Next |
+When the plan ends, the app looks at all of it together and lays out the next:
+
+| What the plan showed | The next plan |
 |---|---|
-| Quick and accurate | The next sheet |
-| In between | The same sheet once more, then on |
-| Slow, or under 80% right | The same sheet again |
-| Three hard tries in a row | Back to the start of the set before |
-| Unit test under 90% | The last two sheets of each weak set, then the test again |
-| Aptitude test with nothing missed | A harder aptitude test, if there is one |
-| Aptitude test missed from the first set | An easier aptitude test, if there is one |
+| A set where a third or more of the sheets were slow or under 80% right | Starts with that set's sheets again, then new work |
+| One slip in a set that went well | Nothing repeated |
+| A repeated set that is still hard | Starts from the set before, on easier work |
+| A unit test under 90% | The last two sheets of each missed set, then the test again |
+| Sheets not reached | Carried over |
 
-A paper sheet entered without a time is judged on accuracy alone. A grown-up can press
-"Move on anyway", simply do the next sheet, or use "Move here" on any set. Other extra
-practice is recorded without moving the student.
+A plan is sized for five days a week at the chosen sheets a day, so two a day is ten
+sheets. It ends when its days are up or every sheet is done, and a unit test always closes
+it. The next one starts with its first finished sheet, so a holiday does not use it up.
+Changing the sheets a day or the length counts from the next plan, unless this one has not
+been started. The whole plan can be printed at once.
+
+A grown-up can skip the repeats before a plan starts, or use "Move here" on any set, which
+starts a new plan there. Extra practice is recorded without changing the plan.
+
+**Finding a level.** An aptitude test with nothing missed leads to a harder one; one missed
+from its first set leads to an easier one.
 
 **Looking ahead.** Dates come from how far the student really moved in the last four
 weeks, so repeats and days off are included. Until there are six results over about five
-days, they come from the chosen sheets a day, five days a week, with one in five repeated.
-Changing the daily amount starts the measuring again.
+days, they come from the plan's sheets a day, five days a week, with one in five repeated.
+Changing the amount starts the measuring again.
 
 **Our own numbers:** at least 90% right first time counts as accurate, and under
 80% suggests repeating. Our pace targets start at 5–6 seconds/question (fast) and

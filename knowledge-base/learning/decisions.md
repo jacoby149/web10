@@ -33,6 +33,7 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L24 | The app chooses each student's next sheet; the curriculum is a map to look at, not a menu | Operator: "making the user have to navigate themself makes no sense" |
 | L25 | Record results once and work everything else out from them | Two devices can both add without losing anything |
 | L26 | Show where a student's own pace leads | Operator: "projecting where you are going to be" |
+| L27 | Plans are fixed for one or two weeks; repetition is arranged when a plan ends, not after each sheet | Operator: "every week the programming is fixed... at end of the week coordinate the repetition" |
 
 ## Open
 
@@ -42,4 +43,4 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | Q2 | American or British sounds and spelling? | American, as built |
 | Q3 | Do samples of a student's own writing help the reader? | No gain in the first test; try again with children's writing |
 | Q4 | Are 90%, 80% and the placement rules right? | Tune with real students |
-| Q5 | Are three tries, one repeat and two review sheets right? | Tune with real students |
+| Q5 | Is a third of a set the right point to bring it back, and five days the right size for a week? | Tune with real students |

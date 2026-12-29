@@ -1,6 +1,6 @@
 /**
  * Saves students on the grown-up's own web10. Each student has a private group holding one
- * card (name and daily amount) and one document per record entry. Entries are only added.
+ * card (their name) and one document per record entry. Entries are only added.
  *
  * Nothing is loaded or sent until a grown-up asks for it once on this device. The browser's
  * copy stays the one the app works from, so everything still works offline.
@@ -105,7 +105,7 @@ export async function reconcile(client: Web10Client, me: Web10User): Promise<voi
         { discoverable: false, tags: [TAG], membership_visibility: 'hidden' })
     }
     const card = cards.get(s.id)
-    const body = { v: 1, id: s.id, name: s.name, daily: s.daily, since: s.since, at: s.at }
+    const body = { v: 1, id: s.id, name: s.name, at: s.at }
     if (!card) await client.create(STUDENTS, body, { groups: [gid] })
     else if (s.at > card.at) await client.update(card.doc, body)
     if (!s.saved) putStudent({ ...s, saved: true })
