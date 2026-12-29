@@ -231,7 +231,7 @@ export default function ActingIdentitySwitcher({ personalName, personalAvatar, o
       <span className="flex-1 text-sm font-medium text-foreground">Change identity</span>
       <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
     </button>
-    {open && mountPanel(<section ref={panel} role="dialog" aria-modal={mobile} aria-label="Choose acting identity" className="fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto rounded-t-lg border border-border bg-popover p-4 shadow-lg [&_button]:min-h-11 [&_button]:min-w-11 md:absolute md:inset-x-auto md:right-0 md:bottom-auto md:top-full md:mt-2 md:w-80 md:rounded-lg" data-testid="acting-identity-panel">
+    {open && mountPanel(<section ref={panel} role="dialog" aria-modal={mobile} aria-label="Choose acting identity" className="fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto rounded-t-lg border border-border bg-popover p-4 shadow-lg [&_button]:min-h-11 [&_button]:min-w-11 md:max-h-[calc(100dvh-18rem)] md:absolute md:inset-x-auto md:right-0 md:bottom-auto md:top-full md:mt-2 md:w-80 md:rounded-lg" data-testid="acting-identity-panel">
       <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-semibold">Acting identity</h2><Button type="button" variant="ghost" size="icon" aria-label="Close identities" onClick={() => { console.log('[social-identity] picker closed without applying'); closePicker(); }}><X className="h-4 w-4" /></Button></div>
       {creating ? <CreateAccountForm onCancel={() => setCreating(false)} onCreated={(username) => {
         setCreating(false);
@@ -272,7 +272,7 @@ export default function ActingIdentitySwitcher({ personalName, personalAvatar, o
           <Button type="button" variant="ghost" onClick={() => setCreating(true)}><UserPlus aria-hidden="true" className="mr-2 size-4" />Create</Button>
         </div>
         <p className="mb-2 text-xs text-muted-foreground">Post, comment, react and follow as any account on this node. Your name is kept on the record.</p>
-        <div className="max-h-64 overflow-y-auto">
+        <div className="md:max-h-64 md:overflow-y-auto">
           {accountChoices.map((id) => <button key={id} type="button" aria-pressed={pending === id} data-testid={`admin-identity-${id}`} onClick={() => setPending(id)}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-elevated focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
             <Avatar className="size-8 shrink-0" aria-hidden="true">{accountFaces.get(id)?.avatarUrl && <AvatarImage src={accountFaces.get(id)!.avatarUrl!} alt="" />}<AvatarFallback className="bg-brand-muted text-brand-300">{accountName(id).charAt(0).toUpperCase()}</AvatarFallback></Avatar>

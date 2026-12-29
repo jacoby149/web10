@@ -1,3 +1,10 @@
+6.91.0 || 28.12.2026
+feat(node): let one account act as, and create, the other accounts on its node (`api/app/v3/{services,endpoints,models}/identities.py`, `sdk/src/v3.ts`, `marketing/web10-social/src/components/Social/{ActingIdentitySwitcher,CreateAccountForm}.tsx`).
+- **The grant is data, not a role:** a row in the new `account_properties` table, naming the services it covers. It works only on its own node and can be moved or removed without a deploy.
+- **Acting as an account:** the identity switcher gains a searchable admin list. Posts, comments, reactions, edits, deletes and follows are recorded under the chosen account; `posted_by` keeps the operator's name.
+- **Creating an account:** username, name, biography, photo, contact and password. No code or mail is sent, and `created_by` names the operator.
+- **Stays with the account:** password, contact details, settings, private messages and any group the operator has no standing in. Third-party app tokens never carry the grant.
+
 6.90.3 || 28.12.2026
 fix(social): place only portrait videos on **Shorts** under the TorahAnytime profile, and repair the demo's fan interaction and timestamps (`marketing/web10-social/src/{lib/contentProfile.ts,data/feed.ts,context/UploadContext.tsx,components/{Discover,Feed,Shorts,Watch}}`, `whitelabel-demo/{OPS,OPS-LOG}.md`). Zero `api/` changes (D60).
 - Removed the torah-only "under 10 minutes" rule. Both profiles now share one rule: height > width is a Short and gets `#short`; landscape and square videos stay on Video, whatever their length.

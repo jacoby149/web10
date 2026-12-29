@@ -6,6 +6,28 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — operator identity grant live on VM 103
+
+**The standing model (older entries describe the group structure, now gone):**
+
+- The ten rabbis are person accounts: `yy-jacobson`, `paysach-krohn`, `zecharia-wallerstein`, `joey-haber`, `daniel-glatstein`, `david-ashear`, `dovid-goldwasser`, `ephraim-shapiro`, `meir-simcha-sperling`, `duvi-bensoussan`. Each authors his own posts. The rabbi groups are removed and are not recreated.
+- `demo` is the node's operator account. The fan accounts are ordinary accounts.
+- New rabbi content is authored by the rabbi's account. The operator reaches it from `demo` through the identity switcher, not a separate sign-in and not a group.
+
+**Change:** deployed `api` and `social` from `c75889c42`, then gave `demo` the grant for `posts`, `comments`, `reactions` and following. No other account holds it. Database backup `pre-identity-grant-20261228.zip`; images tagged `pre-identity-grant`.
+
+**Checked in a browser over an SSH tunnel, with signed session tokens rather than the gate and passwords:**
+
+- `demo` sees 27 accounts in the admin list, including `yy-jacobson` and `moshe-b`.
+- As `yy-jacobson`: a post showed as Rabbi YY Jacobson with `posted_by` `demo`. Edited, then deleted.
+- As `moshe-b`: a like was recorded under `moshe-b` with `posted_by` `demo`; a follow of Haber was recorded for `moshe-b` only. Both undone.
+- Signed in as `moshe-b`: no admin list and no create action.
+- Grant removed: the admin list disappeared. Restored: it came back.
+- Created a test account with a photo. It appeared in the directory and admin list, posted with `posted_by` `demo`, and signed in with its real password. Post and account deleted.
+- Counts before and after: 189 posts, 91 comments, 453 reactions, 28 accounts. The 22 posts above the last entry's 167 are shorts posted separately that evening.
+
+**Profile and playback checks:** profile pages, speaker cards and "View more people" all worked. Follower counts were missing because all 27 followers groups had hidden member lists; set to public. Video, shiur audio, music and a portrait short all played, so the earlier playback failure was that session, not the author transfer.
+
 ## 28.12.2026 — seeded interaction, re-dated fan posts and portrait-only Shorts on VM 103
 
 Follows the rabbi conversion and fan-layer run (PR #1888). All fan accounts, comments and reactions on this node are seeded demo content, not real users.

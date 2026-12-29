@@ -35,6 +35,35 @@ billing, account settings, group administration and node administration continue
 to use personal authority. Reading content remains authorized by the human
 session; being able to read does not authorize the selected group to act there.
 
+## Acting as another account (node identity grant, 6.91.0)
+
+One account can be given permission to act as every other account on its own
+node, so an operator can run a demo from one sign-in.
+
+- **Where it lives:** the `assume_identities` row in `account_properties`, e.g.
+  `{"services": ["posts", "comments", "reactions"], "memberships": true}`. The
+  node checks only this list and knows nothing about posts (D60). Missing or
+  malformed data grants nothing. It is not a column on `users`, because the
+  functions that rewrite a `users` row copy a fixed list of columns and would
+  drop it on the next password change.
+- **Set, move or remove it** inside the API container:
+  `identities.set_grant("demo", ["posts", "comments", "reactions"])`, or
+  `set_grant("demo", None)`. There is deliberately no endpoint for this. It
+  takes effect on the next request.
+- **Writes:** `author_as` is the bare username. `author_key` is that account and
+  `posted_by` is the operator. Editing keeps the original `posted_by`.
+- **Groups:** the operator can list, publish to, join or leave a group for an
+  account only if the operator has some permission there, public grants included.
+  Message groups give no such permission, so they are neither shown nor changed.
+- **Never allowed:** services outside the grant, third-party app tokens, foreign
+  tokens, and leaving a group the account owns. Reading stays the operator's own.
+- **Creating accounts:** `/v3/identities/create` makes an ordinary account with
+  its first groups and documents, all its own. `created_by` names the operator.
+  Its photo is copied into its own storage.
+- **Known limit:** a post belongs to whoever uploaded its media (`posted_by`), so
+  an account signing in later cannot swap in its own media on a post the operator
+  published for it.
+
 ## Verified Dependencies
 
 - Create accepts generic `author_as`, checks the human's effective service-specific
