@@ -9,6 +9,7 @@ import { go, parseRoute, setLeaveGuard, type Route } from '../route.ts'
 import { errorText, StaleError, type DriveStore } from '../store.ts'
 import type { DriveFile, DriveVersion, Payload } from '../types.ts'
 import { AccountMenu } from './AccountMenu.tsx'
+import { AboutArtCraftDialog, ARTCRAFT_URL, ArtCraftCredit, craftDisplayName } from './ArtCraftCredit.tsx'
 import { AppIcon, Dialog, Menu } from './bits.tsx'
 import { ShareDialog } from './ShareDialog.tsx'
 
@@ -208,16 +209,20 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
     go({ file: made.id, category: made.app, version: null, panel: null })
   })
 
+  const openArtCraftInfo = useCallback(() => go({ panel: 'artcraft' }, true), [])
+  const closePanel = useCallback(() => go({ panel: null }, true), [])
+  const artCraftDialog = route.panel === 'artcraft' && <AboutArtCraftDialog onClose={closePanel} />
+
   if (problem) {
     return (
       <main className="open-file"><div className="empty">
         <h1>Can’t open this file</h1><p>{problem}</p>
         <div className="row center">{!store.me && <button className="btn primary" onClick={onSignIn}>Sign in</button>}
           <button className="btn" onClick={() => void load()}>Try again</button><button className="btn" onClick={close}>Go to Drive</button></div>
-      </div></main>
+      </div><ArtCraftCredit variant="file" onInfo={openArtCraftInfo} />{artCraftDialog}</main>
     )
   }
-  if (!opened || !file) return <main className="open-file"><div className="empty" role="status"><span className="spinner" /><p>Opening…</p></div></main>
+  if (!opened || !file) return <main className="open-file"><div className="empty" role="status"><span className="spinner" /><p>Opening…</p></div><ArtCraftCredit variant="file" onInfo={openArtCraftInfo} />{artCraftDialog}</main>
 
   const info = appInfo(file.app)
   const status = exportingPdf ? 'Exporting PDF…' : saving ? 'Saving…' : dirty && !readOnly ? 'Unsaved changes' : file.mine ? `Saved ${ago(file.saved_at).toLowerCase()}` : `Owned by ${file.owner}`
@@ -288,9 +293,13 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
           {craft && small ? (
             <div className="empty">
               {file.preview?.kind === 'image' && <img className="cover-large" src={file.preview.value} alt="" />}
+              <span className="wasm-pill">Powered by ArtCraft · WebAssembly port</span>
               <h2>{info.name} needs a bigger screen</h2>
-              <p>You can still download this {info.noun} or copy it. The editor also downloads about {info.mb} MB.</p>
-              <button className="btn" onClick={() => setSmall(false)}>Open it anyway</button>
+              <p>You can still download this {info.noun} or copy it. {craftDisplayName(craft.craft)} v{craft.version} is a WebAssembly port and downloads about {info.mb} MB the first time.</p>
+              <div className="row center">
+                <button className="btn" onClick={() => setSmall(false)}>Open it anyway</button>
+                <a className="btn" href={ARTCRAFT_URL} target="_blank" rel="noopener noreferrer">About ArtCraft</a>
+              </div>
             </div>
           ) : Editor ? (
             <Suspense fallback={<div className="empty" role="status"><span className="spinner" /></div>}>
@@ -317,6 +326,8 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
         )}
       </div>
 
+      <ArtCraftCredit variant="file" craft={craft} onInfo={openArtCraftInfo} />
+      {artCraftDialog}
       {SHARING && route.panel === 'share' && file.mine && <ShareDialog store={store} file={file} onClose={() => go({ panel: null }, true)}
         onChange={(next) => { setOpened({ ...opened, file: next }); onChange(next) }} />}
       {stale && (
