@@ -539,12 +539,13 @@ export function initLeaderboard(): void {
     }, 200)
   }
 
-  function showToast(title: string, sub: string, opts: { saved?: boolean; autoHideMs?: number } = {}): void {
+  function showToast(title: string, sub: string, opts: { saved?: boolean; autoHideMs?: number; actionable?: boolean } = {}): void {
     clearToastTimers()
     toastBadge.innerHTML = opts.saved ? checkSvg : trophySvg
     toastTitle.textContent = title
     toastSub.textContent = sub
     toast.dataset.state = opts.saved ? 'saved' : 'active'
+    toast.dataset.actionable = opts.actionable ? 'true' : 'false'
     if (toast.hidden) {
       toast.hidden = false
       void toast.offsetWidth
@@ -554,6 +555,13 @@ export function initLeaderboard(): void {
       toastHideTimer = window.setTimeout(() => { toastHideTimer = null; hideToast() }, opts.autoHideMs)
     }
   }
+
+  toast.addEventListener('click', () => {
+    if (toast.dataset.actionable !== 'true') return
+    hideToast()
+    setScoresParams(currentTab(), selectedMode(), true)
+    syncFromUrl()
+  })
 
   function updateToast(mode: string | undefined, state: ShareState): void {
     if (suppressToast) return
@@ -566,7 +574,7 @@ export function initLeaderboard(): void {
     const signedIn = readTokenFromCookie() !== null
     switch (state.kind) {
       case 'waiting':
-        showToast(title, isLinked() && signedIn ? 'Saving…' : 'Saved on this device')
+        showToast(title, isLinked() && signedIn ? 'Saving…' : 'Sign in to get on the leaderboard →', { actionable: !(isLinked() && signedIn) })
         break
       case 'publishing':
         showToast(title, 'Saving…')
@@ -576,7 +584,11 @@ export function initLeaderboard(): void {
         toastLive = false
         break
       case 'signed-out':
-        showToast(title, signedIn ? 'Saved locally · open Scores to sync' : 'Saved on this device', { autoHideMs: 4000 })
+        showToast(
+          title,
+          signedIn ? 'Authorize to post to the leaderboard →' : 'Sign in to get on the leaderboard →',
+          { autoHideMs: 6500, actionable: true },
+        )
         toastLive = false
         break
       case 'error':
@@ -734,7 +746,9 @@ export function initLeaderboard(): void {
     shareEl.textContent = ''
     const token = client?.readToken()
     if (!token) {
-      accountEl.textContent = 'Sign in to share high scores & see who you follow'
+      accountEl.textContent = best
+        ? 'Get on the leaderboard — sign in to save this score & compete with friends'
+        : 'Get on the leaderboard — sign in to save your bests & compete with friends'
       actionBtn.hidden = false
       actionBtn.textContent = 'Sign in'
       actionBtn.disabled = false

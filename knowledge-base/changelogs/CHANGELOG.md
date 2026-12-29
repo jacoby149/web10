@@ -1,3 +1,9 @@
+6.89.0 || 28.12.2026
+feat(appathon): give **web10 Games** a clear sign-in pill, player-identity card, and clickable post-game leaderboard CTA (`appathon/shared/{account.ts,account.css,leaderboard.ts,leaderboard.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+- Replaced the silent signed-out person icon with a web10-blue **`Sign in`** pill (collapses cleanly to a blue circle at `≤520px` so phone headers never clip).
+- Upgraded the signed-out account popover with a **web10 Games** / **web10 Art** identity badge, **`Sign in to save your scores`** heading, and 3 concise perk rows (leaderboard, saved bests across devices, one player/group identity).
+- Upgraded the leaderboard dialog copy and turned the signed-out post-game `New best` toast into a clickable **`Sign in to get on the leaderboard →`** CTA that opens the Scores dialog directly.
+
 6.88.1 || 28.12.2026
 fix(appathon): defer **New best** leaderboard saves and toasts until after a round ends across all score games (`appathon/shared/leaderboard.ts`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - Added `isOver` round-end detection to every score game in `GAMES` (ignoring pause/start overlays on Snake, Tetris, Brick Breaker, Diggity Run, Math Run, and web10 paintball).

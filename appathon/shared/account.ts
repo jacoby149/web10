@@ -415,11 +415,59 @@ export async function signOutAccount(): Promise<void> {
 // ── DOM popover component (games, art, launcher shelves, hubs) ──────────────
 
 const SVG_PERSON = '<svg class="w10-acc-trigger-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>'
+const SVG_TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>'
+const SVG_SAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
+const SVG_SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/></svg>'
 const SVG_SOCIAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg>'
 const SVG_GAMES = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="4"/><path d="M7.5 12h3M9 10.5v3M15.5 11h.01M17.5 13h.01"/></svg>'
 const SVG_ART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1a2.5 2.5 0 0 0 0-5h-1a2 2 0 0 1 0-4h4a5 5 0 0 0 5-5c0-2.2-4-4-9-4Z"/><circle cx="8" cy="10" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/></svg>'
 const SVG_DRIVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>'
 const SVG_HUBS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>'
+
+function signedOutCopy(): {
+  kicker: string
+  title: string
+  badgeSvg: string
+  perks: Array<{ svg: string; title: string; sub: string }>
+} {
+  const path = typeof location !== 'undefined' ? location.pathname : ''
+  const isGames = path.startsWith('/games') || (typeof document !== 'undefined' && document.querySelector('#scores-dialog') !== null)
+  const isArt = path.startsWith('/art')
+  if (isGames) {
+    return {
+      kicker: 'web10 Games',
+      title: 'Sign in to save your scores',
+      badgeSvg: SVG_GAMES,
+      perks: [
+        { svg: SVG_TROPHY, title: 'Get on the leaderboard', sub: 'Compete with everyone and friends you follow.' },
+        { svg: SVG_SAVE, title: 'Keep your bests forever', sub: 'High scores save to your own web10 across devices.' },
+        { svg: SVG_SPARK, title: 'One player identity', sub: 'Play as you or your group in every game.' },
+      ],
+    }
+  }
+  if (isArt) {
+    return {
+      kicker: 'web10 Art',
+      title: 'Sign in to save your art',
+      badgeSvg: SVG_ART,
+      perks: [
+        { svg: SVG_SPARK, title: 'Publish to the Gallery', sub: 'Share your creations on Discover and with followers.' },
+        { svg: SVG_SAVE, title: 'Own what you make', sub: 'Saved straight to your own web10.' },
+        { svg: SVG_GAMES, title: 'One web10 identity', sub: 'Carry your profile across Games, Art, and Social.' },
+      ],
+    }
+  }
+  return {
+    kicker: 'web10',
+    title: 'Your web10 account',
+    badgeSvg: SVG_SPARK,
+    perks: [
+      { svg: SVG_TROPHY, title: 'Save scores & get ranked', sub: 'Show up on game leaderboards across web10.' },
+      { svg: SVG_SAVE, title: 'Own your data', sub: 'Scores, art, and files stay on your own node.' },
+      { svg: SVG_GAMES, title: 'One identity everywhere', sub: 'Switch between you and your groups anytime.' },
+    ],
+  }
+}
 
 const loadedAvatarUrls = new Set<string>()
 
@@ -515,8 +563,8 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     if (!snap.user) {
       trigger.dataset.acting = 'none'
       trigger.setAttribute('aria-label', 'Sign in to web10')
-      trigger.title = 'Sign in to web10'
-      trigger.innerHTML = SVG_PERSON
+      trigger.title = 'Sign in to save scores & get on the leaderboard'
+      trigger.innerHTML = `${SVG_PERSON}<span class="w10-acc-trigger-label">Sign in</span>`
       return
     }
     const label = snap.actingFace?.name || snap.profile?.displayName || snap.user.username
@@ -609,13 +657,36 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     hero.className = 'w10-acc-hero'
 
     if (!snap.user) {
-      hero.append(makeAvatar('w10-acc-hero-avatar', 'W', null))
+      const pitch = signedOutCopy()
+      const badge = document.createElement('span')
+      badge.className = 'w10-acc-hero-avatar w10-acc-hero-badge'
+      badge.setAttribute('aria-hidden', 'true')
+      badge.innerHTML = pitch.badgeSvg
+      const kicker = document.createElement('span')
+      kicker.className = 'w10-acc-kicker'
+      kicker.textContent = pitch.kicker
       const name = document.createElement('h2')
       name.className = 'w10-acc-hero-name'
-      name.textContent = 'Your web10 account'
-      const copy = document.createElement('p')
-      copy.className = 'w10-acc-hero-copy'
-      copy.textContent = 'Sign in once to carry your profile, scores, art, and files across every app.'
+      name.textContent = pitch.title
+      const perks = document.createElement('ul')
+      perks.className = 'w10-acc-perks'
+      for (const perk of pitch.perks) {
+        const li = document.createElement('li')
+        li.className = 'w10-acc-perk'
+        const icon = document.createElement('span')
+        icon.className = 'w10-acc-perk-icon'
+        icon.setAttribute('aria-hidden', 'true')
+        icon.innerHTML = perk.svg
+        const text = document.createElement('div')
+        text.className = 'w10-acc-perk-text'
+        const strong = document.createElement('strong')
+        strong.textContent = perk.title
+        const sub = document.createElement('span')
+        sub.textContent = perk.sub
+        text.append(strong, sub)
+        li.append(icon, text)
+        perks.append(li)
+      }
       const signInBtn = document.createElement('button')
       signInBtn.type = 'button'
       signInBtn.className = 'w10-acc-cta primary'
@@ -638,7 +709,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
           if (isOpen) renderPanel()
         })
       })
-      hero.append(name, copy, signInBtn)
+      hero.append(badge, kicker, name, perks, signInBtn)
       panel.append(hero)
       if (statusMessage) {
         const status = document.createElement('p')

@@ -240,7 +240,7 @@ test('the leaderboard has no Save score button, only sign-in, and sends nothing 
   await expect(page.locator('#scores-dialog')).toBeVisible()
   await expect(page.getByRole('button', { name: /save score/i })).toHaveCount(0)
   await expect(page.locator('#lb-action')).toHaveText('Sign in')
-  await expect(page.locator('#lb-account')).toContainText('Sign in to share high scores')
+  await expect(page.locator('#lb-account')).toContainText('Get on the leaderboard')
 })
 
 test('leaderboard Sign in stores the popup token, then new bests share on their own (no Save score button)', async ({ page }) => {
@@ -2154,11 +2154,20 @@ test('account button appears across shelves, hubs, games, and art with zero netw
   await page.locator('#web10-account-open').click()
   const panel = page.locator('#web10-account-panel')
   await expect(panel).toBeVisible()
-  await expect(panel).toContainText('Your web10 account')
+  await expect(panel).toContainText('Sign in to save your art')
   await expect(panel.getByRole('button', { name: 'Sign in with web10' })).toBeVisible()
   for (const app of ['Social', 'Games', 'Art', 'Drive', 'Hubs']) {
     await expect(panel.getByRole('link', { name: app, exact: true })).toBeVisible()
   }
+  await page.keyboard.press('Escape')
+  await expect(panel).toBeHidden()
+
+  // On games, the identity card pitches saving scores and joining the leaderboard.
+  await page.goto('/games/tetris/')
+  await page.locator('#web10-account-open').click()
+  await expect(panel).toContainText('web10 Games')
+  await expect(panel).toContainText('Sign in to save your scores')
+  await expect(panel).toContainText('Get on the leaderboard')
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()
 })
