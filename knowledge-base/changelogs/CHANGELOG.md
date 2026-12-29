@@ -1,3 +1,9 @@
+6.90.1 || 28.12.2026
+feat(appathon): theme the **web10 Games** sign-in pill, player card, and leaderboard widget to match every game's own world (`appathon/shared/{account.css,account.ts,leaderboard.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+- Derived widget surface, text, border, radius, button, and focus tokens directly from each game's existing `:root` theme variables (`--dialog-bg`, `--dialog-ink`, `--dialog-border`, `--dialog-radius`, `--btn`, `--btn-ink`, `--btn-radius`, `--focus`) via `color-mix()` — no more hardcoded dark SaaS popup on bright or retro games.
+- Gave the `Sign in` header pill and `Sign in with web10` CTA tactile arcade bottom-lip styling matching each game's accent color, with medal-styled `#1`/`#2`/`#3` podium rank pills.
+- Replaced the raw `api.*` host header and duplicate kicker with a crisp **`WEB10 GAMES`** label and playful player copy (`Claim your spot on the board!`).
+
 6.90.0 || 28.12.2026
 feat(appathon): remove Restart and standalone Trophy icons from game headers, move the live **Leaderboard** into the Account menu, and collapse **Switch identity** by default (`appathon/shared/{play.css,account.ts,account.css,leaderboard.ts}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - Hid `Restart`, `New game`, and `New deal` icons inside `.bar .actions` across all games (`play.css`); keyboard `R` and end-of-round buttons remain intact (Minesweeper's board smiley stays).
