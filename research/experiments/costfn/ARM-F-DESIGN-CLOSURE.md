@@ -978,6 +978,11 @@ d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/exper
 07cff5a57606b4afbaefba6d027ee732cc3a37df0dfca87b5206571ab1603bd5  api/app/v3/endpoints/query.py
 ```
 
+29 December source-refresh pin move: `documents.py`, `groups.py`, `clickhouse.py`
+and `safe_query.py` re-pin after connected-app storage and activity records.
+Document writes add one row to `app_actions` when a connected app makes them;
+a person's own writes do not. This moves hashes only and admits no run.
+
 29 December source-refresh pin move: `documents.py`, `groups.py`, `query.py`,
 `clickhouse.py` and `core-feed-wire-v10.json` re-pin after the assistant sign-in
 work. The four captured requests are identical. Hooked functions now pass
