@@ -1,3 +1,8 @@
+6.98.0 || 29.12.2026
+feat(node): let a connected assistant store files for you, and keep a private record of what it did (`api/app/v3/endpoints/{groups,media,documents,contracts}.py`).
+- **Storage:** it can create a private group for data you approved, and upload files when you approved that. It cannot create public or shared groups.
+- **Record:** each document it creates, changes or deletes is noted with the app's name for one year. Only you can read it, at `/v3/app-contracts/activity`. There is no screen for it yet.
+
 6.97.0 || 29.12.2026
 feat(ui,sdk): the approval screen shows what an assistant asks for and takes you back to it (`ui/src/components/Oauth/OauthConsentView.tsx`, `sdk/src/v3.ts`).
 - **Shows each permission** in plain words, plus where the app returns to. Apps choose their own names, so the address is what identifies them.

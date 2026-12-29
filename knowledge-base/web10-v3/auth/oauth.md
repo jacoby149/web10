@@ -78,8 +78,10 @@ A delegated (OAuth) token is a superset of a normal token. One new claim:
 Refused by default (6.94.1). `user()` and `principal()` return 403 for a token
 with `client_id` unless the endpoint passes `delegated=True`, which is allowed
 only where the app is also limited by its contract. Today: documents, query,
-resumable uploads, the caller's own group list and the people directory. Account
-settings, admin routes, app grants, approving apps and group management are never
+uploads, the caller's own group list and the people directory. It may also create
+a private group for approved data, with no other members. What an app changes is
+noted privately; the person reads it at `POST /v3/app-contracts/activity`. Account
+settings, admin routes, app grants, approving apps and other group management are never
 reachable, even when the person is an admin. The client and contract are read on
 each request, so disconnecting takes effect immediately.
 

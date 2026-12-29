@@ -960,10 +960,10 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-06b182a225a612a7259f754fb2425603b56e686a971a8d2fdd6f0daa159dd13e  api/app/v3/endpoints/documents.py
-d7b6a68f1bb5ffa415500b59573f7901226c70000ccf3b4d1f72a6159a89e805  api/app/v3/endpoints/groups.py
-a0e9e4a0b4edbad313c18e0ab2c32562f3bbac7cc5cf8b0dae313670ea2dac5e  api/app/v3/services/clickhouse.py
-682f4da36670a9ec88e50cb5b4506626e7c0a105c10c514bcc0faed63a817679  api/app/v3/services/safe_query.py
+d52d0a079fb376ca22b8f03ca82db824845608a9b86a2f51d8d3f8d2691a6850  api/app/v3/endpoints/documents.py
+1ef04503a22a02c263ac2189b8c411bd1eeade27c7f8505e581a5a2bfe2b84cf  api/app/v3/endpoints/groups.py
+6291575a47b7142f9182013884d1ef71fc37a2cdb2c09e08047be5577c27e33d  api/app/v3/services/clickhouse.py
+f949882e88c0363497045413f5c3ef20afb437b3ac48deba60e6b7aa511ba79d  api/app/v3/services/safe_query.py
 9270834cf0a274942117b9aa7bb6ee1b3d937d43329230079df63db8294db491  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
