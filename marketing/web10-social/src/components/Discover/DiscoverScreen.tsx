@@ -625,8 +625,8 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
           const w = getV3Client();
           const discoverId = getDiscoverGroupId();
           const [reactionDocs, commentDocs, repostCounts, myReposts, viewCounts] = await Promise.all([
-            w.read('reactions', { groups: [discoverId], limit: 500 }),
-            w.read('comments', { groups: [discoverId], limit: 500 }),
+            w.read('reactions', { groups: [discoverId], limit: 2000 }),
+            w.read('comments', { groups: [discoverId], limit: 2000 }),
             // Repost (reposts.md: a repost is a POST, not a reaction). The
             // count is the number of `repost_of` posts (readRepostCounts, the
             // feed query's I3-scoped join lifted to a surface read) and the
