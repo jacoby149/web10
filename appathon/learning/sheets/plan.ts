@@ -1,4 +1,5 @@
 import { sheetId, type Course, type SetInfo, type SheetRef } from './course.ts'
+import { examine, startDay, type Finding, type Sheet } from './heuristics.ts'
 import { PASS, place } from './placement.ts'
 import { advise } from './progress.ts'
 import type { Entry, ResultEntry } from './record.ts'
@@ -6,8 +7,9 @@ import type { Entry, ResultEntry } from './record.ts'
 /**
  * Work is planned in stretches of one or two weeks. A plan does not change while it runs:
  * a shaky sheet is corrected and the student carries on. When the plan ends, everything in
- * it is looked at together. The next plan goes back to the day it got shaky and runs forward
- * from there in order, good days included, because later work leans on earlier work.
+ * it is looked at together (`heuristics.ts`). The next plan goes back to the earliest day a
+ * check points to and runs forward from there in order, good days included, because later
+ * work leans on earlier work. A grown-up can choose differently.
  */
 
 export const DAILY = [1, 2, 4, 6]
@@ -17,24 +19,29 @@ export const DAYS = 5
 export interface Pace { daily: number; weeks: number }
 const PACE: Pace = { daily: 2, weeks: 1 }
 
-/** A day is shaky when at least this share of its sheets were. A starting guess. */
-const SHAKY_DAY = 1 / 2
 /** Sheets repeated from each set missed in a unit test. */
 const REVIEW = 2
 
 export interface Item { ref: SheetRef; repeat: boolean; done: boolean }
 
-/** What the last plan showed, and so what changed in this one. */
+/** A grown-up's answer to where the plan should start: a day, or one of these. */
+export const NO_REPEATS = 0
+export const EASIER = -1
+
+/** What the last plan showed, and so how this one was made. */
 export interface Review {
   done: number
   of: number
-  /** The first shaky day, counting from 1, and the sheet it began with. */
-  slipped: { day: number; ref: SheetRef } | null
-  /** Shaky again after a repeat, so this plan starts with easier work. */
-  easier: boolean
-  /** Sets missed in a unit test. */
+  /** Its finished sheets, for showing day by day. */
+  sheets: Sheet[]
+  days: number
+  findings: Finding[]
+  /** What the checks suggest: a day, `NO_REPEATS` or `EASIER`. Null when a unit test decides. */
+  suggested: number | null
+  /** What a grown-up chose instead. */
+  chosen: number | null
+  /** Sets missed in a unit test, and the unit. */
   missed: string[]
-  /** The unit test that was not passed. */
   failed: string | null
 }
 
@@ -67,6 +74,8 @@ interface State {
   pace: Pace
   wanted: Pace
   review: Review | null
+  /** The plan before this one, so a grown-up can choose differently. */
+  last: State | null
   placed: boolean
 }
 
@@ -104,30 +113,42 @@ function stepBack(course: Course, ref: SheetRef): SheetRef {
   return { unit: set.unit, set: set.code, sheet: 1 }
 }
 
-/** Ends a plan: looks at all of it together and lays out the next one. */
-function close(course: Course, state: State): State {
+/** Ends a plan: looks at all of it together and lays out the next one. `chosen` overrides the checks. */
+function close(course: Course, state: State, chosen: number | null = null): State {
   const { items } = state
-  const isShaky = (item: Item) => item.done && shaky(state.results.get(key(item.ref))!, course.setOf(item.ref)!)
-  const test = items.find((i) => i.done && course.setOf(i.ref)!.test)
-  const failed = test && isShaky(test) ? test.ref : null
-  const missed = failed ? (state.results.get(key(failed))!.missed ?? []) : []
-
-  // Days go by the plan, not the calendar, so a stack of paper entered at once still counts as days.
   const { daily } = state.pace
-  const days = Array.from({ length: Math.ceil(items.length / daily) }, (_, d) => items.slice(d * daily, (d + 1) * daily).filter((i) => i.done && !course.setOf(i.ref)!.test))
-  // Passing the unit test settles whatever came before it.
-  const bad = test ? -1 : days.findIndex((day) => day.length > 0 && day.filter(isShaky).length / day.length >= SHAKY_DAY)
-  const slipped = bad < 0 ? null : { day: bad + 1, ref: days[bad]![0]!.ref }
-  const stuck = bad < 0 ? undefined : days[bad]!.find((i) => i.repeat && isShaky(i))
-  const review: Review = { done: items.filter((i) => i.done).length, of: items.length, slipped, easier: Boolean(stuck), missed, failed: failed?.unit ?? null }
-  if (stuck) return { ...lay(course, state, [], stepBack(course, stuck.ref)), review }
+  const last = { ...state, last: null }
+  const isTest = (item: Item) => Boolean(course.setOf(item.ref)!.test)
+  // Days go by the plan, not the calendar, so a stack of paper entered at once still counts as days.
+  const sheets: Sheet[] = items.flatMap((item, at) => {
+    if (!item.done || isTest(item)) return []
+    const { right, total, ms } = state.results.get(key(item.ref))!
+    const { minutes } = course.setOf(item.ref)!
+    return [{ id: key(item.ref), day: Math.floor(at / daily) + 1, right, total, ms, slow: Boolean(minutes && ms >= minutes[1] * 60_000), repeat: item.repeat }]
+  })
+  const findings = examine(sheets)
+  const test = items.find((i) => i.done && isTest(i))
+  const result = test && state.results.get(key(test.ref))!
+  const failed = test && shaky(result!, course.setOf(test.ref)!) ? test.ref : null
+  const missed = failed ? (result!.missed ?? []) : []
+  if (test) findings.unshift({ check: failed ? 'test-missed' : 'test-passed', because: `${key(test.ref)} was ${result!.right} of ${result!.total}.`, sheets: [key(test.ref)] })
 
-  const again = [
-    ...missed.flatMap((code) => { const s = setBy(course, code); return s ? sheetsOf(s, Math.max(1, s.sheets - REVIEW + 1)) : [] }),
-    ...items.filter((i, at) => (i.done ? bad >= 0 && at >= bad * daily : i.repeat)).map((i) => i.ref),
-    ...state.repeats.slice(items.filter((i) => i.repeat).length),
+  const stuck = findings.find((f) => f.check === 'still-hard')
+  const suggested = failed ? null : test ? NO_REPEATS : stuck ? EASIER : startDay(findings) ?? NO_REPEATS
+  const start = chosen ?? suggested
+  const review: Review = { done: items.filter((i) => i.done).length, of: items.length, sheets, days: Math.ceil(items.length / daily), findings, suggested, chosen, missed, failed: failed?.unit ?? null }
+  if (start === EASIER) {
+    const from = course.parseSheet(stuck?.sheets[0] ?? sheets.find((s) => s.day === startDay(findings))?.id ?? sheets[0]?.id ?? null) ?? items[0]!.ref
+    return { ...lay(course, state, [], stepBack(course, from)), review, last }
+  }
+  const again = start === NO_REPEATS ? [] : [
+    ...(start === null ? missed : []).flatMap((code) => { const s = setBy(course, code); return s ? sheetsOf(s, Math.max(1, s.sheets - REVIEW + 1)) : [] }),
+    ...items.filter((i, at) => !isTest(i) && (i.done ? start !== null && at >= (start - 1) * daily : i.repeat)).map((i) => i.ref),
   ]
-  return { ...lay(course, state, again, failed ?? frontier(course, state)), review }
+  // Repeats not reached yet still wait their turn, unless a grown-up said no repeats.
+  const waiting = chosen === NO_REPEATS ? [] : [...items.filter((i) => i.repeat && !i.done).map((i) => i.ref), ...state.repeats.slice(items.filter((i) => i.repeat).length)]
+  const repeats = [...new Map([...again, ...waiting].map((ref) => [key(ref), ref])).values()]
+  return { ...lay(course, state, repeats, chosen === NO_REPEATS ? frontier(course, state) : failed ?? frontier(course, state)), review, last }
 }
 
 const endOf = (state: State) => (state.began === null ? null : midnight(state.began, 7 * state.pace.weeks))
@@ -144,19 +165,20 @@ function afterAptitude(course: Course, state: State, test: SetInfo, entry: Resul
   const at = course.aptitude.findIndex((t) => t.code === test.code)
   const other = !practice.length ? course.aptitude[at + 1] : practice[0] === tested[0] && start?.set === tested[0] ? course.aptitude[at - 1] : undefined
   if (other && !taken.has(other.code)) return { ...state, test: { unit: other.unit, set: other.code, sheet: 1 } }
-  return { ...lay(course, state, [], start), review: null }
+  return { ...lay(course, state, [], start), review: null, last: null }
 }
 
 function step(course: Course, before: State, entry: Entry, taken: Set<string>): State {
   let state = expire(course, before, Date.parse(entry.at))
+  if (entry.kind === 'choose') return state.last ? close(course, { ...state.last, wanted: state.wanted }, entry.start) : state
   if (entry.kind === 'pace') {
     state = { ...state, wanted: { daily: entry.daily, weeks: entry.weeks } }
     // A plan nobody has started can still change.
-    return state.placed && state.began === null && !state.test ? { ...lay(course, state, state.repeats, state.from), review: state.review } : state
+    return state.placed && state.began === null && !state.test ? { ...lay(course, state, state.repeats, state.from), review: state.review, last: state.last } : state
   }
   const ref = course.parseSheet(entry.sheet)
   if (!ref) return state
-  if (entry.kind === 'place') return { ...lay(course, state, [], ref), review: null }
+  if (entry.kind === 'place') return { ...lay(course, state, [], ref), review: null, last: null }
   const set = course.setOf(ref)!
   if (set.test?.kind === 'aptitude') {
     taken.add(set.code)
@@ -176,7 +198,7 @@ function step(course: Course, before: State, entry: Entry, taken: Set<string>): 
 
 export function planFor(course: Course, subject: string, log: Entry[], now = new Date()): Plan {
   const taken = new Set<string>()
-  let state: State = { test: null, items: [], results: new Map(), began: null, repeats: [], from: null, pace: PACE, wanted: PACE, review: null, placed: false }
+  let state: State = { test: null, items: [], results: new Map(), began: null, repeats: [], from: null, pace: PACE, wanted: PACE, review: null, last: null, placed: false }
   for (const entry of log) if (entry.subject === subject) state = step(course, state, entry, taken)
   state = expire(course, state, now.getTime())
   const { pace, wanted } = state
@@ -202,8 +224,6 @@ export function upcoming(plan: Plan, count: number, course: Course): SheetRef[] 
   const test = left.findIndex((ref) => course.setOf(ref)!.test)
   return test === 0 ? [left[0]!] : left.slice(0, test > 0 ? Math.min(test, count) : count)
 }
-
-export const span = (pace: Pace) => (pace.weeks === 1 ? 'week' : 'two weeks')
 
 /** One line about the sheet to do now. */
 export function reason(plan: Plan): string {

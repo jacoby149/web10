@@ -3,7 +3,8 @@
 import { drawProjection } from './chart.ts'
 import { accountName, cloudStatus, connect, disconnect, eraseStudent, onCloud, startCloud, sync, warmUp } from './cloud.ts'
 import { sheetId, type Course } from './course.ts'
-import { DAILY, nameOf, planFor, reason, shaky, span, WEEKS, type Pace, type Plan } from './plan.ts'
+import { CHECKS, type Check } from './heuristics.ts'
+import { DAILY, DAYS, EASIER, nameOf, NO_REPEATS, planFor, reason, shaky, WEEKS, type Pace, type Plan, type Review } from './plan.ts'
 import { addToLog, newId, readLog, type Entry } from './record.ts'
 import { accuracy, dayKey, doneOn, lastDays, project, results, skills, streak, unitProgress } from './stats.ts'
 import { addStudent, chooseStudent, cleanName, escapeHtml, putStudent, students, type Student } from './students.ts'
@@ -170,33 +171,106 @@ function showHome(): void {
 
 const setNames = (track: Track, codes: string[]) => codes.map((code) => `<b>${track.course.units.flatMap((u) => u.sets).find((s) => s.code === code)?.name ?? code}</b> (${code})`).join(', ')
 const dayOf = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
+const checkOf = (id: string) => CHECKS.find((c) => c.id === id)!
 
-/** The fixed plan, what the last one showed, and how the next one is sized. */
+/** What was decided, in a sentence. */
+function outcome(track: Track, review: Review): string {
+  const start = review.chosen ?? review.suggested
+  const by = review.chosen === null ? '' : 'You chose this. '
+  if (start === null) return `The ${review.failed} test needs another try. First, practice on ${review.missed.length ? setNames(track, review.missed) : 'what was missed'}.`
+  if (start === NO_REPEATS) return `${by}No repeats, so this plan moves on.`
+  if (start === EASIER) return `${by}This plan starts with easier work.`
+  return `${by}This plan starts again from <b>day ${start}</b> and goes forward from there.`
+}
+
+/** The fixed plan, and in a line, what it was made from. */
 function weekPlan(track: Track, student: Student, log: Entry[]): string {
   const plan = planFor(track.course, track.key, log)
   if (!plan.items.length) return ''
-  const name = escapeHtml(student.name)
   const left = plan.items.filter((i) => !i.done).length
   const last = plan.ends && new Date(plan.ends.getTime() - 1)
-  const back = plan.items.filter((i) => i.repeat).length
   const { review } = plan
-  const pace = plan.nextPace ?? plan.pace
   const before = new Set(results(log, track.key).map((e) => e.sheet))
-  const good = (text: string) => `<li>${ICONS.check}<span>${text}</span></li>`
-  const redo = (text: string) => `<li data-kind="weak">${ICONS.back}<span>${text}</span></li>`
-  const words = !review ? '' : review.failed ? redo(`The ${review.failed} test needs another try. First, practice on ${review.missed.length ? setNames(track, review.missed) : 'what was missed'}.`)
-    : review.easier ? redo(`Day ${review.slipped!.day} was still shaky after a repeat, so this plan starts with easier work.`)
-      : review.slipped ? redo(`It got shaky on <b>day ${review.slipped.day}</b> (${sheetId(review.slipped.ref)}), so this plan starts there and goes forward from it.`)
-        : good('That went well. No repeats.')
+  const here = `?student=${student.id}&subject=${track.key}`
+  const seen = review?.findings.filter((f) => f.check !== 'still-hard' || review.suggested === EASIER) ?? []
   return `<section class="panel-card plan-card"><div class="panel-head"><h2>${plan.pace.weeks === 1 ? 'This week’s plan' : 'This two-week plan'}</h2><span class="small">${last ? `Until ${dayOf(last)}` : 'Starts with the first sheet'}</span></div>
-    ${review ? `<div class="look-back"><h3>From the last plan: ${review.done} of ${review.of} done</h3><ul>${words}</ul>
-      ${back && !plan.began && !review.failed ? `<button class="button quiet" data-skip>Skip the repeats</button>` : ''}</div>` : ''}
+    ${review ? `<div class="look-back" data-kind="${(review.chosen ?? review.suggested) === NO_REPEATS ? 'on' : 'back'}">${(review.chosen ?? review.suggested) === NO_REPEATS ? ICONS.check : ICONS.back}<div><p>${outcome(track, review)}</p>
+      ${seen.length ? `<ul class="tags">${seen.map((f) => `<li>${checkOf(f.check).name}</li>`).join('')}</ul>` : ''}</div>
+      <a class="button quiet" data-go href="${here}&view=why">See why</a></div>` : ''}
     <ol class="plan-items">${plan.items.map((i) => `<li ${i.done ? 'data-done' : ''} ${i.repeat ? 'data-repeat' : ''} ${plan.now && sheetId(plan.now) === sheetId(i.ref) ? 'aria-current="step"' : ''}><b>${sheetId(i.ref)}</b><span>${i.done ? 'Done' : i.repeat || before.has(sheetId(i.ref)) ? 'Again' : track.course.setOf(i.ref)!.test ? 'Test' : 'New'}</span></li>`).join('')}</ol>
-    <p>The plan stays the same until it ends. Tricky sheets are corrected, then the next plan goes back to where it got shaky.</p>
-    <div class="actions"><a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${left === plan.items.length ? 'the whole plan' : `the ${left} left`}</span></a></div>
-    <div class="pace"><span id="pace-day">Sheets a day</span><div class="segmented" role="group" aria-labelledby="pace-day">${DAILY.map((n) => `<button data-daily="${n}" aria-pressed="${n === pace.daily}">${n}</button>`).join('')}</div>
-      <span id="pace-weeks">Plan for</span><div class="segmented" role="group" aria-labelledby="pace-weeks">${WEEKS.map((n) => `<button data-weeks="${n}" aria-pressed="${n === pace.weeks}">${n === 1 ? '1 week' : `${n} weeks`}</button>`).join('')}</div></div>
-    ${plan.nextPace ? `<p class="small" role="status">The next plan will be ${plural(pace.daily, 'sheet')} a day for ${span(pace) === 'week' ? 'a week' : 'two weeks'}. This one stays as it is.</p>` : ''}</section>`
+    <div class="actions"><a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${left === plan.items.length ? 'the whole plan' : `the ${left} left`}</span></a>
+      <a class="button plain" data-go href="${here}&view=settings">Plan settings</a></div></section>`
+}
+
+const stamp = (track: Track) => ({ id: newId(), subject: track.key, at: new Date().toISOString() })
+function record(student: Student, entry: Entry): void {
+  addToLog(student.id, [entry])
+  void sync()
+}
+
+/** How big each plan is. */
+function showSettings(student: Student, track: Track): void {
+  const plan = planFor(track.course, track.key, readLog(student.id))
+  const pace = plan.nextPace ?? plan.pace
+  const name = escapeHtml(student.name)
+  document.title = `${student.name}’s ${track.name} plan · web10 Learning`
+  root.innerHTML = `${topBar()}<main class="home front narrow">
+    <div class="hello"><a class="up" data-go href="?student=${student.id}&subject=${track.key}">${name}</a><h1>${track.name} plan settings</h1><p class="lead">A plan is set at the start and stays the same until it ends.</p></div>
+    <section class="panel-card">
+      <h2 id="pace-day">Sheets a day</h2><div class="segmented" role="group" aria-labelledby="pace-day">${DAILY.map((n) => `<button data-daily="${n}" aria-pressed="${n === pace.daily}">${n}</button>`).join('')}</div>
+      <h2 id="pace-weeks">How long a plan lasts</h2><div class="segmented" role="group" aria-labelledby="pace-weeks">${WEEKS.map((n) => `<button data-weeks="${n}" aria-pressed="${n === pace.weeks}">${n === 1 ? '1 week' : `${n} weeks`}</button>`).join('')}</div>
+      <p>That is ${pace.daily * DAYS * pace.weeks} sheets a plan, with room for ${pace.weeks === 1 ? 'two days' : 'four days'} off.</p>
+      <p role="status" class="small">${plan.nextPace ? 'This starts with the next plan. The one running now stays as it is.' : plan.began ? 'Changes start with the next plan.' : ''}</p></section>
+  </main>`
+  const change = (part: Partial<Pace>, focus: string) => {
+    record(student, { ...stamp(track), kind: 'pace', ...pace, ...part })
+    route()
+    root.querySelector<HTMLElement>(focus)?.focus()
+  }
+  root.querySelectorAll<HTMLElement>('[data-daily]').forEach((b) => b.addEventListener('click', () => change({ daily: Number(b.dataset.daily) }, `[data-daily="${b.dataset.daily}"]`)))
+  root.querySelectorAll<HTMLElement>('[data-weeks]').forEach((b) => b.addEventListener('click', () => change({ weeks: Number(b.dataset.weeks) }, `[data-weeks="${b.dataset.weeks}"]`)))
+}
+
+const checkCard = (check: Check, because?: string) => `<li ${because ? 'data-hit' : ''}><h3>${check.name}</h3>${because ? `<p class="because">${because}</p>` : ''}
+  <details ${because ? 'open' : ''}><summary>${because ? 'About this check' : 'What it looks for'}</summary><dl><dt>Looks for</dt><dd>${check.looks}</dd><dt>Why it matters</dt><dd>${check.why}</dd><dt>What it does</dt><dd>${check.does}</dd></dl></details></li>`
+
+/** The last plan day by day, which checks it set off, and a way to disagree. */
+function showWhy(student: Student, track: Track): void {
+  const plan = planFor(track.course, track.key, readLog(student.id))
+  const { review } = plan
+  const name = escapeHtml(student.name)
+  const back = `?student=${student.id}&subject=${track.key}`
+  if (!review) return go(back, true)
+  const start = review.chosen ?? review.suggested
+  const hits = new Map(review.findings.map((f) => [f.check, f.because]))
+  const noted = new Set(review.findings.filter((f) => f.check !== 'slip').flatMap((f) => f.sheets))
+  const sheet = (s: Review['sheets'][number]) => `<a href="${sheetLink(track, student, `&sheet=${s.id}`)}" ${noted.has(s.id) ? 'data-noted' : ''} aria-label="${s.id}, ${s.right} of ${s.total}${s.slow ? ', slow' : ''}"><b>${Math.round((s.right / s.total) * 100)}%</b><small>${s.id}${s.slow ? ' · slow' : ''}</small></a>`
+  const option = (value: number, title: string, note: string) => `<li><button data-start="${value}" aria-pressed="${start === value}"><strong>${title}</strong><span>${note}</span>${review.suggested === value ? '<em>Suggested</em>' : ''}</button></li>`
+  const daysDone = [...new Set(review.sheets.map((s) => s.day))]
+  document.title = `Why this plan · ${student.name}`
+  root.innerHTML = `${topBar()}<main class="home front narrow">
+    <div class="hello"><a class="up" data-go href="${back}">${name}</a><h1>Why this plan</h1><p class="lead">${outcome(track, review)}</p></div>
+    <section class="panel-card"><div class="panel-head"><h2>The last plan</h2><span class="small">${review.done} of ${review.of} done · right first time</span></div>
+      <ol class="days">${Array.from({ length: review.days }, (_, i) => i + 1).map((day) => {
+        const list = review.sheets.filter((s) => s.day === day)
+        return `<li ${start === day ? 'data-start-here' : ''}><span>Day ${day}${start === day ? ' · starts here' : ''}</span><div>${list.map(sheet).join('') || '<small>Nothing done</small>'}</div></li>`
+      }).join('')}</ol></section>
+    <section class="panel-card"><h2>${hits.size ? 'What we noticed' : 'Nothing to worry about'}</h2>
+      ${hits.size ? `<ul class="checks">${CHECKS.filter((c) => hits.has(c.id)).map((c) => checkCard(c, hits.get(c.id))).join('')}</ul>${new Set(review.findings.flatMap((f) => f.day ?? [])).size > 1 && review.suggested !== null && review.suggested > 0 ? '<p>These point to different days, so we take the earliest.</p>' : ''}` : '<p>None of our checks were set off, so there is nothing to repeat.</p>'}
+      <p class="small">Work after the starting day is repeated even if it went well, because it leans on the shaky part.</p></section>
+    <details class="panel-card override" ${review.chosen !== null ? 'open' : ''}><summary>Choose something else</summary>
+      <p>You know ${name} better than our checks do.${plan.began ? ' <b>This plan has already started, so changing it starts it over.</b> Finished sheets stay in the record.' : ''}</p>
+      <ul class="levels">${option(NO_REPEATS, 'No repeats', 'Move on to new sheets')}${daysDone.map((day) => option(day, `Start from day ${day}`, review.sheets.filter((s) => s.day === day).map((s) => s.id).join(', '))).join('')}${option(EASIER, 'Easier work', 'Go back to the start of the set, or the one before')}</ul>
+      <p class="small">Or <a href="${sheetLink(track, student, '')}">open the whole path</a> and move ${name} anywhere.</p></details>
+    <section class="panel-card"><h2>Everything else we check</h2><ul class="checks">${CHECKS.filter((c) => !hits.has(c.id)).map((c) => checkCard(c)).join('')}</ul>
+      <p class="small">The numbers are our starting guesses. One mistake on a page never counts against anyone.</p></section>
+  </main>`
+  root.querySelectorAll<HTMLElement>('[data-start]').forEach((b) => b.addEventListener('click', () => {
+    if (Number(b.dataset.start) === start) return
+    record(student, { ...stamp(track), kind: 'choose', start: Number(b.dataset.start) })
+    route()
+    root.querySelector<HTMLElement>(`[data-start="${b.dataset.start}"]`)?.focus()
+  }))
 }
 
 function journey(track: Track, student: Student, log: Entry[]): string {
@@ -276,23 +350,6 @@ function showStudent(student: Student, params: URLSearchParams): void {
     ${track ? `${placed.length > 1 ? `<div class="segmented tabs" role="group" aria-label="Subject">${placed.map((t) => `<a data-go href="?student=${student.id}&subject=${t.key}" ${t === track ? 'aria-current="true"' : ''}>${t.name}</a>`).join('')}</div>` : ''}
       <div class="panels">${weekPlan(track, student, log)}${journey(track, student, log)}${ahead(track, student, log)}${going(track, student, log)}${recentWork(track, student, log, params.get('all') === '1')}</div>` : ''}
   </main>`
-  const record = (entry: Entry, focus?: string) => {
-    addToLog(student.id, [entry])
-    void sync()
-    route()
-    if (focus) root.querySelector<HTMLElement>(focus)?.focus()
-  }
-  const stamp = () => ({ id: newId(), subject: track!.key, at: new Date().toISOString() })
-  const resize = (change: Partial<Pace>, focus: string) => {
-    const plan = planFor(track!.course, track!.key, readLog(student.id))
-    record({ ...stamp(), kind: 'pace', ...(plan.nextPace ?? plan.pace), ...change }, focus)
-  }
-  root.querySelectorAll<HTMLElement>('[data-daily]').forEach((b) => b.addEventListener('click', () => resize({ daily: Number(b.dataset.daily) }, `[data-daily="${b.dataset.daily}"]`)))
-  root.querySelectorAll<HTMLElement>('[data-weeks]').forEach((b) => b.addEventListener('click', () => resize({ weeks: Number(b.dataset.weeks) }, `[data-weeks="${b.dataset.weeks}"]`)))
-  root.querySelector('[data-skip]')?.addEventListener('click', () => {
-    const { at } = planFor(track!.course, track!.key, readLog(student.id))
-    if (at) record({ ...stamp(), kind: 'place', sheet: sheetId(at) })
-  })
   drawCharts()
 }
 
@@ -376,7 +433,10 @@ function route(): void {
   const params = new URLSearchParams(location.search)
   const student = students().find((s) => s.id === params.get('student'))
   const track = tracks.find((t) => t.key === params.get('find'))
+  const about = tracks.find((t) => t.key === params.get('subject'))
   if (student && track) showFind(student, track)
+  else if (student && about && params.get('view') === 'why') showWhy(student, about)
+  else if (student && about && params.get('view') === 'settings') showSettings(student, about)
   else if (student) showStudent(student, params)
   else if (params.get('view') === 'students') showStudents()
   else if (params.get('view') === 'curriculum') showCurriculum()

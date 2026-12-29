@@ -35,6 +35,7 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L26 | Show where a student's own pace leads | Operator: "projecting where you are going to be" |
 | L27 | Plans are fixed for one or two weeks; repetition is arranged when a plan ends, not after each sheet | Operator: "every week the programming is fixed... at end of the week coordinate the repetition" |
 | L28 | A new plan goes back to the first shaky day and repeats everything after it | Operator: "it starts next week on day three even if day 6 is 100%" |
+| L29 | Several small checks decide, each explained, and a grown-up can overrule them | Operator: "should be explainable... which of our heuristics... why it happened" |
 
 ## Open
 
@@ -44,4 +45,4 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | Q2 | American or British sounds and spelling? | American, as built |
 | Q3 | Do samples of a student's own writing help the reader? | No gain in the first test; try again with children's writing |
 | Q4 | Are 90%, 80% and the placement rules right? | Tune with real students |
-| Q5 | Is half a day's sheets the right point to call it shaky, and five days the right size for a week? | Tune with real students |
+| Q5 | Are the ten checks and their numbers right, and five days the right size for a week? | Tune with real students |

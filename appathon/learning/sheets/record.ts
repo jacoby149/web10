@@ -20,7 +20,10 @@ export interface PlaceEntry { id: string; kind: 'place'; subject: string; sheet:
 /** A grown-up chose how much to do. It counts from the next plan. */
 export interface PaceEntry { id: string; kind: 'pace'; subject: string; at: string; daily: number; weeks: number }
 
-export type Entry = ResultEntry | PlaceEntry | PaceEntry
+/** A grown-up chose where the plan starts: a day of the last one, 0 for no repeats, or -1 for easier work. */
+export interface ChooseEntry { id: string; kind: 'choose'; subject: string; at: string; start: number }
+
+export type Entry = ResultEntry | PlaceEntry | PaceEntry | ChooseEntry
 
 const LOG = 'web10-learning:log:'
 const WORK = /^web10-(math|reading):v2:(?:(s[\w-]+):)?(.+)$/
@@ -32,12 +35,13 @@ const count = (value: unknown): value is number => typeof value === 'number' && 
 
 /** Null for anything that is not a well-formed entry, wherever it came from. */
 export function readEntry(value: unknown): Entry | null {
-  const e = value as (Partial<Omit<ResultEntry, 'kind'>> & { kind?: unknown; daily?: unknown; weeks?: unknown }) | null
+  const e = value as (Partial<Omit<ResultEntry, 'kind'>> & { kind?: unknown; daily?: unknown; weeks?: unknown; start?: unknown }) | null
   if (!e || !text(e.id, 80) || !text(e.subject, 20) || !text(e.at, 40) || Number.isNaN(Date.parse(e.at))) return null
   if (e.kind === 'pace') {
     const whole = (n: unknown, most: number): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= most
     return whole(e.daily, 10) && whole(e.weeks, 4) ? { id: e.id, subject: e.subject, at: e.at, kind: 'pace', daily: e.daily, weeks: e.weeks } : null
   }
+  if (e.kind === 'choose') return Number.isInteger(e.start) && (e.start as number) >= -1 && (e.start as number) <= 60 ? { id: e.id, subject: e.subject, at: e.at, kind: 'choose', start: e.start as number } : null
   if (!text(e.sheet, 20)) return null
   const base = { id: e.id, subject: e.subject, sheet: e.sheet, at: e.at }
   if (e.kind === 'place') return { ...base, kind: 'place' }

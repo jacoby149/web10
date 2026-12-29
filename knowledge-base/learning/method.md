@@ -49,19 +49,30 @@ right on the sheet instead of a lecture.
 Work is set in **plans of one or two weeks**. A plan does not change while it runs. A
 shaky sheet is corrected until it is right, and the student carries on to the next one.
 
-When the plan ends, the app looks at all of it together and lays out the next:
+When the plan ends, ten checks look at all of it together. The next plan starts from the
+**earliest day any of them points to** and repeats everything after it, good days included,
+because later work leans on earlier work. New work follows. Sheets not reached carry over.
 
-| What the plan showed | The next plan |
-|---|---|
-| Every day went well | All new work |
-| A day got shaky | Starts at that day and repeats everything after it, good days included, then new work |
-| That day was a repeat and is still shaky | Starts at the beginning of that set, or of the set before |
-| A unit test under 90% | The last two sheets of each missed set, then the test again |
-| Sheets not reached | Carried over |
+| Check | Looks for | Then |
+|---|---|---|
+| One very hard sheet | Any sheet under 70% | Back to that day |
+| Two low sheets close together | Two under 80% within three in a row | Back to the first |
+| A run of so-so sheets | Three or more in a row under 90% | Back to where it began |
+| Right, but slow | Three or more in a row at the slow time | Back to where it got slow |
+| Slipping through the plan | Second half at least 10 points lower, and under 90% | Back to the middle |
+| A shaky finish | The last day under 85% | Back to the last day |
+| Still hard after a repeat | A repeated sheet sets off a check above | The start of that set, or of the set before |
+| One slip, then steady | One sheet from 70% to 80%, then three or more at 90% | Nothing |
+| Unit test not passed yet | Under 90% | The last two sheets of each missed set, then the test again |
+| Unit test passed | 90% or more | Moves on, whatever else was seen |
 
-A day is shaky when at least half its sheets were slow or under 80% right. Good days after
-it are repeated too, because later work leans on earlier work. Passing the unit test
-settles everything before it. Days follow the plan, not the calendar.
+One mistake on a page never counts, because on a short page it is already a low score. Days
+follow the plan, not the calendar. The rules and their wording live in one file,
+`appathon/learning/sheets/heuristics.ts`.
+
+**It explains itself.** "See why" shows the last plan day by day, which checks were set off
+with the real numbers, what each looks for and why it matters. There a grown-up can start
+from another day, skip the repeats or choose easier work. Their choice is recorded and shown.
 
 A plan is sized for five days a week at the chosen sheets a day, so two a day is ten
 sheets. It ends when its days are up or every sheet is done, and a unit test always closes
@@ -69,8 +80,7 @@ it. The next one starts with its first finished sheet, so a holiday does not use
 Changing the sheets a day or the length counts from the next plan, unless this one has not
 been started. The whole plan can be printed at once.
 
-A grown-up can skip the repeats before a plan starts, or use "Move here" on any set, which
-starts a new plan there. Extra practice is recorded without changing the plan.
+A grown-up can also use "Move here" on any set, which starts a new plan there. Extra practice is recorded without changing the plan.
 
 **Finding a level.** An aptitude test with nothing missed leads to a harder one; one missed
 from its first set leads to an easier one.

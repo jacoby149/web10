@@ -57,25 +57,45 @@ test('web10 Learning guides a new student from level to done for today', async (
   await expect(page.locator('.plan-items li')).toHaveCount(10)
   await expect(page.locator('.plan-items [data-done]')).toHaveCount(2)
   await expect(page.locator('.plan-items [aria-current]')).toContainText('M1.1-03')
-  const soon = await page.locator('.big').textContent()
-  await page.locator('[data-daily="6"]').click()
-  await expect(page.locator('.big')).not.toHaveText(soon!)
-  await expect(page.locator('.plan-card')).toContainText('The next plan will be 6 sheets a day for a week')
-  await expect(page.locator('.plan-items li')).toHaveCount(10)
-  await page.reload()
-  await expect(page.locator('[data-daily="6"]')).toHaveAttribute('aria-pressed', 'true')
 
-  // A week later the plan has ended, and the next one is bigger.
+  // Plan size lives on its own page, and waits for the next plan.
+  await page.getByRole('link', { name: 'Plan settings' }).click()
+  await page.locator('[data-daily="4"]').click()
+  await expect(page.getByRole('status').last()).toContainText('starts with the next plan')
+  await page.reload()
+  await expect(page.locator('[data-daily="4"]')).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('link', { name: 'Sam', exact: true }).click()
+  await expect(page.locator('.plan-items li')).toHaveCount(10)
+  await expect(page.locator('.projection')).toBeVisible()
+
+  // Paper with two low sheets, then the week runs out.
+  for (const wrong of [3, 3]) {
+    await page.getByRole('link', { name: 'Enter paper results' }).click()
+    await markPaper(page, '0.5', wrong)
+    await page.getByRole('link', { name: 'See progress' }).click()
+  }
   await page.clock.install({ time: Date.now() + 8 * 86_400_000 })
   await page.reload()
-  await expect(page.locator('.look-back')).toContainText('2 of 10 done')
-  await expect(page.locator('.look-back')).toContainText('It got shaky on day 1 (M1.1-01)')
+  await expect(page.locator('.look-back')).toContainText('starts again from day 2')
+  await expect(page.locator('.tags')).toContainText('Two low sheets close together')
   await expect(page.locator('.plan-items [data-repeat]')).toHaveCount(2)
-  await expect(page.locator('.plan-items li')).toHaveCount(30)
+  await expect(page.locator('.plan-items li')).toHaveCount(20)
   await page.getByRole('link', { name: 'Print the whole plan' }).click()
-  await expect(page.locator('.paper-sheet')).toHaveCount(30)
+  await expect(page.locator('.paper-sheet')).toHaveCount(20)
   await page.goBack()
-  await page.getByRole('button', { name: 'Skip the repeats' }).click()
+
+  // Why, and a grown-up's own choice.
+  await page.getByRole('link', { name: 'See why' }).click()
+  await expect(page.locator('[data-start-here]')).toContainText('Day 2')
+  await expect(page.locator('.checks [data-hit]').first()).toContainText('M1.1-03')
+  await expect(page.locator('.checks > li')).toHaveCount(10)
+  await page.getByText('Choose something else').click()
+  await page.getByRole('button', { name: /^No repeats/ }).click()
+  await expect(page.locator('.lead').first()).toContainText('You chose this. No repeats')
+  await page.setViewportSize({ width: 375, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('link', { name: 'Sam', exact: true }).click()
   await expect(page.locator('.plan-items [data-repeat]')).toHaveCount(0)
 
   // A grown-up can move a student, and everyone keeps their own place.

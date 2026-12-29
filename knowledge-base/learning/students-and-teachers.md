@@ -9,9 +9,10 @@ device picks who is learning. There is no separate teacher app.
 - **A page per student:** today's work, where they are, when they should finish each unit,
   accuracy, time, practice days, what needs more time, and every finished sheet.
 - **Finding a level:** pick what feels comfortable; the test moves up or down from there.
+- **See why:** what set off each plan, in plain words, with a way to choose differently.
 - **Paper:** print today's sheets or the whole plan with the name on them, then enter results one after another.
-- **A fixed plan:** one or two weeks, at 1, 2, 4 or 6 sheets a day in each subject. It starts
-  at one week and 2 a day, which is one piece of paper. See [the method](method.md#the-plan).
+- **A fixed plan:** one or two weeks, at 1, 2, 4 or 6 sheets a day in each subject, set under
+  Plan settings. It starts at one week and 2 a day, which is one piece of paper. See [the method](method.md#the-plan).
 - **Save on web10:** sign in once on a device and students, results and progress follow the
   grown-up. Without it, everything stays in the browser and nothing is sent.
 
@@ -23,7 +24,7 @@ Ordinary web10 documents, with no `api/` change. Each student has a private, unl
 | Service | Holds |
 |---|---|
 | `web10_learning_students` | First name |
-| `web10_learning_results` | One document per finished sheet or grown-up decision (a move, or a new amount) |
+| `web10_learning_results` | One document per finished sheet or grown-up decision (a move, a new amount, or a different start) |
 
 - **Results are only added.** Position, next sheet and charts are worked out from them
   (`plan.ts`, `stats.ts`), so two devices cannot overwrite each other.

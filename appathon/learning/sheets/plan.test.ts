@@ -3,7 +3,8 @@ import type { Web10Client } from '../../shared/web10-sdk.ts'
 import { course } from '../math/src/program.ts'
 import { reconcile, RESULTS } from './cloud.ts'
 import { sheetId } from './course.ts'
-import { indexOn, pathOf, planFor, upcoming } from './plan.ts'
+import { CHECKS, examine, startDay, type Sheet } from './heuristics.ts'
+import { EASIER, indexOn, NO_REPEATS, pathOf, planFor, upcoming } from './plan.ts'
 import { addToLog, readEntry, readLog, type Entry } from './record.ts'
 import { plannedPace, project, skills, streak } from './stats.ts'
 import { addStudent, everyone, removeStudent, setAccount, students } from './students.ts'
@@ -39,28 +40,35 @@ describe('a plan for the week', () => {
   it('goes back to the day it got shaky and repeats everything after it, perfect days too', () => {
     // Day three is sheets five and six.
     const log = [put('M2.1-01'), ...week.map((s, i) => (i === 4 || i === 5 ? slip(s) : did(s)))]
-    expect(plan(log).review).toMatchObject({ done: 10, of: 10, slipped: { day: 3 }, easier: false })
+    expect(plan(log).review).toMatchObject({ done: 10, of: 10, suggested: 3, chosen: null })
     expect(list(log)).toEqual([...week.slice(4).map((s) => `${s}*`), ...[3, 4, 5, 6].map((i) => name(i, 'M2.2'))])
   })
 
   it('has only new work after a good week', () => {
     const log = [put('M2.1-01'), ...week.map((s) => did(s))]
-    expect(plan(log).review!.slipped).toBeNull()
+    expect(plan(log).review).toMatchObject({ findings: [], suggested: NO_REPEATS })
     expect(list(log)).toEqual([3, 4, 5, 6, 7, 8, 9, 10].map((i) => name(i, 'M2.2')).concat(name(1, 'M2.3'), name(2, 'M2.3')))
   })
 
-  it('looks at a day as a whole, so one slip among many is not a shaky day', () => {
-    const all = plan([pace(6, 1), put('M2.1-01')]).items.map((i) => sheetId(i.ref))
-    const log = (slips: number) => [pace(6, 1), put('M2.1-01'), ...all.map((s, i) => (i >= 6 && i < 6 + slips ? slip(s) : did(s)))]
-    expect(plan(log(2)).review!.slipped).toBeNull()
-    expect(plan(log(3)).review!.slipped!.day).toBe(2)
+  it('lets a grown-up choose another day, no repeats or easier work, and change their mind', () => {
+    const choose = (start: number): Entry => ({ id: `c${n}`, kind: 'choose', subject: 'math', start, at: at() })
+    const log = [put('M2.1-01'), ...week.map((s, i) => (i === 4 ? slip(s) : did(s)))]
+    expect(plan(log).review!.suggested).toBe(3)
+    expect(list([...log, choose(5)]).slice(0, 3)).toEqual(['M2.2-01*', 'M2.2-02*', 'M2.2-03'])
+    expect(list([...log, choose(NO_REPEATS)])[0]).toBe('M2.2-03')
+    expect(list([...log, choose(EASIER)])[0]).toBe('M2.1-01')
+    expect(plan([...log, choose(5)]).review).toMatchObject({ suggested: 3, chosen: 5 })
+    expect(list([...log, choose(NO_REPEATS), choose(3)])).toEqual(list(log))
+    // Moving the student is a fresh start, with nothing left to disagree with.
+    expect(now([...log, put('M3.1-01'), choose(3)])).toBe('M3.1-01')
+    expect(readEntry({ ...choose(3), start: 1.5 })).toBeNull()
   })
 
   it('ends after a week even if sheets are left, and carries them over', () => {
     const log = [put('M2.1-01'), did(name(1)), slip(name(2)), did(name(3)), did(name(4))]
     expect(list(log, 6)).toEqual(week)
     expect(plan(log, 7).review).toMatchObject({ done: 4, of: 10 })
-    // Day one slipped, so its sheets and day two's come back before the ones not reached.
+    // Day one was very hard, so its sheets and day two's come back before the ones not reached.
     expect(list(log, 7).slice(0, 5)).toEqual(['M2.1-01*', 'M2.1-02*', 'M2.1-03*', 'M2.1-04*', 'M2.1-05'])
     // The next week waits for the student, so a holiday does not use it up.
     expect(plan(log, 40)).toMatchObject({ began: null, ends: null })
@@ -88,7 +96,7 @@ describe('a plan for the week', () => {
     const first = [put('M2.2-01'), ...Array.from({ length: 10 }, (_, i) => slip(name(i + 1, 'M2.2')))]
     expect(list(first).every((s) => s.endsWith('*'))).toBe(true)
     const second = [...first, ...Array.from({ length: 10 }, (_, i) => slip(name(i + 1, 'M2.2'), 1))]
-    expect(plan(second, 1).review!.easier).toBe(true)
+    expect(plan(second, 1).review!.suggested).toBe(EASIER)
     expect(list(second, 1)[0]).toBe('M2.1-01')
   })
 
@@ -101,7 +109,7 @@ describe('a plan for the week', () => {
   it('closes on a unit test, then reviews the weak sets before trying it again', () => {
     const failed = [put('M4.T'), did('M4.T', 0.6, 1, { missed: ['M4.3'] })]
     const p = plan(failed)
-    expect(p.review).toMatchObject({ failed: 'M4', missed: ['M4.3'], slipped: null })
+    expect(p.review).toMatchObject({ failed: 'M4', missed: ['M4.3'], suggested: null })
     expect(p.items.map((i) => i.ref.set)).toEqual(['M4.3', 'M4.3', 'M4.T'])
     const again = p.items.slice(0, 2).map((i) => did(sheetId(i.ref)))
     expect(now([...failed, ...again])).toBe('M4.T')
@@ -129,6 +137,35 @@ describe('a plan for the week', () => {
     expect(sheets).toBe(pathOf(course).length)
     expect(plan(log).finished).toBe(true)
   }, 60_000)
+})
+
+describe('the checks', () => {
+  /** Two sheets a day from percentages; `s` after a number means slow. */
+  const week = (...scores: Array<number | string>): Sheet[] => scores.map((score, i) => ({
+    id: `s${i + 1}`, day: Math.floor(i / 2) + 1, right: parseInt(String(score)) / 5, total: 20, ms: 60_000, slow: String(score).endsWith('s'), repeat: String(score).endsWith('r'),
+  }))
+  const saw = (...scores: Array<number | string>) => { const f = examine(week(...scores)); return [startDay(f), ...f.map((x) => x.check)] }
+
+  it('is quiet for a good week', () => expect(saw(100, 95, 100, 90, 95, 100, 90, 100, 95, 100)).toEqual([null]))
+  it('forgives one slip when everything after it is steady', () => expect(saw(100, 75, 100, 95, 100, 95, 100, 95, 100, 100)).toEqual([null, 'slip']))
+  it('goes back for one very hard sheet, even with perfect days after', () => expect(saw(100, 100, 100, 100, 65, 100, 100, 100, 100, 100)).toEqual([3, 'very-hard']))
+  it('sees a 70 and a 65 as two problems on the same day', () => expect(saw(100, 100, 70, 65, 100, 100, 95, 100, 100, 100)).toEqual([2, 'very-hard', 'two-low']))
+  it('sees a run of 80s that never got comfortable', () => expect(saw(100, 100, 100, 85, 80, 85, 80, 100, 100, 100)).toEqual([2, 'so-so']))
+  it('lets two so-so sheets go', () => expect(saw(100, 85, 85, 100, 100, 100, 100, 100, 100, 100)).toEqual([null]))
+  it('sees right but slow', () => expect(saw(100, 100, '100s', '100s', '95s', 100, 100, 100, 100, 100)).toEqual([2, 'slow']))
+  it('sees a week that slides', () => expect(saw(100, 100, 100, 100, 100, 85, 90, 80, 95, 85)).toEqual([3, 'slide']))
+  it('does not guess after a shaky finish', () => expect(saw(100, 100, 100, 100, 100, 100, 100, 100, 85, 75)).toEqual([5, 'finish']))
+  it('notices a repeat that is still hard', () => expect(saw('60r', 100, 100, 100)).toEqual([1, 'very-hard', 'still-hard']))
+  it('takes the earliest day when checks disagree', () => expect(saw(100, 100, 85, 85, 85, 100, 60, 100, 100, 100)[0]).toBe(2))
+  it('never holds a single mistake on a short page against anyone', () => {
+    const short = Array.from({ length: 6 }, (_, i): Sheet => ({ id: `s${i}`, day: i + 1, right: 5, total: 6, ms: 0, slow: false, repeat: false }))
+    expect(examine(short)).toEqual([])
+  })
+  it('explains every finding with a known check and its numbers', () => {
+    const found = examine(week(60, 70, 85, '80s', '80s', '60s', 100, 80, 75, 70))
+    for (const f of found) { expect(CHECKS.some((c) => c.id === f.check)).toBe(true); expect(f.because).toMatch(/\d|repeat/); expect(f.sheets.length).toBeGreaterThan(0) }
+    expect(new Set(CHECKS.map((c) => c.id)).size).toBe(CHECKS.length)
+  })
 })
 
 describe('looking ahead', () => {
