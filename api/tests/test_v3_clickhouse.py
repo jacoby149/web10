@@ -2330,16 +2330,33 @@ class TestRegisterApp:
             tables = [c[0][0] for c in mock_client.insert.call_args_list]
             assert "apps" not in tables
 
-    def test_register_metadata_change_appends(self):
-        """A repeat ping with changed metadata appends a new apps row
-        (metadata_version bumped) — the only repeat case that touches apps."""
+    def test_register_metadata_change_appends_while_pending(self):
+        """A pending app can still correct its listing."""
         with _patch_client() as mock_client:
             mock_client.query.return_value = _mock_result_rows(
-                [("https://myapp.com/", "Old", "", "", "[]", 1, "approved", 1, 47, "2026-01-01 00:00:00")]
+                [("https://myapp.com/", "Old", "", "", "[]", 0, "pending", 1, 47, "2026-01-01 00:00:00")]
             )
             ch.register_app({"url": "https://myapp.com/", "name": "New"})
             mock_client.command.assert_called_once()
             assert "metadata_version + 1" in mock_client.command.call_args[0][0]
+
+    def test_register_cannot_edit_an_approved_listing(self):
+        """Registration is anonymous, so it must not rewrite an approved app."""
+        with _patch_client() as mock_client:
+            mock_client.query.return_value = _mock_result_rows(
+                [("https://myapp.com/", "Real", "Real app", "", "[]", 1, "approved", 1, 47, "2026-01-01 00:00:00")]
+            )
+            result = ch.register_app(
+                {
+                    "url": "https://myapp.com/",
+                    "name": "Hijacked",
+                    "description": "Not the real app",
+                    "icon_url": "https://evil.example/icon.png",
+                }
+            )
+            assert result["review_state"] == "approved"
+            mock_client.command.assert_not_called()
+            assert "apps" not in [c[0][0] for c in mock_client.insert.call_args_list]
 
 
 class TestClearUnapprovedApps:

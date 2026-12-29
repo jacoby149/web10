@@ -361,6 +361,18 @@ test.describe('app store (v3, D49)', () => {
     expect(page.url()).toContain(`/app-store/app/${encodeURIComponent(canonical)}`);
   });
 
+  test('an anonymous call cannot rewrite an approved listing', async ({ request }) => {
+    const url = `http://e2e-frozen-${Date.now()}.localhost/`;
+    await v3Post(request, `${API_BASE}/v3/apps/register`, { body: { url, name: 'Real name' } });
+    await approve(request, url);
+    const attack = await v3Post(request, `${API_BASE}/v3/apps/register`, {
+      body: { url, name: 'Hijacked', description: 'Not the real app', icon_url: 'https://evil.example/x.png' },
+    });
+    expect(attack.ok()).toBeTruthy();
+    const app = await listApp(request, url);
+    expect(app).toMatchObject({ name: 'Real name', description: '', icon_url: '' });
+  });
+
   test.skip('app store -> token handoff flow', async () => {
     // GUTTED (v2→v3): tested removed endpoints (/certify, /{username}/posts) and the
     // legacy /signup. The token-handoff feature still exists in v3 — an app gets an
