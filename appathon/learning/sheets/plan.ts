@@ -132,7 +132,7 @@ function close(course: Course, state: State, chosen: number | null = null): Stat
   const result = test && state.results.get(key(test.ref))!
   const failed = test && shaky(result!, course.setOf(test.ref)!) ? test.ref : null
   const missed = failed ? (result!.missed ?? []) : []
-  if (test) findings.unshift({ check: failed ? 'test-missed' : 'test-passed', because: `${key(test.ref)} was ${result!.right} of ${result!.total}.`, sheets: [key(test.ref)] })
+  if (test) findings.unshift({ check: 'test', because: `${key(test.ref)} was ${result!.right} of ${result!.total}, so ${failed ? 'not yet' : 'it passed'}.`, days: [], sheets: [key(test.ref)] })
 
   const stuck = findings.find((f) => f.check === 'still-hard')
   const suggested = failed ? null : test ? NO_REPEATS : stuck ? EASIER : startDay(findings) ?? NO_REPEATS

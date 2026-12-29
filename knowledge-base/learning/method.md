@@ -53,20 +53,23 @@ When the plan ends, ten checks look at all of it together. The next plan starts 
 **earliest day any of them points to** and repeats everything after it, good days included,
 because later work leans on earlier work. New work follows. Sheets not reached carry over.
 
+The checks judge each day's **packet as a whole**. With 25 sheets in a week some will always
+be low, so single sheets are only the evidence.
+
 | Check | Looks for | Then |
 |---|---|---|
-| One very hard sheet | Any sheet under 70% | Back to that day |
-| Two low sheets close together | Two under 80% within three in a row | Back to the first |
-| A run of so-so sheets | Three or more in a row under 90% | Back to where it began |
-| Right, but slow | Three or more in a row at the slow time | Back to where it got slow |
-| Slipping through the plan | Second half at least 10 points lower, and under 90% | Back to the middle |
-| A shaky finish | The last day under 85% | Back to the last day |
-| Still hard after a repeat | A repeated sheet sets off a check above | The start of that set, or of the set before |
-| One slip, then steady | One sheet from 70% to 80%, then three or more at 90% | Nothing |
-| Unit test not passed yet | Under 90% | The last two sheets of each missed set, then the test again |
-| Unit test passed | 90% or more | Moves on, whatever else was seen |
+| A rough packet | A day under 80% overall | Back to that day |
+| Several hard sheets in one packet | A third or more of its sheets, at least two, under 80% | Back to that day |
+| Two so-so packets in a row | Two days running from 80% to 90% | Back to the first |
+| Right, but slow | Two days running with half the sheets at the slow time | Back to the first |
+| Slipping day by day | Three days running, each lower, falling 10 points to under 90% | Back to the first of those days under 90% |
+| A shaky last packet | The last day under 85% | Back to the last day |
+| Still hard after a repeat | A packet of mostly repeats sets off a check above | The start of that set, or of the set before |
+| One hard sheet in a good packet | One sheet under 80% on a day at 90% | Nothing |
+| An off day, then back to normal | One day from 80% to 90%, the next at 90% | Nothing |
+| The unit test decides | 90% passes | Passed: moves on. Not yet: the last two sheets of each missed set, then the test again |
 
-One mistake on a page never counts, because on a short page it is already a low score. Days
+A single mistake never counts, because on a short page it is already a low score. Days
 follow the plan, not the calendar. The rules and their wording live in one file,
 `appathon/learning/sheets/heuristics.ts`.
 

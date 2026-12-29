@@ -145,31 +145,41 @@ describe('a plan for the week', () => {
 })
 
 describe('the checks', () => {
-  /** Two sheets a day from percentages; `s` after a number means slow. */
-  const week = (...scores: Array<number | string>): Sheet[] => scores.map((score, i) => ({
-    id: `s${i + 1}`, day: Math.floor(i / 2) + 1, right: parseInt(String(score)) / 5, total: 20, ms: 60_000, slow: String(score).endsWith('s'), repeat: String(score).endsWith('r'),
-  }))
-  const saw = (...scores: Array<number | string>) => { const f = examine(week(...scores)); return [startDay(f), ...f.map((x) => x.check)] }
+  type Score = number | string
+  /** One list of percentages for each day; `s` after a number means slow, `r` a repeat. */
+  const sheets = (...days: Score[][]): Sheet[] => days.flatMap((list, d) => list.map((score, i) => ({
+    id: `d${d + 1}-${i + 1}`, day: d + 1, right: parseInt(String(score)) / 5, total: 20, ms: 60_000, slow: String(score).includes('s'), repeat: String(score).includes('r'),
+  })))
+  const saw = (...days: Score[][]) => { const f = examine(sheets(...days)); return [startDay(f), ...f.map((x) => x.check)] }
+  const fine: Score[] = [100, 95, 100, 90, 100]
+  const eighties: Score[] = [85, 80, 85, 90, 85]
 
-  it('is quiet for a good week', () => expect(saw(100, 95, 100, 90, 95, 100, 90, 100, 95, 100)).toEqual([null]))
-  it('forgives one slip when everything after it is steady', () => expect(saw(100, 75, 100, 95, 100, 95, 100, 95, 100, 100)).toEqual([null, 'slip']))
-  it('goes back for one very hard sheet, even with perfect days after', () => expect(saw(100, 100, 100, 100, 65, 100, 100, 100, 100, 100)).toEqual([3, 'very-hard']))
-  it('sees a 70 and a 65 as two problems on the same day', () => expect(saw(100, 100, 70, 65, 100, 100, 95, 100, 100, 100)).toEqual([2, 'very-hard', 'two-low']))
-  it('sees a run of 80s that never got comfortable', () => expect(saw(100, 100, 100, 85, 80, 85, 80, 100, 100, 100)).toEqual([2, 'so-so']))
-  it('lets two so-so sheets go', () => expect(saw(100, 85, 85, 100, 100, 100, 100, 100, 100, 100)).toEqual([null]))
-  it('sees right but slow', () => expect(saw(100, 100, '100s', '100s', '95s', 100, 100, 100, 100, 100)).toEqual([2, 'slow']))
-  it('sees a week that slides', () => expect(saw(100, 100, 100, 100, 100, 85, 90, 80, 95, 85)).toEqual([3, 'slide']))
-  it('does not guess after a shaky finish', () => expect(saw(100, 100, 100, 100, 100, 100, 100, 100, 85, 75)).toEqual([5, 'finish']))
-  it('notices a repeat that is still hard', () => expect(saw('60r', 100, 100, 100)).toEqual([1, 'very-hard', 'still-hard']))
-  it('takes the earliest day when checks disagree', () => expect(saw(100, 100, 85, 85, 85, 100, 60, 100, 100, 100)[0]).toBe(2))
-  it('never holds a single mistake on a short page against anyone', () => {
-    const short = Array.from({ length: 6 }, (_, i): Sheet => ({ id: `s${i}`, day: i + 1, right: 5, total: 6, ms: 0, slow: false, repeat: false }))
-    expect(examine(short)).toEqual([])
+  it('is quiet for a good week', () => expect(saw(fine, fine, fine, fine, fine)).toEqual([null]))
+  it('goes back for a rough packet, even with perfect days after', () => expect(saw(fine, fine, [80, 70, 75, 80, 70], fine, fine)).toEqual([3, 'rough']))
+  it('sees a 70 and a 65 that a decent average would hide', () => expect(saw(fine, fine, [100, 70, 65, 95, 100], fine, fine)).toEqual([3, 'several']))
+  it('forgives one hard sheet in a good packet', () => expect(saw(fine, [100, 65, 100, 100, 100], fine, fine, fine)).toEqual([null, 'one-sheet']))
+  it('sees two days of 80s in a row', () => expect(saw(fine, eighties, eighties, fine, fine)).toEqual([2, 'so-so']))
+  it('lets one day of 80s go when the next is fine', () => expect(saw(fine, eighties, fine, fine, fine)).toEqual([null, 'bounced']))
+  it('sees two slow days, not one', () => {
+    const slow: Score[] = ['100s', '95s', '100s', 100, 95]
+    expect(saw(fine, slow, slow, fine)).toEqual([2, 'slow'])
+    expect(saw(fine, slow, fine, slow)).toEqual([null])
+  })
+  it('sees it slipping day by day', () => expect(saw(fine, [100, 100, 100, 100, 100], [95, 90, 95, 90, 95], [90, 85, 85, 90, 90], fine)).toEqual([4, 'slide']))
+  it('starts a slide at its first weak day', () => expect(saw(fine, [90, 85, 90, 85, 90], [70, 75, 70, 80, 70], fine)).toEqual([2, 'rough', 'slide']))
+  it('does not send a good day back for being on the way down', () => expect(saw([100, 95, 100, 95, 100], [100, 95, 65, 100, 95], [100, 70, 65, 95, 90], fine, fine)).toEqual([3, 'several', 'one-sheet']))
+  it('does not guess after a shaky last packet', () => expect(saw(fine, fine, fine, fine, [85, 80, 85, 80, 85])).toEqual([5, 'finish']))
+  it('notices repeats that are still hard', () => expect(saw(['70r', '75r', '70r', 80, 75], fine)).toEqual([1, 'rough', 'still-hard']))
+  it('takes the earliest day when checks disagree', () => expect(saw(fine, eighties, eighties, [60, 60, 70, 60, 70], fine)[0]).toBe(2))
+  it('works for small packets, and never counts a single mistake', () => {
+    expect(saw([100], [65], [100])).toEqual([2, 'rough'])
+    expect(examine(Array.from({ length: 6 }, (_, i): Sheet => ({ id: `s${i}`, day: i + 1, right: 5, total: 6, ms: 0, slow: false, repeat: false })))).toEqual([])
   })
   it('explains every finding with a known check and its numbers', () => {
-    const found = examine(week(60, 70, 85, '80s', '80s', '60s', 100, 80, 75, 70))
-    for (const f of found) { expect(CHECKS.some((c) => c.id === f.check)).toBe(true); expect(f.because).toMatch(/\d|repeat/); expect(f.sheets.length).toBeGreaterThan(0) }
-    expect(new Set(CHECKS.map((c) => c.id)).size).toBe(CHECKS.length)
+    const found = examine(sheets(['60r', '70r', '60r'], ['85s', '80s', '80s'], ['60s', '100s', '80s'], [100, 75, 100], [80, 80, 85]))
+    expect(found.length).toBeGreaterThan(3)
+    for (const f of found) { expect(CHECKS.some((c) => c.id === f.check)).toBe(true); expect(f.because).toMatch(/\d/); expect(f.days.length).toBeGreaterThan(0) }
+    expect(CHECKS).toHaveLength(10)
   })
 })
 

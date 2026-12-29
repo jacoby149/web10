@@ -3,7 +3,7 @@
 import { drawProjection } from './chart.ts'
 import { accountName, cloudStatus, connect, disconnect, eraseStudent, onCloud, startCloud, sync, warmUp } from './cloud.ts'
 import { sheetId, type Course } from './course.ts'
-import { CHECKS, type Check } from './heuristics.ts'
+import { CHECKS, packetsOf, type Check } from './heuristics.ts'
 import { DAYS, EASIER, MOST, nameOf, NO_REPEATS, planFor, reason, shaky, WEEKS, type Pace, type Plan, type Review } from './plan.ts'
 import { addToLog, newId, readLog, type Entry } from './record.ts'
 import { accuracy, dayKey, doneOn, lastDays, project, results, skills, streak, unitProgress } from './stats.ts'
@@ -270,7 +270,10 @@ function showWhy(student: Student, track: Track): void {
   if (!review) return go(back, true)
   const start = review.chosen ?? review.suggested
   const hits = new Map(review.findings.map((f) => [f.check, f.because]))
-  const noted = new Set(review.findings.filter((f) => f.check !== 'slip').flatMap((f) => f.sheets))
+  const setBack = review.findings.filter((f) => f.from !== undefined)
+  const noted = new Set(setBack.flatMap((f) => f.sheets))
+  const notedDays = new Set(setBack.flatMap((f) => f.days))
+  const packetOn = new Map(packetsOf(review.sheets).map((p) => [p.day, p]))
   const sheet = (s: Review['sheets'][number]) => `<a href="${sheetLink(track, student, `&sheet=${s.id}`)}" ${noted.has(s.id) ? 'data-noted' : ''} aria-label="${s.id}, ${s.right} of ${s.total}${s.slow ? ', slow' : ''}"><b>${Math.round((s.right / s.total) * 100)}%</b><small>${s.id}${s.slow ? ' · slow' : ''}</small></a>`
   const option = (value: number, title: string, note: string) => `<li><button data-start="${value}" aria-pressed="${start === value}"><strong>${title}</strong><span>${note}</span>${review.suggested === value ? '<em>Suggested</em>' : ''}</button></li>`
   const daysDone = [...new Set(review.sheets.map((s) => s.day))]
@@ -279,18 +282,18 @@ function showWhy(student: Student, track: Track): void {
     <div class="hello"><a class="up" data-go href="${back}">${name}</a><h1>Why this plan</h1><p class="lead">${outcome(track, review)}</p></div>
     <section class="panel-card"><div class="panel-head"><h2>The last plan</h2><span class="small">${review.done} of ${review.of} done · right first time</span></div>
       <ol class="days">${Array.from({ length: review.days }, (_, i) => i + 1).map((day) => {
-        const list = review.sheets.filter((s) => s.day === day)
-        return `<li ${start === day ? 'data-start-here' : ''}><span>Day ${day}${start === day ? ' · starts here' : ''}</span><div>${list.map(sheet).join('') || '<small>Nothing done</small>'}</div></li>`
+        const packet = packetOn.get(day)
+        return `<li ${start === day ? 'data-start-here' : ''} ${notedDays.has(day) ? 'data-noted' : ''}><span>Day ${day}${packet ? `<strong>${Math.round(packet.score * 100)}%</strong>` : ''}${start === day ? '<small>Starts here</small>' : ''}</span><div>${(packet?.sheets ?? []).map(sheet).join('') || '<small>Nothing done</small>'}</div></li>`
       }).join('')}</ol></section>
     <section class="panel-card"><h2>${hits.size ? 'What we noticed' : 'Nothing to worry about'}</h2>
-      ${hits.size ? `<ul class="checks">${CHECKS.filter((c) => hits.has(c.id)).map((c) => checkCard(c, hits.get(c.id))).join('')}</ul>${new Set(review.findings.flatMap((f) => f.day ?? [])).size > 1 && review.suggested !== null && review.suggested > 0 ? '<p>These point to different days, so we take the earliest.</p>' : ''}` : '<p>None of our checks were set off, so there is nothing to repeat.</p>'}
-      <p class="small">Work after the starting day is repeated even if it went well, because it leans on the shaky part.</p></section>
+      ${hits.size ? `<ul class="checks">${CHECKS.filter((c) => hits.has(c.id)).map((c) => checkCard(c, hits.get(c.id))).join('')}</ul>${new Set(review.findings.flatMap((f) => f.from ?? [])).size > 1 && review.suggested !== null && review.suggested > 0 ? '<p>These point to different days, so we take the earliest.</p>' : ''}` : '<p>None of our checks were set off, so there is nothing to repeat.</p>'}
+      <p class="small">We judge each day’s packet as a whole; single sheets help explain it. Packets after the starting day are repeated even if they went well, because they lean on the shaky part.</p></section>
     <details class="panel-card override" ${review.chosen !== null ? 'open' : ''}><summary>Choose something else</summary>
       <p>You know ${name} better than our checks do.${plan.began ? ' <b>This plan has already started, so changing it starts it over.</b> Finished sheets stay in the record.' : ''}</p>
-      <ul class="levels">${option(NO_REPEATS, 'No repeats', 'Move on to new sheets')}${daysDone.map((day) => option(day, `Start from day ${day}`, review.sheets.filter((s) => s.day === day).map((s) => s.id).join(', '))).join('')}${option(EASIER, 'Easier work', 'Go back to the start of the set, or the one before')}</ul>
+      <ul class="levels">${option(NO_REPEATS, 'No repeats', 'Move on to new sheets')}${daysDone.map((day) => option(day, `Start from day ${day}`, (() => { const p = packetOn.get(day)!; return `${Math.round(p.score * 100)}% · ${p.sheets[0]!.id}${p.sheets.length > 1 ? ` to ${p.sheets.at(-1)!.id}` : ''}` })())).join('')}${option(EASIER, 'Easier work', 'Go back to the start of the set, or the one before')}</ul>
       <p class="small">Or <a href="${sheetLink(track, student, '')}">open the whole path</a> and move ${name} anywhere.</p></details>
     <section class="panel-card"><h2>Everything else we check</h2><ul class="checks">${CHECKS.filter((c) => !hits.has(c.id)).map((c) => checkCard(c)).join('')}</ul>
-      <p class="small">The numbers are our starting guesses. One mistake on a page never counts against anyone.</p></section>
+      <p class="small">The numbers are our starting guesses. A single mistake never counts against anyone.</p></section>
   </main>`
   root.querySelectorAll<HTMLElement>('[data-start]').forEach((b) => b.addEventListener('click', () => {
     if (Number(b.dataset.start) === start) return

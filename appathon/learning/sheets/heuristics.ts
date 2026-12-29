@@ -1,17 +1,19 @@
 /**
- * The checks made when a plan ends. Each one looks for a single pattern, says what it saw,
- * and says why that matters, so a grown-up can judge it. All the numbers are our starting
- * guesses, to tune with students.
+ * The checks made when a plan ends. They judge each day's packet as a whole, because one
+ * sheet says little and a week of them always has a low one somewhere. Single sheets are
+ * the evidence. Each check says what it saw and why that matters, so a grown-up can judge
+ * it. All the numbers are our starting guesses, to tune with students.
  */
 
-const VERY_HARD = 0.7
+/** A packet at or over this went well. */
+const GOOD = 0.9
+/** A packet under this went badly, and so did a sheet. */
 const LOW = 0.8
-const COMFORTABLE = 0.9
-const SO_SO_RUN = 3
-const SLOW_RUN = 3
-const SLIDE = 0.1
-const SHAKY_FINISH = 0.85
-const STEADY_AFTER = 3
+/** This share of a packet's sheets being low is a pattern, and never fewer than two. */
+const SEVERAL = 1 / 3
+const MOSTLY = 1 / 2
+const DROP = 0.1
+const FINISH = 0.85
 
 export interface Sheet {
   id: string
@@ -26,104 +28,112 @@ export interface Sheet {
   repeat: boolean
 }
 
+/** One day's finished work. */
+export interface Packet { day: number; sheets: Sheet[]; score: number; low: Sheet[]; slow: Sheet[] }
+
 export interface Finding {
   check: CheckId
   /** What was seen, with the numbers. */
   because: string
-  /** The sheets it is about. */
+  /** The packets and sheets it is about. */
+  days: number[]
   sheets: string[]
   /** Where it would start again, for the checks that send work back. */
-  day?: number
+  from?: number
 }
 
-export type CheckId = 'very-hard' | 'two-low' | 'so-so' | 'slow' | 'slide' | 'finish' | 'still-hard' | 'slip' | 'test-missed' | 'test-passed'
+export type CheckId = 'rough' | 'several' | 'so-so' | 'slow' | 'slide' | 'finish' | 'still-hard' | 'one-sheet' | 'bounced' | 'test'
 
-export interface Check {
-  id: CheckId
-  name: string
-  looks: string
-  why: string
-  does: string
-}
+export interface Check { id: CheckId; name: string; looks: string; why: string; does: string }
 
 const pct = (n: number) => `${Math.round(n * 100)}%`
 
 export const CHECKS: Check[] = [
-  { id: 'very-hard', name: 'One very hard sheet', looks: `Any sheet under ${pct(VERY_HARD)} right first time.`, why: 'That is more than a slip. Something in it was not understood yet, even if later sheets went better.', does: 'Goes back to that day.' },
-  { id: 'two-low', name: 'Two low sheets close together', looks: `Two sheets under ${pct(LOW)} within three in a row.`, why: 'One low sheet can be a bad moment. Two so close usually means the step itself is shaky.', does: 'Goes back to the day of the first one.' },
-  { id: 'so-so', name: 'A run of so-so sheets', looks: `${SO_SO_RUN} or more in a row under ${pct(COMFORTABLE)}.`, why: 'No single sheet looks bad, but the work never became comfortable, and the next step leans on it.', does: 'Goes back to where the run began.' },
-  { id: 'slow', name: 'Right, but slow', looks: `${SLOW_RUN} or more in a row at or over the slow time for their set.`, why: 'Slow answers are often still being worked out. More practice turns them into knowing.', does: 'Goes back to where it got slow.' },
-  { id: 'slide', name: 'Slipping through the plan', looks: `The second half at least ${Math.round(SLIDE * 100)} points lower than the first, and under ${pct(COMFORTABLE)}.`, why: 'It started well and got harder, so new steps came faster than they settled.', does: 'Goes back to the middle, where it turned.' },
-  { id: 'finish', name: 'A shaky finish', looks: `The last day under ${pct(SHAKY_FINISH)} overall.`, why: 'There was no time to see it recover, so moving on would be a guess.', does: 'Goes back to the last day.' },
-  { id: 'still-hard', name: 'Still hard after a repeat', looks: 'A sheet that was already a repeat sets off one of the checks above.', why: 'Doing the same thing a third time rarely helps. An easier start does.', does: 'Starts at the beginning of that set, or of the set before.' },
-  { id: 'slip', name: 'One slip, then steady', looks: `A single sheet from ${pct(VERY_HARD)} to ${pct(LOW)}, with ${STEADY_AFTER} or more after it all at ${pct(COMFORTABLE)} or better.`, why: 'The student already showed it was only a slip.', does: 'Nothing. The plan moves on.' },
-  { id: 'test-missed', name: 'Unit test not passed yet', looks: `A unit test under ${pct(COMFORTABLE)}.`, why: 'The test shows exactly which sets need work, so there is no need to redo everything.', does: 'Practices the missed sets, then offers the test again.' },
-  { id: 'test-passed', name: 'Unit test passed', looks: `A unit test at ${pct(COMFORTABLE)} or better.`, why: 'It covers the whole unit, so it outweighs a rough day before it.', does: 'Moves on, whatever else was seen.' },
+  { id: 'rough', name: 'A rough packet', looks: `A day under ${pct(LOW)} right overall.`, why: 'A whole packet is a fair sample. This low, the work was not understood yet, even if later days went better.', does: 'Goes back to that day.' },
+  { id: 'several', name: 'Several hard sheets in one packet', looks: `A third or more of a day’s sheets, and at least two, under ${pct(LOW)}.`, why: 'Good sheets can hide bad ones in an average. This many usually means one step inside the packet is shaky.', does: 'Goes back to that day.' },
+  { id: 'so-so', name: 'Two so-so packets in a row', looks: `Two days running from ${pct(LOW)} to ${pct(GOOD)}.`, why: 'Neither day looks bad, but the work did not become comfortable overnight, and the next step leans on it.', does: 'Goes back to the first of them.' },
+  { id: 'slow', name: 'Right, but slow', looks: 'Two days running where at least half the sheets took the slow time or longer.', why: 'Slow answers are often still being worked out. More practice turns them into knowing.', does: 'Goes back to the first of them.' },
+  { id: 'slide', name: 'Slipping day by day', looks: `Three days running, each lower than the last, falling ${Math.round(DROP * 100)} points or more to under ${pct(GOOD)}.`, why: 'New steps are coming faster than they settle.', does: `Goes back to the first of those days under ${pct(GOOD)}.` },
+  { id: 'finish', name: 'A shaky last packet', looks: `The last day under ${pct(FINISH)}.`, why: 'There was no next day to see it recover, so moving on would be a guess.', does: 'Goes back to the last day.' },
+  { id: 'still-hard', name: 'Still hard after a repeat', looks: 'A packet that was mostly repeats sets off a check above.', why: 'Doing the same thing a third time rarely helps. An easier start does.', does: 'Starts at the beginning of that set, or of the set before.' },
+  { id: 'one-sheet', name: 'One hard sheet in a good packet', looks: `A single sheet under ${pct(LOW)} on a day at ${pct(GOOD)} or better.`, why: 'Everyone has one. The rest of the packet shows they had it.', does: 'Nothing. The plan moves on.' },
+  { id: 'bounced', name: 'An off day, then back to normal', looks: `One day from ${pct(LOW)} to ${pct(GOOD)}, with the next at ${pct(GOOD)} or better.`, why: 'They settled it themselves by the next day.', does: 'Nothing. The plan moves on.' },
+  { id: 'test', name: 'The unit test decides', looks: `A unit test in the plan. ${pct(GOOD)} passes.`, why: 'It covers the whole unit, so it says more than any one day.', does: 'Passed: moves on, whatever else was seen. Not yet: practices only the sets that were missed, then tries again.' },
 ]
 
-const share = (s: Sheet) => s.right / s.total
-/** On a short page one mistake is already a low score, so a single mistake never counts against anyone. */
-const under = (s: Sheet, line: number) => share(s) < line && s.total - s.right >= 2
+const mistakes = (list: Sheet[]) => list.reduce((n, s) => n + s.total - s.right, 0)
 const mean = (list: Sheet[]) => list.reduce((n, s) => n + s.right, 0) / list.reduce((n, s) => n + s.total, 0)
-const say = (s: Sheet) => `${s.id} (${pct(share(s))})`
+/** On a short page or packet one mistake is already a low score, so a single mistake never counts against anyone. */
+const under = (list: Sheet[], line: number) => mean(list) < line && mistakes(list) >= 2
 const join = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
-const few = (list: Sheet[]) => (list.length > 4 ? `${list[0]!.id} to ${list.at(-1)!.id}` : join(list.map(say)))
-const ids = (list: Sheet[]) => list.map((s) => s.id)
+const say = (s: Sheet) => `${s.id} (${pct(s.right / s.total)})`
+const sayDay = (p: Packet) => `Day ${p.day} was ${pct(p.score)}`
+const lowly = (p: Packet) => (p.low.length ? `, with ${join(p.low.map(say))} hardest` : '')
 
-/** The first stretch of at least `length` sheets in a row that all fit. */
-function run(sheets: Sheet[], length: number, fits: (s: Sheet) => boolean): Sheet[] | null {
-  for (let from = 0; from < sheets.length; from++) {
-    let to = from
-    while (to < sheets.length && fits(sheets[to]!)) to++
-    if (to - from >= length) return sheets.slice(from, to)
-  }
-  return null
-}
+export const packetsOf = (sheets: Sheet[]): Packet[] => [...new Set(sheets.map((s) => s.day))].sort((a, b) => a - b).map((day) => {
+  const list = sheets.filter((s) => s.day === day)
+  return { day, sheets: list, score: mean(list), low: list.filter((s) => under([s], LOW)), slow: list.filter((s) => s.slow) }
+})
 
-/** What the checks saw in one plan's finished sheets, in the order they were done. */
+/** What the checks saw in one plan's packets. A day is explained by the plainest check that fits it. */
 export function examine(sheets: Sheet[]): Finding[] {
+  const packets = packetsOf(sheets)
   const found: Finding[] = []
-  const add = (check: CheckId, list: Sheet[], because: string, day = list[0]!.day) => found.push({ check, because, sheets: ids(list), day })
-  if (!sheets.length) return found
+  const flagged = new Set<number>()
+  const add = (check: CheckId, days: Packet[], because: string, from?: number, about = days.flatMap((p) => p.low)) => {
+    found.push({ check, because, days: days.map((p) => p.day), sheets: about.map((s) => s.id), ...(from === undefined ? {} : { from }) })
+    if (from !== undefined) days.forEach((p) => flagged.add(p.day))
+  }
+  const good = (p: Packet) => !under(p.sheets, GOOD)
+  const rough = (p: Packet) => under(p.sheets, LOW)
+  const soSo = (p: Packet) => !good(p) && !rough(p)
+  const several = (p: Packet) => p.low.length >= Math.max(2, Math.ceil(p.sheets.length * SEVERAL))
 
-  const hard = sheets.filter((s) => under(s, VERY_HARD))
-  if (hard.length) add('very-hard', hard, `${few(hard)} ${hard.length === 1 ? 'was' : 'were'} under ${pct(VERY_HARD)}.`)
+  const bad = packets.filter(rough)
+  if (bad.length) add('rough', bad, bad.length === 1 ? `${sayDay(bad[0]!)}${lowly(bad[0]!)}.` : `${join(bad.map(sayDay))}.`, bad[0]!.day)
 
-  const at = sheets.findIndex((s, i) => under(s, LOW) && sheets.slice(i + 1, i + 3).some((next) => under(next, LOW)))
-  if (at >= 0) {
-    const pair = [sheets[at]!, sheets.slice(at + 1, at + 3).find((next) => under(next, LOW))!]
-    add('two-low', pair, `${join(pair.map(say))} came close together.`)
+  const patchy = packets.filter((p) => !rough(p) && several(p))
+  if (patchy.length) add('several', patchy, `${patchy.map((p) => `Day ${p.day} was ${pct(p.score)} overall, but ${join(p.low.map(say))} were low`).join('. ')}.`, patchy[0]!.day)
+
+  for (let i = 0; i + 1 < packets.length; i++) {
+    const pair = packets.slice(i, i + 2)
+    if (pair.every((p) => soSo(p) && !flagged.has(p.day))) { add('so-so', pair, `${join(pair.map(sayDay))}.`, pair[0]!.day); break }
   }
 
-  const soSo = run(sheets, SO_SO_RUN, (s) => under(s, COMFORTABLE))
-  if (soSo) add('so-so', soSo, `${soSo.length} in a row under ${pct(COMFORTABLE)}: ${few(soSo)}.`)
-
-  const slow = run(sheets, SLOW_RUN, (s) => s.slow)
-  if (slow) add('slow', slow, `${slow.length} in a row took longer than the goal, starting with ${slow[0]!.id}.`)
-
-  if (sheets.length >= 6) {
-    const middle = Math.floor(sheets.length / 2)
-    const [first, second] = [sheets.slice(0, middle), sheets.slice(middle)]
-    const low = second.filter((s) => under(s, COMFORTABLE))
-    if (low.length > 1 && mean(second) < COMFORTABLE && mean(first) - mean(second) >= SLIDE) add('slide', low, `The first half was ${pct(mean(first))} right and the second half ${pct(mean(second))}.`, second[0]!.day)
+  for (let i = 0; i + 1 < packets.length; i++) {
+    const pair = packets.slice(i, i + 2)
+    if (pair.every((p) => p.slow.length / p.sheets.length >= MOSTLY)) {
+      add('slow', pair, `${join(pair.map((p) => `${p.slow.length} of ${p.sheets.length} sheets on day ${p.day}`))} took longer than the goal.`, pair[0]!.day, pair.flatMap((p) => p.slow))
+      break
+    }
   }
 
-  const last = sheets.filter((s) => s.day === sheets.at(-1)!.day)
-  if (mean(last) < SHAKY_FINISH && last.some((s) => under(s, SHAKY_FINISH))) add('finish', last.filter((s) => under(s, SHAKY_FINISH)), `The last day was ${pct(mean(last))} right.`)
-
-  const again = sheets.find((s) => s.repeat && found.some((f) => f.sheets.includes(s.id)))
-  if (again) found.push({ check: 'still-hard', because: `${say(again)} was already a repeat.`, sheets: [again.id], day: again.day })
-
-  const lows = sheets.filter((s) => under(s, LOW))
-  if (!found.length && lows.length === 1) {
-    const after = sheets.slice(sheets.indexOf(lows[0]!) + 1)
-    if (after.length >= STEADY_AFTER && after.every((s) => !under(s, COMFORTABLE))) found.push({ check: 'slip', because: `${say(lows[0]!)} was low, and the ${after.length} after it were fine.`, sheets: ids(lows) })
+  for (let i = 0; i + 2 < packets.length; i++) {
+    const [a, b, c] = packets.slice(i, i + 3) as [Packet, Packet, Packet]
+    // A day that still went well is not sent back just for being on the way down.
+    const weak = [b, c].filter((p) => !good(p))
+    if (a.score > b.score && b.score > c.score && a.score - c.score >= DROP && !good(c) && !flagged.has(weak[0]!.day)) {
+      add('slide', weak, `It went ${[a, b, c].map((p) => pct(p.score)).join(', then ')} from day ${a.day} to day ${c.day}.`, weak[0]!.day)
+      break
+    }
   }
+
+  const last = packets.at(-1)
+  if (last && under(last.sheets, FINISH) && !flagged.has(last.day)) add('finish', [last], `${sayDay(last)}${lowly(last)}, and it was the last one.`, last.day)
+
+  const again = packets.find((p) => flagged.has(p.day) && p.sheets.filter((s) => s.repeat).length / p.sheets.length >= MOSTLY)
+  if (again) add('still-hard', [again], `Day ${again.day} was mostly repeats, and still ${pct(again.score)}.`, again.day, again.sheets.filter((s) => s.repeat))
+
+  const slips = packets.filter((p) => good(p) && p.low.length === 1 && !flagged.has(p.day))
+  if (slips.length) add('one-sheet', slips, `${slips.map((p) => `${say(p.low[0]!)} on day ${p.day}, when the packet was ${pct(p.score)}`).join('. ')}.`)
+
+  const bounced = packets.filter((p, i) => soSo(p) && !flagged.has(p.day) && packets[i + 1] && good(packets[i + 1]!))
+  if (bounced.length) add('bounced', bounced, `${bounced.map((p) => { const next = packets[packets.indexOf(p) + 1]!; return `${sayDay(p)}, then day ${next.day} was ${pct(next.score)}` }).join('. ')}.`)
   return found
 }
 
 /** Where the checks together would start again: the earliest day any of them points to. */
 export const startDay = (findings: Finding[]): number | null => {
-  const days = findings.flatMap((f) => (f.day === undefined ? [] : [f.day]))
+  const days = findings.flatMap((f) => (f.from === undefined ? [] : [f.from]))
   return days.length ? Math.min(...days) : null
 }

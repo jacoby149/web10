@@ -3,7 +3,7 @@ feat(appathon): **web10 Learning** guides each student and saves their progress 
 - **Home** shows each student, their week, and one button for what to do today. The curriculum is now a map behind a link.
 - **A daily packet** of five double-sided sheets to start, 1 to 10 for each student, with about how many minutes that takes.
 - **A fixed plan for one or two weeks.** Tricky sheets are corrected and the student carries on. When the plan ends, the next one goes back to where it got shaky and repeats everything after it.
-- **It explains itself.** Ten checks look at each finished plan. "See why" shows which were set off and why they matter, and lets a grown-up choose differently.
+- **It explains itself.** Ten checks look at how each day's packet went. "See why" shows which were set off and why they matter, and lets a grown-up choose differently.
 - **Each student's page:** where they are, when they should finish each unit at their own pace, accuracy, time, practice days and what needs more time.
 - **Guided start and paper:** a level check that moves up or down, today's sheets or the whole plan as one print, and results entered one after another.
 - **Save on web10** is optional. Students and results follow the grown-up to other devices, privately. Unfinished handwriting stays on its device.

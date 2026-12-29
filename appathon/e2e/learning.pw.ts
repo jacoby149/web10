@@ -86,7 +86,7 @@ test('web10 Learning guides a new student from level to done for today', async (
   await page.clock.install({ time: Date.now() + 8 * 86_400_000 })
   await page.reload()
   await expect(page.locator('.look-back')).toContainText('starts again from day 2')
-  await expect(page.locator('.tags')).toContainText('Two low sheets close together')
+  await expect(page.locator('.tags')).toContainText('A rough packet')
   await expect(page.locator('.plan-items li')).toHaveCount(5)
   await expect(page.locator('.plan-items li').first()).toContainText('Again, then new')
   await page.getByRole('link', { name: 'Print the whole plan' }).click()
@@ -96,7 +96,7 @@ test('web10 Learning guides a new student from level to done for today', async (
   // Why, and a grown-up's own choice.
   await page.getByRole('link', { name: 'See why' }).click()
   await expect(page.locator('[data-start-here]')).toContainText('Day 2')
-  await expect(page.locator('.checks [data-hit]').first()).toContainText('M1.1-03')
+  await expect(page.locator('.checks [data-hit]').first()).toContainText('Day 2 was 63%')
   await expect(page.locator('.checks > li')).toHaveCount(10)
   await page.getByText('Choose something else').click()
   await page.getByRole('button', { name: /^No repeats/ }).click()
