@@ -58,6 +58,13 @@ button:disabled { cursor: default; }
     padding-left: 4px;
   }
 }
+/* Keep restart icons out of the top header bar across games; players still
+ * restart via the R key or the end-of-round button. */
+.bar .actions [aria-label="Restart" i],
+.bar .actions [aria-label="New game" i],
+.bar .actions [aria-label="New deal" i] {
+  display: none;
+}
 .brand {
   display: inline-flex;
   min-height: 44px;

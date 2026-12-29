@@ -1,3 +1,9 @@
+6.90.0 || 28.12.2026
+feat(appathon): remove Restart and standalone Trophy icons from game headers, move the live **Leaderboard** into the Account menu, and collapse **Switch identity** by default (`appathon/shared/{play.css,account.ts,account.css,leaderboard.ts}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+- Hid `Restart`, `New game`, and `New deal` icons inside `.bar .actions` across all games (`play.css`); keyboard `R` and end-of-round buttons remain intact (Minesweeper's board smiley stays).
+- Removed the separate `#scores-open` Trophy header icon (`leaderboard.ts`) and embedded a live top-5 **Leaderboard** section (with `Everyone`/`Following` tabs, personal best badge, and `Full board →`) directly inside the Account menu (`registerLeaderboardMenu`).
+- Collapsed **Switch identity** behind a compact disclosure row by default so players see the leaderboard first; group identities now load only when expanded.
+
 6.89.1 || 28.12.2026
 feat(appathon): make **web10 Games** sign-in and leaderboard perks unmistakable on mobile (`appathon/shared/{account.css,play.css,launcher.ts,launcher.css,leaderboard.css}`). Zero `api/` changes (D60).
 - Kept the crisp **`Sign in`** text pill visible on phone headers down to `340px` by tightening narrow mobile header spacing (`play.css`, `launcher.css`, `account.css`).

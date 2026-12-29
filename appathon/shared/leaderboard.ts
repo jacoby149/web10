@@ -17,7 +17,7 @@
  */
 
 import './leaderboard.css'
-import { onAccountChange } from './account'
+import { onAccountChange, registerLeaderboardMenu, type LeaderboardMenuEntry } from './account'
 import { createAutoShare, type GameReading, type ShareSession, type ShareState } from './auto-share'
 import { readTokenFromCookie, web10Origins } from './web10-sdk'
 
@@ -457,16 +457,7 @@ export function initLeaderboard(): void {
   const helpButton = document.querySelector('#help-open')
   if (!game || !actions) return
   initialized = true
-
-  const trophy = document.createElement('button')
-  trophy.className = 'icon'
-  trophy.id = 'scores-open'
-  trophy.type = 'button'
-  trophy.setAttribute('aria-label', 'Leaderboard')
-  trophy.title = 'Leaderboard'
-  trophy.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>'
-  if (helpButton?.parentElement === actions) actions.insertBefore(trophy, helpButton)
-  else actions.append(trophy)
+  void helpButton
 
   const modes = game.modes ?? []
   const modePickerHtml = modes.length === 0
@@ -1078,17 +1069,71 @@ export function initLeaderboard(): void {
     }
   }
 
-  trophy.addEventListener('click', () => {
-    setScoresParams(currentTab(), selectedMode(), true)
-    syncFromUrl()
+  registerLeaderboardMenu({
+    label: game.label,
+    getLocalBest: () => {
+      const mode = activeShareMode()
+      const best = getShare(mode).best()
+      if (!best) return null
+      const label = modeLabel(game, mode)
+      return `${label ? `${label} · ` : ''}${formatScore(best.score, game.unit)}`
+    },
+    openFull: (tab) => {
+      setScoresParams(tab ?? currentTab(), selectedMode(), true)
+      syncFromUrl()
+    },
+    loadTop: async (tab) => {
+      const mode = selectedMode()
+      const discover = `${node}/groups/web10/discover`
+      let authors: string[] | undefined
+      let rawToken: string | null = null
+      if (tab === 'following') {
+        const hint = readTokenFromCookie()
+        if (!hint) return { rows: [], error: 'Sign in to see scores from people you follow.' }
+        rawToken = hint.token
+        try {
+          const { client } = loadedSdk ?? await loadSdk()
+          const groups = await client.getMyGroups()
+          authors = [...new Set([hint.username, ...parseFollowedUsers(groups)])]
+        } catch {
+          return { rows: [], error: 'Could not load who you follow.' }
+        }
+        if (authors.length === 0) return { rows: [] }
+      }
+      const payload: Record<string, unknown> = {
+        sql: buildScoreQuery(game.slug, game.direction, authors, mode),
+        groups: [discover],
+      }
+      if (rawToken) payload.token = rawToken
+      const resp = await fetch(`${api}/v3/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(9000),
+      })
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+      const data = await resp.json() as { rows?: LeaderboardRow[] }
+      const rawRows = (Array.isArray(data.rows) ? data.rows : []).slice(0, 5)
+      const faces = rawRows.length > 0 ? await loadFaces(rawRows, { provider: node }) : new Map<string, Face>()
+      const rows: LeaderboardMenuEntry[] = rawRows.map((row, idx) => {
+        const author = typeof row.author_key === 'string' ? row.author_key : 'player'
+        const face = faces.get(author)
+        return {
+          rank: idx + 1,
+          author,
+          name: face?.display_name ?? author,
+          avatarUrl: safeHttpUrl(face?.avatar_url),
+          scoreText: formatScore(Number(row.score) || 0, game.unit),
+        }
+      })
+      return { rows }
+    },
   })
+
   closeBtn.addEventListener('click', () => dialog.close())
   dialog.addEventListener('close', () => {
     const params = new URLSearchParams(location.search)
     if (params.has('scores') || params.has('score_mode')) setScoresParams(null, undefined, false)
-    const release = (): void => { if (document.activeElement === trophy) trophy.blur() }
-    release()
-    window.setTimeout(release, 0)
   })
   tabFollowing.addEventListener('click', () => { setScoresParams('following', selectedMode(), true); void refresh() })
   tabEveryone.addEventListener('click', () => { setScoresParams('everyone', selectedMode(), true); void refresh() })

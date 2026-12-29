@@ -39,14 +39,18 @@ if (help) {
 
 // Native <dialog>.close() restores focus to the top-bar icon that opened it
 // (Scores, Help, Restart, Gallery). Left there, the next Space press in a game
-// like Stack reopens the dialog instead of dropping the slab.
+// like Stack or Tetris reopens the dialog instead of dropping the piece.
+const releaseActionFocus = (): void => {
+  const active = document.activeElement
+  if (active instanceof HTMLButtonElement && active.closest('.bar .actions')) active.blur()
+}
 document.addEventListener('close', () => {
-  const release = (): void => {
-    const active = document.activeElement
-    if (active instanceof HTMLButtonElement && active.closest('.bar .actions')) active.blur()
-  }
-  release()
-  window.setTimeout(release, 0)
+  releaseActionFocus()
+  window.setTimeout(releaseActionFocus, 0)
+}, true)
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('dialog form[method="dialog"] button, #lb-close')) window.setTimeout(releaseActionFocus, 0)
 }, true)
 
 /** True while help or a confirm is up, so games can hold still behind it. */
