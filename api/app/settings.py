@@ -99,6 +99,10 @@ UPLOAD_URL_EXPIRY = int(os.getenv("UPLOAD_URL_EXPIRY", "300"))
 READ_URL_EXPIRY = int(os.getenv("READ_URL_EXPIRY", "60"))
 MAX_UPLOAD_SIZE = int(os.getenv("MAX_UPLOAD_SIZE", "524288000"))
 
+# Demo nodes only: lets the identity-grant holder act as any account (D129).
+# While off, a stored grant does nothing. Only an explicit yes turns it on.
+ADMIN_ACT_AS_ANYONE = os.getenv("ADMIN_ACT_AS_ANYONE", "false").strip().lower() in ("true", "1", "yes")
+
 # R2: explicit opt-in; session metadata is never stored in the public media bucket.
 RESUMABLE_UPLOADS_ENABLED = os.getenv("RESUMABLE_UPLOADS_ENABLED", "false").strip().lower() in ("true", "1", "yes")
 RESUMABLE_STATE_BUCKET = os.getenv("RESUMABLE_STATE_BUCKET", "web10-upload-state")
@@ -162,7 +166,9 @@ if QUERY_EVAL_READABLE_MODE not in ("", "per-group", "batched"):
 for v in list(globals()):
     # Evaluation values above already parse their environment types. In
     # particular, the string "0" must not enable a policy-bypass flag.
-    if v == "READABLE_RESOLUTION_MODE" or v.startswith(("QUERY_EVAL_", "MEDIA_DELIVERY_", "RESUMABLE_")):
+    if v in ("READABLE_RESOLUTION_MODE", "ADMIN_ACT_AS_ANYONE") or v.startswith(
+        ("QUERY_EVAL_", "MEDIA_DELIVERY_", "RESUMABLE_")
+    ):
         continue
     env_val = os.getenv(v)
     if env_val is not None:

@@ -20,6 +20,19 @@ superseded by a later entry remain visible as history.
 
 ---
 
+### D129 — Assistants connect as the person; acting as anyone is a demo-node switch [DECIDED]
+
+Operator, 29.12.2026, on the admin and MCP programme. A connected assistant acts
+with the person's own permissions and is refused everywhere by default. Its
+actions privately record which app made them. The identity grant works only where
+`ADMIN_ACT_AS_ANYONE` is on: off by default and on web10.app, on for the
+TorahAnytime demo. There the grant holder's assistant may use it through the same
+connection. Seeded activity stays marked in the data. Plan:
+[assistant connections](assistant-connections.md).
+
+**Rejects:** a separate admin connection, and assistant actions that cannot be
+told apart from the person's in the data.
+
 ### D128 — The home page is the app store [DECIDED; replaces D125's homepage choice]
 
 Operator, 28 December 2026: "it gives the home page a purpose to on whitelabel

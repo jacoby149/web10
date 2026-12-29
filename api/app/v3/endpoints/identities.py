@@ -35,9 +35,12 @@ def _holder(request: Request, data) -> tuple[str, dict]:
 def list_identities(request: Request, data: ListIdentities):
     """Accounts the caller may act as. No grant is an ordinary answer, not an
     error: every signed-in client asks this before drawing the admin list."""
+    ungranted = {"granted": False, "services": [], "memberships": False, "accounts": []}
+    if provider_of(data) != settings.PROVIDER or client_id_of(data):
+        return ungranted
     human = _user(data)
-    if provider_of(data) != settings.PROVIDER or client_id_of(data) or not identities.grant_of(human):
-        return {"granted": False, "services": [], "memberships": False, "accounts": []}
+    if not identities.grant_of(human):
+        return ungranted
     _, grant = _holder(request, data)
     accounts = sorted(u["username"] for u in ch.list_users() if u["username"] != human)
     return {"granted": True, **grant, "accounts": accounts}

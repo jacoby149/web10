@@ -2,7 +2,9 @@ from fastapi import APIRouter, Query
 
 import app.exceptions as exceptions
 from app.models.auth import Token
-from app.services.auth import check_admin, decode_token
+from app.services.auth import check_admin
+from app.v3.endpoints.auth_helper import provider_of
+from app.v3.endpoints.auth_helper import user as _user
 from app.v3.models import (
     ApproveApp,
     AppsAdmin,
@@ -51,9 +53,7 @@ def list_apps(data: ListStoreApps):
 @router.post("/rating")
 def create_app_rating(data: CreateAppRating):
     """Submit a 1-5 star rating for an app, with an optional review comment."""
-    decoded = decode_token(data.token, private_key=True)
-    if not decoded.username or decoded.username == "anon":
-        raise exceptions.TOKEN
+    username = _user(data)
     if not data.body.get("target_app_id"):
         raise exceptions.CRUD
     rating = data.body.get("rating", 0)
@@ -63,10 +63,10 @@ def create_app_rating(data: CreateAppRating):
     if len(comment) > MAX_RATING_COMMENT_LEN:
         raise exceptions.CRUD
     return ch.create_app_rating(
-        author=decoded.username,
+        author=username,
         target_app_id=data.body["target_app_id"],
         rating=rating,
-        provider=decoded.provider,
+        provider=provider_of(data),
         comment=comment,
     )
 

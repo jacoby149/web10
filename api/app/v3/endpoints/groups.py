@@ -204,7 +204,7 @@ def get_my_groups(data: ListMyGroups):
     posts, moderation). Idempotent: a no-op when the creator is already the
     owner or the contract defines no owner role.
     """
-    user = _principal(data)
+    user = _principal(data, delegated=True)
     if identities.is_account(data.author_as):
         identities.require_service(user, data.author_as, data.service, client_id_of(data), provider_of(data))
         return [

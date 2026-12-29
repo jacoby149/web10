@@ -142,6 +142,9 @@ def oauth_authorize(data: OauthAuthorize):
     decoded = decode_token(data.token, private_key=True)
     if not decoded.username or decoded.username == "anon":
         raise exceptions.TOKEN
+    if decoded.client_id:
+        # Only the person can approve an app; an app cannot approve another.
+        raise exceptions.DELEGATE_DENIED
     username = decoded.username
     code = secrets.token_urlsafe(32)
     ch.store_oauth_code(code, client["client_id"], username, data.redirect_uri, _CODE_TTL_SECONDS)

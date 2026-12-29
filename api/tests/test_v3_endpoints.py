@@ -86,6 +86,7 @@ class TestCreate:
         # gated on its client_id contract — the no-Origin skip does NOT apply.
         delegated = _make_token(client_id="muse-connector")
         with (
+            patch("app.v3.services.clickhouse.get_app_permissions", return_value={"other": ["readAll"]}),
             patch("app.v3.services.clickhouse.has_permission", return_value=True) as mock_perm,
             patch("app.v3.services.clickhouse._gen_doc_id", return_value="doc-d1"),
         ):
@@ -98,9 +99,10 @@ class TestCreate:
         assert mock_perm.call_args[0][1] == ""  # allowed_origin
         assert mock_perm.call_args[1].get("client_id") == "muse-connector"
 
-    def test_delegated_token_no_contract_403(self, client):
+    def test_delegated_token_without_this_service_403(self, client):
         delegated = _make_token(client_id="muse-connector")
         with (
+            patch("app.v3.services.clickhouse.get_app_permissions", return_value={"other": ["readAll"]}),
             patch("app.v3.services.clickhouse.has_permission", return_value=False),
             patch("app.v3.services.clickhouse._gen_doc_id", return_value="doc-d2"),
         ):

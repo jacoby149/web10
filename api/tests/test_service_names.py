@@ -62,7 +62,7 @@ def test_invalid_service_denied_before_api_work(name, monkeypatch):
 def test_case_equivalent_models_and_exact_grants(monkeypatch):
     app = FastAPI()
     app.include_router(documents.router)
-    monkeypatch.setattr(documents, "_user", lambda _: "alice")
+    monkeypatch.setattr(documents, "_user", lambda _, **k: "alice")
     monkeypatch.setattr(documents, "client_id_of", lambda _: None)
     grant = AddAppContract(token="synthetic", allowed_origin="https://app.invalid", permissions={"PoStS": ["create"]})
     assert grant.permissions == {"posts": ["create"]}

@@ -73,6 +73,11 @@ PHONE_NUMBER_MISSING = HTTPException(
     headers={"WWW-Authenticate": "Basic"},
 )
 
+DELEGATE_DENIED = HTTPException(
+    status_code=status.HTTP_403_FORBIDDEN,
+    detail="A connected app cannot do this. Use your own sign-in.",
+)
+
 NOT_ADMIN = HTTPException(
     status_code=status.HTTP_403_FORBIDDEN,
     detail="This account is not an admin of this node.",

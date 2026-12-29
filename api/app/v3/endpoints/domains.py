@@ -6,7 +6,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 import app.exceptions as exceptions
 from app.models.auth import Token
-from app.services.auth import certify, decode_token
+from app.services.auth import certify
+from app.v3.endpoints.auth_helper import user as _user
 from app.v3.services import clickhouse as ch
 from app.v3.services.domains import normalize_domain, verify_txt
 
@@ -24,7 +25,7 @@ def _caller(data: DomainRequest) -> str:
     if not data.token:
         raise exceptions.TOKEN
     certify(Token(token=data.token))
-    username = decode_token(data.token).username
+    username = _user(data)
     if not username or username == "anon" or ch.get_user(username) is None:
         raise exceptions.TOKEN
     return username
