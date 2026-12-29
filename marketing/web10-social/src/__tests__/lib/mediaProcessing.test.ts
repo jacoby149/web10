@@ -91,7 +91,7 @@ describe('validateVideoDuration', () => {
     expect(validateVideoDuration(180)).toBeNull();
     expect(validateVideoDuration(3600)).toBeNull();
     expect(validateVideoDuration(3601)).toBeNull();
-    expect(validateVideoDuration(10800)).toBeNull();
+    expect(validateVideoDuration(14400)).toBeNull();
   });
 
   it('accepts Nosferatu (91:54) without increasing the size limit', () => {
@@ -102,14 +102,14 @@ describe('validateVideoDuration', () => {
   });
 
   it('rejects duration over limit', () => {
-    const err = validateVideoDuration(10801);
+    const err = validateVideoDuration(14401);
     expect(err).not.toBeNull();
     expect(err?.field).toBe('duration');
-    expect(err?.message).toBe('Video is too long (180m 1s). Max is 3 hours.');
+    expect(err?.message).toBe('Video is too long (240m 1s). Max is 4 hours.');
   });
 
   it('rejects fractional durations just beyond three hours', () => {
-    expect(validateVideoDuration(10800.01)?.field).toBe('duration');
+    expect(validateVideoDuration(14400.01)?.field).toBe('duration');
   });
 
   it('accepts short video', () => {

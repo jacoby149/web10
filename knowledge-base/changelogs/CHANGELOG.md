@@ -1,3 +1,9 @@
+6.91.1 || 28.12.2026
+fix(social): show follower counts on other people's profiles, and accept videos up to 4 hours (`marketing/web10-social/src/{data/groups.ts,lib/mediaProcessing.ts}`).
+- **Follower counts:** new accounts now start with a public follower list. It was hidden by default, so everyone except the owner saw no count.
+- **Video length:** the limit goes from 3 to 4 hours. It is one constant in the app and applies to every node; the API has no length limit. File size is still 500 MB.
+- **TorahAnytime demo:** the 10 music posts now show the Music Anytime artist photo.
+
 6.91.0 || 28.12.2026
 feat(node): let one account act as, and create, the other accounts on its node (`api/app/v3/{services,endpoints,models}/identities.py`, `sdk/src/v3.ts`, `marketing/web10-social/src/components/Social/{ActingIdentitySwitcher,CreateAccountForm}.tsx`).
 - **The grant is data, not a role:** a row in the new `account_properties` table, naming the services it covers. It works only on its own node and can be moved or removed without a deploy.
