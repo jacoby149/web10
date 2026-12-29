@@ -1,16 +1,16 @@
-6.99.0 || 29.12.2026
+6.100.0 || 29.12.2026
 feat(mcp): your AI assistant can use your web10 node through tools (`mcp/`, `appathon/drive/src/store.ts`, `ubuntu-deployment/docker-compose.ecosystem.yml`).
 - **Drive:** list, read, upload and organize files; write and edit notes, with older versions kept.
 - **Ink:** write drafts and publish stories. **Social:** read and publish text posts. **Profile:** read your own.
 - **It acts as you, within what you approved,** and stops the moment you disconnect it.
 - Checked end to end with the official MCP client on a local node. Not deployed, and not yet tried with Muse. Setup: `mcp/README.md`.
 
-6.98.0 || 29.12.2026
+6.99.0 || 29.12.2026
 feat(node): let a connected assistant store files for you, and keep a private record of what it did (`api/app/v3/endpoints/{groups,media,documents,contracts}.py`).
 - **Storage:** it can create a private group for data you approved, and upload files when you approved that. It cannot create public or shared groups.
 - **Record:** each document it creates, changes or deletes is noted with the app's name for one year. Only you can read it, at `/v3/app-contracts/activity`. There is no screen for it yet.
 
-6.97.0 || 29.12.2026
+6.98.0 || 29.12.2026
 feat(ui,sdk): the approval screen shows what an assistant asks for and takes you back to it (`ui/src/components/Oauth/OauthConsentView.tsx`, `sdk/src/v3.ts`).
 - **Shows each permission** in plain words, plus where the app returns to. Apps choose their own names, so the address is what identifies them.
 - **Allow and Deny return you to the app.** Before, the window closed and the app never got its answer.
@@ -18,7 +18,7 @@ feat(ui,sdk): the approval screen shows what an assistant asks for and takes you
 - Signing in partway through no longer ends on "Unknown app", and connected apps are listed by name.
 - SDK: `w.oauth.authorize()` needs `scope`.
 
-6.96.0 || 29.12.2026
+6.97.0 || 29.12.2026
 feat(node): an assistant can sign in to a node on its own, with your approval (`api/app/v3/endpoints/oauth.py`, `api/app/endpoints/oauth_metadata.py`, `api/app/v3/services/clickhouse.py`).
 - **Works with standard clients:** sign-in discovery, self-registration, PKCE and form-encoded token requests, as MCP clients expect.
 - **Approval grants exactly what was shown.** Disconnecting ends access and refresh immediately.
@@ -26,16 +26,22 @@ feat(node): an assistant can sign in to a node on its own, with your approval (`
 - **On first start after this release,** the database updates that O11 had been blocking run. Each runs once and skips itself if already done.
 - **Breaking for `/v3/oauth/authorize`:** `scope` is now required, and only the authenticator may call it.
 
-6.95.0 || 29.12.2026
+6.96.0 || 29.12.2026
 feat(node): `ADMIN_ACT_AS_ANYONE` decides whether a node allows acting as other accounts (`api/app/settings.py`, `api/app/v3/services/identities.py`).
 - **Off by default**, so web10.app never allows it, even if an account holds the identity grant.
 - **Demo nodes set it to `true`.** Add it to the TorahAnytime demo's env file before deploying this version, or the `demo` account loses its account switcher until it is set.
 
-6.94.3 || 29.12.2026
+6.95.1 || 29.12.2026
 fix(node): stop a connected app's token from acting as the whole account (`api/app/v3/endpoints/auth_helper.py`, `api/app/services/auth.py`).
 - **The hole:** an approved assistant could change your recovery email or phone, use admin settings if you are an admin, approve other apps, and manage your groups.
 - **Now:** its token is refused everywhere except documents, queries, resumable uploads, your group list and the people directory, where your approved permissions limit it. Disconnecting works on the next request.
 - First step of connecting assistants such as Muse. Plan and decisions: `knowledge-base/strategy/assistant-connections.md` (D129).
+
+6.95.0 || 29.12.2026
+feat(marketing): add the live **network statistics band** to the App Store home page and re-encode store game covers without chroma blur (`marketing/marketing-ui/src/{components/StatsBand.tsx,pages/{AppStore,Revolution}.tsx,components/AppStore.test.tsx}`, `marketing/marketing-ui/public/store/{worlds,paintball,quest}.webp`). Zero `api/` changes (D60).
+- Extracted `StatsBand` from `Revolution.tsx` into `components/StatsBand.tsx` (`variant="store" | "classic"`) so `/` shows `users`, `apps in the store`, `total app visits`, and `data liberated` right above the Revolution callout with zero duplicate code. `/revolution` is unchanged.
+- Re-encoded `worlds.webp` (`1440×810`, q94), `paintball.webp` (`1440×660`, q92), and `quest.webp` (lossless pixel art, `6.7 KB`) from the original PNG captures.
+- Capitalized **Read Why** on the Revolution callout and added `ScrollToTop` on route changes (`App.tsx`) so clicking it (or any store/nav link) lands at the top of the destination page.
 
 6.94.2 || 29.12.2026
 feat(drive): credit **ArtCraft** and note the **WebAssembly port** across every **web10 Drive** screen (`appathon/drive/src/{ui/ArtCraftCredit.tsx,ui/FileScreen.tsx,ui/Embed.tsx,editors/CraftEditor.tsx,App.tsx,route.ts,styles.css,drive.test.ts}`). Zero `api/` changes (D60).
