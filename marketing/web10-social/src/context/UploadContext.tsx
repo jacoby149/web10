@@ -1,4 +1,4 @@
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
+import { isTorahProfile } from '@/lib/contentProfile';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { MediaPostDraft, UploadAction, UploadTask } from '@/components/Uploads/uploadState';
@@ -34,13 +34,12 @@ function createIntent(row: SavedUpload): DeferredIntent {
   // videos, so they never reached the Music tab. Same rule as the composer's
   // standard path (PostComposer's composerTags).
   const tags: string[] = [];
+  if (draft.width < draft.height) tags.push('short');
   if (isTorahProfile()) {
-    if (isDurationShortVideo({ mime_type: row.file.type || 'video/mp4', duration_seconds: draft.duration })) tags.push('short');
     if (draft.markAsPodcast) tags.push('podcast');
     else if (draft.contentKind === 'shiur') tags.push('shiur');
     else if (draft.contentKind === 'music') tags.push('music');
   } else {
-    if (draft.width < draft.height) tags.push('short');
     if (draft.markAsPodcast) tags.push('podcast');
     else if (draft.markAsMusic) tags.push('music');
   }
