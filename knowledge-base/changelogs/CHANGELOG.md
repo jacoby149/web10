@@ -1,8 +1,9 @@
-6.94.1 || 29.12.2026
+6.94.3 || 29.12.2026
 fix(node): stop a connected app's token from acting as the whole account (`api/app/v3/endpoints/auth_helper.py`, `api/app/services/auth.py`).
 - **The hole:** an approved assistant could change your recovery email or phone, use admin settings if you are an admin, approve other apps, and manage your groups.
 - **Now:** its token is refused everywhere except documents, queries, resumable uploads, your group list and the people directory, where your approved permissions limit it. Disconnecting works on the next request.
 - First step of connecting assistants such as Muse. Plan and decisions: `knowledge-base/strategy/assistant-connections.md` (D129).
+
 6.94.2 || 29.12.2026
 feat(drive): credit **ArtCraft** and note the **WebAssembly port** across every **web10 Drive** screen (`appathon/drive/src/{ui/ArtCraftCredit.tsx,ui/FileScreen.tsx,ui/Embed.tsx,editors/CraftEditor.tsx,App.tsx,route.ts,styles.css,drive.test.ts}`). Zero `api/` changes (D60).
 - Added a shared `ArtCraftCredit` component and URL-owned `?panel=artcraft` `AboutArtCraftDialog` giving clear kudos to ArtCraft (`https://getartcraft.com`, `https://github.com/storytold`) with a `WebAssembly port` badge and info covering the unmodified pure-Rust WASM builds, isolated editor origin, MIT/Apache-2.0 source license, and integrated editor versions.
