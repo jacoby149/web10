@@ -272,7 +272,7 @@ export default function ActingIdentitySwitcher({ personalName, personalAvatar, o
           <Button type="button" variant="ghost" onClick={() => setCreating(true)}><UserPlus aria-hidden="true" className="mr-2 size-4" />Create</Button>
         </div>
         <p className="mb-2 text-xs text-muted-foreground">Post, comment, react and follow as any account on this node. Your name is kept on the record.</p>
-        <div className="md:max-h-64 md:overflow-y-auto">
+        <div>
           {accountChoices.map((id) => <button key={id} type="button" aria-pressed={pending === id} data-testid={`admin-identity-${id}`} onClick={() => setPending(id)}
             className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-elevated focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
             <Avatar className="size-8 shrink-0" aria-hidden="true">{accountFaces.get(id)?.avatarUrl && <AvatarImage src={accountFaces.get(id)!.avatarUrl!} alt="" />}<AvatarFallback className="bg-brand-muted text-brand-300">{accountName(id).charAt(0).toUpperCase()}</AvatarFallback></Avatar>
@@ -282,7 +282,7 @@ export default function ActingIdentitySwitcher({ personalName, personalAvatar, o
           {!accountChoices.length && <p className="py-3 text-sm text-muted-foreground">No accounts match.</p>}
         </div>
       </section>}
-      <div className="sticky bottom-0 border-t border-border bg-popover py-3">
+      <div className="sticky -bottom-4 border-t border-border bg-popover py-3">
         <p className="mb-2 text-sm" aria-live="polite">{pending === selected ? 'Choose an identity, then confirm.' : `Switch to ${pendingName}?`}</p>
         <Button type="button" className="w-full" disabled={pending === selected || !pendingAvailable} onClick={() => choose(pending)}>Use identity</Button>
       </div>

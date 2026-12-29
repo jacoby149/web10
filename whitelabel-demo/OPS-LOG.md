@@ -6,6 +6,15 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — artist photo, 4-hour video limit and public follower lists on VM 103
+
+- **Music posts:** stored TorahAnytime's 800×800 Music Anytime photo in the demo's own media and added it as the second attachment on the 10 music posts. Nothing else on those posts changed. All 10 rows on Music, the post page for "Vayechi: One Heart" and the player show it.
+- **Video limit:** 4 hours, live in the social app. It is one constant for every node, not a demo setting. The siyum upload (lecture `98656`) is still to be posted. The transcoder allows at most six hours of work per rendition, so that file must encode at about two-thirds of real time or faster.
+- **Follower lists:** the app now makes them public for new accounts; the 27 existing ones were set in the data.
+- **Surfaces after the run:** Video 102, Shorts 22 (all portrait, all tagged `#short`), Shiurim 142, Music 10. Shorts and Shiurim grew by the 22 shorts posted that evening.
+- **Named check:** Haber's "Parashat Chayei Sarah: Acceptance" exists (12.11.2025) and carries Rachel Friedman's comment, now dated 13.11.2025.
+- **Rollback:** app image `pre-identity-grant`; music posts by removing the second media reference.
+
 ## 28.12.2026 — operator identity grant live on VM 103
 
 **The standing model (older entries describe the group structure, now gone):**
