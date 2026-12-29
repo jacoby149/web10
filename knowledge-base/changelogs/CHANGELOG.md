@@ -1,3 +1,6 @@
+6.86.2 || 28.12.2026
+fix(appathon): restore **Tetris** (`appathon/games/tetris/`) as originally built before `6.85.0`, per explicit operator decision (`shared/{entries.ts,leaderboard.ts,leaderboard.test.ts}`, `vite.config.ts`, `_redirects`, `e2e/play.pw.ts`, `README.md`, `games/README.md`). Zero `api/` changes (D60); Web10 Quest, Web10 Blocks, Diggity Run, Sky Flap, and Web10 Worlds cleanups from `6.85.0` remain unchanged.
+
 6.86.1 || 28.12.2026
 fix(appathon): make every chapter of **Diggity Run**'s 12 curated audiobooks sync, not just the first one opened (`appathon/games/diggity-run/{transcribe.ts,whisper.worker.ts,audio.ts,audioDecode.ts,catalog.ts,cueCache.ts,game.ts,textSource.ts}`, unit tests, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - **Chapter switching**: cancelling the old job sent the worker the *next* job's id, so every chapter after the first was cancelled too and stuck on `Preparing sync…`. The worker now cancels only the old job.

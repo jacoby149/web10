@@ -151,6 +151,10 @@ export const GAMES: Record<string, GameScoreConfig> = {
       return score !== null && score > 0 ? { score, mode: snakeMode() } : null
     },
   },
+  tetris: {
+    slug: 'tetris', label: 'Tetris', unit: 'pts', direction: 'desc',
+    read: () => { const score = intFrom('#tetris-score'); return score !== null && score > 0 ? { score } : null },
+  },
   'brick-breaker': {
     slug: 'brick-breaker', label: 'Brick Breaker', unit: 'pts', direction: 'desc',
     read: () => { const score = intFrom('#breaker-score'); return score !== null && score > 0 ? { score } : null },
