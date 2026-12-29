@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'bun:test'
 import { SCOPES } from './config.ts'
 import { handle } from './server.ts'
-import { hashtags } from './tools.ts'
+import { hashtags, rewriteS3Request } from './tools.ts'
 
 // A stand-in node: records calls and answers just enough for each tool.
 const realFetch = globalThis.fetch
@@ -88,4 +88,14 @@ test('a folder cannot be moved inside itself', async () => {
 
 test('hashtags follow Social: no numbers alone, no links, no repeats', () => {
   expect(hashtags('#One #one #123 a#b https://x.y/#z #תורה')).toEqual(['one', 'תורה'])
+})
+
+test('in-network S3 rewriting only matches the same hostname and preserves Host for SigV4', () => {
+  const mapped = rewriteS3Request('https://minio.torah.web10.app/web10-media/alice/a.docx?X-Amz-Signature=1', 'http://minio.torah.web10.app:9000')
+  expect(mapped).toEqual({
+    url: 'http://minio.torah.web10.app:9000/web10-media/alice/a.docx?X-Amz-Signature=1',
+    host: 'minio.torah.web10.app',
+  })
+  expect(rewriteS3Request('https://evil.example/a.docx', 'http://minio.torah.web10.app:9000')).toBeNull()
+  expect(rewriteS3Request('https://minio.torah.web10.app/a.docx', '')).toBeNull()
 })

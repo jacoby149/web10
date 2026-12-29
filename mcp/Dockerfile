@@ -7,6 +7,7 @@ COPY sdk/src ../sdk/src
 COPY appathon/drive/src ../appathon/drive/src
 COPY appathon/ink/src ../appathon/ink/src
 COPY mcp/src ./src
+RUN chmod -R a+rX /web10/sdk/src /web10/appathon/drive/src /web10/appathon/ink/src /web10/mcp/src
 USER bun
 EXPOSE 8090
 CMD ["bun", "run", "src/server.ts"]
