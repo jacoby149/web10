@@ -41,6 +41,8 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L32 | Four rules instead of ten | Operator: "10 heuristics is so arbitrary. kumon does 3 sheets a day, 5 sheets a day 2 sheets a day" |
 | L33 | A packet is 1 to 10 double-sided sheets, never more | Operator: "definitely no more than 10" |
 | L34 | How much comes back is one setting for each student: less, usual or more | Operator: "can you tune this per kid" |
+| L35 | Lead with signing in, using the games' account button, and still allow a try without it | Operator: "should be sign in, better to be signed in" |
+| L36 | No leaderboard or public posts about students | They are children, and their records are private by default |
 
 ## Open
 

@@ -78,6 +78,24 @@ export interface AccountButtonOptions {
   onSignIn?: () => void
   /** Optional app-specific menu items (e.g. Drive's theme toggle). */
   extraActions?: AccountExtraAction[]
+  /** For an app that asks for its own permission when signing in, such as web10 Learning. */
+  app?: {
+    signedOut: SignedOutCopy
+    /** Signs in and asks for permission. Resolves to what went wrong, or null. */
+    signIn: () => Promise<string | null>
+    /** How the signed-in person's work is doing, and what to do about it. */
+    state: () => { text: string; action?: AccountExtraAction } | null
+    /** Everything belongs to the person, so there is no group identity to choose. */
+    personalOnly?: boolean
+    onOpen?: () => void
+  }
+}
+
+export interface SignedOutCopy {
+  kicker: string
+  title: string
+  badgeSvg: string
+  perks: Array<{ svg: string; title: string; sub: string }>
 }
 
 export interface AccountSnapshot {
@@ -253,6 +271,18 @@ export function notifyListeners(): void {
   for (const listener of listeners) {
     try { listener(snapshot) } catch (err) { console.warn('[web10-account] listener failed', err) }
   }
+}
+
+/** Call after signing in some other way than the account card. */
+export function accountChanged(): void {
+  const user = readTokenFromCookie()
+  if (userKey(user) !== lastAuthKey) {
+    lastAuthKey = userKey(user)
+    cachedProfile = null
+    cachedGroupFaces.clear()
+  }
+  notifyListeners()
+  if (user) void refreshProfile(user)
 }
 
 async function ensureSdk(): Promise<{ web10: Web10Sdk; client: Web10Client }> {
@@ -446,12 +476,7 @@ const SVG_ART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 
 const SVG_DRIVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>'
 const SVG_HUBS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>'
 
-function signedOutCopy(): {
-  kicker: string
-  title: string
-  badgeSvg: string
-  perks: Array<{ svg: string; title: string; sub: string }>
-} {
+function signedOutCopy(): SignedOutCopy {
   const path = typeof location !== 'undefined' ? location.pathname : ''
   const isGames = path.startsWith('/games') || (typeof document !== 'undefined' && document.querySelector('#scores-dialog') !== null)
   const isArt = path.startsWith('/art')
@@ -540,6 +565,9 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
 
   const { social, node } = web10Origins()
   const links = suiteLinks()
+  const { app } = options
+  const outCopy = () => app?.signedOut ?? signedOutCopy()
+  const current = (snap = getAccountSnapshot()): AccountSnapshot => (app?.personalOnly ? { ...snap, actingId: null, actingFace: null } : snap)
 
   const root = document.createElement('div')
   root.className = 'w10-acc-root'
@@ -703,7 +731,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     if (!snap.user) {
       trigger.dataset.acting = 'none'
       trigger.setAttribute('aria-label', 'Sign in to web10')
-      trigger.title = 'Sign in to save scores & get on the leaderboard'
+      trigger.title = app ? app.signedOut.title : 'Sign in to save scores & get on the leaderboard'
       trigger.innerHTML = `${SVG_PERSON}<span class="w10-acc-trigger-label">Sign in</span>`
       return
     }
@@ -776,14 +804,14 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
   }
 
   function renderPanel(): void {
-    const snap = getAccountSnapshot()
+    const snap = current()
     panel.replaceChildren()
 
     const top = document.createElement('div')
     top.className = 'w10-acc-top'
     const nodeLabel = document.createElement('span')
     nodeLabel.className = 'w10-acc-node'
-    nodeLabel.textContent = snap.user ? `@${snap.user.username}` : signedOutCopy().kicker
+    nodeLabel.textContent = snap.user ? `@${snap.user.username}` : outCopy().kicker
     void node
     const closeBtn = document.createElement('button')
     closeBtn.type = 'button'
@@ -798,7 +826,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     hero.className = 'w10-acc-hero'
 
     if (!snap.user) {
-      const pitch = signedOutCopy()
+      const pitch = outCopy()
       const badge = document.createElement('span')
       badge.className = 'w10-acc-hero-avatar w10-acc-hero-badge'
       badge.setAttribute('aria-hidden', 'true')
@@ -834,15 +862,22 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
         signingIn = true
         statusTone = 'info'
         renderPanel()
-        void signInWithPortal((msg) => {
-          statusMessage = msg
-          statusTone = msg.includes('blocked') || msg.includes('closed') ? 'error' : 'info'
-          if (isOpen) renderPanel()
-        }).then((ok) => {
+        const attempt = app
+          ? app.signIn().then((problem) => {
+            statusMessage = problem ?? ''
+            statusTone = problem ? 'error' : 'info'
+            return !problem
+          })
+          : signInWithPortal((msg) => {
+            statusMessage = msg
+            statusTone = msg.includes('blocked') || msg.includes('closed') ? 'error' : 'info'
+            if (isOpen) renderPanel()
+          })
+        void attempt.then((ok) => {
           signingIn = false
           if (ok) {
             options.onSignIn?.()
-            if (isOpen) void ensureGroupsLoaded()
+            if (isOpen && !app?.personalOnly) void ensureGroupsLoaded()
           }
           if (isOpen) renderPanel()
         })
@@ -891,6 +926,24 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     viewProfile.textContent = snap.actingId ? 'View group on Social' : 'View profile on Social'
     hero.append(viewProfile)
     panel.append(hero)
+
+    const state = app?.state()
+    if (state) {
+      const line = document.createElement('p')
+      line.className = 'w10-acc-status'
+      line.setAttribute('role', 'status')
+      line.textContent = statusTone === 'error' && statusMessage ? statusMessage : state.text
+      panel.append(line)
+      if (state.action) {
+        const { label, onClick } = state.action
+        const fix = document.createElement('button')
+        fix.type = 'button'
+        fix.className = 'w10-acc-cta primary'
+        fix.textContent = label
+        fix.addEventListener('click', onClick)
+        panel.append(fix)
+      }
+    }
 
     const lbSec = leaderboardSection(true)
     if (lbSec) panel.append(lbSec)
@@ -1038,7 +1091,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
       }
     }
 
-    panel.append(idSection)
+    if (!app?.personalOnly) panel.append(idSection)
     panel.append(appSwitcherSection())
 
     const extras = extrasSection()
@@ -1117,6 +1170,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     panel.hidden = false
     positionPanel()
     renderPanel()
+    app?.onOpen?.()
     const user = readTokenFromCookie()
     if (user && (!cachedProfile || cachedProfile.key !== userKey(user))) void refreshProfile(user)
     if (registeredLeaderboard) void ensureLeaderboardLoaded(lbTab)
@@ -1158,14 +1212,14 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
   window.addEventListener('resize', positionPanel)
 
   const unsubscribe = onAccountChange((snap) => {
-    renderTrigger(snap)
+    renderTrigger(current(snap))
     if (isOpen) renderPanel()
   })
 
   // Initial render — zero network calls when signed out.
   const initialUser = readTokenFromCookie()
   lastAuthKey = userKey(initialUser)
-  renderTrigger(getAccountSnapshot())
+  renderTrigger(current())
   if (initialUser) void refreshProfile(initialUser)
 
   return () => {

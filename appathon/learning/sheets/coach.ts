@@ -1,5 +1,7 @@
 /** The front of the app: who is learning, what to do today, and where it is leading. */
 
+import { accountChanged, initAccountButton, notifyListeners, signOutAccount } from '../../shared/account.ts'
+import { readTokenFromCookie } from '../../shared/web10-sdk.ts'
 import { drawProjection } from './chart.ts'
 import { accountName, cloudStatus, connect, disconnect, eraseStudent, onCloud, startCloud, sync, warmUp } from './cloud.ts'
 import { sheetId, type Course } from './course.ts'
@@ -21,6 +23,8 @@ const ICONS = {
   back: icon('M4 9h11a5 5 0 0 1 0 10H9M8 5L4 9l4 4'),
   check: icon('M5 12.5l4.5 4.5L19 7.5'),
   cloud: icon('M7 18a4 4 0 0 1-.6-8A6 6 0 0 1 18 9.500a4.300 4.300 0 0 1-.5 8.500z'),
+  lock: icon('M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3'),
+  person: icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 20a7 7 0 0 1 14 0'),
   map: icon('M9 4L3 7v13l6-3 6 3 6-3V4l-6 3zM9 4v13M15 7v13'),
 }
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
@@ -38,19 +42,75 @@ function go(search: string, replace = false): void {
 
 // ── Saving ───────────────────────────────────────────────────────────────
 
-function saveLine(): string {
-  const status = cloudStatus()
-  const name = accountName()
-  if (!name) return `<button class="button quiet" data-connect data-testid="save">${ICONS.cloud}<span>Save on web10</span></button>`
-  const text = { off: 'Saved on this device', saving: 'Saving…', saved: `Saved to @${escapeHtml(name)}`, signin: 'Sign in to keep saving', offline: 'Saved here. Will sync later' }[status.kind]
-  return status.kind === 'signin'
-    ? `<button class="button quiet" data-connect data-testid="save">${ICONS.cloud}<span>${text}</span></button>`
-    : `<a class="button quiet" data-go href="?view=students" data-testid="save" data-state="${status.kind}">${ICONS.cloud}<span>${text}</span></a>`
+/** Work is safe once someone has signed in here, even while a save is still on its way. */
+const keeping = () => Boolean(accountName()) && cloudStatus().kind !== 'signin'
+
+const saveState = () => {
+  const { kind } = cloudStatus()
+  return !keeping() ? '' : kind === 'saving' ? 'Saving…' : kind === 'offline' ? 'Offline' : 'Saved'
+}
+
+/** Shown while a student's work could be lost. */
+function keepLine(): string {
+  const list = students()
+  if (!list.length || keeping()) return ''
+  const paused = cloudStatus().kind === 'signin'
+  const whose = list.length === 1 ? `${escapeHtml(list[0]!.name)}’s work` : 'Your students’ work'
+  return `<div class="keep">${ICONS.cloud}<p><b>${paused ? 'Saving is paused.' : `${whose} is only on this device.`}</b> ${paused ? 'Sign in again and it catches up.' : 'Sign in to keep it safe and use it anywhere.'}</p>
+    <button class="button primary" data-connect>${readTokenFromCookie() ? 'Turn on saving' : 'Sign in'}</button></div>`
 }
 
 const topBar = () => `
-  <header class="top"><a class="brand" data-go href="?"><img src="icon.svg" alt="" /><span>web10 Learning</span></a><div class="save-slot">${saveLine()}</div></header>
+  <header class="top"><a class="brand" data-go href="?"><img src="icon.svg" alt="" /><span>web10 Learning</span></a><div class="account-slot"><span class="saved" data-testid="save">${saveState()}</span></div></header>
   <p class="notice-line" id="notice" role="status" hidden></p>`
+
+/** The account button outlives each redraw of the page. */
+const accountHost = document.createElement('div')
+
+async function signIn(): Promise<string | null> {
+  const problem = await connect()
+  accountChanged()
+  route()
+  return problem
+}
+
+function leave(): void {
+  disconnect()
+  go('?')
+}
+
+/** From a button on the page, where a problem is shown on the page too. */
+async function signInHere(): Promise<void> {
+  const problem = await signIn()
+  const notice = root.querySelector<HTMLElement>('#notice')
+  if (problem && notice) { notice.textContent = problem; notice.hidden = false }
+}
+
+const startAccount = () => initAccountButton({
+  mount: accountHost,
+  onSignOut: leave,
+  extraActions: [{ label: 'Students', onClick: () => go('?view=students') }],
+  app: {
+    personalOnly: true,
+    signIn,
+    onOpen: warmUp,
+    signedOut: {
+      kicker: 'web10 Learning',
+      title: 'Keep their progress safe',
+      badgeSvg: ICONS.person,
+      perks: [
+        { svg: ICONS.cloud, title: 'Never lose their place', sub: 'Finished sheets are saved, on any device you use.' },
+        { svg: ICONS.lock, title: 'Private to you', sub: 'Nothing shows on your profile or on Social.' },
+        { svg: ICONS.person, title: 'One web10 account', sub: 'The same one you use for Social, Games and Drive.' },
+      ],
+    },
+    state: () => {
+      if (!keeping()) return { text: 'Learning is not saving yet.', action: { label: 'Turn on saving', onClick: () => void signInHere() } }
+      const { kind } = cloudStatus()
+      return { text: kind === 'saving' ? 'Saving…' : kind === 'offline' ? 'Saved on this device. It will catch up when you’re back online.' : 'All progress is saved.' }
+    },
+  },
+})
 
 // ── Today ────────────────────────────────────────────────────────────────
 
@@ -126,14 +186,18 @@ function onAdd(): void {
   })
 }
 
-function showWelcome(): void {
+function showWelcome(adding: boolean): void {
   document.title = 'web10 Learning'
   root.innerHTML = `${topBar()}<main class="home front">
-    <section class="welcome"><div>
+    <section class="welcome"><div>${adding ? `
+      <h1>Who’s learning?</h1>
+      <p class="lead">Start with one student. You can add more anytime.</p>
+      ${addForm('Get started')}
+      ${keeping() ? '' : '<p class="small">This stays on this device until you <button class="link" data-connect>sign in</button>.</p>'}` : `
       <h1>A few minutes a day adds up</h1>
       <p class="lead">Short math and reading sheets. We find the right level, choose what comes next, and show you where it leads.</p>
-      ${addForm('Get started')}
-      <p class="small">Already saved students on web10? <button class="link" data-connect>Sign in</button></p>
+      <div class="actions"><button class="button primary" data-connect>Sign in to start</button><a class="button quiet" data-go href="?view=try">Try it first</a></div>
+      <p class="small">New to web10? You can make an account in the same window. Students are private to you.</p>`}
     </div>${TRAIL}</section>
     <ol class="how">
       <li><b>1</b><h2>Find their level</h2><p>A short test finds a comfortable place to begin.</p></li>
@@ -147,13 +211,14 @@ function showWelcome(): void {
 
 function showHome(): void {
   const list = students()
-  if (!list.length) return showWelcome()
+  if (!list.length) return showWelcome(keeping() || new URLSearchParams(location.search).get('view') === 'try')
   document.title = 'web10 Learning'
   const logs = new Map(list.map((s) => [s.id, readLog(s.id)]))
   const waiting = list.filter((s) => tracks.some((t) => { const d = today(t, logs.get(s.id)!); return d.plan.now && !d.finishedToday }))
   const fresh = list.every((s) => !results(logs.get(s.id)!).length)
   const line = fresh ? 'Let’s find a good place to start.' : !waiting.length ? 'Everyone is done for today.' : waiting.length === 1 ? `${escapeHtml(waiting[0]!.name)} has sheets to do today.` : `${waiting.length} students have sheets to do today.`
   root.innerHTML = `${topBar()}<main class="home front">
+    <div class="keep-slot">${keepLine()}</div>
     <div class="hello"><h1>${greeting()}</h1><p class="lead">${line}</p></div>
     ${list.map((s) => {
       const log = logs.get(s.id)!
@@ -384,6 +449,7 @@ function showStudent(student: Student, params: URLSearchParams): void {
   const name = escapeHtml(student.name)
   document.title = `${student.name} · web10 Learning`
   root.innerHTML = `${topBar()}<main class="home front">
+    <div class="keep-slot">${keepLine()}</div>
     <div class="student-head">${avatar(student)}<div><h1>${name}</h1><p class="lead">${run > 1 ? `${run} days in a row. Keep it up!` : track ? 'Here’s what’s next.' : 'Pick a subject to begin.'}</p></div>${week(log)}</div>
     <div class="todays">${tracks.map((t) => todayCard(t, student, log, true)).join('')}</div>
     ${track ? `${placed.length > 1 ? `<div class="segmented tabs" role="group" aria-label="Subject">${placed.map((t) => `<a data-go href="?student=${student.id}&subject=${t.key}" ${t === track ? 'aria-current="true"' : ''}>${t.name}</a>`).join('')}</div>` : ''}
@@ -432,10 +498,10 @@ function showStudents(): void {
     <ul class="students">${list.map((s) => `<li>${avatar(s)}<input aria-label="Name" value="${escapeHtml(s.name)}" maxlength="30" data-rename="${s.id}" />
       <button class="button quiet" data-remove="${s.id}" aria-label="Remove ${escapeHtml(s.name)}">Remove</button></li>`).join('')}</ul>
     ${addForm('Add student')}
-    <section class="panel-card"><h2>${name ? `Saving to @${escapeHtml(name)}` : 'Save on web10'}</h2>
-      <p>${name ? 'Students, results and progress follow you to any device you sign in on. Unfinished handwriting stays on this one.' : 'Sign in to keep students and progress safe, and pick up on another device. Right now they are only in this browser.'}</p>
+    <section class="panel-card"><h2>${keeping() ? `Saved to @${escapeHtml(name!)}` : 'Keep their progress safe'}</h2>
+      <p>${keeping() ? 'Students, results and progress follow you to any device you sign in on. Unfinished handwriting stays on this one.' : 'Sign in to keep students and progress safe, and pick up on another device. Right now they are only in this browser.'}</p>
       <p class="small">Each student is private to your account. Whoever runs your web10 node can technically read what is stored there, so a first name or nickname is all you need.</p>
-      <div class="actions">${name ? '<button class="button quiet" id="disconnect">Stop saving on this device</button>' : `<button class="button primary" data-connect>${ICONS.cloud}<span>Save on web10</span></button>`}</div></section>
+      <div class="actions">${keeping() ? '<button class="button quiet" id="disconnect">Sign out</button>' : '<button class="button primary" data-connect>Sign in</button>'}</div></section>
     </main>
     <dialog id="remove-dialog"><form method="dialog"><h2></h2><p>This erases all of their sheets and progress${name ? ', here and on web10' : ''}. It cannot be undone.</p>
       <menu><button class="button quiet" value="remove">Remove</button><button class="button primary" value="keep">Keep</button></menu></form></dialog>`
@@ -447,7 +513,7 @@ function showStudents(): void {
     putStudent({ ...student, name: wanted, at: Date.now() })
     void sync()
   }))
-  root.querySelector('#disconnect')?.addEventListener('click', () => { disconnect(); go('?') })
+  root.querySelector('#disconnect')?.addEventListener('click', () => void signOutAccount().then(leave))
   const dialog = root.querySelector<HTMLDialogElement>('dialog')!
   let leaving: Student | undefined
   root.querySelectorAll<HTMLElement>('[data-remove]').forEach((b) => b.addEventListener('click', () => {
@@ -480,6 +546,7 @@ function route(): void {
   else if (params.get('view') === 'students') showStudents()
   else if (params.get('view') === 'curriculum') showCurriculum()
   else showHome()
+  root.querySelector('.account-slot')?.append(accountHost)
 }
 
 export function startCoach(into: HTMLElement, list: Track[], drawCurriculum: (track: Track) => string): void {
@@ -491,11 +558,7 @@ export function startCoach(into: HTMLElement, list: Track[], drawCurriculum: (tr
     const button = target.closest<HTMLButtonElement>('[data-connect]')
     if (button) {
       button.disabled = true
-      void connect().then((problem) => {
-        route()
-        const notice = root.querySelector<HTMLElement>('#notice')
-        if (problem && notice) { notice.textContent = problem; notice.hidden = false }
-      })
+      void signInHere()
       return
     }
     const link = target.closest<HTMLAnchorElement>('a[data-go]')
@@ -510,13 +573,17 @@ export function startCoach(into: HTMLElement, list: Track[], drawCurriculum: (tr
   window.addEventListener('resize', () => { if (window.innerWidth !== width) { width = window.innerWidth; drawCharts() } })
   let before = ''
   onCloud(() => {
-    const slot = root.querySelector('.save-slot')
-    if (slot) slot.innerHTML = saveLine()
+    const saved = root.querySelector('.saved')
+    if (saved) saved.textContent = saveState()
+    const keep = root.querySelector('.keep-slot')
+    if (keep && keep.innerHTML !== keepLine()) keep.innerHTML = keepLine()
+    notifyListeners()
     // New work from another device redraws the page, unless someone is typing or deciding.
     const now = JSON.stringify(students().map((s) => [s.id, s.name, readLog(s.id).length]))
     if (cloudStatus().kind === 'saved' && now !== before && !root.querySelector('dialog[open]') && !root.contains(document.activeElement?.closest('input') ?? null)) route()
     before = now
   })
+  startAccount()
   route()
   startCloud()
 }

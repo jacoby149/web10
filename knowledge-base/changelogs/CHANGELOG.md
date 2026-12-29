@@ -6,7 +6,7 @@ feat(appathon): **web10 Learning** guides each student and saves their progress 
 - **It explains itself.** Four rules look at how each day's packet went, and a setting for each student repeats less or more. "See why" shows which were set off and why they matter, and lets a grown-up choose differently.
 - **Each student's page:** where they are, when they should finish each unit at their own pace, accuracy, time, practice days and what needs more time.
 - **Guided start and paper:** a level check that moves up or down, today's sheets or the whole plan as one print, and results entered one after another.
-- **Save on web10** is optional. Students and results follow the grown-up to other devices, privately. Unfinished handwriting stays on its device.
+- **Sign in first,** with the same account button as the games (`shared/account.ts`). Signing in turns on saving in one step, and students and results follow the grown-up to other devices, privately. "Try it first" works without an account and says the work is only on that device. No leaderboard: students stay private. Unfinished handwriting stays on its device.
 - Sheets finished before this release still count.
 - Checked against a real local node with two devices and two accounts. No child has used it. learning.web10.app needs its own deploy.
 

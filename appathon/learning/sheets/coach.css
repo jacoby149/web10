@@ -1,10 +1,15 @@
 /* The front of the app: students, today, and where it leads. */
 :root { --sun: #ffc928; --leaf: #0b7a4c; --plum: #7b2ff2; --brick: #d42a25; --ink: #17130a; }
+/* The shared account card would otherwise take --ink, which stays dark in both themes. */
+:root, :root[data-theme="light"] { --dialog-ink: var(--color-foreground); --dialog-bg: var(--color-surface); --focus: var(--color-ring); }
+.w10-acc-hero + .w10-acc-status { text-align: center; }
 
 .top { display: flex; width: min(100% - 32px, 1040px); min-height: 72px; align-items: center; justify-content: space-between; gap: 12px; margin: 0 auto; }
 .brand { display: inline-flex; min-height: 44px; align-items: center; gap: 10px; color: var(--color-foreground); font-family: var(--font-digits); font-size: 1.125rem; font-weight: 600; white-space: nowrap; }
 .brand img { width: 32px; height: 32px; }
-.save-slot [data-state="saved"] svg { color: var(--color-success); }
+.account-slot { display: flex; align-items: center; gap: 12px; } .saved { color: var(--color-muted-foreground); font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
+.account-slot .w10-acc-trigger, .account-slot .w10-acc-trigger[data-acting="none"] { height: 44px; min-width: 44px; min-height: 44px; font-size: 0.9375rem; } .account-slot .w10-acc-trigger[data-acting="none"] { padding: 0 18px 0 14px; box-shadow: none; } .account-slot .w10-acc-avatar { width: 38px; height: 38px; font-size: 1rem; }
+.keep { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-bottom: 24px; padding: 14px 16px 14px 20px; border: 1px solid var(--color-brand); border-radius: 16px; background: var(--color-brand-muted); } .keep p { min-width: 200px; flex: 1; } .keep > svg { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--color-brand-300); stroke-width: 2; stroke-linejoin: round; }
 .notice-line { width: min(100% - 32px, 1040px); margin: 0 auto; padding: 12px 16px; border: 1px solid var(--color-warning); border-radius: var(--radius); }
 .front { padding-top: 24px; }
 .front h1 { font-size: clamp(2rem, 6vw, 3rem); line-height: 1.1; text-wrap: balance; }
@@ -21,6 +26,7 @@
 .welcome :is(.lead, .small, .link) { color: #ffffff; }
 .welcome input { border-color: transparent; color: var(--ink); background: #ffffff; }
 .welcome .button.primary { color: var(--ink); background: var(--sun); }
+.welcome .button.quiet { border-color: rgb(255 255 255 / 0.6); color: #ffffff; background: transparent; } .welcome .button.quiet:hover { background: var(--color-brand-600); } .welcome .actions { margin-top: 24px; }
 .welcome .small { margin-top: 16px; }
 .trail { width: 100%; overflow: visible; }
 .trail :is(.trail-line, .trail-done) { fill: none; stroke: rgb(255 255 255 / 0.35); stroke-width: 10; stroke-linecap: round; stroke-dasharray: 1 20; }
@@ -127,7 +133,7 @@
   .front { padding-top: 8px; } .welcome { grid-template-columns: 1fr; gap: 32px; } .home > .welcome { padding: 28px 20px; border-radius: 24px; } .trail { max-width: 340px; margin: 0 auto; }
   .how { grid-template-columns: 1fr; gap: 20px; } .home > .student-row { padding: 16px; } .panel-card { padding: 18px 16px; } .tiles { gap: 8px; } .tiles dd { font-size: 1.625rem; }
   .student-head .week { width: 100%; } .journey { gap: 3px; } .journey [data-state="next"] b, .journey [data-state="done"] b { display: none; } .journey [data-state="here"] { flex: 6; }
-  .save-slot .button { padding: 0 12px; font-size: 0.8125rem; } .set-actions { justify-content: flex-end; } .set-actions .button { padding: 0 12px; }
+  .keep .button { width: 100%; } .set-actions { justify-content: flex-end; } .set-actions .button { padding: 0 12px; }
 }
 @media (max-width: 420px) { .brand span { font-size: 1rem; } .top { gap: 6px; } }
 @media (prefers-reduced-motion: reduce) { .result h2 { animation: none !important; } }

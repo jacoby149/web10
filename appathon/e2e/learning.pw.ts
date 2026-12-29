@@ -26,7 +26,10 @@ test('web10 Learning guides a new student from level to done for today', async (
   const outside: string[] = []
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1') && !r.url().startsWith('data:')) outside.push(r.url()) })
   await page.goto('/learning/')
+  await expect(page.getByRole('button', { name: 'Sign in to start' })).toBeVisible()
+  await page.getByRole('link', { name: 'Try it first' }).click()
   await add(page, 'Sam')
+  await expect(page.locator('.keep')).toContainText('Sam’s work is only on this device')
   await page.getByRole('link', { name: 'Start Math' }).click()
   await expect(page.locator('.levels li')).toHaveCount(7)
   await page.getByRole('button', { name: /Just learning to count/ }).click()
@@ -180,4 +183,36 @@ test('web10 Learning ships App Store manifest and icon assets', async ({ request
     const res = await request.get(`/learning/${asset}`)
     expect(res.status(), asset).toBe(200)
   }
+})
+
+test('web10 Learning uses the shared account card, without scores or group identities', async ({ page }) => {
+  const b64 = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
+  const token = `${b64({ alg: 'HS256' })}.${b64({ username: 'alice', provider: 'api.localhost', expires: '2099-01-01T00:00:00Z' })}.sig`
+  await page.route('**/v3/query', (r) => r.fulfill({ json: { rows: [] } }))
+  await page.goto('/learning/')
+  const panel = page.locator('#web10-account-panel')
+  await page.locator('#web10-account-open').click()
+  await expect(panel).toContainText('Private to you')
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme })
+    await page.reload()
+    await page.locator('#web10-account-open').click()
+    const [ink, paper] = await panel.evaluate((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor].map((c) => Number(c.match(/\d+/)![0])) })
+    expect(Math.abs(ink! - paper!), colorScheme).toBeGreaterThan(150)
+  }
+  await expect(panel.getByRole('button', { name: 'Sign in with web10' })).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  // Signed in to web10, but Learning has not been allowed to save yet.
+  await page.context().addCookies([{ name: 'token', value: token, url: page.url() }])
+  await page.goto('/learning/?view=try')
+  await add(page, 'Sam')
+  await expect(page.locator('.keep').getByRole('button', { name: 'Turn on saving' })).toBeVisible()
+  await page.locator('#web10-account-open').click()
+  await expect(panel).toContainText('@alice')
+  await expect(panel).toContainText('Learning is not saving yet')
+  await expect(panel).not.toContainText(/leaderboard|Switch identity/i)
+  await panel.getByRole('button', { name: 'Students' }).click()
+  await expect(page.getByRole('heading', { name: 'Students' })).toBeVisible()
+  await expect(page.locator('#web10-account-open')).toBeVisible()
 })

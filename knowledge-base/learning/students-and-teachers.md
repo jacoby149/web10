@@ -13,8 +13,12 @@ device picks who is learning. There is no separate teacher app.
 - **Paper:** print today's sheets or the whole plan with the name on them, then enter results one after another.
 - **A fixed plan:** one or two weeks of daily packets, 1 to 10 double-sided sheets a day in
   each subject, set under Plan settings. It starts at one week and 5 a day. See [the method](method.md#the-plan).
-- **Save on web10:** sign in once on a device and students, results and progress follow the
-  grown-up. Without it, everything stays in the browser and nothing is sent.
+- **Sign in:** the first screen leads with it, and the account button is the one the games use.
+  Signing in also turns on saving, so students, results and progress follow the grown-up.
+  "Try it first" works without an account: everything stays in the browser, nothing is sent,
+  and the app says so until someone signs in. Signing out stops saving.
+- **Nothing is public.** The account card links to the grown-up's profile, but there are no
+  leaderboards and no student or result appears on it.
 
 ## How it is stored
 
@@ -31,8 +35,8 @@ Ordinary web10 documents, with no `api/` change. Each student has a private, unl
 - **The browser's copy is the working copy** (`record.ts`), so it all works offline and
   catches up later (`cloud.ts`).
 - **Only the owner's own documents count.** Anything else in the group is ignored.
-- **One device, two accounts:** each account sees only its own students. "Stop saving on
-  this device" hides them; it does not erase the browser's copy.
+- **One device, two accounts:** each account sees only its own students. Signing out
+  hides them; it does not erase the browser's copy.
 - **Removing a student** erases their documents and group, and other devices follow.
 - **Unfinished handwriting stays on the device** it was written on.
 
