@@ -1,3 +1,10 @@
+6.100.3 || 29.12.2026
+fix(marketing,social): replace the pink-and-blue couple with a friendlier **web10 social** cover (`marketing/marketing-ui/public/store/social.webp`, `marketing/marketing-ui/src/{lib/store.ts,pages/AppStore.tsx,components/StoreParts.tsx}`, `marketing/web10-social/{public/social-group.png,public/serviceWorker.js,src/components/shared/ThemeMark.tsx}`).
+- The couple made it look like a dating app. The new cover is a group photo post with video, music and a "Band practice!" message, in the same flat style as Drive and Ink.
+- Used in the App Store banner, thumbnail, Social tile and product page. Join shows three of the friends.
+- The banner art no longer sits under the headline on desktop or phones.
+- Editable sources: `knowledge-base/strategy/brand/social-cover/`.
+
 6.100.2 || 29.12.2026
 fix(social): raise Discover and Watch reaction/comment read limits from 500 to 2,000 (`marketing/web10-social/src/components/{Discover/DiscoverScreen,Watch/WatchScreen}.tsx`, `whitelabel-demo/OPS-LOG.md`).
 - Prevents older posts on active nodes (e.g. the TorahAnytime demo at 587 reactions) from losing likes and comments on Discover/Video/Watch cards.

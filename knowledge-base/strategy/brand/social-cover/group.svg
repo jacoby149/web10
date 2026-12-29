@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="384" viewBox="16 -58 388 388">
+<rect x="0" y="-60" width="430" height="430" fill="#0467f2"/>
+<!-- older man, beard -->
+    <g transform="translate(82 0)">
+      <path d="M-66 330 V288 a66 58 0 0 1 132 0 V330Z" fill="#ffc928"/>
+      <rect x="-15" y="200" width="30" height="42" fill="#d99a6c"/>
+      <circle cy="172" r="43" fill="#e8ad80"/>
+      <path d="M-43 172 a43 43 0 0 0 86 0 q-14 14 -43 10 q-29 4 -43 -10" fill="#eef1f4"/>
+      <path d="M-46 150 a46 40 0 0 1 92 0 Z" fill="#334155"/><rect x="-54" y="143" width="108" height="13" rx="6" fill="#334155"/>
+      <g fill="#17130a"><circle cx="-15" cy="167" r="4.5"/><circle cx="15" cy="167" r="4.5"/></g><path d="M-12 190 q12 12 24 0" fill="none" stroke="#17130a" stroke-width="5" stroke-linecap="round"/>
+    </g>
+<!-- woman, afro -->
+    <g transform="translate(210 -22)">
+      <circle cy="158" r="64" fill="#2a1a12"/>
+      <path d="M-66 352 V286 a66 58 0 0 1 132 0 V352Z" fill="#e5322d"/>
+      <rect x="-15" y="200" width="30" height="42" fill="#6f4229"/>
+      <circle cy="174" r="42" fill="#8a5536"/>
+      <g fill="#17130a"><circle cx="-15" cy="170" r="4.5"/><circle cx="15" cy="170" r="4.5"/></g><path d="M-19 184 a19 19 0 0 0 38 0Z" fill="#fff"/>
+    </g>
+<!-- man, glasses -->
+    <g transform="translate(338 -4)">
+      <path d="M-68 338 V288 a68 58 0 0 1 136 0 V338Z" fill="#7b2ff2"/>
+      <rect x="-15" y="200" width="30" height="42" fill="#e0a886"/>
+      <circle cy="172" r="43" fill="#f3c3a3"/>
+      <path d="M-45 166 q-4 -50 45 -50 q49 0 45 50 q-10 -26 -30 -28 q-40 6 -60 28" fill="#b5541c"/>
+      <g fill="none" stroke="#17130a" stroke-width="5"><circle cx="-17" cy="172" r="12"/><circle cx="17" cy="172" r="12"/><path d="M-5 172 h10"/></g><g fill="#17130a"><circle cx="-17" cy="172" r="4.5"/><circle cx="17" cy="172" r="4.5"/></g>
+      <path d="M-13 196 q13 12 26 0" fill="none" stroke="#17130a" stroke-width="5" stroke-linecap="round"/>
+    </g>
+</svg>

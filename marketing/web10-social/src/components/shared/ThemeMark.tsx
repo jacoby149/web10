@@ -18,7 +18,7 @@ export function ThemeMark({ className }: { className: string }) {
 
 /** Join illustration, not part of the Social brand lockup. */
 export function SocialConversationIllustration() {
-  return <img src="/social-conversation-pair-blue.png" alt="" className="size-16 shrink-0 rounded-sm object-contain" data-testid="social-conversation-illustration" />;
+  return <img src="/social-group.png" alt="" className="size-16 shrink-0 rounded-sm object-contain" data-testid="social-conversation-illustration" />;
 }
 
 /** The same bundled icon used by the manifest, for the in-app install prompt. */

@@ -14,7 +14,7 @@
 // Bump VERSION on a deploy that changes the shell — the versioned cache names
 // make the old shell get garbage-collected on activate.
 
-const VERSION = 'v14';
+const VERSION = 'v15';
 const STATIC_CACHE = `web10-social-static-${VERSION}`;
 const RUNTIME_CACHE = `web10-social-runtime-${VERSION}`;
 
@@ -32,8 +32,7 @@ const PRECACHE_URLS = [
   '/favicon.ico',
   '/keys-mark.png',
   '/keys-mark-dark.png',
-  '/social-conversation-pair.png',
-  '/social-conversation-pair-blue.png',
+  '/social-group.png',
   '/og-image.png',
   '/apple-touch-icon.png',
   '/hls.min.js',

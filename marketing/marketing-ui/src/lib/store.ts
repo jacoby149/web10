@@ -192,7 +192,7 @@ export const SOCIAL: StoreApp = {
   name: 'web10 social',
   description: 'Posts, video, music and messages with your people',
   icon: catalogIconFor(SOCIAL_ORIGIN),
-  art: '/store/social.png',
+  art: '/store/social.webp',
   tags: ['social', 'video', 'music'],
   topic: 'social',
   users: 0,
