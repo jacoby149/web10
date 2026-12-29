@@ -14,13 +14,13 @@ shelved, not an active execution queue. See the
 
 - [✓ 6.40.1 local] **DEBIAN-DEPLOY-SOURCE** — preserve storage credentials, isolate dev/prod SSH enrollment, and check exact event and served commit with per-environment smoke. Public production has since moved to Debian; hosted deploy handoff remains open. See the [Debian cutover plan](../../ubuntu-deployment/DEBIAN-CUTOVER.md).
 
-- [✓ 6.92.0 docs] **APP-STORE-CATEGORIES** — capture the operator's brainstorm: app tags at registration, store shelves and breadcrumbs, and whether the store becomes the home page. [Proposal](app-store-categories.md).
-- [✓ 6.92.0] **STORE-FIXES** — search covers every app, no false "unavailable" message, no duplicate game, correct "1 user" wording.
+- [✓ 6.94.0 docs] **APP-STORE-CATEGORIES** — capture the operator's brainstorm: app tags at registration, store shelves and breadcrumbs, and whether the store becomes the home page. [Proposal](app-store-categories.md).
+- [✓ 6.94.0] **STORE-FIXES** — search covers every app, no false "unavailable" message, no duplicate game, correct "1 user" wording.
 - [✓ 6.91.2] **STORE-LISTING-AUTHORITY** — an anonymous register call cannot change an approved app's listing.
-- [✓ 6.92.0] **STORE-TAGS** — apps declare tags with `categories` in their manifest; the store reads them there and the node stores nothing.
+- [✓ 6.94.0] **STORE-TAGS** — apps declare tags with `categories` in their manifest; the store reads them there and the node stores nothing.
 - [ ] **STORE-TAG-CORRECTIONS** — an operator can correct an app's tags. Acceptance: a correction survives a manifest change and no category names are hardcoded in `api/`.
-- [✓ 6.92.0] **STORE-SHELVES** — shelves, topic pages, breadcrumbs and cover art. After STORE-TAGS.
-- [✓ 6.92.0] **STORE-HOME-MERGE** — the store is `/` on web10.app and the Revolution page is `/revolution`, unchanged (D128).
+- [✓ 6.94.0] **STORE-SHELVES** — shelves, topic pages, breadcrumbs and cover art. After STORE-TAGS.
+- [✓ 6.94.0] **STORE-HOME-MERGE** — the store is `/` on web10.app and the Revolution page is `/revolution`, unchanged (D128).
 - [ ] **STORE-DEPLOYMENT-BRAND** — each deployment's home page uses its own brand, featured apps and shelves. Acceptance: two deployments differ using the same code.
 - [ ] **STORE-APP-NODE** — apps opened from an organization's store sign in, save and register on that organization's node. Required before an organization lists our apps.
 

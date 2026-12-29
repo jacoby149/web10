@@ -1,10 +1,11 @@
-6.92.0 || 29.12.2026
+6.94.0 || 29.12.2026
 feat(marketing): make the **App Store** the home page, with topics, tags, breadcrumbs and large app art (`marketing/marketing-ui/src/{lib/store.ts,pages/{AppStore,StoreTopic,AppDetail}.tsx,components/Store*.tsx}`, `appathon/**/manifest.json`).
 - **Home page:** opens on web10 social, web10 Ink, web10 Drive and Web10 Worlds, then topics, search and shelves (D128). `/app-store` redirects to it.
 - **The Revolution:** the former home page is unchanged at `/revolution`. Navigation is now Apps, The Revolution, Docs; Freedom and Appearance are in the footer.
 - **Tags:** apps set up to five with `categories` in their manifest. All web10 games, art tools, Drive, Ink and Learning now do.
 - **Search** covers every app. It missed any app past the first 20.
 - Planning: [app-store-categories.md](../strategy/app-store-categories.md) and white-label internet in [org-to-org.md](../strategy/org-to-org.md).
+
 6.93.0 || 28.12.2026
 feat(appathon,social): add rich **web10 Social** embeds, bespoke `og-image.png` cards, and one-tap sharing across **all 26 Appathon apps** (`appathon/{scripts/render-og-cards.mjs,shared/share.{ts,css,test.ts},shared/play.ts,shared/account.ts,vite.config.ts,_headers,drive/{vite-plugin.ts,scripts/build-sites.mjs},games/web10-worlds/*}`, `marketing/shared/discover/src/{AppathonEmbed.tsx,MarkdownText.tsx,index.ts}`, `marketing/web10-social/{vite.config.ts,src/components/Feed/{PostBody,LinkEmbed}.tsx,src/context/UploadContext.tsx,src/__tests__/appathonEmbed.test.tsx}`). Zero `api/` changes (D60).
 - **OG / Twitter cards everywhere (`appathon/scripts/render-og-cards.mjs`):** generated 32 bespoke 1200×630 opaque `og-image.png` previews (all 17 games, 4 art tools, 5 hubs, art/hubs shelves, web10 Drive, and web10 Learning + Math + Reading) from each app's real cover artwork + self-hosted `Space Grotesk Variable`, injected idempotent OG/Twitter meta tags into every `index.html`, emitted them in `vite.config.ts` / `drive/scripts/build-sites.mjs` / `learning/scripts/build-site.mjs`, and added CORS + cache headers in `_headers`.

@@ -1,6 +1,6 @@
 # App Store categories, and whether it becomes the home page
 
-**Status, 29.12.2026: the web10.app version is built (6.92.0, D128).** Still
+**Status, 29.12.2026: the web10.app version is built (6.94.0, D128).** Still
 open: tag corrections by an operator, each deployment's own brand and shelves,
 and running our apps on another node.
 

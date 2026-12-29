@@ -59,13 +59,13 @@ small product tasks; no rack run or implementation is admitted by this note.
 
 ### Lane: app-store-categories
 **Owns:** the app registry in `api/app/v3/`, `registerApp` in `sdk/src/v3.ts`, App Store Approvals in `ui/`, `marketing/marketing-ui/src/pages/{AppStore,AppDetail,Home}.tsx`, and Appathon manifests. [Proposal](app-store-categories.md).
-- [✓ 6.92.0 docs] **APP-STORE-CATEGORIES** — proposal, live-store findings and open questions recorded.
-- [✓ 6.92.0] **STORE-FIXES** — acceptance: searching "Painter" on a fresh load finds it; slow statistics show a loading state; Web10 Quest appears once; one user reads "1 user".
+- [✓ 6.94.0 docs] **APP-STORE-CATEGORIES** — proposal, live-store findings and open questions recorded.
+- [✓ 6.94.0] **STORE-FIXES** — acceptance: searching "Painter" on a fresh load finds it; slow statistics show a loading state; Web10 Quest appears once; one user reads "1 user".
 - [✓ 6.91.2] **STORE-LISTING-AUTHORITY** — acceptance: a test replays an anonymous edit of an approved listing and it is refused; first registration still works signed out.
-- [✓ 6.92.0] **STORE-TAGS** — apps declare tags with `categories` in their manifest; the store reads them there and the node stores nothing.
+- [✓ 6.94.0] **STORE-TAGS** — apps declare tags with `categories` in their manifest; the store reads them there and the node stores nothing.
 - [ ] **STORE-TAG-CORRECTIONS** — an operator can correct an app's tags. Acceptance: a correction survives a manifest change and no category names are hardcoded in `api/`.
-- [✓ 6.92.0] **STORE-SHELVES** — gate: STORE-TAGS. Acceptance: topic URLs survive refresh and Back, breadcrumbs work on topic and product pages, desktop and 375px screenshots reviewed.
-- [✓ 6.92.0] **STORE-HOME-MERGE** — the store is `/` on web10.app and the Revolution page is `/revolution`, unchanged (D128).
+- [✓ 6.94.0] **STORE-SHELVES** — gate: STORE-TAGS. Acceptance: topic URLs survive refresh and Back, breadcrumbs work on topic and product pages, desktop and 375px screenshots reviewed.
+- [✓ 6.94.0] **STORE-HOME-MERGE** — the store is `/` on web10.app and the Revolution page is `/revolution`, unchanged (D128).
 - [ ] **STORE-DEPLOYMENT-BRAND** — each deployment's home page uses its own brand, featured apps and shelves. Acceptance: two deployments differ using the same code.
 - [ ] **STORE-APP-NODE** — acceptance: on a second node, Drive and one game sign in, save and register there, with no requests to `api.web10.app`.
 
