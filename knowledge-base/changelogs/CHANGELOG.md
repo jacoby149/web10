@@ -5,6 +5,11 @@ feat(mcp): your AI assistant can use your web10 node through tools (`mcp/`, `app
 - **It acts as you, within what you approved,** and stops the moment you disconnect it.
 - Checked end to end with the official MCP client on a local node. Not deployed, and not yet tried with Muse. Setup: `mcp/README.md`.
 
+6.99.0 || 29.12.2026
+feat(node): let a connected assistant store files for you, and keep a private record of what it did (`api/app/v3/endpoints/{groups,media,documents,contracts}.py`).
+- **Storage:** it can create a private group for data you approved, and upload files when you approved that. It cannot create public or shared groups.
+- **Record:** each document it creates, changes or deletes is noted with the app's name for one year. Only you can read it, at `/v3/app-contracts/activity`. There is no screen for it yet.
+
 6.97.0 || 29.12.2026
 feat(node): an assistant can sign in to a node on its own, with your approval (`api/app/v3/endpoints/oauth.py`, `api/app/endpoints/oauth_metadata.py`, `api/app/v3/services/clickhouse.py`).
 - **Works with standard clients:** sign-in discovery, self-registration, PKCE and form-encoded token requests, as MCP clients expect.

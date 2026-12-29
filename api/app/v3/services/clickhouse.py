@@ -4368,6 +4368,34 @@ def ensure_account_properties_schema() -> None:
     )
 
 
+def ensure_app_actions_schema() -> None:
+    """What each connected app did as each person. Private to that person."""
+    client.command(
+        "CREATE TABLE IF NOT EXISTS app_actions ("
+        "username String, client_id String, action String, service String, doc_id String, at DateTime64(3, 'UTC')"
+        ") ENGINE = MergeTree ORDER BY (username, at) TTL toDateTime(at) + INTERVAL 1 YEAR"
+    )
+
+
+def record_app_action(username: str, client_id: str, action: str, service: str, doc_id: str) -> None:
+    client.insert("app_actions", [[username, client_id, action, service, doc_id, _now()]])
+
+
+def list_app_actions(username: str, limit: int) -> list[dict]:
+    """Newest first. Rows older than the live account belonged to a deleted
+    account of the same name."""
+    result = client.query(
+        "SELECT client_id, action, service, doc_id, at FROM app_actions WHERE username = %(username)s "
+        "AND at >= (SELECT created_at FROM users WHERE username = %(username)s ORDER BY updated_at DESC LIMIT 1) "
+        "ORDER BY at DESC LIMIT %(limit)s",
+        {"username": username, "limit": limit},
+    )
+    return [
+        {"client_id": r[0], "action": r[1], "service": r[2], "doc_id": r[3], "at": _iso_utc(r[4])}
+        for r in result.result_rows
+    ]
+
+
 def get_account_property(username: str, name: str) -> str:
     """Current value, or ''. A property older than the live account belonged to
     a deleted account of the same name and never carries over."""
