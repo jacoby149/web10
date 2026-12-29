@@ -54,6 +54,11 @@ for (const [src, dest] of pages) {
   writeFileSync(target, rewriteAssets(readFileSync(join(dist, src), 'utf8')))
 }
 
+const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']
+for (const asset of storeAssets) {
+  cpSync(join(dist, 'learning', asset), join(out, asset))
+}
+
 // Keep /learning/* URLs working if someone copies a local-dev link.
 writeFileSync(join(out, '_redirects'), '/learning/ / 302\n/learning/* /:splat 302\n')
 writeFileSync(
@@ -64,6 +69,16 @@ writeFileSync(join(out, '_headers'), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
 
+/manifest.json
+  Content-Type: application/manifest+json; charset=utf-8
+  Access-Control-Allow-Origin: *
+
+/icon*
+  Access-Control-Allow-Origin: *
+
+/apple-touch-icon.png
+  Access-Control-Allow-Origin: *
+
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 `)
@@ -72,7 +87,7 @@ const all = files(out)
 const LIMIT = 25 * 1024 * 1024
 const over = all.filter((name) => statSync(join(out, name)).size > LIMIT)
 if (over.length) throw new Error(`learning: over the 25 MiB Pages limit: ${over.join(', ')}`)
-for (const [, dest] of pages) {
+for (const dest of [...pages.map(([, file]) => file), ...storeAssets]) {
   if (!existsSync(join(out, dest))) throw new Error(`${dest} missing from output`)
 }
 console.log(`${relative(root, out)}: ${all.length} files, ${(all.reduce((n, name) => n + statSync(join(out, name)).size, 0) / 1e6).toFixed(2)} MB`)

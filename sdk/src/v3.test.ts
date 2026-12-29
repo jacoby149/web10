@@ -1073,6 +1073,24 @@ describe('v3 client', () => {
       )
     })
 
+    it('follows as another local account only when asked to', async () => {
+      const post = vi.spyOn(http, 'authPost').mockResolvedValue({} as any)
+      await client.joinGroup('g1', { author_as: 'moshe-b' })
+      await client.leaveGroup('g1', { author_as: 'moshe-b' })
+      await client.leaveGroup('g1')
+      expect(post.mock.calls.slice(-3).map(([, body]) => (body as any).author_as)).toEqual(['moshe-b', 'moshe-b', undefined])
+    })
+
+    it('lists and creates accounts under the node identity grant', async () => {
+      const post = vi.spyOn(http, 'authPost').mockResolvedValue({ granted: false, accounts: [] } as any)
+      await client.listIdentities()
+      await client.createAccount({ username: 'new', password: 'pw' })
+      expect(post.mock.calls.slice(-2).map(([url]) => url)).toEqual([
+        'http://api.localhost/v3/identities/list', 'http://api.localhost/v3/identities/create',
+      ])
+      expect(post.mock.calls.at(-1)![1]).toMatchObject({ username: 'new', password: 'pw', token: mockToken })
+    })
+
     it('requestJoin calls same endpoint as joinGroup', async () => {
       vi.spyOn(http, 'authPost').mockResolvedValueOnce({ group_id: 'g1', status: 'pending' } as any)
       await client.requestJoin('g1')

@@ -986,6 +986,25 @@ identical to the previous capture. Four hooked functions did change: `create_as`
 account in `author_as`. Calls without one follow the same path as before. This
 moves hashes only and admits no run.
 
+28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
+portrait-only Shorts rule. The feed query and captured requests are identical.
+This moves hashes only and admits no run.
+
+28 December source-refresh pin move: `documents.py`, `clickhouse.py` and
+`safe_query.py` re-pin after the node identity grant. Two hooked functions
+changed: `create_as` and `document_attachment` now also accept a local account
+in `author_as`. Calls without one follow the same path as before. This moves
+hashes only and admits no run.
+
+28 December source-refresh pin move: `groups.py` re-pin after following as
+another local account. Two hooked functions changed: `join_group` and
+`leave_group` accept `author_as`; calls without it follow the same path as
+before. This moves hashes only and admits no run.
+
+28 December source-refresh pin move: `core-feed-wire-v10.json` re-pins after the
+SDK gained identity methods. The four captured requests are identical. This moves
+hashes only and admits no run.
+
 8 December source refresh: pin `core-feed-wire-v10.json` and
 `core-feed-next-page-v8.json` to the merged Social source. All four request
 payloads match wire v9 exactly; pagination SQL matches v7 exactly. No live

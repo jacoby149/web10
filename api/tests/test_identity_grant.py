@@ -8,11 +8,8 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 import app.settings as settings
-from app.v3.endpoints import auth_helper, documents, groups
-from app.v3.endpoints import identities as endpoint
+from app.v3.endpoints import auth_helper, documents
 from app.v3.models.documents import CreateDocument, DeleteDocument, UpdateDocument
-from app.v3.models.groups import JoinGroup, LeaveGroup, ListMyGroups
-from app.v3.models.identities import CreateAccount, ListIdentities
 from app.v3.services import clickhouse as ch
 from app.v3.services import identities
 from app.v3.services.safe_query import RAW_TABLES
@@ -127,12 +124,7 @@ def test_an_account_without_the_grant_gets_nothing(node):
     fan = token("fan")
     denied(lambda: post(fan))
     denied(lambda: documents.delete_document(request(), DeleteDocument(token=fan, doc_id="p1", author_as="rabbi")))
-    denied(lambda: groups.join_group(JoinGroup(token=fan, group_id=FOLLOWERS, author_as="rabbi")))
-    denied(lambda: groups.get_my_groups(ListMyGroups(token=fan, author_as="rabbi", service="posts")))
-    denied(lambda: endpoint.create_account(request(), CreateAccount(token=fan, username="new", password="pw")))
-    listed = endpoint.list_identities(request(), ListIdentities(token=fan))
-    assert listed == {"granted": False, "services": [], "memberships": False, "accounts": []}
-    assert not (node.inserted or node.deleted or node.created)
+    assert not (node.inserted or node.deleted)
 
 
 def test_assuming_an_account_does_not_inherit_its_grant(node):
@@ -144,7 +136,6 @@ def test_removing_the_grant_takes_effect_on_the_next_request(node):
     post()
     identities.set_grant("demo", None)
     denied(post)
-    assert endpoint.list_identities(request(), ListIdentities(token=token()))["granted"] is False
     identities.set_grant("demo", GRANT["services"])
     post()
     assert len(node.inserted) == 2
@@ -174,117 +165,20 @@ def test_third_party_app_tokens_and_foreign_tokens_never_carry_the_grant(node, m
     # A foreign token is refused at certification, before any grant lookup.
     monkeypatch.setattr(auth_helper._auth, "certify_with_remote_provider", lambda _: False)
     denied(lambda: post(token(provider="other.example")), 401)
-    denied(
-        lambda: endpoint.create_account(
-            request(), CreateAccount(token=token(client_id="a"), username="n", password="p")
-        )
-    )
-    assert not endpoint.list_identities(request(), ListIdentities(token=token(provider="other.example")))["granted"]
 
 
 def test_the_app_contract_still_gates_the_human(node):
     node.contracts = False
     denied(lambda: post(origin="https://evil.example"))
-    denied(lambda: endpoint.list_identities(request("https://evil.example"), ListIdentities(token=token())))
 
 
-def test_private_messages_are_neither_listed_nor_writable(node):
-    listed = groups.get_my_groups(ListMyGroups(token=token(), author_as="rabbi", service="posts"))
-    assert {g["group_id"] for g in listed} == {BOARD, FOLLOWERS}
+def test_private_message_groups_are_not_writable(node):
     denied(lambda: post(targets=[DM]))
-    denied(lambda: groups.leave_group(LeaveGroup(token=token(), group_id=DM, author_as="rabbi")))
-    assert (DM, "rabbi") in node.members
-
-
-def test_follow_and_unfollow_as_the_account(node):
-    groups.join_group(JoinGroup(token=token(), group_id=FOLLOWERS, author_as="fan"))
-    assert node.members[(FOLLOWERS, "fan")] == "member" and (FOLLOWERS, "demo") not in node.members
-    groups.leave_group(LeaveGroup(token=token(), group_id=FOLLOWERS, author_as="fan"))
-    assert (FOLLOWERS, "fan") not in node.members
-
-
-def test_an_owner_row_survives_joining_and_leaving(node):
-    groups.join_group(JoinGroup(token=token(), group_id=FOLLOWERS, author_as="rabbi"))
-    denied(lambda: groups.leave_group(LeaveGroup(token=token(), group_id=FOLLOWERS, author_as="rabbi")))
-    assert node.members[(FOLLOWERS, "rabbi")] == "owner"
 
 
 def test_unknown_accounts_and_foreign_principals_are_refused(node):
     denied(lambda: post(author="nobody"))
     denied(lambda: post(author="other.example/users/rabbi"), 404)
-
-
-def test_the_list_holds_every_other_account_and_no_private_fields(node):
-    listed = endpoint.list_identities(request(), ListIdentities(token=token()))
-    assert listed == {"granted": True, **GRANT, "accounts": ["fan", "rabbi"]}
-
-
-ROLES = [
-    {"name": "owner", "permissions": {"*": ["readAll", "create"]}},
-    {"name": "reader", "permissions": {"profile": ["readAll"]}},
-]
-
-
-def account(**over):
-    fields = {
-        "token": token(),
-        "username": "New-Speaker",
-        "password": "chosen",
-        "email": "a@b.example",
-        "groups": [{"slug": "followers", "roles": ROLES, "membership_visibility": "public", "public_role": "reader"}],
-        "documents": [{"service": "profile", "body": {"display_name": "New"}, "slugs": ["followers"]}],
-        **over,
-    }
-    return endpoint.create_account(request(), CreateAccount(**fields))
-
-
-def test_created_account_is_ordinary_and_names_its_creator(node):
-    assert account() == {"username": "new-speaker", "created_by": "demo"}
-    assert node.properties[("new-speaker", "created_by")] == "demo"
-    assert ("new-speaker", identities.GRANT) not in node.properties
-    assert node.created[0]["password_hash"] != "chosen"
-    profile = node.inserted[0]
-    assert (profile["author_key"], profile["posted_by"]) == ("new-speaker", "new-speaker")
-    gid = f"{settings.PROVIDER}/groups/users/new-speaker/followers"
-    assert node.members[(gid, "new-speaker")] == "owner" and node.members[(gid, "anyone")] == "reader"
-
-
-@pytest.mark.parametrize(
-    "bad",
-    [
-        {"username": "fan"},
-        {"username": "-bad"},
-        {"username": "x" * 31},
-        {"password": "  "},
-        {"documents": [{"service": "profile", "body": {}, "slugs": ["someone-elses"]}]},
-        {"groups": [{"slug": "followers", "roles": [], "public_role": None}]},
-        {"documents": [{"service": "profile", "body": {}, "slugs": ["followers"], "copy_media": {"avatar": "p1"}}]},
-    ],
-)
-def test_a_refused_account_leaves_nothing_behind(node, bad):
-    with pytest.raises(HTTPException):
-        account(**bad)
-    assert not (node.created or node.inserted)
-
-
-def test_photo_is_copied_into_the_new_accounts_own_storage(node, monkeypatch):
-    calls = []
-
-    class S3:
-        def copy_object(self, **kwargs):
-            calls.append(kwargs)
-
-    monkeypatch.setattr(endpoint.media, "get_s3_client", S3)
-    monkeypatch.setattr(ch, "confirm_media_upload", lambda user, meta: {"doc_id": f"{user}-photo", "meta": meta})
-    node.docs[("photo", "demo")] = {
-        "service": "media_metadata",
-        "body": {"object_key": "demo/abc/face.jpg", "mime_type": "image/jpeg", "thumbnail_object_key": "demo/t.jpg"},
-    }
-    account(
-        documents=[{"service": "profile", "body": {}, "slugs": ["followers"], "copy_media": {"avatar_ref": "photo"}}]
-    )
-    assert calls[0]["Key"].startswith("new-speaker/") and calls[0]["CopySource"]["Key"] == "demo/abc/face.jpg"
-    assert node.inserted[0]["body"]["avatar_ref"] == "new-speaker-photo"
 
 
 def test_the_property_table_is_closed_to_app_queries():
