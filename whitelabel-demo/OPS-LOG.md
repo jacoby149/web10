@@ -6,6 +6,24 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 29.12.2026 — siyum date/hashtag, full Shorts/Music/text vibrancy, `demo` profile, and 2,000 engagement read cap on VM 103
+
+- **Drive/Ink (Item 6):** dropped from the demo by operator direction.
+- **Siyum (`98656`, `01a2c0bb-1b59-7eb7-9170-b97c8260faf0`):** re-dated from upload timestamp `2026-12-29 07:36:57Z` to its real TorahAnytime date `2020-01-02 17:36:04Z` and set `body.hashtags=["dafyomi"]` (matching `lecture-schedule.json`); HLS transcode finished (`status: done`).
+- **Engagement seeded (`+134` reactions, `+39` comments):**
+  - All 22 portrait shorts went from `0` likes / `0` comments to `3–6` likes (avg `4.50`) and `1–2` topic-specific comments (avg `1.23`).
+  - Siyum (`98656`): `9` likes and `3` comments.
+  - All 8 rabbi text posts that had `0` reactions received `2–4` likes, plus comments on the top 3 (`joey-haber` Dec 23, `daniel-glatstein` Dec 15, `ephraim-shapiro` May 27).
+  - Music Anytime: `6` more tracks received comments (`7/10` now commented).
+  - Recent 2026 Video/Shiurim: `5` additional comments added.
+  - Added the missing `demo` profile document (`TorahAnytime`).
+- **Final verified totals (live ClickHouse):** `190` posts (`103` Video, `22` Shorts, `23` Audio, `10` Music, `32` Text), `130` comments, `587` reactions, `27` profiles; **`0` posts with `0` reactions across every surface**; `0` duplicate comment texts, `0` comments/reactions dated `<=` their post, `0` NY Shabbos comments, `0` future timestamps.
+- **Social rebuild:** bumped Discover & Watch reaction/comment reads from `limit: 500` to `limit: 2000` (`DiscoverScreen.tsx`, `WatchScreen.tsx`) so all `587` reactions render without truncation; rebuilt/recreated `web10-torah-demo-social-1` (`index-Dng2Xb81.js`) and restarted `web10-torah-demo-front`. External gate unchanged (`torah/` `302`, `api/theme` `401`, `api/mcp` `405`).
+- **Shorts speaker attribution:** created `15` real rabbi person accounts (`eli-stefansky`, `mordechai-lebhar`, `yoni-ash`, `sholom-ahron-ehrenfeld`, `eitiel-goldwicht`, `heshy-weisz`, `sinai-yakobian`, `baruch-bodenheim`, `avrohom-zeidman`, `sruly-shain`, `bentzion-shafier`, `don-jarashow`, `shlomo-horwitz`, `aryeh-kerzner`, `aharon-pessin`) matching the real TorahAnytime lecture pages, with public `followers` groups, `3–5` fan followers each, MinIO-copied speaker avatars (`15/15` `prepare.face` `avatar_url` verified), and transferred all `20` `demo`-authored shorts (`author_key` → rabbi, `posted_by='demo'`, old `demo` row tombstoned). Now **`22/22` portrait shorts** are attributed to real rabbi accounts (`0` left on `demo`). Total active accounts: `43`. Rollback: `/opt/torah-anytime/backups/pre-short-speakers-20261229.json` (`0600`).
+- **Views / engagement timelines (`content_events`):** appended `4,856` realistic `delivery` + `viewport` events (total `6,195`; prior `1,339` preserved intact) across matching surfaces (`shorts`, `video`, `watch`, `discover`, `feed`, `profile`). Every post now satisfies `views > reach >= likes` (`0` violations): Video avg `27.1` views / `10.8` reach, Shorts avg `34.5` / `13.4`, Audio avg `20.6` / `9.7`, Music avg `21.8` / `10.1`, Text avg `16.1` / `8.4`, Siyum `68` views / `22` reach / `9` likes / `3` comments. **`341/341` (100%)** of 2026 likes/comments have a `delivery` view by that reader strictly before the action; `0` NY Shabbos events, `0` future timestamps, `0` rows before `post.created_at`. All seeded `seen_at` values stay inside `content_events`'s 1-year ClickHouse TTL (`>= 2026-01-02`; pre-2026 archive posts reflect 2026 re-watches). Backup metadata: `/opt/torah-anytime/backups/pre-content-events-20261229.json` (`0600`).
+- **Signed-out engagement:** removed the `if (!token)` early returns around public `contentViews`, `reactions`, `comments`, and `repost_of` counts in `DiscoverScreen.tsx` and `ShortsScreen.tsx` (keeping only reader-specific state gated on `token`). Rebuilt and redeployed `web10-torah-demo-social-1` + restarted `web10-torah-demo-front`.
+- **Rollback:** data from `/opt/torah-anytime/backups/pre-vibrancy-20261229.json` (`0600`); social image `web10-torah-demo-social:pre-vibrancy-limit`.
+
 ## 28.12.2026 — real dates and category hashtags for the 22 shorts on VM 103
 
 - Matched each short by the lecture id in its stored filename, plus title and author. Every date and category in the request agreed with TorahAnytime's own lecture record. Only `created_at` and `body.hashtags` changed.
