@@ -137,7 +137,7 @@ function showWelcome(): void {
     <ol class="how">
       <li><b>1</b><h2>Find their level</h2><p>A short test finds a comfortable place to begin.</p></li>
       <li><b>2</b><h2>Do today’s sheets</h2><p>Write on the screen, or print them. Fix mistakes until it’s all right.</p></li>
-      <li><b>3</b><h2>Watch them move</h2><p>Each week has a plan. When it ends, we bring back what was tricky and show where they’re headed.</p></li>
+      <li><b>3</b><h2>Watch them move</h2><p>Each week has a plan. When it ends, the next one goes back to where it got shaky. You see where they’re headed.</p></li>
     </ol>
     <p class="center"><a class="button quiet" data-go href="?view=curriculum">${ICONS.map}<span>See everything we teach</span></a></p>
   </main>`
@@ -182,16 +182,17 @@ function weekPlan(track: Track, student: Student, log: Entry[]): string {
   const { review } = plan
   const pace = plan.nextPace ?? plan.pace
   const before = new Set(results(log, track.key).map((e) => e.sheet))
-  const words = review && [
-    review.solid.length ? `<li data-kind="solid">${ICONS.check}<span>Solid: ${setNames(track, review.solid)}</span></li>` : '',
-    review.easier ? `<li data-kind="weak">${ICONS.back}<span>Still hard after a repeat: ${setNames(track, review.weak)}. This plan starts with easier work.</span></li>`
-      : review.weak.length ? `<li data-kind="weak">${ICONS.back}<span>Coming back: ${setNames(track, review.weak)}</span></li>` : '',
-  ].join('')
+  const good = (text: string) => `<li>${ICONS.check}<span>${text}</span></li>`
+  const redo = (text: string) => `<li data-kind="weak">${ICONS.back}<span>${text}</span></li>`
+  const words = !review ? '' : review.failed ? redo(`The ${review.failed} test needs another try. First, practice on ${review.missed.length ? setNames(track, review.missed) : 'what was missed'}.`)
+    : review.easier ? redo(`Day ${review.slipped!.day} was still shaky after a repeat, so this plan starts with easier work.`)
+      : review.slipped ? redo(`It got shaky on <b>day ${review.slipped.day}</b> (${sheetId(review.slipped.ref)}), so this plan starts there and goes forward from it.`)
+        : good('That went well. No repeats.')
   return `<section class="panel-card plan-card"><div class="panel-head"><h2>${plan.pace.weeks === 1 ? 'This week’s plan' : 'This two-week plan'}</h2><span class="small">${last ? `Until ${dayOf(last)}` : 'Starts with the first sheet'}</span></div>
-    ${review && words ? `<div class="look-back"><h3>From the last plan: ${review.done} of ${review.of} done${review.failed ? `, and the ${review.failed} test needs another try` : ''}</h3><ul>${words}</ul>
+    ${review ? `<div class="look-back"><h3>From the last plan: ${review.done} of ${review.of} done</h3><ul>${words}</ul>
       ${back && !plan.began && !review.failed ? `<button class="button quiet" data-skip>Skip the repeats</button>` : ''}</div>` : ''}
     <ol class="plan-items">${plan.items.map((i) => `<li ${i.done ? 'data-done' : ''} ${i.repeat ? 'data-repeat' : ''} ${plan.now && sheetId(plan.now) === sheetId(i.ref) ? 'aria-current="step"' : ''}><b>${sheetId(i.ref)}</b><span>${i.done ? 'Done' : i.repeat || before.has(sheetId(i.ref)) ? 'Again' : track.course.setOf(i.ref)!.test ? 'Test' : 'New'}</span></li>`).join('')}</ol>
-    <p>The plan stays the same until it ends. Tricky sheets are corrected, then we look at all of them together and bring back what ${name} needs.</p>
+    <p>The plan stays the same until it ends. Tricky sheets are corrected, then the next plan goes back to where it got shaky.</p>
     <div class="actions"><a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${left === plan.items.length ? 'the whole plan' : `the ${left} left`}</span></a></div>
     <div class="pace"><span id="pace-day">Sheets a day</span><div class="segmented" role="group" aria-labelledby="pace-day">${DAILY.map((n) => `<button data-daily="${n}" aria-pressed="${n === pace.daily}">${n}</button>`).join('')}</div>
       <span id="pace-weeks">Plan for</span><div class="segmented" role="group" aria-labelledby="pace-weeks">${WEEKS.map((n) => `<button data-weeks="${n}" aria-pressed="${n === pace.weeks}">${n === 1 ? '1 week' : `${n} weeks`}</button>`).join('')}</div></div>

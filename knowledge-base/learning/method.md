@@ -53,11 +53,15 @@ When the plan ends, the app looks at all of it together and lays out the next:
 
 | What the plan showed | The next plan |
 |---|---|
-| A set where a third or more of the sheets were slow or under 80% right | Starts with that set's sheets again, then new work |
-| One slip in a set that went well | Nothing repeated |
-| A repeated set that is still hard | Starts from the set before, on easier work |
+| Every day went well | All new work |
+| A day got shaky | Starts at that day and repeats everything after it, good days included, then new work |
+| That day was a repeat and is still shaky | Starts at the beginning of that set, or of the set before |
 | A unit test under 90% | The last two sheets of each missed set, then the test again |
 | Sheets not reached | Carried over |
+
+A day is shaky when at least half its sheets were slow or under 80% right. Good days after
+it are repeated too, because later work leans on earlier work. Passing the unit test
+settles everything before it. Days follow the plan, not the calendar.
 
 A plan is sized for five days a week at the chosen sheets a day, so two a day is ten
 sheets. It ends when its days are up or every sheet is done, and a unit test always closes

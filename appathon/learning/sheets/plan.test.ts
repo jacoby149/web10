@@ -36,23 +36,32 @@ describe('a plan for the week', () => {
     expect(plan(log).review).toBeNull()
   })
 
-  it('looks at everything together when it ends, and brings a weak set back first', () => {
-    const log = [put('M2.1-01'), ...week.map((s, i) => (i % 2 && i < 8 ? slip(s) : did(s)))]
-    expect(plan(log).review).toMatchObject({ done: 10, of: 10, weak: ['M2.1'], solid: ['M2.2'], easier: false })
-    expect(list(log)).toEqual([...week.slice(0, 8).map((s) => `${s}*`), name(3, 'M2.2'), name(4, 'M2.2')])
+  it('goes back to the day it got shaky and repeats everything after it, perfect days too', () => {
+    // Day three is sheets five and six.
+    const log = [put('M2.1-01'), ...week.map((s, i) => (i === 4 || i === 5 ? slip(s) : did(s)))]
+    expect(plan(log).review).toMatchObject({ done: 10, of: 10, slipped: { day: 3 }, easier: false })
+    expect(list(log)).toEqual([...week.slice(4).map((s) => `${s}*`), ...[3, 4, 5, 6].map((i) => name(i, 'M2.2'))])
   })
 
-  it('does not bring a set back for one slip', () => {
-    const log = [put('M2.1-01'), slip(name(1)), ...week.slice(1).map((s) => did(s))]
-    expect(plan(log).review!.weak).toEqual([])
-    expect(list(log)[0]).toBe('M2.2-03')
+  it('has only new work after a good week', () => {
+    const log = [put('M2.1-01'), ...week.map((s) => did(s))]
+    expect(plan(log).review!.slipped).toBeNull()
+    expect(list(log)).toEqual([3, 4, 5, 6, 7, 8, 9, 10].map((i) => name(i, 'M2.2')).concat(name(1, 'M2.3'), name(2, 'M2.3')))
+  })
+
+  it('looks at a day as a whole, so one slip among many is not a shaky day', () => {
+    const all = plan([pace(6, 1), put('M2.1-01')]).items.map((i) => sheetId(i.ref))
+    const log = (slips: number) => [pace(6, 1), put('M2.1-01'), ...all.map((s, i) => (i >= 6 && i < 6 + slips ? slip(s) : did(s)))]
+    expect(plan(log(2)).review!.slipped).toBeNull()
+    expect(plan(log(3)).review!.slipped!.day).toBe(2)
   })
 
   it('ends after a week even if sheets are left, and carries them over', () => {
     const log = [put('M2.1-01'), did(name(1)), slip(name(2)), did(name(3)), did(name(4))]
     expect(list(log, 6)).toEqual(week)
     expect(plan(log, 7).review).toMatchObject({ done: 4, of: 10 })
-    expect(list(log, 7)[0]).toBe('M2.1-05')
+    // Day one slipped, so its sheets and day two's come back before the ones not reached.
+    expect(list(log, 7).slice(0, 5)).toEqual(['M2.1-01*', 'M2.1-02*', 'M2.1-03*', 'M2.1-04*', 'M2.1-05'])
     // The next week waits for the student, so a holiday does not use it up.
     expect(plan(log, 40)).toMatchObject({ began: null, ends: null })
     expect(list(log, 40)).toEqual(list(log, 7))
@@ -92,7 +101,7 @@ describe('a plan for the week', () => {
   it('closes on a unit test, then reviews the weak sets before trying it again', () => {
     const failed = [put('M4.T'), did('M4.T', 0.6, 1, { missed: ['M4.3'] })]
     const p = plan(failed)
-    expect(p.review).toMatchObject({ failed: 'M4', weak: ['M4.3'] })
+    expect(p.review).toMatchObject({ failed: 'M4', missed: ['M4.3'], slipped: null })
     expect(p.items.map((i) => i.ref.set)).toEqual(['M4.3', 'M4.3', 'M4.T'])
     const again = p.items.slice(0, 2).map((i) => did(sheetId(i.ref)))
     expect(now([...failed, ...again])).toBe('M4.T')

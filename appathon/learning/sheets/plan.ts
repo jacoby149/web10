@@ -6,7 +6,8 @@ import type { Entry, ResultEntry } from './record.ts'
 /**
  * Work is planned in stretches of one or two weeks. A plan does not change while it runs:
  * a shaky sheet is corrected and the student carries on. When the plan ends, everything in
- * it is looked at together, and what needs repeating goes at the front of the next one.
+ * it is looked at together. The next plan goes back to the day it got shaky and runs forward
+ * from there in order, good days included, because later work leans on earlier work.
  */
 
 export const DAILY = [1, 2, 4, 6]
@@ -16,8 +17,8 @@ export const DAYS = 5
 export interface Pace { daily: number; weeks: number }
 const PACE: Pace = { daily: 2, weeks: 1 }
 
-/** A set comes back when at least this share of its sheets were shaky. One slip in many does not. A starting guess. */
-const WEAK = 1 / 3
+/** A day is shaky when at least this share of its sheets were. A starting guess. */
+const SHAKY_DAY = 1 / 2
 /** Sheets repeated from each set missed in a unit test. */
 const REVIEW = 2
 
@@ -27,11 +28,12 @@ export interface Item { ref: SheetRef; repeat: boolean; done: boolean }
 export interface Review {
   done: number
   of: number
-  solid: string[]
-  /** Sets that come back. */
-  weak: string[]
-  /** Repeated once and still hard, so this plan starts with easier work. */
+  /** The first shaky day, counting from 1, and the sheet it began with. */
+  slipped: { day: number; ref: SheetRef } | null
+  /** Shaky again after a repeat, so this plan starts with easier work. */
   easier: boolean
+  /** Sets missed in a unit test. */
+  missed: string[]
   /** The unit test that was not passed. */
   failed: string | null
 }
@@ -94,38 +96,38 @@ function frontier(course: Course, state: State): SheetRef | null {
   return fresh.find((i) => !i.done)?.ref ?? (fresh.length ? course.nextSheet(fresh.at(-1)!.ref) : state.from)
 }
 
+/** Easier ground: the start of this set, or of the one before when already there. */
+function stepBack(course: Course, ref: SheetRef): SheetRef {
+  if (ref.sheet > 1) return { ...ref, sheet: 1 }
+  const sets = course.units.flatMap((u) => u.sets).filter((s) => !s.test)
+  const set = sets[Math.max(0, sets.findIndex((s) => s.code === ref.set) - 1)]!
+  return { unit: set.unit, set: set.code, sheet: 1 }
+}
+
 /** Ends a plan: looks at all of it together and lays out the next one. */
 function close(course: Course, state: State): State {
-  const done = state.items.filter((i) => i.done)
-  const bySet = new Map<string, Item[]>()
-  for (const item of done) if (!course.setOf(item.ref)!.test) bySet.set(item.ref.set, [...(bySet.get(item.ref.set) ?? []), item])
-  const isShaky = (item: Item) => shaky(state.results.get(key(item.ref))!, course.setOf(item.ref)!)
-  const weak = [...bySet].filter(([, items]) => items.filter(isShaky).length / items.length >= WEAK).map(([code]) => code)
-  const test = done.find((i) => course.setOf(i.ref)!.test)
+  const { items } = state
+  const isShaky = (item: Item) => item.done && shaky(state.results.get(key(item.ref))!, course.setOf(item.ref)!)
+  const test = items.find((i) => i.done && course.setOf(i.ref)!.test)
   const failed = test && isShaky(test) ? test.ref : null
   const missed = failed ? (state.results.get(key(failed))!.missed ?? []) : []
-  const review: Review = {
-    done: done.length, of: state.items.length, failed: failed?.unit ?? null, easier: false,
-    solid: [...bySet.keys()].filter((code) => !weak.includes(code) && !missed.includes(code)),
-    weak: [...new Set([...weak, ...missed])],
-  }
-  const stuck = weak.find((code) => {
-    const again = bySet.get(code)!.filter((i) => i.repeat)
-    return again.length > 0 && again.filter(isShaky).length / again.length >= WEAK
-  })
-  if (stuck) {
-    const sets = course.units.flatMap((u) => u.sets).filter((s) => !s.test)
-    const before = sets[Math.max(0, sets.findIndex((s) => s.code === stuck) - 1)]!
-    return { ...lay(course, state, [], { unit: before.unit, set: before.code, sheet: 1 }), review: { ...review, easier: true } }
-  }
+
+  // Days go by the plan, not the calendar, so a stack of paper entered at once still counts as days.
+  const { daily } = state.pace
+  const days = Array.from({ length: Math.ceil(items.length / daily) }, (_, d) => items.slice(d * daily, (d + 1) * daily).filter((i) => i.done && !course.setOf(i.ref)!.test))
+  // Passing the unit test settles whatever came before it.
+  const bad = test ? -1 : days.findIndex((day) => day.length > 0 && day.filter(isShaky).length / day.length >= SHAKY_DAY)
+  const slipped = bad < 0 ? null : { day: bad + 1, ref: days[bad]![0]!.ref }
+  const stuck = bad < 0 ? undefined : days[bad]!.find((i) => i.repeat && isShaky(i))
+  const review: Review = { done: items.filter((i) => i.done).length, of: items.length, slipped, easier: Boolean(stuck), missed, failed: failed?.unit ?? null }
+  if (stuck) return { ...lay(course, state, [], stepBack(course, stuck.ref)), review }
+
   const again = [
-    // A repeat that went well has done its job.
-    ...weak.flatMap((code) => bySet.get(code)!.filter((i) => !i.repeat || isShaky(i)).map((i) => i.ref)),
-    ...missed.filter((code) => !weak.includes(code)).flatMap((code) => { const s = setBy(course, code); return s ? sheetsOf(s, Math.max(1, s.sheets - REVIEW + 1)) : [] }),
-    ...state.items.filter((i) => i.repeat && !i.done).map((i) => i.ref),
-    ...state.repeats.slice(state.items.filter((i) => i.repeat).length),
+    ...missed.flatMap((code) => { const s = setBy(course, code); return s ? sheetsOf(s, Math.max(1, s.sheets - REVIEW + 1)) : [] }),
+    ...items.filter((i, at) => (i.done ? bad >= 0 && at >= bad * daily : i.repeat)).map((i) => i.ref),
+    ...state.repeats.slice(items.filter((i) => i.repeat).length),
   ]
-  return { ...lay(course, state, [...new Map(again.map((ref) => [key(ref), ref])).values()], failed ?? frontier(course, state)), review }
+  return { ...lay(course, state, again, failed ?? frontier(course, state)), review }
 }
 
 const endOf = (state: State) => (state.began === null ? null : midnight(state.began, 7 * state.pace.weeks))

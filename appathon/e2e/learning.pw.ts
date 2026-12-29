@@ -69,7 +69,7 @@ test('web10 Learning guides a new student from level to done for today', async (
   await page.clock.install({ time: Date.now() + 8 * 86_400_000 })
   await page.reload()
   await expect(page.locator('.look-back')).toContainText('2 of 10 done')
-  await expect(page.locator('.look-back')).toContainText('Coming back')
+  await expect(page.locator('.look-back')).toContainText('It got shaky on day 1 (M1.1-01)')
   await expect(page.locator('.plan-items [data-repeat]')).toHaveCount(2)
   await expect(page.locator('.plan-items li')).toHaveCount(30)
   await page.getByRole('link', { name: 'Print the whole plan' }).click()

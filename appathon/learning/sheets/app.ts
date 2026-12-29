@@ -435,7 +435,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     panel.innerHTML = `
       <div><h2>${ended ? 'That’s the whole plan done!' : enough ? `Done for today${student ? `, ${escapeHtml(student.name)}` : ''}!` : 'Nice work!'}</h2>
       <p><b>${attempt.right} of ${attempt.total}</b> right first time${set.minutes && attempt.ms ? ` · <b>${clock(attempt.ms)}</b> · goal ${set.minutes.join('–')} min` : ''}</p>
-      <p>${ended ? 'The next plan is ready, with anything tricky brought back.' : tricky ? 'A tricky one, and now it’s all correct. We’ll look at it again when this plan ends.' : target ? `Next: ${nameOf(subject.course, target)}.` : ''}${student ? ` ${Math.min(done, daily)} of ${daily} done today.` : ''}</p></div>
+      <p>${ended ? 'The next plan is ready, starting from wherever it got shaky.' : tricky ? 'A tricky one, and now it’s all correct. We’ll look at it again when this plan ends.' : target ? `Next: ${nameOf(subject.course, target)}.` : ''}${student ? ` ${Math.min(done, daily)} of ${daily} done today.` : ''}</p></div>
       <div class="steps">${answersButton()}<button class="button quiet" id="again">Do it again</button>${ended ? '' : nextLink}
         ${ended || enough ? `<a class="button primary" href="${homeOf(student)}">${ended ? 'See the next plan' : 'See progress'}</a>` : ''}</div>`
     panel.dataset.done = String(Boolean(ended || enough))
