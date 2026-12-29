@@ -1,25 +1,107 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
-test('web10 Learning shows the whole curriculum and opens units and tests', async ({ page }) => {
+const narrow = async (page: Page, paths: string[]) => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  for (const path of paths) {
+    await page.goto(`/learning/${path}`)
+    await page.waitForTimeout(100)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375)
+  }
+}
+const add = async (page: Page, name: string) => {
+  await page.getByLabel('Student’s first name').fill(name)
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible()
+}
+/** Marks the paper sheet that is open. */
+const markPaper = async (page: Page, minutes: string, wrong = 0) => {
+  await page.getByLabel('Minutes it took').fill(minutes)
+  await page.getByLabel('Minutes it took').press('Enter')
+  for (let i = 0; i < wrong; i++) await page.getByRole('checkbox').nth(i).click()
+  await page.getByTestId('next').click()
+  await page.getByTestId('next').click()
+}
+
+test('web10 Learning guides a new student from level to done for today', async ({ page }) => {
+  const outside: string[] = []
+  page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1') && !r.url().startsWith('data:')) outside.push(r.url()) })
   await page.goto('/learning/')
+  await add(page, 'Sam')
+  await page.getByRole('link', { name: 'Start Math' }).click()
+  await expect(page.locator('.levels li')).toHaveCount(7)
+  await page.getByRole('button', { name: /Just learning to count/ }).click()
+  await expect(page.locator('.today').first()).toContainText('M1.1-01')
+
+  await page.getByRole('link', { name: 'Print today’s sheets' }).click()
+  await expect(page.getByRole('heading', { name: 'Sheets for Sam' })).toBeVisible()
+  await expect(page.locator('.paper-sheet')).toHaveCount(2)
+  await expect(page.locator('.paper-sheet').first()).toContainText('Sam')
+  await page.goBack()
+
+  // Paper results flow from one sheet to the next without going back to a list.
+  await page.getByRole('link', { name: 'Enter paper results' }).click()
+  await markPaper(page, '0.5')
+  await expect(page.locator('#result')).toContainText('1 of 2 done today')
+  await page.getByRole('link', { name: 'Next sheet' }).click()
+  await expect(page).toHaveURL(/M1\.1-02/)
+  await markPaper(page, '60')
+  await expect(page.locator('#result')).toContainText('Once more to make it easy')
+  await page.getByRole('link', { name: 'See progress' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Done for today' })).toBeVisible()
+  await expect(page.locator('.today').first()).toContainText('Up next')
+  await expect(page.locator('.projection')).toHaveAttribute('aria-label', /finished around/)
+  await expect(page.locator('.results tbody tr')).toHaveCount(2)
+  await expect(page.locator('.results')).toContainText('Again')
+  const soon = await page.locator('.big').textContent()
+  await page.locator('[data-daily="6"]').click()
+  await expect(page.locator('.big')).not.toHaveText(soon!)
+  await page.reload()
+  await expect(page.locator('[data-daily="6"]')).toHaveAttribute('aria-pressed', 'true')
+
+  // A grown-up can move a student, and everyone keeps their own place.
+  await page.goto('/learning/math/?unit=M5')
+  await page.getByRole('button', { name: 'Move Sam to M5.2' }).click()
+  await page.goto('/learning/')
+  await expect(page.locator('.today').first()).toContainText('M5.2-01')
+  await page.getByRole('link', { name: 'Add or manage students' }).click()
+  await add(page, 'Mia')
+  await expect(page.locator('.results')).toHaveCount(0)
+  await page.goto('/learning/')
+  await expect(page.locator('.student-row')).toHaveCount(2)
+
+  await narrow(page, ['', '?view=students', '?view=curriculum'])
+  await page.goto('/learning/')
+  await page.locator('.student-row').first().getByRole('link', { name: 'See progress' }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await page.goto('/learning/?view=students')
+  await page.getByRole('button', { name: 'Remove Mia' }).click()
+  await page.getByRole('button', { name: 'Remove', exact: true }).click()
+  await expect(page.locator('.students li')).toHaveCount(1)
+  // Nothing leaves the device until a grown-up asks to save on web10.
+  expect(outside).toEqual([])
+})
+
+test('web10 Learning keeps sheets finished before students and plans existed', async ({ page }) => {
+  await page.goto('/learning/')
+  await page.evaluate(() => {
+    localStorage.setItem('web10-learning:students', JSON.stringify([{ id: 'sabc12345', name: 'Ana' }]))
+    const work = { v: 2, generator: 1, phase: 'done', ms: 30000, ink: { p1: [], p2: [] }, wrong: [], first: null, history: [{ at: '2026-12-28T10:00:00Z', right: 12, total: 12, ms: 30000 }] }
+    localStorage.setItem('web10-math:v2:sabc12345:M2.1-01', JSON.stringify(work))
+  })
+  await page.reload()
+  await expect(page.locator('.today').first()).toContainText('M2.1-02')
+})
+
+test('web10 Learning shows the whole curriculum and opens units', async ({ page }) => {
+  await page.goto('/learning/')
+  await page.getByRole('link', { name: 'See everything we teach' }).click()
   await expect(page.locator('[data-subject="math"] .path li')).toHaveCount(22)
   await expect(page.locator('[data-subject="reading"] .path li')).toHaveCount(18)
   await expect(page.locator('.path li.planned a')).toHaveCount(0)
-
   await page.getByRole('link', { name: 'First Steps in Adding' }).click()
   await expect(page).toHaveURL(/\/math\/\?unit=M2/)
-  await page.getByRole('link', { name: 'web10 Math' }).click()
-  await expect(page.getByRole('heading', { name: 'The whole curriculum' })).toBeVisible()
-  await page.getByRole('link', { name: 'web10 Learning' }).click()
-
-  await page.locator('[data-subject="reading"] .aptitude a').first().click()
-  await expect(page.getByText('Leave out anything')).toBeVisible()
-
-  await page.setViewportSize({ width: 375, height: 667 })
-  for (const path of ['', 'math/', 'reading/', 'math/?unit=M2', 'reading/?sheet=R3.T']) {
-    await page.goto(`/learning/${path}`)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375)
-  }
+  await narrow(page, ['', 'math/', 'reading/', 'math/?unit=M2', 'reading/?sheet=R3.T'])
 })
 
 test('web10 Learning ships App Store manifest and icon assets', async ({ request }) => {

@@ -30,6 +30,9 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L21 | Mark only finished sheets, on the user's own device | Operator: "only grade once the work is done, using the users equipment" |
 | L22 | Read with LFM3-VL-2B | Operator. It read 118 of 120 test numbers and passed no wrong answer |
 | L23 | Never show the model the right answer | Shown it, the model passed 13 of 60 wrong answers |
+| L24 | The app chooses each student's next sheet; the curriculum is a map to look at, not a menu | Operator: "making the user have to navigate themself makes no sense" |
+| L25 | Record results once and work everything else out from them | Two devices can both add without losing anything |
+| L26 | Show where a student's own pace leads | Operator: "projecting where you are going to be" |
 
 ## Open
 
@@ -39,4 +42,4 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | Q2 | American or British sounds and spelling? | American, as built |
 | Q3 | Do samples of a student's own writing help the reader? | No gain in the first test; try again with children's writing |
 | Q4 | Are 90%, 80% and the placement rules right? | Tune with real students |
-| Q5 | What next: saving on web10, or fractions? | Saving on web10 |
+| Q5 | Are three tries, one repeat and two review sheets right? | Tune with real students |

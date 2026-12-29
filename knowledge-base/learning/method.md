@@ -44,6 +44,29 @@ right on the sheet instead of a lecture.
 | Next step | "Ready for the next sheet", "Do this sheet again" or "Teacher's choice" |
 | Same sheet again | Deterministic seeded generation (`GENERATOR_VERSION`) |
 
+## What the app chooses
+
+A grown-up never has to look for a sheet. After each result the app decides:
+
+| Result | Next |
+|---|---|
+| Quick and accurate | The next sheet |
+| In between | The same sheet once more, then on |
+| Slow, or under 80% right | The same sheet again |
+| Three hard tries in a row | Back to the start of the set before |
+| Unit test under 90% | The last two sheets of each weak set, then the test again |
+| Aptitude test with nothing missed | A harder aptitude test, if there is one |
+| Aptitude test missed from the first set | An easier aptitude test, if there is one |
+
+A paper sheet entered without a time is judged on accuracy alone. A grown-up can press
+"Move on anyway", simply do the next sheet, or use "Move here" on any set. Other extra
+practice is recorded without moving the student.
+
+**Looking ahead.** Dates come from how far the student really moved in the last four
+weeks, so repeats and days off are included. Until there are six results over about five
+days, they come from the chosen sheets a day, five days a week, with one in five repeated.
+Changing the daily amount starts the measuring again.
+
 **Our own numbers:** at least 90% right first time counts as accurate, and under
 80% suggests repeating. Our pace targets start at 5–6 seconds/question (fast) and
 10–14 seconds/question (slow). All cut-offs are starting guesses to tune with

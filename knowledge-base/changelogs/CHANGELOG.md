@@ -1,3 +1,13 @@
+6.101.0 || 29.12.2026
+feat(appathon): **web10 Learning** guides each student and saves their progress on web10 (`appathon/learning/{main.ts,index.html,sheets/{coach,plan,stats,record,cloud,chart,students,app}.ts}`). Zero `api/` changes (D60).
+- **Home** shows each student, their week, and one button for what to do today. The curriculum is now a map behind a link.
+- **The app picks the next sheet:** on, again, back to easier work, or review after a unit test. A grown-up can always overrule it.
+- **Each student's page:** where they are, when they should finish each unit at their own pace, accuracy, time, practice days and what needs more time.
+- **Guided start and paper:** a level check that moves up or down, today's sheets as one print, and results entered one after another.
+- **Save on web10** is optional. Students and results follow the grown-up to other devices, privately. Unfinished handwriting stays on its device.
+- Sheets finished before this release still count.
+- Checked against a real local node with two devices and two accounts. No child has used it. learning.web10.app needs its own deploy.
+
 6.100.3 || 29.12.2026
 fix(marketing,social): replace the pink-and-blue couple with a friendlier **web10 social** cover (`marketing/marketing-ui/public/store/social.webp`, `marketing/marketing-ui/src/{lib/store.ts,pages/AppStore.tsx,components/StoreParts.tsx}`, `marketing/web10-social/{public/social-group.png,public/serviceWorker.js,src/components/shared/ThemeMark.tsx}`).
 - The couple made it look like a dating app. The new cover is a group photo post with video, music and a "Band practice!" message, in the same flat style as Drive and Ink.
