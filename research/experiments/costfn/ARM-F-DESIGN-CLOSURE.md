@@ -960,8 +960,8 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-c8090940de0cad8ceecd6636e87cbb97d7c46ecb6b81add80c8f77cc935ae593  api/app/v3/endpoints/documents.py
-d44ed7e8c40165c1e4c693c2fc69e73810c2689efbb8e1643130ed3af2d9f7f6  api/app/v3/endpoints/groups.py
+06b182a225a612a7259f754fb2425603b56e686a971a8d2fdd6f0daa159dd13e  api/app/v3/endpoints/documents.py
+d7b6a68f1bb5ffa415500b59573f7901226c70000ccf3b4d1f72a6159a89e805  api/app/v3/endpoints/groups.py
 187090466a5615b4bc98342dbd8e431ce37911a7eaf5bf87a170bf0fe28bfddb  api/app/v3/services/clickhouse.py
 682f4da36670a9ec88e50cb5b4506626e7c0a105c10c514bcc0faed63a817679  api/app/v3/services/safe_query.py
 9270834cf0a274942117b9aa7bb6ee1b3d937d43329230079df63db8294db491  marketing/web10-social/src/data/feed.ts
@@ -975,7 +975,7 @@ f661fef290535840fddf80a4778e39f3fef137d539291ae129170396070e1874  research/exper
 fa0df8ffc81f5d92a1d02dbdfc679697c2774833274b375036c113efd07153c8  research/experiments/costfn/arm_satellite_reconcile.py
 d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/experiments/costfn/smoke_realism.py
 99e97795794646c42730248d539f22bb8cda66b33611efd89804bbacb9f04681  research/experiments/costfn/core_feed.py
-8b8ae69d4808fa72da0012c562ea92b73598e4bf7a20c7695b3246931539129f  api/app/v3/endpoints/query.py
+07cff5a57606b4afbaefba6d027ee732cc3a37df0dfca87b5206571ab1603bd5  api/app/v3/endpoints/query.py
 ```
 
 28 December source-refresh pin move: `documents.py`, `groups.py`, `clickhouse.py`,
