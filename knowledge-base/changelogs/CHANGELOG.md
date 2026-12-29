@@ -1,3 +1,10 @@
+6.99.0 || 29.12.2026
+feat(mcp): your AI assistant can use your web10 node through tools (`mcp/`, `appathon/drive/src/store.ts`, `ubuntu-deployment/docker-compose.ecosystem.yml`).
+- **Drive:** list, read, upload and organize files; write and edit notes, with older versions kept.
+- **Ink:** write drafts and publish stories. **Social:** read and publish text posts. **Profile:** read your own.
+- **It acts as you, within what you approved,** and stops the moment you disconnect it.
+- Checked end to end with the official MCP client on a local node. Not deployed, and not yet tried with Muse. Setup: `mcp/README.md`.
+
 6.98.0 || 29.12.2026
 feat(node): let a connected assistant store files for you, and keep a private record of what it did (`api/app/v3/endpoints/{groups,media,documents,contracts}.py`).
 - **Storage:** it can create a private group for data you approved, and upload files when you approved that. It cannot create public or shared groups.
