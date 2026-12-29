@@ -960,10 +960,10 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-327e5d7058cc3682433dea659f6779c0bf7bbb99ea3318b835fcde6e94c66b40  api/app/v3/endpoints/documents.py
+c8090940de0cad8ceecd6636e87cbb97d7c46ecb6b81add80c8f77cc935ae593  api/app/v3/endpoints/documents.py
 99468446cf730e7ba40cadd5258004126c9d08223d989094bc50fe7b9d26a617  api/app/v3/endpoints/groups.py
-90c58917cdc301f0e3f8a66cdbdd28af800f6549d5118c41f31366ee0d8828f1  api/app/v3/services/clickhouse.py
-853a491e24253e1eb1ddd8afa6a0902eef8fe093980fe12136ce4105e54aab7f  api/app/v3/services/safe_query.py
+187090466a5615b4bc98342dbd8e431ce37911a7eaf5bf87a170bf0fe28bfddb  api/app/v3/services/clickhouse.py
+682f4da36670a9ec88e50cb5b4506626e7c0a105c10c514bcc0faed63a817679  api/app/v3/services/safe_query.py
 9270834cf0a274942117b9aa7bb6ee1b3d937d43329230079df63db8294db491  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
@@ -977,6 +977,12 @@ d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/exper
 99e97795794646c42730248d539f22bb8cda66b33611efd89804bbacb9f04681  research/experiments/costfn/core_feed.py
 8b8ae69d4808fa72da0012c562ea92b73598e4bf7a20c7695b3246931539129f  api/app/v3/endpoints/query.py
 ```
+
+28 December source-refresh pin move: `documents.py`, `clickhouse.py` and
+`safe_query.py` re-pin after the node identity grant. Two hooked functions
+changed: `create_as` and `document_attachment` now also accept a local account
+in `author_as`. Calls without one follow the same path as before. This moves
+hashes only and admits no run.
 
 28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
 portrait-only Shorts rule. The feed query and captured requests are identical.
