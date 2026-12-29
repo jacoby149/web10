@@ -1,15 +1,17 @@
 import { useSearchParams } from 'react-router-dom';
-import { Shield, Users, Link2, Loader2 } from 'lucide-react';
+import { Shield, Users, Link2, LayoutGrid, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useNodeAdmin } from '@/components/Monetization/useNodeAdmin';
 import { ModerationTab } from './ModerationTab';
 import { PeopleTab } from './PeopleTab';
 import { LinkTab } from './LinkTab';
+import { ContentTab } from './ContentTab';
 
 const TABS = [
   { id: 'moderation', label: 'Moderation', icon: Shield },
   { id: 'people', label: 'People', icon: Users },
   { id: 'link', label: 'Link', icon: Link2 },
+  { id: 'content', label: 'Content', icon: LayoutGrid },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -24,6 +26,7 @@ type TabId = (typeof TABS)[number]['id'];
  *   - **Moderation** — the sensitive-words blocklist + auto-hide toggles + the
  *     review queue (ported from the authenticator's Node Config card).
  *   - **People** — search the node's people, see their posts, hide a user.
+ *   - **Content** — pages, their order and names, content kinds, upload limits.
  *   - **Link** — paste a web10 permalink, pull up the post + user, hide either.
  *
  * KB: knowledge-base/web10-v3/social/content-moderation.md
@@ -33,7 +36,7 @@ export default function NodeSettingsScreen() {
   const { isAdmin, loading: adminLoading } = useNodeAdmin();
 
   const rawTab = searchParams.get('tab');
-  const tab: TabId = rawTab === 'people' || rawTab === 'link' ? rawTab : 'moderation';
+  const tab: TabId = rawTab === 'people' || rawTab === 'link' || rawTab === 'content' ? rawTab : 'moderation';
 
   const setTab = (id: TabId) => {
     const next = new URLSearchParams(searchParams);
@@ -81,8 +84,8 @@ export default function NodeSettingsScreen() {
         <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">Node Settings</h1>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
-        Content moderation for this node — the sensitive-words filter, the people
-        you&apos;re hiding, and a way to act on a specific post or user by link.
+        Moderation for this node, and what its app shows: pages, content kinds and
+        upload limits.
       </p>
 
       {/* The tab row — deep-linkable (?tab=), the app's idiom. */}
@@ -101,7 +104,7 @@ export default function NodeSettingsScreen() {
             )}
           >
             <Icon className="w-4 h-4" strokeWidth={1.75} />
-            <span className="hidden sm:inline">{label}</span>
+            <span className="sr-only sm:not-sr-only">{label}</span>
           </button>
         ))}
       </div>
@@ -110,6 +113,7 @@ export default function NodeSettingsScreen() {
         {tab === 'moderation' && <ModerationTab />}
         {tab === 'people' && <PeopleTab />}
         {tab === 'link' && <LinkTab />}
+        {tab === 'content' && <ContentTab />}
       </div>
     </div>
   );

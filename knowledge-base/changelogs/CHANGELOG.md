@@ -1,3 +1,10 @@
+6.92.0 || 28.12.2026
+feat(social): let a node's operator set up its content without a rebuild (`marketing/web10-social/src/{lib/socialSettings.ts,components/NodeSettings/ContentTab.tsx}`, `api/app/services/theme.py`).
+- **New Content tab in Node Settings:** choose the pages, their order and names, the content kinds authors pick from, and the upload limits. Changes apply the next time someone opens the app.
+- **How it is stored:** a generic `app_settings` entry in the node config, served by `GET /theme`. The node checks only its shape and size; each app validates its own fields (D60).
+- **Nothing saved means nothing changes.** `VITE_CONTENT_PROFILE` stays as the starting point for nodes that already use it.
+- This is the first of three stages of easier node setup. The import and the community seeding tool are not built.
+
 6.91.1 || 28.12.2026
 fix(social): show follower counts on other people's profiles, and accept videos up to 4 hours (`marketing/web10-social/src/{data/groups.ts,lib/mediaProcessing.ts}`).
 - **Follower counts:** new accounts now start with a public follower list. It was hidden by default, so everyone except the owner saw no count.

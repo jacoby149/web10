@@ -45,7 +45,10 @@ ALLOWED_FONT_STACKS: dict[str, str] = {
 
 ALLOWED_FONT_SLOTS: tuple[str, ...] = ("sans", "display")
 
-ALLOWED_NAV_LABEL_KEYS: tuple[str, ...] = ("people", "posts", "video", "shorts", "music")
+ALLOWED_NAV_LABEL_KEYS: tuple[str, ...] = ("people", "posts", "video", "shorts", "music", "shiurim", "podcasts")
+
+APP_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
+APP_SETTINGS_MAX_BYTES = 16_384
 
 _DIRECT_CSS_VARS: dict[str, str] = {
     "brand": "--color-brand",
@@ -202,6 +205,35 @@ def validate_nav_labels(raw: object, field: str = "brand_nav_labels") -> dict[st
     return out
 
 
+def validate_app_settings(raw: object, field: str = "app_settings") -> dict[str, dict]:
+    """Public, operator-chosen settings an app reads at startup, keyed by app.
+
+    The node stores and serves them without interpreting them (D60): each app
+    validates its own fields. Only the shape and the total size are checked.
+    """
+    if not isinstance(raw, dict):
+        raise ValueError(f"{field} must be an object mapping app ids to settings objects")
+    for app_id, value in raw.items():
+        if not isinstance(app_id, str) or not APP_ID_RE.match(app_id):
+            raise ValueError(f"{field} contains an invalid app id")
+        if not isinstance(value, dict):
+            raise ValueError(f"{field}.{app_id} must be an object")
+    try:
+        size = len(json.dumps(raw, allow_nan=False).encode("utf-8"))
+    except (TypeError, ValueError, RecursionError):
+        raise ValueError(f"{field} must be plain JSON") from None
+    if size > APP_SETTINGS_MAX_BYTES:
+        raise ValueError(f"{field} must be at most {APP_SETTINGS_MAX_BYTES} bytes")
+    return raw
+
+
+def _safe_app_settings(raw: object) -> dict[str, dict]:
+    try:
+        return validate_app_settings(raw) if raw else {}
+    except ValueError:
+        return {}
+
+
 def _safe_text(value: object, max_len: int) -> str:
     if not isinstance(value, str):
         return ""
@@ -243,6 +275,7 @@ def build_theme_payload(cfg: dict) -> dict:
             "dark": _safe_palette(cfg.get("theme_dark")),
         },
         "fonts": _safe_fonts(cfg.get("theme_fonts")),
+        "app_settings": _safe_app_settings(cfg.get("app_settings")),
     }
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
     payload["etag"] = f'"{digest}"'

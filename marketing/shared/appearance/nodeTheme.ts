@@ -14,6 +14,8 @@ export interface NodeTheme {
   bannerLink: string;
   bannerCta: string;
   navLabels: Record<string, string>;
+  /** Operator settings keyed by app id. Untrusted: each app validates its own. */
+  appSettings: Record<string, unknown>;
   loaded: boolean;
 }
 
@@ -27,10 +29,11 @@ const DEFAULT_THEME: NodeTheme = {
   bannerLink: '',
   bannerCta: '',
   navLabels: {},
+  appSettings: {},
   loaded: false,
 };
 
-const ALLOWED_NAV_KEYS = new Set(['people', 'posts', 'video', 'shorts', 'music']);
+const ALLOWED_NAV_KEYS = new Set(['people', 'posts', 'video', 'shorts', 'music', 'shiurim', 'podcasts']);
 
 let currentTheme: NodeTheme = DEFAULT_THEME;
 let currentRequestSeq = 0;
@@ -132,6 +135,7 @@ export async function loadNodeTheme(apiOrigin: string, init?: RequestInit): Prom
       bannerLink: safeUrl(data?.banner_link),
       bannerCta: safeText(data?.banner_cta, 40),
       navLabels: safeNavLabels(data?.nav_labels),
+      appSettings: data?.app_settings && typeof data.app_settings === 'object' ? data.app_settings as Record<string, unknown> : {},
       loaded: true,
     };
     if (typeof document !== 'undefined') {

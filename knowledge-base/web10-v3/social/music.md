@@ -116,12 +116,11 @@ uses a disc fallback. The card receives the post title and current author label
 from its consumer; these are display metadata, not access authority. Updating
 only artwork/labels must not remount or restart the audio transport.
 
-Under partner builds with `VITE_CONTENT_PROFILE=torah`, media posts carry
-`content_kind` (`shiur` | `music` | `general`), Shorts and Video keep the
-default split by orientation, `/shiurim` shows every `shiur` post (audio and
-video), `/music` shows only `music` posts, navigation order is
-`Feed`, `Video`, `Shorts`, `Shiurim`, `Music` (mobile keeps `Music` in More),
-and audio cards render `SHIUR` + `#shiur` or `MUSIC` + `#music` from kind.
+A node's operator can turn content kinds on (Node Settings, Content). Media posts
+then carry `content_kind` (`shiur` | `music` | `general`): `/shiurim` shows every
+`shiur` post (audio and video), `/music` shows only `music` posts, and audio cards
+render `SHIUR` + `#shiur` or `MUSIC` + `#music`. The same tab sets the pages, their
+order and names. `VITE_CONTENT_PROFILE=torah` only sets the starting values.
 Default `social.web10.app` builds leave existing behavior unchanged.
 
 ### Dedicated listening destination

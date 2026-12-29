@@ -31,6 +31,8 @@ const NAV_LABEL_FIELDS: ReadonlyArray<{ key: string; label: string; placeholder:
   { key: 'video', label: 'Video tab', placeholder: 'Video' },
   { key: 'shorts', label: 'Shorts tab', placeholder: 'Shorts' },
   { key: 'music', label: 'Music tab', placeholder: 'Music' },
+  { key: 'shiurim', label: 'Shiurim tab', placeholder: 'Shiurim' },
+  { key: 'podcasts', label: 'Podcasts tab', placeholder: 'Podcasts' },
 ];
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
