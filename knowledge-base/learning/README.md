@@ -26,7 +26,7 @@ their work are saved in one browser only, and no child has used it.
 | How do pages, handwriting and checking work? | [The sheet engine](sheet-engine.md) |
 | How do I add a unit or set? | [Adding a unit](adding-a-level.md) |
 | How will teachers, parents and students fit in? | [Students and teachers](students-and-teachers.md) |
-| How will Gemma 4 grade? | [Grading](grading.md) |
+| How does the device mark sheets? | [Grading](grading.md) |
 | What did we decide, and what is still open? | [Decisions](decisions.md) |
 | What comes next? | [Roadmap](roadmap.md) |
 | Where did this come from? | [Uncommon Core](history.md) |

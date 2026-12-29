@@ -223,3 +223,71 @@ test('web10 Math: two students, a paper sheet, and progress in one app', async (
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375)
   }
 })
+
+/** Stands in for the handwriting reader, which is a large download. It reads every answer as `reads[n]`. */
+async function fakeReader(page: Page, reads: string[]) {
+  await page.addInitScript((replies) => {
+    Object.defineProperty(navigator, 'gpu', { value: {}, configurable: true })
+    let n = 0
+    Object.assign(window, { asked: 0, Worker: class {
+      onmessage?: (event: { data: unknown }) => void
+      postMessage({ id }: { id: number }) {
+        const text = replies[n++] ?? ''
+        Object.assign(window, { asked: n })
+        setTimeout(() => this.onmessage?.({ data: text === 'fail' ? { type: 'failed', message: 'no' } : { type: 'read', id, text } }))
+      }
+      terminate() { this.onmessage = undefined }
+    } })
+  }, reads)
+}
+
+const answersOf = (ref: SheetRef) => (['p1', 'p2'] as const).flatMap((side) => layout(ref, side).flatMap((cell) => cell.boxes.map((box) => String(box.answer))))
+
+async function fillSheet(page: Page) {
+  await page.goto('/learning/math/?sheet=M2.1-01')
+  for (let i = 0; i < 6; i++) await writeIn(page, 'p1', i)
+  await page.getByTestId('next').click()
+  for (let i = 0; i < 6; i++) await writeIn(page, 'p2', i)
+  await page.getByTestId('next').click()
+}
+
+test('web10 Math: the device marks a finished sheet, and a person has the last word', async ({ page }) => {
+  const reads = answersOf(REF)
+  reads[1] = '97'
+  reads[2] = 'unreadable'
+  await fakeReader(page, [...reads, reads[2]!])
+  await fillSheet(page)
+  await expect(page.locator('.wrong-ring')).toHaveCount(0)
+  await page.getByTestId('mark').click()
+  await expect(page.getByText('about 1.3 GB')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0)
+  await page.getByRole('button', { name: 'Download' }).click()
+
+  await expect(page.getByText('2 to look at.')).toBeVisible()
+  await expect(page.locator('.wrong-ring')).toHaveCount(2)
+  await expect(page.locator('.read-as')).toHaveText([' · read 97', ' · can’t read'])
+  await expect(page.getByTestId('mark')).toBeHidden()
+  // A misreading: the person says question 2 is right.
+  await page.getByRole('checkbox', { name: 'Question 2 is right' }).click()
+  await expect(page.locator('.read-as')).toHaveCount(1)
+  await page.getByTestId('next').click()
+  await page.getByTestId('next').click()
+
+  // Only the corrected question is read again, without asking.
+  await expect(page.getByText('One to fix.')).toBeVisible()
+  await page.getByTestId('next').click()
+  await expect(page.getByText('1 to look at.')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(13)
+  await expect(page.getByRole('checkbox', { name: 'Question 2 is right' })).toBeChecked()
+})
+
+test('web10 Math: marking falls back to a person when the device cannot read', async ({ page }) => {
+  await fakeReader(page, ['fail'])
+  await fillSheet(page)
+  await page.getByTestId('mark').click()
+  await page.getByRole('button', { name: 'Download' }).click()
+  await expect(page.getByText('This device could not run the reader.')).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Question 1 is right' }).click()
+  await expect(page.locator('.wrong-ring')).toHaveCount(1)
+  await expect(page.getByTestId('next')).toBeEnabled()
+})

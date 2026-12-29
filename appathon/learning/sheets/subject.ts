@@ -19,6 +19,8 @@ export interface Subject {
   coach: { write: string; check: string; fix(count: number): string }
   /** The set each question of a test comes from. */
   sourceOf(ref: SheetRef, side: Side, index: number): string
+  /** Every answer is a number, so the device can offer to read and mark them. */
+  numbers?: true
   /** What to say aloud for a question, if this subject talks. */
   speech?(ref: SheetRef, side: Side, index: number): string
 }

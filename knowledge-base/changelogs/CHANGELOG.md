@@ -1,3 +1,12 @@
+6.89.0 || 28.12.2026
+feat(appathon): **web10 Math** can mark a finished sheet on the student's own device (`appathon/learning/sheets/{answer,reader,reader.worker,app,progress,subject}.ts`). Zero `api/` changes (D60).
+- **Mark it for me**: after **I'm done**, LFM3-VL-2B reads each answer in the browser and code compares it with the key. What does not match is marked with what was read beside it, and a person can change any mark. After a correction only the redone questions are read again.
+- **Which writing counts**: the lowest line where the answer belongs, so a new answer under a crossed-out one is used.
+- **On the device**: the first use asks, then downloads about 1.3 GB from Hugging Face and jsDelivr, pinned to one revision. The writing is never uploaded. Needs WebGPU; without it, or if the reader fails, a person marks as before.
+- **Measured** on 120 pen-written numbers by 14 writers, half of them wrong on purpose: 118 read correctly in the browser, no wrong answer marked right, about a third of a second each. On three whole sheets, 6 of 6 wrong answers were caught and 3 of 44 right ones were misread and marked wrong. The model is never told the right answer: told, it passed 13 of 60 wrong ones.
+Not covered: children's handwriting, a real phone, and photos of paper sheets. LFM3-VL-2B's licence is free for commercial use only under $10M yearly revenue.
+Verified: `tsc --noEmit`, unit tests, learning site build, Playwright for Learning with a stand-in reader (no model download in CI), and the real reader in Chrome on an M3 Mac with desktop/375px screenshots.
+
 6.88.0 || 28.12.2026
 feat(appathon): finish the four operations in **web10 Math**, set sheets in a clearer typeface, and add students and progress to the one **web10 Learning** app (`appathon/learning/`). Zero `api/` changes (D60).
 - **Units M5–M10 (`math/src/{program,generate,shape,page}.ts`)**: adding and taking away two and three digits in columns, times tables to 12, multiplying by one and two digits, dividing facts, remainders and long division. 714 new sheets (1,314 in all), three more aptitude tests and six more unit tests. Worked examples show the method step by step; the answer key shows long-division and multiplying work. Later planned units are renumbered M11–M21.

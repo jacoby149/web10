@@ -4,11 +4,13 @@ import '@fontsource/andika/700.css'
 import './styles.css'
 import { createHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from '../../art/painter-studio/engine.ts'
 import { SIDES, sheetId, type SheetRef, type Side, type UnitInfo } from './course.ts'
+import { answerInk } from './answer.ts'
 import { drawAptitude, drawPath, type UnitProgress } from './curriculum.ts'
 import { PAGE, type Rect } from './frame.ts'
 import { PEN_WIDTH, erase, strokePath, type Stroke } from './ink.ts'
 import { PASS, place } from './placement.ts'
 import { advise, finishCheck, load, newWork, questionKey, save, totalQuestions, type Attempt, type Work } from './progress.ts'
+import { DOWNLOAD, canRead, chooseReader, readNumbers, readerChoice, stopReader } from './reader.ts'
 import { canSpeak, hush, say } from './speech.ts'
 import { addStudent, chooseStudent, currentStudent, escapeHtml, removeStudent, students } from './students.ts'
 import type { Subject } from './subject.ts'
@@ -300,6 +302,11 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   let erasing = false
   let answersShown = params.get('answers') === '1'
   let penSeen = false
+  /** Set while the device is marking: what to tell the person waiting. */
+  let reading = ''
+  /** What came of the marking. */
+  let readerNote = ''
+  const marks = Boolean(subject.numbers) && canRead()
   const talks = Boolean(subject.speech) && canSpeak()
   let histories: Record<Side, HistoryStack<Stroke[]>> = { p1: createHistory(work.ink.p1, 60), p2: createHistory(work.ink.p2, 60) }
   document.title = `${id} · ${subject.name}`
@@ -328,7 +335,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
           <button class="icon-button" id="redo" aria-label="Redo" title="Redo">${ICONS.redo}</button>
         </div>
         <button class="button quiet" id="hear">${ICONS.hear}<span>Hear it</span></button>
-        <div class="extras"><button class="button quiet" id="paper">Done on paper</button><button class="button quiet" id="answers" data-answers></button></div>
+        <div class="extras"><button class="button quiet" id="paper">Done on paper</button><button class="button quiet" id="mark" data-testid="mark"></button><button class="button quiet" id="answers" data-answers></button></div>
         <div class="steps"><button class="button quiet" id="previous">Back</button><button class="button primary" id="next" data-testid="next"></button></div>
       </footer>
       <section class="result" id="result" hidden></section>
@@ -337,6 +344,12 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
       <h2>Enter a paper sheet</h2><p>Next, tap every answer that was wrong on paper. The right answers are shown.</p>
       ${set.minutes ? '<label for="paper-minutes">Minutes it took</label><input id="paper-minutes" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" />' : ''}
       <menu><button class="button quiet" type="button" id="paper-cancel">Cancel</button><button class="button primary" value="mark">Mark it</button></menu>
+    </form></dialog>
+    <dialog id="reader-dialog"><form method="dialog">
+      <h2>Mark sheets on this device</h2>
+      <p>This downloads a handwriting reader once, about ${(DOWNLOAD / 1e9).toFixed(1)} GB, so use Wi-Fi. The writing never leaves this device.</p>
+      <p>It can misread, so look over the answers it marks wrong.</p>
+      <menu><button class="button quiet" value="no">Not now</button><button class="button primary" value="yes">Download</button></menu>
     </form></dialog>
     <dialog id="blank-dialog"><form method="dialog">
       <h2 id="blank-title"></h2><p>You can go back and finish, or check the sheet as it is.</p>
@@ -373,6 +386,14 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     inkLayer.innerHTML = work.ink[side].map((stroke) => `<path d="${strokePath(stroke)}" stroke="${stroke.color}" stroke-width="${PEN_WIDTH}"/>`).join('')
   }
 
+  const boxKey = (question: string, box: number) => `${question}.${box}`
+
+  /** Says what the device saw, so a person can tell a wrong answer from a misreading. */
+  function readAs(key: string): string {
+    const seen = work.misread?.[key]
+    return seen === undefined ? '' : `<tspan class="read-as"> · ${seen === null ? 'can’t read' : `read ${seen}`}</tspan>`
+  }
+
   function drawMarks(): void {
     const speakers = talks ? cells[side].map(({ hear }) => hear ? drawSpeaker(hear) : '').join('') : ''
     if (work.phase === 'write') { markLayer.innerHTML = speakers; return }
@@ -380,11 +401,11 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     markLayer.innerHTML = speakers + cells[side].map((cell, i) => {
       const wrong = work.wrong.includes(questionKey(side, i))
       const last = cell.boxes.at(-1)!
-      if (work.phase === 'check') answers.push(...cell.boxes.filter((box) => box.answer !== undefined).map((box) => `<text x="${box.x + box.w / 2}" y="${box.below ? box.y + box.h + 4.6 : box.y - 1.4}" class="answer" text-anchor="middle">${box.answer}</text>`))
+      if (work.phase === 'check') answers.push(...cell.boxes.filter((box) => box.answer !== undefined).map((box) => `<text x="${box.x + box.w / 2}" y="${box.below ? box.y + box.h + 4.6 : box.y - 1.4}" class="answer" text-anchor="middle">${box.answer}${wrong ? readAs(boxKey(questionKey(side, i), cell.boxes.indexOf(box))) : ''}</text>`))
       const mark = wrong
         ? `<rect x="${cell.x - 2}" y="${cell.y + 1}" width="${cell.w - 2}" height="${cell.h - 2}" rx="5" class="wrong-ring"/><path d="M${last.x + last.w - 6} ${last.y + 2}l4 4m0-4l-4 4" class="wrong-mark"/>`
         : `<path d="M${last.x + last.w - 6.5} ${last.y + 4}l1.8 2 3-4" class="right-mark"/>`
-      const tap = work.phase === 'check'
+      const tap = work.phase === 'check' && !reading
         ? `<rect x="${cell.x - 2}" y="${cell.y + 1}" width="${cell.w - 2}" height="${cell.h - 2}" rx="5" class="tap" data-question="${i}" role="checkbox" tabindex="0" aria-checked="${!wrong}" aria-label="Question ${i + 1} is right"/>` : ''
       return mark + tap
     }).join('') + answers.join('')
@@ -429,6 +450,9 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     $('#answers').setAttribute('aria-pressed', String(answersShown))
     $('.tray').hidden = phase === 'done'
     $('#paper').hidden = phase !== 'write' || work.ink.p1.length + work.ink.p2.length > 0
+    $('#mark').hidden = phase !== 'check' || Boolean(work.paper || work.misread) || !marks
+    $('#mark').textContent = reading ? 'Mark it myself' : 'Mark it for me'
+    nextButton.disabled = Boolean(reading)
     $('#hear').hidden = !talks || !close() || !cells[side][index]!.hear
     syncTools()
 
@@ -439,7 +463,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     previousButton.hidden = close() ? here <= 0 : side === 'p1'
     $('#coach').textContent = {
       write: close() ? `Question ${here + 1} of ${list.length}` : set.test ? 'Do what you can. Leave out anything you don’t know.' : subject.coach.write,
-      check: work.paper ? 'Tap every answer that was wrong on paper.' : subject.coach.check,
+      check: work.paper ? 'Tap every answer that was wrong on paper.' : reading || readerNote || subject.coach.check,
       fix: subject.coach.fix(work.wrong.length),
       done: '',
     }[phase]
@@ -582,7 +606,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
 
   const toggleMark = (target: Element | null) => {
     const question = target?.closest<SVGElement>('[data-question]')?.dataset.question
-    if (work.phase !== 'check' || question === undefined) return
+    if (work.phase !== 'check' || reading || question === undefined) return
     const key = questionKey(side, Number(question))
     work = { ...work, wrong: work.wrong.includes(key) ? work.wrong.filter((k) => k !== key) : [...work.wrong, key] }
     persist()
@@ -616,12 +640,72 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
 
   const blanks = (): Step[] => steps().filter((s) => !subject.finished(cells[s.side][s.index]!, work.ink[s.side]))
 
+  /** Reads the given questions and marks them. A person can still change any mark. */
+  async function markForMe(asked: Step[]): Promise<void> {
+    const todo = asked.filter((s) => subject.finished(cells[s.side][s.index]!, work.ink[s.side]))
+    const boxes = todo.flatMap((s) => cells[s.side][s.index]!.boxes.map((box, nth) => ({ key: questionKey(s.side, s.index), nth, answer: Number(box.answer), ink: answerInk(work.ink[s.side], box) })))
+    const tell = (note: string) => { reading = note; $('#coach').textContent = note }
+    log('marking', { sheet: id, questions: todo.length, boxes: boxes.length })
+    readerNote = ''
+    reading = 'Getting the reader ready…'
+    draw()
+    try {
+      const seen = await readNumbers(boxes.map((b) => b.ink), (step) => tell('loading' in step
+        ? `Getting the reader ready: ${Math.round(step.loading * 100)}%`
+        : `Reading answer ${Math.min(step.done + 1, boxes.length)} of ${boxes.length}`))
+      const misread: NonNullable<Work['misread']> = {}
+      const wrong = new Set<string>()
+      boxes.forEach(({ key, nth, answer }, i) => {
+        if (seen[i] === answer) return
+        misread[boxKey(key, nth)] = seen[i]!
+        wrong.add(key)
+      })
+      const keys = new Set(todo.map((s) => questionKey(s.side, s.index)))
+      work = { ...work, misread, wrong: [...work.wrong.filter((key) => !keys.has(key)), ...wrong] }
+      log('marked', { sheet: id, misread })
+      readerNote = work.wrong.length ? `${work.wrong.length} to look at. Tap a mark to change it.` : 'All right!'
+      persist()
+    } catch (error) {
+      console.error('[sheets] could not mark', error)
+      chooseReader('off')
+      readerNote = 'This device could not run the reader. Tap any answer that is wrong.'
+    }
+    reading = ''
+    draw()
+  }
+
+  const written = () => SIDES.flatMap((s) => cells[s].map((_, i) => ({ side: s, index: i })))
+  const readerDialog = $<HTMLDialogElement>('#reader-dialog')
+  readerDialog.addEventListener('close', () => {
+    if (readerDialog.returnValue !== 'yes') return
+    chooseReader('on')
+    void markForMe(written())
+  })
+  $('#mark').addEventListener('click', () => {
+    if (reading) {
+      stopReader()
+      chooseReader('off')
+      reading = ''
+      draw()
+    } else if (readerChoice()) {
+      chooseReader('on')
+      void markForMe(written())
+    } else {
+      readerDialog.returnValue = ''
+      readerDialog.showModal()
+    }
+  })
+
   function sendToCheck(): void {
     stopClock()
-    work = { ...work, phase: 'check', wrong: blanks().map((s) => questionKey(s.side, s.index)) }
+    const redone = steps()
+    readerNote = ''
+    work = { ...work, phase: 'check', misread: undefined, wrong: blanks().map((s) => questionKey(s.side, s.index)) }
     log('ready to check', { sheet: id, ms: work.ms, unfinished: work.wrong.length })
     persist()
     moveTo({ side: 'p1', index: 0 })
+    // After a correction, only what was redone is read again, so a person's marks stand.
+    if (marks && readerChoice() === 'on') void markForMe(redone)
   }
 
   const paperDialog = $<HTMLDialogElement>('#paper-dialog')
@@ -671,7 +755,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   })
 
   const onKey = (event: KeyboardEvent) => {
-    if (dialog.open || paperDialog.open) return
+    if (dialog.open || paperDialog.open || readerDialog.open) return
     if ((event.key === ' ' || event.key === 'Enter') && (event.target as Element).matches?.('[data-question]')) {
       event.preventDefault()
       toggleMark(event.target as Element)
@@ -703,6 +787,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   document.addEventListener('visibilitychange', onHide)
   leave = () => {
     hush()
+    if (reading) stopReader()
     onHide()
     stopClock()
     window.removeEventListener('keydown', onKey)

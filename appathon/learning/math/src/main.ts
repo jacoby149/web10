@@ -13,6 +13,7 @@ start({
   layout,
   drawPage,
   sourceOf,
+  numbers: true,
   finished: (cell, strokes) => cell.boxes.every((box) => hasInk(strokes, box)),
   unfinished: (count) => (count === 1 ? 'One question is empty' : `${count} questions are empty`),
   printNote: 'Write the start and finish time on each sheet.',

@@ -31,6 +31,7 @@ h1, h2 { font-family: var(--font-digits); font-weight: 600; letter-spacing: 0; }
 .button.primary:hover { color: var(--color-brand-foreground); background: var(--color-brand-600); }
 .button.quiet { border-color: var(--color-border); background: var(--color-surface); }
 .button.quiet:hover, .icon-button:hover { color: var(--color-foreground); background: var(--color-elevated); }
+.button:disabled { opacity: 0.5; pointer-events: none; }
 .button:active, .icon-button:active { transform: scale(0.97); }
 .icon-button[aria-pressed="true"] { color: var(--color-brand-300); background: var(--color-brand-muted); }
 
@@ -168,7 +169,8 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 #aside :is(.answer-box, .rule, .key-letters, .ghost-letters, .middle-letters, .solid-letters) { display: none; }
 #page:is([data-phase="write"], [data-phase="fix"]) { cursor: crosshair; }
 #ink-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
-#page text.answer { pointer-events: none; fill: var(--right); font-size: 5.5px; font-weight: 600; }
+#page text.answer { pointer-events: none; paint-order: stroke; stroke: var(--paper); stroke-width: 1.6px; fill: var(--right); font-size: 5.5px; font-weight: 600; }
+#page .read-as { fill: var(--wrong); }
 .wrong-ring { fill: none; stroke: var(--wrong); stroke-width: 0.7; stroke-dasharray: 3 2; }
 .wrong-mark { fill: none; stroke: var(--wrong); stroke-width: 1.1; stroke-linecap: round; }
 .right-mark { fill: none; stroke: var(--right); stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
@@ -190,6 +192,7 @@ body[data-view="sheet"] #root { display: flex; height: 100dvh; flex-direction: c
 dialog { width: min(100% - 32px, 400px); padding: 24px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); color: var(--color-foreground); background: var(--color-elevated); box-shadow: var(--shadow-float); }
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }
 dialog h2 { margin-bottom: 8px; font-size: 1.25rem; }
+dialog p + p { margin-top: 8px; }
 dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
 
 /* Print preview */

@@ -26,6 +26,8 @@ export interface Work {
   /** Score at the first check; corrections never change it. */
   first: { right: number; total: number } | null
   history: Attempt[]
+  /** What the device read where that is not the answer, by box, such as `p1-3.0`. `null` is one it could not make out. */
+  misread?: Record<string, number | null>
   /** Being marked from paper, so mistakes are fixed there too. */
   paper?: true
 }

@@ -45,7 +45,8 @@ flowchart LR
   stylus is used, touch no longer draws, so a palm can rest. Phones show one
   question at a time.
 - **Check.** Unfinished questions start out marked. The grown-up taps the others
-  that are wrong. The right answers are shown.
+  that are wrong. The right answers are shown. In Math the device can
+  [mark them first](grading.md).
 - **Fix.** Wrong ones stay ringed. The first-try score does not change. Tests skip
   this step.
 
@@ -58,7 +59,8 @@ It stays sharp at any size and can be cut out box by box for
 ## Saving
 
 Work is in this browser's `localStorage`, one entry per sheet
-(`web10-math:v2:<student>:M2.1-03`). Nothing is sent anywhere. See
+(`web10-math:v2:<student>:M2.1-03`). Nothing is sent anywhere;
+marking downloads its reader but uploads nothing. See
 [students and teachers](students-and-teachers.md).
 
 ## Sheets never change quietly
@@ -80,6 +82,8 @@ version is then ignored instead of landing on different questions.
 | `deal.ts` | Seeded shuffling that covers every item before repeating |
 | `frame.ts` | Corner marks, header, QR code |
 | `ink.ts` | Strokes, erasing, "is there writing here?" |
+| `answer.ts` | Finds the student's answer in a box and frames it for the reader |
+| `reader.ts`, `reader.worker.ts` | Reads handwritten numbers on the device |
 | `students.ts` | Who is learning on this device |
 | `progress.ts` | Checking, next-step advice, saving |
 | `speech.ts` | Reads words aloud with the device's own voice |

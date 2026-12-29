@@ -13,6 +13,8 @@ Nothing here authorizes real children's data or a paid model host.
   packets that print two to a landscape 8.5 × 11 paper.
 - [✓ 6.88.0] **MATH-4 Arithmetic:** Units M5 to M10, adding to long division.
 - [✓ 6.88.0] **LEARN-5 One app:** students, paper results and progress, on one device.
+- [✓ 6.89.0] **MATH-5a Marking on the device:** Math written on screen is read and marked
+  on the student's own device. See [grading](grading.md).
 
 ## Next
 
@@ -22,7 +24,7 @@ Nothing here authorizes real children's data or a paid model host.
   See [students and teachers](students-and-teachers.md).
 - [ ] **READ-2 Sounds:** record letter sounds. Done when every R1 and R2 sheet works
   without a grown-up saying the sound first.
-- [ ] **TRY-1 A real trial:** one printer, one tablet with a stylus, one child.
+- [ ] **TRY-1 A real trial:** the reader on a real phone and a child's writing, one printer, one tablet with a stylus, one child.
   Needed before the page layout and test rules are treated as final.
 
 ## Later
@@ -30,8 +32,7 @@ Nothing here authorizes real children's data or a paid model host.
 - [ ] **LEARN-3 Second test versions,** so a retake asks different questions.
 - [ ] **MATH-3 Linked accounts:** parents, students and co-teachers.
 - [ ] **MATH-7 Unit M0:** counting pictures and writing digits.
-- [ ] **MATH-5 Grading:** the handwriting test first. See [grading](grading.md). It can
-  run alongside MATH-2.
+- [ ] **MATH-5b Marking from photos:** paper sheets, using the phone's camera.
 - [ ] **MATH-6 Units M11 and up.**
 - [ ] **READ-3 Units R4 and R5,** after READ-2.
 - [ ] **READ-4 Units R6 to R8,** then R0.

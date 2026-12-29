@@ -56,6 +56,7 @@ shelved, not an active execution queue. See the
 - [✓ 6.86.0 live] **APPATHON-LEARNING** — web10 Learning (`appathon/learning/`, `learning.web10.app`): Math units M1–M4 and Reading units R1–R3 as sheets to print or write on, the whole curriculum on show, aptitude tests and unit tests. Our own curriculum and content. Browser storage only, zero `api/` changes (D60). [Knowledge base](../learning/README.md), [roadmap](../learning/roadmap.md).
 - [✓ 6.87.0] **APPATHON-LEARNING-PRINT** — LEARN-4 in the [roadmap](../learning/roadmap.md): about 600 Math and 200 Reading sheets again, and packets that print two to a landscape 8.5 × 11 paper, both sides.
 - [✓ 6.88.0] **APPATHON-MATH-ARITHMETIC** — MATH-4 and LEARN-5 in the [roadmap](../learning/roadmap.md): Units M5–M10 (adding to long division), and students, paper results and progress in the one Learning app.
+- [✓ 6.89.0] **APPATHON-MATH-MARKING** — MATH-5a in the [roadmap](../learning/roadmap.md): finished Math sheets written on screen are read by LFM3-VL-2B and marked on the student's own device. [Measurements](../learning/grading.md).
 - [ ] **APPATHON-LEARNING-SYNC** — MATH-2 in the [roadmap](../learning/roadmap.md): save students and results on web10 from the same app. Acceptance: a student can switch devices without losing anything, and one family cannot read another's records.
 - [ ] **APPATHON-READING-SOUNDS** — READ-2 in the [roadmap](../learning/roadmap.md): recorded letter sounds. Acceptance: every R1 and R2 sheet can be used without a grown-up saying the sound first.
 
