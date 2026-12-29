@@ -1,4 +1,5 @@
 import { DriveEmbed, driveFile } from '@web10/discover/drive-embed';
+import { AppathonEmbed, parseAppathonLink } from '@web10/discover/appathon-embed';
 import { ReliableImage } from '@web10/discover/image';
 import { useEffect, useRef, useState } from 'react';
 import { Play, ExternalLink } from 'lucide-react';
@@ -477,8 +478,11 @@ export function TextWithLinks({
     if (link.embed) {
       const isEmbed = isEmbeddable(link.embed);
       const drive = driveFile(link.embed.url);
+      const appathon = parseAppathonLink(link.embed.url);
       if (drive) {
         parts.push(<DriveEmbed key={`drive-${idx}`} file={drive} />);
+      } else if (appathon) {
+        parts.push(<AppathonEmbed key={`appathon-${idx}`} link={appathon} />);
       } else if (isEmbed) {
         parts.push(
           <div key={`embed-${idx}`} className="my-2">

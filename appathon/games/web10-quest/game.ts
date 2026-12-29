@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import { createCloud, type CloudStatus, type ConflictChoice, type ShareState, type SharedWorld } from './cloud'
 import {
   BIOME_NAMES,
@@ -170,6 +171,30 @@ const atlas = getAtlas()
 
 let visiting: { docId: string; owner: string } | null = visitDocId ? { docId: visitDocId, owner: '' } : null
 let visitReady = false
+
+registerShareProvider(() => {
+  const docId = visiting?.docId || shareState?.docId || null
+  const url = docId ? visitLinkFor(docId) : location.href.split('#')[0]!
+  const heroLabel = state.heroClass === 'alien' ? 'Alien' : 'Ranger'
+  const hasProgress = state.clearedDungeonIds.size > 0 || state.level > 1 || state.kills > 0
+  return {
+    title: visiting
+      ? `World by @${visiting.owner.replace(/^@/, '') || 'player'} · Web10 Quest`
+      : hasProgress
+        ? `Lv.${state.level} ${heroLabel} · World ${state.worldTier} · Web10 Quest`
+        : 'Web10 Quest',
+    description: visiting
+      ? 'Walk through this shared pixel adventure world read-only.'
+      : `World ${state.worldTier} · ${state.clearedDungeonIds.size}/8 Vaults cleared · ${state.kills} KO.`,
+    url,
+    text: visiting
+      ? `Exploring @${visiting.owner.replace(/^@/, '') || 'a friend'}'s shared world in Web10 Quest!`
+      : hasProgress
+        ? `Lv.${state.level} ${heroLabel} in World ${state.worldTier} (${state.clearedDungeonIds.size}/8 Vaults cleared) in Web10 Quest!`
+        : 'Playing Web10 Quest on web10 games!',
+    liveLabel: 'Live world view',
+  }
+})
 let shareState: ShareState | null = null
 let shareBusy = false
 let shareLinkPending: boolean | null = null

@@ -30,12 +30,14 @@ in `../shared/`; each game's rules and state stay in its own folder.
     shareable `?size=&seed=` links, and timed leaderboards per size.
 14. **Sky Flap** — crisp one-tap endless flight through painted sky pillars with forgiving hitboxes,
     in-world personal best marker, morning-to-sunset-to-starlight sky cycle, Web Audio synth, and instant retries.
-15. **2048** — warm ceramic tile-merging classic in **4×4** and **5×5** modes (`?size=4|5`) with smooth
-    sliding transitions, swipe/keyboard controls, unranked Undo, win/keep-going flow, and per-size leaderboards.
+15. **2048** — warm ceramic tile-merging classic in **4×4** and **5×5** modes (`?size=4|5`) with full
+    slide-to-merge ghost collisions, tile-scaled pop/gleam feedback, subtle board recoil, swipe/keyboard controls,
+    unranked Undo, win/keep-going flow, and per-size leaderboards.
 16. **Stack** — minimalist isometric one-tap tower slicer with generous perfect-alignment snapping,
     streak-based slab growth, tumbling sliced overhangs, shifting pastel skies, and zoom-out tower reveal.
 17. **Web10 Blocks** — lacquered `8×8` polyomino tray puzzle with touch-offset drag-and-drop, tap-to-place
-    and keyboard support, live clear-line preview glow, combo multipliers, and shattering clear particles.
+    and keyboard support, calm snapped placement (no distracting clear-line preview glow), rippling
+    line-clear sweeps with color-matched jewel shatter, damped board thump, and staggered tray refills.
 
 The separate [`../art/`](../art/) lane holds Voxel Painter, Painter Studio, and
 generative Art Toys. Voxel Painter is a creation tool; Web10 Worlds is the game.

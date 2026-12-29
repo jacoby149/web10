@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   COLUMN_COUNT, DANGER_ROWS, ROW_COUNT, colorsOnBoard, createInitialTurnState, doomLimitFor, lowestOccupiedRow, matchingCluster,
   nearestLandingCell, placeBubble, resolveTurn,
@@ -12,6 +13,25 @@ interface Banner { text: string; age: number; duration: number }
 const $ = <T extends Element>(selector: string): T => document.querySelector<T>(selector)!
 const canvas = $<HTMLCanvasElement>('#bubble-canvas')
 const scoreValue = $<HTMLElement>('#score-value')
+
+registerShareProvider(() => {
+  const modeLabel = state.mode === 'waves' ? 'Waves' : 'Ceiling'
+  const stageWord = state.mode === 'waves' ? 'Wave' : 'Level'
+  const url = new URL(location.pathname, location.origin)
+  if (state.mode === 'waves') url.searchParams.set('mode', 'waves')
+  const hasScore = state.score > 0
+  return {
+    title: hasScore ? `${state.score.toLocaleString()} pts · Bubble Shooter` : `Bubble Shooter (${modeLabel})`,
+    description: hasScore
+      ? `${modeLabel} mode · ${stageWord} ${state.stage} · ${state.shots} shots`
+      : `Aim, pop, and clear bubbles in ${modeLabel} mode.`,
+    url: url.href,
+    text: hasScore
+      ? `Scored ${state.score.toLocaleString()} (${modeLabel} ${stageWord} ${state.stage}) in Bubble Shooter on web10!`
+      : `Playing Bubble Shooter (${modeLabel}) on web10 games!`,
+    liveLabel: hasScore ? 'My board' : undefined,
+  }
+})
 const stageLabel = $<HTMLElement>('#stage-label')
 const stageValue = $<HTMLElement>('#stage-value')
 const shotsValue = $<HTMLElement>('#shots-value')

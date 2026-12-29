@@ -10,8 +10,8 @@ const root = fileURLToPath(new URL('.', import.meta.url))
 const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
 const gameContracts = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'bubble-shooter', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
-const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
-const learningStoreAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']
+const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og-image.png']
+const learningStoreAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
 const rootBrandAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
 
 export default defineConfig({
@@ -104,11 +104,26 @@ export default defineConfig({
         fileName: 'art/icon.svg',
         source: readFileSync(resolve(root, 'art/icon.svg')),
       })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'art/og-image.png',
+        source: readFileSync(resolve(root, 'art/og-image.png')),
+      })
+      this.emitFile({
+        type: 'asset',
+        fileName: 'hubs/og-image.png',
+        source: readFileSync(resolve(root, 'hubs/og-image.png')),
+      })
       for (const hub of hubs) {
         this.emitFile({
           type: 'asset',
           fileName: `hubs/${hub}/assistant-contract.json`,
           source: readFileSync(resolve(root, `hubs/${hub}/assistant-contract.json`)),
+        })
+        this.emitFile({
+          type: 'asset',
+          fileName: `hubs/${hub}/og-image.png`,
+          source: readFileSync(resolve(root, `hubs/${hub}/og-image.png`)),
         })
       }
       for (const game of gameContracts) {

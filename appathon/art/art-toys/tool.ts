@@ -1,5 +1,6 @@
 import { canvasToThumb, registerGalleryAdapter } from '../../shared/gallery'
 import '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   isToyMode, spawnParticles, stepParticles, symmetricPoints, waveAmplitude,
   type FlowParticle, type Ripple, type ToyMode,
@@ -228,3 +229,15 @@ resize()
 sync()
 window.requestAnimationFrame(frame)
 console.info('[art-toys] ready', { mode, seed })
+registerShareProvider(() => {
+  const modeLabel = mode === 'kaleidoscope' ? 'Kaleidoscope' : mode === 'flow' ? 'Flow Field' : 'Waves'
+  const url = new URL(location.pathname, location.origin)
+  url.searchParams.set('mode', mode)
+  return {
+    title: `${modeLabel} · Art Toys`,
+    description: `Generative ${modeLabel} art made on web10 art.`,
+    url: url.href,
+    text: `Check out what I made with ${modeLabel} in Art Toys on web10!`,
+    liveLabel: modeLabel,
+  }
+})

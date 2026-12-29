@@ -276,6 +276,46 @@ dialog .warp-form .btn { flex: none; }
 .toggles { display: grid; gap: 6px; margin-bottom: 12px; }
 .toggles .open { margin-bottom: 0; }
 body[data-screenshot] .bar, body[data-screenshot] .hud, body[data-screenshot] .names, body[data-screenshot] .chat-hud { display: none; }
+body[data-embed="1"] .bar,
+body[data-embed="1"] .title,
+body[data-embed="1"] .hud,
+body[data-embed="1"] .names,
+body[data-embed="1"] .chat-hud,
+body[data-embed="1"]::before { display: none !important; }
+.embed-badge {
+  position: fixed;
+  z-index: 5;
+  inset: auto 12px 12px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 10px;
+  background: rgb(16 26 60 / 0.78);
+  color: var(--paper);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.embed-info { display: grid; min-width: 0; gap: 1px; }
+.embed-info strong { font-size: 14px; font-weight: 800; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.embed-info span { font-size: 12px; opacity: 0.78; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.embed-info span:empty { display: none; }
+.embed-badge a {
+  flex: none;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 13px;
+  border-radius: 6px;
+  background: var(--sun);
+  color: var(--night);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.embed-badge a:hover { filter: brightness(1.06); }
 .shot-back {
   position: fixed;
   z-index: 4;

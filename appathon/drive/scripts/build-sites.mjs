@@ -61,6 +61,7 @@ copyPage('drive', 'drive/index.html')
 const driveIndex = absolutizeDriveHtml(readFileSync(join(dist, 'drive/index.html'), 'utf8'))
 text('drive', 'index.html', driveIndex)
 text('drive', 'drive/index.html', driveIndex)
+if (existsSync(join(dist, 'drive/og-image.png'))) cpSync(join(dist, 'drive/og-image.png'), join(out, 'drive/og-image.png'))
 mkdirSync(join(out, 'drive/assets'), { recursive: true })
 text('drive', 'assets/404.html', '<!doctype html><title>Not found</title><p>Asset not found.</p>\n')
 text('drive', '_headers', `/*
@@ -73,6 +74,14 @@ text('drive', '_headers', `/*
 
 /drive/icon*
   Access-Control-Allow-Origin: *
+
+/og-image.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/drive/og-image.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
 
 /drive/assistant-contract.json
   Access-Control-Allow-Origin: *

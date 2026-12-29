@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   SUN_R,
   WORLD_H,
@@ -35,6 +36,24 @@ const bestByMode = new Map<string, number>()
 let soundEnabled = true
 let audioCtx: AudioContext | null = null
 let state: MathRunState = createInitialState({ focusTable: initialTable })
+
+registerShareProvider(() => {
+  const tableLabel = state.focusTable !== null ? `${state.focusTable}× table` : 'Mixed tables'
+  const url = new URL(location.pathname, location.origin)
+  if (state.focusTable !== null) url.searchParams.set('table', String(state.focusTable))
+  const hasScore = state.score > 0
+  return {
+    title: hasScore ? `${state.score.toLocaleString()} pts · Math Run (${tableLabel})` : `Math Run (${tableLabel})`,
+    description: hasScore
+      ? `Best streak ${state.bestStreak}× · ${state.blocksVisited} grids cleared (${tableLabel})`
+      : `Run across tiled multiplication rectangles (${tableLabel}).`,
+    url: url.href,
+    text: hasScore
+      ? `Scored ${state.score.toLocaleString()} with a ${state.bestStreak}× streak in Math Run (${tableLabel}) on web10!`
+      : `Practicing ${tableLabel} in Math Run on web10 games!`,
+    liveLabel: hasScore ? 'My run' : undefined,
+  }
+})
 
 function playChime(freq: number, dur = 0.12, type: OscillatorType = 'triangle', vol = 0.06): void {
   if (!soundEnabled) return

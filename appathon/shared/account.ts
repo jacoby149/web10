@@ -531,6 +531,7 @@ let mountedInstances = new WeakSet<Element>()
 
 export function initAccountButton(options: AccountButtonOptions = {}): (() => void) | null {
   if (typeof document === 'undefined') return null
+  if (new URLSearchParams(location.search).get('embed') === '1') return null
   const host = typeof options.mount === 'string'
     ? document.querySelector(options.mount)
     : options.mount ?? defaultMountTarget()

@@ -1,5 +1,6 @@
 import { onAccountChange } from '../../shared/account'
 import { ask, dialogOpen } from '../../shared/play'
+import { cleanShareUrl, openShareDialog, registerShareProvider } from '../../shared/share'
 import { normalizeUsername } from '../../shared/username'
 import { readTokenFromCookie } from '../../shared/web10-sdk'
 import { BLOCKS, BLOSSOM, BRICK, GLASS, GRASS, LAMP, LOG, PLANKS, PLANT, PLASTER, SOLID, STONE, WATER } from './blocks'
@@ -1120,6 +1121,11 @@ $('#resume-game').addEventListener('click', () => {
   pauseDialog.close()
   if (playing && !uiOpen()) { canvas.focus({ preventScroll: true }); capture() }
 })
+$('#pause-share').addEventListener('click', () => {
+  pauseDialog.returnValue = 'nav'
+  pauseDialog.close()
+  void openShareDialog()
+})
 $('#pause-screenshot').addEventListener('click', () => {
   pauseDialog.returnValue = 'nav'
   pauseDialog.close()
@@ -2199,6 +2205,10 @@ $('#copy-link').addEventListener('click', async ({ currentTarget }) => {
   const button = currentTarget as HTMLElement, link = `${location.origin}${location.pathname}?join=${joinCode(online.net!.gid)}`
   try { await navigator.clipboard.writeText(link); button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy link' }, 2000) } catch { trouble.textContent = link }
 })
+$('#invite-share').addEventListener('click', () => {
+  inviteDialog.close()
+  void openShareDialog()
+})
 $('#invite-done').addEventListener('click', () => inviteDialog.close())
 
 $('#save-file').addEventListener('click', () => { download(new Blob([JSON.stringify(world.serialize())], { type: 'application/json' }), fileName('json')); fileStatus.textContent = 'Saved.' })
@@ -2414,7 +2424,62 @@ function start(): void {
 canvas.addEventListener('webglcontextlost', (event) => { event.preventDefault(); pause() })
 canvas.addEventListener('webglcontextrestored', () => { start(); ghostKey = ''; redrawAll() })
 
+const isEmbed = new URLSearchParams(location.search).get('embed') === '1'
+const embedBadge = $<HTMLElement>('#embed-badge')
+const embedTitleEl = $<HTMLElement>('#embed-title')
+const embedMetaEl = $<HTMLElement>('#embed-meta')
+const embedOpenEl = $<HTMLAnchorElement>('#embed-open')
+
+function currentWorldShareUrl(): string {
+  if (online.net?.gid) {
+    return `${location.origin}${location.pathname}?join=${joinCode(online.net.gid)}`
+  }
+  const explicitSeed = world.seed !== store.seedFromName(title)
+  const params = new URLSearchParams({ world: title })
+  if (explicitSeed) params.set('seed', String(world.seed))
+  return `${location.origin}${location.pathname}?${params.toString()}`
+}
+
+function syncEmbedBadge(): void {
+  if (!isEmbed) return
+  embedBadge.hidden = false
+  embedTitleEl.textContent = online.card?.name || title || 'Web10 Worlds'
+  embedMetaEl.textContent = online.card?.owner
+    ? `by @${online.card.owner}`
+    : online.net?.gid
+      ? `by @${ownerOf(online.net.gid)}`
+      : `Seed ${world.seed}`
+  embedOpenEl.href = cleanShareUrl(currentWorldShareUrl())
+}
+
+registerShareProvider(() => {
+  const worldName = online.card?.name || title || 'My world'
+  const url = currentWorldShareUrl()
+  const owner = online.card?.owner || (online.net?.gid ? ownerOf(online.net.gid) : '')
+  return {
+    title: `${worldName} · Web10 Worlds`,
+    description: owner ? `Explore @${owner}'s world in Web10 Worlds.` : 'An endless world of biomes, blocks, and eight wands.',
+    url,
+    text: `Check out my world "${worldName}" in Web10 Worlds!`,
+    fileName: `${fileName('png')}`,
+    liveLabel: 'Live world snapshot',
+    captureImage: () => new Promise<Blob | null>((resolve) => {
+      try {
+        draw(true)
+        canvas.toBlob((blob) => {
+          if (blob && blob.size > 0) { resolve(blob); return }
+          resolve(null)
+        }, 'image/png')
+      } catch (err) {
+        console.warn('[worlds] share snapshot failed', err)
+        resolve(null)
+      }
+    }),
+  }
+})
+
 page.toggleAttribute('data-touch', touch)
+if (isEmbed) page.dataset.embed = '1'
 const arrived = location.href
 start()
 const invitation = invitedTo()
@@ -2423,6 +2488,7 @@ const bootAccount = bootHint ? `${bootHint.provider}/${bootHint.username}` : nul
 const last: store.Listing | undefined = storage ? store.list(storage).find((item) => !item.retired && (!item.account || !bootAccount || item.account === bootAccount)) : undefined
 const fresh = !invitation && !fromUrl() && !last ? store.pickWorldName([]) : ''
 enter({ ...(invitation ? { seed: randomSeed(), slot: 'waiting' } : fromUrl() ?? (last ? { seed: last.seed, slot: last.slot } : { name: fresh, seed: store.seedFromName(fresh) })), hour: hourInUrl() })
+syncEmbedBadge()
 drawBar()
 requestAnimationFrame((now) => { before = now; tick(now) })
 let watchedAuthKey = bootAccount
@@ -2435,6 +2501,7 @@ onAccountChange(({ user }) => {
     const gid = invitedTo()
     if (gid) await answerInvite(gid)
     else await settleIn()
+    syncEmbedBadge()
     refresh()
   })()
 })
@@ -2447,5 +2514,6 @@ void (async () => {
   }
   if (invitation) await answerInvite(invitation)
   await settleIn()
+  syncEmbedBadge()
   syncPanel()
 })()
