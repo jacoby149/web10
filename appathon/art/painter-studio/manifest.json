@@ -2,6 +2,10 @@
   "name": "Painter · web10 art",
   "short_name": "Painter",
   "description": "A sheet of paper and a tray of paint.",
+  "categories": [
+    "art",
+    "drawing"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#d8c3a0",

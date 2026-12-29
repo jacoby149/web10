@@ -9,20 +9,19 @@ import BrandLogo from './BrandLogo'
 import NavbarGlass from './NavbarGlass'
 
 const navItems = [
-  { path: '/', label: 'Home' },
-  { path: '/app-store', label: 'App Store' },
-  { path: '/freedom', label: 'Freedom' },
+  { path: '/', label: 'Apps' },
+  { path: '/revolution', label: 'The Revolution' },
   { path: '/docs', label: 'Docs' },
-  { path: '/appearance', label: 'Appearance' },
 ]
 
 function Navbar() {
   const location = useLocation()
-  const classic = location.pathname === '/'
+  const classic = location.pathname === '/revolution'
+  const store = location.pathname === '/' || location.pathname.startsWith('/app-store')
   const [mobileOpen, setMobileOpen] = useState(false)
-  const isActive = (path: string) => location.pathname === path ||
-    (path !== '/' && location.pathname.startsWith(`${path}/`))
-  const sharedBar = navItems.some(item => isActive(item.path))
+  const isActive = (path: string) => path === '/' ? store :
+    location.pathname === path || location.pathname.startsWith(`${path}/`)
+  const sharedBar = navItems.some(item => isActive(item.path)) || ['/freedom', '/appearance'].includes(location.pathname)
 
   return (
     <nav
@@ -30,7 +29,7 @@ function Navbar() {
       role="navigation"
       aria-label="main navigation"
       data-menu-open={mobileOpen}
-      data-home={classic || undefined}
+      data-home={classic || store || undefined}
     >
       <NavbarGlass enabled={sharedBar} />
       <div className="marketing-nav-controls mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">

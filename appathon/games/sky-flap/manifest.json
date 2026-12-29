@@ -2,6 +2,10 @@
   "name": "Sky Flap · web10 games",
   "short_name": "Sky Flap",
   "description": "One-tap arcade flight through painted sky pillars with forgiving hitboxes and instant retries.",
+  "categories": [
+    "games",
+    "arcade"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#3ea8e8",

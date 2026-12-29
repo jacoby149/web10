@@ -1,708 +1,170 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import '@testing-library/jest-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import '@testing-library/jest-dom'
+import App from '../App'
+import { firstPartyKey, normalizeTags, toStoreApp } from '../lib/store'
 
-vi.mock('lucide-react', () => {
-  const icons: Record<string, React.FC<React.SVGProps<SVGSVGElement>>> = {
-    ArrowUpRight: (props) => <svg data-testid="arrow-up-right" {...props} />,
-    Search: (props) => <svg data-testid="search-icon" {...props} />,
-    ChevronDown: (props) => <svg data-testid="chevron-down" {...props} />,
-  };
-  return {
-    ...icons,
-    [Symbol.iterator]: function* () {
-      for (const key of Object.keys(icons)) yield [key, icons[key]];
-    },
-  };
-});
+vi.mock('../lib/analytics', () => ({ trackFunnel: vi.fn() }))
 
-function renderWithRouter(ui: React.ReactNode) {
-  return render(
-    <MemoryRouter>
-      {ui}
-    </MemoryRouter>
-  );
+const GAMES = 'https://games.web10.app/games'
+const registered = (url: string, extra = {}) => ({ url, name: '', description: '', icon_url: '', users_30d: 0, ...extra })
+const LIVE = [
+  registered('https://auth.web10.app/', { users_30d: 10 }),
+  registered('https://social.web10.app/', { users_30d: 2 }),
+  registered('https://drive.web10.app/drive/', { users_30d: 4 }),
+  registered('https://ink.web10.app/ink/'),
+  registered(`${GAMES}/web10-worlds/`, { name: 'Web10 Worlds' }),
+  registered(`${GAMES}/tetris/`, { name: 'Tetris' }),
+  registered(`${GAMES}/dreamcast-rpg/`, { name: 'DreamCast RPG' }),
+  registered('https://recipes.example/', { name: 'Recipe Box', description: 'Save what you cook' }),
+  registered('http://dev-only.localhost/', { name: 'Local' }),
+]
+
+function node(apps: unknown[], manifests: Record<string, unknown> = {}) {
+  const mock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input))
+    if (url.pathname === '/v3/apps/list') {
+      const { limit, offset } = JSON.parse(String(init?.body))
+      return { ok: true, json: async () => ({ apps: apps.slice(offset, offset + limit), total: apps.length }) }
+    }
+    if (url.pathname === '/pwa_listing') {
+      const manifest = manifests[url.searchParams.get('url')!]
+      return { ok: Boolean(manifest), json: async () => manifest }
+    }
+    return { ok: true, json: async () => ({}) }
+  })
+  vi.stubGlobal('fetch', mock)
+  return mock
 }
 
-describe('AppCard', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+const open = (route = '/') => render(<MemoryRouter initialEntries={[route]}><App /></MemoryRouter>)
+const names = (region: HTMLElement) => within(region).queryAllByTestId('store-app').map((link) => link.textContent)
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
+beforeEach(() => {
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+})
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-  it('renders app name and description', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="A test app description."
-        href="https://test.web10.app"
-        visits={42}
-        size="default"
-      />
-    );
-    expect(screen.getByText('Test App')).toBeInTheDocument();
-    expect(screen.getByText('A test app description.')).toBeInTheDocument();
-  });
+describe('store home page', () => {
+  it('leads with Social, then Ink, Drive and Worlds', async () => {
+    node(LIVE)
+    open()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('web10 social')
+    const picks = await screen.findByRole('group', { name: 'Choose a featured app' })
+    expect(within(picks).getAllByRole('button').map((button) => button.textContent?.replace(/^./, ''))).toEqual(
+      ['web10 social', 'web10 Ink', 'web10 Drive', 'Web10 Worlds'])
+    fireEvent.click(within(picks).getByRole('button', { name: /Worlds/ }))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Web10 Worlds')
+    expect(screen.getByTestId('featured-open')).toHaveAttribute('href', `${GAMES}/web10-worlds/`)
+    expect(screen.getByTestId('featured-open')).toHaveTextContent('Play now')
+  })
 
-  it('browse size renders name and visits but no description', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    render(
-      <AppCard
-        name="Test App"
-        description="Should not appear."
-        href="https://test.web10.app"
-        visits={42}
-        size="browse"
-      />
-    );
-    expect(screen.getByText('Test App')).toBeInTheDocument();
-    expect(screen.getByText('42 visits')).toBeInTheDocument();
-    expect(screen.queryByText('Should not appear.')).not.toBeInTheDocument();
-  });
+  it('opens Social in the same tab', () => {
+    node([])
+    open()
+    expect(screen.getByTestId('featured-open')).not.toHaveAttribute('target')
+  })
 
-  it('renders visit count', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={1234}
-      />
-    );
-    expect(screen.getByText('1,234 visits')).toBeInTheDocument();
-  });
+  it('restores the featured app from the URL', async () => {
+    node(LIVE)
+    open('/?featured=drive%2Fdrive%2F')
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('web10 Drive'))
+  })
 
-  it('renders singular visit', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={1}
-      />
-    );
-    expect(screen.getByText('1 visit')).toBeInTheDocument();
-  });
+  it('shows only apps this node approved', async () => {
+    node([registered('https://ink.web10.app/ink/')])
+    open()
+    const shelf = await screen.findByRole('region', { name: 'Get something done' })
+    expect(names(shelf)).toHaveLength(1)
+    expect(screen.queryByText('Web10 Worlds')).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Play and make' })).not.toBeInTheDocument()
+  })
 
-  it('does not render visits when undefined', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-      />
-    );
-    expect(screen.queryByText(/visit/)).not.toBeInTheDocument();
-  });
+  it('lists other approved apps, without local hosts or renamed copies', async () => {
+    node(LIVE)
+    open()
+    const more = await screen.findByRole('region', { name: 'More apps' })
+    expect(within(more).getByText('Recipe Box')).toBeInTheDocument()
+    expect(names(more)).toHaveLength(1)
+    expect(screen.queryByText('DreamCast RPG')).not.toBeInTheDocument()
+  })
 
-  it('does not render visits when negative', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={-1}
-      />
-    );
-    expect(screen.queryByText(/visit/)).not.toBeInTheDocument();
-  });
+  it('searches every app, past the first page of results', async () => {
+    const many = Array.from({ length: 120 }, (_, index) => registered(`https://app${index}.example/`, { name: `Sample ${index}` }))
+    const fetchMock = node([...many, registered('https://games.web10.app/art/painter-studio/', { name: 'Painter' })])
+    open('/?q=painter')
+    const results = await screen.findByRole('region', { name: 'Search results' })
+    await waitFor(() => expect(names(results)).toHaveLength(1))
+    expect(within(results).getByRole('link')).toHaveTextContent('A sheet of paper and a tray of paint')
+    expect(fetchMock.mock.calls.filter(([url]) => String(url).includes('/v3/apps/list'))).toHaveLength(2)
+  })
 
-  it('renders flagship badge when flagship is true', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="web10 social"
-        description="The flagship."
-        href="https://social.web10.app"
-        visits={100}
-        flagship
-      />
-    );
-    expect(screen.getByText('Flagship')).toBeInTheDocument();
-  });
+  it('finds apps by tag and says when nothing matches', async () => {
+    node(LIVE)
+    open()
+    const box = screen.getByRole('searchbox', { name: 'Search apps' })
+    fireEvent.change(box, { target: { value: '#puzzle' } })
+    const results = await screen.findByRole('region', { name: 'Search results' })
+    await waitFor(() => expect(within(results).getByRole('link')).toHaveTextContent('Tetris'))
+    fireEvent.change(box, { target: { value: 'zzz' } })
+    expect(within(results).getByText('No apps match “zzz”.')).toBeInTheDocument()
+  })
 
-  it('does not render flagship badge when not flagship', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-      />
-    );
-    expect(screen.queryByText('Flagship')).not.toBeInTheDocument();
-  });
+  it('offers a retry when the list fails, and still shows Social', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')))
+    open()
+    const alert = await screen.findByRole('alert')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('web10 social')
+    node(LIVE)
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('region', { name: 'Play and make' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 
-  it('renders Open link with correct href', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-      />
-    );
-    const openLinks = screen.getAllByText('Open');
-    expect(openLinks.length).toBeGreaterThan(0);
-    const openBtn = openLinks[0].closest('a');
-    expect(openBtn).toHaveAttribute('href', 'https://test.web10.app');
-    expect(openBtn).toHaveAttribute('target', '_blank');
-  });
+  it('sends the old store address home and keeps its query', async () => {
+    node(LIVE)
+    open('/app-store?q=tetris')
+    expect(await screen.findByRole('searchbox', { name: 'Search apps' })).toHaveValue('tetris')
+  })
+})
 
-  it('renders icon image when iconSrc is provided', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-        iconSrc="/brand/icon-192.png"
-      />
-    );
-    const img = screen.getByRole('img');
-    expect(img).toHaveAttribute('src', '/brand/icon-192.png');
-    expect(img).toHaveAttribute('alt', 'Test App');
-  });
+describe('topic pages', () => {
+  it('files an app by the categories in its own manifest', async () => {
+    node(LIVE, { 'https://recipes.example/': { short_name: 'Recipes', categories: ['Productivity', 'food'], icons: [{ src: 'icon.svg', type: 'image/svg+xml' }] } })
+    open('/app-store/topic/work')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Work')
+    expect(await screen.findByText('Recipes')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: '#food' }))
+    expect(names(screen.getByRole('main'))).toHaveLength(1)
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumb' }))
+    expect(crumbs.getByRole('link', { name: 'Work' })).toHaveAttribute('href', '/app-store/topic/work')
+    expect(crumbs.getByText('#food')).toHaveAttribute('aria-current', 'page')
+  })
 
-  it('renders fallback letter when no iconSrc', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-      />
-    );
-    expect(screen.getByText('T')).toBeInTheDocument();
-  });
+  it('handles an unknown topic', () => {
+    node([])
+    open('/app-store/topic/nope')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('There’s no topic here.')
+  })
+})
 
-  it('renders custom iconLetter when provided', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-        iconLetter="X"
-      />
-    );
-    expect(screen.getByText('X')).toBeInTheDocument();
-  });
+describe('listing data', () => {
+  it('cleans tags and limits how many an app can claim', () => {
+    expect(normalizeTags(['#Game', 'game', 'Board Games', '<b>', 7, 'a', 'b', 'c', 'd'])).toEqual(['game', 'board-games', 'a', 'b', 'c'])
+    expect(normalizeTags('game')).toEqual([])
+  })
 
-  it('renders skeleton state', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(<AppCard skeleton name="" description="" href="" />);
-    expect(screen.getByTestId('app-card-skeleton')).toBeInTheDocument();
-  });
+  it('gives first-party art only to first-party hosts', () => {
+    expect(firstPartyKey(`${GAMES}/stack/`)).toBe('games/games/stack/')
+    expect(firstPartyKey('https://games.dev.web10.app/games/stack')).toBe('games/games/stack/')
+    expect(firstPartyKey('https://games.web10.app.evil.example/games/stack/')).toBeUndefined()
+    expect(firstPartyKey('http://games.web10.app/games/stack/')).toBeUndefined()
+  })
 
-  it('skeleton does not render name or description', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(<AppCard skeleton name="Hidden" description="Hidden" href="" />);
-    expect(screen.queryByText('Hidden')).not.toBeInTheDocument();
-  });
-
-  it('accepts data-testid', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-        data-testid="my-app-card"
-      />
-    );
-    expect(screen.getByTestId('my-app-card')).toBeInTheDocument();
-  });
-
-  it('navigates to product page when appId is provided (D52: the app URL is the key)', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-        appId="https://test.web10.app/"
-      />
-    );
-    const card = screen.getByTestId('app-card');
-    expect(card).toHaveAttribute('href', '/app-store/app/https%3A%2F%2Ftest.web10.app%2F');
-  });
-
-  it('opens externally when no appId is provided', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://test.web10.app"
-        visits={10}
-      />
-    );
-    const card = screen.getByTestId('app-card');
-    expect(card).toHaveAttribute('href', 'https://test.web10.app');
-    expect(card).toHaveAttribute('target', '_blank');
-  });
-
-  it('renders plug size with appId', async () => {
-    const { AppCard } = await import('@/components/AppCard');
-    renderWithRouter(
-      <AppCard
-        name="Test App"
-        description="Desc"
-        href="https://plug.web10.app"
-        visits={10}
-        size="plug"
-        badge="Flagship"
-        appId="https://plug.web10.app/"
-      />
-    );
-    const card = screen.getByTestId('app-card');
-    expect(card).toHaveAttribute('href', '/app-store/app/https%3A%2F%2Fplug.web10.app%2F');
-    expect(screen.getByText('Flagship')).toBeInTheDocument();
-  });
-});
-
-describe('AppStore page', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.stubGlobal('open', vi.fn());
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('offline'))));
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('renders the headline', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    expect(
-      screen.getByText('Apps that run on data you own.')
-    ).toBeInTheDocument();
-  });
-
-  it('renders the App Store badge', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    expect(screen.getByText('The web10 App Store')).toBeInTheDocument();
-  });
-
-  it('renders the subtitle about sorting by active users', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    expect(
-      screen.getByText(/Sorted by active users/)
-    ).toBeInTheDocument();
-  });
-
-  it('renders skeleton cards while loading', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    const skeletons = screen.getAllByTestId(/browse-card-skeleton/);
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
-
-  it('renders first-party apps when API is unreachable', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      // web10 social appears in the plug slot (flagship), linking to its
-      // product page (D52) — not straight to the app.
-      expect(screen.getByTestId('plug-slot-0')).toHaveAttribute(
-        'href',
-        `/app-store/app/${encodeURIComponent('https://social.web10.app')}`
-      );
-    });
-    expect(screen.queryByTestId('plug-slot-1')).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('plug-slot-0')).getByRole('img', { name: 'web10 social' }))
-      .toHaveAttribute('src', '/brand/social-app-icon.png');
-    expect(within(screen.getByTestId('browse-section')).getByRole('img', { name: 'web10 hub' }))
-      .toHaveAttribute('src', '/brand/icon-192.png');
-  });
-
-  it('lists web10 hub as a normal searchable app, not a featured slot', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    const browse = within(screen.getByTestId('browse-section'));
-    const card = await browse.findByRole('link', { name: /web10 hub/i });
-    expect(card).toHaveAttribute('href', 'https://auth.web10.app');
-    expect(card).toHaveTextContent('0 users · 30d');
-    expect(screen.queryByTestId('plug-slot-1')).not.toBeInTheDocument();
-    fireEvent.change(browse.getByRole('textbox', { name: 'Search apps' }), { target: { value: 'Hub' } });
-    expect(browse.getAllByRole('link')).toEqual([card]);
-  });
-
-  it('shows one Hub browse card with its real user count and product link', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    const fetchMock = vi.fn((input: any) => {
-      const url = String(input);
-      if (url.includes('/v3/stats')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              users: 3,
-              app_count: 2,
-              active_users: { users_1d: 1, users_30d: 3, users_90d: 3, users_1y: 3 },
-              storage: 1024,
-            }),
-        } as Response);
-      }
-      if (url.includes('/v3/apps/list')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              apps: [
-                {
-                  // The node console (web10 hub) registered itself — the SDK
-                  // auto-ping. Its manifest short_name is "web10 hub".
-                  url: 'https://auth.web10.app/',
-                  name: 'web10 hub',
-                  description: '',
-                  icon_url: '',
-                  screenshots: [],
-                  visits: 3,
-                  users_30d: 3,
-                  review_state: 'approved',
-                  web10apps_post_id: '',
-                },
-              ],
-              total: 1,
-            }),
-        } as Response);
-      }
-      if (url.includes('/pwa_listing')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              name: 'web10 hub',
-              short_name: 'web10 hub',
-              icons: [{ src: 'logo192.png', sizes: '192x192', type: 'image/png' }],
-            }),
-        } as Response);
-      }
-      return Promise.reject(new Error('offline'));
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    renderWithRouter(<AppStore />);
-    const browse = within(screen.getByTestId('browse-section'));
-    await vi.waitFor(() => expect(browse.getByRole('link', { name: /web10 hub/i })).toHaveTextContent('3 users · 30d'));
-    expect(browse.getByRole('link', { name: /web10 hub/i })).toHaveAttribute('href', `/app-store/app/${encodeURIComponent('https://auth.web10.app/')}`);
-    expect(screen.getAllByText('web10 hub').length).toBe(1);
-    expect(screen.queryByTestId('plug-slot-1')).not.toBeInTheDocument();
-  });
-
-  it('does not show a registered copy of the flagship in the grid (no duplicate web10 social)', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    const fetchMock = vi.fn((input: any) => {
-      const url = String(input);
-      if (url.includes('/v3/stats')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              users: 1,
-              app_count: 1,
-              active_users: { users_1d: 1, users_30d: 1, users_90d: 1, users_1y: 1 },
-              storage: 1024,
-            }),
-        } as Response);
-      }
-      if (url.includes('/v3/apps/list')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              apps: [
-                {
-                  // The flagship product, registered at a non-canonical host —
-                  // the exact shape that used to render a second "web10 social".
-                  url: 'https://app.web10.app',
-                  name: 'web10 social',
-                  description: '',
-                  icon_url: '',
-                  screenshots: [],
-                  visits: 1,
-                  users_30d: 1,
-                  review_state: 'approved',
-                  web10apps_post_id: '',
-                },
-              ],
-              total: 1,
-            }),
-        } as Response);
-      }
-      return Promise.reject(new Error('offline'));
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      expect(screen.getByTestId('plug-slot-0')).toBeInTheDocument();
-    });
-    // Exactly one "web10 social" — the flagship plug slot. The registered
-    // copy is deduped from the grid, and the flagship picks up its real count.
-    expect(screen.getAllByText('web10 social').length).toBe(1);
-    expect(screen.getByTestId('plug-slot-0').textContent).toContain('1 users · 30d');
-  });
-
-  it('flagship plug slot shows its real user count when the canonical registration is at its host root', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    const fetchMock = vi.fn((input: any) => {
-      const url = String(input);
-      if (url.includes('/v3/stats')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              users: 5,
-              app_count: 1,
-              active_users: { users_1d: 3, users_30d: 5, users_90d: 5, users_1y: 5 },
-              storage: 1024,
-            }),
-        } as Response);
-      }
-      if (url.includes('/v3/apps/list')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              apps: [
-                {
-                  // The flagship's canonical registration — social.web10.app
-                  // at its root. This is a known-host root, so the grid
-                  // filter drops it from `apps`. Before the fix, the plug
-                  // slot showed 0 users because the `flagship` lookup in
-                  // `firstParty` missed (the filtered `apps` had no entry).
-                  // The fix captures the metric before the filter.
-                  url: 'https://social.web10.app/',
-                  name: 'web10 social',
-                  description: '',
-                  icon_url: '',
-                  screenshots: [],
-                  visits: 21,
-                  users_30d: 5,
-                  review_state: 'approved',
-                  web10apps_post_id: '',
-                },
-              ],
-              total: 1,
-            }),
-        } as Response);
-      }
-      return Promise.reject(new Error('offline'));
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      expect(screen.getByTestId('plug-slot-0')).toBeInTheDocument();
-    });
-    // The plug slot shows the real count (5), not 0.
-    expect(screen.getByTestId('plug-slot-0').textContent).toContain('5 users · 30d');
-    // No duplicate "web10 social" in the grid (the canonical registration
-    // is filtered out, and the plug slot is the only card).
-    expect(screen.getAllByText('web10 social').length).toBe(1);
-  });
-
-  it('first-party apps have correct links', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      expect(screen.getAllByRole('link').length).toBeGreaterThan(0);
-    });
-    const links = screen.getAllByRole('link');
-    const socialLink = links.find(
-      (l) => l.getAttribute('href')?.includes('social.web10')
-    );
-    const authLink = links.find(
-      (l) => l.getAttribute('href')?.includes('auth.web10')
-    );
-    expect(socialLink).toBeTruthy();
-    expect(authLink).toBeTruthy();
-  });
-
-  it('web10 social has flagship badge', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      // Flagship badge appears in the plug slot for web10 social
-      const plugSlot = screen.getByTestId('plug-slot-0');
-      expect(plugSlot.textContent).toContain('Flagship');
-    });
-  });
-
-  it('flagship plug slot links to its product page, not straight to the app (D52)', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      expect(screen.getByTestId('plug-slot-0')).toBeInTheDocument();
-    });
-    // The canonical flagship (social.web10.app at its root) is a known-host
-    // root, so the grid filter drops it from `apps` and no registered copy is
-    // present. The card must still route to the product/review page — keyed on
-    // the canonical origin — instead of opening the app in a new tab.
-    const plugSlot = screen.getByTestId('plug-slot-0');
-    expect(plugSlot).toHaveAttribute(
-      'href',
-      `/app-store/app/${encodeURIComponent('https://social.web10.app')}`
-    );
-    expect(plugSlot).not.toHaveAttribute('target', '_blank');
-  });
-
-  it('flagship plug slot uses the registered copy as the detail key when present', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    const fetchMock = vi.fn((input: any) => {
-      const url = String(input);
-      if (url.includes('/v3/stats')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              users: 1,
-              app_count: 1,
-              active_users: { users_1d: 1, users_30d: 1, users_90d: 1, users_1y: 1 },
-              storage: 1024,
-            }),
-        } as Response);
-      }
-      if (url.includes('/v3/apps/list')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              apps: [
-                {
-                  // The flagship registered at a non-canonical host (a path on
-                  // a known host survives the grid filter) — its url is the
-                  // real detail key and must win over the canonical fallback.
-                  url: 'https://www.web10.app/social/',
-                  name: 'web10 social',
-                  description: '',
-                  icon_url: '',
-                  screenshots: [],
-                  visits: 1,
-                  users_30d: 1,
-                  review_state: 'approved',
-                  web10apps_post_id: '',
-                },
-              ],
-              total: 1,
-            }),
-        } as Response);
-      }
-      return Promise.reject(new Error('offline'));
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      expect(screen.getByTestId('plug-slot-0')).toBeInTheDocument();
-    });
-    const plugSlot = screen.getByTestId('plug-slot-0');
-    expect(plugSlot).toHaveAttribute(
-      'href',
-      `/app-store/app/${encodeURIComponent('https://www.web10.app/social/')}`
-    );
-  });
-
-  it('renders browse search bar', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      expect(screen.getByTestId('browse-search')).toBeInTheDocument();
-    });
-    expect(screen.getByPlaceholderText('Search apps…')).toBeInTheDocument();
-  });
-
-  it('browse section renders', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    render(<AppStore />);
-    await vi.waitFor(() => {
-      expect(screen.getByTestId('browse-section')).toBeInTheDocument();
-    });
-  });
-
-  it('renders a registered app icon from its PWA manifest — SVG preferred over raster', async () => {
-    const { default: AppStore } = await import('@/pages/AppStore');
-    // The demos carry their own icon (icon.svg + 192/512 PNGs for PWA
-    // install). The store picks the SVG — it scales crisply to any card
-    // size — and resolves it against the app's URL.
-    const fetchMock = vi.fn((input: any) => {
-      const url = String(input);
-      if (url.includes('/v3/stats')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              users: 3,
-              app_count: 1,
-              active_users: { users_1d: 1, users_30d: 1, users_90d: 1, users_1y: 1 },
-              storage: 1024,
-            }),
-        } as Response);
-      }
-      if (url.includes('/v3/apps/list')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              apps: [
-                {
-                  url: 'https://www.web10.app/docs/hello/',
-                  name: '',
-                  description: '',
-                  icon_url: '',
-                  screenshots: [],
-                  visits: 5,
-                  users_30d: 5,
-                  review_state: 'approved',
-                  web10apps_post_id: '',
-                },
-              ],
-              total: 1,
-            }),
-        } as Response);
-      }
-      if (url.includes('/pwa_listing')) {
-        return Promise.resolve({
-          ok: true,
-          json: () =>
-            Promise.resolve({
-              name: 'Hello — web10 Demo',
-              short_name: 'Hello',
-              icons: [
-                { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' },
-                { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-                { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-              ],
-            }),
-        } as Response);
-      }
-      return Promise.reject(new Error('offline'));
-    });
-    vi.stubGlobal('fetch', fetchMock);
-    renderWithRouter(<AppStore />);
-    await vi.waitFor(() => {
-      // short_name wins for the card label (constrained display)
-      expect(screen.getByAltText('Hello')).toBeInTheDocument();
-    });
-    const img = screen.getByAltText('Hello');
-    expect(img).toHaveAttribute('src', 'https://www.web10.app/docs/hello/icon.svg');
-  });
-});
+  it('prefers a scalable manifest icon and ignores unsafe ones', () => {
+    const icons = [{ src: 'icon-192.png', sizes: '192x192' }, { src: 'icon.svg', type: 'image/svg+xml' }]
+    expect(toStoreApp(registered('https://a.example/x/'), { icons }).icon).toBe('https://a.example/x/icon.svg')
+    expect(toStoreApp(registered('https://a.example/'), { icons: [{ src: 'javascript:alert(1)' }] }).icon).toBeUndefined()
+  })
+})

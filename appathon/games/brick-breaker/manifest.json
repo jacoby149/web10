@@ -2,6 +2,10 @@
   "name": "Brick Breaker · web10 games",
   "short_name": "Brick Breaker",
   "description": "Three walls of metal. One ball.",
+  "categories": [
+    "games",
+    "arcade"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#060a1c",

@@ -53,7 +53,9 @@ export function analyticsPath(path: string): string {
   if (/^\/messages(?:\/[^/]+)?\/?$/.test(pathname)) return '/messages';
   if (/^\/docs(?:\/[a-z0-9-]+)*\/?$/.test(pathname)) return '/docs';
   if (/^\/(?:trending\/)?(?:posts|people|video|shorts|music)\/?$/.test(pathname)) return pathname.replace(/\/$/, '');
-  if (new Set(['/', '/join', '/freedom', '/everything', '/apps', '/login', '/signup', '/settings', '/saved', '/monetize', '/discover', '/following', '/feed']).has(pathname)) return pathname;
+  if (/^\/app-store\/topic\/[a-z]+\/?$/.test(pathname)) return '/app-store/topic/:topic';
+  if (/^\/app-store\/app\/[^/]+\/?$/.test(pathname)) return '/app-store/app/:id';
+  if (new Set(['/', '/revolution', '/join', '/freedom', '/everything', '/apps', '/login', '/signup', '/settings', '/saved', '/monetize', '/discover', '/following', '/feed']).has(pathname)) return pathname;
   return '/other';
 }
 

@@ -1,9 +1,11 @@
-import { Navigate, Outlet, Routes, Route, useMatch } from 'react-router-dom'
+import { Navigate, Outlet, Routes, Route, useLocation, useMatch } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import { StarsProvider } from './components/GitHubStarsContext'
 import DeployStatus from './components/DeployStatus'
 import SocialRedirect from './pages/SocialRedirect'
-import Home from './pages/Home'
+import StoreLayout from './components/StoreLayout'
+import Revolution from './pages/Revolution'
+import StoreTopic from './pages/StoreTopic'
 import Audience from './pages/Audience'
 import Join from './pages/Join'
 import Docs from './pages/Docs'
@@ -18,6 +20,10 @@ function InteriorLayout() {
   return <div className="interior-theme min-h-[calc(100dvh-4rem)] bg-background"><Outlet /></div>
 }
 
+function StoreRedirect() {
+  return <Navigate to={{ pathname: '/', search: useLocation().search }} replace />
+}
+
 // Marketing explains the product. Social owns discovery (D111).
 function App() {
   const quickLinks = useMatch('/links')
@@ -25,9 +31,14 @@ function App() {
     <StarsProvider>
       {!quickLinks && <Navbar />}
       <Routes>
-        {/* The classic own-your-data landing is primary. The archived
-            creator pitch remains available at /audience. */}
-        <Route path="/" element={<Home />} />
+        {/* The store is the home page; the classic landing is /revolution. */}
+        <Route element={<StoreLayout />}>
+          <Route path="/" element={<AppStore />} />
+          <Route path="/app-store/topic/:topic" element={<StoreTopic />} />
+          <Route path="/app-store/app/:id" element={<AppDetail />} />
+        </Route>
+        <Route path="/app-store" element={<StoreRedirect />} />
+        <Route path="/revolution" element={<Revolution />} />
         <Route path="/audience" element={<Audience />} />
         <Route path="/trending/*" element={<SocialRedirect />} />
         <Route path="/links" element={<Links />} />
@@ -39,8 +50,6 @@ function App() {
           <Route path="/freedom" element={<Freedom />} />
           <Route path="/docs" element={<Docs />} />
           <Route path="/docs/:page" element={<Docs />} />
-          <Route path="/app-store" element={<AppStore />} />
-          <Route path="/app-store/app/:id" element={<AppDetail />} />
         </Route>
 
       </Routes>

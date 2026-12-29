@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
-import Home from './Home'
+import Revolution from './Revolution'
 import { trackFunnel } from '../lib/analytics'
 import { SOCIAL_ORIGIN } from '../lib/origins'
 
@@ -11,7 +11,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 function renderHome(stats: Record<string, unknown> = {}) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => stats }))
   vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }))
-  return act(async () => { render(<Home />) })
+  return act(async () => { render(<Revolution />) })
 }
 
 describe('classic landing (D125)', () => {
@@ -39,8 +39,8 @@ describe('classic landing (D125)', () => {
     await renderHome()
     fireEvent.click(screen.getByRole('link', { name: 'Enter web10 social', exact: true }))
     expect(trackFunnel).toHaveBeenCalledWith('enter_click')
-    // Landing is reported once on mount.
-    expect(trackFunnel).toHaveBeenCalledWith('landing')
+    // The home page reports landings now.
+    expect(trackFunnel).not.toHaveBeenCalledWith('landing')
   })
 
   it('keeps the three original features', async () => {
@@ -78,7 +78,7 @@ describe('classic landing (D125)', () => {
     const pending = new Promise((resolve) => { release = resolve })
     vi.stubGlobal('fetch', vi.fn().mockReturnValue(pending))
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }))
-    await act(async () => { render(<Home />) })
+    await act(async () => { render(<Revolution />) })
 
     // The band paints from the outset — every counter slot with its label...
     const band = screen.getByRole('region', { name: 'Network statistics' })
@@ -105,7 +105,7 @@ describe('classic landing (D125)', () => {
   it('drops the stats band quietly when the node is unreachable', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')))
     vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }))
-    await act(async () => { render(<Home />) })
+    await act(async () => { render(<Revolution />) })
     expect(screen.queryByRole('region', { name: 'Network statistics' })).not.toBeInTheDocument()
     // The hero still stands.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('The web10 Revolution')

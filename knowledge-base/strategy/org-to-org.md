@@ -35,6 +35,23 @@ social experience under their brand, their content policy, their speakers —
 with the network underneath. The DEMO/THEME/TABS kit in `torah-anytime.md`
 is the reusable shape of that onboarding.
 
+## White-label internet, not white-label social media
+
+Operator direction, 28.12.2026:
+
+> we are whitelabel internet / apps. internet your way, how you want it for
+> orgs. alot of orgs do whitelabel social media. there are companies out there.
+> this is whitelabel internet
+
+Circle, Disciple, Mighty Networks and Hivebrite already sell branded
+communities. web10 offers an organization a home page of apps under its own
+brand: social, video, music, files, games and learning, with one account and
+data on a node it controls. Social is the first app, not the whole product.
+
+The home page of each deployment is its app store
+([proposal](app-store-categories.md)). This is positioning and direction. The
+apps are not yet proven on a second node.
+
 ## The network grows node by node, like the old internet
 
 The old internet was a patchwork of organizational homepages — the shul, the

@@ -77,16 +77,23 @@ numbers are consistent by construction — same log, same windows.
 
 ## What the store shows
 
-Two layers:
+The store is the home page of your node's site. It opens on the featured
+apps, then the topics, a search over every app, and shelves of app covers. It
+shows only apps you approved. Localhost URLs are filtered out, because
+`something.localhost` is not a place a visitor can go.
 
-- **Plug slots (curated, above the grid)** — the first-party catalog,
-  hand-picked: the social app (the flagship) and web10 hub (the node
-  console / authenticator). Both show their real user count. The importer
-  is first-party too but a marketing page, so it lives in the grid.
-- **The grid (everything else, sorted by `users_30d`)** — every approved
-  app that isn't a plug slot, paginated 20 at a time. Localhost URLs are
-  filtered out unconditionally — the store is a public surface, and
-  `something.localhost` is not a place a visitor can go.
+Inside a topic, apps with large artwork come first, then the most used.
+
+**Topics and tags come from the app itself.** Add `categories` to your
+`manifest.json`, up to five:
+
+```json
+{ "name": "Recipe Box", "categories": ["productivity", "food"] }
+```
+
+The first one that matches a topic decides where the app is filed: Social,
+Work, Writing, Learning, Art or Games. The rest show as tags people can tap and
+search, like `#food`. An app with no matching topic appears under More apps.
 
 Each app's **name and icon come from its PWA manifest** — the node fetches
 `{app-url}/manifest.json` and proxies it back, so a third-party app shows
@@ -103,7 +110,7 @@ send any link.
 Apps land **pending**. You review them in web10 hub (the node console /
 authenticator, as admin):
 
-- **Approve** — it joins the public grid.
+- **Approve** — it joins the store.
 - **Reject** — it stays out.
 
 That's the whole moderation model: **small node, operator's call.** There's

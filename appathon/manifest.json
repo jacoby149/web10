@@ -2,6 +2,10 @@
   "name": "web10 games",
   "short_name": "Games",
   "description": "Free arcade games and creative tools on web10.",
+  "categories": [
+    "games",
+    "art"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#09090b",

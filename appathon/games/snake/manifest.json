@@ -2,6 +2,10 @@
   "name": "Snake · web10 games",
   "short_name": "Snake",
   "description": "Classic pixel-art Snake on a seamless field, with an optional Bonus mode.",
+  "categories": [
+    "games",
+    "arcade"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0f2111",

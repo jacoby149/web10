@@ -128,6 +128,9 @@ describe('PostHog explicit-capture boundary', () => {
     ['/messages/private-conversation', '/messages'],
     ['/watch/private-post', '/watch/:id'],
     ['/docs/private-query?search=SECRET', '/docs'],
+    ['/app-store/topic/games?tag=private', '/app-store/topic/:topic'],
+    ['/app-store/app/https%3A%2F%2Fprivate.example%2F', '/app-store/app/:id'],
+    ['/revolution', '/revolution'],
     ['/arbitrary-private-content', '/other'],
   ])('templates %s', (path, expected) => {
     expect(analyticsPath(path)).toBe(expected)

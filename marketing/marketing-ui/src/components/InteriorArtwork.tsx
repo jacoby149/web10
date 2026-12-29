@@ -1,19 +1,4 @@
-export type InteriorArtworkKind = 'store' | 'freedom' | 'docs' | 'appearance'
-
-function StoreArtwork() {
-  return <>
-    <path className="intro-art-faint" d="M27 48h306M27 118h306M75 22v142m105-154v152M285 22v142M44 155h68m136 0h68" />
-    <path d="M82 89v14a8 8 0 0 0 8 8h180a8 8 0 0 0 8-8V89M180 80v47" />
-    <rect className="intro-art-face" x="43" y="35" width="78" height="54" rx="6" />
-    <rect className="intro-art-glint" x="137" y="23" width="86" height="57" rx="6" />
-    <rect className="intro-art-face" x="239" y="35" width="78" height="54" rx="6" />
-    <path d="M43 49h78m16-11h86m16 11h78M53 42h2m5 0h2m85-11h2m5 0h2m93 11h2m5 0h2M65 62h34M65 69h25m-25 7h30m181-16v16m-8-12v8m16-11v14m8-9v4" />
-    <path d="M175 48v20l16-10z" />
-    <circle className="intro-art-glint" cx="180" cy="111" r="4" />
-    <rect className="intro-art-glint" x="130" y="127" width="100" height="31" rx="9" />
-    <path d="M175 142.5a6 6 0 1 0-12 0 6 6 0 0 0 12 0zm0 0h24m-5 0v6m-8-6v4M141 142.5h10m58 0h10" />
-  </>
-}
+export type InteriorArtworkKind = 'freedom' | 'docs' | 'appearance'
 
 function FreedomArtwork() {
   return <>
@@ -49,7 +34,7 @@ function AppearanceArtwork() {
   </>
 }
 
-const artwork = { store: StoreArtwork, freedom: FreedomArtwork, docs: DocsArtwork, appearance: AppearanceArtwork }
+const artwork = { freedom: FreedomArtwork, docs: DocsArtwork, appearance: AppearanceArtwork }
 
 export default function InteriorArtwork({ kind }: { kind: InteriorArtworkKind }) {
   const Scene = artwork[kind]

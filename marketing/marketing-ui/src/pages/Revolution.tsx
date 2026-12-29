@@ -5,7 +5,8 @@ import { Button } from '../components/ui/button'
 import { trackFunnel } from '../lib/analytics'
 import { SOCIAL_ORIGIN } from '../lib/origins'
 
-// D125: the classic "web10 Revolution" landing is the marketing page.
+// D125: the classic "web10 Revolution" landing, at /revolution since the
+// store became the home page (D128).
 // Layout and type reference: the 2022 home/ sources at f3d695394.
 // Keep the modern stats endpoint and the single social entry CTA.
 
@@ -283,7 +284,7 @@ function Footer() {
           <a href="/docs/terms" className="hover:text-foreground">Terms</a>
           <a href="/docs/privacy" className="hover:text-foreground">Privacy</a>
           <a href="/docs/sdk" className="hover:text-foreground">SDK</a>
-          <a href="/app-store" className="hover:text-foreground">App Store</a>
+          <a href="/" className="hover:text-foreground">App Store</a>
           <a href={SOCIAL_ORIGIN} className="hover:text-foreground">Sign In</a>
           <a href="https://github.com/jacoby149/web10" className="hover:text-foreground">GitHub</a>
         </div>
@@ -292,10 +293,7 @@ function Footer() {
   )
 }
 
-function Home() {
-  useEffect(() => {
-    trackFunnel('landing')
-  }, [])
+function Revolution() {
   return (
     <div className="classic-surface min-h-screen bg-background">
       <main>
@@ -314,4 +312,4 @@ function Home() {
   )
 }
 
-export default Home
+export default Revolution

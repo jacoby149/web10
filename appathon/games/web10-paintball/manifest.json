@@ -2,6 +2,11 @@
   "name": "web10 paintball · web10 games",
   "short_name": "web10 paintball",
   "description": "Chill paintball for floating shapes. Eight maps, bots, and friends.",
+  "categories": [
+    "games",
+    "action",
+    "multiplayer"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#1d1730",

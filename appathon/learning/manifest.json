@@ -2,6 +2,11 @@
   "name": "web10 Learning",
   "short_name": "Learning",
   "description": "Small-step math and reading sheets to print or write on by hand.",
+  "categories": [
+    "education",
+    "math",
+    "reading"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#09090b",
