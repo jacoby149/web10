@@ -1,3 +1,11 @@
+6.86.3 || 28.12.2026
+fix(appathon): ship **web10 Ink** favicons, `favicon.ico`, and root metadata assets at `https://ink.web10.app/` (`appathon/ink/{favicon.ico,index.html,vite-plugin.ts,scripts/render-brand.mjs,scripts/build-site.mjs}`). Zero `api/` changes (D60).
+- Added a PNG-backed multi-size `favicon.ico` (`16`/`32`/`48`) rendered from `icon.svg`, plus ICO and PNG `<link rel="icon">` fallbacks in `index.html`.
+- Copied `favicon.ico`, `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `og-image.png`, and `manifest.json` to the standalone Pages root (`dist-sites/ink/`) alongside `/ink/`, with CORS/content-type headers in `_headers`, fixing the 404s at `/favicon.ico`, `/og-image.png`, and `/apple-touch-icon.png`.
+- Rewrote Vite's hashed `../assets/manifest-*.json` href in `dist-sites/ink/ink/index.html` back to `./manifest.json` so manifest icon paths resolve cleanly under `/ink/`.
+6.86.2 || 28.12.2026
+fix(appathon): restore **Tetris** (`appathon/games/tetris/`) as originally built before `6.85.0`, per explicit operator decision (`shared/{entries.ts,leaderboard.ts,leaderboard.test.ts}`, `vite.config.ts`, `_redirects`, `e2e/play.pw.ts`, `README.md`, `games/README.md`). Zero `api/` changes (D60); Web10 Quest, Web10 Blocks, Diggity Run, Sky Flap, and Web10 Worlds cleanups from `6.85.0` remain unchanged.
+
 6.86.2 || 28.12.2026
 fix(appathon): restore **Tetris** (`appathon/games/tetris/`) as originally built before `6.85.0`, per explicit operator decision (`shared/{entries.ts,leaderboard.ts,leaderboard.test.ts}`, `vite.config.ts`, `_redirects`, `e2e/play.pw.ts`, `README.md`, `games/README.md`). Zero `api/` changes (D60); Web10 Quest, Web10 Blocks, Diggity Run, Sky Flap, and Web10 Worlds cleanups from `6.85.0` remain unchanged.
 

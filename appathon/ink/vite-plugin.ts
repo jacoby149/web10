@@ -5,6 +5,7 @@ import type { Connect, Plugin } from 'vite'
 
 const types: Record<string, string> = {
   '.html': 'text/html',
+  '.ico': 'image/x-icon',
   '.js': 'text/javascript',
   '.json': 'application/json',
   '.svg': 'image/svg+xml',
@@ -13,6 +14,7 @@ const types: Record<string, string> = {
 
 const STORE_ASSETS = [
   'manifest.json',
+  'favicon.ico',
   'icon.svg',
   'icon-192.png',
   'icon-512.png',
