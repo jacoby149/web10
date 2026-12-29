@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Navigate, Outlet, Routes, Route, useLocation, useMatch } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import { StarsProvider } from './components/GitHubStarsContext'
@@ -24,11 +25,20 @@ function StoreRedirect() {
   return <Navigate to={{ pathname: '/', search: useLocation().search }} replace />
 }
 
+function ScrollToTop() {
+  const { pathname, hash } = useLocation()
+  useEffect(() => {
+    if (!hash) window.scrollTo(0, 0)
+  }, [pathname, hash])
+  return null
+}
+
 // Marketing explains the product. Social owns discovery (D111).
 function App() {
   const quickLinks = useMatch('/links')
   return (
     <StarsProvider>
+      <ScrollToTop />
       {!quickLinks && <Navbar />}
       <Routes>
         {/* The store is the home page; the classic landing is /revolution. */}

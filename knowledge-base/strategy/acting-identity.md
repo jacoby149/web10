@@ -40,7 +40,7 @@ session; being able to read does not authorize the selected group to act there.
 One account can be given permission to act as every other account on its own
 node, so an operator can run a demo from one sign-in.
 
-- **Demo nodes only (6.95.0):** the grant works only while the API runs with
+- **Demo nodes only (6.96.0):** the grant works only while the API runs with
   `ADMIN_ACT_AS_ANYONE=true`. It is off by default and on web10.app. A stored
   grant is kept while the switch is off, but does nothing (D129).
 - **Where it lives:** the `assume_identities` row in `account_properties`, e.g.

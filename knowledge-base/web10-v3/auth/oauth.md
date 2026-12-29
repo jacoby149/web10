@@ -27,7 +27,7 @@ authorize/token endpoints on its own domain.
 | Password login on hub | unchanged | unchanged |
 | "Every post reaches every follower" | unchanged | unchanged |
 
-## How an assistant signs in (6.96.0)
+## How an assistant signs in (6.97.0)
 
 This is the shipped flow; where the 2026-10 design below differs, this wins.
 
@@ -75,7 +75,7 @@ A delegated (OAuth) token is a superset of a normal token. One new claim:
 
 ## What a delegated token can reach
 
-Refused by default (6.94.3). `user()` and `principal()` return 403 for a token
+Refused by default (6.95.1). `user()` and `principal()` return 403 for a token
 with `client_id` unless the endpoint passes `delegated=True`, which is allowed
 only where the app is also limited by its contract. Today: documents, query,
 resumable uploads, the caller's own group list and the people directory. Account

@@ -122,6 +122,41 @@ describe('store home page', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('shows the live network statistics band above the Revolution callout', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = new URL(String(input))
+      if (url.pathname === '/v3/stats') {
+        return { ok: true, json: async () => ({ users: 602, app_count: 25, app_visits: 1621, storage: 35611040679 }) }
+      }
+      if (url.pathname === '/v3/apps/list') {
+        return { ok: true, json: async () => ({ apps: [], total: 0 }) }
+      }
+      return { ok: false, json: async () => ({}) }
+    }))
+    open()
+    const stats = await screen.findByRole('region', { name: 'Network statistics' })
+    await waitFor(() => {
+      expect(stats).toHaveAttribute('aria-busy', 'false')
+      expect(within(stats).getByText('602')).toBeInTheDocument()
+      expect(within(stats).getByText('25')).toBeInTheDocument()
+      expect(within(stats).getByText('1.6K')).toBeInTheDocument()
+      expect(within(stats).getByText('33')).toBeInTheDocument()
+    })
+  })
+
+  it('labels the Revolution link Read Why and scrolls to the top on route change', async () => {
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    node(LIVE)
+    open()
+    scrollTo.mockClear()
+    const link = screen.getByRole('link', { name: 'Read Why', exact: true })
+    expect(link).toHaveAttribute('href', '/revolution')
+    fireEvent.click(link)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('The web10 Revolution')
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+  })
+
   it('sends the old store address home and keeps its query', async () => {
     node(LIVE)
     open('/app-store?q=tetris')
