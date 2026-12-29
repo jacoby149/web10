@@ -91,4 +91,26 @@ describe('Appathon links in web10 Social posts', () => {
     expect(pb?.badge).toBe('Paintball Invite');
     expect(pb?.meta).toBe('@jacob');
   });
+
+  it('supports web10 Ink, web10 Learning (home/math/reading), and legacy game aliases', () => {
+    const ink = parseAppathonLink('https://ink.web10.app/?view=story&id=story12345&author=jacob', 'social.web10.app');
+    expect(ink?.kind).toBe('ink');
+    expect(ink?.badge).toBe('Story');
+    expect(ink?.meta).toBe('@jacob');
+    expect(ink?.previewImage).toBe('https://ink.web10.app/og-image.png');
+
+    const math = parseAppathonLink('https://learning.web10.app/math/', 'social.web10.app');
+    expect(math?.kind).toBe('learning');
+    expect(math?.title).toBe('web10 Math');
+    expect(math?.previewImage).toBe('https://learning.web10.app/math/og-image.png');
+
+    const reading = parseAppathonLink('https://learning.web10.app/reading/', 'social.web10.app');
+    expect(reading?.title).toBe('web10 Reading');
+    expect(reading?.previewImage).toBe('https://learning.web10.app/reading/og-image.png');
+
+    const legacy = parseAppathonLink('https://games.web10.app/games/dreamcast-rpg/?visit=world12345', 'social.web10.app');
+    expect(legacy?.key).toBe('games/web10-quest');
+    expect(legacy?.badge).toBe('Shared Quest');
+    expect(legacy?.previewImage).toBe('https://games.web10.app/games/web10-quest/og-image.png');
+  });
 });

@@ -50,7 +50,7 @@ function hexLuminance(hex) {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
 }
 
-function cardHtml({ title, description, badge, themeColor, coverSvg, codeMark, accent }) {
+function cardHtml({ title, description, badge, themeColor, coverSvg, viewBox = '0 0 200 200', codeMark, accent }) {
   const lum = hexLuminance(themeColor)
   const isLight = lum > 0.45
   const bg = isLight ? themeColor : '#0b0e18'
@@ -63,7 +63,7 @@ function cardHtml({ title, description, badge, themeColor, coverSvg, codeMark, a
   const frameBorder = isLight ? 'rgba(20,23,31,0.12)' : 'rgba(255,255,255,0.16)'
 
   const artMarkup = coverSvg
-    ? `<svg viewBox="0 0 200 200" width="380" height="380" style="display:block;border-radius:30px">${coverSvg}</svg>`
+    ? `<svg viewBox="${escapeAttr(viewBox)}" width="380" height="380" style="display:block;border-radius:30px">${coverSvg}</svg>`
     : `<div class="code-mark" style="background:linear-gradient(135deg, ${accent || '#0467f2'}, rgba(9,9,11,0.85))">${escapeAttr(codeMark || 'W10')}</div>`
 
   return `<!doctype html><html><head><style>
@@ -169,7 +169,7 @@ function cardHtml({ title, description, badge, themeColor, coverSvg, codeMark, a
       <div class="badge"><i></i>${escapeAttr(badge)}</div>
       <h1>${escapeAttr(title)}</h1>
       <p>${escapeAttr(description)}</p>
-      <div class="cta">${escapeAttr(badge.includes('art') ? 'Open tool →' : badge.includes('Drive') ? 'Open Drive →' : badge.includes('hub') ? 'Open hub →' : 'Play now →')}</div>
+      <div class="cta">${escapeAttr(badge.includes('art') ? 'Open tool →' : badge.includes('Drive') ? 'Open Drive →' : badge.includes('Learning') ? 'Start learning →' : badge.includes('hub') ? 'Open hub →' : 'Play now →')}</div>
     </div>
     <div class="art-wrap">${artMarkup}</div>
   </body></html>`
@@ -359,6 +359,39 @@ for (const entry of entries) {
     imageAlt: 'web10 Drive',
   }))
   console.log('og drive/')
+}
+
+// 5. web10 Learning OG cards (home + Math + Reading)
+const LEARNING_ORIGIN = 'https://learning.web10.app'
+for (const item of [
+  { dir: 'learning', url: `${LEARNING_ORIGIN}/`, image: `${LEARNING_ORIGIN}/og-image.png`, title: 'web10 Learning', description: 'Small-step math and reading sheets to print or write on by hand.', badge: 'web10 Learning', accent: '#0467f2' },
+  { dir: 'learning/math', url: `${LEARNING_ORIGIN}/math/`, image: `${LEARNING_ORIGIN}/math/og-image.png`, title: 'web10 Math', description: 'Small-step math sheets to write on or print.', badge: 'web10 Learning', accent: '#0467f2' },
+  { dir: 'learning/reading', url: `${LEARNING_ORIGIN}/reading/`, image: `${LEARNING_ORIGIN}/reading/og-image.png`, title: 'web10 Reading', description: 'Small-step reading and writing sheets to use on screen or print.', badge: 'web10 Learning', accent: '#10b981' },
+]) {
+  const iconSvg = readFileSync(resolve(root, `${item.dir}/icon.svg`), 'utf8')
+  const innerMatch = iconSvg.match(/<svg[^>]*>([\s\S]*)<\/svg>/i)
+  const vbMatch = iconSvg.match(/viewBox="([^"]+)"/i)
+  await page.setContent(cardHtml({
+    title: item.title,
+    description: item.description,
+    badge: item.badge,
+    themeColor: '#09090b',
+    accent: item.accent,
+    viewBox: vbMatch?.[1] ?? '0 0 200 200',
+    coverSvg: innerMatch ? innerMatch[1] : undefined,
+  }))
+  await page.evaluate(() => document.fonts.ready)
+  await page.screenshot({ path: resolve(root, `${item.dir}/og-image.png`) })
+  const indexPath = resolve(root, `${item.dir}/index.html`)
+  writeFileSync(indexPath, upsertSocialMeta(readFileSync(indexPath, 'utf8'), {
+    title: item.title,
+    description: item.description,
+    url: item.url,
+    image: item.image,
+    siteName: 'web10 Learning',
+    imageAlt: item.title,
+  }))
+  console.log(`og ${item.dir}/`)
 }
 
 await browser.close()

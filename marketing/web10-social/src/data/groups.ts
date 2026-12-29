@@ -226,7 +226,8 @@ export async function ensureFollowers(username: string, provider?: string): Prom
         { member_key: username, role: 'owner' },
         { member_key: 'anyone', role: 'reader' },
       ],
-      { tags: [GROUP_TAG.followers] },
+      // Follower lists are public (D80); without this the count cannot be read.
+      { tags: [GROUP_TAG.followers], membership_visibility: 'public' },
     );
     return groupId;
   }

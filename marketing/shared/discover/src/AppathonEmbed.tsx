@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, Gamepad2, Palette, Play, Compass, X } from 'lucide-react';
+import { BookOpen, Compass, ExternalLink, Feather, Gamepad2, Palette, Play, X } from 'lucide-react';
 import { ReliableImage } from './ReliableImage';
 
 export interface AppathonCatalogItem {
@@ -66,7 +66,7 @@ const SAFE_PARAM = /^[A-Za-z0-9_-]{1,24}$/;
 
 export interface AppathonLink {
   key: string;
-  kind: 'games' | 'art' | 'hubs';
+  kind: 'games' | 'art' | 'hubs' | 'ink' | 'learning';
   slug: string;
   title: string;
   description: string;
@@ -78,9 +78,15 @@ export interface AppathonLink {
   previewImage: string;
 }
 
+const LEGACY_SLUGS: Record<string, string> = {
+  'games/dreamcast-rpg': 'games/web10-quest',
+  'games/block-blast': 'games/web10-blocks',
+};
+
 /**
- * Parses a trusted web10 games/art/hubs URL into a rich card/embed descriptor.
- * Only Appathon's own origins qualify: look-alike hosts stay plain links.
+ * Parses a trusted web10 Appathon URL (games, art, hubs, Ink, Learning) into a
+ * rich card/embed descriptor. Only web10's own origins qualify: look-alike
+ * hosts stay plain links.
  */
 export function parseAppathonLink(
   href: string,
@@ -91,18 +97,77 @@ export function parseAppathonLink(
   if (url.username || url.password) return null;
 
   const local = page === 'localhost' || page.endsWith('.localhost') || page === '127.0.0.1';
-  const trusted = url.protocol === 'https:'
-    ? !url.port && ['games.web10.app', 'games.dev.web10.app'].includes(url.hostname)
-    : local && url.protocol === 'http:' && ['games.localhost', 'localhost', '127.0.0.1'].includes(url.hostname);
-  if (!trusted) return null;
+  const host = url.hostname;
+  const trustedProto = url.protocol === 'https:' ? !url.port : local && url.protocol === 'http:';
+  if (!trustedProto) return null;
+
+  // Standalone Ink stories (ink.web10.app)
+  const isInk = (url.protocol === 'https:' && ['ink.web10.app', 'ink.dev.web10.app'].includes(host))
+    || (local && url.protocol === 'http:' && host === 'ink.localhost');
+  if (isInk) {
+    const safeParams = new URLSearchParams();
+    const story = url.searchParams.get('story') || url.searchParams.get('id');
+    const view = url.searchParams.get('view');
+    const author = url.searchParams.get('author');
+    if (view && SAFE_PARAM.test(view)) safeParams.set('view', view);
+    if (story && SAFE_DOC.test(story)) safeParams.set('story', story);
+    if (author && /^[a-z0-9._@-]{1,64}$/i.test(author)) safeParams.set('author', author);
+    const qs = safeParams.toString();
+    const base = `${url.origin}/`;
+    return {
+      key: 'ink',
+      kind: 'ink',
+      slug: 'ink',
+      title: story ? 'Story · web10 Ink' : 'web10 Ink',
+      description: 'Write and publish long-form stories you own on web10.',
+      badge: story ? 'Story' : 'web10 Ink',
+      meta: author ? `@${author.replace(/^@/, '')}` : null,
+      open: qs ? `${base}?${qs}` : base,
+      embed: null,
+      embedLabel: 'Open',
+      previewImage: `${base}og-image.png`,
+    };
+  }
+
+  // Standalone Learning app (learning.web10.app)
+  const isLearning = (url.protocol === 'https:' && ['learning.web10.app', 'learning.dev.web10.app'].includes(host))
+    || (local && url.protocol === 'http:' && host === 'learning.localhost');
+  if (isLearning) {
+    const cleanPath = url.pathname.replace(/\/+$/, '');
+    const sub = cleanPath === '/math' ? 'math' : cleanPath === '/reading' ? 'reading' : '';
+    const base = sub ? `${url.origin}/${sub}/` : `${url.origin}/`;
+    const title = sub === 'math' ? 'web10 Math' : sub === 'reading' ? 'web10 Reading' : 'web10 Learning';
+    const description = sub === 'math'
+      ? 'Small-step math sheets to write on or print.'
+      : sub === 'reading'
+        ? 'Small-step reading and writing sheets to use on screen or print.'
+        : 'Small-step math and reading sheets to print or write on by hand.';
+    return {
+      key: sub ? `learning/${sub}` : 'learning',
+      kind: 'learning',
+      slug: sub || 'learning',
+      title,
+      description,
+      badge: 'web10 Learning',
+      meta: sub ? sub.charAt(0).toUpperCase() + sub.slice(1) : 'Math & Reading',
+      open: base,
+      embed: null,
+      embedLabel: 'Open',
+      previewImage: `${base}og-image.png`,
+    };
+  }
+
+  const isGamesHost = (url.protocol === 'https:' && ['games.web10.app', 'games.dev.web10.app'].includes(host))
+    || (local && url.protocol === 'http:' && ['games.localhost', 'localhost', '127.0.0.1'].includes(host));
+  if (!isGamesHost) return null;
 
   const path = url.pathname.replace(/\/+$/, '');
   const match = /^\/(games|art|hubs)\/([a-z0-9-]+)$/.exec(path);
   if (!match) return null;
 
-  const kind = match[1] as 'games' | 'art' | 'hubs';
-  const slug = match[2]!;
-  const key = `${kind}/${slug}`;
+  const rawKey = `${match[1]}/${match[2]}`;
+  const key = LEGACY_SLUGS[rawKey] ?? rawKey;
+  const [kind, slug] = key.split('/') as ['games' | 'art' | 'hubs', string];
   const item = CATALOG[key];
   if (!item) return null;
 
@@ -207,7 +272,15 @@ export function parseAppathonLink(
 /** Rich visual card for Appathon games, art tools, and hubs; click swaps to an inline live iframe. */
 export function AppathonEmbed({ link }: { link: AppathonLink }) {
   const [active, setActive] = useState(false);
-  const Icon = link.kind === 'art' ? Palette : link.kind === 'hubs' ? Compass : Gamepad2;
+  const Icon = link.kind === 'art'
+    ? Palette
+    : link.kind === 'hubs'
+      ? Compass
+      : link.kind === 'ink'
+        ? Feather
+        : link.kind === 'learning'
+          ? BookOpen
+          : Gamepad2;
   const openLabel = link.kind === 'games' ? `Open ${link.title.includes('·') ? 'in Web10 Worlds' : link.title}` : `Open ${link.title}`;
 
   return (
