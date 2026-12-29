@@ -1,4 +1,4 @@
-6.97.0 || 29.12.2026
+6.98.0 || 29.12.2026
 feat(ui,sdk): the approval screen shows what an assistant asks for and takes you back to it (`ui/src/components/Oauth/OauthConsentView.tsx`, `sdk/src/v3.ts`).
 - **Shows each permission** in plain words, plus where the app returns to. Apps choose their own names, so the address is what identifies them.
 - **Allow and Deny return you to the app.** Before, the window closed and the app never got its answer.
@@ -6,7 +6,7 @@ feat(ui,sdk): the approval screen shows what an assistant asks for and takes you
 - Signing in partway through no longer ends on "Unknown app", and connected apps are listed by name.
 - SDK: `w.oauth.authorize()` needs `scope`.
 
-6.96.0 || 29.12.2026
+6.97.0 || 29.12.2026
 feat(node): an assistant can sign in to a node on its own, with your approval (`api/app/v3/endpoints/oauth.py`, `api/app/endpoints/oauth_metadata.py`, `api/app/v3/services/clickhouse.py`).
 - **Works with standard clients:** sign-in discovery, self-registration, PKCE and form-encoded token requests, as MCP clients expect.
 - **Approval grants exactly what was shown.** Disconnecting ends access and refresh immediately.
