@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { createPost, createRepost, updatePost, uploadMedia, readProfile, resolveMediaRefs, fanOutToFollowers, readMyAds, getWapi, readGroupIdentity, getDiscoverGroupId } from '@/data';
-import { getActingAuthor, actingPostGroups } from '@/data/actingIdentity';
+import { getActingAuthor, actingPostGroups, mutationAuthor } from '@/data/actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
+import { readActingFace } from '@/data/actingFace';
 import { getV3Client } from '@/data/v3';
 import { resolveFaceMedia, GROUP_FACE_SQL } from '@web10/discover/face';
 import type { MediaRecord, ProfileRecord, Visibility, AdRecord, AdAlbum, PostRecord, ResolvedMediaRef } from '@/data';
@@ -630,17 +632,22 @@ export default function PostComposer({
   const dragIdRef = useRef<number | null>(null);
 
   // Capture the draft's identity once. Navigation changes never reauthor it.
-  const [authorAs] = useState<string | null>(() => editingPost ? (editingPost.author_key?.includes('/groups/') ? editingPost.author_key : null) : getActingAuthor() || null);
+  const [authorAs] = useState<string | null>(() => editingPost ? mutationAuthor(editingPost.author_key) ?? null : getActingAuthor() || null);
   const [draftHuman] = useState(() => {
     const token = getWapi()?.readToken();
     return token ? { provider: token.provider, username: token.username } : null;
   });
-  const [selectedGroup, setSelectedGroup] = useState<{ name: string; avatarUrl?: string } | null>(authorAs ? { name: 'Loading group...' } : null);
+  const [selectedGroup, setSelectedGroup] = useState<{ name: string; avatarUrl?: string } | null>(authorAs ? { name: isAssumedAccount(authorAs) ? authorAs : 'Loading group...' } : null);
   useEffect(() => {
     if (!authorAs) return;
     let cancelled = false;
     (async () => {
       try {
+        if (isAssumedAccount(authorAs)) {
+          const face = await readActingFace(authorAs);
+          if (!cancelled) setSelectedGroup(face);
+          return;
+        }
         const identity = await readGroupIdentity(authorAs);
         if (!cancelled) setSelectedGroup({ name: identity.name || 'Group' });
         const faces = await resolveFaceMedia(async (sql, scope, prepare) => (await getV3Client().query(sql, { groups: scope, prepare })).rows, GROUP_FACE_SQL, [authorAs], 'group_id');
@@ -1107,7 +1114,7 @@ export default function PostComposer({
         ? { mode: 'pinned' as const, target: pinnedAd._id }
         : { mode: 'none' as const };
       console.log('[social-composer] saving existing post', { groupAuthor: !!authorAs, mediaChanged: updates.media_refs !== undefined });
-      await updatePost(editingPost._id || '', updates, adPreference, editingPost.author_key?.includes('/groups/') ? editingPost.author_key : undefined);
+      await updatePost(editingPost._id || '', updates, adPreference, authorAs || undefined);
       console.log('[social-composer] post saved (edit)', editingPost._id);
       onPostCreated?.();
     } catch (e) {

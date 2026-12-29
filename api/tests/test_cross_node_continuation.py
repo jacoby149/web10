@@ -64,7 +64,9 @@ def test_local_reader_keeps_existing_membership_key_until_migration():
 
 
 def test_open_join_keeps_local_key_used_by_list_leave_and_revocation():
-    data = SimpleNamespace(token=token(provider=settings.PROVIDER, key=settings.PRIVATE_KEY), group_id="private-group")
+    data = SimpleNamespace(
+        token=token(provider=settings.PROVIDER, key=settings.PRIVATE_KEY), group_id="private-group", author_as=None
+    )
     with (
         patch.object(groups.ch, "get_group", return_value={"join_policy": "open"}),
         patch.object(groups.ch, "add_group_member") as add,

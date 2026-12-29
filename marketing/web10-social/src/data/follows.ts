@@ -3,10 +3,18 @@ import { followersGroupId, getGroupMembers, blockUser, unblockUser, GROUP_TAG } 
 import { extractProvider, extractUsername } from './types';
 import { sendNotification } from './notifications';
 import { resolveSocialProvider } from '../lib/socialProvider';
+import { getActingAuthor } from './actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
 
 // ── Follows data layer (v3) ──────────────────────────────────────────────────
 // Follows ARE group membership. Following a user = joining their followers group.
 // Unfollowing = leaving their followers group. No follows table, no ledger mirror.
+
+/** Follows belong to a person, so only an assumed account changes who follows. */
+function followActor(): string | undefined {
+  const acting = getActingAuthor();
+  return isAssumedAccount(acting) ? acting : undefined;
+}
 
 /**
  * Follow a user (join their followers group).
@@ -16,15 +24,18 @@ import { resolveSocialProvider } from '../lib/socialProvider';
 export async function followUser(username: string, provider?: string): Promise<{ username: string; status: 'active' }> {
   const w = getV3Client();
   const token = w.readToken();
+  const author_as = followActor();
   const resolvedProvider = resolveSocialProvider(provider, token?.provider);
   console.log('[social-follows] joining followers group', { legacyProvider: provider === 'web10' });
-  await w.joinGroup(followersGroupId(username, resolvedProvider));
+  const target = followersGroupId(username, resolvedProvider);
+  if (author_as) await w.joinGroup(target, { author_as });
+  else await w.joinGroup(target);
   console.log('[social-follows] followers group joined');
   // The write side (D69): nudge the user you followed so their badge bumps.
   if (token) {
     sendNotification(
       { username, provider: resolvedProvider },
-      { type: 'follow_request', from: token.username },
+      { type: 'follow_request', from: author_as || token.username },
     );
   }
   return { username, status: 'active' };
@@ -37,7 +48,10 @@ export async function followUser(username: string, provider?: string): Promise<{
  */
 export async function unfollowUser(username: string, provider?: string): Promise<void> {
   const w = getV3Client();
-  await w.leaveGroup(followersGroupId(username, provider));
+  const author_as = followActor();
+  const target = followersGroupId(username, provider);
+  if (author_as) await w.leaveGroup(target, { author_as });
+  else await w.leaveGroup(target);
 }
 
 /**
@@ -51,7 +65,8 @@ export async function unfollowUser(username: string, provider?: string): Promise
 export async function isFollowing(username: string, provider?: string): Promise<boolean> {
   const w = getV3Client();
   try {
-    const groups = await w.getMyGroups();
+    const author_as = followActor();
+    const groups = await (author_as ? w.getMyGroups({ author_as, service: 'posts' }) : w.getMyGroups());
     return groups.some((g) => g.group_id === followersGroupId(username, provider));
   } catch {
     return false;

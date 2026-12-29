@@ -9,6 +9,7 @@ import { loadUploads, saveUpload, uploadKey, videoDraft, StaleUploadRecord, type
 import { determinePostGroups } from '@/data/posts';
 import { ensureCloseFriends, ensureFollowers, getDiscoverGroupId } from '@/data/groups';
 import { actingPostGroups } from '@/data/actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
 import type { resumableTransfer as TransferFactory } from '@/lib/resumableTransfer';
 import { uploadAttempt } from '@/lib/uploadSession';
 import { API_ORIGIN, gateFetchInit } from '@/lib/origins';
@@ -393,7 +394,7 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
   const tasks: UploadTask[] = rows.filter(owned).map(row => ({ id: row.id, title: row.draft.title, description: row.draft.text,
     authorLabel: row.draft.authorLabel, audienceLabel: row.draft.visibility === 'public' ? 'Public' : 'Chosen audience', file: row.file,
     durationSeconds: row.draft.duration, uploadedBytes: row.uploaded_bytes, transferredBytes: moving[row.id], phase: row.phase, error: row.error,
-    postPath: row.doc_id ? row.draft.authorAs ? `/groups/${encodeURIComponent(row.draft.authorAs)}/p/${row.doc_id}` : `/u/${encodeURIComponent(row.owner.username)}/p/${row.doc_id}` : undefined }));
+    postPath: row.doc_id ? row.draft.authorAs && !isAssumedAccount(row.draft.authorAs) ? `/groups/${encodeURIComponent(row.draft.authorAs)}/p/${row.doc_id}` : `/u/${encodeURIComponent(row.draft.authorAs || row.owner.username)}/p/${row.doc_id}` : undefined }));
   return <UploadContext.Provider value={{ enabled, loading, tasks, error, queue, command, selectFile }}>{children}</UploadContext.Provider>;
 }
 

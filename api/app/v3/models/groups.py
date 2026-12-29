@@ -87,6 +87,8 @@ class RemoveGroupMember(BaseModel):
 class JoinGroup(BaseModel):
     token: str
     group_id: str
+    # A local account the caller may act as (the node identity grant).
+    author_as: str | None = None
 
 
 class InviteMember(BaseModel):
@@ -109,6 +111,8 @@ class DeclineInvite(BaseModel):
 class LeaveGroup(BaseModel):
     token: str
     group_id: str
+    # A local account the caller may act as (the node identity grant).
+    author_as: str | None = None
 
 
 class ListJoinRequests(BaseModel):

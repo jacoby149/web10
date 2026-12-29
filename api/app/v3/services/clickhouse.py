@@ -4337,6 +4337,38 @@ def ensure_users_domain_schema() -> None:
     client.command("ALTER TABLE users ADD COLUMN IF NOT EXISTS analytics_context String DEFAULT '{}' ")
 
 
+def ensure_account_properties_schema() -> None:
+    """Named per-account node data, separate from ``users`` so the writers that
+    copy a users row by explicit column list cannot drop a property."""
+    client.command(
+        "CREATE TABLE IF NOT EXISTS account_properties ("
+        "username String, name String, value String, updated_at DateTime64(6, 'UTC')"
+        ") ENGINE = ReplacingMergeTree(updated_at) ORDER BY (username, name)"
+    )
+
+
+def get_account_property(username: str, name: str) -> str:
+    """Current value, or ''. A property older than the live account belonged to
+    a deleted account of the same name and never carries over."""
+    result = client.query(
+        "SELECT p.value FROM (SELECT value, updated_at FROM account_properties "
+        "WHERE username = %(username)s AND name = %(name)s ORDER BY updated_at DESC LIMIT 1) p "
+        "CROSS JOIN (SELECT created_at, deleted FROM users WHERE username = %(username)s "
+        "ORDER BY updated_at DESC, deleted DESC LIMIT 1) u "
+        "WHERE u.deleted = 0 AND p.updated_at >= u.created_at",
+        {"username": username, "name": name},
+    )
+    return result.result_rows[0][0] if result.result_rows else ""
+
+
+def set_account_property(username: str, name: str, value: str) -> None:
+    client.insert(
+        "account_properties",
+        [[username, name, value, _now()]],
+        column_names=["username", "name", "value", "updated_at"],
+    )
+
+
 def ensure_external_identities_schema() -> None:
     """Create the external_identities table used by opt-in OIDC login (idempotent)."""
     client.command(

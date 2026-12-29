@@ -44,6 +44,8 @@ export type {
   V3PrepareFace,
   V3Group,
   V3GroupMember,
+  V3IdentityGrant,
+  V3NewAccount,
   V3UserGroupMembership,
   V3UserGroupsPage,
   V3InviteResponse,

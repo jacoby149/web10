@@ -97,17 +97,22 @@ def test_current_authority_loss_blocks_without_personal_or_audience_fallback(def
 
 def test_group_author_uses_its_own_external_grants_and_keeps_the_human_audit_actor(deferred, monkeypatch):
     store, owner, _, state, _, _, _, inserted, can_write = deferred
-    monkeypatch.setattr(ch, "get_group", lambda _: {"group_id": "team"})
+    monkeypatch.setattr(ch, "get_group", lambda _: {"group_id": "node/groups/users/owner/team"})
     monkeypatch.setattr(ch, "effective_role_perms", lambda *args, **kwargs: {"notes": ["create"]})
     monkeypatch.setattr(
         ch, "_effective_allows", lambda permissions, service, operation: operation in permissions.get(service, [])
     )
-    intent = CreateIntent(service="notes", body={}, groups=["team", "external"], author_as="team")
+    intent = CreateIntent(
+        service="notes",
+        body={},
+        groups=["node/groups/users/owner/team", "external"],
+        author_as="node/groups/users/owner/team",
+    )
     job = store.submit(owner, uuid4().hex, intent, ["media"])
     ready(state)
     assert process_job(store, job).phase == "done"
-    assert ("external", "team", "notes") in [call.args for call in can_write.call_args_list]
-    assert inserted.call_args.kwargs["author_key"] == "team"
+    assert ("external", "node/groups/users/owner/team", "notes") in [call.args for call in can_write.call_args_list]
+    assert inserted.call_args.kwargs["author_key"] == "node/groups/users/owner/team"
     assert inserted.call_args.kwargs["posted_by"] == "alice"
 
 
