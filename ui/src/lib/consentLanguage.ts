@@ -5,6 +5,7 @@ const DATA_TYPES: Record<string, string> = {
   contacts: 'contacts', notifications: 'notifications', saved: 'saved items',
   'web10-social-group-identity': 'group profiles',
   'web10-social-playlist-bookmarks': 'playlist bookmarks',
+  drive_files: 'Drive files', drive_versions: 'Drive file versions', web10_ink_articles: 'Ink articles',
   '*': 'all data types', group: 'group administration',
 };
 

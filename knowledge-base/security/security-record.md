@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Assistant approval screen (`ui/` OAuth consent, 29.12.2026) — feature review, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` repaired the screen and self-reviewed it. Before, Close and Deny followed any `redirect_uri` in the link, including `javascript:` addresses on the authenticator's own origin. Now it only follows addresses the app registered, and shows that address beside the app's self-chosen name. `oauthConsent.test.tsx` covers both. Independent review and rollout remain OPEN.
+
 ## Assistant sign-in (`/v3/oauth/*`, `/.well-known/oauth-authorization-server`, 29.12.2026) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` completed the D92 flow and self-reviewed it. Found and fixed: any app holding a session could approve another app, since `/authorize` did not check for the authenticator's origin; codes had no PKCE; a second connected app's contract erased the first when ClickHouse merged rows; refresh kept working after a disconnect. Open registration stores only a name and return addresses (https, or http on the person's own computer), is capped per worker, and grants nothing until approved. `test_assistant_sign_in.py` covers stolen codes, wrong verifiers, foreign origins, wildcard and group scopes, and unsafe return addresses. The full flow, including disconnect and a second app, also ran against ClickHouse 26.10.4.207. Known limits: anyone may register under any name; code redemption is not atomic, so PKCE is the protection against a race; reconnecting the same client revives its unexpired tokens. Independent review and rollout remain OPEN.

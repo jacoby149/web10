@@ -1858,7 +1858,7 @@ describe('v3 client — oauth (D92 O10)', () => {
     it('builds the consent URL with the required params (openPopup=false)', async () => {
       const res = await w.oauth.authorize({
         clientId: 'muse-connector',
-        redirectUri: 'https://muse.example.com/callback',
+        redirectUri: 'https://muse.example.com/callback', scope: 'posts:create',
         state: 'xyz',
         openPopup: false,
       })
@@ -1876,7 +1876,7 @@ describe('v3 client — oauth (D92 O10)', () => {
     it('omits state when not provided', async () => {
       const res = await w.oauth.authorize({
         clientId: 'muse-connector',
-        redirectUri: 'https://muse.example.com/callback',
+        redirectUri: 'https://muse.example.com/callback', scope: 'posts:create',
         openPopup: false,
       })
       const url = new URL((res as { url: string }).url)
@@ -1886,7 +1886,7 @@ describe('v3 client — oauth (D92 O10)', () => {
     it('honors an explicit authOrigin override', async () => {
       const res = await w.oauth.authorize({
         clientId: 'muse-connector',
-        redirectUri: 'https://muse.example.com/callback',
+        redirectUri: 'https://muse.example.com/callback', scope: 'posts:create',
         authOrigin: 'https://auth.custom.app',
         openPopup: false,
       })
@@ -1908,7 +1908,7 @@ describe('v3 client — oauth (D92 O10)', () => {
       const openSpy = vi.spyOn(window, 'open').mockReturnValue(popup)
       const p = w.oauth.authorize({
         clientId: 'muse-connector',
-        redirectUri: 'https://muse.example.com/callback',
+        redirectUri: 'https://muse.example.com/callback', scope: 'posts:create',
         state: 'xyz',
       })
       p.catch(() => {}) // keep the promise handled across the fake-timer ticks
@@ -1932,7 +1932,7 @@ describe('v3 client — oauth (D92 O10)', () => {
       vi.spyOn(window, 'open').mockReturnValue(popup)
       const p = w.oauth.authorize({
         clientId: 'muse-connector',
-        redirectUri: 'https://muse.example.com/callback',
+        redirectUri: 'https://muse.example.com/callback', scope: 'posts:create',
       })
       p.catch(() => {}) // keep the rejection handled even if the assertion below changes
       await vi.advanceTimersByTimeAsync(600)
@@ -1945,7 +1945,7 @@ describe('v3 client — oauth (D92 O10)', () => {
     it('rejects when the popup is blocked', async () => {
       vi.spyOn(window, 'open').mockReturnValue(null as unknown as Window)
       await expect(
-        w.oauth.authorize({ clientId: 'muse-connector', redirectUri: 'https://muse.example.com/callback' }),
+        w.oauth.authorize({ clientId: 'muse-connector', redirectUri: 'https://muse.example.com/callback', scope: 'posts:create' }),
       ).rejects.toThrow(/Popup blocked/)
     })
 
@@ -1955,7 +1955,7 @@ describe('v3 client — oauth (D92 O10)', () => {
       vi.spyOn(window, 'open').mockReturnValue(popup)
       const p = w.oauth.authorize({
         clientId: 'muse-connector',
-        redirectUri: 'https://muse.example.com/callback',
+        redirectUri: 'https://muse.example.com/callback', scope: 'posts:create',
         timeoutMs: 1000,
       })
       p.catch(() => {}) // keep the rejection handled even if the assertion below changes
