@@ -1005,6 +1005,10 @@ before. This moves hashes only and admits no run.
 SDK gained identity methods. The four captured requests are identical. This moves
 hashes only and admits no run.
 
+28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
+portrait-only Shorts rule. The feed query and captured requests are identical.
+This moves hashes only and admits no run.
+
 8 December source refresh: pin `core-feed-wire-v10.json` and
 `core-feed-next-page-v8.json` to the merged Social source. All four request
 payloads match wire v9 exactly; pagination SQL matches v7 exactly. No live
