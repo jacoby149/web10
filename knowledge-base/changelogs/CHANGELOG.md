@@ -1,3 +1,6 @@
+6.89.2 || 28.12.2026
+docs(demo): record VM 103 conversion of the 10 rabbi groups to person accounts (`113` posts transferred with `posted_by='demo'` and copied MinIO avatars) and data-level fan layer (`64` follows, `84` likes, `27` comments, `12` poster text posts) in `whitelabel-demo/OPS-LOG.md`. Verified `167` total posts (`165` in `discover`), `Video 46 / Shorts 56 / Shiurim 120 / Music 10 / TextOnly 30`, `10/10` `prepare.face` avatars, `/v3/read` media signing, `0` leftover `new-group*` contracts/posts/identity docs, and sealed gate (`302`/`401`).
+
 6.89.1 || 28.12.2026
 feat(appathon): make **web10 Games** sign-in and leaderboard perks unmistakable on mobile (`appathon/shared/{account.css,play.css,launcher.ts,launcher.css,leaderboard.css}`). Zero `api/` changes (D60).
 - Kept the crisp **`Sign in`** text pill visible on phone headers down to `340px` by tightening narrow mobile header spacing (`play.css`, `launcher.css`, `account.css`).
