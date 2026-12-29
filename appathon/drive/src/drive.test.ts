@@ -237,6 +237,8 @@ describe('address', () => {
     const search = '?view=shared&q=a+b&layout=list&file=f1&panel=share'
     expect(route.routeUrl(route.parseRoute(search, '/drive/'))).toBe(search)
     expect(route.parseRoute('?view=hack&panel=x', '/drive/')).toMatchObject({ view: 'mine', panel: null })
+    expect(route.parseRoute('?panel=artcraft', '/drive/')).toMatchObject({ view: 'mine', panel: 'artcraft' })
+    expect(route.routeUrl(route.parseRoute('?panel=artcraft', '/docs/abc-123'))).toBe('/docs/abc-123?panel=artcraft')
   })
 
   it('parses and generates categorical office routes and singular aliases', () => {
@@ -294,6 +296,14 @@ describe('app store and Cloudflare Pages packaging', () => {
     expect(headers).toContain('/*/icon.svg')
     expect(headers).toContain('/*/assistant-contract.json')
     expect(headers).toContain(`Content-Security-Policy: ${craftCsp('https://drive.web10.app https://drive.dev.web10.app')}`)
+  })
+
+  it('maps every integrated ArtCraft editor to its proper display name', async () => {
+    const { craftApps } = await import('./apps.ts')
+    const { craftDisplayName } = await import('./ui/ArtCraftCredit.tsx')
+    expect(Object.values(craftApps).map((a) => craftDisplayName(a.craft))).toEqual([
+      'GridCraft', 'DeckCraft', 'WordCraft', 'PdfCraft', 'VectorCraft', 'CADCraft', 'FilmCraft',
+    ])
   })
 })
 

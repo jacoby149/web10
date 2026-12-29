@@ -46,7 +46,7 @@ export interface Route {
   /** App category decoded from a path like `/docs/<id>` (null for legacy `/?file=<id>`). */
   category: string | null
   version: string | null
-  panel: 'history' | 'share' | null
+  panel: 'history' | 'share' | 'artcraft' | null
   download: 'pdf' | null
 }
 
@@ -89,7 +89,7 @@ export function parseRoute(search: string, pathname = ''): Route {
     file,
     category: pathFile ? category : null,
     version: p.get('version'),
-    panel: panel === 'history' || panel === 'share' ? panel : null,
+    panel: panel === 'history' || panel === 'share' || panel === 'artcraft' ? panel : null,
     download: p.get('download') === 'pdf' ? 'pdf' : null,
   }
 }

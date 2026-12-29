@@ -52,7 +52,7 @@ describe('store home page', () => {
     open()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('web10 social')
     const picks = await screen.findByRole('group', { name: 'Choose a featured app' })
-    expect(within(picks).getAllByRole('button').map((button) => button.textContent?.replace(/^./, ''))).toEqual(
+    expect(within(picks).getAllByRole('button').map((button) => button.textContent)).toEqual(
       ['web10 social', 'web10 Ink', 'web10 Drive', 'Web10 Worlds'])
     fireEvent.click(within(picks).getByRole('button', { name: /Worlds/ }))
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Web10 Worlds')
