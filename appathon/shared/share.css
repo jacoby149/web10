@@ -1,0 +1,175 @@
+/* Theme-derived Share dialog & header button for all Appathon apps.
+ * Colors derive directly from each game's :root variables via color-mix(). */
+
+.w10-share-dialog {
+  width: min(420px, calc(100vw - 24px));
+  padding: 20px;
+  border: var(--dialog-border, 1px solid color-mix(in srgb, var(--dialog-ink, var(--ink)) 18%, transparent));
+  border-radius: var(--dialog-radius, 18px);
+  background: var(--dialog-bg, var(--bg-solid));
+  color: var(--dialog-ink, var(--ink));
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.48);
+}
+
+.w10-share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.w10-share-head h2 {
+  margin: 0;
+  font: var(--title);
+  font-size: 20px;
+  line-height: 1.2;
+}
+
+.w10-share-close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
+.w10-share-close:hover {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
+.w10-share-preview {
+  overflow: hidden;
+  border-radius: calc(var(--dialog-radius, 16px) * 0.72);
+  border: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  margin-bottom: 14px;
+}
+
+.w10-share-img-wrap {
+  position: relative;
+  aspect-ratio: 1200 / 630;
+  width: 100%;
+  overflow: hidden;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.w10-share-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.w10-share-img-tag {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.65);
+  color: #fafafa;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(4px);
+}
+
+.w10-share-meta {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+}
+
+.w10-share-meta strong {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.w10-share-meta span {
+  font-size: 12px;
+  line-height: 1.35;
+  opacity: 0.76;
+}
+
+.w10-share-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.w10-share-primary {
+  display: inline-flex;
+  min-height: 44px;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--btn-radius, 12px);
+  background: var(--btn, #0467f2);
+  color: var(--btn-ink, #fafafa);
+  font-size: 14px;
+  font-weight: 700;
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--btn, #0467f2) 65%, #000);
+}
+.w10-share-primary:hover { filter: brightness(1.06); }
+.w10-share-primary:active { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--btn, #0467f2) 65%, #000); }
+
+.w10-share-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.w10-share-secondary {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: var(--btn-radius, 10px);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.w10-share-secondary:hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.w10-share-note {
+  margin: 10px 0 0;
+  min-height: 1.2em;
+  font-size: 12px;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0.78;
+}
+
+.w10-share-note:empty { display: none; }
+
+.w10-share-dialog :focus-visible {
+  outline: 2px solid var(--focus, #0467f2);
+  outline-offset: 2px;
+}
+
+.w10-share-primary svg,
+.w10-share-secondary svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

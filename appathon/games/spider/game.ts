@@ -1,5 +1,6 @@
 import { createCard, enableCardDrag, fanSteps } from '../../shared/cards'
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   canDealRow, createGame, dealRow, findHint, isMovableSequence, moveSequence, undoMove,
   type SpiderHint, type SpiderState, type SuitCount,
@@ -18,6 +19,26 @@ const suitCount = (value: string | null | undefined): SuitCount => value === '2'
 const deal = (suits: SuitCount): SpiderState => createGame(suits, Math.floor(Math.random() * 2 ** 32))
 let state = deal(suitCount(new URLSearchParams(location.search).get('suits')))
 let pending: SuitCount = state.suitCount
+
+registerShareProvider(() => {
+  const suitLabel = `${state.suitCount}-suit`
+  const url = new URL(location.pathname, location.origin)
+  url.searchParams.set('suits', String(state.suitCount))
+  const cleared = state.completedSuits.length
+  return {
+    title: state.won ? `Cleared ${suitLabel} in ${state.moves} moves · Spider` : `Spider Solitaire (${suitLabel})`,
+    description: state.won
+      ? `Score ${state.score} · All 8 runs cleared in ${state.moves} moves.`
+      : `${cleared}/8 runs cleared · ${state.moves} moves · Score ${state.score}.`,
+    url: url.href,
+    text: state.won
+      ? `Beat ${suitLabel} Spider Solitaire in ${state.moves} moves (score ${state.score}) on web10!`
+      : cleared > 0
+        ? `${cleared}/8 runs cleared in ${suitLabel} Spider Solitaire on web10!`
+        : `Playing ${suitLabel} Spider Solitaire on web10 games!`,
+    captureImage: undefined, // DOM-rendered cards; use crisp Spider og-image card
+  }
+})
 let hint: SpiderHint | null = null
 let toastTimer = 0
 

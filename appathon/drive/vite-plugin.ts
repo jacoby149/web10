@@ -13,7 +13,7 @@ export const craftCsp = (drive: string) => [
   "connect-src 'self' data: blob:", "worker-src 'self' blob:", `frame-ancestors 'self' ${drive}`, "object-src 'none'", "base-uri 'self'", "form-action 'none'",
 ].join('; ')
 
-const STORE_ASSETS = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'assistant-contract.json']
+const STORE_ASSETS = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og-image.png', 'assistant-contract.json']
 const CATEGORY_SLUGS = 'docs?|sheets?|slides?|notes?|boards?|pdfs?|vectors?|cad|video|film|files?'
 const CATEGORY_ROUTE = new RegExp(`^\\/(?:drive\\/)?(?:${CATEGORY_SLUGS})(?:\\/[^/]+)?\\/?$`)
 

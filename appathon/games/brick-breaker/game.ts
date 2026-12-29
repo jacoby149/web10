@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   BOARD_HEIGHT, BOARD_WIDTH, POWERUP_META, TIMED_EFFECTS,
   createGame, fireLaser, getAllBalls, hasCaughtBall, launchBall, movePaddle, movePaddleBy, stepGame, togglePause,
@@ -13,6 +14,23 @@ const $ = <T extends Element>(selector: string): T => document.querySelector<T>(
 const area = $<HTMLElement>('#breaker-area')
 const canvas = $<HTMLCanvasElement>('#breaker-canvas')
 const status = $<HTMLElement>('#breaker-status')
+
+registerShareProvider(() => {
+  const hasScore = state.score > 0
+  return {
+    title: hasScore ? `${state.score.toLocaleString()} pts · Brick Breaker` : 'Brick Breaker',
+    description: hasScore
+      ? `Level ${state.level} · ${state.status === 'won' ? 'Cleared all 3 walls!' : `${state.lives} left`}`
+      : 'Three walls of metal. One ball.',
+    url: location.href,
+    text: state.status === 'won'
+      ? `Beat Brick Breaker on web10 with ${state.score.toLocaleString()} points!`
+      : hasScore
+        ? `Scored ${state.score.toLocaleString()} (Level ${state.level}) in Brick Breaker on web10!`
+        : 'Playing Brick Breaker on web10 games!',
+    liveLabel: hasScore ? 'My game' : undefined,
+  }
+})
 const overlay = $<HTMLElement>('#breaker-overlay')
 const overlayTitle = $<HTMLElement>('#breaker-overlay-title')
 const overlayAction = $<HTMLButtonElement>('#breaker-overlay-action')

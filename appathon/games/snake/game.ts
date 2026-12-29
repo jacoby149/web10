@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   COLS,
   PIE_STEPS,
@@ -242,6 +243,27 @@ function readBest(m: GameMode = mode): number {
   try { return Number(localStorage.getItem(bestKey(m))) || 0 } catch { return 0 }
 }
 let best = readBest(mode)
+
+registerShareProvider(() => {
+  const label = mode === 'bonus' ? 'Bonus' : 'Classic'
+  const url = new URL(location.pathname, location.origin)
+  if (mode === 'bonus') url.searchParams.set('mode', 'bonus')
+  const score = state.score
+  const top = Math.max(best, score)
+  return {
+    title: score > 0 ? `${score.toLocaleString()} pts · Snake (${label})` : top > 0 ? `Best ${top.toLocaleString()} · Snake (${label})` : `Snake (${label})`,
+    description: score > 0
+      ? `${label} mode · Best ${top.toLocaleString()}`
+      : `Classic pixel-art Snake (${label} mode).`,
+    url: url.href,
+    text: score > 0
+      ? `Scored ${score.toLocaleString()} in Snake (${label} mode) on web10!`
+      : top > 0
+        ? `My Snake (${label}) high score is ${top.toLocaleString()}. Can you beat it?`
+        : `Playing Snake (${label}) on web10 games!`,
+    liveLabel: score > 0 ? 'My run' : undefined,
+  }
+})
 
 function writeModeUrl(nextMode: GameMode): void {
   const url = new URL(location.href)

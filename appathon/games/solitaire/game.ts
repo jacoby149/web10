@@ -1,5 +1,6 @@
 import { cardName, createCard, enableCardDrag, fanSteps } from '../../shared/cards'
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   autoMoveOneToFoundation, canAutoComplete, createGame, drawFromStock, formatCard, isRed, moveToFoundation, moveToTableau, SUIT_SYMBOLS, SUITS, undoMove,
   type CardLocation, type DrawMode, type KlondikeState,
@@ -13,6 +14,23 @@ const finishButton = $<HTMLButtonElement>('#solitaire-autocomplete')
 const won = $<HTMLElement>('#solitaire-won')
 const dialog = $<HTMLDialogElement>('#solitaire-restart-dialog')
 const drawButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-draw-mode]')]
+
+registerShareProvider(() => {
+  const mode = state.drawMode === 3 ? 'Draw 3' : 'Draw 1'
+  const url = new URL(location.pathname, location.origin)
+  url.searchParams.set('draw', String(state.drawMode))
+  return {
+    title: state.won ? `Won ${mode} in ${state.moves} moves · Solitaire` : `Solitaire (${mode})`,
+    description: state.won
+      ? `Score ${state.score} · ${state.moves} moves on Klondike ${mode}.`
+      : `Klondike ${mode} on green felt.`,
+    url: url.href,
+    text: state.won
+      ? `Won ${mode} Solitaire in ${state.moves} moves (score ${state.score}) on web10!`
+      : `Playing ${mode} Solitaire on web10 games!`,
+    captureImage: undefined, // DOM-rendered cards; use crisp Solitaire og-image card
+  }
+})
 
 const deal = (mode: DrawMode): KlondikeState => createGame(mode, Math.floor(Math.random() * 2 ** 32))
 let state = deal(new URLSearchParams(location.search).get('draw') === '3' ? 3 : 1)

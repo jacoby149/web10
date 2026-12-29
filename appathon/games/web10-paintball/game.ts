@@ -1,5 +1,6 @@
 import '@fontsource-variable/rubik'
 import { dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import { Bots, freeSpawn, type Mark } from './bots'
 import { CLASSIC, COLORS, PARTS, randomLook, readLook, type Look } from './look'
 import { buildMap, MAP_IDS, MAPS, type Arena } from './maps'
@@ -31,6 +32,31 @@ let screen: Screen = 'home'
 let paused = false, peeking = false
 let touch = matchMedia('(pointer: coarse)').matches
 let mapId = MAP_IDS[0]!
+
+registerShareProvider(() => {
+  const info = MAPS.find((m) => m.id === mapId) ?? MAPS[0]!
+  const host = invited()
+  const url = new URL(location.pathname, location.origin)
+  url.searchParams.set('map', mapId)
+  if (host) url.searchParams.set('join', host)
+  const myRow = match ? computeStandings(playerEntries(), match.me).find((r) => r.isMe) : null
+  const inMatch = Boolean(myRow && match)
+  return {
+    title: inMatch
+      ? `${myRow!.points} pts on ${info.name} · web10 paintball`
+      : `${info.name} · web10 paintball`,
+    description: inMatch
+      ? `Ranked ${ordinal(myRow!.rank)} · ${info.name} arena (${info.blurb})`
+      : info.blurb,
+    url: url.href,
+    text: inMatch
+      ? `Finished ${ordinal(myRow!.rank)} with ${myRow!.points} pts on ${info.name} in web10 paintball!`
+      : host
+        ? `Join me on ${info.name} in web10 paintball!`
+        : `Playing ${info.name} in web10 paintball!`,
+    liveLabel: 'Arena snapshot',
+  }
+})
 let roundMins: RoundMins = DEFAULT_MINS
 let look: Look = CLASSIC
 let third = false

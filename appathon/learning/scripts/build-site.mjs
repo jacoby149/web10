@@ -54,9 +54,13 @@ for (const [src, dest] of pages) {
   writeFileSync(target, rewriteAssets(readFileSync(join(dist, src), 'utf8')))
 }
 
-const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']
+const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
 for (const asset of storeAssets) {
   cpSync(join(dist, 'learning', asset), join(out, asset))
+}
+for (const sub of ['math', 'reading']) {
+  const og = join(root, 'learning', sub, 'og-image.png')
+  if (existsSync(og)) cpSync(og, join(out, sub, 'og-image.png'))
 }
 
 // Keep /learning/* URLs working if someone copies a local-dev link.
@@ -78,6 +82,14 @@ writeFileSync(join(out, '_headers'), `/*
 
 /apple-touch-icon.png
   Access-Control-Allow-Origin: *
+
+/og-image.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/*/og-image.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

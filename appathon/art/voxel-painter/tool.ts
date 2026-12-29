@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { canvasToThumb, registerGalleryAdapter } from '../../shared/gallery'
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   applyPreset, clearVoxels, createVoxelState, GRID_SIZE, inBounds, MAX_COLOR, parseVoxelDocument, parseVoxelKey,
   presetVoxels, redoVoxel, removeVoxel, serializeVoxels, setVoxel, undoVoxel, voxelKey,
@@ -539,4 +540,14 @@ window.addEventListener('keydown', (event) => {
 })
 new ResizeObserver(draw).observe(canvas)
 render()
+registerShareProvider(() => {
+  const count = state.voxels.size
+  return {
+    title: count > 0 ? `${count} blocks · Voxel Painter` : 'Voxel Painter',
+    description: count > 0 ? `A ${count}-block creation made in Voxel Painter.` : 'Build small worlds out of blocks.',
+    url: location.href,
+    text: count > 0 ? `Built a ${count}-block voxel creation in Voxel Painter on web10!` : 'Building in Voxel Painter on web10 art!',
+    liveLabel: 'My build',
+  }
+})
 console.info('[art-voxel] ready', { mode: use3D ? '3d' : '2d-fallback', blocks: state.voxels.size })

@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   SIZES,
   applyCellAction,
@@ -589,6 +590,26 @@ confirmDialog.addEventListener('close', () => {
 
 winNewBtn.addEventListener('click', () => start(state.puzzle.size))
 winNextBtn.addEventListener('click', () => start(nextSize(state.puzzle.size)))
+
+registerShareProvider(() => {
+  const size = state.puzzle.size
+  const seed = state.puzzle.seed
+  const sizeName = SIZES.find((s) => s.id === size)?.label ?? size
+  const shareUrl = `${location.origin}${location.pathname}?size=${size}&seed=${seed}`
+  const won = state.status === 'won'
+  const clock = formatClock(state.elapsedSeconds)
+  return {
+    title: won ? `Solved ${sizeName} in ${clock} · Logic Grid` : `${sizeName} Logic Grid · Seed ${seed}`,
+    description: won
+      ? `${sizeName} puzzle (seed ${seed}) solved in ${clock}${state.hintUsed ? ' with hints' : ' by pure deduction'}.`
+      : `Try this exact ${sizeName} deduction puzzle (seed ${seed})!`,
+    url: shareUrl,
+    text: won
+      ? `Solved ${sizeName} Logic Grid (seed ${seed}) in ${clock}${state.hintUsed ? '' : ' with no hints'}! Try this exact puzzle:`
+      : `Can you solve this ${sizeName} Logic Grid puzzle (seed ${seed})?`,
+    captureImage: undefined, // DOM-rendered grid; use crisp Logic Grid og-image card
+  }
+})
 copyLinkBtn.addEventListener('click', async () => {
   const shareUrl = `${location.origin}${location.pathname}?size=${state.puzzle.size}&seed=${state.puzzle.seed}`
   try {

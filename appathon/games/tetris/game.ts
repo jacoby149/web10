@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   TETRIS_HEIGHT, TETRIS_WIDTH, createInitialState, createPieceStream, hardDropDistance, lockPiece, movePiece,
   pieceCells, rotatePiece, settlePiece,
@@ -18,6 +19,24 @@ const overlayAction = $<HTMLButtonElement>('#tetris-overlay-action')
 const pauseButton = $<HTMLButtonElement>('[data-action="pause"]')
 const dialog = $<HTMLDialogElement>('#tetris-restart-dialog')
 const ctx = canvas.getContext('2d')!
+
+registerShareProvider(() => {
+  const s = state.score
+  const lvl = state.level
+  const lines = state.lines
+  const hasRun = s > 0 || lines > 0
+  return {
+    title: hasRun ? `${s.toLocaleString()} pts · Tetris` : 'Tetris',
+    description: hasRun
+      ? `Level ${lvl} · ${lines} line${lines === 1 ? '' : 's'} cleared on Tetris.`
+      : 'Tetris on a pocket-sized green screen.',
+    url: location.href,
+    text: hasRun
+      ? `Just scored ${s.toLocaleString()} (Level ${lvl}, ${lines} lines) in Tetris on web10! Can you beat it?`
+      : 'Playing classic Tetris on web10 games!',
+    liveLabel: hasRun ? 'My board' : undefined,
+  }
+})
 const nextCtx = nextCanvas.getContext('2d')!
 
 // The four shades of the screen, lightest first.

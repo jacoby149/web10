@@ -9,6 +9,7 @@ export { DiscoverCard, type DiscoverCardProps } from './DiscoverCard';
 export { SourcePostCard } from './SourcePostCard';
 export { MarkdownText } from './MarkdownText';
 export { DriveEmbed, driveFile } from './DriveEmbed';
+export { AppathonEmbed, parseAppathonLink, type AppathonLink } from './AppathonEmbed';
 export { UnfurlLink, YouTubeEmbed, VimeoEmbed, DeterministicEmbed, PlainExternalLink, type LinkEmbedProps } from './UnfurlLink';
 export {
   fetchUnfurl,

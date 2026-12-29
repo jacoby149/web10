@@ -17,6 +17,23 @@ describe('2048 engine', () => {
     expect(res.moved).toBe(true)
     expect(res.delta).toBe(8)
     expect(state.score).toBe(8)
+    expect(res.merges).toHaveLength(2)
+    expect(res.merges[0]).toMatchObject({
+      fromA: { id: 1, value: 2, row: 0, col: 0 },
+      fromB: { id: 2, value: 2, row: 0, col: 1 },
+      toRow: 0,
+      toCol: 0,
+      newValue: 4,
+      resultId: 1,
+    })
+    expect(res.merges[1]).toMatchObject({
+      fromA: { id: 3, value: 2, row: 0, col: 2 },
+      fromB: { id: 4, value: 2, row: 0, col: 3 },
+      toRow: 0,
+      toCol: 1,
+      newValue: 4,
+      resultId: 3,
+    })
     const row0 = state.tiles.filter((t) => t.row === 0 && !t.fresh).sort((a, b) => a.col - b.col)
     expect(row0.map((t) => [t.col, t.value])).toEqual([[0, 4], [1, 4]])
   })

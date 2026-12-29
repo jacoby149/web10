@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import { AudiobookPlayer, SfxEngine } from './audio'
 import {
   CURATED_AUDIOBOOKS,
@@ -115,6 +116,32 @@ const initialMode: PlayMode = params.get('mode') === 'run' ? 'run' : 'read'
 const initialBookId = params.get('book')?.trim() || ''
 const initialBookCh = Math.max(1, Number.parseInt(params.get('ch') ?? '1', 10) || 1)
 const deepLinkBook = initialBookId ? CURATED_AUDIOBOOKS.find((b) => b.id === initialBookId) ?? null : null
+
+registerShareProvider(() => {
+  const book = activeAudiobook ?? deepLinkBook
+  const chNum = activeAudiobook ? activeAudioChapterIdx + 1 : initialBookCh
+  const chTitle = activeAudioChapters[activeAudioChapterIdx]?.title
+  const url = new URL(location.pathname, location.origin)
+  if (book && !activeIsLocalFile) {
+    url.searchParams.set('book', book.id)
+    if (chNum > 1) url.searchParams.set('ch', String(chNum))
+  }
+  const hasBook = Boolean(book)
+  const bookLine = hasBook
+    ? `${book!.title}${book!.author && book!.author !== 'Local audio' ? ` by ${book!.author}` : ''}${chTitle ? ` (${chTitle})` : chNum > 1 ? ` (Ch. ${chNum})` : ''}`
+    : ''
+  return {
+    title: hasBook ? `${book!.title} · Diggity Run` : 'Diggity Run',
+    description: hasBook
+      ? `${chTitle ? `${chTitle} · ` : `Chapter ${chNum} · `}Listen & play along on Diggity Run.`
+      : 'Stream real human-narrated audiobooks while hopping across a skyline.',
+    url: url.href,
+    text: hasBook
+      ? `Listening to ${bookLine} in Diggity Run!`
+      : 'Listening to audiobooks and hopping across the skyline in Diggity Run!',
+    liveLabel: 'Current scene',
+  }
+})
 const themeParam = params.get('theme') as SkyThemeId | null
 let themeId: SkyThemeId =
   themeParam && SKY_THEME_ORDER.includes(themeParam) ? themeParam : prefs.theme

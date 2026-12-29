@@ -57,6 +57,14 @@
   Access-Control-Allow-Origin: *
   Cache-Control: public, max-age=86400
 
+/*/og-image.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
+/*/*/og-image.png
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=86400
+
 /*/assistant-contract.json
   Content-Type: application/json; charset=utf-8
   Access-Control-Allow-Origin: *

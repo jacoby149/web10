@@ -1,5 +1,6 @@
 import { canvasToThumb, registerGalleryAdapter } from '../../shared/gallery'
 import { dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   PRESETS, buildFractalLevels, centerPoints, dist, findPointIndex, fitZoomFor, levelColor, parseFractalData,
   pinchTransform, screenToWorld, splitRuns, wheelZoomFactor, worldToScreen, zoomAtPivot,
@@ -507,3 +508,17 @@ new ResizeObserver(draw).observe(canvas)
 resetView()
 draw()
 console.info('[art-fractal-maker] ready', { preset: initialPreset.id, sides, mode })
+registerShareProvider(() => {
+  const presetName = PRESETS.find((p) => p.id === presetSelect.value)?.name ?? presetSelect.value
+  const url = new URL(location.pathname, location.origin)
+  url.searchParams.set('preset', presetSelect.value)
+  url.searchParams.set('sides', String(sides))
+  url.searchParams.set('palette', palette)
+  return {
+    title: `${presetName} · Fractal Maker`,
+    description: `${sides}-sided recursive fractal · ${palette} palette.`,
+    url: url.href,
+    text: `Made this ${presetName} fractal (${sides}-sided, ${palette}) in Fractal Maker on web10!`,
+    liveLabel: 'Live fractal',
+  }
+})
