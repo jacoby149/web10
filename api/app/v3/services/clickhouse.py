@@ -5133,7 +5133,7 @@ def register_app(app_info: dict) -> dict:
 
     Two separate writes with separate growth rules:
     - `apps` — the registration record. Appended on first registration or a
-      real metadata change only. NOT per ping (that piled on ClickHouse).
+      real metadata change before approval only. NOT per ping (that piled on ClickHouse).
     - `app_visits` — the usage log. One row per (app, real user) per 3h;
       anon pings are dropped at ingest. The store's metrics are realtime
       queries over this table — no maintained counters.
@@ -5142,9 +5142,12 @@ def register_app(app_info: dict) -> dict:
     username = _verified_username(app_info.get("token"))
 
     existing = get_app(url)
-    if existing:
+    if existing and not existing["approved"]:
         # Append a new apps row ONLY if metadata actually changed. A plain
         # repeat ping (url only — the auto-register shape) is a no-op here.
+        # An approved listing is frozen: this route is anonymous, so anyone
+        # could otherwise rewrite what the operator approved. Its owner changes
+        # the store page through the app's own manifest.
         name = app_info.get("name", "")
         description = app_info.get("description", "")
         icon_url = app_info.get("icon_url", "")
@@ -5168,7 +5171,7 @@ def register_app(app_info: dict) -> dict:
                 "FROM apps) WHERE rn = 1 AND deleted = 0 AND url = %(url)s",
                 {"url": url, "name": name, "description": description, "icon_url": icon_url},
             )
-    else:
+    elif not existing:
         now = _now()
         client.insert(
             "apps",

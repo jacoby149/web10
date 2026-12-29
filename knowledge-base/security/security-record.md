@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Approved App Store listing overwrite (`POST /v3/apps/register`, 29.12.2026) — bounded local fix, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` found that this anonymous route replaced an approved app's stored name, description and icon, and kept it approved. `register_app` in `api/app/v3/services/clickhouse.py` now writes metadata only while the app is not approved. The replay is `test_register_cannot_edit_an_approved_listing`, plus an e2e case in `app-store.spec.ts`. Remaining: a pending listing can change between an operator reading it and approving it, and the store shows the app's live manifest, which its owner can change after approval. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Node branding fields (`GET /theme`, Hub and Social, 27.12.2026) — bounded local review, OPEN
 
 At the admin -> API boundary, `/config/update` accepts new branding fields (favicon, tagline, banner text, link and label, five navigation labels). `api/app/services/theme.py` limits text length, rejects control characters and unknown navigation keys, and passes URLs through the existing logo URL validator. The public `/theme` payload sanitizes stored values again, and both browser apps recheck URLs and render text through React, so a stored value cannot become markup or a script URL. An admin can still publish misleading text or link to any allowed site. Covered by `test_theme.py`, `nodeTheme.test.tsx` and `brandingTheme.test.tsx`. Independent review remains OPEN; no L1–L4 pass is claimed.

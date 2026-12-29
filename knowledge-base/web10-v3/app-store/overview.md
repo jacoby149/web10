@@ -84,8 +84,10 @@ sequenceDiagram
   `review_state: pending`. It is NOT in the public store yet.
 - **Repeat registration, no metadata change** — a no-op on `apps`. The
   registration record is stable; it does not grow with traffic.
-- **Repeat registration with new metadata** (name/description/icon) — a
-  new `apps` row, `metadata_version` bumped. The auto-register ping sends
+- **Repeat registration with new metadata** (name/description/icon), while
+  the app is not approved — a new `apps` row, `metadata_version` bumped. Once
+  approved, the stored listing is frozen: registration is anonymous, so anyone
+  could otherwise rewrite it. The app's own manifest is how it changes. The auto-register ping sends
   only the URL, so it never clobbers a listing.
 - **A ping with a valid token** — the SDK rides the session token along
   when one exists. The node verifies the signature (I2 — no unsigned
@@ -243,7 +245,7 @@ registered itself.
 | `metadata_version` | Bumped when listing metadata changes on a repeat registration |
 
 `apps` appends a row only on **first registration or a real metadata
-change** — never per ping. Reads dedup to the latest row per url (the
+change before approval** — never per ping. Reads dedup to the latest row per url (the
 house pattern — see `../db/clickhouse.md`).
 
 `app_visits` (ClickHouse, `ORDER BY (app_url, username, seen_at)`) — the
@@ -261,8 +263,8 @@ Ratings live in `app_ratings` (1–5 stars, per author, per app).
   the URL is the key, and the product page is keyed on it). The store is
   the surface.
 - **Not moderated content.** There is no v2 `pending_on_change` review
-  state machine — an approved app's listing updates on repeat
-  registration, and the operator's approve/reject is the review. Small
+  state machine — the operator's approve/reject is the review, and an
+  approved listing cannot be changed by registering again. Small
   node, operator's call.
 - **Not installable-by-default.** Manifest, yes. Service worker, per-app,
   later.

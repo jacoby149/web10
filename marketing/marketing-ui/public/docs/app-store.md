@@ -108,8 +108,9 @@ authenticator, as admin):
 
 That's the whole moderation model: **small node, operator's call.** There's
 no review queue state machine, no appeals process, no takedown workflow —
-your approve/reject *is* the review, and an approved app's listing updates
-when it re-registers with new metadata. Ratings are one per user, latest
+your approve/reject *is* the review, and an approved app's stored listing is
+frozen: registering again cannot change it. The app updates its store page
+through its own manifest. Ratings are one per user, latest
 wins, no moderation queue either.
 
 The bar worth keeping: it's a real web10 app (SDK + CRUD + manifest), it's
