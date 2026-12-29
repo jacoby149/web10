@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { ReliableImage } from '@web10/discover/image'
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -7,12 +8,17 @@ import { appPath, storePath, TOPICS, topicFor, type StoreApp } from '@/lib/store
 
 export function AppArt({ app, wide = false, className }: { app: StoreApp; wide?: boolean; className?: string }) {
   const src = (wide && app.art) || app.icon
+  const socialWide = wide && app.key === 'social/'
+  const [failed, setFailed] = useState<string | null>(null)
+  const showImage = Boolean(src && failed !== src)
   return (
-    <span className={cn('relative block overflow-hidden bg-elevated', className)}>
-      <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-4xl font-semibold text-muted-foreground">
-        {app.name.charAt(0).toUpperCase()}
-      </span>
-      {src && <ReliableImage src={src} alt="" className="absolute inset-0 size-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none' }} />}
+    <span className={cn('relative block overflow-hidden', socialWide ? 'bg-store-social' : 'bg-elevated', className)}>
+      {!showImage && (
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-4xl font-semibold text-muted-foreground">
+          {app.name.charAt(0).toUpperCase()}
+        </span>
+      )}
+      {showImage && src && <ReliableImage src={src} alt="" className={cn('absolute inset-0 size-full', socialWide ? 'object-contain object-bottom pt-1' : 'object-cover')} onError={() => setFailed(src)} />}
     </span>
   )
 }
