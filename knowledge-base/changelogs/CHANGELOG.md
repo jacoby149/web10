@@ -1,3 +1,9 @@
+6.90.2 || 28.12.2026
+fix(appathon): register **web10 Learning** with the web10 App Store and ship its PWA manifest and icon assets (`appathon/learning/{manifest.json,icon-192.png,icon-512.png,apple-touch-icon.png,index.html,main.ts,scripts/build-site.mjs}`, `appathon/vite.config.ts`, `appathon/shared/register.test.ts`, `appathon/e2e/learning.pw.ts`). Zero `api/` changes (D60).
+- Added `manifest.json`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` rendered from `appathon/learning/icon.svg`, and linked them from `appathon/learning/index.html` alongside `theme-color`.
+- Called `registerStoreApp()` from `appathon/learning/main.ts` so public `web10.app`/`dev.web10.app` hosts anonymously register `https://learning.web10.app/` (no user/child data, skipped on localhost and tests).
+- Preserved unhashed root-level `manifest.json`, `icon.svg`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` in `BUILD_LEARNING=1` builds and `dist-sites/learning/` with `application/manifest+json` and CORS headers.
+
 6.90.1 || 28.12.2026
 feat(appathon): theme the **web10 Games** sign-in pill, player card, and leaderboard widget to match every game's own world (`appathon/shared/{account.css,account.ts,leaderboard.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - Derived widget surface, text, border, radius, button, and focus tokens directly from each game's existing `:root` theme variables (`--dialog-bg`, `--dialog-ink`, `--dialog-border`, `--dialog-radius`, `--btn`, `--btn-ink`, `--btn-radius`, `--focus`) via `color-mix()` — no more hardcoded dark SaaS popup on bright or retro games.
