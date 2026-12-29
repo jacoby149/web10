@@ -129,9 +129,12 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
   const pixel = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='
   await page.route('https://media.web10.app/alice.jpg', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from(pixel.split(',')[1]!, 'base64') }))
   await page.goto('/games/snake/')
-  await page.getByRole('button', { name: 'Leaderboard' }).click()
-  await expect(page).toHaveURL(/scores=following/)
+  await page.locator('#web10-account-open').click()
+  await page.locator('#web10-account-panel').getByRole('button', { name: 'Leaderboard' }).click()
+  await expect(page).toHaveURL(/scores=everyone/)
   await expect(page.locator('#scores-dialog')).toBeVisible()
+  await page.getByRole('tab', { name: 'Following' }).click()
+  await expect(page).toHaveURL(/scores=following/)
   await page.getByRole('tab', { name: 'Everyone' }).click()
   await expect(page).toHaveURL(/scores=everyone/)
   await expect(page.locator('.lb-row')).toHaveCount(2)
@@ -145,8 +148,10 @@ test('every game exposes a URL-backed web10 social leaderboard', async ({ page }
 
   for (const name of GAMES) {
     await page.goto(`/games/${name}/`)
-    // These two keep worlds, not scores, so they have no leaderboard.
-    await expect(page.locator('#scores-open'), name).toHaveCount(['web10-quest', 'web10-worlds'].includes(name) ? 0 : 1)
+    // Standalone header Trophy icon is removed across all games; scores live in the Account menu.
+    await expect(page.locator('#scores-open'), name).toHaveCount(0)
+    // These two keep worlds, not scores, so they have no leaderboard dialog.
+    await expect(page.locator('#scores-dialog'), name).toHaveCount(['web10-quest', 'web10-worlds'].includes(name) ? 0 : 1)
   }
 })
 
@@ -236,7 +241,8 @@ test('the leaderboard has no Save score button, only sign-in, and sends nothing 
   await page.goto('/games/stack/')
   await page.waitForTimeout(2200) // longer than the 1.5s score watcher
   expect(writes).toEqual([])
-  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await page.locator('#web10-account-open').click()
+  await page.locator('#web10-account-panel').getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page.locator('#scores-dialog')).toBeVisible()
   await expect(page.getByRole('button', { name: /save score/i })).toHaveCount(0)
   await expect(page.locator('#lb-action')).toHaveText('Sign in')
@@ -528,7 +534,8 @@ test('Stack: after closing Scores or Help, Space plays instead of reopening the 
   await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
   await page.goto('/games/stack/')
   const status = page.locator('#stack-status')
-  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await page.locator('#web10-account-open').click()
+  await page.locator('#web10-account-panel').getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page.locator('#scores-dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#scores-dialog')).toBeHidden()
@@ -550,12 +557,12 @@ test('Tetris: drop, pause, restart; an Escaped confirm keeps the game', async ({
   const score = page.locator('#tetris-score')
   await page.keyboard.press('Space')
   await expect(score).not.toHaveText('0')
-  await page.getByRole('button', { name: 'Restart' }).click()
+  await page.keyboard.press('r')
   await page.getByRole('button', { name: 'Start over' }).click()
   await expect(score).toHaveText('0')
   await page.getByRole('button', { name: 'B Drop' }).click()
   await expect(score).not.toHaveText('0')
-  await page.getByRole('button', { name: 'Restart' }).click()
+  await page.keyboard.press('r')
   await page.keyboard.press('Escape')
   await expect(score).not.toHaveText('0')
   await page.keyboard.press('p')
@@ -568,7 +575,8 @@ test('Tetris: after closing Scores or Help, Space drops the piece instead of reo
   await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
   await page.goto('/games/tetris/')
   const score = page.locator('#tetris-score')
-  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await page.locator('#web10-account-open').click()
+  await page.locator('#web10-account-panel').getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page.locator('#scores-dialog')).toBeVisible()
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('#scores-dialog')).toBeHidden()
@@ -647,7 +655,8 @@ test('Logic Grid: marks X/O with Auto-X, undo, clue check-off, sizes, check, hin
 
   // Separate leaderboard mode buttons exist per size
   await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
-  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await page.locator('#web10-account-open').click()
+  await page.locator('#web10-account-panel').getByRole('button', { name: 'Leaderboard' }).click()
   await expect(page.locator('[data-score-mode="large"]')).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Close' }).click()
 })
@@ -2209,6 +2218,12 @@ test('account menu shows web10 profile, lazy-loads groups, previews before switc
   const panel = page.locator('#web10-account-panel')
   await expect(panel).toContainText('Alice Vance')
   await expect(panel.getByRole('link', { name: 'View profile on Social' })).toHaveAttribute('href', 'http://social.localhost/u/alice')
+  // Identity picker starts collapsed by default until the player opens it.
+  const idToggle = panel.getByRole('button', { name: /Switch identity/ })
+  await expect(idToggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(panel.getByRole('option', { name: /Century Club/ })).toHaveCount(0)
+  await idToggle.click()
+  await expect(idToggle).toHaveAttribute('aria-expanded', 'true')
   await expect(panel.getByRole('option', { name: /Century Club/ })).toBeVisible()
 
   // Previewing does not commit until Use identity is clicked; Escape discards preview.
@@ -2218,8 +2233,9 @@ test('account menu shows web10 profile, lazy-loads groups, previews before switc
   await expect(panel).toBeHidden()
   await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'personal')
 
-  // Reopen, select, and confirm.
+  // Reopen, expand Switch identity, select, and confirm.
   await page.locator('#web10-account-open').click()
+  await panel.getByRole('button', { name: /Switch identity/ }).click()
   await panel.getByRole('option', { name: /Century Club/ }).click()
   await panel.getByRole('button', { name: 'Use identity' }).click()
   await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'group')
