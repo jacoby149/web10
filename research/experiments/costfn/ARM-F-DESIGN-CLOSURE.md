@@ -964,7 +964,7 @@ c8090940de0cad8ceecd6636e87cbb97d7c46ecb6b81add80c8f77cc935ae593  api/app/v3/end
 d44ed7e8c40165c1e4c693c2fc69e73810c2689efbb8e1643130ed3af2d9f7f6  api/app/v3/endpoints/groups.py
 187090466a5615b4bc98342dbd8e431ce37911a7eaf5bf87a170bf0fe28bfddb  api/app/v3/services/clickhouse.py
 682f4da36670a9ec88e50cb5b4506626e7c0a105c10c514bcc0faed63a817679  api/app/v3/services/safe_query.py
-1090695fc555cc96f7abfa79bc9908f02f9a3189b26bf64e4e7932fff9e3acfe  marketing/web10-social/src/data/feed.ts
+9270834cf0a274942117b9aa7bb6ee1b3d937d43329230079df63db8294db491  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
 900754c6cd05b700504eda7d1a9ef065549447d570ad2ac56a3c9c62d6f4dcce  research/experiments/costfn/evidence/core-feed-wire-v10.json
@@ -992,6 +992,10 @@ before. This moves hashes only and admits no run.
 28 December source-refresh pin move: `core-feed-wire-v10.json` re-pins after the
 SDK gained identity methods. The four captured requests are identical. This moves
 hashes only and admits no run.
+
+28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
+portrait-only Shorts rule. The feed query and captured requests are identical.
+This moves hashes only and admits no run.
 
 8 December source refresh: pin `core-feed-wire-v10.json` and
 `core-feed-next-page-v8.json` to the merged Social source. All four request

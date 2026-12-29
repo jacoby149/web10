@@ -1,4 +1,3 @@
-import { isTorahProfile } from '@/lib/contentProfile';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useActingAuthor, getActingAuthor } from '@/data/actingIdentity';
 import { Link, useParams, useNavigate, useSearchParams } from 'react-router-dom';
@@ -442,7 +441,7 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
         <div className="flex flex-col items-center gap-2 text-center px-6">
           <p className="text-sm font-medium text-foreground">No shorts yet</p>
           <p className="text-xs text-muted-foreground max-w-52">
-            {isTorahProfile() ? 'Short videos (under 10 minutes) you post will appear here.' : 'Vertical videos (9:16) you post will appear here.'}
+            Vertical videos (9:16) you post will appear here.
           </p>
           {tuned.enabled && tuned.hasMore && <Button variant="outline" disabled={tuned.loading} onClick={tuned.next}>Look for more shorts</Button>}
         </div>

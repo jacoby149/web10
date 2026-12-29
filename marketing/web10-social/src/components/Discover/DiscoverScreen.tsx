@@ -1,4 +1,3 @@
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -258,11 +257,9 @@ function postHasVideo(post: PostRecord): boolean {
 // keeps the two from bleeding into each other.
 function postIsShortVideo(post: PostRecord): boolean {
   const refs = post.media_refs || [];
-  const torahMode = isTorahProfile();
   return refs.some((r) => {
     if (typeof r !== 'object' || r === null) return false;
-    const m = r as { mime_type?: string; width?: number | null; height?: number | null; duration_seconds?: number | null };
-    if (torahMode) return isDurationShortVideo(m);
+    const m = r as { mime_type?: string; width?: number | null; height?: number | null };
     return (
       m.mime_type?.startsWith('video/') &&
       !!m.width && !!m.height && m.width < m.height
