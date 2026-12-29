@@ -1,7 +1,8 @@
 6.94.1 || 29.12.2026
 fix(marketing): use the sharp transparent source artwork for the **web10 social** hero banner, thumbnails, and product page (`marketing/marketing-ui/public/store/social.png`, `marketing/marketing-ui/src/{lib/store.ts,components/StoreParts.tsx}`). Zero `api/` changes (D60).
 - Replaced the stretched 512×512 `social-conversation-pair.png` icon on the store hero with a clean crop of the 1024×1024 transparent original (no yellow-edge artifact, zero compression blur, seamless over `#0467f2`).
-- Rendered wide `web10 social` cards (`AppArt`) on `#0467f2` with `object-contain object-bottom` so the hero thumbnail, Social topic tile, and product page never crop the figures' heads or show a dark slate backdrop.
+- Rendered wide `web10 social` cards (`AppArt`) on `#0467f2` with `object-contain object-bottom` so the hero thumbnail, Social topic tile, and product page never crop the figures' heads or show a dark slate backdrop, and hid the fallback initial letter while an image is active so it never shows through transparent art.
+- Restored **Freedom** and **Appearance** to the top navigation (`Apps`, `The Revolution`, `Freedom`, `Docs`, `Appearance`).
 
 6.94.0 || 29.12.2026
 feat(marketing): make the **App Store** the home page, with topics, tags, breadcrumbs and large app art (`marketing/marketing-ui/src/{lib/store.ts,pages/{AppStore,StoreTopic,AppDetail}.tsx,components/Store*.tsx}`, `appathon/**/manifest.json`).
