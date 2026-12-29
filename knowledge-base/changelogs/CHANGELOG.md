@@ -1,3 +1,8 @@
+6.90.3 || 28.12.2026
+fix(social): place only portrait videos on **Shorts** under the TorahAnytime profile, and repair the demo's fan interaction and timestamps (`marketing/web10-social/src/{lib/contentProfile.ts,data/feed.ts,context/UploadContext.tsx,components/{Discover,Feed,Shorts,Watch}}`, `whitelabel-demo/{OPS,OPS-LOG}.md`). Zero `api/` changes (D60).
+- Removed the torah-only "under 10 minutes" rule. Both profiles now share one rule: height > width is a Short and gets `#short`; landscape and square videos stay on Video, whatever their length.
+- Live on VM 103 (social container only): Video 46 → 102, Shorts 56 → 0, Shiurim 120 and Music 10 unchanged. All 102 video files matched their stored size and duration, so only 26 stale `short` tags were removed.
+- Demo data: 12 fan posts spread over Dec 15–28, comments 27 → 91, reactions 84 → 453, all dated after the post they belong to.
 6.90.2 || 28.12.2026
 fix(appathon): register **web10 Learning** with the web10 App Store and ship its PWA manifest and icon assets (`appathon/learning/{manifest.json,icon-192.png,icon-512.png,apple-touch-icon.png,index.html,main.ts,scripts/build-site.mjs}`, `appathon/vite.config.ts`, `appathon/shared/register.test.ts`, `appathon/e2e/learning.pw.ts`). Zero `api/` changes (D60).
 - Added `manifest.json`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` rendered from `appathon/learning/icon.svg`, and linked them from `appathon/learning/index.html` alongside `theme-color`.

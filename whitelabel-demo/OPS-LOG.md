@@ -6,6 +6,20 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — seeded interaction, re-dated fan posts and portrait-only Shorts on VM 103
+
+Follows the rabbi conversion and fan-layer run (PR #1888). All fan accounts, comments and reactions on this node are seeded demo content, not real users.
+
+- **Before:** 27 comments on 26 posts; 84 reactions on 61 posts; the 12 fan posts all dated 28.12 23:45 – 29.12 00:29 UTC.
+- **Data (149 documents re-versioned, 433 inserted):** fan posts spread over 15–28.12, at most two a day, each author's pair at least two days apart. Existing comments kept word for word and re-dated; 64 comments and 369 reactions added. After: 91 comments on 75 posts, 453 reactions on 159 posts. Every item is dated after its post and no later than 28.12 23:59 UTC; comments avoid Shabbos.
+- **Reaction counts:** derived from a SHA-256 of the post id. Wallerstein, Jacobson, Sperling and Daily Dose posts get 3–9, other rabbi media 2–3, `demo` media 2–3, fan posts 1–4; eleven Dec 17–28 posts have fixed values so the default Balanced feed interleaves.
+- **Stay under 500 reactions:** Discover, Video and Watch count likes from one read capped at 500, so older posts would undercount past that.
+- **File audit:** `ffprobe` on all 102 video files found 0 mismatches with stored width, height or duration, and no portrait or square video. The four lectures reported missing from Video (`126375`, `134905`, `286841`, `120824`) had correct data. Removed the stale `short` tag from 26 landscape posts; no other rabbi post field changed.
+- **Deploy:** social only, from `86e2115b3`. Front proxy restarted. Gate still `302`/`401`; production `200`.
+- **Checked as `demo`** through `/v3/read` and a browser over an SSH tunnel, not through the Authelia login: Video 102, Shorts 0, Shiurim 120, Music 10. First 20 feed items have at most two fan posts in a row under both Balanced and Most recent.
+- **Open:** signed-out visitors see `0` for likes and comments on Discover and Video cards, because those counts load only when signed in. `/video?q=` searches only the posts already loaded, so older lectures are missed.
+- **Rollback:** data from `/opt/torah-anytime/backups/pre-interaction-20261228.json` (tombstone the inserted ids in `interaction-plan-20261228.json`); app by retagging `web10-torah-demo-social:pre-portrait-shorts-backup` as `latest`, recreating `social` and restarting the front proxy.
+
 ## 28.12.2026 — deployed `d935bc5` (`6.83.1`, PR #1842 + #1868) social-only on VM 103
 
 - Backed up prior image tag `web10-torah-demo-social:pre-1868-backup` and git branch `pre-1868-backup` (`0445024`).
