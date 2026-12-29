@@ -2182,3 +2182,28 @@ test('account menu shows web10 profile, lazy-loads groups, previews before switc
   await panel.getByRole('button', { name: /Sign out @alice/ }).click()
   await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'none')
 })
+
+test('account menu always stacks above game canvases and controls (Tetris regression)', async ({ page }) => {
+  for (const vp of [{ width: 680, height: 760 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(vp)
+    await page.goto('/games/tetris/')
+    await page.locator('#web10-account-open').click()
+    const panel = page.locator('.w10-acc-panel')
+    await expect(panel).toBeVisible()
+    const hitTop = await page.evaluate(() => {
+      const p = document.querySelector('.w10-acc-panel')!
+      const r = p.getBoundingClientRect()
+      if (r.top < 0 || r.bottom > window.innerHeight + 1 || r.left < 0 || r.right > window.innerWidth + 1) return false
+      const samples: Array<[number, number]> = [
+        [r.left + r.width * 0.25, r.top + r.height * 0.25],
+        [r.left + r.width * 0.25, r.top + r.height * 0.65],
+        [r.left + r.width * 0.5, r.top + r.height * 0.85],
+      ]
+      return samples.every(([x, y]) => {
+        const el = document.elementFromPoint(x, y)
+        return el !== null && p.contains(el)
+      })
+    })
+    expect(hitTop, `${vp.width}x${vp.height}`).toBe(true)
+  }
+})

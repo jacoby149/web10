@@ -494,10 +494,10 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
   panel.hidden = true
 
   root.append(trigger)
-  // Place popover in root on desktop; backdrop sits in body for phone sheet.
-  root.append(panel)
   host.append(root)
-  document.body.append(backdrop)
+  // Portal both backdrop and panel to body so header backdrop-filter/transform stacking
+  // contexts can never clip them, trap them behind game layers, or break position: fixed.
+  document.body.append(backdrop, panel)
 
   let isOpen = false
   let groupsLoading = false
@@ -861,13 +861,27 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     return typeof window !== 'undefined' && window.matchMedia('(max-width: 560px)').matches
   }
 
+  function positionPanel(): void {
+    if (!isOpen) return
+    if (isMobile()) {
+      panel.style.top = ''
+      panel.style.right = ''
+      backdrop.hidden = false
+      return
+    }
+    backdrop.hidden = true
+    const rect = trigger.getBoundingClientRect()
+    panel.style.top = `${Math.round(rect.bottom + 8)}px`
+    panel.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`
+  }
+
   function open(): void {
     isOpen = true
     pendingSelection = undefined
     statusMessage = ''
     trigger.setAttribute('aria-expanded', 'true')
     panel.hidden = false
-    backdrop.hidden = !isMobile()
+    positionPanel()
     renderPanel()
     const user = readTokenFromCookie()
     if (user) {
@@ -909,6 +923,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
   document.addEventListener('pointerdown', onDocPointer)
   document.addEventListener('keydown', onDocKey)
   backdrop.addEventListener('click', onBackdropClick)
+  window.addEventListener('resize', positionPanel)
 
   const unsubscribe = onAccountChange((snap) => {
     renderTrigger(snap)
@@ -927,7 +942,9 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     document.removeEventListener('pointerdown', onDocPointer)
     document.removeEventListener('keydown', onDocKey)
     backdrop.removeEventListener('click', onBackdropClick)
+    window.removeEventListener('resize', positionPanel)
     root.remove()
+    panel.remove()
     backdrop.remove()
     mountedInstances.delete(host)
   }
