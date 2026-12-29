@@ -32,7 +32,7 @@ function Featured({ apps }: { apps: StoreApp[] }) {
             src={item.art}
             alt=""
             loading={item.id === app.id ? 'eager' : 'lazy'}
-            className={cn('size-full object-cover', item.key === SOCIAL.key && 'object-top sm:object-contain sm:object-[72%_0]')}
+            className={cn('size-full object-cover', item.key === SOCIAL.key && 'h-[55%] object-[76%_50%] sm:h-[92%] sm:object-contain sm:object-right-top')}
           />
         </div>
       ))}

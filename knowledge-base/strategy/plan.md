@@ -21,6 +21,7 @@ shelved, not an active execution queue. See the
 - [ ] **STORE-TAG-CORRECTIONS** — an operator can correct an app's tags. Acceptance: a correction survives a manifest change and no category names are hardcoded in `api/`.
 - [✓ 6.94.0] **STORE-SHELVES** — shelves, topic pages, breadcrumbs and cover art. After STORE-TAGS.
 - [✓ 6.94.0] **STORE-HOME-MERGE** — the store is `/` on web10.app and the Revolution page is `/revolution`, unchanged (D128).
+- [✓ 6.100.3] **SOCIAL-COVER** — a group photo with video, music and messages replaces the couple in the App Store and on Join.
 - [ ] **STORE-DEPLOYMENT-BRAND** — each deployment's home page uses its own brand, featured apps and shelves. Acceptance: two deployments differ using the same code.
 - [ ] **STORE-APP-NODE** — apps opened from an organization's store sign in, save and register on that organization's node. Required before an organization lists our apps.
 

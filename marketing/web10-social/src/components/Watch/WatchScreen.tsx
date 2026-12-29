@@ -542,8 +542,8 @@ export default function WatchScreen() {
       //    zero counts and patch in when the tallies arrive.
       try {
         const [reactionDocs, commentDocs, repostCounts, myReposts, viewCount] = await Promise.all([
-          w.read('reactions', { groups: [discoverId], limit: 500 }),
-          w.read('comments', { groups: [discoverId], limit: 500 }),
+          w.read('reactions', { groups: [discoverId], limit: 2000 }),
+          w.read('comments', { groups: [discoverId], limit: 2000 }),
           readRepostCounts([postId], [discoverId]),
           readMyRepostedIds(),
           readViewCount(postId, [discoverId]),

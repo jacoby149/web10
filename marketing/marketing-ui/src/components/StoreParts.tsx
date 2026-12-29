@@ -18,7 +18,7 @@ export function AppArt({ app, wide = false, className }: { app: StoreApp; wide?:
           {app.name.charAt(0).toUpperCase()}
         </span>
       )}
-      {showImage && src && <ReliableImage src={src} alt="" className={cn('absolute inset-0 size-full', socialWide ? 'object-contain object-bottom pt-1' : 'object-cover')} onError={() => setFailed(src)} />}
+      {showImage && src && <ReliableImage src={src} alt="" className={cn('absolute inset-0 size-full', socialWide ? 'object-cover object-[76%_50%]' : 'object-cover')} onError={() => setFailed(src)} />}
     </span>
   )
 }

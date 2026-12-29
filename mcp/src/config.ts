@@ -2,6 +2,10 @@ const origin = (name: string, fallback = '') => (process.env[name] || fallback).
 
 /** The node this server speaks to. One server, one node. */
 export const API_ORIGIN = origin('API_ORIGIN', 'http://api.localhost')
+/** Optional in-network API address (e.g. behind a password gate). */
+export const INTERNAL_API_ORIGIN = origin('INTERNAL_API_ORIGIN', API_ORIGIN)
+/** Optional in-network S3 address with the same hostname as presigned URLs. */
+export const INTERNAL_S3_ORIGIN = origin('INTERNAL_S3_ORIGIN')
 /** This server's own public address. */
 export const MCP_ORIGIN = origin('MCP_ORIGIN', 'http://localhost:8090')
 export const RESOURCE = `${MCP_ORIGIN}/mcp`

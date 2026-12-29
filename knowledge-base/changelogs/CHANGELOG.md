@@ -1,3 +1,21 @@
+6.100.3 || 29.12.2026
+fix(marketing,social): replace the pink-and-blue couple with a friendlier **web10 social** cover (`marketing/marketing-ui/public/store/social.webp`, `marketing/marketing-ui/src/{lib/store.ts,pages/AppStore.tsx,components/StoreParts.tsx}`, `marketing/web10-social/{public/social-group.png,public/serviceWorker.js,src/components/shared/ThemeMark.tsx}`).
+- The couple made it look like a dating app. The new cover is a group photo post with video, music and a "Band practice!" message, in the same flat style as Drive and Ink.
+- Used in the App Store banner, thumbnail, Social tile and product page. Join shows three of the friends.
+- The banner art no longer sits under the headline on desktop or phones.
+- Editable sources: `knowledge-base/strategy/brand/social-cover/`.
+
+6.100.2 || 29.12.2026
+fix(social): raise Discover and Watch reaction/comment read limits from 500 to 2,000 (`marketing/web10-social/src/components/{Discover/DiscoverScreen,Watch/WatchScreen}.tsx`, `whitelabel-demo/OPS-LOG.md`).
+- Prevents older posts on active nodes (e.g. the TorahAnytime demo at 587 reactions) from losing likes and comments on Discover/Video/Watch cards.
+- Loads public engagement metrics (impressions, reach, likes, comments, reposts) on Discover and Shorts even when signed out (`DiscoverScreen.tsx`, `ShortsScreen.tsx`); reader-only state (`myReposts`, `likedByPost`) stays gated on `token`.
+- Records the Dec 29 TorahAnytime demo vibrancy pass on VM 103 (siyum date/hashtag, all 22 shorts + text/Music/Video engagement, `demo` profile, zero 0-reaction posts).
+
+6.100.1 || 29.12.2026
+fix(mcp): allow in-network API and S3 origins for password-gated nodes (`mcp/src/{config,server,tools}.ts`, `ubuntu-deployment/docker-compose.ecosystem.yml`).
+- Adds optional `INTERNAL_API_ORIGIN` and `INTERNAL_S3_ORIGIN` (both default off) so the `mcp` container can call the node API and MinIO over the private Docker network while advertising the public `API_ORIGIN` and preserving the `Host` header for S3 SigV4.
+- Only rewrites S3 URLs matching the exact same hostname. Zero changes on ungated nodes.
+
 6.100.0 || 29.12.2026
 feat(mcp): your AI assistant can use your web10 node through tools (`mcp/`, `appathon/drive/src/store.ts`, `ubuntu-deployment/docker-compose.ecosystem.yml`).
 - **Drive:** list, read, upload and organize files; write and edit notes, with older versions kept.

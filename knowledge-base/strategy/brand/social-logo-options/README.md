@@ -1,5 +1,7 @@
 # web10 Social logo options
 
+Retired from the App Store and Join in 6.100.3; the pair read as a dating app. Current art: [social-cover](../social-cover/README.md). The notes below are history.
+
 These PNG drafts and previews are here for comparison, not bundled with the app. The current selection is the lower two-person crop. The three-person skirt draft was the earlier selection.
 
 - [Selected three-person artwork with transparency](web10-social-conversation-skirt-transparent.png)

@@ -34,6 +34,8 @@ connected apps in the authenticator.
 | Variable | Meaning |
 | --- | --- |
 | `API_ORIGIN` | The node, e.g. `https://api.web10.app` |
+| `INTERNAL_API_ORIGIN` | Optional in-network API address (for nodes behind a password gate) |
+| `INTERNAL_S3_ORIGIN` | Optional in-network S3 address with the same hostname as presigned URLs |
 | `MCP_ORIGIN` | This server's own public https address |
 | `DRIVE_ORIGIN`, `INK_ORIGIN`, `SOCIAL_ORIGIN` | Optional; adds links to results |
 | `PORT` | Default 8090 |
