@@ -11,8 +11,8 @@ device picks who is learning. There is no separate teacher app.
 - **Finding a level:** pick what feels comfortable; the test moves up or down from there.
 - **See why:** what set off each plan, in plain words, with a way to choose differently.
 - **Paper:** print today's sheets or the whole plan with the name on them, then enter results one after another.
-- **A fixed plan:** one or two weeks, at 1, 2, 4 or 6 sheets a day in each subject, set under
-  Plan settings. It starts at one week and 2 a day, which is one piece of paper. See [the method](method.md#the-plan).
+- **A fixed plan:** one or two weeks of daily packets, 1 to 10 double-sided sheets a day in
+  each subject, set under Plan settings. It starts at one week and 5 a day. See [the method](method.md#the-plan).
 - **Save on web10:** sign in once on a device and students, results and progress follow the
   grown-up. Without it, everything stays in the browser and nothing is sent.
 

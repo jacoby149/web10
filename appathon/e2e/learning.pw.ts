@@ -32,7 +32,17 @@ test('web10 Learning guides a new student from level to done for today', async (
   await page.getByRole('button', { name: /Just learning to count/ }).click()
   await expect(page.locator('.today').first()).toContainText('M1.1-01')
 
-  await page.getByRole('link', { name: 'Print today’s sheets' }).click()
+  // A packet of five to begin with, made smaller for this student.
+  await expect(page.locator('.plan-items li')).toHaveCount(5)
+  await expect(page.locator('.plan-items li').first()).toContainText('M1.1-01to M1.1-05')
+  await page.getByRole('link', { name: 'Plan settings' }).click()
+  await expect(page.getByTestId('daily')).toHaveText('5')
+  await expect(page.locator('.panel-card')).toContainText('minutes a day')
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Fewer' }).click()
+  await expect(page.getByTestId('daily')).toHaveText('2')
+  await page.getByRole('link', { name: 'Sam', exact: true }).click()
+
+  await page.getByRole('link', { name: 'Print today’s packet' }).click()
   await expect(page.getByRole('heading', { name: 'Sheets for Sam' })).toBeVisible()
   await expect(page.locator('.paper-sheet')).toHaveCount(2)
   await expect(page.locator('.paper-sheet').first()).toContainText('Sam')
@@ -54,18 +64,17 @@ test('web10 Learning guides a new student from level to done for today', async (
   await expect(page.locator('.results tbody tr')).toHaveCount(2)
   await expect(page.locator('.results')).toContainText('Shaky')
   // The week's plan is fixed: the shaky sheet is done, and the next new one is up.
-  await expect(page.locator('.plan-items li')).toHaveCount(10)
-  await expect(page.locator('.plan-items [data-done]')).toHaveCount(2)
+  await expect(page.locator('.plan-items [data-done]')).toHaveCount(1)
   await expect(page.locator('.plan-items [aria-current]')).toContainText('M1.1-03')
 
   // Plan size lives on its own page, and waits for the next plan.
   await page.getByRole('link', { name: 'Plan settings' }).click()
-  await page.locator('[data-daily="4"]').click()
+  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'More' }).click()
   await expect(page.getByRole('status').last()).toContainText('starts with the next plan')
   await page.reload()
-  await expect(page.locator('[data-daily="4"]')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByTestId('daily')).toHaveText('4')
   await page.getByRole('link', { name: 'Sam', exact: true }).click()
-  await expect(page.locator('.plan-items li')).toHaveCount(10)
+  await expect(page.locator('.plan-items li').first()).toContainText('M1.1-01to M1.1-02')
   await expect(page.locator('.projection')).toBeVisible()
 
   // Paper with two low sheets, then the week runs out.
@@ -78,8 +87,8 @@ test('web10 Learning guides a new student from level to done for today', async (
   await page.reload()
   await expect(page.locator('.look-back')).toContainText('starts again from day 2')
   await expect(page.locator('.tags')).toContainText('Two low sheets close together')
-  await expect(page.locator('.plan-items [data-repeat]')).toHaveCount(2)
-  await expect(page.locator('.plan-items li')).toHaveCount(20)
+  await expect(page.locator('.plan-items li')).toHaveCount(5)
+  await expect(page.locator('.plan-items li').first()).toContainText('Again, then new')
   await page.getByRole('link', { name: 'Print the whole plan' }).click()
   await expect(page.locator('.paper-sheet')).toHaveCount(20)
   await page.goBack()

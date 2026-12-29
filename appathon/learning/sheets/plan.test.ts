@@ -18,7 +18,9 @@ const did = (sheet: string, right = 1, minutes = 0.5, more: object = {}, day = 0
 const put = (sheet: string, day = 0): Entry => ({ id: `p${n}`, kind: 'place', subject: 'math', sheet, at: at(day) })
 const pace = (daily: number, weeks: number, day = 0): Entry => ({ id: `w${n}`, kind: 'pace', subject: 'math', daily, weeks, at: at(day) })
 const on = (day: number) => new Date(START + day * DAY + 3_600_000)
-const plan = (log: Entry[], day = 0) => planFor(course, 'math', log, on(day))
+/** Small packets keep these readable. */
+const TWO: Entry = { id: 'two', kind: 'pace', subject: 'math', daily: 2, weeks: 1, at: new Date(START - DAY).toISOString() }
+const plan = (log: Entry[], day = 0) => planFor(course, 'math', [TWO, ...log], on(day))
 const now = (log: Entry[], day = 0) => { const p = plan(log, day); return p.now && sheetId(p.now) }
 const list = (log: Entry[], day = 0) => plan(log, day).items.map((i) => `${sheetId(i.ref)}${i.repeat ? '*' : ''}`)
 const name = (i: number, set = 'M2.1') => `${set}-${String(i).padStart(2, '0')}`
@@ -28,7 +30,10 @@ const slip = (sheet: string, day = 0) => did(sheet, 0.5, 0.5, {}, day)
 
 describe('a plan for the week', () => {
   it('starts by finding a level', () => expect(plan([])).toMatchObject({ now: null, finished: false, items: [] }))
-  it('is ten sheets: two a day, five days', () => expect(list([put('M2.1-01')])).toEqual(week))
+  it('is five double-sided sheets a day, five days a week, until someone changes it', () => {
+    expect(planFor(course, 'math', [put('M2.1-01')], on(0)).items).toHaveLength(25)
+    expect(list([put('M2.1-01')])).toEqual(week)
+  })
 
   it('does not change while it runs, however a sheet goes', () => {
     const log = [put('M2.1-01'), slip(name(1)), slip(name(2)), slip(name(3))]
@@ -173,14 +178,14 @@ describe('looking ahead', () => {
   it('uses the plan until there is enough work to measure', () => {
     const p = project(course, 'math', [put('M2.1-01')], today)!
     expect(p.measured).toBe(false)
-    expect(p.pace).toBeCloseTo(plannedPace(2))
+    expect(p.pace).toBeCloseTo(plannedPace(5))
     expect(p.milestones[0]!.unit).toBe('M2')
   })
   it('then uses how far new work has come, so repeats slow it down', () => {
     const path = pathOf(course)
     const from = indexOn(path, course.parseSheet('M2.1-01')!)
     const go = (hard: boolean) => {
-      const log: Entry[] = [put('M2.1-01')]
+      const log: Entry[] = [TWO, put('M2.1-01')]
       for (let day = 0; day < 12; day++) {
         for (let k = 0; k < 2; k++) {
           const sheet = sheetId(planFor(course, 'math', log, new Date(at(day))).now!)

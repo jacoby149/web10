@@ -4,7 +4,7 @@ import { drawProjection } from './chart.ts'
 import { accountName, cloudStatus, connect, disconnect, eraseStudent, onCloud, startCloud, sync, warmUp } from './cloud.ts'
 import { sheetId, type Course } from './course.ts'
 import { CHECKS, type Check } from './heuristics.ts'
-import { DAILY, DAYS, EASIER, nameOf, NO_REPEATS, planFor, reason, shaky, WEEKS, type Pace, type Plan, type Review } from './plan.ts'
+import { DAYS, EASIER, MOST, nameOf, NO_REPEATS, planFor, reason, shaky, WEEKS, type Pace, type Plan, type Review } from './plan.ts'
 import { addToLog, newId, readLog, type Entry } from './record.ts'
 import { accuracy, dayKey, doneOn, lastDays, project, results, skills, streak, unitProgress } from './stats.ts'
 import { addStudent, chooseStudent, cleanName, escapeHtml, putStudent, students, type Student } from './students.ts'
@@ -82,7 +82,7 @@ function todayCard(track: Track, student: Student, log: Entry[], full: boolean):
   const test = track.course.setOf(plan.now)!.test
   const left = Math.max(1, daily - done)
   const start = sheetLink(track, student, `&sheet=${sheetId(plan.now)}&go=1`)
-  const extras = full ? `<a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${test ? 'the test' : finishedToday ? 'more' : 'today’s sheets'}</span></a>
+  const extras = full ? `<a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${test ? 'the test' : finishedToday ? 'more' : 'today’s packet'}</span></a>
     <a class="button quiet" href="${sheetLink(track, student, `&sheet=${sheetId(plan.now)}&go=1&paper=1`)}">${ICONS.paper}<span>Enter paper results</span></a>` : ''
   if (finishedToday) {
     return `<article class="today" data-state="done">${head}${dots(done, daily)}
@@ -183,6 +183,31 @@ function outcome(track: Track, review: Review): string {
   return `${by}This plan starts again from <b>day ${start}</b> and goes forward from there.`
 }
 
+/** One packet for each day of the plan. */
+function packets(track: Track, plan: Plan, before: Set<string>): string {
+  const { daily } = plan.pace
+  return Array.from({ length: Math.ceil(plan.items.length / daily) }, (_, d) => {
+    const items = plan.items.slice(d * daily, (d + 1) * daily)
+    const done = items.filter((i) => i.done).length
+    const again = items.filter((i) => i.repeat || before.has(sheetId(i.ref)) && !i.done).length
+    const test = items.some((i) => track.course.setOf(i.ref)!.test)
+    const here = items.some((i) => plan.now && sheetId(i.ref) === sheetId(plan.now))
+    const [first, last] = [items[0]!, items.at(-1)!].map((i) => sheetId(i.ref))
+    const kind = done === items.length ? 'Done' : done ? `${done} of ${items.length} done` : `${again === items.length ? 'Again' : again ? 'Again, then new' : 'New'}${test ? ', with a test' : ''}`
+    return `<li ${done === items.length ? 'data-done' : ''} ${items.some((i) => i.repeat) ? 'data-repeat' : ''} ${here ? 'aria-current="step"' : ''}><small>Day ${d + 1}</small><b>${first}</b>${first === last ? '' : `<b>to ${last}</b>`}<span>${kind}</span></li>`
+  }).join('')
+}
+
+/** About how long a day's packet takes, from the student's own times when there are some. */
+function dayMinutes(track: Track, plan: Plan, log: Entry[], daily: number, name: string): string {
+  const timed = results(log, track.key).filter((e) => e.ms && !track.course.setOf(track.course.parseSheet(e.sheet) ?? { unit: '', set: '', sheet: 0 })?.test).slice(-10)
+  if (timed.length >= 3) return `About <b>${plural(Math.max(1, Math.round((timed.reduce((n, e) => n + e.ms, 0) / timed.length / 60_000) * daily)), 'minute')} a day</b>, going by ${name}’s last ${timed.length} sheets.`
+  const goals = plan.items.slice(0, daily).flatMap((i) => { const m = track.course.setOf(i.ref)!.minutes; return m ? [m] : [] })
+  if (!goals.length) return ''
+  const [fast, slow] = [0, 1].map((k) => Math.round((goals.reduce((n, m) => n + m[k]!, 0) / goals.length) * daily))
+  return `About <b>${fast} to ${slow} minutes a day</b>. This will use ${name}’s own times after a few sheets.`
+}
+
 /** The fixed plan, and in a line, what it was made from. */
 function weekPlan(track: Track, student: Student, log: Entry[]): string {
   const plan = planFor(track.course, track.key, log)
@@ -197,7 +222,7 @@ function weekPlan(track: Track, student: Student, log: Entry[]): string {
     ${review ? `<div class="look-back" data-kind="${(review.chosen ?? review.suggested) === NO_REPEATS ? 'on' : 'back'}">${(review.chosen ?? review.suggested) === NO_REPEATS ? ICONS.check : ICONS.back}<div><p>${outcome(track, review)}</p>
       ${seen.length ? `<ul class="tags">${seen.map((f) => `<li>${checkOf(f.check).name}</li>`).join('')}</ul>` : ''}</div>
       <a class="button quiet" data-go href="${here}&view=why">See why</a></div>` : ''}
-    <ol class="plan-items">${plan.items.map((i) => `<li ${i.done ? 'data-done' : ''} ${i.repeat ? 'data-repeat' : ''} ${plan.now && sheetId(plan.now) === sheetId(i.ref) ? 'aria-current="step"' : ''}><b>${sheetId(i.ref)}</b><span>${i.done ? 'Done' : i.repeat || before.has(sheetId(i.ref)) ? 'Again' : track.course.setOf(i.ref)!.test ? 'Test' : 'New'}</span></li>`).join('')}</ol>
+    <ol class="plan-items">${packets(track, plan, before)}</ol>
     <div class="actions"><a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${left === plan.items.length ? 'the whole plan' : `the ${left} left`}</span></a>
       <a class="button plain" data-go href="${here}&view=settings">Plan settings</a></div></section>`
 }
@@ -217,9 +242,11 @@ function showSettings(student: Student, track: Track): void {
   root.innerHTML = `${topBar()}<main class="home front narrow">
     <div class="hello"><a class="up" data-go href="?student=${student.id}&subject=${track.key}">${name}</a><h1>${track.name} plan settings</h1><p class="lead">A plan is set at the start and stays the same until it ends.</p></div>
     <section class="panel-card">
-      <h2 id="pace-day">Sheets a day</h2><div class="segmented" role="group" aria-labelledby="pace-day">${DAILY.map((n) => `<button data-daily="${n}" aria-pressed="${n === pace.daily}">${n}</button>`).join('')}</div>
+      <h2 id="pace-day">Double-sided sheets a day</h2>
+      <div class="stepper" role="group" aria-labelledby="pace-day"><button data-daily="${pace.daily - 1}" data-step="less" aria-label="Fewer" ${pace.daily <= 1 ? 'disabled' : ''}>−</button><output data-testid="daily">${pace.daily}</output><button data-daily="${pace.daily + 1}" data-step="more" aria-label="More" ${pace.daily >= MOST ? 'disabled' : ''}>+</button></div>
+      <p>${dayMinutes(track, plan, readLog(student.id), pace.daily, name)} Five is a usual packet. Go lower if it’s a struggle, higher if it’s over too soon.</p>
       <h2 id="pace-weeks">How long a plan lasts</h2><div class="segmented" role="group" aria-labelledby="pace-weeks">${WEEKS.map((n) => `<button data-weeks="${n}" aria-pressed="${n === pace.weeks}">${n === 1 ? '1 week' : `${n} weeks`}</button>`).join('')}</div>
-      <p>That is ${pace.daily * DAYS * pace.weeks} sheets a plan, with room for ${pace.weeks === 1 ? 'two days' : 'four days'} off.</p>
+      <p>That makes ${pace.daily * DAYS * pace.weeks} sheets in a plan, with room for ${pace.weeks === 1 ? 'two days' : 'four days'} off.</p>
       <p role="status" class="small">${plan.nextPace ? 'This starts with the next plan. The one running now stays as it is.' : plan.began ? 'Changes start with the next plan.' : ''}</p></section>
   </main>`
   const change = (part: Partial<Pace>, focus: string) => {
@@ -227,7 +254,7 @@ function showSettings(student: Student, track: Track): void {
     route()
     root.querySelector<HTMLElement>(focus)?.focus()
   }
-  root.querySelectorAll<HTMLElement>('[data-daily]').forEach((b) => b.addEventListener('click', () => change({ daily: Number(b.dataset.daily) }, `[data-daily="${b.dataset.daily}"]`)))
+  root.querySelectorAll<HTMLElement>('[data-daily]').forEach((b) => b.addEventListener('click', () => change({ daily: Number(b.dataset.daily) }, `[data-step="${b.dataset.step}"]:not(:disabled), [data-step]:not(:disabled)`)))
   root.querySelectorAll<HTMLElement>('[data-weeks]').forEach((b) => b.addEventListener('click', () => change({ weeks: Number(b.dataset.weeks) }, `[data-weeks="${b.dataset.weeks}"]`)))
 }
 

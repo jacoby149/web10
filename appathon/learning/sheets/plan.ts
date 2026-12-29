@@ -12,12 +12,13 @@ import type { Entry, ResultEntry } from './record.ts'
  * work leans on earlier work. A grown-up can choose differently.
  */
 
-export const DAILY = [1, 2, 4, 6]
+/** Double-sided sheets a day: a packet. Five is a usual one; how much a student can take varies. */
+export const MOST = 10
 export const WEEKS = [1, 2]
 /** Practice days a week that a plan is sized for, so a missed day or two is fine. */
 export const DAYS = 5
 export interface Pace { daily: number; weeks: number }
-const PACE: Pace = { daily: 2, weeks: 1 }
+const PACE: Pace = { daily: 5, weeks: 1 }
 
 /** Sheets repeated from each set missed in a unit test. */
 const REVIEW = 2

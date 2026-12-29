@@ -36,6 +36,7 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L27 | Plans are fixed for one or two weeks; repetition is arranged when a plan ends, not after each sheet | Operator: "every week the programming is fixed... at end of the week coordinate the repetition" |
 | L28 | A new plan goes back to the first shaky day and repeats everything after it | Operator: "it starts next week on day three even if day 6 is 100%" |
 | L29 | Several small checks decide, each explained, and a grown-up can overrule them | Operator: "should be explainable... which of our heuristics... why it happened" |
+| L30 | A packet starts at five double-sided sheets a day and varies by student | Operator: "like 5 double sided sheets... depending on how much the kid could take" |
 
 ## Open
 
