@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ExternalLink, Gamepad2, Palette, Play, Compass, X } from 'lucide-react';
+import { ReliableImage } from './ReliableImage';
 
 export interface AppathonCatalogItem {
   title: string;
@@ -238,7 +239,7 @@ export function AppathonEmbed({ link }: { link: AppathonLink }) {
         </span>
       ) : (
         <span className="relative block aspect-[1200/630] w-full overflow-hidden bg-elevated">
-          <img
+          <ReliableImage
             src={link.previewImage}
             alt={`${link.title} preview artwork`}
             loading="lazy"
