@@ -2,6 +2,10 @@
   "name": "Fractal Maker · web10 art",
   "short_name": "Fractal Maker",
   "description": "Draw recursive polyline fractals, zoom in forever, freeze levels, and share wallpapers on web10.",
+  "categories": [
+    "art",
+    "math"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#111333",

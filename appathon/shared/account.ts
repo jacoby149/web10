@@ -22,7 +22,7 @@ import './account.css'
 import { loadWeb10Sdk, readTokenFromCookie, suiteLinks, web10Origins, type TokenHint, type Web10Client, type Web10Sdk } from './web10-sdk'
 
 const GROUP_IDENTITY_SERVICE = 'web10-social-group-identity'
-const ELIGIBLE_SERVICES = ['*', 'posts', 'comments', 'reactions', 'web10_game_scores', 'web10_artworks'] as const
+const ELIGIBLE_SERVICES = ['*', 'posts', 'comments', 'reactions', 'web10_game_scores', 'web10_artworks', 'web10_ink_articles'] as const
 const SAFE_USER = /^[a-zA-Z0-9._@+-]{1,64}$/
 const SAFE_AUTHOR_KEY = /^[a-zA-Z0-9._@+-]+(?:\/users\/[a-zA-Z0-9._@+-]+)?$/
 const SAFE_GROUP_ID = /^[a-zA-Z0-9._:/@+-]{1,256}$/
@@ -45,6 +45,28 @@ export interface IdentityChoice {
 export interface AccountExtraAction {
   label: string
   onClick: () => void
+}
+
+export interface LeaderboardMenuEntry {
+  rank: number
+  name: string
+  author: string
+  scoreText: string
+  avatarUrl?: string | null
+}
+
+export interface LeaderboardMenuConfig {
+  label: string
+  getLocalBest: () => string | null
+  openFull: (tab?: 'following' | 'everyone') => void
+  loadTop: (tab: 'following' | 'everyone') => Promise<{ rows: LeaderboardMenuEntry[]; error?: string }>
+}
+
+let registeredLeaderboard: LeaderboardMenuConfig | null = null
+
+/** Registers the active game's leaderboard so it renders inside the Account menu instead of a separate header icon. */
+export function registerLeaderboardMenu(config: LeaderboardMenuConfig): void {
+  registeredLeaderboard = config
 }
 
 export interface AccountButtonOptions {
@@ -264,6 +286,9 @@ export async function refreshProfile(user: TokenHint): Promise<AccountProfile | 
   const followers = userFollowersGroup(user.username, user.provider)
   if (!followers) return null
   try {
+    // Public /followers profile faces are anyone-readable (D58 point 7).
+    // Omit the app token so apps whose contract only covers their own service
+    // (games, art tools, hubs, Drive) are not rejected with 403 at /v3/query.
     const resp = await fetch(`${api}/v3/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -271,7 +296,6 @@ export async function refreshProfile(user: TokenHint): Promise<AccountProfile | 
         sql: buildProfileFaceQuery(user.username),
         groups: [followers],
         prepare: FACE_PREPARE,
-        token: user.token,
       }),
       signal: AbortSignal.timeout(8000),
     })
@@ -317,8 +341,23 @@ export async function loadEligibleIdentities(user: TokenHint): Promise<{ choices
 
   if (eligible.length && userKey(readTokenFromCookie()) === key) {
     try {
+      const { api } = web10Origins()
       const ids = eligible.map((g) => g.id)
-      const faceResp = await client.query(buildGroupFaceQuery(), { groups: ids, prepare: FACE_PREPARE })
+      // Read public group identity faces without the app token so apps without
+      // web10-social-group-identity in their contract still resolve public faces;
+      // non-public groups remain unreadable and keep their slug fallback.
+      const resp = await fetch(`${api}/v3/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sql: buildGroupFaceQuery(),
+          groups: ids,
+          prepare: FACE_PREPARE,
+        }),
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+      const faceResp = await resp.json() as { rows?: Array<{ group_id?: unknown; body?: unknown; avatar_url?: unknown }> }
       const faceMap = new Map<string, { body?: unknown; avatar_url?: unknown }>()
       for (const row of Array.isArray(faceResp.rows) ? faceResp.rows : []) {
         if (typeof row.group_id === 'string') faceMap.set(row.group_id, row)
@@ -398,11 +437,59 @@ export async function signOutAccount(): Promise<void> {
 // ── DOM popover component (games, art, launcher shelves, hubs) ──────────────
 
 const SVG_PERSON = '<svg class="w10-acc-trigger-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>'
+const SVG_TROPHY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>'
+const SVG_SAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
+const SVG_SPARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/></svg>'
 const SVG_SOCIAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13.5 13.5 0 0 1 0 18M12 3a13.5 13.5 0 0 0 0 18"/></svg>'
 const SVG_GAMES = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="4"/><path d="M7.5 12h3M9 10.5v3M15.5 11h.01M17.5 13h.01"/></svg>'
 const SVG_ART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18h1a2.5 2.5 0 0 0 0-5h-1a2 2 0 0 1 0-4h4a5 5 0 0 0 5-5c0-2.2-4-4-9-4Z"/><circle cx="8" cy="10" r="1"/><circle cx="11" cy="7.5" r="1"/><circle cx="15" cy="8" r="1"/></svg>'
 const SVG_DRIVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>'
 const SVG_HUBS = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>'
+
+function signedOutCopy(): {
+  kicker: string
+  title: string
+  badgeSvg: string
+  perks: Array<{ svg: string; title: string; sub: string }>
+} {
+  const path = typeof location !== 'undefined' ? location.pathname : ''
+  const isGames = path.startsWith('/games') || (typeof document !== 'undefined' && document.querySelector('#scores-dialog') !== null)
+  const isArt = path.startsWith('/art')
+  if (isGames) {
+    return {
+      kicker: 'web10 Games',
+      title: 'Claim your spot on the board!',
+      badgeSvg: SVG_GAMES,
+      perks: [
+        { svg: SVG_TROPHY, title: 'Climb the leaderboard', sub: 'Beat everyone and friends you follow.' },
+        { svg: SVG_SAVE, title: 'Save every best', sub: 'Keep your high scores across devices.' },
+        { svg: SVG_SPARK, title: 'One player card', sub: 'Use your profile in every web10 game.' },
+      ],
+    }
+  }
+  if (isArt) {
+    return {
+      kicker: 'web10 Art',
+      title: 'Sign in to save your art',
+      badgeSvg: SVG_ART,
+      perks: [
+        { svg: SVG_SPARK, title: 'Publish to the Gallery', sub: 'Share your creations on Discover and with followers.' },
+        { svg: SVG_SAVE, title: 'Own what you make', sub: 'Saved straight to your own web10.' },
+        { svg: SVG_GAMES, title: 'One web10 identity', sub: 'Carry your profile across Games, Art, and Social.' },
+      ],
+    }
+  }
+  return {
+    kicker: 'web10',
+    title: 'Your web10 account',
+    badgeSvg: SVG_SPARK,
+    perks: [
+      { svg: SVG_TROPHY, title: 'Save scores & get ranked', sub: 'Show up on game leaderboards across web10.' },
+      { svg: SVG_SAVE, title: 'Own your data', sub: 'Scores, art, and files stay on your own node.' },
+      { svg: SVG_GAMES, title: 'One identity everywhere', sub: 'Switch between you and your groups anytime.' },
+    ],
+  }
+}
 
 const loadedAvatarUrls = new Set<string>()
 
@@ -444,6 +531,7 @@ let mountedInstances = new WeakSet<Element>()
 
 export function initAccountButton(options: AccountButtonOptions = {}): (() => void) | null {
   if (typeof document === 'undefined') return null
+  if (new URLSearchParams(location.search).get('embed') === '1') return null
   const host = typeof options.mount === 'string'
     ? document.querySelector(options.mount)
     : options.mount ?? defaultMountTarget()
@@ -477,10 +565,10 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
   panel.hidden = true
 
   root.append(trigger)
-  // Place popover in root on desktop; backdrop sits in body for phone sheet.
-  root.append(panel)
   host.append(root)
-  document.body.append(backdrop)
+  // Portal both backdrop and panel to body so header backdrop-filter/transform stacking
+  // contexts can never clip them, trap them behind game layers, or break position: fixed.
+  document.body.append(backdrop, panel)
 
   let isOpen = false
   let groupsLoading = false
@@ -492,14 +580,131 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
   let statusTone: 'info' | 'error' = 'info'
   let signingIn = false
   let loadGeneration = 0
+  let identityExpanded = false
+  let lbTab: 'everyone' | 'following' = 'everyone'
+  let lbLoading = false
+  let lbError = ''
+  let lbRows: LeaderboardMenuEntry[] | null = null
+  let lbGen = 0
+
+  async function ensureLeaderboardLoaded(tab: 'everyone' | 'following' = lbTab): Promise<void> {
+    if (!registeredLeaderboard) return
+    const gen = ++lbGen
+    lbTab = tab
+    lbLoading = true
+    lbError = ''
+    if (isOpen) renderPanel()
+    try {
+      const result = await registeredLeaderboard.loadTop(tab)
+      if (gen !== lbGen) return
+      lbRows = result.rows
+      lbError = result.error ?? ''
+    } catch {
+      if (gen !== lbGen) return
+      lbRows = []
+      lbError = 'Could not load scores right now.'
+    } finally {
+      if (gen === lbGen) {
+        lbLoading = false
+        if (isOpen) renderPanel()
+      }
+    }
+  }
+
+  function leaderboardSection(signedIn: boolean): HTMLElement | null {
+    if (!registeredLeaderboard) return null
+    const cfg = registeredLeaderboard
+    const section = document.createElement('div')
+    section.className = 'w10-acc-section w10-acc-lb'
+
+    const head = document.createElement('div')
+    head.className = 'w10-acc-section-head'
+    const title = document.createElement('span')
+    title.textContent = `${cfg.label} leaderboard`
+    const fullBtn = document.createElement('button')
+    fullBtn.type = 'button'
+    fullBtn.className = 'w10-acc-lb-link'
+    fullBtn.setAttribute('aria-label', 'Leaderboard')
+    fullBtn.textContent = 'Full board →'
+    fullBtn.addEventListener('click', () => {
+      close(false)
+      trigger.blur()
+      cfg.openFull(lbTab)
+    })
+    head.append(title, fullBtn)
+    section.append(head)
+
+    if (signedIn) {
+      const tabs = document.createElement('div')
+      tabs.className = 'w10-acc-lb-tabs'
+      for (const tab of ['everyone', 'following'] as const) {
+        const b = document.createElement('button')
+        b.type = 'button'
+        b.setAttribute('aria-pressed', String(lbTab === tab))
+        b.textContent = tab === 'everyone' ? 'Everyone' : 'Following'
+        b.addEventListener('click', () => { void ensureLeaderboardLoaded(tab) })
+        tabs.append(b)
+      }
+      section.append(tabs)
+    }
+
+    const best = cfg.getLocalBest()
+    if (best) {
+      const bestRow = document.createElement('div')
+      bestRow.className = 'w10-acc-lb-best'
+      bestRow.innerHTML = `<span>Your best</span><strong></strong>`
+      bestRow.querySelector('strong')!.textContent = best
+      section.append(bestRow)
+    }
+
+    if (lbLoading) {
+      const skel = document.createElement('div')
+      skel.className = 'w10-acc-skel'
+      skel.setAttribute('aria-label', 'Loading leaderboard')
+      section.append(skel)
+    } else if (lbError) {
+      const empty = document.createElement('div')
+      empty.className = 'w10-acc-empty'
+      empty.textContent = lbError
+      section.append(empty)
+    } else if (lbRows && lbRows.length > 0) {
+      const ol = document.createElement('ol')
+      ol.className = 'w10-acc-lb-list'
+      for (const entry of lbRows.slice(0, 5)) {
+        const li = document.createElement('li')
+        li.className = 'w10-acc-lb-row'
+        const rank = document.createElement('span')
+        rank.className = 'w10-acc-lb-rank'
+        rank.dataset.top = entry.rank <= 3 ? String(entry.rank) : ''
+        rank.textContent = String(entry.rank)
+        const who = document.createElement('span')
+        who.className = 'w10-acc-lb-who'
+        who.textContent = entry.name
+        const score = document.createElement('span')
+        score.className = 'w10-acc-lb-score'
+        score.textContent = entry.scoreText
+        li.append(rank, makeAvatar('w10-acc-lb-avatar', entry.name, entry.avatarUrl), who, score)
+        ol.append(li)
+      }
+      section.append(ol)
+    } else if (lbRows !== null) {
+      const empty = document.createElement('div')
+      empty.className = 'w10-acc-empty'
+      empty.textContent = lbTab === 'following'
+        ? 'No scores from people you follow yet.'
+        : 'No scores yet — play a round to claim #1!'
+      section.append(empty)
+    }
+    return section
+  }
 
   function renderTrigger(snap: AccountSnapshot): void {
     trigger.replaceChildren()
     if (!snap.user) {
       trigger.dataset.acting = 'none'
       trigger.setAttribute('aria-label', 'Sign in to web10')
-      trigger.title = 'Sign in to web10'
-      trigger.innerHTML = SVG_PERSON
+      trigger.title = 'Sign in to save scores & get on the leaderboard'
+      trigger.innerHTML = `${SVG_PERSON}<span class="w10-acc-trigger-label">Sign in</span>`
       return
     }
     const label = snap.actingFace?.name || snap.profile?.displayName || snap.user.username
@@ -578,7 +783,8 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     top.className = 'w10-acc-top'
     const nodeLabel = document.createElement('span')
     nodeLabel.className = 'w10-acc-node'
-    nodeLabel.textContent = snap.user ? `@${snap.user.username} · ${snap.user.provider}` : node
+    nodeLabel.textContent = snap.user ? `@${snap.user.username}` : signedOutCopy().kicker
+    void node
     const closeBtn = document.createElement('button')
     closeBtn.type = 'button'
     closeBtn.className = 'w10-acc-close'
@@ -592,13 +798,33 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     hero.className = 'w10-acc-hero'
 
     if (!snap.user) {
-      hero.append(makeAvatar('w10-acc-hero-avatar', 'W', null))
+      const pitch = signedOutCopy()
+      const badge = document.createElement('span')
+      badge.className = 'w10-acc-hero-avatar w10-acc-hero-badge'
+      badge.setAttribute('aria-hidden', 'true')
+      badge.innerHTML = pitch.badgeSvg
       const name = document.createElement('h2')
       name.className = 'w10-acc-hero-name'
-      name.textContent = 'Your web10 account'
-      const copy = document.createElement('p')
-      copy.className = 'w10-acc-hero-copy'
-      copy.textContent = 'Sign in once to carry your profile, scores, art, and files across every app.'
+      name.textContent = pitch.title
+      const perks = document.createElement('ul')
+      perks.className = 'w10-acc-perks'
+      for (const perk of pitch.perks) {
+        const li = document.createElement('li')
+        li.className = 'w10-acc-perk'
+        const icon = document.createElement('span')
+        icon.className = 'w10-acc-perk-icon'
+        icon.setAttribute('aria-hidden', 'true')
+        icon.innerHTML = perk.svg
+        const text = document.createElement('div')
+        text.className = 'w10-acc-perk-text'
+        const strong = document.createElement('strong')
+        strong.textContent = perk.title
+        const sub = document.createElement('span')
+        sub.textContent = perk.sub
+        text.append(strong, sub)
+        li.append(icon, text)
+        perks.append(li)
+      }
       const signInBtn = document.createElement('button')
       signInBtn.type = 'button'
       signInBtn.className = 'w10-acc-cta primary'
@@ -621,8 +847,10 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
           if (isOpen) renderPanel()
         })
       })
-      hero.append(name, copy, signInBtn)
+      hero.append(badge, name, perks, signInBtn)
       panel.append(hero)
+      const lbSec = leaderboardSection(false)
+      if (lbSec) panel.append(lbSec)
       if (statusMessage) {
         const status = document.createElement('p')
         status.className = 'w10-acc-status'
@@ -664,128 +892,150 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     hero.append(viewProfile)
     panel.append(hero)
 
-    // Switch identity section (personal always first, eligible groups lazy-loaded).
+    const lbSec = leaderboardSection(true)
+    if (lbSec) panel.append(lbSec)
+
+    // Switch identity section — collapsed by default so players see the leaderboard first.
     const idSection = document.createElement('div')
     idSection.className = 'w10-acc-section'
-    const idHead = document.createElement('div')
-    idHead.className = 'w10-acc-section-head'
-    const idTitle = document.createElement('span')
-    idTitle.textContent = 'Switch identity'
-    const manageLink = document.createElement('a')
-    manageLink.href = `${social}/groups?tab=my-groups`
-    manageLink.target = '_blank'
-    manageLink.rel = 'noopener noreferrer'
-    manageLink.textContent = 'My Groups'
-    idHead.append(idTitle, manageLink)
-    idSection.append(idHead)
+    const idToggle = document.createElement('button')
+    idToggle.type = 'button'
+    idToggle.className = 'w10-acc-id-toggle'
+    idToggle.setAttribute('aria-expanded', String(identityExpanded))
+    const activeLabel = snap.actingId
+      ? (snap.actingFace?.name || groupSlug(snap.actingId))
+      : `@${snap.user.username}`
+    idToggle.innerHTML = `<span class="w10-acc-id-toggle-copy"><strong>Switch identity</strong><span></span></span><span class="w10-acc-id-chevron" aria-hidden="true">${identityExpanded ? '▾' : '▸'}</span>`
+    idToggle.querySelector('.w10-acc-id-toggle-copy span')!.textContent = activeLabel
+    idToggle.addEventListener('click', () => {
+      identityExpanded = !identityExpanded
+      if (identityExpanded) void ensureGroupsLoaded()
+      renderPanel()
+    })
+    idSection.append(idToggle)
 
-    const list = document.createElement('div')
-    list.className = 'w10-acc-list'
-    list.setAttribute('role', 'listbox')
-    list.setAttribute('aria-label', 'Choose identity')
+    if (identityExpanded) {
+      const idHead = document.createElement('div')
+      idHead.className = 'w10-acc-section-head'
+      const idTitle = document.createElement('span')
+      idTitle.textContent = 'Choose identity'
+      const manageLink = document.createElement('a')
+      manageLink.href = `${social}/groups?tab=my-groups`
+      manageLink.target = '_blank'
+      manageLink.rel = 'noopener noreferrer'
+      manageLink.textContent = 'My Groups'
+      idHead.append(idTitle, manageLink)
+      idSection.append(idHead)
 
-    const activeChoice = snap.actingId
-    const effectiveChoice = pendingSelection !== undefined ? pendingSelection : activeChoice
+      const list = document.createElement('div')
+      list.className = 'w10-acc-list'
+      list.setAttribute('role', 'listbox')
+      list.setAttribute('aria-label', 'Choose identity')
 
-    const addRow = (choiceId: string | null, rowName: string, rowSub: string, avatarUrl?: string | null) => {
-      const row = document.createElement('button')
-      row.type = 'button'
-      row.className = 'w10-acc-row'
-      row.setAttribute('role', 'option')
-      row.setAttribute('aria-selected', String(effectiveChoice === choiceId))
-      if (activeChoice === choiceId) row.setAttribute('aria-current', 'true')
-      if (pendingSelection !== undefined && pendingSelection === choiceId && choiceId !== activeChoice) {
-        row.dataset.pending = 'true'
+      const activeChoice = snap.actingId
+      const effectiveChoice = pendingSelection !== undefined ? pendingSelection : activeChoice
+
+      const addRow = (choiceId: string | null, rowName: string, rowSub: string, avatarUrl?: string | null) => {
+        const row = document.createElement('button')
+        row.type = 'button'
+        row.className = 'w10-acc-row'
+        row.setAttribute('role', 'option')
+        row.setAttribute('aria-selected', String(effectiveChoice === choiceId))
+        if (activeChoice === choiceId) row.setAttribute('aria-current', 'true')
+        if (pendingSelection !== undefined && pendingSelection === choiceId && choiceId !== activeChoice) {
+          row.dataset.pending = 'true'
+        }
+        row.dataset.identityId = choiceId ?? ''
+        row.append(makeAvatar('w10-acc-row-avatar', rowName, avatarUrl))
+        const text = document.createElement('span')
+        text.className = 'w10-acc-row-text'
+        const title = document.createElement('span')
+        title.className = 'w10-acc-row-name'
+        title.textContent = rowName
+        const sub = document.createElement('span')
+        sub.className = 'w10-acc-row-sub'
+        sub.textContent = rowSub
+        text.append(title, sub)
+        const check = document.createElement('span')
+        check.className = 'w10-acc-check'
+        check.setAttribute('aria-hidden', 'true')
+        check.textContent = effectiveChoice === choiceId ? '✓' : ''
+        row.append(text, check)
+        row.addEventListener('click', () => {
+          pendingSelection = choiceId === activeChoice ? undefined : choiceId
+          renderPanel()
+        })
+        list.append(row)
       }
-      row.dataset.identityId = choiceId ?? ''
-      row.append(makeAvatar('w10-acc-row-avatar', rowName, avatarUrl))
-      const text = document.createElement('span')
-      text.className = 'w10-acc-row-text'
-      const title = document.createElement('span')
-      title.className = 'w10-acc-row-name'
-      title.textContent = rowName
-      const sub = document.createElement('span')
-      sub.className = 'w10-acc-row-sub'
-      sub.textContent = rowSub
-      text.append(title, sub)
-      const check = document.createElement('span')
-      check.className = 'w10-acc-check'
-      check.setAttribute('aria-hidden', 'true')
-      check.textContent = effectiveChoice === choiceId ? '✓' : ''
-      row.append(text, check)
-      row.addEventListener('click', () => {
-        pendingSelection = choiceId === activeChoice ? undefined : choiceId
-        renderPanel()
-      })
-      list.append(row)
-    }
 
-    addRow(
-      null,
-      snap.profile?.displayName || snap.user.username,
-      `Personal · @${snap.user.username}`,
-      snap.profile?.avatarUrl,
-    )
+      addRow(
+        null,
+        snap.profile?.displayName || snap.user.username,
+        `Personal · @${snap.user.username}`,
+        snap.profile?.avatarUrl,
+      )
 
-    for (const group of eligibleGroups) {
-      addRow(group.id, group.name, `Group · ${group.slug}`, group.avatarUrl)
-    }
-    idSection.append(list)
+      for (const group of eligibleGroups) {
+        addRow(group.id, group.name, `Group · ${group.slug}`, group.avatarUrl)
+      }
+      idSection.append(list)
 
-    if (groupsLoading) {
-      const skel = document.createElement('div')
-      skel.className = 'w10-acc-skel'
-      skel.setAttribute('aria-label', 'Loading group identities')
-      idSection.append(skel)
-    } else if (groupsError) {
-      const errBox = document.createElement('div')
-      errBox.className = 'w10-acc-empty'
-      const msg = document.createElement('span')
-      msg.textContent = groupsError
-      const retry = document.createElement('button')
-      retry.type = 'button'
-      retry.textContent = 'Retry'
-      retry.addEventListener('click', () => void ensureGroupsLoaded(true))
-      errBox.append(msg, retry)
-      idSection.append(errBox)
-    } else if (!eligibleGroups.length && groupsLoadedForKey === userKey(snap.user)) {
-      const empty = document.createElement('div')
-      empty.className = 'w10-acc-empty'
-      const strong = document.createElement('strong')
-      strong.textContent = 'Create a new identity!'
-      const desc = document.createElement('span')
-      desc.textContent = 'Create a group in Social to post or share as it.'
-      const link = document.createElement('a')
-      link.href = `${social}/groups?tab=my-groups`
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      link.textContent = 'Open My Groups'
-      empty.append(strong, desc, link)
-      idSection.append(empty)
-    }
+      if (groupsLoading) {
+        const skel = document.createElement('div')
+        skel.className = 'w10-acc-skel'
+        skel.setAttribute('aria-label', 'Loading group identities')
+        idSection.append(skel)
+      } else if (groupsError) {
+        const errBox = document.createElement('div')
+        errBox.className = 'w10-acc-empty'
+        const msg = document.createElement('span')
+        msg.textContent = groupsError
+        const retry = document.createElement('button')
+        retry.type = 'button'
+        retry.textContent = 'Retry'
+        retry.addEventListener('click', () => void ensureGroupsLoaded(true))
+        errBox.append(msg, retry)
+        idSection.append(errBox)
+      } else if (!eligibleGroups.length && groupsLoadedForKey === userKey(snap.user)) {
+        const empty = document.createElement('div')
+        empty.className = 'w10-acc-empty'
+        const strong = document.createElement('strong')
+        strong.textContent = 'Create a new identity!'
+        const desc = document.createElement('span')
+        desc.textContent = 'Create a group in Social to post or share as it.'
+        const link = document.createElement('a')
+        link.href = `${social}/groups?tab=my-groups`
+        link.target = '_blank'
+        link.rel = 'noopener noreferrer'
+        link.textContent = 'Open My Groups'
+        empty.append(strong, desc, link)
+        idSection.append(empty)
+      }
 
-    if (pendingSelection !== undefined && pendingSelection !== activeChoice) {
-      const confirmBar = document.createElement('div')
-      confirmBar.className = 'w10-acc-confirm'
-      const cancelBtn = document.createElement('button')
-      cancelBtn.type = 'button'
-      cancelBtn.textContent = 'Cancel'
-      cancelBtn.addEventListener('click', () => {
-        pendingSelection = undefined
-        renderPanel()
-      })
-      const useBtn = document.createElement('button')
-      useBtn.type = 'button'
-      useBtn.className = 'primary'
-      useBtn.textContent = 'Use identity'
-      useBtn.addEventListener('click', () => {
-        const next = pendingSelection ?? null
-        pendingSelection = undefined
-        setActingIdentity(snap.user!, next)
-        renderPanel()
-      })
-      confirmBar.append(cancelBtn, useBtn)
-      idSection.append(confirmBar)
+      if (pendingSelection !== undefined && pendingSelection !== activeChoice) {
+        const confirmBar = document.createElement('div')
+        confirmBar.className = 'w10-acc-confirm'
+        const cancelBtn = document.createElement('button')
+        cancelBtn.type = 'button'
+        cancelBtn.textContent = 'Cancel'
+        cancelBtn.addEventListener('click', () => {
+          pendingSelection = undefined
+          renderPanel()
+        })
+        const useBtn = document.createElement('button')
+        useBtn.type = 'button'
+        useBtn.className = 'primary'
+        useBtn.textContent = 'Use identity'
+        useBtn.addEventListener('click', () => {
+          const next = pendingSelection ?? null
+          pendingSelection = undefined
+          setActingIdentity(snap.user!, next)
+          identityExpanded = false
+          renderPanel()
+        })
+        confirmBar.append(cancelBtn, useBtn)
+        idSection.append(confirmBar)
+      }
     }
 
     panel.append(idSection)
@@ -844,19 +1094,32 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     return typeof window !== 'undefined' && window.matchMedia('(max-width: 560px)').matches
   }
 
+  function positionPanel(): void {
+    if (!isOpen) return
+    if (isMobile()) {
+      panel.style.top = ''
+      panel.style.right = ''
+      backdrop.hidden = false
+      return
+    }
+    backdrop.hidden = true
+    const rect = trigger.getBoundingClientRect()
+    panel.style.top = `${Math.round(rect.bottom + 8)}px`
+    panel.style.right = `${Math.max(12, Math.round(window.innerWidth - rect.right))}px`
+  }
+
   function open(): void {
     isOpen = true
     pendingSelection = undefined
+    identityExpanded = false
     statusMessage = ''
     trigger.setAttribute('aria-expanded', 'true')
     panel.hidden = false
-    backdrop.hidden = !isMobile()
+    positionPanel()
     renderPanel()
     const user = readTokenFromCookie()
-    if (user) {
-      if (!cachedProfile || cachedProfile.key !== userKey(user)) void refreshProfile(user)
-      void ensureGroupsLoaded()
-    }
+    if (user && (!cachedProfile || cachedProfile.key !== userKey(user))) void refreshProfile(user)
+    if (registeredLeaderboard) void ensureLeaderboardLoaded(lbTab)
   }
 
   function close(restoreFocus = true): void {
@@ -892,6 +1155,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
   document.addEventListener('pointerdown', onDocPointer)
   document.addEventListener('keydown', onDocKey)
   backdrop.addEventListener('click', onBackdropClick)
+  window.addEventListener('resize', positionPanel)
 
   const unsubscribe = onAccountChange((snap) => {
     renderTrigger(snap)
@@ -910,7 +1174,9 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     document.removeEventListener('pointerdown', onDocPointer)
     document.removeEventListener('keydown', onDocKey)
     backdrop.removeEventListener('click', onBackdropClick)
+    window.removeEventListener('resize', positionPanel)
     root.remove()
+    panel.remove()
     backdrop.remove()
     mountedInstances.delete(host)
   }

@@ -9,6 +9,19 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="web10 games" />
+    <meta property="og:title" content="Brick Breaker · web10 games" />
+    <meta property="og:description" content="Three walls of metal. One ball." />
+    <meta property="og:url" content="https://games.web10.app/games/brick-breaker/" />
+    <meta property="og:image" content="https://games.web10.app/games/brick-breaker/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Brick Breaker cover artwork" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Brick Breaker · web10 games" />
+    <meta name="twitter:description" content="Three walls of metal. One ball." />
+    <meta name="twitter:image" content="https://games.web10.app/games/brick-breaker/og-image.png" />
     <title>Brick Breaker · web10 games</title>
     <link rel="stylesheet" href="../../shared/play.css" />
     <link rel="stylesheet" href="./brick-breaker.css" />
@@ -22,14 +35,30 @@
     </header>
     <main class="stage">
       <div class="hud"><p>SCORE<strong id="breaker-score">0</strong></p><p>ROUND<strong id="breaker-level">1</strong></p><p>SHIPS<strong id="breaker-lives" role="img"></strong></p></div>
-      <div class="fit" id="breaker-area"><canvas id="breaker-canvas" tabindex="0" aria-label="Brick Breaker. Arrow keys move, Space launches."></canvas>
+      <div class="fit" id="breaker-area"><canvas id="breaker-canvas" tabindex="0" aria-label="Brick Breaker. Arrow keys move, Space launches or releases a caught ball, F fires lasers. Catch falling power-up capsules."></canvas>
         <div class="overlay" id="breaker-overlay" hidden><strong id="breaker-overlay-title"></strong><button class="btn" id="breaker-overlay-action" type="button"></button></div>
       </div>
       <p class="sr" id="breaker-status" role="status"></p>
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
-      <ul><li>Slide anywhere to steer. Let go to launch.</li><li>The edge of the paddle sends the ball off sharper.</li><li>Silver takes two hits. Gold takes three.</li><li>Keys: arrows or A and D, Space to launch, P to pause.</li></ul>
+      <ul>
+        <li>Slide anywhere to steer. Let go to launch.</li>
+        <li>The edge of the paddle sends the ball off sharper.</li>
+        <li>Silver takes two hits. Gold takes three.</li>
+        <li>Keys: arrows or A and D, Space to launch (or release a caught ball), F to fire lasers, P to pause.</li>
+      </ul>
+      <h3 class="powerup-heading">Power-ups</h3>
+      <ul class="powerup-legend">
+        <li><span class="pill pill-expand">E</span>Wide paddle</li>
+        <li><span class="pill pill-multi">M</span>Multi-ball</li>
+        <li><span class="pill pill-catch">C</span>Catch &amp; aim</li>
+        <li><span class="pill pill-laser">L</span>Auto lasers</li>
+        <li><span class="pill pill-fire">F</span>Fireball pierce</li>
+        <li><span class="pill pill-slow">S</span>Slow ball</li>
+        <li><span class="pill pill-life">+1</span>Extra ship</li>
+        <li><span class="pill pill-shrink">N</span>Narrow (dodge!)</li>
+      </ul>
       <form method="dialog"><button class="btn">Play</button></form>
     </dialog>
     <dialog id="breaker-restart-dialog" aria-labelledby="breaker-restart-dialog-title">

@@ -4,12 +4,14 @@ export const FOOD_POINTS = 10
 export const PIE_POINTS = 50
 export const PIE_STEPS = 45
 export const PIE_EVERY = 5
+export const MAX_QUEUE = 3
 
+export type GameMode = 'classic' | 'bonus'
 export type Direction = 'up' | 'down' | 'left' | 'right'
-export type Edges = 'stop' | 'wrap'
 export interface Cell { x: number; y: number }
 
 export interface SnakeState {
+  mode: GameMode
   /** Head first. */
   snake: Cell[]
   /** Where the tail was one step ago, so drawing can glide between steps. */
@@ -20,7 +22,6 @@ export interface SnakeState {
   pie: (Cell & { left: number }) | null
   eaten: number
   score: number
-  edges: Edges
   status: 'ready' | 'playing' | 'paused' | 'over' | 'won'
 }
 
@@ -31,6 +32,10 @@ const OPPOSITE: Record<Direction, Direction> = { up: 'down', down: 'up', left: '
 
 export const same = (a: Cell | null, b: Cell | null): boolean => a !== null && b !== null && a.x === b.x && a.y === b.y
 
+export function parseMode(value: string | null | undefined): GameMode {
+  return value === 'bonus' ? 'bonus' : 'classic'
+}
+
 export function freeCell(taken: readonly (Cell | null)[], random: () => number): Cell | null {
   const free: Cell[] = []
   for (let y = 0; y < ROWS; y += 1) {
@@ -39,9 +44,10 @@ export function freeCell(taken: readonly (Cell | null)[], random: () => number):
   return free[Math.floor(random() * free.length)] ?? null
 }
 
-export function createState(edges: Edges = 'stop'): SnakeState {
+export function createState(mode: GameMode = 'classic'): SnakeState {
   const y = Math.floor(ROWS / 2)
   return {
+    mode,
     snake: [5, 4, 3, 2].map((x) => ({ x, y })),
     lastTail: { x: 2, y },
     direction: 'right',
@@ -50,17 +56,25 @@ export function createState(edges: Edges = 'stop'): SnakeState {
     pie: null,
     eaten: 0,
     score: 0,
-    edges,
     status: 'ready',
   }
 }
 
-/** Remembers two turns ahead, so a quick double turn between steps is not lost. */
+/** Remembers up to MAX_QUEUE turns ahead and allows correcting a single unexecuted turn. */
 export function turn(state: SnakeState, direction: Direction): SnakeState {
   if (state.status !== 'ready' && state.status !== 'playing') return state
+  if (state.status === 'ready') {
+    // Pressing opposite of the starting heading waits instead of launching straight ahead.
+    if (direction === OPPOSITE[state.direction]) return state
+    return { ...state, status: 'playing', queue: direction === state.direction ? [] : [direction] }
+  }
   const facing = state.queue.at(-1) ?? state.direction
-  const ignored = direction === facing || direction === OPPOSITE[facing] || state.queue.length >= 2
-  return { ...state, status: 'playing', queue: ignored ? state.queue : [...state.queue, direction] }
+  if (direction === facing) return state
+  if (state.queue.length === 1 && direction === OPPOSITE[facing] && direction !== OPPOSITE[state.direction]) {
+    return { ...state, queue: [direction] }
+  }
+  if (direction === OPPOSITE[facing] || state.queue.length >= MAX_QUEUE) return state
+  return { ...state, queue: [...state.queue, direction] }
 }
 
 export function step(state: SnakeState, random: () => number): SnakeState {
@@ -68,11 +82,10 @@ export function step(state: SnakeState, random: () => number): SnakeState {
   const [next, ...queue] = state.queue
   const direction = next ?? state.direction
   const vector = VECTORS[direction]
-  let head: Cell = { x: state.snake[0]!.x + vector.x, y: state.snake[0]!.y + vector.y }
-  if (state.edges === 'wrap') head = { x: (head.x + COLS) % COLS, y: (head.y + ROWS) % ROWS }
+  const head: Cell = { x: state.snake[0]!.x + vector.x, y: state.snake[0]!.y + vector.y }
 
   const ateFood = same(head, state.food)
-  const atePie = same(head, state.pie)
+  const atePie = state.mode === 'bonus' && same(head, state.pie)
   // The tail moves out of the way this step unless the snake is growing.
   const body = ateFood ? state.snake : state.snake.slice(0, -1)
   const outside = head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS
@@ -80,11 +93,13 @@ export function step(state: SnakeState, random: () => number): SnakeState {
 
   const snake = [head, ...body]
   const eaten = state.eaten + (ateFood ? 1 : 0)
-  let pie = atePie || !state.pie || state.pie.left <= 1 ? null : { ...state.pie, left: state.pie.left - 1 }
+  let pie = state.mode !== 'bonus' || atePie || !state.pie || state.pie.left <= 1
+    ? null
+    : { ...state.pie, left: state.pie.left - 1 }
   let food = state.food
   if (ateFood) {
     food = freeCell([...snake, pie], random)
-    if (!pie && eaten % PIE_EVERY === 0) {
+    if (state.mode === 'bonus' && !pie && eaten % PIE_EVERY === 0) {
       const spot = freeCell([...snake, food], random)
       if (spot) pie = { ...spot, left: PIE_STEPS }
     }
@@ -104,5 +119,5 @@ export function step(state: SnakeState, random: () => number): SnakeState {
 }
 
 export function stepDelay(eaten: number): number {
-  return Math.max(78, 150 - eaten * 2)
+  return Math.max(78, 134 - eaten * 2)
 }

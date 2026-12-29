@@ -3,12 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#6fae3d" />
-    <meta name="description" content="A hungry snake gets loose at the picnic." />
+    <meta name="theme-color" content="#0f2111" />
+    <meta name="description" content="Classic pixel-art Snake on a seamless field, with an optional Bonus mode." />
     <meta name="assistant-contract" content="assistant-contract.json" />
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="web10 games" />
+    <meta property="og:title" content="Snake · web10 games" />
+    <meta property="og:description" content="Classic pixel-art Snake on a seamless field, with an optional Bonus mode." />
+    <meta property="og:url" content="https://games.web10.app/games/snake/" />
+    <meta property="og:image" content="https://games.web10.app/games/snake/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Snake cover artwork" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Snake · web10 games" />
+    <meta name="twitter:description" content="Classic pixel-art Snake on a seamless field, with an optional Bonus mode." />
+    <meta name="twitter:image" content="https://games.web10.app/games/snake/og-image.png" />
     <title>Snake · web10 games</title>
     <link rel="stylesheet" href="../../shared/play.css" />
     <link rel="stylesheet" href="./snake.css" />
@@ -22,14 +35,17 @@
     </header>
     <main class="stage">
       <div class="tags">
+        <div class="modes" role="group" aria-label="Mode">
+          <button type="button" data-mode="classic" aria-pressed="true">Classic</button>
+          <button type="button" data-mode="bonus" aria-pressed="false">Bonus</button>
+        </div>
         <p>Score <strong id="snake-score">0</strong></p>
         <p>Best <strong id="snake-best">0</strong></p>
-        <button id="snake-edges" type="button" aria-pressed="false">Wrap edges <i aria-hidden="true"></i></button>
       </div>
       <div class="fit">
-        <div class="blanket">
-          <canvas id="snake-canvas" tabindex="0" aria-label="Picnic blanket"></canvas>
-          <p class="hint" id="snake-hint"><span class="keys">Press an arrow key to go</span><span class="touch">Swipe to go</span></p>
+        <div class="field">
+          <canvas id="snake-canvas" tabindex="0" aria-label="Snake field"></canvas>
+          <p class="hint" id="snake-hint"><span class="keys">Arrow keys or WASD</span><span class="touch">Swipe or tap arrows</span></p>
           <div class="overlay" id="snake-overlay" hidden><div class="card"><strong id="snake-overlay-title"></strong><span id="snake-overlay-text"></span><button class="btn" id="snake-overlay-action" type="button"></button></div></div>
         </div>
       </div>
@@ -43,7 +59,7 @@
     </main>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
-      <ul><li>Eat the picnic. Every bite makes you longer and a little faster.</li><li>Don't bite yourself or leave the blanket.</li><li>Every fifth bite brings out a pie. Get it before the ring runs out.</li><li>Arrow keys, WASD or swipe to turn. Space pauses.</li><li>With Wrap edges on, you come back on the other side.</li></ul>
+      <ul><li><strong>Classic:</strong> one apple at a time. Every bite makes you longer and a little faster.</li><li><strong>Bonus:</strong> rotating fruit plus a timed 50-point star every fifth bite.</li><li>Don't bite yourself or hit the border.</li><li>Arrow keys, WASD, or swipe. Quick turns buffer up to three ahead. Space pauses, R restarts.</li></ul>
       <form method="dialog"><button class="btn">Play</button></form>
     </dialog>
     <dialog id="snake-restart-dialog" aria-labelledby="snake-restart-dialog-title">

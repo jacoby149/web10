@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink, HardDrive, Headphones } from 'lucide-react';
-import { isTorahProfile } from '@/lib/contentProfile';
+import { getSocialSettings, type Surface } from '@/lib/socialSettings';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { getWapi } from '@/data/wapi';
@@ -21,6 +21,8 @@ import { PersonalProfileContext } from '@/context/PersonalProfileContext';
 import DockGlass from './DockGlass';
 import { SignInPrompt } from '@/components/shared/SignInPrompt';
 import { ThemeMark } from '@/components/shared/ThemeMark';
+import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
+import { useNodeTheme } from '@/lib/nodeTheme';
 import { SocialWordmark } from '@/components/shared/SocialWordmark';
 import { DRIVE_URL } from '@/lib/origins';
 
@@ -58,8 +60,10 @@ const shortsItem = { path: '/shorts', icon: Clapperboard, label: 'Shorts', testI
 const shiurimItem = { path: '/shiurim', icon: Headphones, label: 'Shiurim', testId: 'nav-shiurim' };
 const musicItem = { path: '/music', icon: Music, label: 'Music', testId: 'nav-music' };
 const podcastsPath = '/podcasts';
-// One consumption dock for signed-in and signed-out readers; never fork its order.
-const bottomNavItems = [feedItem, videoItem, shortsItem, musicItem];
+const podcastsItem = { path: podcastsPath, icon: Mic, label: 'Podcasts', testId: 'nav-podcasts' };
+const surfaceItems: Record<Surface, typeof feedItem> = {
+  posts: feedItem, video: videoItem, shorts: shortsItem, shiurim: shiurimItem, music: musicItem, podcasts: podcastsItem,
+};
 const peopleItem = { path: '/people', icon: Users, label: 'People', testId: 'nav-people' };
 const messagesItem = { path: '/messages', icon: MessageSquare, label: 'Messages', testId: 'nav-messages' };
 // The profile nav item shows the user's name/username (not the word "Profile")
@@ -91,7 +95,7 @@ const comingSoonItems = [
 
 function HeaderBrand() {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 min-[360px]:gap-2">
+    <span className="inline-flex min-w-0 items-center gap-1 min-[360px]:gap-2">
       <ThemeMark className="size-5 min-[360px]:size-6 md:size-7" />
       <SocialWordmark className="text-base text-social-header-ink min-[360px]:text-xl md:text-2xl" accentClassName="text-social-header-accent" />
     </span>
@@ -99,7 +103,7 @@ function HeaderBrand() {
 }
 
 const aboutLinks = [
-  { label: 'What is web10', href: 'https://web10.app', icon: Sparkles },
+  { label: 'What is web10', href: 'https://web10.app/revolution', icon: Sparkles },
   { label: 'Rate us on the App Store', href: 'https://web10.app/app-store/app/https%3A%2F%2Fsocial.web10.app%2F', icon: Star },
 ];
 
@@ -143,12 +147,13 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // session state used by its routes; direct Layout tests fall back to a token.
   const isAnon = isAnonProp ?? !token;
   const profilePath = token ? `/u/${token.username}` : '/video';
-  const torahMode = isTorahProfile();
-  const primaryFeedItem = torahMode ? { ...feedItem, label: 'Feed' } : feedItem;
-  const activeBottomNavItems = torahMode ? [primaryFeedItem, videoItem, shortsItem, shiurimItem] : bottomNavItems;
-  const surfaceNavItems = torahMode
-    ? [primaryFeedItem, videoItem, shortsItem, shiurimItem, musicItem]
-    : [feedItem, videoItem, shortsItem, musicItem];
+  const nodeTheme = useNodeTheme();
+  const surfaces = getSocialSettings().surfaces.map((surface) => surfaceItems[surface]);
+  // Phones: the first four are the dock (one order for everyone), the rest sit
+  // in More. Desktop: all in the sidebar except Podcasts, which stays in More.
+  const activeBottomNavItems = surfaces.slice(0, 4);
+  const moreSurfaces = surfaces.slice(4);
+  const surfaceNavItems = surfaces.filter((item) => item !== podcastsItem);
   // Desktop retains its existing People-first public sidebar.
   const anonSidebarNavItems = [peopleItem, ...surfaceNavItems];
   // Signed-in: Profile at the top, then the pyramid (People, Posts/Feed, Video,
@@ -172,13 +177,12 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsPanelRef = useRef<HTMLDivElement>(null);
   // The Shorts LENS (`/shorts/:postId`) is a full-screen immersive surface
-  // (the TikTok model): the bottom tab bar would overlap the action rail + the
-  // comment sheet, so it is hidden on the lens. The exit is the back arrow the
-  // lens renders itself (top-left → /feed); the mobile top header stays.
-  // Dropping the `pb-16` reserve too makes
-  // the lens truly full-bleed (the video runs edge to edge, no dead band under
-  // the bar). The Shorts WALL (`/shorts`, no `:postId`) is a normal scrollable
-  // grid — it keeps the normal chrome (top bar + bottom nav + pb-16).
+  // (the TikTok model): top headers, the notification banner, announcement
+  // banner, and the mobile bottom dock are all hidden so the video fills 100%
+  // of the viewport height (`overflow-hidden`, no bottom reserve). The exit is
+  // the floating back arrow the lens renders itself (top-left → /feed). The
+  // Shorts WALL (`/shorts`, no `:postId`) is a normal scrollable grid — it
+  // keeps the normal chrome and tuning rack.
   const isShorts = /^\/shorts\/[^/]+/.test(pathname);
   // The floating "+" New Post button only makes sense where posting IS the
   // surface's job: the Posts destination (the feed + the board), the Video
@@ -201,6 +205,18 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   // | Analytics) is the section switcher — so the row highlights on ANY
   // /monetize section, not just the default.
   const isMonetize = pathname === '/monetize';
+  const { navLabels } = nodeTheme;
+  const displayNavLabel = (path: string, fallback: string) => {
+    const key = path === '/people' ? 'people'
+      : path === '/feed' ? 'posts'
+        : path === '/video' ? 'video'
+          : path === '/shorts' ? 'shorts'
+            : path === '/music' ? 'music'
+              : path === '/shiurim' ? 'shiurim'
+                : path === podcastsPath ? 'podcasts'
+                  : '';
+    return (key && navLabels[key]) || fallback;
+  };
 
   // The desktop sidebar's account entry point: an avatar row that opens a
   // user menu (Profile / Settings / Report a bug / Log out). This is where
@@ -336,7 +352,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
             // The profile item shows the user's own name (the operator's call:
             // "has the same behavior as the profile button, just tells you
             // more you are visiting your own profile").
-            const navLabel = path === '/profile' ? displayName || username || 'Profile' : label;
+            const navLabel = path === '/profile' ? displayName || username || 'Profile' : displayNavLabel(path, label);
             // The Monetization row highlights on ANY /monetize section — the
             // surface's in-page tab row (My Ads | Node Ads) is the section
             // switcher, so the nav has one entry that lights up for both.
@@ -379,7 +395,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               <span className="truncate">{navLabel}</span>
               {active && (
                 <div
-                  className="ml-auto w-1.5 h-1.5 rounded-full bg-brand animate-glow-pulse"
+                  className="ml-auto w-1.5 h-1.5 rounded-full bg-brand-secondary animate-glow-pulse"
                   aria-hidden="true"
                 />
               )}
@@ -438,12 +454,14 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     {nodeSettingsItem.label}
                   </button>
                 )}
-                <button type="button" role="menuitem" data-testid="nav-podcasts-desktop"
-                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
-                  onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
-                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
-                </button>
+                {surfaces.includes(podcastsItem) && (
+                  <button type="button" role="menuitem" data-testid="nav-podcasts-desktop"
+                    aria-current={isActive(podcastsPath) ? 'page' : undefined}
+                    onClick={() => { setMoreMenuOpen(false); navigate(podcastsPath); }}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                    <Mic className="h-5 w-5" strokeWidth={1.75} />{displayNavLabel(podcastsPath, 'Podcasts')}
+                  </button>
+                )}
                 <MoreDriveLink menu />
                 <MoreAboutLinks menu />
                 <p className="px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
@@ -470,7 +488,8 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
       </aside>
 
       <main className="flex-1 flex flex-col min-w-0 min-h-0" data-replay-private={/^\/(?:messages|settings|node-settings|monetize|notifications|uploads)(?:\/|$)/.test(pathname) ? '' : undefined}>
-        <header data-testid="topbar-mobile" className="social-mobile-header md:hidden flex shrink-0 items-center justify-between px-3 h-15 bg-social-header sticky top-0 z-20 gap-1">
+        {!isShorts && (
+          <header data-testid="topbar-mobile" className="social-mobile-header md:hidden flex shrink-0 items-center justify-between px-3 h-15 bg-social-header sticky top-0 z-20 gap-1">
           <HeaderBrand />
           <div className="flex shrink-0 items-center">
             {isAnon && <button type="button" aria-label="Appearance" data-testid="nav-appearance-anon"
@@ -509,7 +528,8 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               </>
             )}
           </div>
-        </header>
+          </header>
+        )}
 
         {/* Desktop top bar. The search field lives here (the operator's
             29.09.2026 pass: the sidebar's search pill was a "traffic jam" —
@@ -676,7 +696,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
         {/* The always-on signal (D69): a live "N new" strip above every screen.
             It opens the notifications panel (the same toggle the bell is) and
             clears the moment the panel marks all read. */}
-        {unread > 0 && !isNotifications && !isAnon && (
+        {unread > 0 && !isNotifications && !isAnon && !isShorts && (
           <button
             type="button"
             data-testid="notification-banner"
@@ -712,7 +732,8 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
           </div>
         )}
 
-        <div data-testid="shell-content" className={cn('flex-1 min-h-0 overflow-y-auto md:pb-0 md:[body:has([data-testid=music-player])_&]:pb-36', isShorts ? '' : 'chrome-content-clearance')}>
+        <div data-testid="shell-content" className={cn('flex-1 min-h-0', isShorts ? 'overflow-hidden' : 'overflow-y-auto md:pb-0 md:[body:has([data-testid=music-player])_&]:pb-36 chrome-content-clearance')}>
+          {!isShorts && <AnnouncementBanner />}
           {actingIdentity && /^\/(messages|monetize|settings|node-settings)(\/|$)/.test(pathname) && <p className="border-b border-border bg-surface px-4 py-2 text-xs text-muted-foreground" data-testid="personal-authority-notice">This screen uses your personal account: {username}.</p>}
           <PersonalProfileContext.Provider value={isAnon ? null : { name: displayName || username, avatarUrl }}>{children || <Outlet />}</PersonalProfileContext.Provider>
         </div>
@@ -726,12 +747,13 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
         >
           <DockGlass />
           {activeBottomNavItems.map(({ path, icon: Icon, label, testId }) => {
+            const shown = displayNavLabel(path, label);
             return (
             <button
               key={path}
               data-testid={`${testId}-mobile`}
               aria-current={isActive(path) ? 'page' : undefined}
-              aria-label={label}
+              aria-label={shown}
               onClick={() => go(path)}
               className={cn(
                 'chrome-nav-item min-w-0 flex-1 flex flex-col items-center justify-center gap-1 min-h-12 py-2 relative',
@@ -741,7 +763,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
               <span className="relative">
                 <Icon className="w-5 h-5" strokeWidth={isActive(path) ? 2 : 1.75} />
               </span>
-              <span className="text-[0.625rem] font-medium">{label}</span>
+              <span className="text-[0.625rem] font-medium">{shown}</span>
             </button>
             );
           })}
@@ -802,20 +824,15 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                   )}
                 >
                   <Users className="w-5 h-5" strokeWidth={1.75} />
-                  {peopleItem.label}
+                  {displayNavLabel(peopleItem.path, peopleItem.label)}
                 </button>
-                {torahMode && (
-                  <button type="button" data-testid="nav-music-mobile" onClick={() => go(musicItem.path)}
-                    aria-current={isActive(musicItem.path) ? 'page' : undefined}
-                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(musicItem.path) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                    <Music className="h-5 w-5" strokeWidth={1.75} />Music
+                {moreSurfaces.map(({ path, icon: Icon, label, testId }) => (
+                  <button key={path} type="button" data-testid={`${testId}-mobile`} onClick={() => go(path)}
+                    aria-current={isActive(path) ? 'page' : undefined}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(path) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
+                    <Icon className="h-5 w-5" strokeWidth={1.75} />{displayNavLabel(path, label)}
                   </button>
-                )}
-                <button type="button" data-testid="nav-podcasts-mobile" onClick={() => go(podcastsPath)}
-                  aria-current={isActive(podcastsPath) ? 'page' : undefined}
-                  className={cn('flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium', isActive(podcastsPath) ? 'bg-brand-muted text-brand-300' : 'text-foreground hover:bg-elevated')}>
-                  <Mic className="h-5 w-5" strokeWidth={1.75} />Podcasts
-                </button>
+                ))}
                 <MoreDriveLink />
                 {/* Messages keeps its route/unread indicator, outside the primary dock. */}
                 {!isAnon && <button

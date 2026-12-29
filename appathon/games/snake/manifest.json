@@ -1,11 +1,15 @@
 {
   "name": "Snake · web10 games",
   "short_name": "Snake",
-  "description": "A hungry snake gets loose at the picnic.",
+  "description": "Classic pixel-art Snake on a seamless field, with an optional Bonus mode.",
+  "categories": [
+    "games",
+    "arcade"
+  ],
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#6fae3d",
-  "theme_color": "#6fae3d",
+  "background_color": "#0f2111",
+  "theme_color": "#0f2111",
   "icons": [
     {
       "src": "icon.svg",

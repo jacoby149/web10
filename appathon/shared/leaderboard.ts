@@ -17,9 +17,9 @@
  */
 
 import './leaderboard.css'
-import { onAccountChange } from './account'
+import { onAccountChange, registerLeaderboardMenu, type LeaderboardMenuEntry } from './account'
 import { createAutoShare, type GameReading, type ShareSession, type ShareState } from './auto-share'
-import { web10Origins } from './web10-sdk'
+import { readTokenFromCookie, web10Origins } from './web10-sdk'
 
 export const SCORE_SERVICE = 'web10_game_scores'
 const SAFE_GAME = /^[a-z0-9-]{1,32}$/
@@ -46,7 +46,21 @@ export interface GameScoreConfig {
   direction: 'desc' | 'asc'
   modes?: readonly ScoreModeOption[]
   currentMode?: () => string
+  /** When provided, auto-share waits until the round ends (never pops/saves mid-game). */
+  isOver?: () => boolean
   read: () => GameReading | null
+}
+
+const visible = (selector: string): boolean => {
+  if (typeof document === 'undefined') return false
+  const el = document.querySelector<HTMLElement>(selector)
+  return Boolean(el && !el.hidden)
+}
+
+const overlayEnded = (overlaySel: string, titleSel: string, ignoreTitles: RegExp): boolean => {
+  if (!visible(overlaySel)) return false
+  const title = (document.querySelector(titleSel)?.textContent ?? '').trim()
+  return Boolean(title) && !ignoreTitles.test(title)
 }
 
 function intFrom(selector: string, pattern?: RegExp): number | null {
@@ -69,20 +83,68 @@ const minesweeperMode = (): string => {
   return raw === 'intermediate' || raw === 'expert' ? raw : 'beginner'
 }
 
-const snakeMode = (): string => (paramValue('edges') === 'wrap' ? 'wrap' : 'walls')
+const logicGridMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-size][aria-pressed="true"]')?.dataset.size
+  const raw = pressed ?? paramValue('size')
+  return raw === 'medium' || raw === 'large' ? raw : 'small'
+}
 
-const solitaireMode = (): string => (paramValue('draw') === '3' ? 'draw-3' : 'draw-1')
+const solitaireMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-draw-mode][aria-pressed="true"]')?.dataset.drawMode
+  return (pressed ?? paramValue('draw')) === '3' ? 'draw-3' : 'draw-1'
+}
 
 const spiderMode = (): string => {
-  const raw = paramValue('suits')
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-suit-count][aria-pressed="true"]')?.dataset.suitCount
+  const raw = pressed ?? paramValue('suits')
   return raw === '2' ? '2-suit' : raw === '4' ? '4-suit' : '1-suit'
 }
 
-const diggityMode = (): string => (paramValue('mode') === 'read' ? 'read' : 'run')
+const bubbleShooterMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-mode][aria-pressed="true"]')?.dataset.mode
+  const raw = pressed ?? paramValue('mode')
+  return raw === 'waves' ? 'waves' : 'ceiling'
+}
+
+const snakeMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-mode][aria-pressed="true"]')?.dataset.mode
+  const raw = pressed ?? paramValue('mode')
+  return raw === 'bonus' ? 'bonus' : 'classic'
+}
+
+const diggityMode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('#mode-toggle')?.getAttribute('aria-pressed')
+  if (pressed === 'true') return 'read'
+  if (pressed === 'false') return 'run'
+  return paramValue('mode') === 'read' ? 'read' : 'run'
+}
 
 const mathRunMode = (): string => {
-  const num = Number(paramValue('table'))
+  const selected = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLSelectElement>('#table-focus')?.value
+  const raw = selected ?? paramValue('table')
+  const num = Number(raw)
   return Number.isInteger(num) && num >= 2 && num <= 12 ? `${num}x` : 'mix'
+}
+
+const g2048Mode = (): string => {
+  const pressed = typeof document === 'undefined'
+    ? undefined
+    : document.querySelector<HTMLElement>('[data-size][aria-pressed="true"]')?.dataset.size
+  return (pressed ?? paramValue('size')) === '5' ? '5x5' : '4x4'
 }
 
 const MATH_RUN_MODES: readonly ScoreModeOption[] = [
@@ -96,8 +158,9 @@ const MATH_RUN_MODES: readonly ScoreModeOption[] = [
 export const GAMES: Record<string, GameScoreConfig> = {
   snake: {
     slug: 'snake', label: 'Snake', unit: 'pts', direction: 'desc',
-    modes: [{ id: 'walls', label: 'Walls' }, { id: 'wrap', label: 'Wrap' }],
+    modes: [{ id: 'classic', label: 'Classic' }, { id: 'bonus', label: 'Bonus' }],
     currentMode: snakeMode,
+    isOver: () => overlayEnded('#snake-overlay', '#snake-overlay-title', /^paused$/i),
     read: () => {
       const score = intFrom('#snake-score')
       return score !== null && score > 0 ? { score, mode: snakeMode() } : null
@@ -105,20 +168,29 @@ export const GAMES: Record<string, GameScoreConfig> = {
   },
   tetris: {
     slug: 'tetris', label: 'Tetris', unit: 'pts', direction: 'desc',
+    isOver: () => overlayEnded('#tetris-overlay', '#tetris-overlay-title', /^paused$/i),
     read: () => { const score = intFrom('#tetris-score'); return score !== null && score > 0 ? { score } : null },
   },
   'brick-breaker': {
     slug: 'brick-breaker', label: 'Brick Breaker', unit: 'pts', direction: 'desc',
+    isOver: () => overlayEnded('#breaker-overlay', '#breaker-overlay-title', /^paused$/i),
     read: () => { const score = intFrom('#breaker-score'); return score !== null && score > 0 ? { score } : null },
   },
   'bubble-shooter': {
     slug: 'bubble-shooter', label: 'Bubble Shooter', unit: 'pts', direction: 'desc',
-    read: () => { const score = intFrom('#score-value'); return score !== null && score > 0 ? { score } : null },
+    modes: [{ id: 'ceiling', label: 'Ceiling' }, { id: 'waves', label: 'Waves' }],
+    currentMode: bubbleShooterMode,
+    isOver: () => visible('#result'),
+    read: () => {
+      const score = intFrom('#score-value')
+      return score !== null && score > 0 ? { score, mode: bubbleShooterMode() } : null
+    },
   },
   'diggity-run': {
     slug: 'diggity-run', label: 'Diggity Run', unit: 'pts', direction: 'desc',
     modes: [{ id: 'run', label: 'Run' }, { id: 'read', label: 'Read' }],
     currentMode: diggityMode,
+    isOver: () => overlayEnded('#diggity-overlay', '#diggity-overlay-title', /^(diggity run|paused)$/i),
     read: () => {
       const score = intFrom('#diggity-score')
       return score !== null && score > 0 ? { score, mode: diggityMode() } : null
@@ -128,6 +200,7 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'math-run', label: 'Math Run', unit: 'pts', direction: 'desc',
     modes: MATH_RUN_MODES,
     currentMode: mathRunMode,
+    isOver: () => overlayEnded('#math-overlay', '#math-overlay-title', /^(math run|paused)$/i),
     read: () => {
       const score = intFrom('#math-score')
       return score !== null && score > 0 ? { score, mode: mathRunMode() } : null
@@ -137,6 +210,7 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'solitaire', label: 'Solitaire', unit: 'pts', direction: 'desc',
     modes: [{ id: 'draw-1', label: 'Draw 1' }, { id: 'draw-3', label: 'Draw 3' }],
     currentMode: solitaireMode,
+    isOver: () => visible('#solitaire-won'),
     read: () => {
       const score = intFrom('#solitaire-score')
       return score !== null && score > 0 ? { score, mode: solitaireMode() } : null
@@ -150,7 +224,10 @@ export const GAMES: Record<string, GameScoreConfig> = {
       { id: '4-suit', label: '4 Suits' },
     ],
     currentMode: spiderMode,
+    isOver: () => visible('#spider-won'),
     read: () => {
+      const moves = intFrom('#spider-moves')
+      if (moves === null || moves <= 0) return null
       const score = intFrom('#spider-score')
       return score !== null && score > 0 ? { score, mode: spiderMode() } : null
     },
@@ -168,8 +245,50 @@ export const GAMES: Record<string, GameScoreConfig> = {
       return score !== null && score > 0 ? { score, mode: minesweeperMode() } : null
     },
   },
+  'logic-grid': {
+    slug: 'logic-grid', label: 'Logic Grid', unit: 's', direction: 'asc',
+    modes: [
+      { id: 'small', label: 'Small' },
+      { id: 'medium', label: 'Medium' },
+      { id: 'large', label: 'Large' },
+    ],
+    currentMode: logicGridMode,
+    read: () => {
+      const score = intFrom('#logic-status', /Solved in (\d+) seconds\.$/)
+      return score !== null && score > 0 ? { score, mode: logicGridMode() } : null
+    },
+  },
+  'sky-flap': {
+    slug: 'sky-flap', label: 'Sky Flap', unit: 'pts', direction: 'desc',
+    isOver: () => visible('#sky-flap-result'),
+    read: () => { const score = intFrom('#sky-flap-score'); return score !== null && score > 0 ? { score } : null },
+  },
+  '2048': {
+    slug: '2048', label: '2048', unit: 'pts', direction: 'desc',
+    modes: [{ id: '4x4', label: '4×4' }, { id: '5x5', label: '5×5' }],
+    currentMode: g2048Mode,
+    isOver: () => visible('#g2048-overlay'),
+    read: () => {
+      const el = document.querySelector<HTMLElement>('#g2048-score')
+      if (el?.dataset.ranked === 'false') return null
+      const score = intFrom('#g2048-score')
+      return score !== null && score > 0 ? { score, mode: g2048Mode() } : null
+    },
+  },
+  stack: {
+    slug: 'stack', label: 'Stack', unit: 'pts', direction: 'desc',
+    isOver: () => visible('#stack-result'),
+    read: () => { const score = intFrom('#stack-score'); return score !== null && score > 0 ? { score } : null },
+  },
+  'web10-blocks': {
+    // Existing scores are stored under this id, so it outlives the rename.
+    slug: 'block-blast', label: 'Web10 Blocks', unit: 'pts', direction: 'desc',
+    isOver: () => visible('#bb-overlay'),
+    read: () => { const score = intFrom('#blocks-score'); return score !== null && score > 0 ? { score } : null },
+  },
   'web10-paintball': {
     slug: 'web10-paintball', label: 'web10 paintball', unit: 'pts', direction: 'desc',
+    isOver: () => !visible('#paused') && overlayEnded('#scores', '#scores-title', /^scores$/i),
     read: () => { const score = intFrom('#rank', /·\s*(\d+)/); return score !== null && score > 0 ? { score } : null },
   },
 }
@@ -338,16 +457,7 @@ export function initLeaderboard(): void {
   const helpButton = document.querySelector('#help-open')
   if (!game || !actions) return
   initialized = true
-
-  const trophy = document.createElement('button')
-  trophy.className = 'icon'
-  trophy.id = 'scores-open'
-  trophy.type = 'button'
-  trophy.setAttribute('aria-label', 'Leaderboard')
-  trophy.title = 'Leaderboard'
-  trophy.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>'
-  if (helpButton?.parentElement === actions) actions.insertBefore(trophy, helpButton)
-  else actions.append(trophy)
+  void helpButton
 
   const modes = game.modes ?? []
   const modePickerHtml = modes.length === 0
@@ -378,6 +488,106 @@ export function initLeaderboard(): void {
     <p class="lb-foot">Scores are public on your node's Discover board. New personal bests are shared automatically once you sign in and authorize. Client-side games aren't cheat-resistant.</p>
   `
   document.body.append(dialog)
+
+  const trophySvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4Z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg>'
+  const checkSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>'
+
+  const toast = document.createElement('div')
+  toast.className = 'lb-toast'
+  toast.id = 'lb-toast'
+  toast.setAttribute('role', 'status')
+  toast.setAttribute('aria-live', 'polite')
+  toast.hidden = true
+  toast.innerHTML = `
+    <span class="lb-toast-badge" id="lb-toast-badge" aria-hidden="true">${trophySvg}</span>
+    <span class="lb-toast-copy">
+      <strong class="lb-toast-title" id="lb-toast-title"></strong>
+      <span class="lb-toast-sub" id="lb-toast-sub"></span>
+    </span>
+  `
+  document.body.append(toast)
+  const toastBadge = toast.querySelector<HTMLElement>('#lb-toast-badge')!
+  const toastTitle = toast.querySelector<HTMLElement>('#lb-toast-title')!
+  const toastSub = toast.querySelector<HTMLElement>('#lb-toast-sub')!
+  let toastHideTimer: number | null = null
+  let toastFadeTimer: number | null = null
+  let toastLive = false
+  let suppressToast = false
+  let checkedCookieToken: string | null = null
+
+  function clearToastTimers(): void {
+    if (toastHideTimer !== null) { window.clearTimeout(toastHideTimer); toastHideTimer = null }
+    if (toastFadeTimer !== null) { window.clearTimeout(toastFadeTimer); toastFadeTimer = null }
+  }
+
+  function hideToast(): void {
+    clearToastTimers()
+    toastLive = false
+    toast.classList.remove('is-open')
+    toastFadeTimer = window.setTimeout(() => {
+      toastFadeTimer = null
+      if (!toast.classList.contains('is-open')) toast.hidden = true
+    }, 200)
+  }
+
+  function showToast(title: string, sub: string, opts: { saved?: boolean; autoHideMs?: number; actionable?: boolean } = {}): void {
+    clearToastTimers()
+    toastBadge.innerHTML = opts.saved ? checkSvg : trophySvg
+    toastTitle.textContent = title
+    toastSub.textContent = sub
+    toast.dataset.state = opts.saved ? 'saved' : 'active'
+    toast.dataset.actionable = opts.actionable ? 'true' : 'false'
+    if (toast.hidden) {
+      toast.hidden = false
+      void toast.offsetWidth
+    }
+    toast.classList.add('is-open')
+    if (opts.autoHideMs) {
+      toastHideTimer = window.setTimeout(() => { toastHideTimer = null; hideToast() }, opts.autoHideMs)
+    }
+  }
+
+  toast.addEventListener('click', () => {
+    if (toast.dataset.actionable !== 'true') return
+    hideToast()
+    setScoresParams(currentTab(), selectedMode(), true)
+    syncFromUrl()
+  })
+
+  function updateToast(mode: string | undefined, state: ShareState): void {
+    if (suppressToast) return
+    if (state.kind === 'waiting') toastLive = true
+    if (!toastLive) return
+    if (state.kind === 'not-better') { hideToast(); return }
+    if (state.kind === 'idle') return
+    const label = modeLabel(game!, mode)
+    const title = `New best · ${label ? `${label} · ` : ''}${formatScore(state.score, game!.unit)}`
+    const signedIn = readTokenFromCookie() !== null
+    switch (state.kind) {
+      case 'waiting':
+        showToast(title, isLinked() && signedIn ? 'Saving…' : 'Sign in to get on the leaderboard →', { actionable: !(isLinked() && signedIn) })
+        break
+      case 'publishing':
+        showToast(title, 'Saving…')
+        break
+      case 'shared':
+        showToast(title, 'Saved to leaderboard', { saved: true, autoHideMs: 3800 })
+        toastLive = false
+        break
+      case 'signed-out':
+        showToast(
+          title,
+          signedIn ? 'Authorize to post to the leaderboard →' : 'Sign in to get on the leaderboard →',
+          { autoHideMs: 6500, actionable: true },
+        )
+        toastLive = false
+        break
+      case 'error':
+        showToast(title, 'Saved locally · retrying…', { autoHideMs: 4200 })
+        toastLive = false
+        break
+    }
+  }
 
   const closeBtn = dialog.querySelector<HTMLButtonElement>('#lb-close')!
   const tabFollowing = dialog.querySelector<HTMLButtonElement>('#lb-tab-following')!
@@ -429,6 +639,7 @@ export function initLeaderboard(): void {
         onState: (state) => {
           shareStates.set(key, state)
           updateSaveBar(loadedSdk?.client ?? null)
+          updateToast(bucketMode, state)
           if (state.kind === 'shared' && dialog.open) void refresh()
         },
       })
@@ -437,14 +648,15 @@ export function initLeaderboard(): void {
     return entry
   }
 
-  function pollAll(): void {
+  function pollAll(force = false): void {
+    if (!force && game!.isOver && !game!.isOver()) return
     const reading = game!.read()
     if (!reading) return
     getShare(reading.mode).poll()
   }
 
-  async function flushAll(): Promise<void> {
-    pollAll()
+  async function flushAll(force = false): Promise<void> {
+    pollAll(force)
     await Promise.all([...shares.values()].map((s) => s.flush()))
   }
 
@@ -505,10 +717,10 @@ export function initLeaderboard(): void {
   function shareLine(state: ShareState): string {
     const unit = (n: number): string => formatScore(n, game!.unit)
     switch (state.kind) {
-      case 'waiting': return 'New best — sharing once your score settles…'
-      case 'publishing': return `Sharing ${unit(state.score)}…`
-      case 'shared': return `Shared your best: ${unit(state.score)}`
-      case 'error': return 'Could not share your best yet. Retrying.'
+      case 'waiting': return 'New best — saving once your score settles…'
+      case 'publishing': return `Saving ${unit(state.score)}…`
+      case 'shared': return `Saved your best: ${unit(state.score)}`
+      case 'error': return 'Could not save your best yet. Retrying.'
       default: return 'New personal bests share automatically.'
     }
   }
@@ -525,7 +737,9 @@ export function initLeaderboard(): void {
     shareEl.textContent = ''
     const token = client?.readToken()
     if (!token) {
-      accountEl.textContent = 'Sign in to share high scores & see who you follow'
+      accountEl.textContent = best
+        ? 'Get on the leaderboard — sign in to save this score & compete with friends'
+        : 'Get on the leaderboard — sign in to save your bests & compete with friends'
       actionBtn.hidden = false
       actionBtn.textContent = 'Sign in'
       actionBtn.disabled = false
@@ -599,7 +813,7 @@ export function initLeaderboard(): void {
   /** The second, identity read: latest `profile` doc per score-row author,
    * scoped to their followers groups, with `prepare.face` minting the avatar.
    * Degrades to nothing (initial fallbacks) — it never fails the board. */
-  async function loadFaces(rows: LeaderboardRow[], opts: { provider: string; rawToken: string | null }): Promise<Map<string, Face>> {
+  async function loadFaces(rows: LeaderboardRow[], opts: { provider: string }): Promise<Map<string, Face>> {
     const out = new Map<string, Face>()
     const authors = [...new Set(rows
       .map((r) => (typeof r.author_key === 'string' ? r.author_key : null))
@@ -608,8 +822,10 @@ export function initLeaderboard(): void {
       .map((a) => followersGroupFor(a, opts.provider))
       .filter((g): g is string => !!g))]
     if (!authors.length || !groups.length) return out
+    // Public /followers profile faces are anyone-readable (D58 point 7).
+    // Omit the app token so /v3/query never rejects with 403 for apps without
+    // an explicit `profile` grant.
     const payload: Record<string, unknown> = { sql: buildFaceQuery(authors), groups, prepare: FACE_PREPARE }
-    if (opts.rawToken) payload.token = opts.rawToken
     const resp = await fetch(`${api}/v3/query`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -697,7 +913,7 @@ export function initLeaderboard(): void {
       const rows = Array.isArray(data.rows) ? data.rows.filter((r): r is LeaderboardRow => !!r && typeof r === 'object') : []
       let faces = new Map<string, Face>()
       try {
-        faces = await loadFaces(rows, { provider, rawToken })
+        faces = await loadFaces(rows, { provider })
       } catch (error) {
         // A face failure degrades (scores stay, initial fallbacks), it never
         // blanks the board — the same rule web10-social's feed applies.
@@ -719,17 +935,23 @@ export function initLeaderboard(): void {
   }
 
   /** A write-capable session for the auto-share, or null (without touching the
-   * network) until the player has signed in and approved this app once. */
+   * network) when signed out. If a signed-in player already approved this app
+   * on another browser or cleared localStorage, verifyAccess runs once per token
+   * and links automatically. */
   async function shareSession(mode: string | undefined): Promise<ShareSession | null> {
-    if (!isLinked()) return null
+    const hint = readTokenFromCookie()
+    if (!hint) return null
+    if (!isLinked() && checkedCookieToken === hint.token) return null
     const { web10, client } = loadedSdk ?? await loadSdk()
     const token = client.readToken()
     if (!token) return null
     if (!approved) {
       approved = await client.verifyAccess({ services: [SCORE_SERVICE], operations: ['create', 'readAll'] })
         .then(({ status }) => status === 'ok', () => false)
+      checkedCookieToken = hint.token
     }
     if (!approved) return null
+    setLinked()
     const discover = `${token.provider}/groups/web10/discover`
     return {
       user: `${token.provider}/${token.username}`,
@@ -847,10 +1069,67 @@ export function initLeaderboard(): void {
     }
   }
 
-  trophy.addEventListener('click', () => {
-    setScoresParams(currentTab(), selectedMode(), true)
-    syncFromUrl()
+  registerLeaderboardMenu({
+    label: game.label,
+    getLocalBest: () => {
+      const mode = activeShareMode()
+      const best = getShare(mode).best()
+      if (!best) return null
+      const label = modeLabel(game, mode)
+      return `${label ? `${label} · ` : ''}${formatScore(best.score, game.unit)}`
+    },
+    openFull: (tab) => {
+      setScoresParams(tab ?? currentTab(), selectedMode(), true)
+      syncFromUrl()
+    },
+    loadTop: async (tab) => {
+      const mode = selectedMode()
+      const discover = `${node}/groups/web10/discover`
+      let authors: string[] | undefined
+      let rawToken: string | null = null
+      if (tab === 'following') {
+        const hint = readTokenFromCookie()
+        if (!hint) return { rows: [], error: 'Sign in to see scores from people you follow.' }
+        rawToken = hint.token
+        try {
+          const { client } = loadedSdk ?? await loadSdk()
+          const groups = await client.getMyGroups()
+          authors = [...new Set([hint.username, ...parseFollowedUsers(groups)])]
+        } catch {
+          return { rows: [], error: 'Could not load who you follow.' }
+        }
+        if (authors.length === 0) return { rows: [] }
+      }
+      const payload: Record<string, unknown> = {
+        sql: buildScoreQuery(game.slug, game.direction, authors, mode),
+        groups: [discover],
+      }
+      if (rawToken) payload.token = rawToken
+      const resp = await fetch(`${api}/v3/query`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(9000),
+      })
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`)
+      const data = await resp.json() as { rows?: LeaderboardRow[] }
+      const rawRows = (Array.isArray(data.rows) ? data.rows : []).slice(0, 5)
+      const faces = rawRows.length > 0 ? await loadFaces(rawRows, { provider: node }) : new Map<string, Face>()
+      const rows: LeaderboardMenuEntry[] = rawRows.map((row, idx) => {
+        const author = typeof row.author_key === 'string' ? row.author_key : 'player'
+        const face = faces.get(author)
+        return {
+          rank: idx + 1,
+          author,
+          name: face?.display_name ?? author,
+          avatarUrl: safeHttpUrl(face?.avatar_url),
+          scoreText: formatScore(Number(row.score) || 0, game.unit),
+        }
+      })
+      return { rows }
+    },
   })
+
   closeBtn.addEventListener('click', () => dialog.close())
   dialog.addEventListener('close', () => {
     const params = new URLSearchParams(location.search)
@@ -871,14 +1150,34 @@ export function initLeaderboard(): void {
   actionBtn.addEventListener('click', () => { void onAction() })
   window.addEventListener('popstate', syncFromUrl)
   onAccountChange(() => {
+    approved = false
+    checkedCookieToken = null
     if (dialog.open) void refresh()
     else updateSaveBar(loadedSdk?.client ?? null)
   })
 
-  // Watching the score is a DOM read, not a network call: the board is only
-  // contacted when a new personal best has settled (see auto-share.ts).
-  window.setInterval(() => { if (!document.hidden) pollAll() }, 1500)
-  const flushNow = (): void => { void flushAll() }
+  // Watching the score is a DOM read, not a network call. For games with a
+  // round-end screen (`isOver`), keep gameplay distraction-free and save/toast
+  // only once the round finishes (or silently if the player leaves mid-run).
+  let wasOver = false
+  window.setInterval(() => {
+    if (document.hidden) return
+    const ended = game.isOver ? game.isOver() : true
+    if (ended) {
+      if (game.isOver && !wasOver) {
+        wasOver = true
+        void flushAll()
+        return
+      }
+      pollAll()
+    } else {
+      wasOver = false
+    }
+  }, 600)
+  const flushNow = (): void => {
+    suppressToast = true
+    void flushAll(true).finally(() => { suppressToast = false })
+  }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow() })
   window.addEventListener('pagehide', flushNow)
   syncFromUrl()

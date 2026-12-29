@@ -1,0 +1,4 @@
+/games/dreamcast-rpg /games/web10-quest/ 301
+/games/dreamcast-rpg/* /games/web10-quest/:splat 301
+/games/block-blast /games/web10-blocks/ 301
+/games/block-blast/* /games/web10-blocks/:splat 301

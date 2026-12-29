@@ -1045,6 +1045,22 @@ describe('Layout', () => {
     }
   });
 
+  it.each([false, true])('hides Podcasts under desktop and phone More when torah profile is enabled (signed out: %s)', async (isAnon) => {
+    vi.stubEnv('VITE_CONTENT_PROFILE', 'torah');
+    try {
+      const { default: Layout } = await import('@/components/Social/Layout');
+      render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon={isAnon} onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
+      for (const device of ['desktop', 'mobile']) {
+        fireEvent.click(screen.getByTestId(`nav-more-${device}`));
+        expect(screen.queryByTestId(`nav-podcasts-${device}`)).not.toBeInTheDocument();
+        expect(screen.queryByText('Podcasts')).not.toBeInTheDocument();
+        if (device === 'mobile') expect(screen.getByTestId('nav-music-mobile')).toBeInTheDocument();
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each([false, true])('offers public About and rating links in desktop and phone More (signed out: %s)', async (isAnon) => {
     const { default: Layout } = await import('@/components/Social/Layout');
     render(<MemoryRouter initialEntries={['/feed']}><Layout isAnon={isAnon} onLogout={() => {}} onReportBug={() => {}} /></MemoryRouter>);
@@ -1057,7 +1073,7 @@ describe('Layout', () => {
       const group = within(screen.getByTestId(panel)).getByRole('group', { name: 'About web10' });
       const [about, rate] = within(group).getAllByRole(role);
       expect(about).toHaveAccessibleName(/^What is web10/);
-      expect(about).toHaveAttribute('href', 'https://web10.app');
+      expect(about).toHaveAttribute('href', 'https://web10.app/revolution');
       expect(rate).toHaveAccessibleName(/^Rate us on the App Store/);
       expect(rate).toHaveAttribute('href', 'https://web10.app/app-store/app/https%3A%2F%2Fsocial.web10.app%2F');
       for (const link of [about, rate]) {
@@ -1590,6 +1606,40 @@ describe('Layout', () => {
     const { default: Layout } = await import('@/components/Social/Layout');
     render(<MemoryRouter><Layout isAnon={false} onLogin={() => {}} onLogout={() => {}} onReportBug={() => {}}><div>Content</div></Layout></MemoryRouter>);
     expect(screen.queryByTestId('sign-in-prompt-sidebar')).not.toBeInTheDocument();
+  });
+
+  it('immersive Shorts lens hides headers, dock, and clearance while the Shorts wall keeps normal chrome', async () => {
+    const notifications = await import('@/hooks/useNotifications');
+    const spy = vi.spyOn(notifications, 'useNotifications').mockReturnValue({ unread: 2, items: [], loading: false, markAllRead: vi.fn(), markRead: vi.fn(), refresh: vi.fn() } as unknown as ReturnType<typeof notifications.useNotifications>);
+    try {
+      const { default: Layout } = await import('@/components/Social/Layout');
+      const wall = render(
+        <MemoryRouter initialEntries={['/shorts']}>
+          <Layout isAnon={false} onLogout={() => {}} onReportBug={() => {}}><div>Wall</div></Layout>
+        </MemoryRouter>,
+      );
+      expect(screen.getByTestId('topbar-mobile')).toBeInTheDocument();
+      expect(screen.getByTestId('topbar-desktop')).toBeInTheDocument();
+      expect(screen.getByTestId('notification-banner')).toBeInTheDocument();
+      expect(screen.getByTestId('shell-content').className).toContain('chrome-content-clearance');
+      wall.unmount();
+
+      render(
+        <MemoryRouter initialEntries={['/shorts/s1']}>
+          <Layout isAnon={false} onLogout={() => {}} onReportBug={() => {}}><div>Lens</div></Layout>
+        </MemoryRouter>,
+      );
+      expect(screen.queryByTestId('topbar-mobile')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('topbar-desktop')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('notification-banner')).not.toBeInTheDocument();
+      expect(screen.getByLabelText('Primary mobile').className).toContain('hidden');
+      const content = screen.getByTestId('shell-content');
+      expect(content.className).toContain('overflow-hidden');
+      expect(content.className).not.toContain('chrome-content-clearance');
+      expect(content.className).not.toContain('pb-36');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

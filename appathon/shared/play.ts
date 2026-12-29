@@ -4,10 +4,12 @@ import { initAccountButton } from './account'
 import { initGallery } from './gallery'
 import { initLeaderboard } from './leaderboard'
 import { registerStoreApp } from './register'
+import { initShare } from './share'
 
 registerStoreApp()
 initLeaderboard()
 initGallery()
+initShare()
 initAccountButton()
 
 const help = document.querySelector<HTMLDialogElement>('#help')
@@ -36,6 +38,22 @@ if (help) {
   window.addEventListener('popstate', syncHelp)
   syncHelp()
 }
+
+// Native <dialog>.close() restores focus to the top-bar icon that opened it
+// (Scores, Help, Restart, Gallery). Left there, the next Space press in a game
+// like Stack or Tetris reopens the dialog instead of dropping the piece.
+const releaseActionFocus = (): void => {
+  const active = document.activeElement
+  if (active instanceof HTMLButtonElement && active.closest('.bar .actions')) active.blur()
+}
+document.addEventListener('close', () => {
+  releaseActionFocus()
+  window.setTimeout(releaseActionFocus, 0)
+}, true)
+document.addEventListener('click', (event) => {
+  const target = event.target as HTMLElement | null
+  if (target?.closest('dialog form[method="dialog"] button, #lb-close')) window.setTimeout(releaseActionFocus, 0)
+}, true)
 
 /** True while help or a confirm is up, so games can hold still behind it. */
 export function dialogOpen(): boolean {

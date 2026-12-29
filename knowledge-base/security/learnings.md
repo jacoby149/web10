@@ -35,6 +35,21 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2026-12-28: Acting as another account is a third kind of authority
+
+The node identity grant lets one local account write as the others. Three rules
+came out of building it, each pinned in `api/tests/test_identity_grant.py`:
+
+- **Membership is not enough.** An assumed account's own memberships would have
+  let the operator list and write to its private message groups. The operator
+  must also have standing in the group.
+- **Keep grants off tables that are rewritten by column list.** Six `users`
+  writers would have silently dropped a new column. A property older than the
+  live account is ignored too, so a reused username inherits nothing.
+- **New node tables need `RAW_TABLES`** in `safe_query.py` and `RESERVED` in
+  `service_names.py`, or app queries can name them.
+
+Independent review is still open; see the security record.
 ### 2026-12-25: Pinned-ad enrichment must filter correlated `(doc_id, group_id)` hide history
 
 At the API -> ClickHouse boundary, `resolve_pinned_ads` ranked current

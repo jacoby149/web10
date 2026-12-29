@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Excalidraw, exportToCanvas, getSceneVersion, restoreElements } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import type { ExcalidrawImperativeAPI, ExcalidrawInitialDataState } from '@excalidraw/excalidraw/types'
+import { ensureExt } from '../format.ts'
+import { canvasToPdf } from '../pdf.ts'
 import type { Preview } from '../types.ts'
 import type { EditorProps } from './types.ts'
 
@@ -20,7 +22,7 @@ async function preview(api: ExcalidrawImperativeAPI): Promise<Preview | null> {
   }
 }
 
-export default function BoardEditor({ initial, readOnly, onDirty, onHandle }: EditorProps) {
+export default function BoardEditor({ name, initial, readOnly, onDirty, onHandle }: EditorProps) {
   const [api, setApi] = useState<ExcalidrawImperativeAPI | null>(null)
   const seen = useRef<number | null>(null)
   const data = useMemo<ExcalidrawInitialDataState>(() => {
@@ -38,9 +40,22 @@ export default function BoardEditor({ initial, readOnly, onDirty, onHandle }: Ed
         const files = Object.fromEntries(Object.entries(api.getFiles()).filter(([id]) => used.has(id as never)))
         return { content: { elements, files }, mime: 'application/json', preview: await preview(api) }
       },
+      async exportPdf() {
+        const elements = api.getSceneElements()
+        if (!elements.length) throw new Error('This board is empty.')
+        const canvas = await exportToCanvas({
+          elements,
+          files: api.getFiles(),
+          maxWidthOrHeight: 2400,
+          exportPadding: 24,
+          appState: { exportBackground: true, viewBackgroundColor: '#ffffff' },
+        })
+        const bytes = await canvasToPdf(canvas)
+        return { name: ensureExt(name, 'pdf'), bytes, mime: 'application/pdf' }
+      },
     })
     return () => onHandle(null)
-  }, [api, onHandle])
+  }, [api, name, onHandle])
 
   return (
     <div className="board">

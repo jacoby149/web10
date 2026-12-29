@@ -1,4 +1,3 @@
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { ReliableImage } from '@web10/discover/image';
 // The watch page (watch-page.md) — the YouTube-shaped video destination.
 //
@@ -146,14 +145,10 @@ function computeQueue(
   relatedness: RelatednessId,
 ): PostRecord[] {
   const ranked = rankWatchQueue(board, current, knobState, relatedness);
-  const torahMode = isTorahProfile();
   return ranked.filter((q) => {
     const ms = mediaMap[q._id || ''] || [];
     const hasVideo = ms.some((m) => m.mime_type?.startsWith('video/'));
     if (!hasVideo) return false;
-    if (torahMode) {
-      return !ms.some((m) => isDurationShortVideo(m));
-    }
     // Exclude portrait (9:16) shorts — the queue is landscape only.
     const isPortrait = ms.some(
       (m) => m.mime_type?.startsWith('video/') && !!m.width && !!m.height && m.width < m.height,

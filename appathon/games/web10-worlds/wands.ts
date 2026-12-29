@@ -1,11 +1,12 @@
 import { AIR, AMBER, BLOSSOM, LEAVES, LOG, OPAQUE, PLANT, SOFT, SOLID } from './blocks'
-import { hash, inside, treeCells } from './terrain'
+import { hash, SY, treeCells } from './terrain'
 import type { Cell, World } from './world'
 
-export type WandId = 'hand' | 'box' | 'walls' | 'ball' | 'line' | 'stretch' | 'paint' | 'grow'
+export type WandId = 'hand' | 'wand' | 'box' | 'walls' | 'ball' | 'line' | 'stretch' | 'paint' | 'grow' | 'portal' | 'copy' | 'paste'
 export interface Wand { id: WandId; name: string; hint: string; corners: boolean }
 export const WANDS: Wand[] = [
   { id: 'hand', name: 'Hand', hint: 'One block at a time', corners: false },
+  { id: 'wand', name: 'Wand', hint: 'Left click pos1, right click pos2', corners: false },
   { id: 'box', name: 'Box', hint: 'Two corners, filled in', corners: true },
   { id: 'walls', name: 'Walls', hint: 'Two corners, four walls', corners: true },
   { id: 'ball', name: 'Ball', hint: 'A middle, then an edge', corners: true },
@@ -13,6 +14,9 @@ export const WANDS: Wand[] = [
   { id: 'stretch', name: 'Stretch', hint: 'Pull a whole face outward', corners: false },
   { id: 'paint', name: 'Paint', hint: 'Recolour what is joined up', corners: false },
   { id: 'grow', name: 'Grow', hint: 'A tree, right there', corners: false },
+  { id: 'copy', name: 'Copy', hint: 'Two corners to copy (dig cuts)', corners: true },
+  { id: 'paste', name: 'Paste', hint: 'Stamp what you copied', corners: false },
+  { id: 'portal', name: 'Portal', hint: 'Link a door to another world', corners: false },
 ]
 export type Change = [number, number, number, number]
 export interface Hit { cell: Cell; normal: Cell; block: number; distance: number }
@@ -30,7 +34,7 @@ export function raycast(world: World, from: Cell, direction: Cell, reach: number
   let normal: Cell = [0, 0, 0]
   let distance = 0
   while (distance <= reach) {
-    const block = world.get(...cell)
+    const block = world.getLoaded(...cell)
     if (SOLID[block] || PLANT[block]) return { cell, normal, block, distance }
     const axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2
     distance = next[axis]!
@@ -84,21 +88,24 @@ export const faceCells = (world: World, hit: Hit): Cell[] =>
 
 export interface Aim { wand: WandId; dig: boolean; block: number; hit: Hit | null; anchor: Cell | null; target: Cell | null }
 
+const inHeight = (y: number): boolean => y >= 0 && y < SY
+
 /** The single source for both the ghost preview and the edit, so what you see is what you get. */
 export function plan(world: World, { wand, dig, block, hit, anchor, target }: Aim): Change[] {
   const fill = (cells: Cell[]): Change[] => cells
-    .filter((cell) => inside(...cell) && (dig ? world.get(...cell) !== AIR : SOFT[world.get(...cell)]))
+    .filter((cell) => inHeight(cell[1]) && (dig ? world.get(...cell) !== AIR : SOFT[world.get(...cell)]))
     .map((cell) => [...cell, dig ? AIR : block])
   if (anchor && target) {
-    if (wand === 'box') return fill(boxCells(anchor, target))
+    if (wand === 'box' || wand === 'copy') return fill(boxCells(anchor, target))
     if (wand === 'walls') return fill(boxCells(anchor, target, true))
     if (wand === 'ball') return fill(ballCells(anchor, target))
     if (wand === 'line') return fill(lineCells(anchor, target))
   }
   if (!hit || !target) return []
+  if (wand === 'portal' || wand === 'paste' || wand === 'wand') return []
   if (wand === 'stretch' && !PLANT[hit.block]) {
     const face = faceCells(world, hit)
-    return dig ? fill(face) : face.map((cell) => add(cell, hit.normal)).filter((cell) => inside(...cell) && SOFT[world.get(...cell)]).map((cell) => [...cell, hit.block])
+    return dig ? fill(face) : face.map((cell) => add(cell, hit.normal)).filter((cell) => inHeight(cell[1]) && SOFT[world.get(...cell)]).map((cell) => [...cell, hit.block])
   }
   if (wand === 'paint' && !dig) {
     if (PLANT[hit.block] || PLANT[block] || !SOLID[block]) return []
@@ -110,7 +117,7 @@ export function plan(world: World, { wand, dig, block, hit, anchor, target }: Ai
     if (hit.normal[1] !== 1) return []
     const leaf = [LEAVES, BLOSSOM, AMBER].includes(block) ? block : [LEAVES, BLOSSOM, AMBER][Math.floor(hash(target[0], target[2], 77) * 3)]!
     // Seeded by the spot, so the tree in the preview is the tree that grows.
-    return treeCells(...target, leaf, target[1] * 131 + 7, false).filter(([x, y, z]) => inside(x, y, z) && SOFT[world.get(x, y, z)])
+    return treeCells(...target, leaf, target[1] * 131 + 7, false).filter(([, y]) => inHeight(y)).filter(([x, y, z]) => SOFT[world.get(x, y, z)])
   }
   if (PLANT[block] && !dig && (wand !== 'hand' || !SOLID[world.get(target[0], target[1] - 1, target[2])])) return []
   return fill([target])

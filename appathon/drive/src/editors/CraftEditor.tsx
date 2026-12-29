@@ -2,10 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { craftApps } from '../apps.ts'
 import { fromHolder, type ToHolder } from '../bridge.ts'
 import { CRAFT_ORIGIN } from '../config.ts'
+import { classifyCraftSave, extOf } from '../format.ts'
 import type { Payload } from '../types.ts'
-import type { EditorProps } from './types.ts'
+import type { EditorProps, ExportedFile } from './types.ts'
 
-const source = `${CRAFT_ORIGIN}${location.pathname.replace(/[^/]*$/, '')}holder.html`
+// Always address holder.html at its fixed path on the isolated editor origin,
+// even when Drive is opened on a nested category route like /docs/<id>.
+const source = `${CRAFT_ORIGIN}/drive/holder.html`
 
 export default function CraftEditor(props: EditorProps) {
   const { app, name, author, initial } = props
@@ -20,6 +23,7 @@ export default function CraftEditor(props: EditorProps) {
   useEffect(() => {
     if (sameOrigin) return
     const waiting = new Map<number, { resolve(p: Payload): void; reject(e: Error): void }>()
+    const waitingExports = new Map<number, { resolve(f: ExportedFile): void; reject(e: Error): void }>()
     let next = 1
     const post = (message: ToHolder, transfer: Transferable[] = []) =>
       frame.current?.contentWindow?.postMessage(message, CRAFT_ORIGIN, transfer)
@@ -47,15 +51,49 @@ export default function CraftEditor(props: EditorProps) {
               if (info.save.key) frame.current?.focus()
               post({ type: 'drive:save', id })
             }),
+            ...(info.exportPdf ? {
+              exportPdf: () => new Promise<ExportedFile>((resolve, reject) => {
+                const id = next++
+                waitingExports.set(id, { resolve, reject })
+                post({ type: 'drive:export-pdf', id })
+              }),
+            } : {}),
           })
           break
         case 'holder:dirty':
           live.current.onDirty(message.dirty)
           break
+        case 'holder:exported': {
+          const exported: ExportedFile = {
+            name: message.name,
+            bytes: new Uint8Array(message.bytes),
+            mime: message.mime,
+            message: message.message,
+          }
+          const asked = message.id === null ? undefined : waitingExports.get(message.id)
+          if (asked) { waitingExports.delete(message.id!); asked.resolve(exported) }
+          else live.current.onExported?.(exported)
+          break
+        }
         case 'holder:saved': {
+          const rawBytes = new Uint8Array(message.bytes)
+          const expected = extOf(name) || info.ext
+          const verdict = classifyCraftSave(expected, message.name || name, rawBytes, false, message.id !== null)
+          if (!verdict.ok) {
+            console.warn('[drive] blocked non-matching save from editor:', verdict)
+            const asked = message.id === null ? undefined : waiting.get(message.id)
+            if (verdict.reason === 'mismatch') {
+              if (asked) { waiting.delete(message.id!); asked.reject(new Error(verdict.message)) }
+              else setProblem(verdict.message)
+              break
+            }
+            if (asked) { waiting.delete(message.id!); asked.reject(new Error(verdict.message)) }
+            live.current.onExported?.({ name: verdict.name, bytes: rawBytes, mime: verdict.mime, message: verdict.message })
+            break
+          }
           const image = message.preview && message.preview.length < 60_000 ? message.preview : null
           const payload: Payload = {
-            bytes: new Uint8Array(message.bytes), mime: info.mime,
+            bytes: rawBytes, mime: info.mime,
             preview: image ? { kind: 'image', value: image } : undefined,
           }
           const asked = message.id === null ? undefined : waiting.get(message.id)
@@ -63,8 +101,11 @@ export default function CraftEditor(props: EditorProps) {
           break
         }
         case 'holder:failed': {
-          const asked = message.id === null ? undefined : waiting.get(message.id)
-          if (asked) { waiting.delete(message.id!); asked.reject(new Error(message.message)) } else {
+          const askedSave = message.id === null ? undefined : waiting.get(message.id)
+          const askedExport = message.id === null ? undefined : waitingExports.get(message.id)
+          if (askedSave) { waiting.delete(message.id!); askedSave.reject(new Error(message.message)) }
+          else if (askedExport) { waitingExports.delete(message.id!); askedExport.reject(new Error(message.message)) }
+          else {
             clearTimeout(slow)
             setProblem(message.message)
             setState((s) => (s === 'ready' ? s : 'failed'))
@@ -78,6 +119,7 @@ export default function CraftEditor(props: EditorProps) {
       window.removeEventListener('message', listen)
       live.current.onHandle(null)
       waiting.forEach((w) => w.reject(new Error('The editor was closed.')))
+      waitingExports.forEach((w) => w.reject(new Error('The editor was closed.')))
     }
     // An editor instance is keyed to one opened version, so this runs once.
     // eslint-disable-next-line react-hooks/exhaustive-deps

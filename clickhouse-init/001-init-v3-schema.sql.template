@@ -165,6 +165,15 @@ CREATE TABLE IF NOT EXISTS users (
 ) ENGINE = ReplacingMergeTree(updated_at)
 ORDER BY username;
 
+-- Named per-account node data (created_by, the assume_identities grant).
+CREATE TABLE IF NOT EXISTS account_properties (
+    username String,
+    name String,
+    value String,
+    updated_at DateTime64(6, 'UTC')
+) ENGINE = ReplacingMergeTree(updated_at)
+ORDER BY (username, name);
+
 -- Node-level key/value config (D48). config_id = 'node' holds the node
 -- config JSON; 'jwt:<kid>' holds JWT signing key records. Reads dedup to
 -- the latest row.

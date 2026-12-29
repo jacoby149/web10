@@ -44,16 +44,19 @@ def make_post(
 
 
 class ReclassifyAndBackdateTests(unittest.TestCase):
-    def test_schedule_has_105_valid_past_rows(self) -> None:
+    def test_schedule_has_115_valid_past_rows(self) -> None:
         schedule = mod.load_schedule()
-        self.assertEqual(len(schedule), 105)
+        self.assertEqual(len(schedule), 115)
         self.assertEqual(sum(1 for r in schedule if r["kind"] == "general"), 5)
         self.assertEqual(sum(1 for r in schedule if r["kind"] == "shiur"), 70)
         self.assertEqual(sum(1 for r in schedule if r["kind"] == "clip"), 30)
+        self.assertEqual(sum(1 for r in schedule if r["kind"] == "music"), 10)
         for row in schedule:
             self.assertLessEqual(mod.parse_utc(row["date_utc"]), NOW)
             for tag in row["hashtags"]:
                 self.assertTrue(tag and not tag.startswith("#"))
+        glatstein_chanukah = next(r for r in schedule if r["lecture_id"] == "341846")
+        self.assertEqual(glatstein_chanukah["hashtags"], ["holidays", "chanukah"])
 
     def test_audio_and_video_pair_offset_by_two_hours_and_reclassified(self) -> None:
         title = "Parshat Vayechi: The Transformation That Occures When You're Not Afraid to Feel Your Pain -- The Seven Times Yosef Cried"
@@ -65,7 +68,7 @@ class ReclassifyAndBackdateTests(unittest.TestCase):
         schedule = mod.load_schedule()
         changes, skipped, warnings = mod.plan_updates(posts, schedule, now=NOW)
         self.assertEqual(warnings, [])
-        self.assertEqual(len(skipped), 104)
+        self.assertEqual(len(skipped), 114)
         by_id = {c.snapshot.doc_id: c for c in changes}
         self.assertEqual(mod.format_iso_utc(by_id["p-audio"].new_created_at), "2025-01-28T11:00:05.000Z")
         self.assertEqual(mod.format_iso_utc(by_id["p-video"].new_created_at), "2025-01-28T13:00:05.000Z")
@@ -76,6 +79,69 @@ class ReclassifyAndBackdateTests(unittest.TestCase):
         self.assertEqual(by_id["p-audio"].new_tags, ["shiur"])
         self.assertIn("short", by_id["p-video"].new_tags)
         self.assertIn("shiur", by_id["p-video"].new_tags)
+
+    def test_music_row_updates_only_date_and_hashtags_and_preserves_kind_and_tags(self) -> None:
+        music_post = mod.PostSnapshot(
+            doc_id="p-music",
+            author_key="api.torah.web10.app/users/demo",
+            collection_name="posts",
+            body={
+                "title": "Vayechi: One Heart",
+                "text": "Music Anytime",
+                "content_kind": "music",
+                "tags": ["music", "featured"],
+                "extra_keep": "untouched",
+            },
+            ref_value="",
+            tags=["music", "featured"],
+            created_at="2026-12-27T00:00:00.000Z",
+            updated_at="2026-12-27T00:00:00.000Z",
+            posted_by="demo",
+            ad_mode="",
+            ad_target="",
+            author_label="demo",
+            media_kind="audio",
+        )
+        no_kind_music_post = make_post(
+            "p-music-bare",
+            "demo",
+            "Toldos: My Number One",
+            media_kind="audio",
+            tags=["music"],
+            author_label="demo",
+        )
+        non_demo_post = make_post(
+            "p-non-demo-music",
+            "alice",
+            "Vayechi: One Heart",
+            media_kind="audio",
+            tags=["music"],
+            author_label="alice",
+        )
+        changes, _skipped, warnings = mod.plan_updates(
+            [music_post, no_kind_music_post, non_demo_post],
+            mod.load_schedule(),
+            now=NOW,
+        )
+        self.assertEqual(warnings, [])
+        by_id = {c.snapshot.doc_id: c for c in changes}
+        self.assertEqual(set(by_id), {"p-music", "p-music-bare"})
+
+        full = by_id["p-music"]
+        self.assertEqual(mod.format_iso_utc(full.new_created_at), "2026-12-22T00:21:36.000Z")
+        self.assertEqual(full.new_body["content_kind"], "music")
+        self.assertEqual(full.new_body["tags"], ["music", "featured"])
+        self.assertEqual(full.new_tags, ["music", "featured"])
+        self.assertEqual(full.new_body["hashtags"], ["parasha", "vayechi"])
+        self.assertEqual(full.new_body["extra_keep"], "untouched")
+        self.assertIn("kind preserved", full.reason)
+
+        bare = by_id["p-music-bare"]
+        self.assertEqual(mod.format_iso_utc(bare.new_created_at), "2026-11-10T19:45:58.000Z")
+        self.assertNotIn("content_kind", bare.new_body)
+        self.assertNotIn("tags", bare.new_body)
+        self.assertEqual(bare.new_tags, ["music"])
+        self.assertEqual(bare.new_body["hashtags"], ["parasha", "toldot"])
 
     def test_kids_post_gets_general_kind_and_kids_hashtag(self) -> None:
         posts = [

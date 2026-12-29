@@ -24,12 +24,46 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .bar {
+  position: relative;
+  z-index: 120;
   display: grid;
   flex: none;
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 8px;
   padding: max(6px, env(safe-area-inset-top)) 12px 6px;
+}
+@media (max-width: 480px) {
+  .bar {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .bar .brand {
+    font-size: 11px;
+  }
+  .bar .actions {
+    gap: 1px;
+    padding: 2px;
+  }
+  .bar .icon {
+    width: 28px;
+    height: 30px;
+  }
+  .bar .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .bar .actions .w10-acc-root {
+    margin-left: 1px;
+    padding-left: 4px;
+  }
+}
+/* Keep restart icons out of the top header bar across games; players still
+ * restart via the R key or the end-of-round button. */
+.bar .actions [aria-label="Restart" i],
+.bar .actions [aria-label="New game" i],
+.bar .actions [aria-label="New deal" i] {
+  display: none;
 }
 .brand {
   display: inline-flex;
@@ -45,11 +79,27 @@ button:disabled { cursor: default; }
 }
 .brand:hover { opacity: 1; }
 .bar h1 { margin: 0; min-width: 0; overflow: hidden; font: var(--title); letter-spacing: var(--title-spacing, 0); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
-.actions { display: flex; justify-self: end; align-items: center; }
-.icon { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; opacity: 0.85; }
-.icon:hover:not(:disabled) { background: var(--hover); opacity: 1; }
+.actions {
+  display: flex;
+  justify-self: end;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 14%, transparent);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.actions .w10-acc-root {
+  margin-left: 2px;
+  padding-left: 5px;
+  border-left: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+}
+.icon { display: grid; width: 36px; height: 36px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; opacity: 0.88; transition: background-color 0.12s ease, opacity 0.12s ease; }
+.icon:hover:not(:disabled) { background: color-mix(in srgb, currentColor 12%, transparent); opacity: 1; }
 .icon:disabled { opacity: 0.3; }
-.icon svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.2; }
+.icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 2.1; }
 
 .stage { display: flex; min-height: 0; flex: 1; flex-direction: column; padding: 0 12px max(12px, env(safe-area-inset-bottom)); }
 /* Children size themselves against the space that is really left. */
@@ -89,11 +139,13 @@ dialog form { display: flex; justify-content: flex-end; gap: 8px; }
 @media (max-width: 480px) {
   .bar { gap: 4px; padding-inline: 8px 6px; }
   .bar h1 { font-size: min(1em, 16px); }
-  .icon { width: 32px; height: 40px; }
-  .icon svg { width: 19px; height: 19px; }
+  .actions { gap: 0; padding: 2px; }
+  .actions .w10-acc-root { margin-left: 1px; padding-left: 4px; }
+  .icon { width: 31px; height: 34px; }
+  .icon svg { width: 18px; height: 18px; }
 }
 @media (max-width: 400px) {
-  .bar .icon { width: 30px; }
+  .bar .icon { width: 28px; }
   .bar .brand { font-size: 11px; }
 }
 @media (min-width: 720px) {

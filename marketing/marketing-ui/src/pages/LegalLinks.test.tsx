@@ -1,14 +1,14 @@
 import { describe, it, expect, vi } from 'vitest'
 import { act, render, screen, within } from '@testing-library/react'
 import '@testing-library/jest-dom'
-import Home from './Home'
+import Revolution from './Revolution'
 import Join from './Join'
 import Freedom from './Freedom'
 
 vi.mock('../lib/analytics', () => ({ trackFunnel: vi.fn() }))
 
 describe('Marketing legal footer links', () => {
-  it.each([['Home', Home], ['Join', Join], ['Freedom', Freedom]] as const)(
+  it.each([['Revolution', Revolution], ['Join', Join], ['Freedom', Freedom]] as const)(
     '%s links Privacy immediately after Terms', async (_name, Page) => {
       vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }))
       vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true }))

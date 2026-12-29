@@ -291,7 +291,7 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => { errors.push(error.message); console.error('[appearance] page error:', error.message); });
-    await page.goto(origin, { waitUntil: 'networkidle' });
+    await page.goto(`${origin}/revolution`, { waitUntil: 'networkidle' });
     await page.getByTestId('classic-enter-cta').waitFor();
     await waitTheme(page, 'light');
     await verifyLogo(page, 'dark');
@@ -300,6 +300,8 @@ try {
     const socialEntry = page.getByRole('button', { name: 'Open web10 social', exact: true }).filter({ visible: true });
     assert.equal(await socialEntry.count(), 1);
     await capture(page, `navigation-light-${label}`);
+    // Appearance is in the store's footer, not the top navigation.
+    await page.goto(`${origin}/`, { waitUntil: 'networkidle' });
     await page.getByRole('link', { name: 'Appearance', exact: true }).click();
     await page.getByTestId('appearance-screen').waitFor();
     assert.equal(new URL(page.url()).pathname, '/appearance');
@@ -328,7 +330,7 @@ try {
       await page.getByRole('radio', { name: mode === 'light' ? 'Light' : 'Dark', exact: true }).check();
       let interiorPalette;
       for (const [route, name] of [
-        ['/', 'home'], ['/app-store', 'app-store'], ['/freedom', 'freedom'], [`/app-store/app/${encodeURIComponent(appUrl)}`, 'app-detail'],
+        ['/revolution', 'home'], ['/freedom', 'freedom'],
         ['/docs', 'docs'], ['/docs/terms', 'docs-article'], ['/appearance', 'appearance'],
       ]) {
         await page.goto(`${origin}${route}`, { waitUntil: 'networkidle' });
@@ -371,26 +373,16 @@ try {
           assert.equal(nav.bedDisplay, 'none');
           assert.equal(await page.getByTestId('marketing-nav-refraction').count(), 0);
         }
-        if (name === 'app-store') {
-          await page.getByTestId('browse-card-0').waitFor();
-          assert.equal(await page.getByTestId('plug-slot-1').count(), 0);
-          await verifyCatalogIcon(page.getByTestId('plug-slot-0').locator('img[src="/brand/social-app-icon.png"]'), socialIconBlack, true);
-          await verifyCatalogIcon(page.getByTestId('browse-section').getByRole('img', { name: 'web10 hub' }), [9, 9, 11, 255]);
-          const calmCard = await page.getByTestId('plug-slot-0').locator(':scope > div').evaluate(el => {
-            const css = getComputedStyle(el);
-            return [css.backgroundColor, css.backgroundImage, css.boxShadow];
-          });
-          assert.deepEqual(calmCard, [mode === 'light' ? 'rgb(255, 255, 255)' : 'rgb(34, 41, 48)', 'none', 'none']);
+        if (name === 'freedom') {
           interiorPalette = await readInteriorPalette(page);
           assert.equal(interiorPalette.canvas, mode === 'light' ? 'rgb(250, 250, 250)' : 'rgb(27, 32, 38)');
           assert.equal(interiorPalette.native, mode);
         } else if (name !== 'home') {
           assert.deepEqual(await readInteriorPalette(page), interiorPalette, `${name} must match the shared interior in ${mode}`);
         }
-        if (name === 'app-detail') await verifyCatalogIcon(page.locator('img[src="/brand/social-app-icon.png"]'), socialIconBlack, true);
-        if (['app-store', 'freedom', 'docs', 'appearance'].includes(name)) {
+        if (['freedom', 'docs', 'appearance'].includes(name)) {
           const art = await readInteriorIntro(page);
-          assert.equal(art.kind, name === 'app-store' ? 'store' : name);
+          assert.equal(art.kind, name);
           assert.ok(art.decorative && art.visible, `${name} has visible decorative artwork`);
           assert.equal(art.stroke, mode === 'dark' ? 'rgb(131, 184, 216)' : 'rgb(49, 94, 124)');
           assert.match(art.font, /^Georgia\b/);
@@ -414,7 +406,7 @@ try {
           assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
         }
         await capture(page, `${name}-${mode}-${label}`);
-        if (name === 'freedom' || name === 'home') {
+        if (name === 'home') {
           if (width < 1024) {
             receipts.push({ width, mode, page: name, closedNavbarOptics: await verifyNavbarOptics(page) });
             const closedMap = await page.locator('.marketing-navbar feImage').getAttribute('href');
@@ -428,7 +420,7 @@ try {
             }, closedMap);
             receipts.push({ width, mode, page: name, expandedNavbarOptics: await verifyNavbarOptics(page) });
           }
-          const current = page.getByRole('link', { name: name === 'home' ? 'Home' : 'Freedom', exact: true }).filter({ visible: true }).first();
+          const current = page.getByRole('link', { name: 'The Revolution', exact: true }).filter({ visible: true }).first();
           assert.equal(await current.evaluate(el => getComputedStyle(el).backgroundColor), dark ? 'rgb(54, 65, 77)' : 'rgb(225, 242, 246)');
           // One neutral outline entry across all tabs — the shared pages
           // must not reintroduce a brand fill the Home navbar doesn't have.
@@ -479,7 +471,7 @@ try {
       }
       await capture(directory, `quick-links-${mode}-${label}`);
       await quickLinks.getByRole('link', { name: /^App Store/ }).click();
-      await directory.waitForURL(`${origin}/app-store`);
+      await directory.waitForURL(`${origin}/`);
       await directory.getByRole('navigation', { name: 'main navigation', exact: true }).waitFor();
       await directory.goBack();
       await quickLinks.waitFor();
@@ -494,7 +486,7 @@ try {
       viewport: { width, height: 900 }, hasTouch: width === 375, isMobile: width === 375, reducedMotion: 'no-preference',
     });
     await isolate(scrollPage.context());
-    await scrollPage.goto(origin, { waitUntil: 'networkidle' });
+    await scrollPage.goto(`${origin}/revolution`, { waitUntil: 'networkidle' });
     if (width === 375) receipts.push({ width, stableBackdropHeight: await verifyStableBackdropHeight(scrollPage) });
     await verifyPinnedArt(scrollPage, 'Mandelbrot', '.classic-hero');
     await verifyPinnedArt(scrollPage, 'stats', '.classic-stats');
@@ -529,7 +521,7 @@ try {
       viewport: { width, height: 900 }, hasTouch: width === 375, reducedMotion: 'reduce',
     });
     await isolate(reducedPage.context());
-    await reducedPage.goto(origin, { waitUntil: 'networkidle' });
+    await reducedPage.goto(`${origin}/revolution`, { waitUntil: 'networkidle' });
     const visitStat = reducedPage.getByRole('region', { name: 'Network statistics' }).getByText('total app visits', { exact: true });
     await visitStat.waitFor();
     assert.equal(await visitStat.evaluate(el => el.previousElementSibling.textContent), '2.3K');
@@ -543,11 +535,11 @@ try {
     const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: 'light', reducedMotion: 'reduce' });
     await isolate(context);
     const page = await context.newPage();
-    for (const route of ['/', '/appearance', '/docs/terms']) {
+    for (const route of ['/revolution', '/appearance', '/docs/terms']) {
       await page.goto(`${origin}${route}`, { waitUntil: 'networkidle' });
       await page.getByRole('heading', { level: 1 }).first().waitFor();
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, `${route} at ${width}`);
-      if (route === '/' && width === 768) {
+      if (route === '/revolution' && width === 768) {
         await page.getByRole('button', { name: 'Open menu', exact: true }).click();
         assert.equal(await page.getByRole('button', { name: 'Open web10 social', exact: true }).filter({ visible: true }).count(), 1);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'open tablet menu fits');

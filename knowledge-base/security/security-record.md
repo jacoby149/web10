@@ -15,9 +15,21 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Node branding fields (`GET /theme`, Hub and Social, 27.12.2026) — bounded local review, OPEN
+
+At the admin -> API boundary, `/config/update` accepts new branding fields (favicon, tagline, banner text, link and label, five navigation labels). `api/app/services/theme.py` limits text length, rejects control characters and unknown navigation keys, and passes URLs through the existing logo URL validator. The public `/theme` payload sanitizes stored values again, and both browser apps recheck URLs and render text through React, so a stored value cannot become markup or a script URL. An admin can still publish misleading text or link to any allowed site. Covered by `test_theme.py`, `nodeTheme.test.tsx` and `brandingTheme.test.tsx`. Independent review remains OPEN; no L1–L4 pass is claimed.
+
 ## Pinned-ad group-hide repair (`PROTOCOL-01/H01-AD-HIDDEN-REPAIR`, 25.12.2026) — bounded local repair, OPEN
 
 `openrouter/google/gemini-helium` (distinct model family from prior OpenAI Sol proof/policy receipts) adds correlated `(pg.doc_id, pg.group_id)` `group_hidden_docs` filtering (`ORDER BY updated_at DESC, deleted DESC`, unhide tombstones winning timestamp ties) to `resolve_pinned_ads` in `api/app/v3/services/clickhouse.py`, matching `safe_query.py:259-261`. Converts 14 `pinned-hidden-*` cases in `api/tests/test_media_read_url_owner.py` to red→green policy gates and adds 4 tie/alternate-group isolation cases (8 red before fix → 40/40 pinned + 25/25 node + 2,163/2,163 other API tests + Ruff pass). See [repair receipt](scans/2026-12/repair-h01-pinned-hidden.md). ClickHouse-local (`H01_AD_CLICKHOUSE=1`), broader `H01-AD-AUTHORITY`, rollout, and three-dry convergence remain OPEN; no L1–L4 pass is claimed.
+## Node identity grant (`author_as` for local accounts, `/v3/identities/*`, 28.12.2026) — feature review, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` built and self-reviewed the grant that lets one local account act as, and create, the others on its node. One authorization module: `api/app/v3/services/identities.py`. Its tests attempt and deny each abuse: no grant, inherited grant, revoked or malformed grant, services outside it, delegated and foreign tokens, an untrusted app origin, private message groups, leaving an owned group, and half-created accounts. Also checked on the TorahAnytime demo, including grant removal. The new `account_properties` table is closed to app queries.
+The work is split into small PRs: the rule and document writes first (`test_identity_grant.py`), then listing, following and account creation (`test_identity_accounts.py`), then the SDK.
+28.12.2026, part 2: `/v3/identities/list`, `/v3/identities/create` and following as an account. The caller's app must be trusted with every service in the grant.
+28.12.2026, part 3: SDK methods for the endpoints above. They carry the caller's own token and add no authority.
+OPEN: independent and model-diverse review.
+
 ## Link-preview URL scheme validation (`POST /v3/preview/render`, 27.12.2026) — bounded local fix, OPEN
 
 `openrouter/google/gemini-helium` adds `_validate_http_url` (`urllib.parse.urlsplit`, `http`/`https` only, non-empty `netloc`, no control chars/leading-trailing whitespace) for `url` and `image` in `api/app/v3/endpoints/preview.py`. Before: `javascript:alert(1)`, `data:`, and `vbscript:` returned HTTP 200 inside `<a href="...">` (and `og:image`). After: rejected with HTTP 400; valid `http`/`https` cards unchanged (12/12 `test_preview_render.py`, Ruff, `security-gate.sh` pass). Independent review and rollout remain OPEN; no L1–L4 pass is claimed.

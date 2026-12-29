@@ -20,6 +20,21 @@ superseded by a later entry remain visible as history.
 
 ---
 
+### D128 — The home page is the app store [DECIDED; replaces D125's homepage choice]
+
+Operator, 28 December 2026: "it gives the home page a purpose to on whitelabel
+deployments as well. it is the app store of that deployment".
+
+`/` is the store. It features web10 social, web10 Ink, web10 Drive and Web10
+Worlds, in that order, to show social, blogs, documents and games: a whole
+internet, not only a social app. Social leads so web10 is not mistaken for a
+Minecraft copy. The Revolution page moves to `/revolution` unchanged, team photo
+included. Copy says what each app does; owning your data stays on that page.
+
+App tags come from the app's own manifest, not the anonymous register call, and
+the node does not store them (D60). This also replaces "no promotion": featured apps are
+hand-picked. Details: [app-store-categories.md](app-store-categories.md).
+
 ### D127 — Give web10 Social a blue accent [DECIDED]
 
 Carry the app icon's blue into Social's own Light and Dark appearances: the

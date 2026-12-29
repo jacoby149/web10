@@ -17,7 +17,7 @@ it('flattens the nav on desktop and mobile without a search icon', async () => {
   expect(screen.queryByRole('link', { name: 'Join', exact: true })).not.toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Learn', exact: true })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'The Everything App', exact: true })).not.toBeInTheDocument()
-  for (const name of ['Home', 'App Store', 'Freedom', 'Docs', 'Appearance']) {
+  for (const name of ['Apps', 'The Revolution', 'Docs']) {
     expect(screen.getAllByRole('link', { name, exact: true })).toHaveLength(2)
   }
   expect(screen.queryByRole('link', { name: 'Search', exact: true })).not.toBeInTheDocument()

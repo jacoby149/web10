@@ -41,10 +41,26 @@ describe('BrandingThemeCard (DEMO1 / theme editor)', () => {
     fireEvent.change(screen.getByTestId('config-font-sans'), { target: { value: 'manrope' } });
     expect(updates.theme_fonts).toEqual({ sans: 'manrope' });
 
+    fireEvent.change(screen.getByTestId('config-brand-favicon'), { target: { value: 'https://cdn.example.com/icon.svg' } });
+    expect(updates.brand_favicon).toBe('https://cdn.example.com/icon.svg');
+
+    fireEvent.change(screen.getByTestId('config-brand-tagline'), { target: { value: 'Torah lectures.' } });
+    expect(updates.brand_tagline).toBe('Torah lectures.');
+
+    fireEvent.change(screen.getByTestId('config-brand-banner'), { target: { value: 'Preview banner' } });
+    expect(updates.brand_banner).toBe('Preview banner');
+
+    fireEvent.change(screen.getByTestId('config-nav-people'), { target: { value: 'Speakers' } });
+    expect(updates.brand_nav_labels).toEqual({ people: 'Speakers' });
+
     fireEvent.click(screen.getByTestId('config-theme-reset'));
     expect(updates.brand_text).toBe('web10');
     expect(updates.logo_light).toBe('');
     expect(updates.logo_dark).toBe('');
+    expect(updates.brand_favicon).toBe('');
+    expect(updates.brand_tagline).toBe('');
+    expect(updates.brand_banner).toBe('');
+    expect(updates.brand_nav_labels).toEqual({});
     expect(updates.theme_light).toEqual({});
     expect(updates.theme_dark).toEqual({});
     expect(updates.theme_fonts).toEqual({});

@@ -1,4 +1,5 @@
 import { ask, dialogOpen } from '../../shared/play'
+import { registerShareProvider } from '../../shared/share'
 import {
   cellIndex, chordCell, createGame, isDifficultyId, remainingMines, revealCell, tickTimer, toggleFlag,
   type DifficultyId, type MinesweeperState,
@@ -13,6 +14,24 @@ const timerLed = $<HTMLElement>('#mine-timer')
 const face = $<HTMLButtonElement>('#mine-restart')
 const flagButton = $<HTMLButtonElement>('#mine-flag-mode')
 const status = $<HTMLElement>('#mine-status')
+
+registerShareProvider(() => {
+  const diff = state.difficulty.charAt(0).toUpperCase() + state.difficulty.slice(1)
+  const url = new URL(location.pathname, location.origin)
+  url.searchParams.set('difficulty', state.difficulty)
+  const won = state.status === 'won'
+  return {
+    title: won ? `Cleared ${diff} in ${state.elapsedSeconds}s · Minesweeper` : `Minesweeper (${diff})`,
+    description: won
+      ? `${diff} (${state.width}×${state.height}) cleared in ${state.elapsedSeconds} seconds!`
+      : `${diff} (${state.width}×${state.height}) board on web10 games.`,
+    url: url.href,
+    text: won
+      ? `Cleared ${diff} Minesweeper in ${state.elapsedSeconds} seconds on web10! Can you beat my time?`
+      : `Playing ${diff} Minesweeper on web10 games!`,
+    captureImage: undefined, // DOM-rendered minefield; use crisp Minesweeper og-image card
+  }
+})
 const dialog = $<HTMLDialogElement>('#mine-restart-dialog')
 const difficultyButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-difficulty]')]
 

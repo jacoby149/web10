@@ -1,4 +1,3 @@
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
@@ -198,8 +197,8 @@ function DiscoverEmptyState() {
       data-testid="discover-empty"
       className="flex flex-col items-center justify-center py-16 px-8 text-center"
     >
-      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-muted/50 mb-4">
-        <Compass className="h-8 w-8 text-brand-400" strokeWidth={1.5} />
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-brand-secondary-muted mb-4">
+        <Compass className="h-8 w-8 text-brand-secondary-text" strokeWidth={1.5} />
       </div>
       <h2 className="font-display text-xl font-semibold text-foreground">
         Nothing trending yet
@@ -258,11 +257,9 @@ function postHasVideo(post: PostRecord): boolean {
 // keeps the two from bleeding into each other.
 function postIsShortVideo(post: PostRecord): boolean {
   const refs = post.media_refs || [];
-  const torahMode = isTorahProfile();
   return refs.some((r) => {
     if (typeof r !== 'object' || r === null) return false;
-    const m = r as { mime_type?: string; width?: number | null; height?: number | null; duration_seconds?: number | null };
-    if (torahMode) return isDurationShortVideo(m);
+    const m = r as { mime_type?: string; width?: number | null; height?: number | null };
     return (
       m.mime_type?.startsWith('video/') &&
       !!m.width && !!m.height && m.width < m.height

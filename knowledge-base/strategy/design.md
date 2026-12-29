@@ -421,7 +421,8 @@ to social's public `/feed`, not an embedded/replicated social experience.
 Legacy Trending routes hand off to social; marketing has no feed, mixer or
 player parity obligation. Orphaned marketing group browsing is removed too,
 including `/groups/:id`, without a compatibility redirect. Preserve the pitch,
-docs and App Store.
+docs and App Store. Since D128 the store is `/` and the pitch is
+`/revolution`.
 
 **Quick links (27.11.2026):** `/links` is a standalone launch page, not a
 second homepage. Use the theme-aware keys lockup without the full marketing
@@ -984,6 +985,20 @@ shit") and is a review rejection on this surface.
 White-label note (D22) applies to the classic tokens too — they are
 override-able CSS variables, so a partner node can re-skin the landing
 by re-pointing the scope.
+
+### App Store home page (D128)
+
+The store is `/` and uses a fixed dark ground (`.store-surface`) in both
+appearances, so app artwork carries the color. Covers fill their tiles. The
+opener is one full-width featured app with its name as the headline. Topic
+colors are the `--color-store-*` tokens: Social `#0467f2`, Work `#ffc928`,
+Writing `#f4efe4`, Learning `#0b7a4c`, Art `#7b2ff2`, Games `#d42a25`, with
+white or near-black (`#17130a`) text. Use them only for topic tiles, topic
+headers and tool cards. Don't show user counts on tiles.
+
+This replaces the App Store parts of the section below: the illustrated intro,
+the single featured card and the icon grid. The Revolution page keeps its design
+at `/revolution`.
 
 ### Marketing-wide Revolution styling
 

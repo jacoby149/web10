@@ -281,7 +281,7 @@ describe('follows v3 data layer', () => {
           { member_key: 'alice', role: 'owner' },
           { member_key: 'anyone', role: 'reader' },
         ],
-        { tags: ['web10-social-followers'] },
+        { tags: ['web10-social-followers'], membership_visibility: 'public' },
       );
       expect(groupId).toBe('web10.app/groups/users/alice/followers');
       // A freshly created group has the creator as owner — no join needed.

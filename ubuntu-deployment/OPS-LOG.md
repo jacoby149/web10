@@ -3,6 +3,53 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 27.12.2026 — OpenCode (istanbul) — prod certificate renewal and nightly database backups
+did:
+  - The certificate copied from the old box covered all prod and dev names,
+    expired 14.02.2027 and had no renewal here. Issued `web10-prod` for the
+    seven prod names by HTTP-01, added the deploy hook
+    `/etc/letsencrypt/renewal-hooks/deploy/web10-prod.sh`, and pointed the prod
+    server block at `tls-torah/web10-prod/` (`v2.default.conf.bak-20261227`).
+  - Installed `scripts/backup-clickhouse.sh` as
+    `/usr/local/sbin/web10-backup-clickhouse` with `web10-backup.timer` (07:30
+    UTC, 14 days kept in `/var/backups/web10`) on VM 102 for prod and on VM 103.
+state: All seven prod names serve the new certificate (27.03.2027) and a renewal
+  dry run passed. The first backup on each VM succeeded.
+next: Dev names still use the old certificate and expire 14.02.2027. They point
+  at a LAN address, so they need a DNS-01 token. Backups sit on the same
+  physical disk as the VMs and exclude media; Proxmox has no backup job. A
+  second disk or off-site target needs an operator decision.
+
+## 27.12.2026 — OpenCode (istanbul) — dev and prod moved to the hosted-deploy stacks at 6.63.8
+did:
+  - Created `web10deploy` (key-only, Docker access), clones at `/opt/web10-dev`
+    and `/opt/web10-prod`, and private env files in its `~/web10-ops`. Added
+    `DRIVE_URL` to the prod file; every existing API setting is unchanged.
+  - Backed up each database to `/home/web10ops/backups` and restored the prod
+    backup into a throwaway container with no network: 27 tables, counts equal
+    to live apart from new request-log rows.
+  - Dev: stopped `web10-dev-parity-*`, started `web10-dev` at `4fadef31` on the
+    same volumes. Prod: merged #1838, stopped `web10-rehearsal-*`, started
+    `web10-prod` at `27b770f2`. The prod switch took 48 seconds.
+  - Installed `/usr/local/sbin/web10-deploy` and one restricted key per
+    environment, and set the `DEV_` and `PROD_` Actions secrets.
+state:
+  - Smoke green on both. Prod data is untouched: row
+    counts match except one new empty table and expired request logs (30-day
+    TTL); 8,697 media objects before and after; the public 50-post query is
+    byte-identical. In a browser, all images in view loaded and a video played.
+  - Over the LAN, the keys refuse a shell, Docker and the other branch's
+    commit, and a real dev deploy through the key passed.
+  - The live stacks are now `web10-dev` and `web10-prod`. DO NOT start
+    `web10-rehearsal-*` or `web10-dev-parity-*` database or MinIO containers
+    while they run: they share the same volumes. Both edge containers with
+    those prefixes stay up.
+  - Rollback: stop all `web10-prod-*` containers, then start the
+    `web10-rehearsal-{clickhouse,minio,api,rtc,social,ui,marketing-ui}-1` set.
+next: GitHub cannot reach the box yet. The operator needs to forward TCP 42422
+  on the router to port 22 on VM 102; until then `deploy` stays red. Backups
+  are on the same VM and need an off-box copy.
+
 ## 27.12.2026 — OpenCode (istanbul) — six security fixes on the prod API
 did:
   - Confirmed all seven affected files in `web10-rehearsal-api-1` matched

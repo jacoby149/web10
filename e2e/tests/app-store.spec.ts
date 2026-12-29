@@ -48,24 +48,19 @@ async function listAllApps(request: any): Promise<{ url: string }[]> {
 }
 
 test.describe('app store (v3, D49)', () => {
-  test('marketing-ui app store renders with live stats', async ({ page }) => {
-    // ?api= points the page's stats fetch at THIS stack's API (the page
-    // defaults to http://api.localhost:80, which is wrong on isolated
-    // e2e stacks on a non-80 port).
-    const statsResponse = page.waitForResponse(response =>
-      new URL(response.url()).pathname === '/v3/stats' && response.request().method() === 'POST',
+  test('the store is the home page, and the old address lands on it', async ({ page }) => {
+    // ?api= points the page at THIS stack's API; the redirect must keep it.
+    const list = page.waitForResponse(response =>
+      new URL(response.url()).pathname === '/v3/apps/list' && response.request().method() === 'POST',
     );
     await page.goto(`${MARKETING_BASE}/app-store?api=${encodeURIComponent(API_BASE)}`);
-    await expect(page).toHaveTitle(/web10/i);
-    const response = await statsResponse;
-    expect(response.ok()).toBeTruthy();
-    const stats = await response.json();
-    // D49: verify the displayed number is the live active-user count, not
-    // registered members or a static placeholder. The catalog groups the metrics.
-    const metrics = page.getByLabel('App Store statistics');
-    const users = metrics.getByText('Users · 30d', { exact: true }).locator('..').locator('dd');
-    expect(stats.active_users.users_30d).toEqual(expect.any(Number));
-    await expect(users).toHaveText(stats.active_users.users_30d.toLocaleString('en-US'), { timeout: 15000 });
+    expect((await list).ok()).toBeTruthy();
+    expect(new URL(page.url()).pathname).toBe('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('web10 social');
+    await page.getByRole('navigation', { name: 'Topics' }).getByRole('link', { name: 'Games' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Games');
+    await page.reload();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('Games');
   });
 
   test('register app via API (v3, anonymous) — url normalized, pending', async ({ request }) => {
@@ -245,7 +240,7 @@ test.describe('app store (v3, D49)', () => {
     const ping = await v3Post(request, `${API_BASE}/v3/apps/register`, { body: { url: canonical, token } });
     expect(ping.ok()).toBeTruthy();
 
-    await page.goto(`${MARKETING_BASE}/app-store?api=${encodeURIComponent(API_BASE)}`);
+    await page.goto(`${MARKETING_BASE}/?q=${encodeURIComponent('E2E Path App')}&api=${encodeURIComponent(API_BASE)}`);
     await expect(page.getByText('E2E Path App', { exact: true })).toBeVisible({ timeout: 15000 });
   });
 
@@ -346,7 +341,7 @@ test.describe('app store (v3, D49)', () => {
     const ping = await v3Post(request, `${API_BASE}/v3/apps/register`, { body: { url: canonical, token } });
     expect(ping.ok()).toBeTruthy();
 
-    await page.goto(`${MARKETING_BASE}/app-store?api=${encodeURIComponent(API_BASE)}`);
+    await page.goto(`${MARKETING_BASE}/?q=${encodeURIComponent(name)}&api=${encodeURIComponent(API_BASE)}`);
     const card = page.getByText(name, { exact: true });
     await expect(card).toBeVisible({ timeout: 15000 });
     await card.click();

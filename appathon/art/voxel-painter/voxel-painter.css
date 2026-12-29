@@ -17,7 +17,6 @@
   --btn-radius: 8px;
 }
 
-.bar { position: relative; z-index: 2; }
 .bar h1 { letter-spacing: -0.05em; }
 .fit { position: relative; border-radius: 14px; overflow: hidden; }
 #voxel-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
@@ -112,5 +111,6 @@
 #voxel-file-status { min-height: 18px; margin: 12px 0; font-size: 12px; }
 
 @media (max-width: 480px) {
+  .bar h1 { font-size: 11px; }
   .tools button, .tools .upload { padding: 0 8px; font-size: 11px; }
 }

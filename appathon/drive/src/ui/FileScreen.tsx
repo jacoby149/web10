@@ -1,15 +1,15 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Check, Copy, Download, History, RotateCcw, Save, Share2, X } from 'lucide-react'
-import { appInfo, craftApps } from '../apps.ts'
+import { ArrowLeft, Check, Copy, Download, FileDown, History, RotateCcw, Save, Share2, X } from 'lucide-react'
+import { appInfo, canExportPdf, craftApps } from '../apps.ts'
 import { dropDraft, readDraft, writeDraft, type Draft } from '../drafts.ts'
-import { ago, bytesText, download, parseTime } from '../files.ts'
+import { ago, bytesText, download, downloadAsPdf, downloadBytes, parseTime } from '../files.ts'
 import { SHARING } from '../config.ts'
-import type { EditorHandle } from '../editors/types.ts'
-import { go, setLeaveGuard, type Route } from '../route.ts'
+import type { EditorHandle, ExportedFile } from '../editors/types.ts'
+import { go, parseRoute, setLeaveGuard, type Route } from '../route.ts'
 import { errorText, StaleError, type DriveStore } from '../store.ts'
 import type { DriveFile, DriveVersion, Payload } from '../types.ts'
 import { AccountMenu } from './AccountMenu.tsx'
-import { AppIcon, Dialog } from './bits.tsx'
+import { AppIcon, Dialog, Menu } from './bits.tsx'
 import { ShareDialog } from './ShareDialog.tsx'
 
 const NoteEditor = lazy(() => import('../editors/NoteEditor.tsx'))
@@ -36,6 +36,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
   const [problem, setProblem] = useState('')
   const [dirty, setDirty] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [exportingPdf, setExportingPdf] = useState(false)
   const [handle, setHandle] = useState<EditorHandle | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [stale, setStale] = useState<Payload | null>(null)
@@ -43,6 +44,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
   const [small, setSmall] = useState(() => innerWidth < 760)
   const edits = useRef(0)
   const draftTimer = useRef(0)
+  const autoPdfDone = useRef(false)
   const user = store.me?.username ?? ''
 
   const file = opened?.file
@@ -57,12 +59,17 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
     setHandle(null)
     setDirty(false)
     setDraft(null)
+    autoPdfDone.current = false
     try {
       const file = await store.get(id)
       if (file.trashed && !file.mine) throw Object.assign(new Error('In the trash.'), { status: 404 })
       const loaded = await store.load(file, route.version)
       setOpened({ file, version: loaded?.version ?? null, payload: loaded?.payload ?? null, key: ++opens })
       document.title = `${file.title} · web10 Drive`
+      // Canonicalize legacy /?file=<id> links (and wrong category prefixes) once we know the file's real app.
+      if (parseRoute(location.search, location.pathname).category !== file.app) {
+        go({ file: file.id, category: file.app }, true)
+      }
       if (file.mine && !route.version) {
         const kept = await readDraft(user, id)
         if (kept) setDraft(kept)
@@ -120,7 +127,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
         setDirty(false)
         setLeaveGuard(null)
         say('Saved as your own copy')
-        go({ file: copy.id, version: null, panel: null })
+        go({ file: copy.id, category: copy.app, version: null, panel: null })
         return
       }
       const next = await store.save(file, payload, { opened: file.latest, force })
@@ -142,6 +149,44 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
     try { await commit(await handle.read()) } catch (error) { say(`Not saved. ${errorText(error)}`); setSaving(false) }
   }, [handle, saving, commit, say])
 
+  const handleExported = useCallback((exported: ExportedFile) => {
+    downloadBytes(exported.name, exported.bytes, exported.mime)
+    say(exported.message || `Downloaded ${exported.name}. Your original file wasn’t changed.`)
+  }, [say])
+
+  const exportPdf = useCallback(async () => {
+    if (!file || exportingPdf) return
+    setExportingPdf(true)
+    try {
+      if (handle?.exportPdf) {
+        const out = await handle.exportPdf()
+        if (out) {
+          downloadBytes(out.name, out.bytes, out.mime)
+          say(`Downloaded ${out.name}`)
+        }
+        return
+      }
+      const loaded = opened?.payload ? { payload: opened.payload } : await store.load(file, route.version)
+      if (!loaded) throw new Error('This file has nothing saved in it yet.')
+      await downloadAsPdf(file, loaded.payload)
+    } catch (error) {
+      console.error('[drive] PDF export failed:', error)
+      say(`Couldn’t export PDF. ${errorText(error)}`)
+    } finally {
+      setExportingPdf(false)
+    }
+  }, [file, exportingPdf, handle, opened?.payload, store, route.version, say])
+
+  // Shelf card menu's "Download as PDF" for ArtCraft files opens with ?download=pdf.
+  useEffect(() => {
+    if (route.download !== 'pdf' || !file || autoPdfDone.current) return
+    const ready = file.app === 'pdf' || file.app === 'note' || file.app === 'board' || !!handle?.exportPdf
+    if (!ready) return
+    autoPdfDone.current = true
+    go({ download: null }, true)
+    void exportPdf()
+  }, [route.download, file, handle, exportPdf])
+
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!readOnly) void save() }
@@ -150,7 +195,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
     return () => window.removeEventListener('keydown', key)
   }, [save, readOnly])
 
-  const close = () => go({ file: null, version: null, panel: null })
+  const close = () => go({ file: null, category: null, version: null, panel: null, download: null })
 
   async function act(work: () => Promise<void>) {
     try { await work() } catch (error) { console.error('[drive]', error); say(errorText(error)) }
@@ -160,7 +205,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
     const made = await store.duplicate(file!, route.version, file!.mine ? file!.folder : null)
     onChange(made)
     say('Copy made')
-    go({ file: made.id, version: null, panel: null })
+    go({ file: made.id, category: made.app, version: null, panel: null })
   })
 
   if (problem) {
@@ -175,8 +220,15 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
   if (!opened || !file) return <main className="open-file"><div className="empty" role="status"><span className="spinner" /><p>Opening…</p></div></main>
 
   const info = appInfo(file.app)
-  const status = saving ? 'Saving…' : dirty && !readOnly ? 'Unsaved changes' : file.mine ? `Saved ${ago(file.saved_at).toLowerCase()}` : `Owned by ${file.owner}`
+  const status = exportingPdf ? 'Exporting PDF…' : saving ? 'Saving…' : dirty && !readOnly ? 'Unsaved changes' : file.mine ? `Saved ${ago(file.saved_at).toLowerCase()}` : `Owned by ${file.owner}`
   const Editor = file.app === 'note' ? NoteEditor : file.app === 'board' ? BoardEditor : craft ? CraftEditor : null
+  const isImage = !!opened.payload?.mime.startsWith('image/')
+  const pdfOption = file.app !== 'pdf' && (canExportPdf(file.app) || isImage)
+
+  const downloadOriginal = () => void act(async () => {
+    const loaded = await store.load(file, route.version)
+    if (loaded) download(file, loaded.payload)
+  })
 
   return (
     <main className="open-file">
@@ -196,10 +248,18 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
           <small role="status" data-dirty={dirty && !readOnly}>{status}{file.copied_from && ` · Copied from ${file.copied_from.owner === user ? '' : `${file.copied_from.owner}’s `}“${file.copied_from.title}”`}</small>
         </div>
         <div className="file-tools">
-          <button className="icon" aria-label="Download" title="Download" onClick={() => void act(async () => {
-            const loaded = await store.load(file, route.version)
-            if (loaded) download(file, loaded.payload)
-          })}><Download size={18} /></button>
+          {pdfOption ? (
+            <Menu
+              label="Download"
+              trigger={exportingPdf ? <span className="spinner small" /> : <Download size={18} />}
+              items={[
+                { label: 'Download as PDF', icon: FileDown, run: () => void exportPdf() },
+                { label: `Download original${file.ext ? ` (.${file.ext})` : ''}`, icon: Download, run: downloadOriginal },
+              ]}
+            />
+          ) : (
+            <button className="icon" aria-label="Download" title="Download" onClick={downloadOriginal}><Download size={18} /></button>
+          )}
           <button className="icon" aria-label="Make a copy" title="Make a copy" onClick={copy}><Copy size={18} /></button>
           <button className="icon" aria-label="History" title="History" aria-pressed={route.panel === 'history'} onClick={() => go({ panel: route.panel === 'history' ? null : 'history' }, true)}><History size={18} /></button>
           {SHARING && file.mine && <button className="btn" onClick={() => go({ panel: 'share' }, true)}><Share2 size={16} /><span>Share</span></button>}
@@ -236,6 +296,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
             <Suspense fallback={<div className="empty" role="status"><span className="spinner" /></div>}>
               <Editor key={opened.key} app={file.app} name={file.ext ? `${file.title}.${file.ext}` : file.title} author={user || 'Guest'}
                 initial={opened.payload} readOnly={readOnly} onDirty={changed} onHandle={setHandle}
+                onExported={handleExported}
                 onSave={(p) => { if (old) say('This is an old version. Restore it or make a copy first.'); else if (!store.me) onSignIn(); else void commit(p) }} />
             </Suspense>
           ) : <PlainFile file={file} payload={opened.payload} />}
@@ -267,7 +328,7 @@ export function FileScreen({ store, route, onChange, say, onSignIn, onToggleThem
               const made = await store.createFile({ app: file.app, title: `Copy of ${file.title}`, ext: file.ext, folder: file.folder, copied_from: { title: file.title, owner: file.owner } }, stale)
               await dropDraft(user, file.id)
               onChange(made); setStale(null); setDirty(false); setLeaveGuard(null)
-              go({ file: made.id, version: null, panel: null })
+              go({ file: made.id, category: made.app, version: null, panel: null })
             })}>Save as a copy</button>
           </footer>
         </Dialog>
@@ -286,7 +347,12 @@ function PlainFile({ file, payload }: { file: DriveFile; payload: Payload | null
         : url && type === 'video' ? <video src={url} controls />
           : url && type === 'audio' ? <audio src={url} controls />
             : <><AppIcon app="file" size={40} /><h2>{file.title}{file.ext && `.${file.ext}`}</h2><p>{bytesText(file.size)}. Drive has no viewer for this type yet, but it’s stored safely.</p></>}
-      {payload && <button className="btn" onClick={() => download(file, payload)}><Download size={16} />Download</button>}
+      {payload && (
+        <div className="row center">
+          <button className="btn" onClick={() => download(file, payload)}><Download size={16} />Download</button>
+          {type === 'image' && <button className="btn" onClick={() => void downloadAsPdf(file, payload)}><FileDown size={16} />Download as PDF</button>}
+        </div>
+      )}
     </div>
   )
 }

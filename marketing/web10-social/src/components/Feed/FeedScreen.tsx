@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useActingAuthor, getActingAuthor, matchesActingAuthor } from '@/data/actingIdentity';
+import { useActingAuthor, getActingAuthor, matchesActingAuthor, mutationAuthor } from '@/data/actingIdentity';
 import { useMutationAuthority } from '@/data/mutationAuthority';
 import { postPath } from '@/lib/postLinks';
 import {
@@ -498,7 +498,8 @@ export function PostCard({
 
   async function handleDelete() {
     try {
-      if (post.author_key?.includes('/groups/')) await deletePost(post._id || '', post.author_key);
+      const author = mutationAuthor(post.author_key);
+      if (author) await deletePost(post._id || '', author);
       else await deletePost(post._id || '');
       onPostUpdated?.();
     } catch (e) {
@@ -652,7 +653,7 @@ export function PostCard({
                           slots are full (MAX_PROFILE_PINS) — pinning is
                           unpin-then-pin, and the full state is visible on the
                           profile itself. */}
-                      {onTogglePin && authority.canEdit && !post.author_key?.includes('/groups/') && (pinned ? (
+                      {onTogglePin && authority.canEdit && !mutationAuthor(post.author_key) && (pinned ? (
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onTogglePin(false); }}
@@ -676,7 +677,7 @@ export function PostCard({
                       {authority.canEdit && <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); handleToggleVisibility(); }}
-                        disabled={togglingVisibility || post.author_key?.includes('/groups/')}
+                        disabled={togglingVisibility || !!mutationAuthor(post.author_key)}
                         className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-foreground hover:bg-elevated transition-colors disabled:opacity-50"
                         data-testid="post-option-visibility"
                       >

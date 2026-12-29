@@ -20,11 +20,25 @@
   --btn-radius: 999px;
 }
 .bar h1 { color: #fff; text-shadow: 0 2px 0 #1b83bd; }
-.scores { display: flex; justify-content: center; gap: 10px; padding-bottom: 8px; font-size: 15px; font-weight: 500; }
-.scores span { padding: 4px 14px; border-radius: 99px; background: rgb(255 255 255 / 0.6); }
-.scores strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.hud { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; padding-bottom: 8px; }
+.mode-switch { display: inline-flex; padding: 3px; border-radius: 999px; background: rgb(255 255 255 / 0.48); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.7); }
+.mode-switch button { min-height: 30px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font-size: 13px; font-weight: 600; transition: background-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease; }
+.mode-switch button:hover:not([aria-pressed="true"]) { background: rgb(255 255 255 / 0.42); }
+.mode-switch button[aria-pressed="true"] { background: var(--btn); color: var(--btn-ink); box-shadow: 0 2px 8px rgb(255 79 123 / 0.35); }
+.scores { display: flex; justify-content: center; gap: 6px; font-size: 14px; font-weight: 500; }
+.scores > span { padding: 4px 12px; border-radius: 99px; background: rgb(255 255 255 / 0.62); white-space: nowrap; }
+.scores strong { font-size: 16px; font-variant-numeric: tabular-nums; }
 .fit { position: relative; }
 #bubble-canvas { width: min(100cqw, 66cqh); height: min(151.500cqw, 100cqh); border-radius: 26px; background: linear-gradient(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.14)); box-shadow: inset 0 0 0 4px rgb(255 255 255 / 0.75), 0 14px 34px rgb(11 63 107 / 0.18); cursor: crosshair; }
 #bubble-canvas:focus-visible { outline: none; }
-.result { position: absolute; display: grid; justify-items: center; gap: 16px; padding: 26px 34px; border-radius: 30px; background: #fff; box-shadow: 0 16px 44px rgb(11 63 107 / 0.35); }
+.result { position: absolute; display: grid; justify-items: center; gap: 10px; padding: 26px 34px; border-radius: 30px; background: #fff; box-shadow: 0 16px 44px rgb(11 63 107 / 0.35); text-align: center; }
 .result strong { font-size: 32px; line-height: 1; }
+.result-meta { margin: 0 0 4px; font-size: 15px; font-weight: 500; opacity: 0.78; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 480px) {
+  .hud { gap: 4px 6px; padding-bottom: 6px; }
+  .mode-switch button { min-height: 28px; padding: 0 10px; font-size: 12px; }
+  .scores { gap: 4px; font-size: 12px; }
+  .scores > span { padding: 3px 9px; }
+  .scores strong { font-size: 14px; }
+}

@@ -760,14 +760,20 @@ function createV3Client(options = {}) {
     async healGroupOwner(groupId) {
       return v3Post("groups/heal-owner", { group_id: groupId });
     },
-    async joinGroup(groupId) {
-      return v3Post("groups/join", { group_id: groupId });
+    async joinGroup(groupId, opts) {
+      return v3Post("groups/join", { group_id: groupId, ...opts?.author_as ? { author_as: opts.author_as } : {} });
+    },
+    async listIdentities() {
+      return v3Post("identities/list", {});
+    },
+    async createAccount(account) {
+      return v3Post("identities/create", { ...account });
     },
     async requestJoin(groupId) {
       return v3Post("groups/join", { group_id: groupId });
     },
-    async leaveGroup(groupId) {
-      return v3Post("groups/leave", { group_id: groupId });
+    async leaveGroup(groupId, opts) {
+      return v3Post("groups/leave", { group_id: groupId, ...opts?.author_as ? { author_as: opts.author_as } : {} });
     },
     async getGroupMembers(groupId, opts) {
       const body = { group_id: groupId };

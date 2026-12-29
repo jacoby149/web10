@@ -773,7 +773,7 @@ describe('Layout — the search icon is on every screen (desktop + 375px)', () =
     expect(screen.getByTestId('global-search-field-wrap')).toBeInTheDocument();
   });
 
-  it('the desktop top bar is hidden on the Shorts lens (immersive full-bleed)', async () => {
+  it('both top bars are hidden on the Shorts lens (immersive full-bleed)', async () => {
     const { default: Layout } = await import('@/components/Social/Layout');
     render(
       <MemoryRouter initialEntries={['/shorts/s1']}>
@@ -783,7 +783,7 @@ describe('Layout — the search icon is on every screen (desktop + 375px)', () =
       </MemoryRouter>,
     );
     expect(screen.queryByTestId('topbar-desktop')).not.toBeInTheDocument();
-    // The mobile header (and its search trigger) stays on the lens.
-    expect(screen.getAllByTestId('global-search-trigger').length).toBe(1);
+    expect(screen.queryByTestId('topbar-mobile')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('global-search-trigger')).not.toBeInTheDocument();
   });
 });

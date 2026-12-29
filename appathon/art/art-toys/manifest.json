@@ -2,6 +2,10 @@
   "name": "Art Toys · web10 art",
   "short_name": "Art Toys",
   "description": "Three things to poke at.",
+  "categories": [
+    "art",
+    "drawing"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#000000",

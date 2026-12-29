@@ -181,38 +181,28 @@ identity, not installability.
 
 ## What the Store Shows
 
-The marketing site's store page (`marketing-ui`, `/app-store`) has two
-layers:
+The store is the marketing site's home page (`/`, D128); `/app-store`
+redirects there and keeps its query. Client code:
+`marketing/marketing-ui/src/lib/store.ts` and `src/pages/AppStore.tsx`.
 
-**Featured (above the grid).** web10 social is the only featured app and
-keeps its **Flagship** badge. The featured card and canonical detail use the
-bundled blue-keys-and-white-`social` icon, matching the install artwork.
-Its count comes from its registration, matched
-by display name first, then canonical host. Its registered copy is omitted
-from Browse to avoid duplication. **web10 hub** appears once in Browse with
-its existing keys icon and no Core badge. Its canonical registration supplies
-the user count and detail URL as soon as that page is loaded; the fallback
-card links directly to Hub.
+- **Featured:** web10 social, web10 Ink, web10 Drive, Web10 Worlds, in that
+  order. Social always shows; the others show only if this node approved them.
+  `?featured=` holds the choice.
+- **Topics:** `/app-store/topic/{social,work,writing,learning,art,games,all}`,
+  with `?tag=` for one tag. Breadcrumbs run Apps › Topic › App.
+- **Shelves:** Get something done, Play and make, and More apps for apps that
+  match no topic.
+- **Search:** `?q=` covers every approved app, by name, description and tag.
+  The page loads the whole list, 100 at a time, then manifests six at a time.
 
-**The grid (everything else, sorted by `users_30d`).** Every approved
-registered app that is not a plug slot, server-paginated
-(`POST /v3/apps/list` with `limit`/`offset`, the store pages 20 at a
-time with a load-more). The filter rules:
+**Tags** are the manifest's standard `categories`, lowercased and limited to
+five. They are read from the app's own site, so nobody else can set them, and
+the node stores nothing about them (D60). The mapping from tag to topic is in
+the client. First-party apps have fallback tags until their manifests deploy.
 
-| Registered URL | In the grid? | Why |
-|---|---|---|
-| `social.web10.app` (root) | No — plug slot | Infrastructure, curated above |
-| `auth.web10.app` (root) | Yes — one Hub card | The registration supplies metrics and detail URL to the fallback card |
-| `www.web10.app` (root) | No | The marketing site itself |
-| `www.web10.app/docs/notes/` (path) | **Yes** | A path on a known host is an app (D47) |
-| `realnews10.netlify.app` (third-party) | Yes | Any approved app |
-| `anything.localhost/...` | No | Dev hygiene — localhost URLs mean nothing to a visitor |
-
-Other known hosts at their root are infrastructure; a known host with a
-path is an app. Pagination advances by server rows consumed, not by visible
-cards. `.localhost` hosts are filtered
-unconditionally — the store is a public surface, and `marketing.localhost`
-is not a place a visitor can go.
+Not listed: `.localhost` hosts, the node's own root pages, and the retired
+`dreamcast-rpg` address, which redirects to Web10 Quest. Large artwork is
+bundled for `https://*.web10.app` apps only.
 
 ## The Demos Are First-Party Apps
 

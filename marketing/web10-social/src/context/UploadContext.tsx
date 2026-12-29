@@ -1,4 +1,3 @@
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { MediaPostDraft, UploadAction, UploadTask } from '@/components/Uploads/uploadState';
@@ -9,6 +8,7 @@ import { loadUploads, saveUpload, uploadKey, videoDraft, StaleUploadRecord, type
 import { determinePostGroups } from '@/data/posts';
 import { ensureCloseFriends, ensureFollowers, getDiscoverGroupId } from '@/data/groups';
 import { actingPostGroups } from '@/data/actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
 import type { resumableTransfer as TransferFactory } from '@/lib/resumableTransfer';
 import { uploadAttempt } from '@/lib/uploadSession';
 import { API_ORIGIN, gateFetchInit } from '@/lib/origins';
@@ -34,13 +34,12 @@ function createIntent(row: SavedUpload): DeferredIntent {
   // videos, so they never reached the Music tab. Same rule as the composer's
   // standard path (PostComposer's composerTags).
   const tags: string[] = [];
-  if (isTorahProfile()) {
-    if (isDurationShortVideo({ mime_type: row.file.type || 'video/mp4', duration_seconds: draft.duration })) tags.push('short');
+  if (draft.width < draft.height) tags.push('short');
+  if (draft.contentKind) {
     if (draft.markAsPodcast) tags.push('podcast');
     else if (draft.contentKind === 'shiur') tags.push('shiur');
     else if (draft.contentKind === 'music') tags.push('music');
   } else {
-    if (draft.width < draft.height) tags.push('short');
     if (draft.markAsPodcast) tags.push('podcast');
     else if (draft.markAsMusic) tags.push('music');
   }
@@ -53,12 +52,20 @@ function createIntent(row: SavedUpload): DeferredIntent {
 }
 function service(row: SavedUpload) { return row.draft.visibility === 'public' ? 'public_media' : 'media'; }
 
-/** `/feed?compose=1&url=…` lets another web10 app start a post. The person still reviews and posts it. */
+/** `/feed?compose=1&url=…&text=…` lets another web10 app start a post. The person still reviews and posts it. */
 export function sharedLink(value: string | null): string | undefined {
   try {
     const url = new URL(value ?? '');
     return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && url.href.length <= 2000 ? url.href : undefined;
   } catch { return undefined; }
+}
+
+/** Combines an optional safe short message with the shared URL for composer prefill. */
+export function sharedDraftText(urlValue: string | null, textValue: string | null): string | undefined {
+  const link = sharedLink(urlValue);
+  const cleanText = textValue ? textValue.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim().slice(0, 280) : '';
+  if (cleanText && link) return `${cleanText}\n\n${link}`;
+  return link || (cleanText || undefined);
 }
 
 export function UploadProvider({ children, sessionKey }: { children: ReactNode; sessionKey: string }) {
@@ -269,7 +276,7 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
   }, [sessionKey]);
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.get('compose') === '1' && currentUploadIdentity()) openComposer({ draftText: sharedLink(params.get('url')) });
+    if (params.get('compose') === '1' && currentUploadIdentity()) openComposer({ draftText: sharedDraftText(params.get('url'), params.get('text')) });
   }, [location.search, sessionKey]);
   useEffect(() => {
     const changed = () => {
@@ -394,7 +401,7 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
   const tasks: UploadTask[] = rows.filter(owned).map(row => ({ id: row.id, title: row.draft.title, description: row.draft.text,
     authorLabel: row.draft.authorLabel, audienceLabel: row.draft.visibility === 'public' ? 'Public' : 'Chosen audience', file: row.file,
     durationSeconds: row.draft.duration, uploadedBytes: row.uploaded_bytes, transferredBytes: moving[row.id], phase: row.phase, error: row.error,
-    postPath: row.doc_id ? row.draft.authorAs ? `/groups/${encodeURIComponent(row.draft.authorAs)}/p/${row.doc_id}` : `/u/${encodeURIComponent(row.owner.username)}/p/${row.doc_id}` : undefined }));
+    postPath: row.doc_id ? row.draft.authorAs && !isAssumedAccount(row.draft.authorAs) ? `/groups/${encodeURIComponent(row.draft.authorAs)}/p/${row.doc_id}` : `/u/${encodeURIComponent(row.draft.authorAs || row.owner.username)}/p/${row.doc_id}` : undefined }));
   return <UploadContext.Provider value={{ enabled, loading, tasks, error, queue, command, selectFile }}>{children}</UploadContext.Provider>;
 }
 

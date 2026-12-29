@@ -9,6 +9,19 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="web10 art" />
+    <meta property="og:title" content="Fractal Maker · web10 art" />
+    <meta property="og:description" content="Draw recursive polyline fractals, zoom in forever, freeze levels, and share wallpapers on web10." />
+    <meta property="og:url" content="https://games.web10.app/art/fractal-maker/" />
+    <meta property="og:image" content="https://games.web10.app/art/fractal-maker/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Fractal Maker cover artwork" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Fractal Maker · web10 art" />
+    <meta name="twitter:description" content="Draw recursive polyline fractals, zoom in forever, freeze levels, and share wallpapers on web10." />
+    <meta name="twitter:image" content="https://games.web10.app/art/fractal-maker/og-image.png" />
     <title>Fractal Maker · web10 art</title>
     <link rel="stylesheet" href="../../shared/play.css" />
     <link rel="stylesheet" href="./fractal-maker.css" />
@@ -29,7 +42,7 @@
     </header>
 
     <main class="stage">
-      <canvas id="fractal-canvas" tabindex="0" aria-label="Fractal canvas. In Build mode drag to pan and scroll to zoom. In Design mode click to place points."></canvas>
+      <canvas id="fractal-canvas" tabindex="0" aria-label="Fractal canvas. In Build mode drag to pan, scroll or pinch to zoom, and double-click or double-tap to zoom in. In Design mode click to place points, drag points to move them, or drag the canvas to pan."></canvas>
 
       <div class="fm-stats" aria-hidden="true">
         <span id="fm-level-badge">Depth 1</span>
@@ -37,13 +50,30 @@
       </div>
 
       <div class="fm-dock">
-        <div class="fm-row">
+        <div class="fm-row fm-row-primary">
           <div class="fm-seg" role="group" aria-label="Mode">
             <button type="button" id="fm-mode-build" aria-pressed="true">Build</button>
             <button type="button" id="fm-mode-design" aria-pressed="false">Design</button>
           </div>
 
-          <select id="fm-preset" aria-label="Fractal preset"></select>
+          <div class="fm-row" id="fm-build-tools">
+            <button type="button" class="fm-btn fm-zoom-btn" id="fm-zoom-out" aria-label="Zoom out" title="Zoom out (− / O)">−</button>
+            <button type="button" class="fm-btn fm-zoom-btn" id="fm-zoom-in" aria-label="Zoom in" title="Zoom in (+ / I)">+</button>
+            <button type="button" class="fm-btn" id="fm-freeze" aria-pressed="false" title="Lock current depth (F)">Freeze</button>
+            <button type="button" class="fm-btn" id="fm-reset" title="Reset view (R / 0)">Reset</button>
+          </div>
+
+          <div class="fm-row" id="fm-design-tools" hidden>
+            <button type="button" class="fm-btn" id="fm-undo" title="Undo last point (Space / Backspace)">Undo</button>
+            <button type="button" class="fm-btn" id="fm-clear">Clear</button>
+            <button type="button" class="fm-btn accent" id="fm-build-now" title="Build fractal (Enter)">Build fractal</button>
+          </div>
+        </div>
+
+        <span class="fm-divider" aria-hidden="true"></span>
+
+        <div class="fm-row-selects">
+          <select id="fm-preset" class="fm-select" aria-label="Fractal preset"></select>
 
           <label class="fm-pill">
             Sides
@@ -53,25 +83,12 @@
             </select>
           </label>
 
-          <select id="fm-palette" aria-label="Color ramp">
+          <select id="fm-palette" class="fm-select" aria-label="Color ramp">
             <option value="classic">Classic</option>
             <option value="ocean">Ocean</option>
             <option value="ember">Ember</option>
             <option value="mono">Mono</option>
           </select>
-        </div>
-
-        <div class="fm-row" id="fm-build-tools">
-          <button type="button" class="fm-btn" id="fm-zoom-out" aria-label="Zoom out">−</button>
-          <button type="button" class="fm-btn" id="fm-zoom-in" aria-label="Zoom in">+</button>
-          <button type="button" class="fm-btn" id="fm-freeze" aria-pressed="false">Freeze</button>
-          <button type="button" class="fm-btn" id="fm-reset">Reset</button>
-        </div>
-
-        <div class="fm-row" id="fm-design-tools" hidden>
-          <button type="button" class="fm-btn" id="fm-undo">Undo point</button>
-          <button type="button" class="fm-btn" id="fm-clear">Clear</button>
-          <button type="button" class="fm-btn accent" id="fm-build-now">Build fractal</button>
         </div>
       </div>
 
@@ -81,10 +98,10 @@
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">Fractal Maker</h2>
       <ul>
-        <li><b>Build mode:</b> drag to pan, scroll to zoom in forever, or use WASD and I / O.</li>
+        <li><b>Build mode:</b> drag to pan, scroll or pinch to zoom, double-click or double-tap to zoom in (Shift + double-click to zoom out).</li>
+        <li><b>Keyboard:</b> arrow keys or WASD to pan (hold Shift for faster), + / − or I / O to zoom, R or 0 to reset, 1–8 for sides.</li>
         <li><b>Freeze (F):</b> lock the current depth so you can zoom out and inspect the whole skeleton.</li>
-        <li><b>Design mode (B):</b> click to place generator points, Space to undo, then build your own fractal.</li>
-        <li><b>Sides (1–8):</b> wrap any shape into a snowflake or polygon.</li>
+        <li><b>Design mode (B):</b> tap to add points, drag any point to move it, right-click a point to remove it, drag empty space to pan, pinch/scroll to zoom. Space/Backspace undoes; Enter builds.</li>
         <li><b>Gallery:</b> save PNG wallpapers anytime, or sign in with web10 to share and remix fractals with friends.</li>
       </ul>
       <form method="dialog"><button class="btn">Explore</button></form>

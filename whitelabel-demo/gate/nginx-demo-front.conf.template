@@ -46,7 +46,7 @@ server {
 
     location = /internal/authelia/authz {
         internal;
-        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_pass http://${STACK}-authelia:9091/gate/api/authz/auth-request;
         proxy_set_header X-Original-Method $request_method;
         proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
         proxy_set_header X-Forwarded-Method $request_method;
@@ -59,8 +59,8 @@ server {
         proxy_pass_request_body off;
     }
 
-    location /_gate/ {
-        proxy_pass http://${STACK}-authelia:9091/_gate/;
+    location /gate/ {
+        proxy_pass http://${STACK}-authelia:9091/gate/;
         proxy_set_header Host $http_host;
         proxy_set_header X-Forwarded-Proto $gate_proto;
         proxy_set_header X-Forwarded-Host $http_host;
@@ -74,7 +74,7 @@ server {
     }
 
     location @gate_login {
-        return 302 $gate_proto://${DEMO_DOMAIN}/_gate/?rd=$gate_proto://$http_host$request_uri;
+        return 302 $gate_proto://${DEMO_DOMAIN}/gate/?rd=$gate_proto://$http_host$request_uri;
     }
 
     location @gate_unauthorized {
@@ -124,7 +124,7 @@ server {
 
     location = /internal/authelia/authz {
         internal;
-        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_pass http://${STACK}-authelia:9091/gate/api/authz/auth-request;
         proxy_set_header X-Original-Method $request_method;
         proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
         proxy_set_header X-Forwarded-Method $request_method;
@@ -138,7 +138,7 @@ server {
     }
 
     location @gate_login {
-        return 302 $gate_proto://${DEMO_DOMAIN}/_gate/?rd=$gate_proto://$http_host$request_uri;
+        return 302 $gate_proto://${DEMO_DOMAIN}/gate/?rd=$gate_proto://$http_host$request_uri;
     }
 
     location / {
@@ -168,7 +168,7 @@ server {
 
     location = /internal/authelia/authz {
         internal;
-        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_pass http://${STACK}-authelia:9091/gate/api/authz/auth-request;
         proxy_set_header X-Original-Method $request_method;
         proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
         proxy_set_header X-Forwarded-Method $request_method;
@@ -247,7 +247,7 @@ server {
 
     location = /internal/authelia/authz {
         internal;
-        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_pass http://${STACK}-authelia:9091/gate/api/authz/auth-request;
         proxy_set_header X-Original-Method $request_method;
         proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
         proxy_set_header X-Forwarded-Method $request_method;
@@ -326,7 +326,7 @@ server {
 
     location = /internal/authelia/authz {
         internal;
-        proxy_pass http://${STACK}-authelia:9091/_gate/api/authz/auth-request;
+        proxy_pass http://${STACK}-authelia:9091/gate/api/authz/auth-request;
         proxy_set_header X-Original-Method $request_method;
         proxy_set_header X-Original-URL $gate_proto://$http_host$request_uri;
         proxy_set_header X-Forwarded-Method $request_method;

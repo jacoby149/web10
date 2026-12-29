@@ -2,6 +2,10 @@
   "name": "Tetris · web10 games",
   "short_name": "Tetris",
   "description": "Tetris on a pocket-sized green screen.",
+  "categories": [
+    "games",
+    "puzzle"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#d9a521",

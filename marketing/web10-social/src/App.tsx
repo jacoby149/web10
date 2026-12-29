@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, type ReactNode } from 'react';
 import { Routes, Route, Navigate, useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import Peer from 'peerjs';
 import { Button } from '@/components/ui/button';
@@ -43,6 +43,8 @@ import { RepostProvider } from '@/context/RepostContext';
 import { ComposerProvider } from '@/context/ComposerContext';
 import { UploadProvider, UploadsScreen, UploadDock } from '@/context/UploadContext';
 import { SaveProvider } from '@/context/SaveContext';
+import { isSurfaceHidden, type Surface } from '@/lib/socialSettings';
+import { useNodeTheme } from '@/lib/nodeTheme';
 import { NewPostSheet } from '@/components/Feed/NewPostSheet';
 import { SaveSheet } from '@/components/Feed/SaveSheet';
 import type { PostRecord, MediaRecord, ResolvedMediaRef } from '@/data/types';
@@ -52,6 +54,12 @@ const LOG = (...args: unknown[]) => console.log('[social]', ...args);
 const LOG_ERR = (...args: unknown[]) => console.error('[social]', ...args);
 
 // The manual "Log in again" message, keyed by the guard's needs_manual reason.
+/** A surface the operator switched off leads home instead of to an empty page. */
+function SurfaceRoute({ surface, children }: { surface: Surface; children: ReactNode }) {
+  useNodeTheme();
+  return isSurfaceHidden(surface) ? <Navigate to="/feed" replace /> : <>{children}</>;
+}
+
 function sessionAlertMessage(reason: string): string {
   if (reason === 'user_not_found' || reason.startsWith('action_failed:signout')) {
     return 'This account is no longer available. Log in again to continue.';
@@ -515,17 +523,17 @@ function App() {
               destinations. /discover (bare) → Video (the default);
               ?view=grid → Hot Gossip; ?tab=explore → People. The ?knobs= /
               ?q= / ?tag= deep links survive on the relevant destinations. */}
-          <Route path="/video" element={<DiscoverScreen />} />
+          <Route path="/video" element={<SurfaceRoute surface="video"><DiscoverScreen /></SurfaceRoute>} />
           <Route path="/hot-gossip" element={isAnon ? <DiscoverScreen mode="hot-gossip" /> : <HotGossipRedirect />} />
           <Route path="/people" element={<DiscoverScreen />} />
           <Route path="/discover" element={<DiscoverRedirect />} />
           <Route path="/watch/:postId" element={<WatchScreen />} />
           <Route path="/tag/:hashtag" element={<HashtagScreen onLogin={handleLogin} />} />
-          <Route path="/shorts" element={<ShortsScreen />} />
+          <Route path="/shorts" element={<SurfaceRoute surface="shorts"><ShortsScreen /></SurfaceRoute>} />
           <Route path="/shorts/:postId" element={<ShortsScreen />} />
-          <Route path="/music" element={<MusicScreen key="music" />} />
-          <Route path="/shiurim" element={<MusicScreen key="shiur" tag="shiur" />} />
-          <Route path="/podcasts" element={<MusicScreen key="podcast" tag="podcast" />} />
+          <Route path="/music" element={<SurfaceRoute surface="music"><MusicScreen key="music" /></SurfaceRoute>} />
+          <Route path="/shiurim" element={<SurfaceRoute surface="shiurim"><MusicScreen key="shiur" tag="shiur" /></SurfaceRoute>} />
+          <Route path="/podcasts" element={<SurfaceRoute surface="podcasts"><MusicScreen key="podcast" tag="podcast" /></SurfaceRoute>} />
           <Route path="/uploads" element={isAnon ? <section className="mx-auto max-w-lg p-6"><h1 className="font-display text-2xl font-semibold text-foreground">Your private uploads</h1><p className="mt-3 text-sm text-muted-foreground">Log in to the original account to recover its pending posts.</p><Button variant="brand" className="mt-4 min-h-11" onClick={handleLogin}>Log in</Button></section> : <UploadsScreen />} />
           <Route path="/groups" element={<GroupsScreen />} />
           <Route path="/groups/:groupId" element={<GroupDetailRoute />} />

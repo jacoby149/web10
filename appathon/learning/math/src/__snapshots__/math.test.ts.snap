@@ -1,0 +1,9 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`problems > never changes a published sheet 1`] = `
+[
+  "4+1 8+1 6+1 1+1 7+1 10+1",
+  "3+3 10+11 8+1 6+13 24+2 3+6 5+10 23+3 13+8 21+4",
+  "16-9 20-10 18-1 11-9 10-6 19-7 19-8 9-3 11-6 10-8",
+]
+`;

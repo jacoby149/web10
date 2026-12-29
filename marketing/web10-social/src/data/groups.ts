@@ -88,7 +88,7 @@ export function dmGroupId(a: string, b: string): string {
 // role set below defines a 'member' role, and initial members always carry
 // an explicit role.
 
-const FOLLOWER_ROLES = [
+export const FOLLOWER_ROLES = [
   {
     name: 'owner',
     permissions: { '*': ['readAll', 'create', 'updateOwn', 'updateAll', 'deleteOwn', 'deleteAll', 'hideAll'], 'group': ['manageRoles', 'assignRoles', 'revokeRoles', 'deleteGroup'] },
@@ -226,7 +226,8 @@ export async function ensureFollowers(username: string, provider?: string): Prom
         { member_key: username, role: 'owner' },
         { member_key: 'anyone', role: 'reader' },
       ],
-      { tags: [GROUP_TAG.followers] },
+      // Follower lists are public (D80); without this the count cannot be read.
+      { tags: [GROUP_TAG.followers], membership_visibility: 'public' },
     );
     return groupId;
   }

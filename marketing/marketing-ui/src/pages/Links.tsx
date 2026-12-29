@@ -14,9 +14,9 @@ type QuickLink = {
 } & ({ path: string; href?: never } | { href: string; path?: never })
 
 const appLinks: QuickLink[] = [
-  { path: '/app-store', name: 'App Store', description: 'Find apps that work with your web10 account.', icon: Store },
+  { path: '/', name: 'App Store', description: 'Find apps that work with your web10 account.', icon: Store },
   { href: AUTH_ORIGIN, name: 'web10 Hub', description: 'Manage your account and app permissions.', icon: Shield },
-  { path: '/', name: 'What is web10?', description: 'See how web10 lets you own your data.', icon: Compass },
+  { path: '/revolution', name: 'What is web10?', description: 'See how web10 lets you own your data.', icon: Compass },
 ]
 
 const developerLinks: QuickLink[] = [

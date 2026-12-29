@@ -6,9 +6,9 @@ import app.exceptions as exceptions
 import app.settings as settings
 from app.models.auth import Token
 from app.services.auth import check_admin, decode_token
+from app.v3.endpoints.auth_helper import client_id_of, provider_of, user_or_anon
 from app.v3.endpoints.auth_helper import principal as _principal
 from app.v3.endpoints.auth_helper import user as _user
-from app.v3.endpoints.auth_helper import user_or_anon
 from app.v3.models import (
     AcceptInvite,
     AddGroupMember,
@@ -33,6 +33,7 @@ from app.v3.models import (
 )
 from app.v3.models.common import TokenOnly
 from app.v3.services import clickhouse as ch
+from app.v3.services import identities
 
 router = APIRouter(tags=["group-contracts"])
 
@@ -204,6 +205,11 @@ def get_my_groups(data: ListMyGroups):
     owner or the contract defines no owner role.
     """
     user = _principal(data)
+    if identities.is_account(data.author_as):
+        identities.require_service(user, data.author_as, data.service, client_id_of(data), provider_of(data))
+        return [
+            g for g in ch.get_user_groups(data.author_as, data.tags) if identities.visible_group(g["group_id"], user)
+        ]
     if data.author_as:
         if not ch.get_group(data.author_as):
             raise HTTPException(status_code=404, detail="group not found")
@@ -325,13 +331,32 @@ def remove_group_member(data: RemoveGroupMember):
     return {"group_id": data.group_id, "member_key": data.member_key, "status": "removed"}
 
 
+def _membership_actor(data) -> str:
+    """Whose membership changes: the caller, or a local account they assume.
+    An assumed account's private groups are refused, not revealed."""
+    user = _principal(data)
+    if not data.author_as:
+        return user
+    if not identities.is_account(data.author_as):
+        raise HTTPException(status_code=403, detail=identities.DENIED)
+    identities.require_memberships(user, data.author_as, client_id_of(data), provider_of(data))
+    if ch.get_group(data.group_id) and not identities.visible_group(data.group_id, user):
+        raise HTTPException(status_code=403, detail=identities.DENIED)
+    return data.author_as
+
+
 @router.post("/join")
 def join_group(data: JoinGroup):
     """Join a group (open or request)."""
-    user = _principal(data)
+    user = _membership_actor(data)
     existing = ch.get_group(data.group_id)
     if not existing:
         raise exceptions.ENTRY_NOT_FOUND
+    if data.author_as:
+        # Joining again must not turn an owner row into a member row.
+        current = ch.get_group_member(data.group_id, user)
+        if current:
+            return {"group_id": data.group_id, "member_key": user, "role": current["role"]}
 
     if existing["join_policy"] == "open":
         # Locals retain bare keys; foreigners use their certified exact principal.
@@ -388,7 +413,9 @@ def decline_invite(data: DeclineInvite):
 @router.post("/leave")
 def leave_group(data: LeaveGroup):
     """Leave a group."""
-    user = _principal(data)
+    user = _membership_actor(data)
+    if data.author_as and (ch.get_group_member(data.group_id, user) or {}).get("role") == "owner":
+        raise HTTPException(status_code=403, detail=identities.DENIED)
     ch.remove_group_member(data.group_id, user)
     return {"group_id": data.group_id, "member_key": user, "status": "left"}
 

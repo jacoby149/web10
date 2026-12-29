@@ -4,11 +4,24 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#4a93d6" />
-    <meta name="description" content="Floating islands, a bag of blocks and eight wands." />
+    <meta name="description" content="An endless world of biomes, a bag of blocks and eight wands." />
     <meta name="assistant-contract" content="assistant-contract.json" />
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icon-192.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="web10 games" />
+    <meta property="og:title" content="Web10 Worlds · web10 games" />
+    <meta property="og:description" content="An endless world of biomes, a bag of blocks and eight wands." />
+    <meta property="og:url" content="https://games.web10.app/games/web10-worlds/" />
+    <meta property="og:image" content="https://games.web10.app/games/web10-worlds/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Web10 Worlds cover artwork" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Web10 Worlds · web10 games" />
+    <meta name="twitter:description" content="An endless world of biomes, a bag of blocks and eight wands." />
+    <meta name="twitter:image" content="https://games.web10.app/games/web10-worlds/og-image.png" />
     <title>Web10 Worlds · web10 games</title>
     <link rel="stylesheet" href="../../shared/play.css" />
     <link rel="stylesheet" href="./web10-worlds.css" />
@@ -31,21 +44,26 @@
 
     <main class="title" id="title">
       <h1>Web10<br />Worlds</h1>
-      <div class="types" id="types" role="group" aria-label="Kind of world">
-        <button type="button" data-type="skylands">Skylands</button><button type="button" data-type="island">Island</button><button type="button" data-type="meadow">Meadow</button>
-      </div>
-      <form class="seed" id="seed-form"><label for="seed">World number</label><input id="seed" inputmode="numeric" maxlength="10" autocomplete="off" /><button type="button" id="shuffle">New world</button></form>
+      <form class="seed" id="seed-form"><label for="start-name">World name</label><input id="start-name" maxlength="40" autocomplete="off" placeholder="Cedar Ridge" /><button type="button" id="shuffle">New world</button></form>
+      <details class="seed-opt" id="seed-opt"><summary>Seed (optional)</summary><div class="seed-row"><label for="seed">Custom seed</label><input id="seed" maxlength="64" autocomplete="off" placeholder="Any text or number" /></div></details>
+      <p class="name-error" id="start-error" role="alert" hidden></p>
       <p class="gate" id="gate" role="status" hidden></p>
       <div class="go"><button class="play" id="play" type="button">Play</button><button class="more" id="menu-open" type="button">My worlds</button></div>
       <p class="where"><span id="where" role="status"></span> <button type="button" id="where-act" hidden></button></p>
     </main>
 
     <div class="names" id="names" aria-hidden="true"></div>
+    <button class="shot-back" id="screenshot-back" type="button" hidden>Back to menu</button>
+    <div class="embed-badge" id="embed-badge" hidden>
+      <div class="embed-info"><strong id="embed-title">Web10 Worlds</strong><span id="embed-meta"></span></div>
+      <a id="embed-open" target="_blank" rel="noopener noreferrer">Open full world →</a>
+    </div>
     <div class="hud" id="hud">
       <p class="here" id="here" role="status"></p>
       <section class="chat-hud" id="chat-dialog" aria-label="World chat">
         <div class="chat-bar" id="chat-bar" hidden>
           <div class="chat-players" id="chat-players" aria-label="Players here"></div>
+          <button class="chat-help" id="chat-help" type="button" title="Command help (/help)">/help</button>
           <button class="chat-x" id="chat-close" type="button" aria-label="Close chat">×</button>
         </div>
         <ul class="chat-feed" id="chat-feed" aria-live="polite"></ul>
@@ -75,33 +93,100 @@
     <output class="sr" id="world-changed">0</output><output class="sr" id="world-place"></output>
 
     <dialog id="kit" aria-labelledby="kit-title">
-      <h2 id="kit-title">Wands</h2>
-      <div class="wands" id="wands" role="group" aria-label="Wands"></div>
-      <h2>Blocks</h2>
+      <h2 id="kit-title">Build wands</h2>
+      <div class="wands" id="wands" role="group" aria-label="Build wands"></div>
+      <h2>Inventory</h2>
       <div class="blocks" id="blocks" role="group" aria-label="All blocks"></div>
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
     <dialog id="menu" aria-labelledby="menu-title">
-      <h2 id="menu-title">My worlds</h2>
-      <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
-      <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
-      <div class="file"><button class="btn sun" id="invite" type="button">Invite people</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
-      <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
-      <details><summary>Files and sound</summary>
-        <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
-      </details>
+      <div class="menu-head">
+        <h2 id="menu-title">My worlds</h2>
+        <div class="menu-tabs" role="tablist" aria-label="Worlds menu">
+          <button type="button" role="tab" id="tab-worlds" aria-selected="true">Worlds</button>
+          <button type="button" role="tab" id="tab-realms" aria-selected="false">Side worlds</button>
+          <button type="button" role="tab" id="tab-explore" aria-selected="false">Explore</button>
+        </div>
+      </div>
+      <div id="worlds-pane">
+        <div class="account"><p id="account" role="status"></p><button class="btn" id="account-act" type="button"></button></div>
+        <form class="naming" id="naming"><label for="world-name">This world</label><input class="line" id="world-name" maxlength="40" autocomplete="off" /></form>
+        <div class="file"><button class="btn sun" id="invite" type="button">Edit rules &amp; invite</button><button class="btn" id="copy-save" type="button">Save as a new world</button></div>
+        <div id="shelf-wrap"><ul class="worlds" id="worlds" aria-label="My worlds"></ul></div>
+        <details><summary>Files and sound</summary>
+          <div class="file"><button class="btn" id="save-file" type="button">Save world file</button><label class="btn">Open world file<input class="sr" id="open-file" type="file" accept=".json,application/json" /></label><button class="btn" id="save-picture" type="button">Save picture</button><button class="btn" id="mute" type="button" aria-pressed="false">Sound: on</button><button class="btn" id="clear" type="button">Clear the building</button></div>
+        </details>
+      </div>
+      <div id="realms-pane" hidden>
+        <p class="small"><strong>Side worlds:</strong> create extra worlds inside this world, set <strong>edit rules</strong>, and link them with the <strong>Portal</strong> wand.</p>
+        <ul class="realms" id="realms-list" aria-label="Side worlds"></ul>
+        <form class="realm-form" id="realm-form">
+          <input class="line" id="realm-name" maxlength="32" placeholder="New world name (e.g. Sky Studio)" aria-label="New side world name" autocomplete="off" />
+          <div class="realm-row">
+            <select class="line" id="realm-style" aria-label="World terrain style">
+              <option value="biomes">Biomes</option>
+              <option value="flat">Flat studio</option>
+              <option value="peaks">High peaks</option>
+              <option value="oasis">Oasis dunes</option>
+            </select>
+            <select class="line" id="realm-access" aria-label="Edit rule">
+              <option value="builders">Builders can edit</option>
+              <option value="mods">Mods only</option>
+              <option value="locked">Owner only</option>
+            </select>
+          </div>
+          <button class="btn sun" type="submit">Create world</button>
+        </form>
+        <h3 class="subhead" id="warps-head">Warps</h3>
+        <ul class="portals" id="warps-list" aria-label="Named warps"></ul>
+        <form class="warp-form" id="warp-form">
+          <input class="line" id="warp-name" maxlength="32" placeholder="Warp name (e.g. Base)" aria-label="New warp name" autocomplete="off" />
+          <button class="btn" type="submit">Set warp here</button>
+        </form>
+        <h3 class="subhead" id="portals-head" hidden>Portals</h3>
+        <ul class="portals" id="portals-list" aria-label="Placed portals"></ul>
+      </div>
+      <div id="explore-pane" hidden>
+        <p class="small" id="explore-status" role="status">Public worlds listed by their owners.</p>
+        <ul class="worlds" id="explore-list" aria-label="Public worlds"></ul>
+      </div>
       <p id="file-status" role="status"></p>
       <form method="dialog"><button class="btn ghost">Close</button></form>
     </dialog>
     <dialog id="invite-dialog" aria-labelledby="invite-title">
-      <h2 id="invite-title">Invite people</h2>
-      <p>Everyone you add can walk around in here with you. Builders can change it too.</p>
-      <form class="inviting" id="inviting"><input class="line" id="invite-name" aria-label="web10 username" placeholder="web10 username" autocapitalize="none" autocomplete="off" spellcheck="false" /><select class="line" id="invite-role" aria-label="What they can do"><option value="builder">Can build</option><option value="viewer">Can look</option></select><button class="btn">Add</button></form>
-      <p class="small">Check the spelling. web10 can’t tell us here whether a name exists.</p>
+      <h2 id="invite-title">Edit rules &amp; invite</h2>
+      <p>Permissions for this world. Moderators can invite builders and viewers.</p>
+      <form class="inviting" id="inviting"><input class="line" id="invite-name" aria-label="web10 username" placeholder="Search or enter username" autocapitalize="none" autocomplete="off" spellcheck="false" /><select class="line" id="invite-role" aria-label="What they can do"><option value="builder">Can build</option><option value="viewer">Can look</option><option value="mod">Moderator</option></select><button class="btn">Add</button></form>
+      <ul class="invite-suggest" id="invite-suggestions" aria-label="Suggested users" hidden></ul>
+      <p class="small">Check the spelling if adding a username manually.</p>
       <ul class="people" id="people" aria-label="People who can come in"></ul>
-      <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
+      <div class="toggles">
+        <label class="open"><span><strong>Anyone with the link can look around</strong><small id="link-note"></small></span><input type="checkbox" role="switch" id="link-open" /></label>
+        <label class="open" id="public-build-row"><span><strong>Anyone signed in can build</strong><small id="public-build-note">Off. Only invited builders and moderators can edit.</small></span><input type="checkbox" role="switch" id="public-build" /></label>
+        <label class="open" id="discover-row"><span><strong>List in public worlds</strong><small id="discover-note">Off. Hidden from Explore.</small></span><input type="checkbox" role="switch" id="discover-open" /></label>
+      </div>
       <p id="invite-problem" role="alert"></p>
-      <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn" id="invite-done" type="button">Done</button></div>
+      <div class="ends"><button class="btn ghost" id="copy-link" type="button">Copy link</button><button class="btn sun" id="invite-share" type="button">Share to Social</button><button class="btn" id="invite-done" type="button">Done</button></div>
+    </dialog>
+    <dialog id="portal-dialog" aria-labelledby="portal-title">
+      <h2 id="portal-title">Place portal</h2>
+      <p class="small">Walk through this doorway to jump to the linked side world.</p>
+      <form id="portal-form">
+        <label class="small" for="portal-label">Portal name (optional)</label>
+        <input class="line" id="portal-label" maxlength="32" placeholder="e.g. North Gate" aria-label="Portal name (optional)" autocomplete="off" />
+        <label class="small" for="portal-dest">Destination world</label>
+        <select class="line" id="portal-dest" aria-label="Destination world"></select>
+        <div id="portal-new" hidden>
+          <input class="line" id="portal-new-name" maxlength="32" placeholder="World name" aria-label="New portal world name" autocomplete="off" />
+          <select class="line" id="portal-new-style" aria-label="New portal world style">
+            <option value="flat">Flat studio</option>
+            <option value="biomes">Biomes</option>
+            <option value="peaks">High peaks</option>
+            <option value="oasis">Oasis dunes</option>
+          </select>
+        </div>
+        <div class="ends"><button class="btn ghost" id="portal-cancel" type="button">Cancel</button><button class="btn sun" type="submit">Place portal</button></div>
+      </form>
     </dialog>
     <dialog id="clear-dialog" aria-labelledby="clear-title">
       <h2 id="clear-title">Clear everything built here?</h2>
@@ -113,6 +198,19 @@
       <p id="delete-note"></p>
       <form method="dialog"><button class="btn ghost" value="cancel">Keep it</button><button class="btn" id="delete-yes" value="delete">Delete</button></form>
     </dialog>
+    <dialog id="pause-dialog" aria-labelledby="pause-title">
+      <h2 id="pause-title">Game menu</h2>
+      <div class="pause-menu">
+        <button class="btn sun" id="resume-game" type="button">Back to game</button>
+        <button class="btn" id="pause-share" type="button">Share to web10 Social</button>
+        <button class="btn" id="pause-screenshot" type="button">Screenshot mode</button>
+        <button class="btn" id="pause-wands" type="button">Inventory &amp; wands</button>
+        <button class="btn" id="pause-worlds" type="button">My worlds</button>
+        <button class="btn" id="pause-multiverse" type="button">Side worlds</button>
+        <button class="btn" id="pause-guard" type="button">Edit rules &amp; invite</button>
+        <button class="btn ghost" id="pause-title-exit" type="button">Save &amp; exit to title</button>
+      </div>
+    </dialog>
     <dialog id="help" aria-labelledby="help-title">
       <h2 id="help-title">How to play</h2>
       <dl class="keys mouse">
@@ -123,7 +221,7 @@
         <div><dt>E</dt><dd>All blocks and wands. Q takes the next wand.</dd></div>
         <div><dt>1 to 9</dt><dd>Pick a block. Middle click copies one.</dd></div>
         <div><dt>Z, Y</dt><dd>Undo, redo</dd></div>
-        <div><dt>M</dt><dd>Open this world’s chat and jump to friends.</dd></div>
+        <div><dt>M or /</dt><dd>Open chat and commands (type /help).</dd></div>
         <div><dt>Arrows</dt><dd>Look. Enter builds, Backspace digs.</dd></div>
       </dl>
       <ul class="touch"><li>Left thumb walks. Drag anywhere else to look.</li><li>Tap to build. Switch to Dig to take blocks away.</li><li>Fly lifts you up, and the arrows move you up and down.</li></ul>

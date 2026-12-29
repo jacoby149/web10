@@ -48,6 +48,23 @@ describe('Drive links in posts', () => {
     expect(driveFile(local, 'social.web10.app')).toBeNull();
     expect(driveFile(local, 'social.localhost')?.embed).toBe(`http://drive.localhost:4174/drive/?file=${ID}&embed=1`);
   });
+
+  it('frames categorical office routes and rejects unsafe variants', () => {
+    for (const slug of ['docs', 'doc', 'sheets', 'slides', 'notes', 'boards', 'pdf', 'vector', 'cad', 'video']) {
+      const href = `https://drive.web10.app/${slug}/${ID}`;
+      expect(driveFile(href, 'social.web10.app')).toEqual({
+        open: href,
+        embed: `${href}?embed=1`,
+      });
+    }
+    expect(driveFile(`https://drive.web10.app/docs/${ID}?panel=share`, 'social.web10.app')).toEqual({
+      open: `https://drive.web10.app/docs/${ID}`,
+      embed: `https://drive.web10.app/docs/${ID}?embed=1`,
+    });
+    expect(driveFile(`https://drive.web10.app/craft/${ID}`, 'social.web10.app')).toBeNull();
+    expect(driveFile(`https://drive.web10.app/docs/${ID}/extra`, 'social.web10.app')).toBeNull();
+    expect(driveFile('https://drive.web10.app/docs/bad', 'social.web10.app')).toBeNull();
+  });
 });
 
 describe('starting a post from another app', () => {

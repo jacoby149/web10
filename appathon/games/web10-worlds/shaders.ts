@@ -7,7 +7,7 @@ precision highp sampler2DShadow;
 /** Shared by everything that needs the air's colour, so far things melt into the real sky. */
 const AIR = `
 uniform vec3 uEye, uSun, uDirect, uAmbient, uBounce, uZenith, uHorizon, uGlow, uCloud, uWater;
-uniform float uTime, uStars, uLamps, uWet;
+uniform float uTime, uStars, uLamps, uWet, uFogDist;
 uniform int uFloor; // 0: a sea of clouds, 1: open water
 const float SEA = 14.875;
 const float CLOUDS = -26.0;
@@ -25,7 +25,9 @@ vec3 air(vec3 d) {
 }
 vec3 fog(vec3 color, vec3 toward, float far) {
   if (uWet > .5) return mix(color * vec3(.5, .85, 1.), uWater * .8, 1. - exp(-far * .07));
-  return mix(color, air(vec3(toward.x, max(toward.y, 0.), toward.z)), 1. - exp(-pow(far / 330., 2.)));
+  float dist = max(48., uFogDist);
+  float amount = smoothstep(dist * 0.65, dist, far);
+  return mix(color, air(vec3(toward.x, max(toward.y, 0.), toward.z)), amount * amount);
 }
 vec4 water(vec3 p, vec3 view, float lit, float sky) {
   vec2 q = p.xz;
@@ -94,6 +96,7 @@ layout(location = 1) in vec4 aLook;  // block shade daylight lamplight
 
 export const WORLD_VERT = `${HEAD}${CORNER}
 uniform mat4 uCamera, uShade;
+uniform vec2 uChunkOffset;
 uniform float uTime;
 out vec3 vWorld;
 out vec4 vLook;
@@ -104,7 +107,7 @@ flat out int vBlock;
 const vec3 NORMALS[6] = vec3[6](vec3(1,0,0), vec3(-1,0,0), vec3(0,1,0), vec3(0,-1,0), vec3(0,0,1), vec3(0,0,-1));
 void main() {
   int face = int(aPlace.w + .5);
-  vec3 p = aPlace.xyz;
+  vec3 p = aPlace.xyz + vec3(uChunkOffset.x, 0., uChunkOffset.y);
   bool plant = face == 6 || face == 7;
   if (plant) {
     if (face == 7) p.xz += vec2(sin(uTime * 1.6 + p.x * .7 + p.z), cos(uTime * 1.3 + p.z * .8)) * .06;
@@ -157,7 +160,6 @@ void main() {
     }
     w.rgb += vec3(1., .62, .26) * lamp * .25;
     if (uFloor == 0) w.a *= smoothstep(0., 13., vWorld.y);
-    else { vec2 rim = min(vWorld.xz, 128. - vWorld.xz); w.a = mix(1., w.a, smoothstep(0., 26., min(rim.x, rim.y))); }
     color = vec4(show(fog(w.rgb, view, far)), w.a);
     return;
   }
@@ -210,7 +212,8 @@ void main() {
 
 export const SHADE_VERT = `${HEAD}${CORNER}
 uniform mat4 uShade;
-void main() { gl_Position = uShade * vec4(aPlace.xyz, 1.); }`
+uniform vec2 uChunkOffset;
+void main() { gl_Position = uShade * vec4(aPlace.xyz + vec3(uChunkOffset.x, 0., uChunkOffset.y), 1.); }`
 export const SHADE_FRAG = `${HEAD}
 void main() {}`
 
