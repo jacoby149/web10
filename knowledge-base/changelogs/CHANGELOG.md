@@ -1,3 +1,8 @@
+6.94.2 || 29.12.2026
+feat(drive): credit **ArtCraft** and note the **WebAssembly port** across every **web10 Drive** screen (`appathon/drive/src/{ui/ArtCraftCredit.tsx,ui/FileScreen.tsx,ui/Embed.tsx,editors/CraftEditor.tsx,App.tsx,route.ts,styles.css,drive.test.ts}`). Zero `api/` changes (D60).
+- Added a shared `ArtCraftCredit` component and URL-owned `?panel=artcraft` `AboutArtCraftDialog` giving clear kudos to ArtCraft (`https://getartcraft.com`, `https://github.com/storytold`) with a `WebAssembly port` badge and info covering the unmodified pure-Rust WASM builds, isolated editor origin, MIT/Apache-2.0 source license, and integrated editor versions.
+- Mounted credit on every Drive screen: Welcome card, desktop sidebar footer (across My Drive, Shared with me, Recent, Starred, Trash, More tools), mobile shelf footer, Studio lead copy, Open-file bottom bar (including loading, error, small-screen gate, exact editor name/version for ArtCraft apps, and honest general credit for Notes/Board/plain files), CraftEditor loading/error cover, and read-only Embed footer. Hidden cleanly in `@media print`.
+
 6.94.1 || 29.12.2026
 fix(marketing): use the sharp transparent source artwork for the **web10 social** hero banner, thumbnails, and product page (`marketing/marketing-ui/public/store/social.png`, `marketing/marketing-ui/src/{lib/store.ts,components/StoreParts.tsx}`). Zero `api/` changes (D60).
 - Replaced the stretched 512×512 `social-conversation-pair.png` icon on the store hero with a clean crop of the 1024×1024 transparent original (no yellow-edge artifact, zero compression blur, seamless over `#0467f2`).
