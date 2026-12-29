@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '@/components/StoreLayout'
+import { StatsBand } from '@/components/StatsBand'
 import { AppArt, AppGrid, GridSkeleton, LoadError, Shelf, ToolCard, TopicTiles } from '@/components/StoreParts'
 import { trackFunnel } from '@/lib/analytics'
 import { FEATURED, PLAY_LIMIT, PLAY_SHELF, searchApps, SOCIAL, storePath, type StoreApp } from '@/lib/store'
@@ -137,12 +138,14 @@ export default function AppStore() {
         )}
       </div>
 
+      <StatsBand variant="store" />
+
       <section aria-label="The web10 Revolution" className="store-band px-6 py-16 text-center sm:py-20">
         <h2 className="font-classic-display text-4xl uppercase leading-tight tracking-tight sm:text-6xl">
           The web10 <span className="text-brand-300">Revolution</span>
         </h2>
         <p className="mb-6 mt-4 text-xl">One account for every app here.</p>
-        <Link to="/revolution" className="inline-flex min-h-12 items-center rounded-md bg-brand px-7 text-lg font-bold text-brand-foreground transition-colors duration-150 hover:bg-brand-600">Read why</Link>
+        <Link to="/revolution" className="inline-flex min-h-12 items-center rounded-md bg-brand px-7 text-lg font-bold text-brand-foreground transition-colors duration-150 hover:bg-brand-600">Read Why</Link>
       </section>
     </main>
   )

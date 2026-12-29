@@ -95,7 +95,7 @@ ADMIN_ACT_AS_ANYONE=true
 ```
 
 `ADMIN_ACT_AS_ANYONE=true` must be in the demo's env file **before** deploying
-6.95.0 or later. Without it the `demo` account cannot act as or create accounts;
+6.96.0 or later. Without it the `demo` account cannot act as or create accounts;
 the stored grant is kept and works again once the switch is on.
 
 Resolve AUTH_ORIGIN, RTC_ORIGIN and the browser-facing media endpoint explicitly
