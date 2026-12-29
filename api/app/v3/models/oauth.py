@@ -1,3 +1,5 @@
+from typing import Annotated
+
 from pydantic import BaseModel, Field
 
 
@@ -27,6 +29,17 @@ class OauthAuthorize(BaseModel):
     redirect_uri: str
     response_type: str = "code"
     state: str | None = None
+    # What the person approved on the consent screen: "service:operation ...".
+    scope: str = Field(default="", max_length=4096)
+    code_challenge: str | None = Field(default=None, max_length=128)
+    code_challenge_method: str | None = None
+
+
+class RegisterPublicClient(BaseModel):
+    """RFC 7591. Unknown members are ignored, as the RFC requires."""
+
+    redirect_uris: list[Annotated[str, Field(max_length=512)]] = Field(min_length=1, max_length=10)
+    client_name: str = Field(default="Assistant", min_length=1, max_length=80)
 
 
 class OauthToken(BaseModel):
@@ -39,3 +52,4 @@ class OauthToken(BaseModel):
     code: str | None = None
     redirect_uri: str | None = None
     refresh_token: str | None = None
+    code_verifier: str | None = Field(default=None, min_length=43, max_length=128)

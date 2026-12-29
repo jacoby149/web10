@@ -260,10 +260,8 @@ def _client_row(client_id="muse-connector", secret="s3cr3t", name="Muse", uris=N
 
 
 def _utc(*args):
-    """Aware-UTC datetime (matches what ClickHouse DateTime64 returns)."""
-    from datetime import UTC
-
-    return datetime(*args, tzinfo=UTC)
+    """Naive UTC, as the ClickHouse driver returns DateTime64."""
+    return datetime(*args)
 
 
 class TestAuthorize:
@@ -277,6 +275,7 @@ class TestAuthorize:
                     "client_id": "muse-connector",
                     "redirect_uri": "https://muse.example.com/callback",
                     "response_type": "code",
+                    "scope": "posts:create posts:readAll",
                     "state": "xyz",
                 },
             )
@@ -301,6 +300,7 @@ class TestAuthorize:
                     "client_id": "ghost",
                     "redirect_uri": "https://muse.example.com/callback",
                     "response_type": "code",
+                    "scope": "posts:create posts:readAll",
                 },
             )
         assert resp.status_code == 400
@@ -315,6 +315,7 @@ class TestAuthorize:
                     "client_id": "muse-connector",
                     "redirect_uri": "https://evil.example.com/callback",
                     "response_type": "code",
+                    "scope": "posts:create posts:readAll",
                 },
             )
         assert resp.status_code == 400
@@ -341,7 +342,7 @@ class TestTokenAuthorizationCode:
                 return _mock_result_rows([_client_row()])
             if "username, expires_at, client_id, redirect_uri" in sql:  # redeem (single query)
                 return _mock_result_rows(
-                    [("alice", _utc(2027, 1, 1, 0, 0, 1), "muse-connector", "https://muse.example.com/callback")]
+                    [("alice", _utc(2099, 1, 1), "muse-connector", "https://muse.example.com/callback", "")]
                 )
             return _mock_result_rows([])
 
@@ -407,7 +408,8 @@ class TestTokenRefresh:
             # secret check → client; get_refresh_token → active row (not deleted).
             mock_client.query.side_effect = [
                 _mock_result_rows([_client_row()]),
-                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2027, 1, 1), 0)]),
+                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2099, 1, 1), 0)]),
+                _mock_result_rows([('{"posts": ["create"]}',)]),  # still connected
             ]
             resp = client.post(
                 "/v3/oauth/token",
@@ -430,7 +432,7 @@ class TestTokenRefresh:
         with _patch_client() as mock_client:
             mock_client.query.side_effect = [
                 _mock_result_rows([_client_row()]),
-                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2027, 1, 1), 1)]),  # deleted=1
+                _mock_result_rows([("muse-connector", "alice", "fam-1", _utc(2099, 1, 1), 1)]),  # deleted=1
             ]
             resp = client.post(
                 "/v3/oauth/token",

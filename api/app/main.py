@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 import app.docs as docs
 import app.exceptions as exceptions
-from app.endpoints import contact_delivery, system
+from app.endpoints import contact_delivery, oauth_metadata, system
 from app.middleware import log_requests, start_request_logging, stop_request_logging
 from app.v3 import endpoints as v3
 
@@ -46,6 +46,7 @@ app.middleware("http")(log_requests)
 
 app.include_router(system.router)
 app.include_router(contact_delivery.router)
+app.include_router(oauth_metadata.router)
 app.include_router(v3.router)
 
 

@@ -17,7 +17,12 @@ from app import settings
 from app.main import app
 from app.v3.endpoints import auth_helper
 
-CLIENT = {"client_id": "muse", "client_name": "Muse", "redirect_uris": ["https://muse.example/cb"]}
+CLIENT = {
+    "client_id": "muse",
+    "client_secret": "s",
+    "client_name": "Muse",
+    "redirect_uris": ["https://muse.example/cb"],
+}
 
 
 def token(**claims):

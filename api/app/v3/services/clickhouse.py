@@ -1,7 +1,10 @@
+import base64
+import hashlib
 import json
 import logging
 import math
 import re
+import secrets
 import threading
 import time
 import uuid
@@ -288,7 +291,8 @@ def ensure_apps_schema():
         client.command(
             "CREATE TABLE IF NOT EXISTS oauth_codes ("
             "code_hash String, client_id String, username String, redirect_uri String, "
-            "created_at DateTime64(3), expires_at DateTime64(3), deleted UInt8 DEFAULT 0"
+            "created_at DateTime64(3), expires_at DateTime64(3), updated_at DateTime64(6), "
+            "deleted UInt8 DEFAULT 0, code_challenge String DEFAULT ''"
             ") ENGINE = ReplacingMergeTree(updated_at) ORDER BY code_hash"
         )
         # oauth_refresh_tokens — the per-(user, client) refresh credential
@@ -2397,13 +2401,14 @@ def has_permission(
 
 def grant_delegated_contract(user_key: str, client_id: str, permissions: dict) -> dict:
     """Grant a delegated (OAuth) app contract (D92). One row per (user,
-    client_id): keyed on client_id with allowed_origin = '' (mutually
-    exclusive with the browser-origin key). Upserts if it exists."""
+    client_id). The table merges rows on (user_key, allowed_origin), so the
+    origin column holds the client too; left blank, a second app would erase
+    the first. It is not a URL, so no browser origin can match it."""
     permissions = canonical_map(permissions)
     now = _now()
     client.insert(
         "app_contracts",
-        [[user_key, "", json.dumps(permissions), now, now, 0, client_id]],
+        [[user_key, f"client:{client_id}", json.dumps(permissions), now, now, 0, client_id]],
     )
     return {
         "user_key": user_key,
@@ -2534,50 +2539,66 @@ def revoke_oauth_client(client_id: str) -> None:
 # --- Authorization codes (D92, O5) ---
 
 
+def is_past(moment: datetime) -> bool:
+    """Whether a stored time has passed. The driver returns naive UTC."""
+    return _now() > (moment if moment.tzinfo else moment.replace(tzinfo=UTC))
+
+
 def _hash_secret(value: str) -> str:
     """SHA-256 hex of a secret (code / refresh token). Only the hash is stored."""
-    import hashlib
-
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def store_oauth_code(code: str, client_id: str, username: str, redirect_uri: str, ttl_seconds: int = 60) -> None:
+def store_oauth_code(
+    code: str, client_id: str, username: str, redirect_uri: str, ttl_seconds: int = 60, code_challenge: str = ""
+) -> None:
     """Store a fresh authorization code (60s TTL, single-use). Only the hash
     is persisted — the raw code is returned to the client once and discarded."""
     now = _now()
     expires = now + timedelta(seconds=ttl_seconds)
     client.insert(
         "oauth_codes",
-        [[_hash_secret(code), client_id, username, redirect_uri, now, expires, 0]],
+        [[_hash_secret(code), client_id, username, redirect_uri, now, expires, now, 0, code_challenge]],
     )
 
 
-def redeem_oauth_code(code: str, client_id: str, redirect_uri: str) -> str | None:
+def _pkce_matches(challenge: str, verifier: str | None) -> bool:
+    """RFC 7636 S256. A code minted without a challenge must not get a verifier."""
+    if not challenge or not verifier:
+        return not challenge and not verifier
+    digest = hashlib.sha256(verifier.encode("utf-8")).digest()
+    return secrets.compare_digest(base64.urlsafe_b64encode(digest).rstrip(b"=").decode(), challenge)
+
+
+def redeem_oauth_code(code: str, client_id: str, redirect_uri: str, code_verifier: str | None = None) -> str | None:
     """Redeem a single-use authorization code. Returns the bound username, or
     None if the code is unknown, expired, already used, or bound to a
     different client/redirect_uri. A valid redemption tombstones the code."""
     code_hash = _hash_secret(code)
     result = client.query(
-        "SELECT username, expires_at, client_id, redirect_uri FROM (SELECT username, expires_at, "
-        "client_id, redirect_uri, deleted, row_number() OVER (PARTITION BY code_hash ORDER BY updated_at DESC) AS rn "
+        "SELECT username, expires_at, client_id, redirect_uri, code_challenge FROM (SELECT username, expires_at, "
+        "client_id, redirect_uri, code_challenge, deleted, "
+        "row_number() OVER (PARTITION BY code_hash ORDER BY updated_at DESC, deleted DESC) AS rn "
         "FROM oauth_codes WHERE code_hash = %(code_hash)s) WHERE rn = 1 AND deleted = 0",
         {"code_hash": code_hash},
     )
     rows = result.result_rows
     if not rows:
         return None
-    username, expires_at, bound_client, bound_uri = rows[0]
+    username, expires_at, bound_client, bound_uri, challenge = rows[0]
     # Bound to the presenting client + redirect_uri (a different client or URI
     # cannot redeem it).
     if bound_client != client_id or bound_uri != redirect_uri:
         return None
+    if not _pkce_matches(challenge, code_verifier):
+        return None
     # 60s TTL — a code not redeemed in time is dead.
-    if _now() > expires_at:
+    if is_past(expires_at):
         return None
     # Single-use: tombstone the code so a second redemption fails.
     client.command(
-        "INSERT INTO oauth_codes (code_hash, client_id, username, redirect_uri, created_at, expires_at, updated_at, deleted) "
-        "SELECT code_hash, client_id, username, redirect_uri, created_at, expires_at, now64(6), 1 "
+        "INSERT INTO oauth_codes (code_hash, client_id, username, redirect_uri, created_at, expires_at, updated_at, deleted, code_challenge) "
+        "SELECT code_hash, client_id, username, redirect_uri, created_at, expires_at, now64(6), 1, code_challenge "
         "FROM oauth_codes WHERE code_hash = %(code_hash)s AND deleted = 0",
         {"code_hash": code_hash},
     )

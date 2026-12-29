@@ -57,7 +57,11 @@ def add_app_contract(request: Request, data: AddAppContract):
 def get_app_contracts(data: TokenOnly):
     """Get active app contracts."""
     user = _contract_principal(data)
-    return ch.get_app_contracts(user)
+    contracts = ch.get_app_contracts(user)
+    for contract in contracts:
+        if contract.get("client_id"):
+            contract["client_name"] = (ch.get_oauth_client(contract["client_id"]) or {}).get("client_name", "")
+    return contracts
 
 
 @router.post("/revoke")

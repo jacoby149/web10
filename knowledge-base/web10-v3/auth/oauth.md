@@ -27,6 +27,28 @@ authorize/token endpoints on its own domain.
 | Password login on hub | unchanged | unchanged |
 | "Every post reaches every follower" | unchanged | unchanged |
 
+## How an assistant signs in (6.97.0)
+
+This is the shipped flow; where the 2026-10 design below differs, this wins.
+
+1. **Discover:** `GET /.well-known/oauth-authorization-server` on the API host.
+2. **Register:** `POST /v3/oauth/register` (RFC 7591). Open to anyone, capped per
+   worker. It returns a `client_id` and no secret, and grants nothing. Admins can
+   still register a client with a secret.
+3. **Ask:** the browser opens `GET /v3/oauth/authorize`, which forwards to the
+   authenticator. PKCE S256 is required for a client without a secret. `scope`
+   lists `service:operation` pairs, e.g. `posts:create posts:readAll`. Operations:
+   `readAll`, `create`, `updateOwn`, `deleteOwn`. No wildcards or group powers.
+4. **Approve:** only the authenticator may call `POST /v3/oauth/authorize`. It
+   stores the app contract, replacing any earlier one, and returns `redirect_to`.
+5. **Exchange:** `POST /v3/oauth/token` takes a form or JSON. Errors carry `error`.
+6. **Disconnect:** revoking the contract ends the access and refresh tokens at once.
+
+A delegated contract stores `client:<client_id>` in `allowed_origin`: the table
+merges rows on `(user_key, allowed_origin)`, so a blank value would let a second
+app erase the first. Reconnecting the same `client_id` makes its unexpired tokens
+work again. `AUTH_ORIGIN` overrides the authenticator address.
+
 ## Token shape
 
 A delegated (OAuth) token is a superset of a normal token. One new claim:
