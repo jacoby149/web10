@@ -51,6 +51,16 @@ A delegated (OAuth) token is a superset of a normal token. One new claim:
   screen shows what the app *will* be able to do (derived from the user's
   current grants), but the token doesn't carry a redundant copy.
 
+## What a delegated token can reach
+
+Refused by default (6.94.1). `user()` and `principal()` return 403 for a token
+with `client_id` unless the endpoint passes `delegated=True`, which is allowed
+only where the app is also limited by its contract. Today: documents, query,
+resumable uploads, the caller's own group list and the people directory. Account
+settings, admin routes, app grants, approving apps and group management are never
+reachable, even when the person is an admin. The client and contract are read on
+each request, so disconnecting takes effect immediately.
+
 ## Endpoints
 
 All on the node's own domain (e.g. `api.web10.app`). Each provider runs its
@@ -92,9 +102,8 @@ The consent entry point. The external app redirects the user's browser here.
   body token before code minting, then reads verified claims. It requires the local
   provider, a fresh signed non-anonymous identity and, for a delegated source, a
   live source-client registry lookup. Missing/revoked sources receive 401 without
-  code persistence. Ordinary browser sessions and active delegated sources remain
-  accepted; the source and target client may differ. This is registry authority,
-  not source app-contract narrowing or a new scope/grant model. Real registry
+  code persistence. Only the person's own session is accepted; a delegated source receives
+  403, since an app cannot approve another app. Real registry
   visibility, race/schema guarantees and broader delegation policy remain separate.
 - `redirect_uri` must exactly match the registered URI (no prefix matching,
   no wildcards). Mismatch → 400.

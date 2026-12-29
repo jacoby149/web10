@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 import app.exceptions as exceptions
-from app.services.auth import decode_token, get_password_hash
+from app.services.auth import get_password_hash
 from app.v3.endpoints.auth_helper import user as _user
 from app.v3.models import (
     ChangePass,
@@ -83,13 +83,11 @@ def send_code(data: TokenOnly):
 @router.post("/set_recovery_phone")
 def set_recovery_phone(data: SetRecoveryPhone):
     """Set the recovery phone on the authenticated user's profile."""
-    decoded = decode_token(data.token, private_key=True)
-    if not decoded.username or decoded.username == "anon":
-        raise exceptions.TOKEN
+    user = _user(data)
     import re
 
     _PHONE_RE = re.compile(r"^\+?[0-9][0-9 ()-]{5,18}[0-9]$")
     if not _PHONE_RE.match(data.phone):
         raise exceptions.BAD_NUM
-    ch.change_phone(decoded.username, data.phone)
+    ch.change_phone(user, data.phone)
     return {"phone_number": data.phone}

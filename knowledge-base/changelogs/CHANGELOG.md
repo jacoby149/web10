@@ -1,3 +1,9 @@
+6.94.1 || 29.12.2026
+fix(node): stop a connected app's token from acting as the whole account (`api/app/v3/endpoints/auth_helper.py`, `api/app/services/auth.py`).
+- **The hole:** an approved assistant could change your recovery email or phone, use admin settings if you are an admin, approve other apps, and manage your groups.
+- **Now:** its token is refused everywhere except documents, queries, resumable uploads, your group list and the people directory, where your approved permissions limit it. Disconnecting works on the next request.
+- First step of connecting assistants such as Muse. Plan and decisions: `knowledge-base/strategy/assistant-connections.md` (D129).
+
 6.94.0 || 29.12.2026
 feat(marketing): make the **App Store** the home page, with topics, tags, breadcrumbs and large app art (`marketing/marketing-ui/src/{lib/store.ts,pages/{AppStore,StoreTopic,AppDetail}.tsx,components/Store*.tsx}`, `appathon/**/manifest.json`).
 - **Home page:** opens on web10 social, web10 Ink, web10 Drive and Web10 Worlds, then topics, search and shelves (D128). `/app-store` redirects to it.

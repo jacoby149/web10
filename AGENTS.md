@@ -875,7 +875,9 @@ metadata callers explicitly pass `private_key=False`; decoding alone does not
 replace provider/client certification or access checks. Legacy remote-provider
 destination trust remains open, not repaired by this default.
 
-OAuth authorization certifies its source token before code minting: local provider, freshness and active source-client registration are required. Active delegated sources remain permitted; this does not add source-contract narrowing or resolve broader delegation authority.
+OAuth authorization certifies its source token before code minting: local provider, freshness and active source-client registration are required. Only the person's own session can approve an app.
+
+A connected app's token (`client_id`) is refused by default: `user()`/`principal()` return 403 unless the endpoint passes `delegated=True`, allowed only where the app's contract also limits it. It never carries admin or account-settings authority. Plan: `knowledge-base/strategy/assistant-connections.md` (D129).
 
 ## Security invariants
 

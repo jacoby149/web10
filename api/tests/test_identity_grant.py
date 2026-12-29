@@ -76,6 +76,8 @@ def node(monkeypatch):
         "add_group_member": add_member,
         "remove_group_member": lambda g, m: n.members.pop((g, m), None),
         "has_permission": lambda *a, **k: n.contracts,
+        "get_oauth_client": lambda c: {"client_id": c},
+        "get_app_permissions": lambda *a, **k: {"posts": ["create"]} if n.contracts else {},
         "get_document": lambda d, a: n.docs.get((d, a)),
         "insert_document": lambda **k: n.inserted.append(k) or {"doc_id": "new", **k},
         "update_document": lambda **k: n.updated.append(k) or {},
