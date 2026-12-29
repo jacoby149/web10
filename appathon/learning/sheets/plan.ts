@@ -13,7 +13,7 @@ import type { Entry, ResultEntry } from './record.ts'
  */
 
 /** Double-sided sheets a day: a packet. How much a student can take varies. */
-export const PACKETS: Array<[name: string, sizes: number[]]> = [['Light', [1, 2, 3]], ['Medium', [4, 5, 6, 7]], ['Accelerated', [8, 9, 10]]]
+export const PACKETS: Array<[name: string, sizes: number[]]> = [['Light', [1, 2, 3]], ['Standard', [4, 5, 6, 7]], ['Accelerated', [8, 9, 10]]]
 export const WEEKS = [1, 2]
 /** Practice days a week that a plan is sized for, so a missed day or two is fine. */
 export const DAYS = 5
