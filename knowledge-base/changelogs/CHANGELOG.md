@@ -1,5 +1,7 @@
-6.90.1 || 28.12.2026
+6.90.2 || 28.12.2026
 docs(demo): record VM 103 conversion of the 10 rabbi groups to person accounts (`113` posts transferred with `posted_by='demo'` and copied MinIO avatars) and data-level fan layer (`64` follows, `84` likes, `27` comments, `12` poster text posts) in `whitelabel-demo/OPS-LOG.md`. Verified `167` total posts (`165` in `discover`), `Video 46 / Shorts 56 / Shiurim 120 / Music 10 / TextOnly 30`, `10/10` `prepare.face` avatars, `/v3/read` media signing, `0` leftover `new-group*` contracts/posts/identity docs, and sealed gate (`302`/`401`).
+
+6.90.1 || 28.12.2026
 feat(appathon): theme the **web10 Games** sign-in pill, player card, and leaderboard widget to match every game's own world (`appathon/shared/{account.css,account.ts,leaderboard.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - Derived widget surface, text, border, radius, button, and focus tokens directly from each game's existing `:root` theme variables (`--dialog-bg`, `--dialog-ink`, `--dialog-border`, `--dialog-radius`, `--btn`, `--btn-ink`, `--btn-radius`, `--focus`) via `color-mix()` — no more hardcoded dark SaaS popup on bright or retro games.
 - Gave the `Sign in` header pill and `Sign in with web10` CTA tactile arcade bottom-lip styling matching each game's accent color, with medal-styled `#1`/`#2`/`#3` podium rank pills.
