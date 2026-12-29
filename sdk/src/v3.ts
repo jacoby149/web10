@@ -471,6 +471,9 @@ export interface V3OauthAuthorizeOptions {
    *  its query string); for a server-side connector it's the callback the
    *  connector itself handles. */
   redirectUri: string
+  /** What the app asks for, as "service:operation" pairs separated by spaces,
+   *  e.g. 'posts:create posts:readAll'. Approving grants exactly this. */
+  scope: string
   /** Opaque value returned verbatim on completion (CSRF protection, the
    *  connector's own use). */
   state?: string
@@ -881,11 +884,13 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       const clientId = options.clientId.trim().toLowerCase()
       if (!clientId) throw new Web10Error('oauth: clientId is required', 400)
       if (!options.redirectUri) throw new Web10Error('oauth: redirectUri is required', 400)
+      if (!options.scope?.trim()) throw new Web10Error('oauth: scope is required', 400)
       const params = new URLSearchParams({
         oauth: '1',
         client_id: clientId,
         redirect_uri: options.redirectUri,
         response_type: 'code',
+        scope: options.scope,
       })
       if (options.state != null) params.set('state', options.state)
       // The consent screen lives on the authenticator host — the API origin's

@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Assistant approval screen (`ui/` OAuth consent, 29.12.2026) — feature review, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` repaired the screen and self-reviewed it. Before, Close and Deny followed any `redirect_uri` in the link, including `javascript:` addresses on the authenticator's own origin. Now it only follows addresses the app registered, and shows that address beside the app's self-chosen name. `oauthConsent.test.tsx` covers both. Independent review and rollout remain OPEN.
+
 ## What a connected assistant can store, upload and leave behind (29.12.2026) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` opened two endpoints to connected apps and self-reviewed them. `/v3/groups/create` accepts only private, invite-only, unlisted groups with no other members, for services the person approved; anything else is 403. `/v3/media/upload-url` and `/v3/media/confirm` need the `media_metadata:create` permission. Every document change by an app is noted in the new `app_actions` table, closed to app queries and readable only by the person through `/v3/app-contracts/activity`. The note is written after the change and a failure is logged, not raised, so the log can miss entries. Group creation and uploads are not noted. Covered in `test_delegated_confinement.py`. Independent review and rollout remain OPEN.

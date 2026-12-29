@@ -356,11 +356,14 @@ function createV3Client(options = {}) {
         throw new Web10Error("oauth: clientId is required", 400);
       if (!options2.redirectUri)
         throw new Web10Error("oauth: redirectUri is required", 400);
+      if (!options2.scope?.trim())
+        throw new Web10Error("oauth: scope is required", 400);
       const params = new URLSearchParams({
         oauth: "1",
         client_id: clientId,
         redirect_uri: options2.redirectUri,
-        response_type: "code"
+        response_type: "code",
+        scope: options2.scope
       });
       if (options2.state != null)
         params.set("state", options2.state);

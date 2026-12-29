@@ -1,22 +1,34 @@
 import React from 'react';
 import { Bot, Check, Shield, X } from 'lucide-react';
 import Branding from '../shared/Branding';
+import PermissionSummary from '../Consent/PermissionSummary';
 import LoginForm from '../CredentialPage/LoginForm';
 import { Button } from '@/components/ui/button';
 
 // ── OAuth 2.0 consent screen (D92, O8) ──────────────────────────────────────
 // The /oauth/authorize surface: an external app (an AI assistant, a server-side
-// connector) asks to act as the signed-in user. The scope is "everything the
-// user's existing contracts + group memberships allow" — there is no separate
-// scope to grant, so the screen shows who's asking and what they can already
-// do, then approve/deny. Approve mints the authorization code via the node's
-// POST /v3/oauth/authorize; deny redirects back with error=access_denied.
+// connector) asks to act as the signed-in user. `scope` lists what it asks for
+// ("posts:create posts:readAll"); approving grants exactly that. The node then
+// returns the address that takes the person back to the app with its code. Deny
+// goes back with error=access_denied, but only to an address the app registered.
 
 type OauthParams = {
   client_id: string | null;
   redirect_uri: string | null;
   state: string | null;
+  scope: string;
+  code_challenge: string | null;
+  code_challenge_method: string | null;
 };
+
+function permissionsOf(scope: string): Record<string, string[]> {
+  const permissions: Record<string, string[]> = {};
+  for (const item of new Set(scope.split(/\s+/).filter(Boolean))) {
+    const [service, operation = ''] = item.split(':');
+    (permissions[service.toLowerCase()] ??= []).push(operation);
+  }
+  return permissions;
+}
 
 function parseOauthParams(): OauthParams {
   const q = new URLSearchParams(window.location.search);
@@ -24,6 +36,9 @@ function parseOauthParams(): OauthParams {
     client_id: q.get('client_id'),
     redirect_uri: q.get('redirect_uri'),
     state: q.get('state'),
+    scope: q.get('scope') ?? '',
+    code_challenge: q.get('code_challenge'),
+    code_challenge_method: q.get('code_challenge_method'),
   };
 }
 
@@ -36,10 +51,13 @@ function hostnameOf(uri: string | null): string {
   }
 }
 
-function OauthConsentView({ I }: { I: Record<string, any> }) {
+const leaveTo = (url: string) => window.location.assign(url);
+
+function OauthConsentView({ I, navigate = leaveTo }: { I: Record<string, any>; navigate?: (url: string) => void }) {
   const [params] = React.useState<OauthParams>(parseOauthParams);
   const [clientName, setClientName] = React.useState<string | null>(null);
   const [lookupState, setLookupState] = React.useState<'loading' | 'ok' | 'unknown'>('loading');
+  const [canReturn, setCanReturn] = React.useState(false);
   const [approving, setApproving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -52,11 +70,14 @@ function OauthConsentView({ I }: { I: Record<string, any> }) {
       setLookupState('unknown');
       return;
     }
+    if (!authed) return;
     let live = true;
+    setLookupState('loading');
     I.oauthClientLookup?.(params.client_id)
       .then((c: any) => {
         if (!live) return;
         setClientName(c?.client_name || params.client_id);
+        setCanReturn((c?.redirect_uris ?? []).includes(params.redirect_uri));
         setLookupState('ok');
       })
       .catch(() => {
@@ -67,17 +88,15 @@ function OauthConsentView({ I }: { I: Record<string, any> }) {
     return () => {
       live = false;
     };
-  }, [params.client_id]);
+  }, [params.client_id, authed]);
 
   const approve = () => {
     setApproving(true);
     setError(null);
     I.oauthAuthorize?.(params)
-      .then(() => {
-        // Success: the node minted the code. The opener (the external app's
-        // backend) polls / completes the flow out-of-band; close this window.
-        I.setStatus?.(`Connected ${clientName || params.client_id}`);
-        setTimeout(() => window.close(), 400);
+      .then((result: { redirect_to: string }) => {
+        console.log('[auth-ui] oauth approved; returning to the app');
+        navigate(result.redirect_to);
       })
       .catch((e: any) => {
         setApproving(false);
@@ -86,16 +105,16 @@ function OauthConsentView({ I }: { I: Record<string, any> }) {
   };
 
   const deny = () => {
-    // Redirect back to the app with error=access_denied (+ state).
-    if (params.redirect_uri) {
+    // An unregistered address could be anywhere, or a script; never follow it.
+    if (canReturn && params.redirect_uri) {
       const sep = params.redirect_uri.includes('?') ? '&' : '?';
-      const url = `${params.redirect_uri}${sep}error=access_denied${params.state ? `&state=${encodeURIComponent(params.state)}` : ''}`;
-      window.location.href = url;
+      navigate(`${params.redirect_uri}${sep}error=access_denied${params.state ? `&state=${encodeURIComponent(params.state)}` : ''}`);
       return;
     }
     window.close();
   };
 
+  const permissions = permissionsOf(params.scope);
   const callbackHost = hostnameOf(params.redirect_uri);
 
   return (
@@ -112,7 +131,7 @@ function OauthConsentView({ I }: { I: Record<string, any> }) {
             <div className="min-h-0 flex-1 overflow-y-auto p-6 sm:p-8">
               <div className="mb-6 text-center">
                 <h1 className="font-display text-xl font-semibold text-foreground">
-                  Log in to connect <span className="text-brand-300">{clientName || params.client_id}</span>
+                  Log in to connect {clientName ? <span className="text-brand-300">{clientName}</span> : 'an app'}
                 </h1>
                 <p className="mt-1 text-sm text-muted-foreground">
                   Sign in to your node, then choose whether to let this app act as you.
@@ -143,25 +162,33 @@ function OauthConsentView({ I }: { I: Record<string, any> }) {
                 <p className="mt-1 text-sm text-muted-foreground">
                   wants to act as <span className="font-medium text-foreground">{username}</span>
                 </p>
+                {/* Any app can call itself anything; the address is what identifies it. */}
+                {callbackHost && (
+                  <p className="mt-1 break-all text-xs text-muted-foreground">
+                    Returns to: <span className="font-mono text-foreground">{callbackHost}</span>
+                  </p>
+                )}
               </div>
 
-              {/* what it can do — derived from the user's existing grants */}
+              {/* what it can do — exactly what approving grants */}
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
                 <div className="rounded border border-border bg-elevated/40 px-4 py-3">
                   <div className="flex items-center gap-2 text-xs font-medium uppercase tracking-wide text-muted-foreground/70">
                     <Shield className="h-3.5 w-3.5" strokeWidth={2} />
                     What it can do
                   </div>
-                  <p className="mt-2 text-sm text-foreground">
-                    Everything you can already do on your node — post, follow, read your profile, send messages —
-                    within the apps and groups you&apos;ve granted access to. There&apos;s no extra permission to
-                    grant: it acts as you, under your existing rules.
+                  <div className="mt-3">
+                    <PermissionSummary permissions={permissions} />
+                  </div>
+                  <p className="mt-4 text-xs text-muted-foreground">
+                    It acts as you. It can&apos;t change your account or node settings. Disconnect it any time from
+                    your connected apps.
                   </p>
                 </div>
-                {callbackHost && (
-                  <div className="text-xs text-muted-foreground">
-                    Callback: <span className="font-mono text-foreground">{callbackHost}</span>
-                  </div>
+                {(!canReturn || !params.scope.trim()) && (
+                  <p className="text-sm text-danger" role="alert" data-testid="oauth-consent-invalid">
+                    {canReturn ? 'This app didn’t say what it needs, so it can’t be connected.' : 'This app’s return address isn’t registered, so it can’t be connected.'}
+                  </p>
                 )}
                 {error && (
                   <p className="text-sm text-danger" role="alert" data-testid="oauth-consent-error">
@@ -172,7 +199,7 @@ function OauthConsentView({ I }: { I: Record<string, any> }) {
 
               {/* actions */}
               <div className="shrink-0 space-y-2 border-t border-border p-4">
-                <Button variant="brand" className="w-full" onClick={approve} disabled={approving} data-testid="oauth-consent-approve">
+                <Button variant="brand" className="w-full" onClick={approve} disabled={approving || !canReturn || !params.scope.trim()} data-testid="oauth-consent-approve">
                   {approving ? 'Connecting…' : (<><Check className="mr-1.5 h-4 w-4" strokeWidth={2} />Allow {clientName}</>)}
                 </Button>
                 <Button

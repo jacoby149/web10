@@ -9,7 +9,7 @@ import React from 'react';
 
 // ── App contract card (v3: one row per origin, permissions is JSON) ──
 
-function AppContractCard({ I, contract }: { I: Record<string, any>; contract: { allowed_origin: string; client_id?: string; permissions: Record<string, string[]> } }) {
+function AppContractCard({ I, contract }: { I: Record<string, any>; contract: { allowed_origin: string; client_id?: string; client_name?: string; permissions: Record<string, string[]> } }) {
   const [open, setOpen] = React.useState(false);
   const [revoking, setRevoking] = React.useState(false);
   const [showRevoke, setShowRevoke] = React.useState(false);
@@ -20,10 +20,10 @@ function AppContractCard({ I, contract }: { I: Record<string, any>; contract: { 
   const services = Object.keys(perms).sort();
   const totalOps = services.reduce((sum, s) => sum + (perms[s] || []).length, 0);
 
-  // Derive a readable label: OAuth clients use their client_id; browser apps
+  // Derive a readable label: OAuth clients use their name; browser apps
   // use the origin hostname.
   const label = (() => {
-    if (isOAuth) return contract.client_id as string;
+    if (isOAuth) return contract.client_name || (contract.client_id as string);
     if (!origin) return '(no origin)';
     try {
       const url = origin.startsWith('http') ? new URL(origin) : new URL(`https://${origin}`)

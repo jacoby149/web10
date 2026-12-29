@@ -84,6 +84,11 @@ function useMockInterface() {
         I.setIsAdmin(true);
     }
 
+    I.oauthClientLookup = async (clientId: string) => ({
+        client_id: clientId, client_name: 'Muse', redirect_uris: ['https://muse.example.com/callback'],
+    });
+    I.oauthAuthorize = async () => ({ redirect_to: '/?mock=1' });
+
     I.isAuthenticated = function () {
         return I.auth
     }

@@ -10,6 +10,14 @@ feat(node): let a connected assistant store files for you, and keep a private re
 - **Storage:** it can create a private group for data you approved, and upload files when you approved that. It cannot create public or shared groups.
 - **Record:** each document it creates, changes or deletes is noted with the app's name for one year. Only you can read it, at `/v3/app-contracts/activity`. There is no screen for it yet.
 
+6.98.0 || 29.12.2026
+feat(ui,sdk): the approval screen shows what an assistant asks for and takes you back to it (`ui/src/components/Oauth/OauthConsentView.tsx`, `sdk/src/v3.ts`).
+- **Shows each permission** in plain words, plus where the app returns to. Apps choose their own names, so the address is what identifies them.
+- **Allow and Deny return you to the app.** Before, the window closed and the app never got its answer.
+- **Only follows addresses the app registered.** Close used to open any address in the link.
+- Signing in partway through no longer ends on "Unknown app", and connected apps are listed by name.
+- SDK: `w.oauth.authorize()` needs `scope`.
+
 6.97.0 || 29.12.2026
 feat(node): an assistant can sign in to a node on its own, with your approval (`api/app/v3/endpoints/oauth.py`, `api/app/endpoints/oauth_metadata.py`, `api/app/v3/services/clickhouse.py`).
 - **Works with standard clients:** sign-in discovery, self-registration, PKCE and form-encoded token requests, as MCP clients expect.

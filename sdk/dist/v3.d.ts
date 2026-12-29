@@ -287,6 +287,9 @@ export interface V3OauthAuthorizeOptions {
      *  its query string); for a server-side connector it's the callback the
      *  connector itself handles. */
     redirectUri: string;
+    /** What the app asks for, as "service:operation" pairs separated by spaces,
+     *  e.g. 'posts:create posts:readAll'. Approving grants exactly this. */
+    scope: string;
     /** Opaque value returned verbatim on completion (CSRF protection, the
      *  connector's own use). */
     state?: string;
