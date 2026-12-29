@@ -5,6 +5,7 @@ import { bytesText } from '../files.ts'
 import { parseRoute } from '../route.ts'
 import { DriveStore } from '../store.ts'
 import type { DriveFile, DriveVersion } from '../types.ts'
+import { ArtCraftCredit } from './ArtCraftCredit.tsx'
 import { AppIcon } from './bits.tsx'
 
 const NoteEditor = lazy(() => import('../editors/NoteEditor.tsx'))
@@ -26,14 +27,15 @@ export function Embed() {
     })().catch((error) => { console.error('[drive] embed failed:', error); setClosed(true) })
   }, [id])
 
-  if (closed) return <main className="embed"><div className="empty"><AppIcon app="file" size={32} /><h1>This file isn’t available</h1><p>It may be private, or its owner stopped sharing it.</p></div></main>
-  if (!opened) return <main className="embed"><div className="empty" role="status" aria-label="Loading file"><span className="spinner" /></div></main>
+  if (closed) return <main className="embed"><div className="empty"><AppIcon app="file" size={32} /><h1>This file isn’t available</h1><p>It may be private, or its owner stopped sharing it.</p></div><ArtCraftCredit variant="embed" /></main>
+  if (!opened) return <main className="embed"><div className="empty" role="status" aria-label="Loading file"><span className="spinner" /></div><ArtCraftCredit variant="embed" /></main>
 
   const { file, version } = opened
   return (
     <main className="embed">
       <header><AppIcon app={file.app} /><h1>{file.title}</h1><small>{file.owner}</small></header>
       <div className="embed-body" tabIndex={0} aria-label={file.title}><Body file={file} version={version} /></div>
+      <ArtCraftCredit variant="embed" />
     </main>
   )
 }

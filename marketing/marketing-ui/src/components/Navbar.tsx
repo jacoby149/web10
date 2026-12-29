@@ -11,7 +11,9 @@ import NavbarGlass from './NavbarGlass'
 const navItems = [
   { path: '/', label: 'Apps' },
   { path: '/revolution', label: 'The Revolution' },
+  { path: '/freedom', label: 'Freedom' },
   { path: '/docs', label: 'Docs' },
+  { path: '/appearance', label: 'Appearance' },
 ]
 
 function Navbar() {

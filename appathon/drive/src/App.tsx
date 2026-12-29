@@ -11,6 +11,7 @@ import { go, useRoute, type Sort, type View } from './route.ts'
 import { DriveStore, errorText, needsApproval } from './store.ts'
 import type { DriveFile, Payload } from './types.ts'
 import { AccountMenu } from './ui/AccountMenu.tsx'
+import { AboutArtCraftDialog, ARTCRAFT_URL, ArtCraftCredit } from './ui/ArtCraftCredit.tsx'
 import { AppIcon, Dialog, Menu, NameDialog, type MenuItem } from './ui/bits.tsx'
 import { FileScreen } from './ui/FileScreen.tsx'
 import { ShareDialog } from './ui/ShareDialog.tsx'
@@ -183,8 +184,12 @@ export function App() {
     setMe(null)
   }, [])
 
+  const openArtCraftInfo = useCallback(() => go({ panel: 'artcraft' }, true), [])
+  const closePanel = useCallback(() => go({ panel: null }, true), [])
+  const artCraftDialog = route.panel === 'artcraft' && <AboutArtCraftDialog onClose={closePanel} />
+
   if (route.file) return <><FileScreen key={`${route.file}|${me?.username ?? ''}`} store={store} route={route} onChange={put} say={say} onSignIn={login} onToggleTheme={toggleTheme} onSignOut={handleSignOut} />{toastView}</>
-  if (!me) return <Welcome busy={signing} problem={signProblem} onSignIn={login} />
+  if (!me) return <><Welcome busy={signing} problem={signProblem} onSignIn={login} onArtCraftInfo={openArtCraftInfo} />{artCraftDialog}</>
 
   const files = mine ?? []
   const open = (file: DriveFile) => file.kind === 'folder' ? go({ view: 'mine', folder: file.id, q: '' }) : go({ file: file.id, category: file.app, version: null, panel: null })
@@ -214,6 +219,7 @@ export function App() {
         {VIEWS.map(([view, label, Icon]) => (
           <button key={view} aria-label={label} aria-current={route.view === view ? 'page' : undefined} onClick={() => go({ view, folder: null, q: '', app: '' })}><Icon size={19} aria-hidden /><span>{label}</span></button>
         ))}
+        <ArtCraftCredit variant="sidebar" onInfo={openArtCraftInfo} />
       </nav>
       <input ref={picker} type="file" multiple hidden onChange={(e) => { upload(e.target.files ?? []); e.target.value = '' }} />
 
@@ -261,6 +267,7 @@ export function App() {
                 <Menu label={`Options for ${file.title}`} trigger={<MoreVertical size={18} />} items={menuFor(file)} />
               </li>
             ))}</ul>}
+        <ArtCraftCredit variant="shelf" onInfo={openArtCraftInfo} />
       </main>
 
       {dropping && <div className="drop"><Upload size={36} /><strong>Drop to upload</strong></div>}
@@ -285,12 +292,13 @@ export function App() {
           }}>Delete forever</button></footer>
         </Dialog>
       )}
+      {artCraftDialog}
       {toastView}
     </div>
   )
 }
 
-function Welcome({ busy, problem, onSignIn }: { busy: boolean; problem: string; onSignIn(): void }) {
+function Welcome({ busy, problem, onSignIn, onArtCraftInfo }: { busy: boolean; problem: string; onSignIn(): void; onArtCraftInfo(): void }) {
   return (
     <main className="welcome">
       <div className="brand"><HardDrive size={26} aria-hidden /><span>web10 <b>Drive</b></span></div>
@@ -299,6 +307,7 @@ function Welcome({ busy, problem, onSignIn }: { busy: boolean; problem: string; 
       <button className="btn primary large" disabled={busy} onClick={onSignIn}>{busy ? <><span className="spinner small" />Finish in the other window</> : 'Sign in with web10'}</button>
       {problem && <p className="problem" role="alert">{problem}</p>}
       <ul aria-label="File types">{apps.map((a) => <li key={a.id}><AppIcon app={a.id} size={22} />{a.name}</li>)}</ul>
+      <ArtCraftCredit variant="welcome" onInfo={onArtCraftInfo} />
       <p className="hint">{SHARING ? 'Files are private until you share them.' : 'Your files are private. Sharing is coming soon.'} Whoever runs your web10 node can technically read what is stored on it.</p>
     </main>
   )
@@ -324,9 +333,9 @@ function Empty({ view, searching, inFolder, onNew, onUpload }: { view: View; sea
 function Studio() {
   return (
     <>
-      <p className="lead">More ArtCraft tools. These open in their own tab and <b>don’t save to Drive yet</b>. Save from the tool, then drop the file here to store it.</p>
+      <p className="lead">More open-source tools powered by <a href={ARTCRAFT_URL} target="_blank" rel="noopener noreferrer">ArtCraft</a> (<span className="wasm-tag">WebAssembly</span> ports of their pure-Rust apps). These open in their own tab and <b>don’t save to Drive yet</b>. Save from the tool, then drop the file here to store it.</p>
       <ul className="tools">{Object.entries(studio).map(([id, tool]) => (
-        <li key={id}><a href={`${CRAFT_ORIGIN}/craft/${id}/`} target="_blank" rel="noopener noreferrer"><b>{tool.name}<ExternalLink size={14} aria-hidden /></b><span>{tool.about}</span><small>About {tool.mb} MB the first time</small></a></li>
+        <li key={id}><a href={`${CRAFT_ORIGIN}/craft/${id}/`} target="_blank" rel="noopener noreferrer"><b>{tool.name}<ExternalLink size={14} aria-hidden /></b><span>{tool.about}</span><small>v{tool.version} · About {tool.mb} MB WASM the first time</small></a></li>
       ))}</ul>
     </>
   )
