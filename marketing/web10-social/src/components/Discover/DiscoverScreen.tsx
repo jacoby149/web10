@@ -620,7 +620,6 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
       // ref_value (the target post's doc_id) — the same pattern the marketing
       // trending page runs. Without this the knobs only ever see recency.
       const engagement = (async () => {
-        if (!token) return;
         try {
           const w = getV3Client();
           const discoverId = getDiscoverGroupId();
@@ -635,7 +634,7 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
             // a surface read). The legacy `type:'repost'` reaction still fills
             // for old data (a read-only fallback).
             readRepostCounts(results.map((p) => p._id || '').filter(Boolean), [discoverId]),
-            readMyRepostedIds(),
+            token ? readMyRepostedIds() : Promise.resolve(new Set<string>()),
             // Views / impressions (D86): impressions + reach per post — the
             // engine's delivery metrics (the same object the dashboard reads).
             readViewCounts(results.map((p) => p._id || '').filter(Boolean), [discoverId]),
@@ -660,7 +659,7 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
               const type = (d.body as Record<string, unknown>)?.type as string | undefined;
               if (type === 'like') likesByPost[d.ref_value] = (likesByPost[d.ref_value] || 0) + 1;
               else if (type === 'dislike') dislikesByPost[d.ref_value] = (dislikesByPost[d.ref_value] || 0) + 1;
-              if (matchesActingAuthor(d.author_key, token.username, actingIdentity || null)) {
+              if (token && matchesActingAuthor(d.author_key, token.username, actingIdentity || null)) {
                 if (type === 'like') likedByPost[d.ref_value] = true;
                 else if (type === 'dislike') dislikedByPost[d.ref_value] = true;
                 else if (type === 'repost') legacyRepostedByPost[d.ref_value] = true;

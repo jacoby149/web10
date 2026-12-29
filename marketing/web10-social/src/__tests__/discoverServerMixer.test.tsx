@@ -47,12 +47,13 @@ describe('Discover board server mixer', () => {
 
   it('keeps the board read when only the home server is active', async () => {
     setup.approved = new Set([setup.home]);
-    const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher);
+    const fetcher = vi.fn(async (url: string) => new Response(JSON.stringify(String(url).endsWith('/contentViews') ? {} : String(url).endsWith('/query') ? { rows: [] } : [])));
+    vi.stubGlobal('fetch', fetcher);
     await renderAt('/hot-gossip');
     await waitFor(() => expect(readDiscoverFeed).toHaveBeenCalled());
     expect(await screen.findByTestId('discover-card')).toHaveTextContent('from the home node');
     expect(readFeedPage).not.toHaveBeenCalled();
-    expect(fetcher).not.toHaveBeenCalled();
+    expect(fetcher.mock.calls.some(([url]) => String(url).startsWith(setup.foreign))).toBe(false);
   });
 
   it('reads every approved node through the Discover group and renders foreign rows read-only', async () => {

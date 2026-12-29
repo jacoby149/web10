@@ -176,13 +176,13 @@ function ShortsLensContent({ postId, tuned }: { postId: string; tuned: ReturnTyp
       // the safe-query counts (no cap, likes only on the heart — the 3.101.0
       // doctrine) + the paged ref read of the reader's own reactions.
       const token = getWapi().readToken();
-      if (token && result.length) {
+      if (result.length) {
         try {
           const discoverId = getDiscoverGroupId();
           const postIds = result.map((s) => s.post._id || '').filter(Boolean);
           const [counts, myReactions, viewCounts] = await Promise.all([
             readFeedEngagementCounts(postIds, []),
-            readFeedReactions(postIds),
+            token ? readFeedReactions(postIds) : Promise.resolve({ liked: {}, disliked: {} }),
             readViewCounts(postIds, [discoverId]),
           ]);
           const likesByPost = counts.likes ?? {};

@@ -1,6 +1,7 @@
 6.100.2 || 29.12.2026
 fix(social): raise Discover and Watch reaction/comment read limits from 500 to 2,000 (`marketing/web10-social/src/components/{Discover/DiscoverScreen,Watch/WatchScreen}.tsx`, `whitelabel-demo/OPS-LOG.md`).
 - Prevents older posts on active nodes (e.g. the TorahAnytime demo at 587 reactions) from losing likes and comments on Discover/Video/Watch cards.
+- Loads public engagement metrics (impressions, reach, likes, comments, reposts) on Discover and Shorts even when signed out (`DiscoverScreen.tsx`, `ShortsScreen.tsx`); reader-only state (`myReposts`, `likedByPost`) stays gated on `token`.
 - Records the Dec 29 TorahAnytime demo vibrancy pass on VM 103 (siyum date/hashtag, all 22 shorts + text/Music/Video engagement, `demo` profile, zero 0-reaction posts).
 
 6.100.1 || 29.12.2026
