@@ -333,6 +333,9 @@ do not privacy-wash D56 or put content/credentials into events or recordings.
   and `web10_worlds` with multiple named saves, per-world `owner`/`builder`/`viewer`/`link`
   groups, last-write-wins block merging, live WebRTC multiplayer, per-world
   `web10_world_chat` chat, and teleport to online friends).
+- `mcp/` — the tool server a person's own AI assistant connects to (Bun). It
+  reuses Drive's and Ink's storage code, holds no state, and accepts only
+  connected-app tokens. Off by default in deployment. See its README.
 - `api/rtc/` — WebRTC signaling (merged into api; used for P2P data
   channels, e.g. the messages demo).
 - `marketing/` — everything that makes web10 accessible:

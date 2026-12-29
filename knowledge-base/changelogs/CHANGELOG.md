@@ -1,3 +1,10 @@
+6.100.0 || 29.12.2026
+feat(mcp): your AI assistant can use your web10 node through tools (`mcp/`, `appathon/drive/src/store.ts`, `ubuntu-deployment/docker-compose.ecosystem.yml`).
+- **Drive:** list, read, upload and organize files; write and edit notes, with older versions kept.
+- **Ink:** write drafts and publish stories. **Social:** read and publish text posts. **Profile:** read your own.
+- **It acts as you, within what you approved,** and stops the moment you disconnect it.
+- Checked end to end with the official MCP client on a local node. Not deployed, and not yet tried with Muse. Setup: `mcp/README.md`.
+
 6.97.0 || 29.12.2026
 feat(node): an assistant can sign in to a node on its own, with your approval (`api/app/v3/endpoints/oauth.py`, `api/app/endpoints/oauth_metadata.py`, `api/app/v3/services/clickhouse.py`).
 - **Works with standard clients:** sign-in discovery, self-registration, PKCE and form-encoded token requests, as MCP clients expect.
