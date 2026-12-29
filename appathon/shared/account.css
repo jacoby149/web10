@@ -1,38 +1,45 @@
-/* Shared Google-Account-style web10 profile & identity picker across Appathon.
-   Self-contained design.md §4 tokens so the card stays crisp over every game's own theme. */
+/* Shared web10 player card & leaderboard widget across Appathon.
+   Automatically adapts to each game's own palette, borders, radii, and button
+   colors (`--dialog-bg`, `--dialog-ink`, `--dialog-border`, `--dialog-radius`,
+   `--btn`, `--btn-ink`, `--btn-radius`, `--focus`) with crisp dark defaults
+   for the /games/ and /art/ shelves. */
 
 :root {
-  --w10-acc-bg: #111113;
-  --w10-acc-surface: #18181b;
-  --w10-acc-hover: #222226;
-  --w10-acc-border: #27272a;
-  --w10-acc-ink: #fafafa;
-  --w10-acc-muted: #a1a1aa;
-  --w10-acc-brand: #0467f2;
-  --w10-acc-brand-300: #a8ceff;
-  --w10-acc-brand-600: #075acf;
-  --w10-acc-brand-muted: #102c54;
-  --w10-acc-danger: #ef4444;
-  --w10-acc-danger-bg: rgba(239, 68, 68, 0.14);
-  --w10-acc-ring: #4c97ff;
-  --w10-acc-shadow: 0 18px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--w10-acc-border);
+  --w10-acc-bg: var(--dialog-bg, #111113);
+  --w10-acc-ink: var(--dialog-ink, var(--ink, #fafafa));
+  --w10-acc-surface: color-mix(in srgb, var(--w10-acc-ink) 6%, var(--w10-acc-bg));
+  --w10-acc-hover: color-mix(in srgb, var(--w10-acc-ink) 12%, var(--w10-acc-bg));
+  --w10-acc-border: color-mix(in srgb, var(--w10-acc-ink) 18%, var(--w10-acc-bg));
+  --w10-acc-muted: color-mix(in srgb, var(--w10-acc-ink) 66%, var(--w10-acc-bg));
+  --w10-acc-brand: var(--btn, #0467f2);
+  --w10-acc-brand-ink: var(--btn-ink, #ffffff);
+  --w10-acc-brand-600: color-mix(in srgb, var(--w10-acc-brand) 82%, #000);
+  --w10-acc-brand-300: color-mix(in srgb, var(--w10-acc-brand) 72%, var(--w10-acc-ink));
+  --w10-acc-brand-muted: color-mix(in srgb, var(--w10-acc-brand) 16%, var(--w10-acc-bg));
+  --w10-acc-danger: #d93025;
+  --w10-acc-danger-bg: color-mix(in srgb, #d93025 14%, var(--w10-acc-bg));
+  --w10-acc-ring: var(--focus, #4c97ff);
+  --w10-acc-radius: var(--dialog-radius, 20px);
+  --w10-acc-btn-radius: var(--btn-radius, 9999px);
+  --w10-acc-shadow: 0 20px 46px rgba(0, 0, 0, 0.34), 0 0 0 1px var(--w10-acc-border);
 }
 
 :root[data-theme="light"] {
-  --w10-acc-bg: #ffffff;
-  --w10-acc-surface: #f4f4f5;
-  --w10-acc-hover: #e4e4e7;
-  --w10-acc-border: #d4d4d8;
-  --w10-acc-ink: #18181b;
-  --w10-acc-muted: #52525b;
-  --w10-acc-brand: #0467f2;
-  --w10-acc-brand-300: #03438f;
-  --w10-acc-brand-600: #075acf;
-  --w10-acc-brand-muted: #e0edff;
+  --w10-acc-bg: var(--dialog-bg, #ffffff);
+  --w10-acc-ink: var(--dialog-ink, var(--ink, #18181b));
+  --w10-acc-surface: color-mix(in srgb, var(--w10-acc-ink) 5%, var(--w10-acc-bg));
+  --w10-acc-hover: color-mix(in srgb, var(--w10-acc-ink) 10%, var(--w10-acc-bg));
+  --w10-acc-border: color-mix(in srgb, var(--w10-acc-ink) 16%, var(--w10-acc-bg));
+  --w10-acc-muted: color-mix(in srgb, var(--w10-acc-ink) 62%, var(--w10-acc-bg));
+  --w10-acc-brand: var(--btn, #0467f2);
+  --w10-acc-brand-ink: var(--btn-ink, #ffffff);
+  --w10-acc-brand-600: color-mix(in srgb, var(--w10-acc-brand) 86%, #000);
+  --w10-acc-brand-300: color-mix(in srgb, var(--w10-acc-brand) 78%, var(--w10-acc-ink));
+  --w10-acc-brand-muted: color-mix(in srgb, var(--w10-acc-brand) 14%, var(--w10-acc-bg));
   --w10-acc-danger: #b91c1c;
   --w10-acc-danger-bg: #fee2e2;
-  --w10-acc-ring: #0467f2;
-  --w10-acc-shadow: 0 18px 48px rgba(24, 24, 27, 0.16), 0 0 0 1px var(--w10-acc-border);
+  --w10-acc-ring: var(--focus, #0467f2);
+  --w10-acc-shadow: 0 18px 44px rgba(24, 24, 27, 0.18), 0 0 0 1px var(--w10-acc-border);
 }
 
 .w10-acc-root {
@@ -74,20 +81,28 @@
 }
 
 .w10-acc-trigger[data-acting="none"] {
-  padding: 0 12px 0 9px;
-  color: #fff;
+  padding: 0 13px 0 10px;
+  color: var(--w10-acc-brand-ink);
   background: var(--w10-acc-brand);
-  box-shadow: 0 2px 8px rgba(4, 103, 242, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  border: 1.5px solid color-mix(in srgb, var(--w10-acc-brand-ink) 20%, transparent);
+  border-radius: var(--w10-acc-btn-radius);
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--w10-acc-brand) 60%, #000), inset 0 1px 0 rgba(255, 255, 255, 0.28);
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.01em;
   text-shadow: none;
   white-space: nowrap;
 }
 
 .w10-acc-trigger[data-acting="none"]:hover {
-  background: var(--w10-acc-brand-600);
+  background: color-mix(in srgb, var(--w10-acc-brand) 90%, #fff);
+  transform: translateY(-1px);
+}
+
+.w10-acc-trigger[data-acting="none"]:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--w10-acc-brand) 60%, #000);
 }
 
 .w10-acc-trigger-label {
@@ -202,8 +217,9 @@
   max-height: min(640px, calc(100dvh - 76px));
   flex-direction: column;
   overflow-y: auto;
-  padding: 12px;
-  border-radius: 20px;
+  padding: 14px;
+  border: var(--dialog-border, 1.5px solid var(--w10-acc-border));
+  border-radius: var(--w10-acc-radius);
   color: var(--w10-acc-ink);
   background: var(--w10-acc-bg);
   box-shadow: var(--w10-acc-shadow);
@@ -249,9 +265,11 @@
 .w10-acc-node {
   min-width: 0;
   overflow: hidden;
-  color: var(--w10-acc-muted);
-  font-size: 12px;
-  font-weight: 500;
+  color: var(--w10-acc-brand-300);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -288,9 +306,9 @@
   align-items: center;
   gap: 6px;
   padding: 16px 12px 14px;
-  border: 1px solid var(--w10-acc-border);
-  border-radius: 16px;
-  background: var(--w10-acc-surface);
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
   text-align: center;
 }
 
@@ -301,13 +319,13 @@
   place-items: center;
   overflow: hidden;
   border-radius: 9999px;
-  color: #fafafa;
-  background: var(--w10-acc-brand-600);
+  color: var(--w10-acc-brand-ink);
+  background: var(--w10-acc-brand);
   font-size: 22px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
   object-fit: cover;
-  box-shadow: 0 0 0 2px var(--w10-acc-bg), 0 0 0 4px rgba(76, 151, 255, 0.35);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--w10-acc-brand) 58%, #000), 0 0 0 3px var(--w10-acc-bg);
 }
 
 .w10-acc-hero-badge svg {
@@ -343,11 +361,10 @@
   display: grid;
   grid-template-columns: 30px minmax(0, 1fr);
   align-items: center;
-  gap: 9px;
-  padding: 6px 8px;
-  border: 1px solid var(--w10-acc-border);
+  gap: 10px;
+  padding: 5px 6px;
   border-radius: 11px;
-  background: var(--w10-acc-bg);
+  background: var(--w10-acc-surface);
 }
 
 .w10-acc-perk-icon {
@@ -458,14 +475,25 @@
 
 .w10-acc-cta.primary {
   width: 100%;
-  min-height: 40px;
-  border-color: transparent;
-  color: #fafafa;
-  background: var(--w10-acc-brand-600);
+  min-height: 44px;
+  border: 1.5px solid color-mix(in srgb, var(--w10-acc-brand-ink) 18%, transparent);
+  border-radius: var(--w10-acc-btn-radius);
+  color: var(--w10-acc-brand-ink);
+  background: var(--w10-acc-brand);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--w10-acc-brand) 60%, #000), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
 }
 
 .w10-acc-cta.primary:hover:not(:disabled) {
-  background: var(--w10-acc-brand);
+  background: color-mix(in srgb, var(--w10-acc-brand) 92%, #fff);
+  transform: translateY(-1px);
+}
+
+.w10-acc-cta.primary:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--w10-acc-brand) 60%, #000);
 }
 
 .w10-acc-cta:disabled {
@@ -571,9 +599,9 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.w10-acc-lb-rank[data-top="1"] { color: #f59e0b; }
-.w10-acc-lb-rank[data-top="2"] { color: #cbd5e1; }
-.w10-acc-lb-rank[data-top="3"] { color: #d97706; }
+.w10-acc-lb-rank[data-top="1"] { color: #b45309; background: #fde68a; border-radius: 999px; padding: 1px 0; }
+.w10-acc-lb-rank[data-top="2"] { color: #334155; background: #e2e8f0; border-radius: 999px; padding: 1px 0; }
+.w10-acc-lb-rank[data-top="3"] { color: #7c2d12; background: #fed7aa; border-radius: 999px; padding: 1px 0; }
 .w10-acc-lb-avatar {
   display: grid;
   width: 24px;
@@ -581,10 +609,10 @@
   place-items: center;
   overflow: hidden;
   border-radius: 999px;
-  color: #fafafa;
-  background: var(--w10-acc-brand-600);
+  color: var(--w10-acc-brand-ink);
+  background: var(--w10-acc-brand);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   object-fit: cover;
 }
 .w10-acc-lb-who {
@@ -711,10 +739,10 @@
   place-items: center;
   overflow: hidden;
   border-radius: 9999px;
-  color: #fafafa;
-  background: var(--w10-acc-brand-600);
+  color: var(--w10-acc-brand-ink);
+  background: var(--w10-acc-brand);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
   text-transform: uppercase;
   object-fit: cover;
 }
