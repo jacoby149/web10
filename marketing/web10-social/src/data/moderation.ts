@@ -105,6 +105,11 @@ export async function setUserAutoHidden(username: string, hide: boolean): Promis
 export async function saveModerationConfig(
   update: Partial<Pick<ModerationConfig, 'sensitive_words' | 'auto_moderate' | 'moderation_enabled'>>,
 ): Promise<void> {
+  await updateNodeConfig(update);
+}
+
+/** Admin only: merge these keys over the node's saved config. */
+export async function updateNodeConfig(update: Record<string, unknown>): Promise<void> {
   const raw = readRawToken();
   if (!raw) throw new Error('not signed in');
   const url = `${API_ORIGIN}/config/update`;

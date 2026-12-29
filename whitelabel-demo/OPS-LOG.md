@@ -6,6 +6,14 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — real dates and category hashtags for the 22 shorts on VM 103
+
+- Matched each short by the lecture id in its stored filename, plus title and author. Every date and category in the request agreed with TorahAnytime's own lecture record. Only `created_at` and `body.hashtags` changed.
+- **Hashtags already in use:** 102 `#jewishunderstanding`, 23 `#parasha`, 104 `#mussar`, 18 `#dafyomi`, 8 `#holidays`, 253 `#responsetotragicevents`.
+- **New hashtags:** 99 Dating and Marriage `#datingandmarriage`, 106 Middot `#middot`, 130 Pirkei Avot `#pirkeiavot`, 280 Short Clips `#shortclips`.
+- **Checked as `demo`:** Shorts opens with `499472` and `499540` (both 16.12.2026). "Torah Will Change You" is dated 12.07.2026 02:05 UTC, which shows as July 11 in New York, and appears under `#mussar`.
+- **Rollback:** previous values in `/opt/torah-anytime/backups/pre-shorts-dates-20261228.json`.
+
 ## 28.12.2026 — artist photo, 4-hour video limit and public follower lists on VM 103
 
 - **Music posts:** stored TorahAnytime's 800×800 Music Anytime photo in the demo's own media and added it as the second attachment on the 10 music posts. Nothing else on those posts changed. All 10 rows on Music, the post page for "Vayechi: One Heart" and the player show it.
@@ -50,6 +58,21 @@ Follows the rabbi conversion and fan-layer run (PR #1888). All fan accounts, com
 - **Checked as `demo`** through `/v3/read` and a browser over an SSH tunnel, not through the Authelia login: Video 102, Shorts 0, Shiurim 120, Music 10. First 20 feed items have at most two fan posts in a row under both Balanced and Most recent.
 - **Open:** signed-out visitors see `0` for likes and comments on Discover and Video cards, because those counts load only when signed in. `/video?q=` searches only the posts already loaded, so older lectures are missed.
 - **Rollback:** data from `/opt/torah-anytime/backups/pre-interaction-20261228.json` (tombstone the inserted ids in `interaction-plan-20261228.json`); app by retagging `web10-torah-demo-social:pre-portrait-shorts-backup` as `latest`, recreating `social` and restarting the front proxy.
+
+## 28.12.2026 — converted the 10 rabbi groups to person accounts and ran the fan layer on VM 103
+
+- Saved reversible pre-change export at `/opt/torah-anytime/backups/pre-rabbi-conversion-20261228.json` (`0600`, 547 KB, all six ClickHouse tables) and post-run fan-layer receipt at `/opt/torah-anytime/backups/fan-layer-receipt-20261228.json` (`0600`). No containers restarted; no production changes; external gate remains sealed (`302` / `401`).
+- **Part 1 — 10 rabbi person accounts (`yy-jacobson`, `paysach-krohn`, `zecharia-wallerstein`, `joey-haber`, `daniel-glatstein`, `david-ashear`, `dovid-goldwasser`, `ephraim-shapiro`, `meir-simcha-sperling`, `duvi-bensoussan`):**
+  - Created via `get_password_hash` + `ch.create_user` (auto-enrolled in `discover`), with matching `app_contracts` (`https://torah.web10.app`) and `followers` group contracts (owner + `anyone` reader).
+  - Copied display name, bio, and avatar verbatim from each group's latest `web10-social-group-identity` doc. Note: `new-group-5` stored `'Rabbi Joey Haber'`, copied verbatim rather than `'R\' Joey Haber'`. Copied each avatar JPEG in MinIO (`web10-media`) into `<rabbi>/<new_uuid>/<filename>` with byte-exact size checks and fresh `<rabbi>`-owned `media_metadata` + `profile` docs so `prepare.face` resolves author-scoped URLs.
+  - Transferred all **113** rabbi posts (`author_key` → `<rabbi>`, preserving `doc_id`, `body`, `tags`, `hashtags`, `created_at`, `posted_by='demo'`, `ad_mode`, `ad_target`, and `discover` attachments; attached to `<rabbi>/followers`). Left `demo`'s **42** posts untouched.
+  - Verified pre==post counts per rabbi (`9, 11, 22, 15, 10, 8, 9, 8, 12, 9`), total **155**, real `/v3/read` signing on video/short/audio transferred posts, and `prepare.face` **10/10** `avatar_url` resolution before removing the 10 `new-group*` groups and tombstoning all 88 `web10-social-group-identity` docs.
+- **Part 2 — follows:** Inserted **64** follow memberships (10 audience accounts × 4 + 6 poster accounts × 4): `yy-jacobson` 8, `paysach-krohn` 7, `joey-haber` 7, `meir-simcha-sperling` 7, `zecharia-wallerstein` 6, `daniel-glatstein` 6, `dovid-goldwasser` 6, `ephraim-shapiro` 6, `duvi-bensoussan` 6, `david-ashear` 5.
+- **Part 3 — reactions & audience comments:** Inserted **84** likes (60 across 10 audience accounts, 24 across 6 poster accounts; every account covers `audio`, `video`, `short`, and `text` across followed rabbis in `discover`) and **20** audience comments (6 verbatim + 14 composed, all unique, all on followed rabbis' posts).
+- **Part 4 — poster posts & answers:** Published **12** public `general` text posts (2 per poster, current timestamps, in `<poster>/followers` + `discover`) and **7** unique answer comments covering all 6 question posts (no self-answers).
+- **Post-run verified totals (real `/v3/query` + `/v3/read`):** **167** posts total (**165** in `discover`, 2 Sperling text posts only in `meir-simcha-sperling/followers`); `discover` surfaces: **Video 46, Shorts 56, Shiurim 120, Music 10, TextOnly 30** (pre-run was `46 / 56 / 120 / 10 / 18`; `+12` general text posts from Part 4). `comments=27`, `reactions=84`. Leftover `new-group*` contracts/posts/group-identity docs: `0 / 0 / 0`.
+- **Speakers surface:** `/people` (relabeled `Speakers` via `brand_nav_labels.people`) already defaults to **Profiles** (user accounts), not Groups (`?section=groups`), so no code change was required. It now displays the 10 rabbi person accounts alongside `demo`, `jacoby149`, and the 16 fan accounts (filtering exclusively to rabbis would require a code change).
+- **Remaining:** siyum lecture `98656` (awaits video duration cap raise), Shorts vertical-only rule / music thumbnails (separate blocks), and optional authenticated browser walk-through behind the Authelia gate.
 
 ## 28.12.2026 — deployed `d935bc5` (`6.83.1`, PR #1842 + #1868) social-only on VM 103
 

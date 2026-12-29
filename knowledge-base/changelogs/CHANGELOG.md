@@ -9,6 +9,15 @@ feat(appathon,social): add rich **web10 Social** embeds, bespoke `og-image.png` 
 fix(appathon): overhaul **2048** tile-merge animations and **Web10 Blocks** placement/line-clear feel (`appathon/games/2048/{engine,engine.test,game}.ts`, `appathon/games/2048/2048.css`, `appathon/games/web10-blocks/{game,sound}.ts`, `appathon/games/web10-blocks/web10-blocks.css`, `appathon/games/README.md`). Zero `api/` changes (D60).
 - **2048 (`games/2048/`)**: moved glaze colors, bevel shadows, and fonts onto `.tile-inner` so the entire ceramic tile scales on pop-in and merge instead of just the number; added `MergeEvent` metadata so both colliding source tiles glide together as `.tile-ghost` nodes before revealing the popped merged tile with a ceramic gleam ring; delayed newly spawned tiles until the slide nearly lands, flushed in-flight animations cleanly on rapid input/undo, and added subtle board recoil + score-pill bump (honoring `prefers-reduced-motion`).
 - **Web10 Blocks (`games/web10-blocks/`)**: removed the distracting clear-line preview glow and yellow lane bands while hovering/dragging so placement stays calm and clean; added tactile placement pop-settle + edge sparks, rippling color-matched line-clear bursts with tapered light sweeps, multi-line shockwave rings and brief micro-hitstop, damped physical spring board thump (replacing random shake), canvas floating callouts, animated score roll-up, staggered tray refills, and upgraded lacquer-click / harmonic marimba Web Audio chimes.
+6.92.1 || 28.12.2026
+docs(demo): record VM 103 conversion of the 10 rabbi groups to person accounts (`113` posts transferred with `posted_by='demo'` and copied MinIO avatars) and data-level fan layer (`64` follows, `84` likes, `27` comments, `12` poster text posts) in `whitelabel-demo/OPS-LOG.md`. Verified `167` total posts (`165` in `discover`), `Video 46 / Shorts 56 / Shiurim 120 / Music 10 / TextOnly 30`, `10/10` `prepare.face` avatars, `/v3/read` media signing, `0` leftover `new-group*` contracts/posts/identity docs, and sealed gate (`302`/`401`).
+
+6.92.0 || 28.12.2026
+feat(social): let a node's operator set up its content without a rebuild (`marketing/web10-social/src/{lib/socialSettings.ts,components/NodeSettings/ContentTab.tsx}`, `api/app/services/theme.py`).
+- **New Content tab in Node Settings:** choose the pages, their order and names, the content kinds authors pick from, and the upload limits. Changes apply the next time someone opens the app.
+- **How it is stored:** a generic `app_settings` entry in the node config, served by `GET /theme`. The node checks only its shape and size; each app validates its own fields (D60).
+- **Nothing saved means nothing changes.** `VITE_CONTENT_PROFILE` stays as the starting point for nodes that already use it.
+- This is the first of three stages of easier node setup. The import and the community seeding tool are not built.
 
 6.91.1 || 28.12.2026
 fix(social): show follower counts on other people's profiles, and accept videos up to 4 hours (`marketing/web10-social/src/{data/groups.ts,lib/mediaProcessing.ts}`).
