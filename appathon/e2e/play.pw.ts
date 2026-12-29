@@ -302,30 +302,55 @@ test('a signed-in player shares only new personal bests, automatically', async (
     if (el.__score === undefined) Object.defineProperty(el, 'textContent', { get: () => String(el.__score), set: () => undefined })
     el.__score = n
   }, score)
+  const setOver = (over: boolean) => page.evaluate((isOver) => {
+    const el = document.querySelector('#stack-result') as HTMLElement
+    el.hidden = !isOver
+  }, over)
   const wait = (ms: number) => page.clock.runFor(ms)
 
-  await show(800) // below the 1,000 already on the board: never written, toast hides
+  // Mid-game climbing must never save or pop a toast, even after waiting past the old settle window.
+  for (const live of [1100, 1300, 1500]) { await show(live); await wait(1600) }
   await wait(8000)
-  await page.waitForTimeout(200) // let the mocked board read answer
   expect(created).toEqual([])
   await expect(page.locator('#lb-toast')).toBeHidden()
 
-  for (const live of [1100, 1300, 1500]) { await show(live); await wait(1600) } // still climbing
+  // Below the 1,000 already on the board when round ends: never written, toast stays hidden.
+  await show(800)
+  await setOver(true)
+  await wait(1000)
+  await page.waitForTimeout(200)
   expect(created).toEqual([])
-  await expect(page.locator('#lb-toast')).toBeVisible()
-  await expect(page.locator('#lb-toast')).toContainText('New best · 1,500 pts')
-  await wait(8000) // settled
+  await expect(page.locator('#lb-toast')).toBeHidden()
+
+  // New round beats the board best and saves immediately when the round ends.
+  await setOver(false)
+  await wait(700)
+  await show(1500)
+  await wait(8000)
+  expect(created).toEqual([])
+  await expect(page.locator('#lb-toast')).toBeHidden()
+  await setOver(true)
+  await wait(1000)
   await expect.poll(() => created.length).toBe(1)
   expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'stack', score: 1500 } })
+  await expect(page.locator('#lb-toast')).toContainText('New best · 1,500 pts')
   await expect(page.locator('#lb-toast')).toContainText('Saved to leaderboard')
 
-  await show(1400) // worse than the new best
-  await wait(8000)
+  // Worse round never overwrites.
+  await setOver(false)
+  await wait(700)
+  await show(1400)
+  await setOver(true)
+  await wait(1000)
   await page.waitForTimeout(200)
   expect(created).toHaveLength(1)
 
+  // Higher finished round updates the leaderboard.
+  await setOver(false)
+  await wait(700)
   await show(2000)
-  await wait(8000)
+  await setOver(true)
+  await wait(1000)
   await expect.poll(() => created.length).toBe(2)
   expect(created[1]!.body.score).toBe(2000)
 })
@@ -348,7 +373,22 @@ test('an already-approved signed-in player auto-saves a new best even without op
     Object.defineProperty(el, 'textContent', { get: () => String(el.__score), set: () => undefined })
     el.__score = 40
   })
+  // Still playing: never saves or shows a toast mid-game.
   await page.clock.runFor(8000)
+  expect(created).toEqual([])
+  await expect(page.locator('#lb-toast')).toBeHidden()
+  // Paused overlay must not trigger saving either.
+  await page.evaluate(() => {
+    document.querySelector('#snake-overlay-title')!.textContent = 'Paused'
+    ;(document.querySelector('#snake-overlay') as HTMLElement).hidden = false
+  })
+  await page.clock.runFor(2000)
+  expect(created).toEqual([])
+  // Game over saves immediately.
+  await page.evaluate(() => {
+    document.querySelector('#snake-overlay-title')!.textContent = 'Ouch!'
+  })
+  await page.clock.runFor(1000)
   await expect.poll(() => created.length).toBe(1)
   expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'snake', mode: 'classic', score: 40 } })
   await expect(page.locator('#lb-toast')).toContainText('New best · Classic · 40 pts')
@@ -382,10 +422,17 @@ test('multi-mode games auto-share personal bests independently per mode', async 
     if (el.__score === undefined) Object.defineProperty(el, 'textContent', { get: () => String(el.__score), set: () => undefined })
     el.__score = n
   }, score)
+  const endRound = (title: string) => page.evaluate((t) => {
+    document.querySelector('#diggity-overlay-title')!.textContent = t
+    ;(document.querySelector('#diggity-overlay') as HTMLElement).hidden = false
+  }, title)
   const wait = (ms: number) => page.clock.runFor(ms)
 
   await show(500)
   await wait(8000)
+  expect(created).toEqual([])
+  await endRound('Chapter Complete!')
+  await wait(1000)
   await expect.poll(() => created.length).toBe(1)
   expect(created[0]).toMatchObject({ service: 'web10_game_scores', body: { game: 'diggity-run', score: 500, mode: 'read' } })
   expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'read'"))).toBe(true)
@@ -393,7 +440,8 @@ test('multi-mode games auto-share personal bests independently per mode', async 
   // Switch to run mode with a lower score than read (300 < 500): it must still share as run's best.
   await page.goto('/games/diggity-run/?mode=run')
   await show(300)
-  await wait(8000)
+  await endRound('Chapter Complete!')
+  await wait(1000)
   await expect.poll(() => created.length).toBe(2)
   expect(created[1]).toMatchObject({ service: 'web10_game_scores', body: { game: 'diggity-run', score: 300, mode: 'run' } })
   expect(seenSql.some((s) => s.includes("JSONExtractString(body, 'mode') = 'run'"))).toBe(true)
