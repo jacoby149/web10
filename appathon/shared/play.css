@@ -33,6 +33,31 @@ button:disabled { cursor: default; }
   gap: 8px;
   padding: max(6px, env(safe-area-inset-top)) 12px 6px;
 }
+@media (max-width: 480px) {
+  .bar {
+    gap: 5px;
+    padding-inline: 8px;
+  }
+  .bar .brand {
+    font-size: 11px;
+  }
+  .bar .actions {
+    gap: 1px;
+    padding: 2px;
+  }
+  .bar .icon {
+    width: 28px;
+    height: 30px;
+  }
+  .bar .icon svg {
+    width: 18px;
+    height: 18px;
+  }
+  .bar .actions .w10-acc-root {
+    margin-left: 1px;
+    padding-left: 4px;
+  }
+}
 .brand {
   display: inline-flex;
   min-height: 44px;
