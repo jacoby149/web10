@@ -3,6 +3,7 @@ import { Search } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStore } from '@/components/StoreLayout'
+import { StatsBand } from '@/components/StatsBand'
 import { AppArt, AppGrid, GridSkeleton, LoadError, Shelf, ToolCard, TopicTiles } from '@/components/StoreParts'
 import { trackFunnel } from '@/lib/analytics'
 import { FEATURED, PLAY_LIMIT, PLAY_SHELF, searchApps, SOCIAL, storePath, type StoreApp } from '@/lib/store'
@@ -136,6 +137,8 @@ export default function AppStore() {
           </>
         )}
       </div>
+
+      <StatsBand variant="store" />
 
       <section aria-label="The web10 Revolution" className="store-band px-6 py-16 text-center sm:py-20">
         <h2 className="font-classic-display text-4xl uppercase leading-tight tracking-tight sm:text-6xl">

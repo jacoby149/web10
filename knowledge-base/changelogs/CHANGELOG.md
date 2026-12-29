@@ -1,3 +1,8 @@
+6.94.2 || 29.12.2026
+feat(marketing): add the live **network statistics band** to the App Store home page and re-encode store game covers without chroma blur (`marketing/marketing-ui/src/{components/StatsBand.tsx,pages/{AppStore,Revolution}.tsx,components/AppStore.test.tsx}`, `marketing/marketing-ui/public/store/{worlds,paintball,quest}.webp`). Zero `api/` changes (D60).
+- Extracted `StatsBand` from `Revolution.tsx` into `components/StatsBand.tsx` (`variant="store" | "classic"`) so `/` shows `users`, `apps in the store`, `total app visits`, and `data liberated` right above the Revolution callout with zero duplicate code. `/revolution` is unchanged.
+- Re-encoded `worlds.webp` (`1440×810`, q94), `paintball.webp` (`1440×660`, q92), and `quest.webp` (lossless pixel art, `6.7 KB`) from the original PNG captures.
+
 6.94.1 || 29.12.2026
 fix(marketing): use the sharp transparent source artwork for the **web10 social** hero banner, thumbnails, and product page (`marketing/marketing-ui/public/store/social.png`, `marketing/marketing-ui/src/{lib/store.ts,components/StoreParts.tsx}`). Zero `api/` changes (D60).
 - Replaced the stretched 512×512 `social-conversation-pair.png` icon on the store hero with a clean crop of the 1024×1024 transparent original (no yellow-edge artifact, zero compression blur, seamless over `#0467f2`).
