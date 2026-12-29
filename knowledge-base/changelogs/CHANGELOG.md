@@ -1,3 +1,8 @@
+6.99.0 || 29.12.2026
+feat(node): let a connected assistant store files for you, and keep a private record of what it did (`api/app/v3/endpoints/{groups,media,documents,contracts}.py`).
+- **Storage:** it can create a private group for data you approved, and upload files when you approved that. It cannot create public or shared groups.
+- **Record:** each document it creates, changes or deletes is noted with the app's name for one year. Only you can read it, at `/v3/app-contracts/activity`. There is no screen for it yet.
+
 6.97.0 || 29.12.2026
 feat(node): an assistant can sign in to a node on its own, with your approval (`api/app/v3/endpoints/oauth.py`, `api/app/endpoints/oauth_metadata.py`, `api/app/v3/services/clickhouse.py`).
 - **Works with standard clients:** sign-in discovery, self-registration, PKCE and form-encoded token requests, as MCP clients expect.
