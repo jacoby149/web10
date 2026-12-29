@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { getV3Client } from './v3';
+import { followersGroupId } from './groups';
+import { isAssumedAccount } from '@/lib/identityKind';
 import { invalidateMediaRecovery } from '@web10/discover/media-recovery';
 
 const listeners = new Set<() => void>();
@@ -30,7 +32,7 @@ export function selectActingAuthor(author?: string) {
   sessionStorage.setItem(key, author || '');
   try { localStorage.setItem(key, author || ''); }
   catch { console.warn('[social-identity] remembered preference unavailable; keeping tab selection'); }
-  console.log('[social-identity] selection changed', { group: !!author });
+  console.log('[social-identity] selection changed', { kind: !author ? 'personal' : isAssumedAccount(author) ? 'account' : 'group' });
   for (const listener of listeners) listener();
 }
 
@@ -48,7 +50,16 @@ export function matchesActingAuthor(key: string | undefined, username: string, a
   return !!key && !key.includes('/groups/') && key.split('/').pop() === username;
 }
 
+/** Pass this as `author_as` when changing `key`'s document: a group always, an
+ *  account only while it is the selected identity. The node checks the grant. */
+export function mutationAuthor(key: string | undefined): string | undefined {
+  if (key?.includes('/groups/')) return key;
+  return isAssumedAccount(key) && getActingAuthor() === key ? key : undefined;
+}
+
 export async function actingPostGroups(author: string): Promise<string[]> {
+  // An account publishes where its own posts live; a group, where it belongs.
+  if (isAssumedAccount(author)) return [followersGroupId(author)];
   const groups = await getV3Client().getMyGroups({ author_as: author, service: 'posts' });
   // The delegated lookup checks current create authority even with no memberships.
   return [...new Set([author, ...groups.map((group) => group.group_id)])];

@@ -6,13 +6,35 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — operator identity grant live on VM 103
+
+**The standing model (older entries describe the group structure, now gone):**
+
+- The ten rabbis are person accounts: `yy-jacobson`, `paysach-krohn`, `zecharia-wallerstein`, `joey-haber`, `daniel-glatstein`, `david-ashear`, `dovid-goldwasser`, `ephraim-shapiro`, `meir-simcha-sperling`, `duvi-bensoussan`. Each authors his own posts. The rabbi groups are removed and are not recreated.
+- `demo` is the node's operator account. The fan accounts are ordinary accounts.
+- New rabbi content is authored by the rabbi's account. The operator reaches it from `demo` through the identity switcher, not a separate sign-in and not a group.
+
+**Change:** deployed `api` and `social` from `c75889c42`, then gave `demo` the grant for `posts`, `comments`, `reactions` and following. No other account holds it. Database backup `pre-identity-grant-20261228.zip`; images tagged `pre-identity-grant`.
+
+**Checked in a browser over an SSH tunnel, with signed session tokens rather than the gate and passwords:**
+
+- `demo` sees 27 accounts in the admin list, including `yy-jacobson` and `moshe-b`.
+- As `yy-jacobson`: a post showed as Rabbi YY Jacobson with `posted_by` `demo`. Edited, then deleted.
+- As `moshe-b`: a like was recorded under `moshe-b` with `posted_by` `demo`; a follow of Haber was recorded for `moshe-b` only. Both undone.
+- Signed in as `moshe-b`: no admin list and no create action.
+- Grant removed: the admin list disappeared. Restored: it came back.
+- Created a test account with a photo. It appeared in the directory and admin list, posted with `posted_by` `demo`, and signed in with its real password. Post and account deleted.
+- Counts before and after: 189 posts, 91 comments, 453 reactions, 28 accounts. The 22 posts above the last entry's 167 are shorts posted separately that evening.
+
+**Profile and playback checks:** profile pages, speaker cards and "View more people" all worked. Follower counts were missing because all 27 followers groups had hidden member lists; set to public. Video, shiur audio, music and a portrait short all played, so the earlier playback failure was that session, not the author transfer.
+
 ## 28.12.2026 — seeded interaction, re-dated fan posts and portrait-only Shorts on VM 103
 
 Follows the rabbi conversion and fan-layer run (PR #1888). All fan accounts, comments and reactions on this node are seeded demo content, not real users.
 
 - **Before:** 27 comments on 26 posts; 84 reactions on 61 posts; the 12 fan posts all dated 28.12 23:45 – 29.12 00:29 UTC.
 - **Data (149 documents re-versioned, 433 inserted):** fan posts spread over 15–28.12, at most two a day, each author's pair at least two days apart. Existing comments kept word for word and re-dated; 64 comments and 369 reactions added. After: 91 comments on 75 posts, 453 reactions on 159 posts. Every item is dated after its post and no later than 28.12 23:59 UTC; comments avoid Shabbos.
-- **Reaction counts:** derived from a SHA-256 of the post id. Wallerstein, Jacobson, Sperling and Daily Dose posts get 3–9, other rabbi media 2–3, `demo` media 2–3, fan posts 1–4; eleven Dec 17–28 posts have fixed values so the default Balanced feed interleaves.
+- **Reaction counts:** derived from a SHA-256 of the post id. Wallerstein, Jacobson, Sperling and Daily Dose posts get 3–9, other rabbi media 2–3, `demo` media 2–3, fan posts 1–4; twelve Dec 17–28 posts have fixed values so the default Balanced feed interleaves.
 - **Stay under 500 reactions:** Discover, Video and Watch count likes from one read capped at 500, so older posts would undercount past that.
 - **File audit:** `ffprobe` on all 102 video files found 0 mismatches with stored width, height or duration, and no portrait or square video. The four lectures reported missing from Video (`126375`, `134905`, `286841`, `120824`) had correct data. Removed the stale `short` tag from 26 landscape posts; no other rabbi post field changed.
 - **Deploy:** social only, from `86e2115b3`. Front proxy restarted. Gate still `302`/`401`; production `200`.

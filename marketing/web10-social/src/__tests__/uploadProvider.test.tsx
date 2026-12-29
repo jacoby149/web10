@@ -17,15 +17,15 @@ vi.mock('web10-npm', async importOriginal => ({
 }));
 vi.mock('@/data/groups', () => ({ ensureCloseFriends: vi.fn(), ensureFollowers: vi.fn(), getDiscoverGroupId: () => 'discover' }));
 vi.mock('@/data/posts', () => ({ determinePostGroups: () => ['followers', 'discover'] }));
-vi.mock('@/data/actingIdentity', () => ({ actingPostGroups: async () => ['team'] }));
+vi.mock('@/data/actingIdentity', () => ({ actingPostGroups: async () => ['n/groups/team'] }));
 vi.mock('@/lib/resumableTransfer', () => ({ resumableTransfer: () => ({ run: fake.run, stop: fake.stop }) }));
 vi.mock('@/components/shared/Toast', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 let queue: NonNullable<ReturnType<typeof useUploads>>;
 function Probe() { queue = useUploads()!; return null; }
 const owner = { node: API_ORIGIN, provider: 'node', username: 'alice' };
-const draft = (): MediaPostDraft => ({ title: 'A complete film', text: 'Original text', visibility: 'public', authorAs: 'team',
-  authorLabel: 'Movie club', groups: ['team'], markAsMusic: false,
+const draft = (): MediaPostDraft => ({ title: 'A complete film', text: 'Original text', visibility: 'public', authorAs: 'n/groups/team',
+  authorLabel: 'Movie club', groups: ['n/groups/team'], markAsMusic: false,
   media: [{ file: new File(['film'], 'movie.mp4', { type: 'video/mp4' }), width: 640, height: 480, duration: 5514, altText: '' }] });
 function mount() {
   return render(<MemoryRouter><ComposerProvider><UploadProvider sessionKey="session"><Probe /></UploadProvider></ComposerProvider></MemoryRouter>);
@@ -77,7 +77,7 @@ describe('real queue orchestration with IndexedDB and HTTP adapter (byte engine 
     view.unmount(); phase = 'done';
     mount();
     await waitFor(() => expect(queue.tasks[0]?.phase).toBe('published'));
-    expect(fake.nudge).toHaveBeenCalledExactlyOnceWith({ username: 'bob', provider: 'node' }, { type: 'post_mention', from: 'team', ref_doc_id: 'post-id' });
+    expect(fake.nudge).toHaveBeenCalledExactlyOnceWith({ username: 'bob', provider: 'node' }, { type: 'post_mention', from: 'n/groups/team', ref_doc_id: 'post-id' });
   });
 
   // The doc tags are the machine's vocabulary and they ADD (shorts.md +
@@ -109,12 +109,12 @@ describe('real queue orchestration with IndexedDB and HTTP adapter (byte engine 
     await waitFor(() => expect(queue.tasks[0]?.phase).toBe('processing'));
     expect(fake.run).toHaveBeenCalledTimes(1);
     const create = requests.find(item => item.path.endsWith('/deferred/create'))!;
-    expect(create.body.intent).toMatchObject({ author_as: 'team', groups: ['team', 'discover'], body: { text: 'Original text', media_refs: ['media-id'], location: { name: 'Film Center' } } });
+    expect(create.body.intent).toMatchObject({ author_as: 'n/groups/team', groups: ['n/groups/team', 'discover'], body: { text: 'Original text', media_refs: ['media-id'], location: { name: 'Film Center' } } });
     expect((await loadUploads(owner))[0]).toMatchObject({ phase: 'processing', deferred_admitted: true, media_doc_id: 'media-id', draft: { locationName: 'Film Center' } });
     view.unmount(); phase = 'done';
     mount();
     await waitFor(() => expect(queue.tasks[0]?.phase).toBe('published'));
-    expect(queue.tasks[0].postPath).toBe('/groups/team/p/post-id');
+    expect(queue.tasks[0].postPath).toBe('/groups/n%2Fgroups%2Fteam/p/post-id');
     expect(fake.run).toHaveBeenCalledTimes(1);
     expect(requests.filter(item => item.path.endsWith('/deferred/create'))).toHaveLength(1);
   });
