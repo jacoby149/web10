@@ -1,3 +1,8 @@
+6.88.1 || 28.12.2026
+fix(appathon): defer **New best** leaderboard saves and toasts until after a round ends across all score games (`appathon/shared/leaderboard.ts`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+- Added `isOver` round-end detection to every score game in `GAMES` (ignoring pause/start overlays on Snake, Tetris, Brick Breaker, Diggity Run, Math Run, and web10 paintball).
+- Skips auto-share polling/toasts during active play and while paused; immediately flushes and shows the toast when the round ends. Leaving or hiding the tab (`visibilitychange`/`pagehide`) still saves silently without flashing a mid-game toast.
+
 6.89.0 || 28.12.2026
 feat(appathon): **web10 Math** can mark a finished sheet on the student's own device (`appathon/learning/sheets/{answer,reader,reader.worker,app,progress,subject}.ts`). Zero `api/` changes (D60).
 - **Mark it for me**: after **I'm done**, LFM3-VL-2B reads each answer in the browser and code compares it with the key. What does not match is marked with what was read beside it, and a person can change any mark. After a correction only the redone questions are read again.

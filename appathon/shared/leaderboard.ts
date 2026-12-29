@@ -46,7 +46,21 @@ export interface GameScoreConfig {
   direction: 'desc' | 'asc'
   modes?: readonly ScoreModeOption[]
   currentMode?: () => string
+  /** When provided, auto-share waits until the round ends (never pops/saves mid-game). */
+  isOver?: () => boolean
   read: () => GameReading | null
+}
+
+const visible = (selector: string): boolean => {
+  if (typeof document === 'undefined') return false
+  const el = document.querySelector<HTMLElement>(selector)
+  return Boolean(el && !el.hidden)
+}
+
+const overlayEnded = (overlaySel: string, titleSel: string, ignoreTitles: RegExp): boolean => {
+  if (!visible(overlaySel)) return false
+  const title = (document.querySelector(titleSel)?.textContent ?? '').trim()
+  return Boolean(title) && !ignoreTitles.test(title)
 }
 
 function intFrom(selector: string, pattern?: RegExp): number | null {
@@ -146,6 +160,7 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'snake', label: 'Snake', unit: 'pts', direction: 'desc',
     modes: [{ id: 'classic', label: 'Classic' }, { id: 'bonus', label: 'Bonus' }],
     currentMode: snakeMode,
+    isOver: () => overlayEnded('#snake-overlay', '#snake-overlay-title', /^paused$/i),
     read: () => {
       const score = intFrom('#snake-score')
       return score !== null && score > 0 ? { score, mode: snakeMode() } : null
@@ -153,16 +168,19 @@ export const GAMES: Record<string, GameScoreConfig> = {
   },
   tetris: {
     slug: 'tetris', label: 'Tetris', unit: 'pts', direction: 'desc',
+    isOver: () => overlayEnded('#tetris-overlay', '#tetris-overlay-title', /^paused$/i),
     read: () => { const score = intFrom('#tetris-score'); return score !== null && score > 0 ? { score } : null },
   },
   'brick-breaker': {
     slug: 'brick-breaker', label: 'Brick Breaker', unit: 'pts', direction: 'desc',
+    isOver: () => overlayEnded('#breaker-overlay', '#breaker-overlay-title', /^paused$/i),
     read: () => { const score = intFrom('#breaker-score'); return score !== null && score > 0 ? { score } : null },
   },
   'bubble-shooter': {
     slug: 'bubble-shooter', label: 'Bubble Shooter', unit: 'pts', direction: 'desc',
     modes: [{ id: 'ceiling', label: 'Ceiling' }, { id: 'waves', label: 'Waves' }],
     currentMode: bubbleShooterMode,
+    isOver: () => visible('#result'),
     read: () => {
       const score = intFrom('#score-value')
       return score !== null && score > 0 ? { score, mode: bubbleShooterMode() } : null
@@ -172,6 +190,7 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'diggity-run', label: 'Diggity Run', unit: 'pts', direction: 'desc',
     modes: [{ id: 'run', label: 'Run' }, { id: 'read', label: 'Read' }],
     currentMode: diggityMode,
+    isOver: () => overlayEnded('#diggity-overlay', '#diggity-overlay-title', /^(diggity run|paused)$/i),
     read: () => {
       const score = intFrom('#diggity-score')
       return score !== null && score > 0 ? { score, mode: diggityMode() } : null
@@ -181,6 +200,7 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'math-run', label: 'Math Run', unit: 'pts', direction: 'desc',
     modes: MATH_RUN_MODES,
     currentMode: mathRunMode,
+    isOver: () => overlayEnded('#math-overlay', '#math-overlay-title', /^(math run|paused)$/i),
     read: () => {
       const score = intFrom('#math-score')
       return score !== null && score > 0 ? { score, mode: mathRunMode() } : null
@@ -190,6 +210,7 @@ export const GAMES: Record<string, GameScoreConfig> = {
     slug: 'solitaire', label: 'Solitaire', unit: 'pts', direction: 'desc',
     modes: [{ id: 'draw-1', label: 'Draw 1' }, { id: 'draw-3', label: 'Draw 3' }],
     currentMode: solitaireMode,
+    isOver: () => visible('#solitaire-won'),
     read: () => {
       const score = intFrom('#solitaire-score')
       return score !== null && score > 0 ? { score, mode: solitaireMode() } : null
@@ -203,6 +224,7 @@ export const GAMES: Record<string, GameScoreConfig> = {
       { id: '4-suit', label: '4 Suits' },
     ],
     currentMode: spiderMode,
+    isOver: () => visible('#spider-won'),
     read: () => {
       const moves = intFrom('#spider-moves')
       if (moves === null || moves <= 0) return null
@@ -238,12 +260,14 @@ export const GAMES: Record<string, GameScoreConfig> = {
   },
   'sky-flap': {
     slug: 'sky-flap', label: 'Sky Flap', unit: 'pts', direction: 'desc',
+    isOver: () => visible('#sky-flap-result'),
     read: () => { const score = intFrom('#sky-flap-score'); return score !== null && score > 0 ? { score } : null },
   },
   '2048': {
     slug: '2048', label: '2048', unit: 'pts', direction: 'desc',
     modes: [{ id: '4x4', label: '4×4' }, { id: '5x5', label: '5×5' }],
     currentMode: g2048Mode,
+    isOver: () => visible('#g2048-overlay'),
     read: () => {
       const el = document.querySelector<HTMLElement>('#g2048-score')
       if (el?.dataset.ranked === 'false') return null
@@ -253,15 +277,18 @@ export const GAMES: Record<string, GameScoreConfig> = {
   },
   stack: {
     slug: 'stack', label: 'Stack', unit: 'pts', direction: 'desc',
+    isOver: () => visible('#stack-result'),
     read: () => { const score = intFrom('#stack-score'); return score !== null && score > 0 ? { score } : null },
   },
   'web10-blocks': {
     // Existing scores are stored under this id, so it outlives the rename.
     slug: 'block-blast', label: 'Web10 Blocks', unit: 'pts', direction: 'desc',
+    isOver: () => visible('#bb-overlay'),
     read: () => { const score = intFrom('#blocks-score'); return score !== null && score > 0 ? { score } : null },
   },
   'web10-paintball': {
     slug: 'web10-paintball', label: 'web10 paintball', unit: 'pts', direction: 'desc',
+    isOver: () => !visible('#paused') && overlayEnded('#scores', '#scores-title', /^scores$/i),
     read: () => { const score = intFrom('#rank', /·\s*(\d+)/); return score !== null && score > 0 ? { score } : null },
   },
 }
@@ -494,6 +521,7 @@ export function initLeaderboard(): void {
   let toastHideTimer: number | null = null
   let toastFadeTimer: number | null = null
   let toastLive = false
+  let suppressToast = false
   let checkedCookieToken: string | null = null
 
   function clearToastTimers(): void {
@@ -528,6 +556,7 @@ export function initLeaderboard(): void {
   }
 
   function updateToast(mode: string | undefined, state: ShareState): void {
+    if (suppressToast) return
     if (state.kind === 'waiting') toastLive = true
     if (!toastLive) return
     if (state.kind === 'not-better') { hideToast(); return }
@@ -616,14 +645,15 @@ export function initLeaderboard(): void {
     return entry
   }
 
-  function pollAll(): void {
+  function pollAll(force = false): void {
+    if (!force && game!.isOver && !game!.isOver()) return
     const reading = game!.read()
     if (!reading) return
     getShare(reading.mode).poll()
   }
 
-  async function flushAll(): Promise<void> {
-    pollAll()
+  async function flushAll(force = false): Promise<void> {
+    pollAll(force)
     await Promise.all([...shares.values()].map((s) => s.flush()))
   }
 
@@ -1067,10 +1097,28 @@ export function initLeaderboard(): void {
     else updateSaveBar(loadedSdk?.client ?? null)
   })
 
-  // Watching the score is a DOM read, not a network call: the board is only
-  // contacted when a new personal best has settled (see auto-share.ts).
-  window.setInterval(() => { if (!document.hidden) pollAll() }, 1500)
-  const flushNow = (): void => { void flushAll() }
+  // Watching the score is a DOM read, not a network call. For games with a
+  // round-end screen (`isOver`), keep gameplay distraction-free and save/toast
+  // only once the round finishes (or silently if the player leaves mid-run).
+  let wasOver = false
+  window.setInterval(() => {
+    if (document.hidden) return
+    const ended = game.isOver ? game.isOver() : true
+    if (ended) {
+      if (game.isOver && !wasOver) {
+        wasOver = true
+        void flushAll()
+        return
+      }
+      pollAll()
+    } else {
+      wasOver = false
+    }
+  }, 600)
+  const flushNow = (): void => {
+    suppressToast = true
+    void flushAll(true).finally(() => { suppressToast = false })
+  }
   document.addEventListener('visibilitychange', () => { if (document.hidden) flushNow() })
   window.addEventListener('pagehide', flushNow)
   syncFromUrl()
