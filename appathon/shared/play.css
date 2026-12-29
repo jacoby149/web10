@@ -24,6 +24,8 @@ button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .bar {
+  position: relative;
+  z-index: 120;
   display: grid;
   flex: none;
   grid-template-columns: auto 1fr auto;

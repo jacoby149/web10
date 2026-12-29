@@ -1,3 +1,6 @@
+6.86.5 || 28.12.2026
+fix(appathon): portal the shared web10 account menu to `document.body` and raise `.bar` stacking order so it always renders above game canvases/controls and never clips off-screen on mobile (`appathon/shared/{account.ts,account.css,play.css}`, `appathon/art/{art-toys/art-toys.css,voxel-painter/voxel-painter.css}`, `appathon/games/{web10-paintball/paintball.css,web10-worlds/web10-worlds.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+
 6.86.4 || 28.12.2026
 fix(appathon): eliminate the **Web10 Blocks** drag double-image, scale mismatch, overhang, and stuck-ghost glitches (`appathon/games/web10-blocks/{game.ts,web10-blocks.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - **No double-image / overhang**: hid the floating `#bb-ghost` while hovering a valid snapped board cell so only the canvas renders the piece (snapped cleanly to the exact grid cell at `0.9` alpha with subtle glow).

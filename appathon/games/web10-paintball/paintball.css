@@ -23,7 +23,7 @@
 }
 .panel, dialog { --focus: #d81f52; }
 #stage { position: fixed; z-index: 0; inset: 0; width: 100%; height: 100%; outline: 0; touch-action: none; }
-.bar, .screen, .hud { position: relative; z-index: 2; }
+.screen, .hud { position: relative; z-index: 2; }
 .bar { pointer-events: none; background: linear-gradient(180deg, rgb(29 23 48 / 0.36), transparent); text-shadow: 0 1px 4px rgb(20 12 40 / 0.72); }
 .bar > * , .bar .icon { pointer-events: auto; }
 .bar .actions { grid-column: 3; }

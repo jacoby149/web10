@@ -147,10 +147,10 @@
 /* ── Popover card ── */
 
 .w10-acc-panel {
-  position: absolute;
+  position: fixed;
   z-index: 9995;
-  top: calc(100% + 8px);
-  right: 0;
+  top: 56px;
+  right: 12px;
   display: flex;
   width: min(340px, calc(100vw - 24px));
   max-height: min(640px, calc(100dvh - 76px));
@@ -166,6 +166,7 @@
   font-weight: 400;
   letter-spacing: normal;
   text-align: left;
+  text-shadow: none;
   text-transform: none;
   -webkit-user-select: text;
   user-select: text;
