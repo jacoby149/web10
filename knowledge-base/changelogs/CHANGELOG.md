@@ -1,13 +1,20 @@
-6.95.0 || 29.12.2026
+6.96.0 || 29.12.2026
 feat(node): `ADMIN_ACT_AS_ANYONE` decides whether a node allows acting as other accounts (`api/app/settings.py`, `api/app/v3/services/identities.py`).
 - **Off by default**, so web10.app never allows it, even if an account holds the identity grant.
 - **Demo nodes set it to `true`.** Add it to the TorahAnytime demo's env file before deploying this version, or the `demo` account loses its account switcher until it is set.
 
 6.94.3 || 29.12.2026
+6.95.1 || 29.12.2026
 fix(node): stop a connected app's token from acting as the whole account (`api/app/v3/endpoints/auth_helper.py`, `api/app/services/auth.py`).
 - **The hole:** an approved assistant could change your recovery email or phone, use admin settings if you are an admin, approve other apps, and manage your groups.
 - **Now:** its token is refused everywhere except documents, queries, resumable uploads, your group list and the people directory, where your approved permissions limit it. Disconnecting works on the next request.
 - First step of connecting assistants such as Muse. Plan and decisions: `knowledge-base/strategy/assistant-connections.md` (D129).
+
+6.95.0 || 29.12.2026
+feat(marketing): add the live **network statistics band** to the App Store home page and re-encode store game covers without chroma blur (`marketing/marketing-ui/src/{components/StatsBand.tsx,pages/{AppStore,Revolution}.tsx,components/AppStore.test.tsx}`, `marketing/marketing-ui/public/store/{worlds,paintball,quest}.webp`). Zero `api/` changes (D60).
+- Extracted `StatsBand` from `Revolution.tsx` into `components/StatsBand.tsx` (`variant="store" | "classic"`) so `/` shows `users`, `apps in the store`, `total app visits`, and `data liberated` right above the Revolution callout with zero duplicate code. `/revolution` is unchanged.
+- Re-encoded `worlds.webp` (`1440×810`, q94), `paintball.webp` (`1440×660`, q92), and `quest.webp` (lossless pixel art, `6.7 KB`) from the original PNG captures.
+- Capitalized **Read Why** on the Revolution callout and added `ScrollToTop` on route changes (`App.tsx`) so clicking it (or any store/nav link) lands at the top of the destination page.
 
 6.94.2 || 29.12.2026
 feat(drive): credit **ArtCraft** and note the **WebAssembly port** across every **web10 Drive** screen (`appathon/drive/src/{ui/ArtCraftCredit.tsx,ui/FileScreen.tsx,ui/Embed.tsx,editors/CraftEditor.tsx,App.tsx,route.ts,styles.css,drive.test.ts}`). Zero `api/` changes (D60).
