@@ -281,6 +281,17 @@
   transform: translateY(0);
 }
 
+.lb-toast.is-open[data-actionable="true"] {
+  border-color: #0467f2;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.lb-toast.is-open[data-actionable="true"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 32px rgb(4 103 242 / 0.34);
+}
+
 .lb-toast-badge {
   display: grid;
   width: 28px;
