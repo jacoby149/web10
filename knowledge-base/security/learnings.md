@@ -49,7 +49,7 @@ came out of building it, each pinned in `api/tests/test_identity_grant.py`:
 - **New node tables need `RAW_TABLES`** in `safe_query.py` and `RESERVED` in
   `service_names.py`, or app queries can name them.
 
-Independent review is still open.
+Independent review is still open; see the security record.
 ### 2026-12-25: Pinned-ad enrichment must filter correlated `(doc_id, group_id)` hide history
 
 At the API -> ClickHouse boundary, `resolve_pinned_ads` ranked current
