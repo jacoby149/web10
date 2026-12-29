@@ -7,9 +7,6 @@ on:
       - api/**
       - ui/**
       - sdk/**
-      - mcp/**
-      - appathon/drive/src/**
-      - appathon/ink/src/**
       - marketing/marketing-ui/**
       - marketing/web10-social/**
       - .github/workflows/docker.yml
@@ -40,10 +37,6 @@ jobs:
             context: sdk
           - name: rtc
             context: api/rtc
-          - name: mcp
-            context: .
-            dockerfile: mcp/Dockerfile
-            hashPath: mcp
           - name: marketing-ui
             # Repo-root context so the Dockerfile can COPY CHANGELOG.md + .git
             # (build-status.sh bakes status.json from them). Cache key stays

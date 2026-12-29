@@ -205,24 +205,6 @@ services:
         aliases:
           - ${STACK}-social
 
-  # Assistant tools. Off unless the stack sets COMPOSE_PROFILES=mcp and MCP_ORIGIN.
-  mcp:
-    profiles: ["mcp"]
-    build:
-      context: ..
-      dockerfile: mcp/Dockerfile
-    environment:
-      API_ORIGIN: ${API_ORIGIN}
-      MCP_ORIGIN: ${MCP_ORIGIN:-}
-      DRIVE_ORIGIN: ${DRIVE_ORIGIN:-}
-      INK_ORIGIN: ${INK_ORIGIN:-}
-      SOCIAL_ORIGIN: ${SOCIAL_ORIGIN:-}
-    restart: unless-stopped
-    networks:
-      proxy:
-        aliases:
-          - ${STACK}-mcp
-
   marketing-ui:
     build:
       # Repo-root context so build-status.sh can read the live CHANGELOG.md

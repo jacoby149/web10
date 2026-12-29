@@ -36,13 +36,6 @@ def _is_authenticator_origin(request: Request) -> bool:
     return host in settings.CORS_SERVICE_MANAGERS
 
 
-def _named(rows: list[dict]) -> list[dict]:
-    """Add each connected app's own name; browser apps have only an address."""
-    ids = {r["client_id"] for r in rows if r.get("client_id")}
-    names = {i: (ch.get_oauth_client(i) or {}).get("client_name", "") for i in ids}
-    return [{**r, "client_name": names[r["client_id"]]} if r.get("client_id") else r for r in rows]
-
-
 @router.post("/add")
 def add_app_contract(request: Request, data: AddAppContract):
     """Add an app contract (one per app, permissions is JSON).
@@ -64,13 +57,11 @@ def add_app_contract(request: Request, data: AddAppContract):
 def get_app_contracts(data: TokenOnly):
     """Get active app contracts."""
     user = _contract_principal(data)
-    return _named(ch.get_app_contracts(user))
-
-
-@router.post("/activity")
-def get_app_activity(data: TokenOnly):
-    """The last 100 things connected apps did as the caller."""
-    return _named(ch.list_app_actions(_contract_principal(data), 100))
+    contracts = ch.get_app_contracts(user)
+    for contract in contracts:
+        if contract.get("client_id"):
+            contract["client_name"] = (ch.get_oauth_client(contract["client_id"]) or {}).get("client_name", "")
+    return contracts
 
 
 @router.post("/revoke")

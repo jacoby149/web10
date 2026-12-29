@@ -252,16 +252,6 @@ export class DriveStore {
     return this.addVersion(file, payload, blob, init.copied_from ? 'Copied' : 'Created')
   }
 
-  /** A file whose bytes were already sent to an upload address from this account. */
-  async adoptUpload(
-    init: { app: string; title: string; ext: string; folder: string | null }, objectKey: string, mime: string, size: number,
-  ): Promise<DriveFile> {
-    if (!objectKey.startsWith(`${this.need().username}/`)) throw new Error('That upload does not belong to this account.')
-    if (size > MAX_FILE_BYTES) throw new Error('This file is over the 200 MB limit.')
-    const file = await this.createRecord({ kind: 'file', ...init })
-    return this.addVersion(file, { mime }, { type: 'minio', value: objectKey }, 'Created', size)
-  }
-
   /** For editors that produce their own first file; nothing is stored until they save. */
   async createEmpty(init: { app: string; title: string; ext: string; folder: string | null }): Promise<DriveFile> {
     return this.createRecord({ kind: 'file', ...init })

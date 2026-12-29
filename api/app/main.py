@@ -70,7 +70,6 @@ def _start_hls_workers():
     ch.ensure_users_domain_schema()
     ch.ensure_external_identities_schema()
     ch.ensure_account_properties_schema()
-    ch.ensure_app_actions_schema()
     from app.services import product_analytics
 
     product_analytics.start_workers()

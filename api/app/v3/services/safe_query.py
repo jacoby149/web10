@@ -95,7 +95,6 @@ RAW_TABLES = frozenset(
         "moderation_flags",
         "node_config",
         "account_properties",
-        "app_actions",
     }
 )
 

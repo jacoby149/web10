@@ -11,7 +11,7 @@ RESERVED = frozenset(
         "documents doc_groups group_contracts group_members group_join_requests group_hidden_docs "
         "banned_users user_blacklist group_blacklist user_group_sharing app_contracts "
         "provider_service_contracts service_contracts users moderation_flags node_config "
-        "group_meta memberships group account_properties app_actions"
+        "group_meta memberships group account_properties"
     ).split()
 )
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}", re.ASCII)

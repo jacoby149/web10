@@ -155,18 +155,6 @@ def provider_of(data) -> str | None:
     return decode_token(data.token, private_key=False).provider
 
 
-def app_user(data, service: str, operation: str) -> str:
-    """The person, or their connected app when its contract covers the action."""
-    username = user(data, delegated=True)
-    client_id = client_id_of(data)
-    if client_id:
-        from app.v3.services import clickhouse as ch
-
-        if not ch.has_permission(username, "", service, operation, client_id=client_id):
-            raise HTTPException(status_code=403, detail=f"No app contract for {client_id} to {operation} on {service}")
-    return username
-
-
 def user_or_anon(data) -> str:
     """Extract username from JWT, or 'anon' when there is no token.
 

@@ -188,7 +188,7 @@ def test_unknown_accounts_and_foreign_principals_are_refused(node):
 
 
 def test_the_property_table_is_closed_to_app_queries():
-    assert {"account_properties", "app_actions"} <= RAW_TABLES
+    assert "account_properties" in RAW_TABLES
 
 
 def test_a_stored_grant_does_nothing_unless_the_node_is_a_demo(node, monkeypatch):
