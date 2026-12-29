@@ -26,7 +26,7 @@ describe('students', () => {
     const ana = addStudent('Ana')
     save(subject, ref, { ...newWork(1), ms: 5 })
     const ben = addStudent(' Ben ')
-    expect(currentStudent()).toEqual({ id: ben.id, name: 'Ben' })
+    expect(currentStudent()).toMatchObject({ id: ben.id, name: 'Ben' })
     expect(load(subject, ref)).toBeNull()
     chooseStudent(ana.id)
     expect(load(subject, ref)?.ms).toBe(5)

@@ -21,11 +21,11 @@ adult marks what is wrong without giving away the answer, and checks promptly.
 belongs (arithmetic fluency, not early letter tracing), each set carries a rough
 fast/slow pace computed from its question count:
 
-| Time | Suggestion |
+| Time | Reading |
 |---|---|
-| At or under the fast target (with high accuracy) | Move on |
-| Between the two | Teacher's choice |
-| At or over the slow target (or low accuracy) | Repeat the sheet |
+| At or under the fast target (with high accuracy) | Easy |
+| Between the two | Fine for now |
+| At or over the slow target (or low accuracy) | Shaky, so it counts toward bringing the set back |
 
 It is only a guide. The teacher may overrule it either way.
 
@@ -41,8 +41,63 @@ right on the sheet instead of a lecture.
 | Small steps | Variable-size sets (`M2.1`, `R1.3`), each changing one thing |
 | 100% | Unfinished or wrong items stay ringed until fixed; the first-try score is kept |
 | Time | Starts at the first pencil mark, pauses while waiting to be checked |
-| Next step | "Ready for the next sheet", "Do this sheet again" or "Teacher's choice" |
+| Next step | The next sheet in the plan; repeats are arranged when the plan ends |
 | Same sheet again | Deterministic seeded generation (`GENERATOR_VERSION`) |
+
+## The plan
+
+Work is set in **plans of one or two weeks**. A plan does not change while it runs. A
+shaky sheet is corrected until it is right, and the student carries on to the next one.
+
+When the plan ends, four rules look at all of it together. The next plan starts from the
+**earliest day any of them points to** and repeats everything after it, good days included,
+because later work leans on earlier work. New work follows. Sheets not reached carry over.
+
+The rules judge each day's **packet as a whole**, so they read the same from one to ten
+sheets a day. If none applies, the student moves on.
+
+| What happened | Next plan |
+|---|---|
+| A day under 80% | Starts again from that day |
+| Two days in a row under 90%, or mostly slow | Starts again from the first of them |
+| A repeated day is still hard | Drops back to easier work: the start of that set, or of the set before |
+| There was a unit test | 90% passes and moves on. Not yet: the last two sheets of each missed set, then the test again |
+
+**How much repeating** is set for each student and subject. The unit test stays at 90%.
+
+| Setting | A day goes back under | Two days in a row go back under |
+|---|---|---|
+| Less | 70% | 80% |
+| Usual | 80% | 90% |
+| More | 85% | 95% |
+
+Changing it counts right away if the plan has not been started, and otherwise when it ends.
+
+A single mistake never counts, because on a short page it is already a low score. Days
+follow the plan, not the calendar. The rules and their wording live in one file,
+`appathon/learning/sheets/heuristics.ts`.
+
+**It explains itself.** "See why" shows the last plan day by day, which rules were set off
+with the real numbers, and why they matter. There a grown-up can start
+from another day, skip the repeats or choose easier work. Their choice is recorded and shown.
+
+Each day has a **packet**: five double-sided sheets to begin with, from 1 to 10 (light 1–3, standard 4–7, accelerated 8–10), set for
+each student and subject. How much a student can take varies, so Plan settings shows about
+how many minutes a day it comes to, from their own times once there are some. A plan is sized
+for five days a week, so five a day is 25 sheets. It ends when its days are up or every sheet is done, and a unit test always closes
+it. The next one starts with its first finished sheet, so a holiday does not use it up.
+Changing the sheets a day or the length counts from the next plan, unless this one has not
+been started. The whole plan can be printed at once.
+
+A grown-up can also use "Move here" on any set, which starts a new plan there. Extra practice is recorded without changing the plan.
+
+**Finding a level.** An aptitude test with nothing missed leads to a harder one; one missed
+from its first set leads to an easier one.
+
+**Looking ahead.** Dates come from how far the student really moved in the last four
+weeks, so repeats and days off are included. Until there are six results over about five
+days, they come from the plan's sheets a day, five days a week, with one in five repeated.
+Changing the amount starts the measuring again.
 
 **Our own numbers:** at least 90% right first time counts as accurate, and under
 80% suggests repeating. Our pace targets start at 5–6 seconds/question (fast) and

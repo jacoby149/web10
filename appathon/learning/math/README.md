@@ -15,8 +15,8 @@ sources and next steps are in
 
 Choosing, writing, checking, printing and saving come from
 [`sheets/`](../sheets/), which web10 Reading uses too. Handwriting is
-stored as strokes in page coordinates, in this browser's `localStorage`; nothing is
-sent anywhere.
+stored as strokes in page coordinates, in this browser's `localStorage`, and never
+sent anywhere. Results are saved to web10 only if a grown-up turns that on.
 
 URLs: `?unit=M2`, `?sheet=M2.1-03&side=p2`, `?sheet=M2.1-03&q=3` (one question),
 `?sheet=M2.T` (unit test), `?sheet=M.A1` (aptitude test), `?print=M2.1-01&n=4&key=0`.

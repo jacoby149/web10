@@ -166,6 +166,7 @@ test('web10 Math: an aptitude test suggests a comfortable first sheet', async ({
   await expect(page.locator('.practice a')).toHaveCount(3)
   await page.goto('/learning/math/')
   await expect(page.getByTestId('continue')).toHaveText('Continue M2.5-01')
+  await expect(page.locator('.path a[aria-current]')).toContainText('You are here')
 })
 
 test('web10 Math: a unit test passes, or names what to practice', async ({ page }) => {
@@ -173,55 +174,15 @@ test('web10 Math: a unit test passes, or names what to practice', async ({ page 
   await takeTest(page, ref, ['M4.3', 'M4.4'])
   await expect(page.getByRole('heading', { name: 'A little more practice first' })).toBeVisible()
   await expect(page.locator('.practice')).toContainText('M4.3 Minus 3')
+  await page.getByRole('link', { name: 'Start practicing' }).click()
+  await expect(page).toHaveURL(/sheet=M4\.3-/)
+  await page.evaluate(() => localStorage.clear())
   await takeTest(page, { unit: 'M1', set: 'M1.T', sheet: 1 }, [])
   await expect(page.getByRole('heading', { name: 'Unit passed' })).toBeVisible()
   await page.getByRole('link', { name: 'Next unit' }).click()
   await expect(page).toHaveURL(/sheet=M2\.1-01/)
   await page.goto('/learning/math/')
   await expect(page.locator('.path a[data-passed]')).toHaveCount(1)
-})
-
-test('web10 Math: two students, a paper sheet, and progress in one app', async ({ page }) => {
-  await page.goto('/learning/math/')
-  await page.getByTestId('who').click()
-  await expect(page).toHaveURL(/view=students/)
-  await page.getByLabel('First name').fill('Sam')
-  await page.getByRole('button', { name: 'Add student' }).click()
-  await expect(page.getByTestId('who')).toHaveText('Sam')
-
-  await page.goto('/learning/math/?sheet=M10.2-02')
-  await page.getByRole('button', { name: 'Done on paper' }).click()
-  await page.getByLabel('Minutes it took').fill('6.5')
-  await page.getByLabel('Minutes it took').press('Enter')
-  await expect(page.locator('.answer')).toHaveCount(6)
-  await page.getByRole('checkbox', { name: 'Question 3 is right' }).click()
-  await page.getByTestId('next').click()
-  await page.getByTestId('next').click()
-  await expect(page.locator('#result')).toContainText('11 of 12 right first time')
-  await expect(page.locator('#result')).toContainText('6:30')
-
-  await page.goto('/learning/math/?view=progress')
-  await expect(page.getByRole('heading', { name: 'Sam’s progress' })).toBeVisible()
-  await expect(page.locator('.results tbody tr')).toHaveCount(1)
-  await expect(page.locator('.results')).toContainText('11/12')
-  await page.setViewportSize({ width: 375, height: 700 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-  await page.goto('/learning/math/?print=M10.2-03&n=2')
-  await expect(page.locator('.paper-sheet').first()).toContainText('Sam')
-
-  await page.goto('/learning/math/?view=students')
-  await page.getByLabel('First name').fill('Mia')
-  await page.getByRole('button', { name: 'Add student' }).click()
-  await page.getByRole('link', { name: 'Progress' }).click()
-  await expect(page.locator('.results')).toHaveCount(0)
-  await page.goto('/learning/reading/')
-  await expect(page.getByTestId('who')).toHaveText('Mia')
-
-  await page.setViewportSize({ width: 375, height: 700 })
-  for (const path of ['?', '?view=students', '?view=progress', '?sheet=M10.8-01', '?print=M10.8-01&n=2']) {
-    await page.goto(`/learning/math/${path}`)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375)
-  }
 })
 
 /** Stands in for the handwriting reader, which is a large download. It reads every answer as `reads[n]`. */

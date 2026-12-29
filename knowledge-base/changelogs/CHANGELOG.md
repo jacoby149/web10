@@ -1,3 +1,15 @@
+6.101.0 || 29.12.2026
+feat(appathon): **web10 Learning** guides each student and saves their progress on web10 (`appathon/learning/{main.ts,index.html,sheets/{coach,plan,stats,record,cloud,chart,students,app}.ts}`). Zero `api/` changes (D60).
+- **Home** shows each student, their week, and one button for what to do today. The curriculum is now a map behind a link.
+- **A daily packet** of five double-sided sheets to start, 1 to 10 for each student (light, standard or accelerated), with about how many minutes that takes.
+- **A fixed plan for one or two weeks.** Tricky sheets are corrected and the student carries on. When the plan ends, the next one goes back to where it got shaky and repeats everything after it.
+- **It explains itself.** Four rules look at how each day's packet went, and a setting for each student repeats less or more. "See why" shows which were set off and why they matter, and lets a grown-up choose differently.
+- **Each student's page:** where they are, when they should finish each unit at their own pace, accuracy, time, practice days and what needs more time.
+- **Guided start and paper:** a level check that moves up or down, today's sheets or the whole plan as one print, and results entered one after another.
+- **Sign in first,** with the same account button as the games (`shared/account.ts`). Signing in turns on saving in one step, and students and results follow the grown-up to other devices, privately. "Try it first" works without an account and says the work is only on that device. No leaderboard: students stay private. Unfinished handwriting stays on its device.
+- Sheets finished before this release still count.
+- Checked against a real local node with two devices and two accounts. No child has used it. learning.web10.app needs its own deploy.
+
 6.100.3 || 29.12.2026
 fix(marketing,social): replace the pink-and-blue couple with a friendlier **web10 social** cover (`marketing/marketing-ui/public/store/social.webp`, `marketing/marketing-ui/src/{lib/store.ts,pages/AppStore.tsx,components/StoreParts.tsx}`, `marketing/web10-social/{public/social-group.png,public/serviceWorker.js,src/components/shared/ThemeMark.tsx}`).
 - The couple made it look like a dating app. The new cover is a group photo post with video, music and a "Band practice!" message, in the same flat style as Drive and Ink.

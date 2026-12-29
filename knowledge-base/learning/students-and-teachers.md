@@ -5,49 +5,46 @@ device picks who is learning. There is no separate teacher app.
 
 ## Built
 
-- **Students:** add a first name, switch, remove. Each has their own sheets and progress in
-  both subjects. Work done before anyone was added goes to the first student.
-- **Paper:** "Done on paper" on any untouched sheet asks for the minutes, then shows the right
-  answers to tap wrong ones against. Mistakes are fixed on the paper, so the sheet is finished
-  at once. Printed sheets carry the student's name.
-- **Progress:** every finished sheet with score, time and what to do next.
+- **Home:** each student, their week, and one button for today's next sheet.
+- **A page per student:** today's work, where they are, when they should finish each unit,
+  accuracy, time, practice days, what needs more time, and every finished sheet.
+- **Finding a level:** pick what feels comfortable; the test moves up or down from there.
+- **See why:** what set off each plan, in plain words, with a way to choose differently.
+- **Paper:** print today's sheets or the whole plan with the name on them, then enter results one after another.
+- **A fixed plan:** one or two weeks of daily packets, 1 to 10 double-sided sheets a day in
+  each subject, set under Plan settings. It starts at one week and 5 a day. See [the method](method.md#the-plan).
+- **Sign in:** the first screen leads with it, and the account button is the one the games use.
+  Signing in also turns on saving, so students, results and progress follow the grown-up.
+  "Try it first" works without an account: everything stays in the browser, nothing is sent,
+  and the app says so until someone signs in. Signing out stops saving.
+- **Nothing is public.** The account card links to the grown-up's profile, but there are no
+  leaderboards and no student or result appears on it.
 
-All of it is in this browser's storage. It does not follow a student to another device, and
-clearing the browser erases it.
+## How it is stored
 
-## Planned: saved on web10
-
-A teacher has eight students. Five are too young for accounts. The teacher adds
-each one by first name, prints today's sheets, enters the time and score, and sees
-who is ready to move on. Later, one parent asks to follow along. The teacher
-invites that parent's web10 account, and nothing already recorded is lost.
-
-## How it should work
-
-- **A student is a record, not an account.** They can work on paper forever.
-- **Linking is optional.** The teacher can invite a student's or parent's web10
-  username later.
-- **Several adults per student**, as in the old project.
-- **Same screens as now,** plus sharing a student with another adult.
-- **One roster for both subjects.** A child may be on a different level in each.
-
-## Where it is stored
-
-Ordinary web10 documents, with no `api/` change:
+Ordinary web10 documents, with no `api/` change. Each student has a private, unlisted group,
+`web10-learning-<id>`.
 
 | Service | Holds |
 |---|---|
-| `web10_learning_students` | Name to show, starting point per subject, archived flag |
-| `web10_learning_packets` | Subject, sheet range, generator version, printed questions |
-| `web10_learning_results` | Time, answers, marks, corrections, teacher decision |
+| `web10_learning_students` | First name |
+| `web10_learning_results` | One document per finished sheet or grown-up decision (a move, a new amount, or a different start) |
 
-Two current node rules shape the design:
+- **Results are only added.** Position, next sheet and charts are worked out from them
+  (`plan.ts`, `stats.ts`), so two devices cannot overwrite each other.
+- **The browser's copy is the working copy** (`record.ts`), so it all works offline and
+  catches up later (`cloud.ts`).
+- **Only the owner's own documents count.** Anything else in the group is ignored.
+- **One device, two accounts:** each account sees only its own students. Signing out
+  hides them; it does not erase the browser's copy.
+- **Removing a student** erases their documents and group, and other devices follow.
+- **Unfinished handwriting stays on the device** it was written on.
 
-1. **A group member can read everything in that group.** So each student gets a
-   private group. One group for a class would show parents other people's children.
-2. **A member can also add documents, and only an author can edit their own.** So
-   the app counts grades only from that student's teachers. Results are added,
-   never overwritten, and the current position is worked out from them.
+## Planned
+
+- **Linked accounts (MATH-3):** invite a parent or co-teacher to one student. Groups are
+  already one per student, because members can read everything in a group. Results from
+  other adults will need a list of who may add them.
 
 ## Before real children use it
 
