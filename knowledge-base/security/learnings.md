@@ -2015,6 +2015,15 @@ snapshot; equality alone misses identical-token logout/relogin, so identity rese
 and newer handoffs invalidate its generation. Real-view and snapshot-client
 controls support local repair, not connected E2E or complete stale-read fencing.
 
+### 2026-12-29: A connected app must be refused by default
+
+D92 re-keyed the contract check on the routes that already had one, so every
+route without one silently treated an app's token as the person. Adding a claim
+that narrows authority needs a default-deny at the shared identity helper, with
+opt-in per endpoint, not a check added route by route. This also supersedes the
+October rule below that active delegated sources may mint authorization codes:
+approving an app is the person's act, and approval now carries a contract.
+
 ### 2026-10-28: OAuth code minting needs source certification
 
 [L1-OAUTH-SOURCE-01 local repair](scans/2026-10/repair-oauth-source01.md)

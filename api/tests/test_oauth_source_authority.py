@@ -12,7 +12,7 @@ from app.main import app
 from app.models.auth import Token
 from app.services.auth import certify
 
-TARGET = {"client_id": "target", "redirect_uris": ["https://target.example/callback"]}
+TARGET = {"client_id": "target", "client_secret": "registered", "redirect_uris": ["https://target.example/callback"]}
 
 
 def signed(*, signing_key=None, **claims):
@@ -32,6 +32,7 @@ def authorize(token):
             "client_id": " TARGET ",
             "redirect_uri": TARGET["redirect_uris"][0],
             "state": "caller-state",
+            "scope": "posts:create",
         },
     )
 
@@ -55,7 +56,7 @@ def test_uncertifiable_source_cannot_mint_code(source_id):
 
 
 @pytest.mark.parametrize("delegated", [False, True])
-def test_certifiable_source_preserves_code_binding(delegated):
+def test_only_the_person_can_mint_a_code(delegated):
     token = signed(**({"client_id": "active-source"} if delegated else {}))
     with (
         patch(
@@ -68,12 +69,16 @@ def test_certifiable_source_preserves_code_binding(delegated):
         patch("app.middleware.ch.client.insert"),
     ):
         response = authorize(token)
+    if delegated:
+        assert response.status_code == 403
+        store.assert_not_called()
+        return
     assert response.status_code == 200
     result = response.json()
     assert result["state"] == "caller-state"
     assert len(result["code"]) >= 43
-    store.assert_called_once_with(result["code"], "target", "alice", TARGET["redirect_uris"][0], 60)
-    assert ("active-source" in [call.args[0] for call in lookup.call_args_list]) is delegated
+    store.assert_called_once_with(result["code"], "target", "alice", TARGET["redirect_uris"][0], 60, "")
+    assert [call.args[0] for call in lookup.call_args_list] == ["target"]
     permissions.assert_not_called()
     permitted.assert_not_called()
 
@@ -92,10 +97,10 @@ def test_source_revocation_between_requests_is_observed():
         patch("app.v3.services.clickhouse.store_oauth_code") as store,
         patch("app.middleware.ch.client.insert"),
     ):
-        assert authorize(token).status_code == 200
+        assert authorize(token).status_code == 403
         source_active = False
         assert authorize(token).status_code == 401
-    assert store.call_count == 1
+    store.assert_not_called()
 
 
 @pytest.mark.parametrize(

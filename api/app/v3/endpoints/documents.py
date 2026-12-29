@@ -210,6 +210,17 @@ def _check_app_permission(
         )
 
 
+def _record_app_action(username: str, client_id: str | None, action: str, service: str, doc_id: str) -> None:
+    """Privately note what a connected app did as the person (D129). The change
+    already happened, so a failed note must not report it as failed."""
+    if not client_id:
+        return
+    try:
+        ch.record_app_action(username, client_id, action, service, doc_id)
+    except Exception as e:
+        log.error("[documents] connected-app action not recorded: %s", type(e).__name__)
+
+
 def _acting_perms(
     human: str, author: str, service: str, op: str, client_id: str | None, provider: str | None, verb: str
 ) -> dict:
@@ -235,7 +246,11 @@ def create_document(request: Request, data: CreateDocument):
     The live grant in (1) also permits an explicit self-target attachment.
     """
     return create_as(
-        request, data, _user(data), client_id_of(data), provider=provider_of(data) if data.author_as else None
+        request,
+        data,
+        _user(data, delegated=True),
+        client_id_of(data),
+        provider=provider_of(data) if data.author_as else None,
     )
 
 
@@ -305,6 +320,7 @@ def create_as(
         # Moderation: check the REAL author (the human), not the group.
         _moderate_post(real_author, doc_id, data.service, data.body, writable)
 
+    _record_app_action(real_author, client_id, "create", data.service, doc_id)
     return result
 
 
@@ -326,7 +342,7 @@ def read_documents(request: Request, data: ReadDocuments):
     authenticated = reader != "anon"
     # D84: foreign readers use a provider-qualified key at every downstream
     # gate; local keys stay aligned with the existing membership writers.
-    reader_principal = principal(data) if authenticated else "anon"
+    reader_principal = principal(data, delegated=True) if authenticated else "anon"
     reader = reader_principal
     if authenticated:
         _check_app_permission(request, reader, data.service, "readAll", client_id_of(data))
@@ -438,7 +454,7 @@ def update_document(request: Request, data: UpdateDocument):
     updateOwn grant on its service. Original posters may also use the shipped
     posted_by lookup. Neither path changes the author or original audit actor.
     """
-    human = author = _user(data)
+    human = author = _user(data, delegated=True)
     if data.author_as:
         existing = ch.get_document(data.doc_id, data.author_as)
         if not existing:
@@ -472,7 +488,7 @@ def update_document(request: Request, data: UpdateDocument):
                 author = group_author  # the write uses the group's key
         else:
             raise exceptions.ENTRY_NOT_FOUND
-    _check_app_permission(request, _user(data), existing["service"], "updateOwn", client_id_of(data))
+    _check_app_permission(request, _user(data, delegated=True), existing["service"], "updateOwn", client_id_of(data))
     if data.groups is not None:
         stored_groups = ch.get_doc_groups(data.doc_id) if data.author_as and author in data.groups else []
         for group in data.groups:
@@ -506,13 +522,14 @@ def update_document(request: Request, data: UpdateDocument):
     else:
         result["groups"] = ch.get_doc_groups(data.doc_id)
 
+    _record_app_action(human, client_id_of(data), "update", existing["service"], data.doc_id)
     return result
 
 
 @router.post("/attachment")
 def document_attachment(request: Request, data: DocumentAttachment):
     """Read/set one attachment, never a read-filtered replacement list."""
-    human = _user(data)
+    human = _user(data, delegated=True)
     author = data.author_as or human
     existing = ch.get_document(data.doc_id, author)
     if not existing:
@@ -534,6 +551,7 @@ def document_attachment(request: Request, data: DocumentAttachment):
     if data.attached is not None:
         ch.set_doc_attachment(data.doc_id, data.group_id, data.attached)
         attached = data.attached
+        _record_app_action(human, client_id_of(data), "attach" if attached else "detach", service, data.doc_id)
     log.info("[documents] attachment: mutation=%s attached=%s", data.attached is not None, attached)
     return {"doc_id": data.doc_id, "group_id": data.group_id, "attached": attached}
 
@@ -541,7 +559,7 @@ def document_attachment(request: Request, data: DocumentAttachment):
 @router.post("/delete")
 def delete_document(request: Request, data: DeleteDocument):
     """Tombstone a document; author_as requires a live group deleteOwn grant."""
-    author = _user(data)
+    human = author = _user(data, delegated=True)
     if data.author_as:
         existing = ch.get_document(data.doc_id, data.author_as)
         if not existing:
@@ -554,10 +572,11 @@ def delete_document(request: Request, data: DeleteDocument):
         existing = ch.get_document(data.doc_id, author)
     if not existing:
         raise exceptions.ENTRY_NOT_FOUND
-    _check_app_permission(request, _user(data), existing["service"], "deleteOwn", client_id_of(data))
+    _check_app_permission(request, _user(data, delegated=True), existing["service"], "deleteOwn", client_id_of(data))
 
     ch.delete_document(data.doc_id, author, existing["service"])
     ch.detach_doc_from_groups(data.doc_id)
+    _record_app_action(human, client_id_of(data), "delete", existing["service"], data.doc_id)
     return {"doc_id": data.doc_id, "status": "deleted"}
 
 
@@ -575,7 +594,7 @@ def track_content_event(request: Request, data: TrackContentEvent):
     "readable by design" is for the board, not the metrics). The `payload` is
     stored verbatim, content-free (D60: the app owns the payload's meaning).
     """
-    reader = _user(data)  # verified reader only (anon rejected)
+    reader = _user(data, delegated=True)  # verified reader only (anon rejected)
     _check_app_permission(request, reader, data.service, "readAll", client_id_of(data))
     recorded = ch.record_content_event(
         doc_id=data.doc_id,
@@ -602,7 +621,7 @@ def content_analytics(request: Request, data: ContentAnalyticsRequest):
     window. Returns one row per (doc, surface, day); the client aggregates up
     to totals / per-surface / time-series / per-doc.
     """
-    reader = _user(data)  # verified creator only (anon rejected)
+    reader = _user(data, delegated=True)  # verified creator only (anon rejected)
     _check_app_permission(request, reader, data.service, "readAll", client_id_of(data))
     rows = ch.content_event_creator_rows(reader, data.service, data.window_days)
     return {"rows": rows, "count": len(rows)}
@@ -632,7 +651,7 @@ def content_views(request: Request, data: ContentViewsRequest):
     """
     reader = user_or_anon(data)
     authenticated = reader != "anon"
-    reader_principal = principal(data) if authenticated else "anon"
+    reader_principal = principal(data, delegated=True) if authenticated else "anon"
     reader = reader_principal
     if authenticated:
         _check_app_permission(request, reader, data.service, "readAll", client_id_of(data))

@@ -269,6 +269,7 @@ def check_admin(token: Token) -> bool:
         raise Exception("NOT_ADMIN")
     certify(token)  # verifies signature, provider, and expiry (raises TOKEN)
     decoded = decode_token(token.token, private_key=True)  # verified claims (I2)
-    if decoded.provider != settings.PROVIDER or not config_svc.is_admin(decoded.username):
+    # An admin's connected app acts for the person, never as the node's admin.
+    if decoded.client_id or decoded.provider != settings.PROVIDER or not config_svc.is_admin(decoded.username):
         raise Exception("NOT_ADMIN")
     return True

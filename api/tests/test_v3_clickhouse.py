@@ -942,12 +942,13 @@ class TestAppContracts:
         assert "client_id = %(client_id)s" not in sql
 
     def test_grant_delegated_contract(self):
-        # Keyed on client_id with allowed_origin = '' (mutually exclusive).
+        # The table merges on (user_key, allowed_origin): a blank origin would
+        # let a second app erase the first.
         with _patch_client() as mock_client:
             result = ch.grant_delegated_contract("alice", "muse-connector", {"posts": ["create"]})
         row = mock_client.insert.call_args[0][1][0]
         assert row[0] == "alice"
-        assert row[1] == ""  # allowed_origin empty for a delegated contract
+        assert row[1] == "client:muse-connector"
         assert row[6] == "muse-connector"  # client_id appended last
         assert result["client_id"] == "muse-connector"
 

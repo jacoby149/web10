@@ -893,14 +893,16 @@ function useInterface() {
         return v3Post('oauth/clients/lookup', { client_id: clientId });
     }
 
-    // Mint the authorization code on approval (the node's /v3/oauth/authorize).
-    // Returns {code, state}; the external app's backend completes the exchange
-    // out-of-band, so the popup just closes after success.
-    I.oauthAuthorize = function (params: { client_id: string | null; redirect_uri: string | null; state: string | null }) {
+    // Record the approval and mint the code. `redirect_to` takes the person
+    // back to the app, which exchanges the code.
+    I.oauthAuthorize = function (params: { client_id: string | null; redirect_uri: string | null; state: string | null; scope: string; code_challenge: string | null; code_challenge_method: string | null }) {
         return v3Post('oauth/authorize', {
             client_id: params.client_id || '',
             redirect_uri: params.redirect_uri || '',
             response_type: 'code',
+            scope: params.scope,
+            code_challenge: params.code_challenge,
+            code_challenge_method: params.code_challenge_method,
             ...(params.state != null && { state: params.state }),
         });
     }

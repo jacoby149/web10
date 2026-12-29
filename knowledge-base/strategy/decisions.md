@@ -20,6 +20,32 @@ superseded by a later entry remain visible as history.
 
 ---
 
+### D130 — One tool server for the whole protocol; the connection decides what works [DECIDED]
+
+Operator, 29.12.2026: "i want this to be generic and EVERYTHING can be done with
+this MCP." The design case is an emergency: the operator's assistant connects to a
+node, finds what is wrong and fixes it, with no browser or database. This replaces
+separate user and admin servers. Operator powers must be named on the approval
+screen and approved there, so an admin's everyday assistant does not silently carry
+them. Moderation works on any node for its admin. Acting as anyone stays on demo
+nodes (D129). Plan: [assistant connections](assistant-connections.md).
+
+**Rejects:** two servers, cross-node credentials, a platform-wide role, and tools for
+anything the product itself cannot do.
+
+### D129 — Assistants connect as the person; acting as anyone is a demo-node switch [DECIDED]
+
+Operator, 29.12.2026, on the admin and MCP programme. A connected assistant acts
+with the person's own permissions and is refused everywhere by default. Its
+actions privately record which app made them. The identity grant works only where
+`ADMIN_ACT_AS_ANYONE` is on: off by default and on web10.app, on for the
+TorahAnytime demo. There the grant holder's assistant may use it through the same
+connection. Seeded activity stays marked in the data. Plan:
+[assistant connections](assistant-connections.md).
+
+**Rejects:** a separate admin connection, and assistant actions that cannot be
+told apart from the person's in the data.
+
 ### D128 — The home page is the app store [DECIDED; replaces D125's homepage choice]
 
 Operator, 28 December 2026: "it gives the home page a purpose to on whitelabel

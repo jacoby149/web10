@@ -27,6 +27,28 @@ authorize/token endpoints on its own domain.
 | Password login on hub | unchanged | unchanged |
 | "Every post reaches every follower" | unchanged | unchanged |
 
+## How an assistant signs in (6.97.0)
+
+This is the shipped flow; where the 2026-10 design below differs, this wins.
+
+1. **Discover:** `GET /.well-known/oauth-authorization-server` on the API host.
+2. **Register:** `POST /v3/oauth/register` (RFC 7591). Open to anyone, capped per
+   worker. It returns a `client_id` and no secret, and grants nothing. Admins can
+   still register a client with a secret.
+3. **Ask:** the browser opens `GET /v3/oauth/authorize`, which forwards to the
+   authenticator. PKCE S256 is required for a client without a secret. `scope`
+   lists `service:operation` pairs, e.g. `posts:create posts:readAll`. Operations:
+   `readAll`, `create`, `updateOwn`, `deleteOwn`. No wildcards or group powers.
+4. **Approve:** only the authenticator may call `POST /v3/oauth/authorize`. It
+   stores the app contract, replacing any earlier one, and returns `redirect_to`.
+5. **Exchange:** `POST /v3/oauth/token` takes a form or JSON. Errors carry `error`.
+6. **Disconnect:** revoking the contract ends the access and refresh tokens at once.
+
+A delegated contract stores `client:<client_id>` in `allowed_origin`: the table
+merges rows on `(user_key, allowed_origin)`, so a blank value would let a second
+app erase the first. Reconnecting the same `client_id` makes its unexpired tokens
+work again. `AUTH_ORIGIN` overrides the authenticator address.
+
 ## Token shape
 
 A delegated (OAuth) token is a superset of a normal token. One new claim:
@@ -50,6 +72,18 @@ A delegated (OAuth) token is a superset of a normal token. One new claim:
   `has_permission()` (default-deny per service/operation), I3. The consent
   screen shows what the app *will* be able to do (derived from the user's
   current grants), but the token doesn't carry a redundant copy.
+
+## What a delegated token can reach
+
+Refused by default (6.95.1). `user()` and `principal()` return 403 for a token
+with `client_id` unless the endpoint passes `delegated=True`, which is allowed
+only where the app is also limited by its contract. Today: documents, query,
+uploads, the caller's own group list and the people directory. It may also create
+a private group for approved data, with no other members. What an app changes is
+noted privately; the person reads it at `POST /v3/app-contracts/activity`. Account
+settings, admin routes, app grants, approving apps and other group management are never
+reachable, even when the person is an admin. The client and contract are read on
+each request, so disconnecting takes effect immediately.
 
 ## Endpoints
 
@@ -92,9 +126,8 @@ The consent entry point. The external app redirects the user's browser here.
   body token before code minting, then reads verified claims. It requires the local
   provider, a fresh signed non-anonymous identity and, for a delegated source, a
   live source-client registry lookup. Missing/revoked sources receive 401 without
-  code persistence. Ordinary browser sessions and active delegated sources remain
-  accepted; the source and target client may differ. This is registry authority,
-  not source app-contract narrowing or a new scope/grant model. Real registry
+  code persistence. Only the person's own session is accepted; a delegated source receives
+  403, since an app cannot approve another app. Real registry
   visibility, race/schema guarantees and broader delegation policy remain separate.
 - `redirect_uri` must exactly match the registered URI (no prefix matching,
   no wildcards). Mismatch → 400.

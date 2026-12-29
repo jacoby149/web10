@@ -75,7 +75,9 @@ def test_http_rejects_stale_or_invalid_tokens_before_mutation(client, expires, r
         patch.object(ch, "set_email") as email,
         patch.object(ch, "change_phone") as phone,
         patch.object(
-            ch, "get_oauth_client", return_value={"client_id": "fixture", "redirect_uris": ["https://app.invalid/cb"]}
+            ch,
+            "get_oauth_client",
+            return_value={"client_id": "fixture", "client_secret": "s", "redirect_uris": ["https://app.invalid/cb"]},
         ),
         patch.object(ch, "store_oauth_code") as code,
     ):
@@ -159,7 +161,9 @@ def test_valid_token_still_reaches_intended_mutation(client, route):
         patch.object(ch, "set_email") as email,
         patch.object(ch, "change_phone") as phone,
         patch.object(
-            ch, "get_oauth_client", return_value={"client_id": "fixture", "redirect_uris": ["https://app.invalid/cb"]}
+            ch,
+            "get_oauth_client",
+            return_value={"client_id": "fixture", "client_secret": "s", "redirect_uris": ["https://app.invalid/cb"]},
         ),
         patch.object(ch, "store_oauth_code") as code,
     ):
@@ -170,6 +174,7 @@ def test_valid_token_still_reaches_intended_mutation(client, route):
             "client_id": "fixture",
             "redirect_uri": "https://app.invalid/cb",
             "state": "fixture-state",
+            "scope": "posts:create",
         }
         response = client.post(f"/v3/{route}", json=body)
     assert response.status_code == 200

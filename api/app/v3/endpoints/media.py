@@ -21,7 +21,7 @@ from app.services.media import (
     make_object_key,
 )
 from app.services.media_delivery import get_url, public_jwks
-from app.v3.endpoints.auth_helper import principal, user_or_anon
+from app.v3.endpoints.auth_helper import app_user, principal, user_or_anon
 from app.v3.endpoints.auth_helper import user as _user
 from app.v3.models import (
     ConfirmMedia,
@@ -48,7 +48,7 @@ def media_jwks():
 @router.post("/upload-url")
 def upload_url(data: UploadUrlRequest):
     """Request a presigned POST form for uploading a file to S3."""
-    user = _user(data)
+    user = app_user(data, "media_metadata", "create")
     filename = data.body.get("filename")
     mime_type = data.body.get("mime_type") or "application/octet-stream"
     if not filename:
@@ -103,7 +103,7 @@ def read_url(data: ReadUrlRequest):
 @router.post("/confirm")
 def confirm_media(data: ConfirmMedia):
     """Confirm a media upload by storing metadata."""
-    user = _user(data)
+    user = app_user(data, "media_metadata", "create")
     object_key = data.body.get("object_key")
     if object_key is not None and not (
         isinstance(object_key, str) and object_key.startswith(f"{user}/") and len(object_key) > len(user) + 1

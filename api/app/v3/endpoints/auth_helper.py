@@ -15,6 +15,29 @@ from app.services.auth import (
 _log = logging.getLogger(__name__)
 
 
+def _confine_delegate(decoded, user_key: str, delegated: bool) -> None:
+    """Deny a connected app's token unless the endpoint opted in (D92).
+
+    An endpoint may pass ``delegated=True`` only when it also limits the app
+    by its contract, or serves nothing beyond the person's group list. The
+    client and contract are read live, so disconnecting works immediately.
+    """
+    if not decoded.client_id:
+        return
+    if not delegated:
+        _log.info("[auth] delegated token denied: endpoint is for the account itself")
+        raise exceptions.DELEGATE_DENIED
+    from app.v3.services import clickhouse as ch
+
+    # A foreign client is registered, and was certified, at its home node.
+    foreign = "/" in user_key
+    if (not foreign and ch.get_oauth_client(decoded.client_id) is None) or not ch.get_app_permissions(
+        user_key, "", client_id=decoded.client_id
+    ):
+        _log.info("[auth] delegated token denied: client disconnected or removed")
+        raise exceptions.TOKEN
+
+
 def _certify_foreign(token: str) -> None:
     """Cross-node certification (D84 Phase B) for a token whose provider is
     not this node. The home node is the only authority on its own tokens:
@@ -66,17 +89,19 @@ def _is_foreign(token: str) -> bool:
     return bool(meta.provider) and meta.provider != _auth.settings.PROVIDER
 
 
-def user(data) -> str:
-    """Extract username from JWT. Raises TOKEN if invalid or anon."""
+def user(data, *, delegated: bool = False) -> str:
+    """Extract username from JWT. Raises TOKEN if invalid or anon, and refuses
+    a connected app's token unless ``delegated`` (see _confine_delegate)."""
     if not data.token:
         raise exceptions.TOKEN
     decoded = decode_token(data.token, private_key=True)
     if not decoded.username or decoded.username == "anon":
         raise exceptions.TOKEN
+    _confine_delegate(decoded, decoded.username, delegated)
     return decoded.username
 
 
-def principal(data) -> str:
+def principal(data, *, delegated: bool = False) -> str:
     """Reader key for permission checks (D84 Phase B).
 
     Local readers retain the bare key used by local membership writers until
@@ -98,7 +123,9 @@ def principal(data) -> str:
             raise exceptions.TOKEN from None
     if not decoded.username or decoded.username == "anon":
         raise exceptions.TOKEN
-    return f"{decoded.provider}/users/{decoded.username}" if foreign else decoded.username
+    key = f"{decoded.provider}/users/{decoded.username}" if foreign else decoded.username
+    _confine_delegate(decoded, key, delegated)
+    return key
 
 
 def client_id_of(data) -> str | None:
@@ -126,6 +153,18 @@ def client_id_of(data) -> str | None:
 def provider_of(data) -> str | None:
     """The provider claim of a token :func:`user` has already verified."""
     return decode_token(data.token, private_key=False).provider
+
+
+def app_user(data, service: str, operation: str) -> str:
+    """The person, or their connected app when its contract covers the action."""
+    username = user(data, delegated=True)
+    client_id = client_id_of(data)
+    if client_id:
+        from app.v3.services import clickhouse as ch
+
+        if not ch.has_permission(username, "", service, operation, client_id=client_id):
+            raise HTTPException(status_code=403, detail=f"No app contract for {client_id} to {operation} on {service}")
+    return username
 
 
 def user_or_anon(data) -> str:

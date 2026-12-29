@@ -151,6 +151,22 @@ def _permission_summary(roles: list[dict]) -> str:
     return f"{base.get('name', 'member')}: {', '.join(uniq)}" if uniq else base.get("name", "member")
 
 
+def _require_private_storage(data: CreateGroup, creator: str, client_id: str) -> None:
+    """A connected app may only make a group to keep the person's own data in:
+    private, no other members, and no service beyond what they approved."""
+    approved = ch.get_app_permissions(creator, "", client_id=client_id)
+    services = {s for role in data.roles for s in role.get("permissions", {}) if s != "group"}
+    if (
+        data.join_policy not in ("invite", "invite_only")
+        or data.discoverable
+        or data.membership_visibility == "public"
+        or any(m.get("member_key") != creator for m in data.members)
+        or not services
+        or any("create" not in approved.get(s, []) for s in services)
+    ):
+        raise HTTPException(status_code=403, detail="A connected app can only create private storage for its own data.")
+
+
 @router.post("/create")
 def create_group(data: CreateGroup):
     """Create a group with roles and initial members.
@@ -160,8 +176,10 @@ def create_group(data: CreateGroup):
     group-creation contract on every login (the return run), so without this
     guard each login appends a second row for the same group_id.
     """
-    creator = _user(data)
+    creator = _user(data, delegated=True)
     decoded = decode_token(data.token, private_key=True)
+    if decoded.client_id:
+        _require_private_storage(data, creator, decoded.client_id)
     group_id = f"{data.name.lower().replace(' ', '-')}"
     group_id = f"{decoded.provider}/groups/users/{creator}/{group_id}"
 
@@ -204,7 +222,7 @@ def get_my_groups(data: ListMyGroups):
     posts, moderation). Idempotent: a no-op when the creator is already the
     owner or the contract defines no owner role.
     """
-    user = _principal(data)
+    user = _principal(data, delegated=True)
     if identities.is_account(data.author_as):
         identities.require_service(user, data.author_as, data.service, client_id_of(data), provider_of(data))
         return [

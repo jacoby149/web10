@@ -32,7 +32,10 @@ def is_account(author: str | None) -> bool:
 
 
 def grant_of(username: str) -> dict | None:
-    """The live grant held by ``username``. Malformed data grants nothing."""
+    """The live grant held by ``username``. Malformed data grants nothing, and
+    neither does any grant on a node that is not a demo (ADMIN_ACT_AS_ANYONE)."""
+    if not settings.ADMIN_ACT_AS_ANYONE:
+        return None
     raw = ch.get_account_property(username, GRANT)
     if not raw:
         return None
