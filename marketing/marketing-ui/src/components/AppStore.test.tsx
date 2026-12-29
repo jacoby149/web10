@@ -135,11 +135,26 @@ describe('store home page', () => {
     }))
     open()
     const stats = await screen.findByRole('region', { name: 'Network statistics' })
-    await waitFor(() => expect(stats).toHaveAttribute('aria-busy', 'false'))
-    expect(within(stats).getByText('602')).toBeInTheDocument()
-    expect(within(stats).getByText('25')).toBeInTheDocument()
-    expect(within(stats).getByText('1.6K')).toBeInTheDocument()
-    expect(within(stats).getByText('33')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(stats).toHaveAttribute('aria-busy', 'false')
+      expect(within(stats).getByText('602')).toBeInTheDocument()
+      expect(within(stats).getByText('25')).toBeInTheDocument()
+      expect(within(stats).getByText('1.6K')).toBeInTheDocument()
+      expect(within(stats).getByText('33')).toBeInTheDocument()
+    })
+  })
+
+  it('labels the Revolution link Read Why and scrolls to the top on route change', async () => {
+    const scrollTo = vi.fn()
+    vi.stubGlobal('scrollTo', scrollTo)
+    node(LIVE)
+    open()
+    scrollTo.mockClear()
+    const link = screen.getByRole('link', { name: 'Read Why', exact: true })
+    expect(link).toHaveAttribute('href', '/revolution')
+    fireEvent.click(link)
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('The web10 Revolution')
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
   })
 
   it('sends the old store address home and keeps its query', async () => {

@@ -145,7 +145,7 @@ export default function AppStore() {
           The web10 <span className="text-brand-300">Revolution</span>
         </h2>
         <p className="mb-6 mt-4 text-xl">One account for every app here.</p>
-        <Link to="/revolution" className="inline-flex min-h-12 items-center rounded-md bg-brand px-7 text-lg font-bold text-brand-foreground transition-colors duration-150 hover:bg-brand-600">Read why</Link>
+        <Link to="/revolution" className="inline-flex min-h-12 items-center rounded-md bg-brand px-7 text-lg font-bold text-brand-foreground transition-colors duration-150 hover:bg-brand-600">Read Why</Link>
       </section>
     </main>
   )
