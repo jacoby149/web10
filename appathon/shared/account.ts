@@ -458,12 +458,12 @@ function signedOutCopy(): {
   if (isGames) {
     return {
       kicker: 'web10 Games',
-      title: 'Sign in to save your scores',
+      title: 'Claim your spot on the board!',
       badgeSvg: SVG_GAMES,
       perks: [
-        { svg: SVG_TROPHY, title: 'Get on the leaderboard', sub: 'Compete with everyone and friends you follow.' },
-        { svg: SVG_SAVE, title: 'Keep your bests forever', sub: 'High scores save to your own web10 across devices.' },
-        { svg: SVG_SPARK, title: 'One player identity', sub: 'Play as you or your group in every game.' },
+        { svg: SVG_TROPHY, title: 'Climb the leaderboard', sub: 'Beat everyone and friends you follow.' },
+        { svg: SVG_SAVE, title: 'Save every best', sub: 'Keep your high scores across devices.' },
+        { svg: SVG_SPARK, title: 'One player card', sub: 'Use your profile in every web10 game.' },
       ],
     }
   }
@@ -782,7 +782,8 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
     top.className = 'w10-acc-top'
     const nodeLabel = document.createElement('span')
     nodeLabel.className = 'w10-acc-node'
-    nodeLabel.textContent = snap.user ? `@${snap.user.username} · ${snap.user.provider}` : node
+    nodeLabel.textContent = snap.user ? `@${snap.user.username}` : signedOutCopy().kicker
+    void node
     const closeBtn = document.createElement('button')
     closeBtn.type = 'button'
     closeBtn.className = 'w10-acc-close'
@@ -801,9 +802,6 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
       badge.className = 'w10-acc-hero-avatar w10-acc-hero-badge'
       badge.setAttribute('aria-hidden', 'true')
       badge.innerHTML = pitch.badgeSvg
-      const kicker = document.createElement('span')
-      kicker.className = 'w10-acc-kicker'
-      kicker.textContent = pitch.kicker
       const name = document.createElement('h2')
       name.className = 'w10-acc-hero-name'
       name.textContent = pitch.title
@@ -848,7 +846,7 @@ export function initAccountButton(options: AccountButtonOptions = {}): (() => vo
           if (isOpen) renderPanel()
         })
       })
-      hero.append(badge, kicker, name, perks, signInBtn)
+      hero.append(badge, name, perks, signInBtn)
       panel.append(hero)
       const lbSec = leaderboardSection(false)
       if (lbSec) panel.append(lbSec)
