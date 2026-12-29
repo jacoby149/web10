@@ -176,25 +176,66 @@ function syncHud(): void {
   }
 }
 
-function buildMiniPiece(piece: PieceShape, cellPx: number): HTMLElement {
+function buildMiniPiece(piece: PieceShape, cellPx: number, gapPx = 2, boardStyle = false): HTMLElement {
   const wrap = document.createElement('div')
-  wrap.className = 'mini-piece'
+  wrap.className = boardStyle ? 'mini-piece is-board-scale' : 'mini-piece'
   wrap.style.gridTemplateColumns = `repeat(${piece.w}, ${cellPx}px)`
   wrap.style.gridTemplateRows = `repeat(${piece.h}, ${cellPx}px)`
+  wrap.style.gap = `${gapPx}px`
   const active = new Set(piece.cells.map(([r, c]) => r * piece.w + c))
   const c = COLORS[piece.color]
   for (let r = 0; r < piece.h; r += 1) {
     for (let col = 0; col < piece.w; col += 1) {
       const div = document.createElement('div')
       if (active.has(r * piece.w + col)) {
-        div.className = 'mini-cell'
-        div.style.background = c.fill
-        div.style.border = `1px solid ${c.lo}`
+        div.className = boardStyle ? 'mini-cell is-board-scale' : 'mini-cell'
+        if (boardStyle) {
+          const insetBottom = Math.max(2, Math.round(cellPx * 0.08))
+          div.style.background = c.lo
+          div.style.borderRadius = `${Math.max(4, Math.round(cellPx * 0.16))}px`
+          div.style.setProperty('--face', c.fill)
+          div.style.setProperty('--hi', c.hi)
+          div.style.setProperty('--bevel', `${insetBottom}px`)
+          div.style.fontSize = `${Math.max(10, Math.round(cellPx * 0.28))}px`
+          div.textContent = c.glyph
+        } else {
+          div.style.background = c.fill
+          div.style.border = `1px solid ${c.lo}`
+        }
       }
       wrap.append(div)
     }
   }
   return wrap
+}
+
+function buildGhostPiece(piece: PieceShape): HTMLElement {
+  const rect = canvas.getBoundingClientRect()
+  const scale = rect.width > 0 ? rect.width / CANVAS_PX : 1
+  return buildMiniPiece(piece, CELL * scale, GAP * scale, true)
+}
+
+function cancelDrag(): void {
+  if (!drag && ghostEl.hidden) return
+  drag = null
+  ghostEl.hidden = true
+  ghostEl.replaceChildren()
+  hoverCell = null
+  renderTray()
+}
+
+function updateDragPosition(clientX: number, clientY: number, piece: PieceShape, isTouch: boolean): void {
+  const liftY = isTouch ? 68 : 0
+  hoverCell = boardCellFromClient(clientX, clientY, piece, isTouch)
+  const snappedValid = hoverCell !== null && canPlace(state.board, piece, hoverCell.row, hoverCell.col)
+  if (snappedValid) {
+    // Hide the floating DOM copy while snapped to valid board cells so there is never a double image.
+    ghostEl.hidden = true
+  } else {
+    ghostEl.style.left = `${clientX}px`
+    ghostEl.style.top = `${clientY - liftY}px`
+    ghostEl.hidden = false
+  }
 }
 
 function renderTray(): void {
@@ -218,7 +259,7 @@ function renderTray(): void {
     }
 
     btn.addEventListener('pointerdown', (e) => {
-      if (dialogOpen() || state.over || slot.used || !slot.piece) return
+      if (e.button !== 0 || dialogOpen() || state.over || slot.used || !slot.piece) return
       e.preventDefault()
       drag = {
         slot: idx,
@@ -236,15 +277,11 @@ function renderTray(): void {
       if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) > 6) {
         drag.moved = true
         selectedSlot = idx
-        ghostEl.replaceChildren(buildMiniPiece(slot.piece, Math.round(canvas.getBoundingClientRect().width / BOARD_SIZE - 4)))
-        ghostEl.hidden = false
+        ghostEl.replaceChildren(buildGhostPiece(slot.piece))
         btn.classList.add('is-dragging')
       }
       if (drag.moved) {
-        const liftY = drag.isTouch ? 68 : 0
-        ghostEl.style.left = `${e.clientX}px`
-        ghostEl.style.top = `${e.clientY - liftY}px`
-        hoverCell = boardCellFromClient(e.clientX, e.clientY, slot.piece, drag.isTouch)
+        updateDragPosition(e.clientX, e.clientY, slot.piece, drag.isTouch)
       }
     })
 
@@ -254,6 +291,7 @@ function renderTray(): void {
       const isTouch = drag.isTouch
       drag = null
       ghostEl.hidden = true
+      ghostEl.replaceChildren()
       if (wasMoved && slot.piece) {
         const target = boardCellFromClient(e.clientX, e.clientY, slot.piece, isTouch)
         if (target && tryPlace(idx, target.row, target.col)) {
@@ -269,11 +307,9 @@ function renderTray(): void {
       }
     }
     btn.addEventListener('pointerup', finishDrag)
-    btn.addEventListener('pointercancel', () => {
-      drag = null
-      ghostEl.hidden = true
-      hoverCell = null
-      renderTray()
+    btn.addEventListener('pointercancel', cancelDrag)
+    btn.addEventListener('lostpointercapture', () => {
+      if (drag && drag.slot === idx) cancelDrag()
     })
 
     trayEl.append(btn)
@@ -325,6 +361,9 @@ canvas.addEventListener('pointerdown', (e) => {
 
 function startNewGame(): void {
   state = createBlocksState(readBest())
+  drag = null
+  ghostEl.hidden = true
+  ghostEl.replaceChildren()
   selectedSlot = null
   hoverCell = null
   shards.length = 0
@@ -333,6 +372,9 @@ function startNewGame(): void {
   statusEl.textContent = 'New game started'
   console.info('[games-web10-blocks] new game', { best: state.best })
 }
+
+window.addEventListener('blur', cancelDrag)
+document.addEventListener('visibilitychange', () => { if (document.hidden) cancelDrag() })
 
 restartBtn.addEventListener('click', () => {
   if (state.score > 0 && !state.over) {
@@ -353,6 +395,11 @@ muteBtn.addEventListener('click', () => {
 })
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Escape' && drag) {
+    e.preventDefault()
+    cancelDrag()
+    return
+  }
   if (dialogOpen() || state.over) return
   if (e.key === '1' || e.key === '2' || e.key === '3') {
     const idx = Number(e.key) - 1
@@ -458,7 +505,7 @@ function render(): void {
     }
   }
 
-  // Hover ghost preview
+  // Hover ghost preview (snapped cleanly to the grid; brighter while dragging)
   if (activePiece && hoverCell) {
     for (const [dr, dc] of activePiece.cells) {
       const r = hoverCell.row + dr
@@ -466,11 +513,11 @@ function render(): void {
       if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) continue
       const [x, y] = cellPos(r, c)
       if (validPreview) {
-        drawCellBlock(x, y, activePiece.color, 0.5)
+        drawCellBlock(x, y, activePiece.color, drag?.moved ? 0.9 : 0.52, Boolean(drag?.moved))
       } else {
         ctx.fillStyle = 'rgba(244, 63, 94, 0.28)'
         ctx.beginPath()
-        ctx.roundRect(x, y, CELL, CELL, 7)
+        ctx.roundRect(x, y, CELL, CELL, 8)
         ctx.fill()
       }
     }

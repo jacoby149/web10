@@ -70,8 +70,8 @@ Game rules are free to reuse; someone else's name, characters and look are not.
   description, manifest, help text or contract, including "X-style" comparisons.
 - Draw original art. If a stranger would name another game from the cover alone,
   redraw it. No Game Boy greens, warp pipes, or pastry-and-rainbow cats.
-- Tetris was removed in 6.85.0 and does not come back under another name with the
-  same board and pieces. `_redirects` keeps old links working.
+- Exception (operator decision, 28.12.2026): **Tetris** (`games/tetris/`) was
+  restored as originally built at the operator's explicit request.
 
 ## Shared web10 account & identity picker
 

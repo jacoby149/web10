@@ -2,12 +2,12 @@ import { expect, test, type Page } from '@playwright/test'
 import { createInitialState } from '../games/web10-quest/engine'
 import { serializeWorld, type WorldSave } from '../games/web10-quest/save'
 
-const GAMES = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
+const GAMES = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'bubble-shooter', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
 const ART = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const PAGES = [...GAMES.map((name) => `/games/${name}/`), ...ART.map((name) => `/art/${name}/`)]
 const SURFACE: Record<string, string> = {
   snake: '#snake-canvas', 'sky-flap': '#sky-flap-canvas', '2048': '#g2048-board', stack: '#stack-canvas', 'web10-blocks': '#bb-canvas',
-   minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
+  tetris: '#tetris-canvas', minesweeper: '#mine-grid', 'logic-grid': '#logic-grid', solitaire: '#solitaire-board', spider: '#spider-board', 'brick-breaker': '#breaker-canvas',
   'bubble-shooter': '#bubble-canvas', 'diggity-run': '#diggity-canvas', 'web10-quest': '#dc-canvas', 'math-run': '#math-canvas',
   'web10-worlds': '#world-canvas', 'web10-paintball': '#stage',
   'voxel-painter': '#voxel-canvas', 'painter-studio': '#paint-canvas', 'art-toys': '#toy-canvas', 'fractal-maker': '#fractal-canvas',
@@ -497,6 +497,57 @@ test('Stack: after closing Scores or Help, Space plays instead of reopening the 
   await expect(status).not.toHaveText('Tower started')
 })
 
+test('Tetris: drop, pause, restart; an Escaped confirm keeps the game', async ({ page }) => {
+  await page.goto('/games/tetris/')
+  const score = page.locator('#tetris-score')
+  await page.keyboard.press('Space')
+  await expect(score).not.toHaveText('0')
+  await page.getByRole('button', { name: 'Restart' }).click()
+  await page.getByRole('button', { name: 'Start over' }).click()
+  await expect(score).toHaveText('0')
+  await page.getByRole('button', { name: 'B Drop' }).click()
+  await expect(score).not.toHaveText('0')
+  await page.getByRole('button', { name: 'Restart' }).click()
+  await page.keyboard.press('Escape')
+  await expect(score).not.toHaveText('0')
+  await page.keyboard.press('p')
+  await expect(page.locator('#tetris-overlay')).toBeVisible()
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(page.locator('#tetris-overlay')).toBeHidden()
+})
+
+test('Tetris: after closing Scores or Help, Space drops the piece instead of reopening the dialog', async ({ page }) => {
+  await page.route('**/v3/query', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ rows: [] }) }))
+  await page.goto('/games/tetris/')
+  const score = page.locator('#tetris-score')
+  await page.getByRole('button', { name: 'Leaderboard' }).click()
+  await expect(page.locator('#scores-dialog')).toBeVisible()
+  await page.getByRole('button', { name: 'Close' }).click()
+  await expect(page.locator('#scores-dialog')).toBeHidden()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#scores-dialog')).toBeHidden()
+  await expect(score).not.toHaveText('0')
+
+  const before = Number(await score.textContent())
+  await page.getByRole('button', { name: 'How to play' }).click()
+  await expect(page.locator('#help')).toBeVisible()
+  await page.locator('#help').getByRole('button', { name: 'Play' }).click()
+  await expect(page.locator('#help')).toBeHidden()
+  await page.keyboard.press('Space')
+  await expect(page.locator('#help')).toBeHidden()
+  await expect.poll(async () => Number(await score.textContent())).toBeGreaterThan(before)
+})
+
+test('Tetris: holding a direction slides the piece', async ({ page }) => {
+  await page.goto('/games/tetris/')
+  const down = (await page.getByRole('button', { name: 'Soft drop' }).boundingBox())!
+  await page.mouse.move(down.x + 20, down.y + 20)
+  await page.mouse.down()
+  await page.waitForTimeout(500)
+  await page.mouse.up()
+  expect(Number(await page.locator('#tetris-score').innerText())).toBeGreaterThan(3)
+})
+
 test('Minesweeper: safe dig, right-click flag, presets', async ({ page }) => {
   await page.goto('/games/minesweeper/')
   await page.locator('.cell').nth(40).click()
@@ -602,6 +653,36 @@ test('Web10 Blocks: selects tray piece and places with keyboard', async ({ page 
   await expect(page.locator('#bb-tray .slot').first()).toHaveAttribute('aria-pressed', 'true')
   await page.keyboard.press('ArrowUp')
   await page.keyboard.press('Space')
+  await expect(page.locator('#blocks-score')).not.toHaveText('0')
+})
+
+test('Web10 Blocks: dragging over a valid cell snaps cleanly without a double ghost, and Escape cancels cleanly', async ({ page }) => {
+  await page.goto('/games/web10-blocks/')
+  const slot = page.locator('#bb-tray .slot').first()
+  const canvas = page.locator('#bb-canvas')
+  const ghost = page.locator('#bb-ghost')
+  const slotBox = (await slot.boundingBox())!
+  const canvasBox = (await canvas.boundingBox())!
+
+  // Drag straight onto the center of the empty 8x8 board.
+  await page.mouse.move(slotBox.x + slotBox.width / 2, slotBox.y + slotBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2, { steps: 10 })
+  await expect(slot).toHaveClass(/is-dragging/)
+  await expect(ghost).toBeHidden()
+
+  // Escape cancels cleanly and restores the tray slot.
+  await page.keyboard.press('Escape')
+  await expect(ghost).toBeHidden()
+  await expect(slot).not.toHaveClass(/is-dragging/)
+  await page.mouse.up()
+  await expect(page.locator('#blocks-score')).toHaveText('0')
+
+  // Dragging onto the board and releasing places the piece and scores.
+  await page.mouse.move(slotBox.x + slotBox.width / 2, slotBox.y + slotBox.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(canvasBox.x + canvasBox.width / 2, canvasBox.y + canvasBox.height / 2, { steps: 10 })
+  await page.mouse.up()
   await expect(page.locator('#blocks-score')).not.toHaveText('0')
 })
 
@@ -2100,4 +2181,29 @@ test('account menu shows web10 profile, lazy-loads groups, previews before switc
   await page.locator('#web10-account-open').click()
   await panel.getByRole('button', { name: /Sign out @alice/ }).click()
   await expect(page.locator('#web10-account-open')).toHaveAttribute('data-acting', 'none')
+})
+
+test('account menu always stacks above game canvases and controls (Tetris regression)', async ({ page }) => {
+  for (const vp of [{ width: 680, height: 760 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(vp)
+    await page.goto('/games/tetris/')
+    await page.locator('#web10-account-open').click()
+    const panel = page.locator('.w10-acc-panel')
+    await expect(panel).toBeVisible()
+    const hitTop = await page.evaluate(() => {
+      const p = document.querySelector('.w10-acc-panel')!
+      const r = p.getBoundingClientRect()
+      if (r.top < 0 || r.bottom > window.innerHeight + 1 || r.left < 0 || r.right > window.innerWidth + 1) return false
+      const samples: Array<[number, number]> = [
+        [r.left + r.width * 0.25, r.top + r.height * 0.25],
+        [r.left + r.width * 0.25, r.top + r.height * 0.65],
+        [r.left + r.width * 0.5, r.top + r.height * 0.85],
+      ]
+      return samples.every(([x, y]) => {
+        const el = document.elementFromPoint(x, y)
+        return el !== null && p.contains(el)
+      })
+    })
+    expect(hitTop, `${vp.width}x${vp.height}`).toBe(true)
+  }
 })

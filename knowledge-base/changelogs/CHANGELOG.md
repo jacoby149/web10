@@ -13,6 +13,23 @@ feat(appathon): give **web10 Learning** its full amount of practice back and pri
 - **Printing**: two sheets side by side on each face, backs swapped so they line up when flipped on the short edge, with a cut line. Four sheets use two papers plus one page of answers. The page is now the shape of half a Letter sheet, with taller answer boxes, on paper and on screen.
 - **Tests**: unit and aptitude tests spread over both sides when a unit has many sets; mixed pages say to look at each sign. `GENERATOR_VERSION` is 5, so work saved on earlier sheets is not shown.
 Verified: `tsc --noEmit`, unit tests (126), Playwright (10/10) including PDF paper size and front/back pairing, and reviewed PDFs and desktop/375px screenshots. A real printer remains open.
+6.86.5 || 28.12.2026
+fix(appathon): portal the shared web10 account menu to `document.body` and raise `.bar` stacking order so it always renders above game canvases/controls and never clips off-screen on mobile (`appathon/shared/{account.ts,account.css,play.css}`, `appathon/art/{art-toys/art-toys.css,voxel-painter/voxel-painter.css}`, `appathon/games/{web10-paintball/paintball.css,web10-worlds/web10-worlds.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+
+6.86.4 || 28.12.2026
+fix(appathon): eliminate the **Web10 Blocks** drag double-image, scale mismatch, overhang, and stuck-ghost glitches (`appathon/games/web10-blocks/{game.ts,web10-blocks.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
+- **No double-image / overhang**: hid the floating `#bb-ghost` while hovering a valid snapped board cell so only the canvas renders the piece (snapped cleanly to the exact grid cell at `0.9` alpha with subtle glow).
+- **Matched floating ghost**: sized `#bb-ghost` from the board's exact `CELL`/`GAP` scale with the same bevel, glossy top facet, and glyph as the board blocks instead of plain `gap: 2px` bordered squares.
+- **Safe drag cleanup**: ignored non-primary pointer buttons and cleared stuck drags on `lostpointercapture`, `blur`, `visibilitychange`, `Escape`, and `New game`.
+
+6.86.3 || 28.12.2026
+fix(appathon): ship **web10 Ink** favicons, `favicon.ico`, and root metadata assets at `https://ink.web10.app/` (`appathon/ink/{favicon.ico,index.html,vite-plugin.ts,scripts/render-brand.mjs,scripts/build-site.mjs}`). Zero `api/` changes (D60).
+- Added a PNG-backed multi-size `favicon.ico` (`16`/`32`/`48`) rendered from `icon.svg`, plus ICO and PNG `<link rel="icon">` fallbacks in `index.html`.
+- Copied `favicon.ico`, `icon.svg`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`, `og-image.png`, and `manifest.json` to the standalone Pages root (`dist-sites/ink/`) alongside `/ink/`, with CORS/content-type headers in `_headers`, fixing the 404s at `/favicon.ico`, `/og-image.png`, and `/apple-touch-icon.png`.
+- Rewrote Vite's hashed `../assets/manifest-*.json` href in `dist-sites/ink/ink/index.html` back to `./manifest.json` so manifest icon paths resolve cleanly under `/ink/`.
+
+6.86.2 || 28.12.2026
+fix(appathon): restore **Tetris** (`appathon/games/tetris/`) as originally built before `6.85.0`, per explicit operator decision (`shared/{entries.ts,leaderboard.ts,leaderboard.test.ts}`, `vite.config.ts`, `_redirects`, `e2e/play.pw.ts`, `README.md`, `games/README.md`). Zero `api/` changes (D60); Web10 Quest, Web10 Blocks, Diggity Run, Sky Flap, and Web10 Worlds cleanups from `6.85.0` remain unchanged.
 
 6.86.1 || 28.12.2026
 fix(appathon): make every chapter of **Diggity Run**'s 12 curated audiobooks sync, not just the first one opened (`appathon/games/diggity-run/{transcribe.ts,whisper.worker.ts,audio.ts,audioDecode.ts,catalog.ts,cueCache.ts,game.ts,textSource.ts}`, unit tests, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).

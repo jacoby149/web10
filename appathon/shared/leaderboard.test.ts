@@ -160,8 +160,8 @@ describe('web10 social leaderboard helpers', () => {
     expect(safeHttpUrl('https://user:pass@evil.example/')).toBeNull()
   })
 
-  it('covers the 14 score games and formats scores cleanly', () => {
-    expect(Object.keys(GAMES)).toHaveLength(14)
+  it('covers the 15 score games and formats scores cleanly', () => {
+    expect(Object.keys(GAMES)).toHaveLength(15)
     expect(formatScore(1240, 'pts')).toBe('1,240 pts')
     expect(formatScore(42, 's')).toBe('42 s')
   })
@@ -170,7 +170,7 @@ describe('web10 social leaderboard helpers', () => {
     expect(Object.keys(GAMES)).not.toContain('web10-quest')
     expect(Object.keys(GAMES)).not.toContain('web10-worlds')
     expect(Object.values(GAMES).map((g) => g.slug)).not.toContain('web10-quest')
-    expect(Object.keys(GAMES)).toHaveLength(14)
+    expect(Object.keys(GAMES)).toHaveLength(15)
     // Web10 Blocks keeps its pre-rename score id so earlier scores stay on the board.
     for (const [key, game] of Object.entries(GAMES)) expect(game.slug).toBe(key === 'web10-blocks' ? 'block-blast' : key)
   })

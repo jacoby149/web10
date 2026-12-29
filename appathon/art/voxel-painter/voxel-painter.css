@@ -17,7 +17,6 @@
   --btn-radius: 8px;
 }
 
-.bar { position: relative; z-index: 2; }
 .bar h1 { letter-spacing: -0.05em; }
 .fit { position: relative; border-radius: 14px; overflow: hidden; }
 #voxel-canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }

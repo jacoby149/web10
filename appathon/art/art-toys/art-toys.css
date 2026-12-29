@@ -11,7 +11,7 @@
   --btn-ink: #000;
   --btn-radius: 999px;
 }
-.bar { position: relative; z-index: 2; background: linear-gradient(rgb(0 0 0 / 0.7), transparent); text-shadow: 0 1px 6px #000; }
+.bar { background: linear-gradient(rgb(0 0 0 / 0.7), transparent); text-shadow: 0 1px 6px #000; }
 #toy-canvas { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .stage { justify-content: flex-end; pointer-events: none; }
 #toy-canvas, .controls { pointer-events: auto; }
