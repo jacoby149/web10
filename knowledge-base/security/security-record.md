@@ -26,6 +26,7 @@ At the admin -> API boundary, `/config/update` accepts new branding fields (favi
 
 `openrouter/anthropic/claude-opus-5.6` built and self-reviewed the grant that lets one local account act as, and create, the others on its node. One authorization module: `api/app/v3/services/identities.py`. Its tests attempt and deny each abuse: no grant, inherited grant, revoked or malformed grant, services outside it, delegated and foreign tokens, an untrusted app origin, private message groups, leaving an owned group, and half-created accounts. Also checked on the TorahAnytime demo, including grant removal. The new `account_properties` table is closed to app queries.
 The work is split into small PRs: the rule and document writes first (`test_identity_grant.py`), then listing, following and account creation (`test_identity_accounts.py`), then the SDK.
+28.12.2026, part 2: `/v3/identities/list`, `/v3/identities/create` and following as an account. The caller's app must be trusted with every service in the grant.
 OPEN: independent and model-diverse review.
 
 ## Link-preview URL scheme validation (`POST /v3/preview/render`, 27.12.2026) — bounded local fix, OPEN
