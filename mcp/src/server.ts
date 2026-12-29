@@ -1,6 +1,6 @@
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js'
 import { createV3Client } from '../../sdk/src/v3.ts'
-import { API_ORIGIN, MCP_ORIGIN, RESOURCE, SCOPES } from './config.ts'
+import { API_ORIGIN, INTERNAL_API_ORIGIN, MCP_ORIGIN, RESOURCE, SCOPES } from './config.ts'
 import { buildServer, type Person } from './tools.ts'
 
 declare global { interface ImportMeta { env?: Record<string, string> } }
@@ -33,7 +33,7 @@ async function identify(token: string): Promise<Person | null | 'unavailable'> {
   if (claims.provider !== new URL(API_ORIGIN).host) return null
   try {
     // Checks the signature, expiry, app and approval, all live.
-    const res = await fetch(`${API_ORIGIN}/v3/groups/list`, {
+    const res = await fetch(`${INTERNAL_API_ORIGIN}/v3/groups/list`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token }), signal: AbortSignal.timeout(10_000),
     })
     if (res.ok) return { username: claims.username, provider: claims.provider }
@@ -62,7 +62,7 @@ export async function handle(request: Request): Promise<Response> {
   if (!token || !person) return challenge()
 
   // Stateless: nothing about a person is kept between requests.
-  const server = buildServer(createV3Client({ apiOrigin: API_ORIGIN, token }), person)
+  const server = buildServer(createV3Client({ apiOrigin: INTERNAL_API_ORIGIN, token }), person)
   const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
   await server.connect(transport)
   const response = await transport.handleRequest(request)

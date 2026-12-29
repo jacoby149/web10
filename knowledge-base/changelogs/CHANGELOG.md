@@ -1,3 +1,8 @@
+6.100.1 || 29.12.2026
+fix(mcp): allow in-network API and S3 origins for password-gated nodes (`mcp/src/{config,server,tools}.ts`, `ubuntu-deployment/docker-compose.ecosystem.yml`).
+- Adds optional `INTERNAL_API_ORIGIN` and `INTERNAL_S3_ORIGIN` (both default off) so the `mcp` container can call the node API and MinIO over the private Docker network while advertising the public `API_ORIGIN` and preserving the `Host` header for S3 SigV4.
+- Only rewrites S3 URLs matching the exact same hostname. Zero changes on ungated nodes.
+
 6.100.0 || 29.12.2026
 feat(mcp): your AI assistant can use your web10 node through tools (`mcp/`, `appathon/drive/src/store.ts`, `ubuntu-deployment/docker-compose.ecosystem.yml`).
 - **Drive:** list, read, upload and organize files; write and edit notes, with older versions kept.

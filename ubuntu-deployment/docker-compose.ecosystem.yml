@@ -213,6 +213,8 @@ services:
       dockerfile: mcp/Dockerfile
     environment:
       API_ORIGIN: ${API_ORIGIN}
+      INTERNAL_API_ORIGIN: ${INTERNAL_API_ORIGIN:-}
+      INTERNAL_S3_ORIGIN: ${INTERNAL_S3_ORIGIN:-}
       MCP_ORIGIN: ${MCP_ORIGIN:-}
       DRIVE_ORIGIN: ${DRIVE_ORIGIN:-}
       INK_ORIGIN: ${INK_ORIGIN:-}
