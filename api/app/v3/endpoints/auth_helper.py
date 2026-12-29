@@ -123,6 +123,11 @@ def client_id_of(data) -> str | None:
     return decoded.client_id
 
 
+def provider_of(data) -> str | None:
+    """The provider claim of a token :func:`user` has already verified."""
+    return decode_token(data.token, private_key=False).provider
+
+
 def user_or_anon(data) -> str:
     """Extract username from JWT, or 'anon' when there is no token.
 

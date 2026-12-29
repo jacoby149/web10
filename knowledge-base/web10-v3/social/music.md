@@ -117,9 +117,9 @@ from its consumer; these are display metadata, not access authority. Updating
 only artwork/labels must not remount or restart the audio transport.
 
 Under partner builds with `VITE_CONTENT_PROFILE=torah`, media posts carry
-`content_kind` (`shiur` | `music` | `general`), Shorts switches to duration
-(`< 600s`, any orientation), `/shiurim` shows every `shiur` post (audio, full
-video, short video), `/music` shows only `music` posts, navigation order is
+`content_kind` (`shiur` | `music` | `general`), Shorts and Video keep the
+default split by orientation, `/shiurim` shows every `shiur` post (audio and
+video), `/music` shows only `music` posts, navigation order is
 `Feed`, `Video`, `Shorts`, `Shiurim`, `Music` (mobile keeps `Music` in More),
 and audio cards render `SHIUR` + `#shiur` or `MUSIC` + `#music` from kind.
 Default `social.web10.app` builds leave existing behavior unchanged.

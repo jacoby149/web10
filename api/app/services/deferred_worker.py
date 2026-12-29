@@ -15,6 +15,7 @@ from app.services.deferred_store import DeferredStore
 from app.services.upload_sessions import SessionConflict
 from app.v3.models.documents import CreateDocument
 from app.v3.services import clickhouse as ch
+from app.v3.services import identities
 
 log = logging.getLogger("web10-deferred")
 _started, _lock = False, threading.Lock()
@@ -39,12 +40,15 @@ def actor_context(owner, intent):
         raise HTTPException(403, "original app create authority was revoked")
     author = intent.author_as or owner.username
     if intent.author_as:
-        if not ch.get_group(author) or not ch._effective_allows(
+        if identities.is_account(author):
+            identities.require_service(owner.username, author, intent.service, client_id)
+        elif not ch.get_group(author) or not ch._effective_allows(
             ch.effective_role_perms(author, owner.username, authenticated=True), intent.service, "create"
         ):
             raise HTTPException(403, "original acting-author authority was revoked")
     if any(
-        group != intent.author_as and not ch.can_write_group(group, author, intent.service) for group in intent.groups
+        group != intent.author_as and not identities.can_target(group, author, intent.service, owner.username)
+        for group in intent.groups
     ):
         raise HTTPException(403, "an intended destination is no longer writable")
     request = Request({"type": "http", "headers": [(b"origin", origin.encode())] if origin else []})

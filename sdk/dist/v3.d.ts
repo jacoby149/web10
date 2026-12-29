@@ -144,6 +144,39 @@ export interface V3Thumbnail {
  * is what keeps it universal (D60).
  */
 export declare function pickThumbnail(resolvedMedia: V3ResolvedMedia[]): V3Thumbnail | null;
+/** The node identity grant, as the signed-in account sees it. */
+export interface V3IdentityGrant {
+    granted: boolean;
+    services: string[];
+    memberships: boolean;
+    accounts: string[];
+}
+/** Everything here is owned by the new account from the start. */
+export interface V3NewAccount {
+    username: string;
+    password: string;
+    phone?: string;
+    email?: string;
+    groups?: {
+        slug: string;
+        roles: {
+            name: string;
+            permissions: Record<string, string[]>;
+        }[];
+        join_policy?: string;
+        discoverable?: boolean;
+        tags?: string[];
+        membership_visibility?: 'public' | 'hidden';
+        public_role?: string;
+    }[];
+    /** `copy_media` maps a body field to the caller's own uploaded image. */
+    documents?: {
+        service: string;
+        body: Record<string, unknown>;
+        slugs: string[];
+        copy_media?: Record<string, string>;
+    }[];
+}
 export interface V3GroupMember {
     group_id?: string;
     member_key: string;
@@ -640,15 +673,24 @@ export interface V3Client {
         group_id: string;
         status: string;
     }>;
-    joinGroup(groupId: string): Promise<V3GroupMember | {
+    joinGroup(groupId: string, opts?: {
+        author_as?: string;
+    }): Promise<V3GroupMember | {
         group_id: string;
         status: string;
+    }>;
+    listIdentities(): Promise<V3IdentityGrant>;
+    createAccount(account: V3NewAccount): Promise<{
+        username: string;
+        created_by: string;
     }>;
     requestJoin(groupId: string): Promise<{
         group_id: string;
         status: string;
     }>;
-    leaveGroup(groupId: string): Promise<V3GroupMember>;
+    leaveGroup(groupId: string, opts?: {
+        author_as?: string;
+    }): Promise<V3GroupMember>;
     getGroupMembers(groupId: string, opts?: {
         limit?: number;
         offset?: number;

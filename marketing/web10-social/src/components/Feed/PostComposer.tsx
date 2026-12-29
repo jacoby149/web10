@@ -1,4 +1,4 @@
-import { composerKindChoices, isDurationShortVideo, isTorahProfile, type ContentKind } from '@/lib/contentProfile';
+import { composerKindChoices, isTorahProfile, type ContentKind } from '@/lib/contentProfile';
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { ReliableImage } from '@web10/discover/image';
 import { ReliableVideo } from '@web10/discover/video';
@@ -1389,15 +1389,12 @@ export default function PostComposer({
       // creator already signaled it by shooting/cropping vertical — auto-detect,
       // no toggle. The tag is the server-side feed filter; the Shorts feed also
       // re-derives 9:16 at render (the tag alone is client-asserted).
-      const isShort = torahMode
-        ? mediaItems.length === 1 && mediaItems[0].isVideo && isDurationShortVideo({ mime_type: mediaItems[0].file.type || 'video/mp4', duration_seconds: mediaItems[0].duration })
-        : (
-          mediaItems.length === 1 &&
-          mediaItems[0].isVideo &&
-          mediaItems[0].width > 0 &&
-          mediaItems[0].height > 0 &&
-          mediaItems[0].width < mediaItems[0].height
-        );
+      const isShort =
+        mediaItems.length === 1 &&
+        mediaItems[0].isVideo &&
+        mediaItems[0].width > 0 &&
+        mediaItems[0].height > 0 &&
+        mediaItems[0].width < mediaItems[0].height;
       // A music track (music.md): on default profile, auto-tag single audio as music.
       // On the torah profile, the composer's content kind selector decides (`shiur` vs `music` vs `general`).
       const isMusic = !torahMode && mediaItems.length === 1 && mediaItems[0].isAudio;

@@ -4,7 +4,6 @@ import { getDiscoverGroupId, getMyGroups, getFeedGroups, followersGroupId } from
 import { getActingAuthor, matchesActingAuthor, actingPostGroups } from './actingIdentity';
 import { fromV3DocToPost, fromV3DocToProfile, fromV3FeedPost, extractUsername, mediaRefId, dropAdPosts, type PostRecord, type ResolvedMediaRef } from './types';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { resolveMediaRefs, resolvePostAuthors } from './posts';
 import { readReactionDocuments } from './reactions';
 import type { MediaRecord } from './types';
@@ -138,10 +137,7 @@ export interface ShortsPage {
 export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage> {
   // surface: 'shorts' — the D86 delivery capture for the shorts wall (the
   // on-surface "N views" is the reach over these deliveries).
-  // Under the torah profile, Shorts are videos strictly under 10 minutes
-  // (< 600s) of any orientation, so the read cannot require the `short` tag.
-  const torahMode = isTorahProfile();
-  const posts = await readDiscoverFeed(null, limit, torahMode ? undefined : ['short'], offset, 'shorts');
+  const posts = await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
   // The board page size (before the render-time gate) — the paging signal.
   const hasMore = posts.length >= limit;
   const withMedia = posts.filter((p) => shortMediaRefs(p).length === 1);
@@ -185,13 +181,9 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
 
   const shorts: ShortPost[] = [];
   for (const p of withMedia) {
-    // The render-time gate: under the torah profile, any video strictly under
-    // 10 minutes (any orientation); otherwise a real 9:16 video (shorts.md).
+    // The render-time gate: a real portrait video (shorts.md).
     const media = mediaByPost[p._id || ''] || [];
-    const matchesShort = torahMode
-      ? media.length === 1 && isDurationShortVideo(media[0])
-      : media.length === 1 && isPostShortMedia(p, media[0]);
-    if (matchesShort) {
+    if (media.length === 1 && isPostShortMedia(p, media[0])) {
       shorts.push({ post: p, media: media[0] });
     }
   }

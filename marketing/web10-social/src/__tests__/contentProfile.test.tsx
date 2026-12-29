@@ -4,12 +4,9 @@ import '@testing-library/jest-dom';
 import { MemoryRouter } from 'react-router-dom';
 import { audioArtwork } from '@web10/discover';
 import {
-  SHORT_VIDEO_MAX_SECONDS,
   audioCardLabel,
   audioKindTag,
   composerKindChoices,
-  isDurationShortVideo,
-  isFullLengthVideo,
   isTorahProfile,
   resolveContentKind,
 } from '@/lib/contentProfile';
@@ -55,17 +52,6 @@ const fullVideo: MediaRecord = {
 };
 
 describe('contentProfile & content kind helpers (Part 1)', () => {
-  it('classifies short vs full-length videos strictly by duration (< 10 minutes)', () => {
-    expect(SHORT_VIDEO_MAX_SECONDS).toBe(600);
-    expect(isDurationShortVideo(shortLandscapeVideo)).toBe(true);
-    expect(isFullLengthVideo(shortLandscapeVideo)).toBe(false);
-    expect(isDurationShortVideo({ mime_type: 'video/mp4', duration_seconds: 599 })).toBe(true);
-    expect(isDurationShortVideo({ mime_type: 'video/mp4', duration_seconds: 600 })).toBe(false);
-    expect(isFullLengthVideo({ mime_type: 'video/mp4', duration_seconds: 600 })).toBe(true);
-    expect(isFullLengthVideo(fullVideo)).toBe(true);
-    expect(isDurationShortVideo(audioMedia)).toBe(false);
-  });
-
   it('resolves kind, labels, tags, and composer choices', () => {
     const shiurPost: PostRecord = { _id: 'p1', content_kind: 'shiur', tags: ['music'], created_at: '' };
     const musicPost: PostRecord = { _id: 'p2', content_kind: 'music', created_at: '' };
@@ -82,36 +68,21 @@ describe('contentProfile & content kind helpers (Part 1)', () => {
     expect(composerKindChoices('video').map((c) => c.value)).toEqual(['shiur', 'general']);
   });
 
-  it('accepts landscape <10m clips on tunedShort when torah profile is enabled', () => {
+  it('places only portrait videos on Shorts under the torah profile, whatever their duration', () => {
     vi.stubEnv('VITE_CONTENT_PROFILE', 'torah');
     expect(isTorahProfile()).toBe(true);
-    const clipPost: PostRecord = {
-      _id: 'clip-1',
+    const clip = (width: number, height: number, duration_seconds: number, tags = ['short', 'shiur']): PostRecord => ({
+      _id: 'clip',
       created_at: '',
-      tags: ['shiur'],
+      tags,
       content_kind: 'shiur',
-      media_refs: [{
-        doc_id: 'm-clip',
-        read_url: 'https://cdn.example/clip.mp4',
-        mime_type: 'video/mp4',
-        width: 640,
-        height: 360,
-        duration_seconds: 120,
-      }],
-    };
-    expect(tunedShort(clipPost)?.media.url).toBe('https://cdn.example/clip.mp4');
-    const longPost: PostRecord = {
-      ...clipPost,
-      media_refs: [{
-        doc_id: 'm-long',
-        read_url: 'https://cdn.example/long.mp4',
-        mime_type: 'video/mp4',
-        width: 640,
-        height: 360,
-        duration_seconds: 600,
-      }],
-    };
-    expect(tunedShort(longPost)).toBeNull();
+      media_refs: [{ doc_id: 'm-clip', read_url: 'https://cdn.example/clip.mp4', mime_type: 'video/mp4', width, height, duration_seconds }],
+    });
+    expect(tunedShort(clip(360, 640, 120))?.media.url).toBe('https://cdn.example/clip.mp4');
+    expect(tunedShort(clip(360, 640, 3600))).not.toBeNull();
+    expect(tunedShort(clip(640, 360, 120))).toBeNull();
+    expect(tunedShort(clip(480, 480, 120))).toBeNull();
+    expect(tunedShort(clip(360, 640, 120, ['shiur']))).toBeNull();
   });
 
   it('places shiur audio, full video, and short video in shiurim while keeping music separate', () => {

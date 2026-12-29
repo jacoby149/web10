@@ -5,16 +5,13 @@
 // On the torah profile:
 //   - Nav order: Feed, Video, Shorts, Shiurim, Music (Music secondary).
 //   - Media posts carry content_kind: 'shiur' | 'music' | 'general' (default 'shiur').
-//   - Shorts are videos strictly under 10 minutes (< 600s), any orientation.
-//   - Video is full-length videos (>= 600s or unknown duration), any orientation.
-//   - Shiurim is every post whose kind is 'shiur' (audio + full-length + short video).
+//   - Shorts and Video split by orientation, exactly as on the default profile:
+//     portrait (height > width) is a Short, landscape and square are Video.
+//   - Shiurim is every post whose kind is 'shiur' (audio + video).
 //   - Music is every post whose kind is 'music', and nothing else.
 
 export type ContentKind = 'shiur' | 'music' | 'general';
 export type ContentProfile = 'default' | 'torah';
-
-/** Videos strictly shorter than 10 minutes (600s) belong on Shorts under the torah profile. */
-export const SHORT_VIDEO_MAX_SECONDS = 600;
 
 export function parseContentKind(value: unknown): ContentKind | undefined {
   return value === 'shiur' || value === 'music' || value === 'general' ? value : undefined;
@@ -35,21 +32,6 @@ export function resolveContentKind(post: { content_kind?: ContentKind; tags?: st
   if (post.tags?.includes('shiur')) return 'shiur';
   if (post.tags?.includes('music')) return 'music';
   return undefined;
-}
-
-/** True when a resolved video attachment is a short clip under the 10-minute rule. */
-export function isDurationShortVideo(media: { mime_type?: string | null; duration_seconds?: number | null }): boolean {
-  const duration = media.duration_seconds;
-  return !!media.mime_type?.startsWith('video/')
-    && typeof duration === 'number'
-    && Number.isFinite(duration)
-    && duration > 0
-    && duration < SHORT_VIDEO_MAX_SECONDS;
-}
-
-/** True when a resolved video attachment belongs on the full-length Video surface under the torah profile. */
-export function isFullLengthVideo(media: { mime_type?: string | null; duration_seconds?: number | null }): boolean {
-  return !!media.mime_type?.startsWith('video/') && !isDurationShortVideo(media);
 }
 
 /** Human-readable card overline label for an audio post, following content kind. */

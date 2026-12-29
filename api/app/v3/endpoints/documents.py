@@ -4,7 +4,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 import app.exceptions as exceptions
 from app.services.hls import hls_prefix, mint_sig
-from app.v3.endpoints.auth_helper import client_id_of, principal, user_or_anon
+from app.v3.endpoints.auth_helper import client_id_of, principal, provider_of, user_or_anon
 from app.v3.endpoints.auth_helper import user as _user
 from app.v3.models import (
     ContentAnalyticsRequest,
@@ -17,7 +17,7 @@ from app.v3.models import (
 )
 from app.v3.models.documents import DocumentAttachment
 from app.v3.services import clickhouse as ch
-from app.v3.services import moderation
+from app.v3.services import identities, moderation
 
 router = APIRouter(tags=["documents"])
 log = logging.getLogger(__name__)
@@ -210,6 +210,20 @@ def _check_app_permission(
         )
 
 
+def _acting_perms(
+    human: str, author: str, service: str, op: str, client_id: str | None, provider: str | None, verb: str
+) -> dict:
+    """The live permissions ``human`` has when acting as ``author``: a group
+    (their role there) or a local account (the node's identity grant)."""
+    if identities.is_account(author):
+        identities.require_service(human, author, service, client_id, provider)
+        return {service: ["create", "updateOwn", "deleteOwn"]}
+    perms = ch.effective_role_perms(author, human, authenticated=True)
+    if not ch.get_group(author) or not ch._effective_allows(perms, service, op):
+        raise HTTPException(status_code=403, detail=f"no permission to {verb} as this group")
+    return perms
+
+
 @router.post("/create")
 def create_document(request: Request, data: CreateDocument):
     """Create a document in a service. User from JWT. Server generates doc_id.
@@ -220,7 +234,9 @@ def create_document(request: Request, data: CreateDocument):
     service; (2) external targets require ``can_write_group`` as the group.
     The live grant in (1) also permits an explicit self-target attachment.
     """
-    return create_as(request, data, _user(data), client_id_of(data))
+    return create_as(
+        request, data, _user(data), client_id_of(data), provider=provider_of(data) if data.author_as else None
+    )
 
 
 def create_as(
@@ -232,6 +248,7 @@ def create_as(
     doc_id=None,
     version_time=None,
     exact_targets=False,
+    provider=None,
 ):
     """Trusted internal actor context; public callers enter through verified token helpers."""
     display_author = data.author_as or real_author
@@ -239,14 +256,9 @@ def create_as(
     if data.author_as:
         # Gate 1: the caller can act as this group. The caller must hold a
         # role in author_as that grants `create` on the service.
-        if not ch.get_group(data.author_as):
+        if not identities.is_account(data.author_as) and not ch.get_group(data.author_as):
             raise HTTPException(status_code=404, detail="group not found")
-        perms = ch.effective_role_perms(data.author_as, real_author, authenticated=True)
-        if not ch._effective_allows(perms, data.service, "create"):
-            raise HTTPException(
-                status_code=403,
-                detail="no permission to post as this group",
-            )
+        _acting_perms(real_author, data.author_as, data.service, "create", client_id, provider, "post")
 
     # App-contract gate: runs on the REAL author (the token holder), not the
     # display author. The contract is the app's trust in the USER, not the group.
@@ -257,7 +269,8 @@ def create_as(
     writable = [
         g
         for g in data.groups or []
-        if (data.author_as and g == data.author_as) or ch.can_write_group(g, display_author, data.service)
+        if (data.author_as and g == data.author_as)
+        or identities.can_target(g, display_author, data.service, real_author)
     ]
     log.info("[documents] create target authorization: requested=%d writable=%d", len(data.groups or []), len(writable))
     if data.groups and not writable:
@@ -425,14 +438,14 @@ def update_document(request: Request, data: UpdateDocument):
     updateOwn grant on its service. Original posters may also use the shipped
     posted_by lookup. Neither path changes the author or original audit actor.
     """
-    author = _user(data)
+    human = author = _user(data)
     if data.author_as:
         existing = ch.get_document(data.doc_id, data.author_as)
         if not existing:
             raise exceptions.ENTRY_NOT_FOUND
-        perms = ch.effective_role_perms(data.author_as, author, authenticated=True)
-        if not ch.get_group(data.author_as) or not ch._effective_allows(perms, existing["service"], "updateOwn"):
-            raise HTTPException(status_code=403, detail="no permission to update as this group")
+        perms = _acting_perms(
+            author, data.author_as, existing["service"], "updateOwn", client_id_of(data), provider_of(data), "update"
+        )
         author = data.author_as
     else:
         existing = ch.get_document(data.doc_id, author)
@@ -468,7 +481,7 @@ def update_document(request: Request, data: UpdateDocument):
                 # create grant; adding self does, even with self-membership.
                 allowed = group in stored_groups or ch._effective_allows(perms, existing["service"], "create")
             else:
-                allowed = ch.can_write_group(group, author, existing["service"])
+                allowed = identities.can_target(group, author, existing["service"], human)
             if not allowed:
                 raise HTTPException(status_code=403, detail="no write access to the requested group")
 
@@ -507,16 +520,14 @@ def document_attachment(request: Request, data: DocumentAttachment):
     service = existing["service"]
     perms = None
     if data.author_as:
-        perms = ch.effective_role_perms(author, human, authenticated=True)
-        if not ch.get_group(author) or not ch._effective_allows(perms, service, "updateOwn"):
-            raise HTTPException(status_code=403, detail="no permission to update as this group")
+        perms = _acting_perms(human, author, service, "updateOwn", client_id_of(data), provider_of(data), "update")
     _check_app_permission(request, human, service, "updateOwn", client_id_of(data))
     attached = data.group_id in ch.get_doc_groups(data.doc_id)
     if data.attached is True:
         allowed = (
             attached or ch._effective_allows(perms, service, "create")
             if data.author_as and data.group_id == author
-            else ch.can_write_group(data.group_id, author, service)
+            else identities.can_target(data.group_id, author, service, human)
         )
         if not allowed:
             raise HTTPException(status_code=403, detail="no write access to the requested group")
@@ -535,9 +546,9 @@ def delete_document(request: Request, data: DeleteDocument):
         existing = ch.get_document(data.doc_id, data.author_as)
         if not existing:
             raise exceptions.ENTRY_NOT_FOUND
-        perms = ch.effective_role_perms(data.author_as, author, authenticated=True)
-        if not ch.get_group(data.author_as) or not ch._effective_allows(perms, existing["service"], "deleteOwn"):
-            raise HTTPException(status_code=403, detail="no permission to delete as this group")
+        _acting_perms(
+            author, data.author_as, existing["service"], "deleteOwn", client_id_of(data), provider_of(data), "delete"
+        )
         author = data.author_as
     else:
         existing = ch.get_document(data.doc_id, author)

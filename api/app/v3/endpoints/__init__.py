@@ -14,6 +14,7 @@ from . import (
     domains,
     google_auth,
     groups,
+    identities,
     logs,
     media,
     moderation,
@@ -57,6 +58,9 @@ router.include_router(groups.router, prefix="/groups")
 
 # People directory (D0) — the public people read
 router.include_router(users.router, prefix="/users")
+
+# The node identity grant — act as, and create, local accounts
+router.include_router(identities.router, prefix="/identities")
 
 # User-wide blocking
 router.include_router(blocking.router, prefix="")
