@@ -89,6 +89,7 @@ services:
       PROVIDER: ${PROVIDER:?set PROVIDER, e.g. api.dev.web10.app}
       POSTHOG_IDENTITY_SECRET: ${POSTHOG_IDENTITY_SECRET:-}
       READABLE_RESOLUTION_MODE: "${READABLE_RESOLUTION_MODE:-batched}"
+      AUTH_ORIGIN: ${AUTH_ORIGIN}
       # Demo nodes only: true lets the identity-grant holder act as any account.
       ADMIN_ACT_AS_ANYONE: "${ADMIN_ACT_AS_ANYONE:-false}"
       CLICKHOUSE_HOST: ${STACK}-clickhouse

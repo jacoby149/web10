@@ -12,7 +12,7 @@ from app.main import app
 from app.models.auth import Token
 from app.services.auth import certify
 
-TARGET = {"client_id": "target", "redirect_uris": ["https://target.example/callback"]}
+TARGET = {"client_id": "target", "client_secret": "registered", "redirect_uris": ["https://target.example/callback"]}
 
 
 def signed(*, signing_key=None, **claims):
@@ -32,6 +32,7 @@ def authorize(token):
             "client_id": " TARGET ",
             "redirect_uri": TARGET["redirect_uris"][0],
             "state": "caller-state",
+            "scope": "posts:create",
         },
     )
 
@@ -76,7 +77,7 @@ def test_only_the_person_can_mint_a_code(delegated):
     result = response.json()
     assert result["state"] == "caller-state"
     assert len(result["code"]) >= 43
-    store.assert_called_once_with(result["code"], "target", "alice", TARGET["redirect_uris"][0], 60)
+    store.assert_called_once_with(result["code"], "target", "alice", TARGET["redirect_uris"][0], 60, "")
     assert [call.args[0] for call in lookup.call_args_list] == ["target"]
     permissions.assert_not_called()
     permitted.assert_not_called()

@@ -103,6 +103,9 @@ MAX_UPLOAD_SIZE = int(os.getenv("MAX_UPLOAD_SIZE", "524288000"))
 # While off, a stored grant does nothing. Only an explicit yes turns it on.
 ADMIN_ACT_AS_ANYONE = os.getenv("ADMIN_ACT_AS_ANYONE", "false").strip().lower() in ("true", "1", "yes")
 
+# The authenticator's address, when it is not the API host with `auth` first.
+AUTH_ORIGIN = os.getenv("AUTH_ORIGIN", "")
+
 # R2: explicit opt-in; session metadata is never stored in the public media bucket.
 RESUMABLE_UPLOADS_ENABLED = os.getenv("RESUMABLE_UPLOADS_ENABLED", "false").strip().lower() in ("true", "1", "yes")
 RESUMABLE_STATE_BUCKET = os.getenv("RESUMABLE_STATE_BUCKET", "web10-upload-state")
