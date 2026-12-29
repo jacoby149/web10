@@ -11,6 +11,7 @@ const hubs = ['chesshub', 'musichub', 'streamhub', 'gameshub', 'torahhub']
 const gameContracts = ['snake', 'sky-flap', '2048', 'stack', 'web10-blocks', 'bubble-shooter', 'tetris', 'minesweeper', 'logic-grid', 'solitaire', 'spider', 'brick-breaker', 'diggity-run', 'web10-quest', 'math-run', 'web10-worlds', 'web10-paintball']
 const artContracts = ['voxel-painter', 'painter-studio', 'art-toys', 'fractal-maker']
 const storeAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png']
+const learningStoreAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']
 const rootBrandAssets = ['manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'og-image.png']
 
 export default defineConfig({
@@ -42,6 +43,12 @@ export default defineConfig({
             .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="manifest.json" />')
             .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="icon.svg" type="image/svg+xml" />')
             .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="icon-192.png" />')
+        }
+        if (chunk.type === 'asset' && fileName === 'learning/index.html' && typeof chunk.source === 'string') {
+          chunk.source = chunk.source
+            .replace(/<link rel="manifest" href="[^"]*"\s*\/?>/, '<link rel="manifest" href="manifest.json" />')
+            .replace(/<link rel="icon" href="[^"]*" type="image\/svg\+xml"\s*\/?>/, '<link rel="icon" href="icon.svg" type="image/svg+xml" />')
+            .replace(/<link rel="apple-touch-icon" href="[^"]*"\s*\/?>/, '<link rel="apple-touch-icon" href="apple-touch-icon.png" />')
         }
         if (chunk.type === 'asset' && fileName === 'index.html' && typeof chunk.source === 'string') {
           chunk.source = chunk.source
@@ -115,6 +122,15 @@ export default defineConfig({
             type: 'asset',
             fileName: `games/${game}/${asset}`,
             source: readFileSync(resolve(root, `games/${game}/${asset}`)),
+          })
+        }
+      }
+      if (process.env.BUILD_LEARNING === '1') {
+        for (const asset of learningStoreAssets) {
+          this.emitFile({
+            type: 'asset',
+            fileName: `learning/${asset}`,
+            source: readFileSync(resolve(root, `learning/${asset}`)),
           })
         }
       }
