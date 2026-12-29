@@ -96,7 +96,21 @@
 
 @media (max-width: 520px) {
   .w10-acc-trigger[data-acting="none"] {
-    width: 34px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0 9px 0 7px;
+    gap: 4px;
+    font-size: 11px;
+  }
+  .w10-acc-trigger[data-acting="none"] .w10-acc-trigger-icon {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+@media (max-width: 340px) {
+  .w10-acc-trigger[data-acting="none"] {
+    width: 32px;
     padding: 0;
   }
   .w10-acc-trigger-label {
@@ -823,6 +837,15 @@
     height: 32px;
     min-width: 32px;
     min-height: 32px;
+  }
+
+  .w10-acc-trigger[data-acting="none"] {
+    width: auto;
+    height: 32px;
+    min-height: 32px;
+    padding: 0 10px 0 8px;
+    gap: 5px;
+    font-size: 11px;
   }
 
   .w10-acc-avatar {

@@ -367,3 +367,31 @@
     height: 26px;
   }
 }
+
+@media (max-width: 560px) {
+  .lb-toast[data-actionable="true"] {
+    top: auto;
+    right: 12px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    max-width: none;
+    min-height: 56px;
+    padding: 10px 14px;
+    border-radius: 16px;
+    transform: translateY(10px);
+  }
+  .lb-toast.is-open[data-actionable="true"] {
+    transform: translateY(0);
+  }
+  .lb-toast[data-actionable="true"] .lb-toast-badge {
+    width: 34px;
+    height: 34px;
+  }
+  .lb-toast[data-actionable="true"] .lb-toast-title {
+    font-size: 14px;
+  }
+  .lb-toast[data-actionable="true"] .lb-toast-sub {
+    font-size: 12px;
+  }
+}

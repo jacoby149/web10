@@ -1,3 +1,9 @@
+6.89.1 || 28.12.2026
+feat(appathon): make **web10 Games** sign-in and leaderboard perks unmistakable on mobile (`appathon/shared/{account.css,play.css,launcher.ts,launcher.css,leaderboard.css}`). Zero `api/` changes (D60).
+- Kept the crisp **`Sign in`** text pill visible on phone headers down to `340px` by tightening narrow mobile header spacing (`play.css`, `launcher.css`, `account.css`).
+- Added a compact signed-out **`web10 Games`** / **`web10 Art`** callout banner on the `/games/` and `/art/` shelves explaining why to sign in, with a full-width mobile **`Sign in`** button (zero network calls; auto-hides when signed in).
+- Upgraded the signed-out end-of-round `New best` toast on phones (`≤560px`) into a thumb-friendly full-width bottom card with a clear **`Sign in to get on the leaderboard →`** CTA.
+
 6.89.0 || 28.12.2026
 feat(appathon): give **web10 Games** a clear sign-in pill, player-identity card, and clickable post-game leaderboard CTA (`appathon/shared/{account.ts,account.css,leaderboard.ts,leaderboard.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
 - Replaced the silent signed-out person icon with a web10-blue **`Sign in`** pill (collapses cleanly to a blue circle at `≤520px` so phone headers never clip).
