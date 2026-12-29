@@ -653,7 +653,7 @@ no events, control everywhere); null flag always renders control.
 - [✓ 6.92.0] **NODE-SETUP1 — content settings** — pages, order, names, content kinds and upload limits are operator settings. A build without the TorahAnytime flag, configured only in the app, shows the same menu as the live demo.
 - [✓ 6.94.1] **ASSISTANT-1 — confine assistant tokens** — a connected app's token is refused everywhere except where its contract limits it. Plan: `assistant-connections.md` (D129).
 - [✓ 6.95.0] **ASSISTANT-2 — `ADMIN_ACT_AS_ANYONE`** — the identity grant works only on nodes with the switch on. Acceptance: off by default; the demo account keeps working once the demo sets it.
-- [ ] **ASSISTANT-3 — finish the sign-in** — includes O11. Acceptance: an MCP client connects, reads and writes within its approved permissions, and stops working when disconnected, on a real local node.
+- [~ 6.96.0 node, 6.97.0 screen] **ASSISTANT-3 — finish the sign-in** — includes O11. Proven on a local database; a real assistant has not connected yet. Acceptance: an MCP client connects, reads and writes within its approved permissions, and stops working when disconnected, on a real local node.
 - [ ] **ASSISTANT-4 — user tools, first set** — Drive files, notes, Ink, posts, reading your own material. Acceptance: Muse does each by tool call and the result shows in the app.
 - [ ] **ASSISTANT-5 — user tools, second set** — comments, reactions, follows, Word and Sheets.
 - [ ] **ASSISTANT-6 — edit any item under the grant** — date, hashtags, kind, author, image, delete, with `edited_by`. Demo nodes only.

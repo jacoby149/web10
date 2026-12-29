@@ -1,3 +1,11 @@
+6.96.0 || 29.12.2026
+feat(node): an assistant can sign in to a node on its own, with your approval (`api/app/v3/endpoints/oauth.py`, `api/app/endpoints/oauth_metadata.py`, `api/app/v3/services/clickhouse.py`).
+- **Works with standard clients:** sign-in discovery, self-registration, PKCE and form-encoded token requests, as MCP clients expect.
+- **Approval grants exactly what was shown.** Disconnecting ends access and refresh immediately.
+- **Fixed, all found on a real database:** the sign-in code table was never created (O11), exchanging a code always failed, and connecting a second app erased the first one's permissions.
+- **On first start after this release,** the database updates that O11 had been blocking run. Each runs once and skips itself if already done.
+- **Breaking for `/v3/oauth/authorize`:** `scope` is now required, and only the authenticator may call it.
+
 6.95.0 || 29.12.2026
 feat(node): `ADMIN_ACT_AS_ANYONE` decides whether a node allows acting as other accounts (`api/app/settings.py`, `api/app/v3/services/identities.py`).
 - **Off by default**, so web10.app never allows it, even if an account holds the identity grant.
