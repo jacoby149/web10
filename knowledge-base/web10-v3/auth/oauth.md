@@ -75,7 +75,7 @@ A delegated (OAuth) token is a superset of a normal token. One new claim:
 
 ## What a delegated token can reach
 
-Refused by default (6.94.1). `user()` and `principal()` return 403 for a token
+Refused by default (6.94.3). `user()` and `principal()` return 403 for a token
 with `client_id` unless the endpoint passes `delegated=True`, which is allowed
 only where the app is also limited by its contract. Today: documents, query,
 uploads, the caller's own group list and the people directory. It may also create
