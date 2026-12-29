@@ -9,6 +9,7 @@ import './index.css';
 import App from './App';
 import { getThemeStore } from './lib/theme';
 import { installNodeTheme } from './lib/nodeTheme';
+import { installSocialSettingsCache } from './lib/socialSettings';
 import { installTelemetry, trackPageview, trackNodePageview, reportNodeError, trackProductSession } from './lib/analytics';
 import { configureHlsGateOrigins } from '@web10/discover';
 import { GATE_ALLOWED_ORIGINS } from './lib/origins';
@@ -18,6 +19,7 @@ configureHlsGateOrigins(GATE_ALLOWED_ORIGINS);
 
 // D103: PostHog only, enabled through runtime node configuration.
 getThemeStore();
+installSocialSettingsCache();
 installNodeTheme();
 installTelemetry();
 

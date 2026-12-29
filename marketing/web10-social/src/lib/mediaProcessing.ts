@@ -3,15 +3,14 @@
 // Runs entirely in the browser — no server dependency.
 
 import { VideoMetadataError } from './videoEditing';
+import { getSocialSettings } from './socialSettings';
 
 const MAX_EDGE = 2048;
 const THUMBNAIL_EDGE = 480;
 const IMAGE_QUALITY = 0.8;
 const THUMBNAIL_QUALITY = 0.7;
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024; // 20 MB
-const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500 MB
-const MAX_AUDIO_SIZE = 500 * 1024 * 1024; // 500 MB
-const MAX_VIDEO_DURATION = 14400; // 4 hours
+const MB = 1024 * 1024;
 const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/heic', 'image/heif'];
 const VIDEO_MIMES = ['video/mp4', 'video/webm'];
 const AUDIO_MIMES = ['audio/mpeg', 'audio/mp3'];
@@ -95,17 +94,18 @@ export function validateMedia(file: File): ProcessingError | null {
     };
   }
 
-  if (isVideo && file.size > MAX_VIDEO_SIZE) {
+  const { videoMb, audioMb } = getSocialSettings().limits;
+  if (isVideo && file.size > videoMb * MB) {
     return {
       field: 'size',
-      message: `Video is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is 500 MB.`,
+      message: `Video is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is ${videoMb} MB.`,
     };
   }
 
-  if (isAudio && file.size > MAX_AUDIO_SIZE) {
+  if (isAudio && file.size > audioMb * MB) {
     return {
       field: 'size',
-      message: `Audio is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is ${MAX_AUDIO_SIZE / 1024 / 1024} MB.`,
+      message: `Audio is too large (${(file.size / 1024 / 1024).toFixed(1)} MB). Max is ${audioMb} MB.`,
     };
   }
 
@@ -430,13 +430,19 @@ export async function getAudioInfo(file: File): Promise<AudioInfo> {
 
 /** Validate video duration at attach time (after metadata load). */
 export function validateVideoDuration(duration: number): ProcessingError | null {
-  if (duration > MAX_VIDEO_DURATION) {
+  const { videoMinutes } = getSocialSettings().limits;
+  if (duration > videoMinutes * 60) {
     return {
       field: 'duration',
-      message: `Video is too long (${formatDuration(duration)}). Max is ${MAX_VIDEO_DURATION / 3600} hours.`,
+      message: `Video is too long (${formatDuration(duration)}). Max is ${formatLimit(videoMinutes)}.`,
     };
   }
   return null;
+}
+
+function formatLimit(minutes: number): string {
+  if (minutes % 60) return `${minutes} minutes`;
+  return minutes === 60 ? '1 hour' : `${minutes / 60} hours`;
 }
 
 function formatDuration(seconds: number): string {

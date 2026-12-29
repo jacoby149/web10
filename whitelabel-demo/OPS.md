@@ -98,6 +98,8 @@ before build. Social uses `VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`,
 `VITE_RTC_ORIGIN`, and (for the TorahAnytime content-kind selector and `/shiurim` nav;
 Shorts are portrait videos on every profile) `VITE_CONTENT_PROFILE=torah`; authenticator uses `REACT_APP_API_ORIGIN`,
 `REACT_APP_DEFAULT_API`, `REACT_APP_AUTH_ORIGIN`, `REACT_APP_RTC_ORIGIN`.
+New nodes do not need `VITE_CONTENT_PROFILE`: set pages, kinds, names and upload
+limits in the social app under Node Settings, Content (node admin only).
 Note: `ubuntu-deployment/docker-compose.ecosystem.yml` should pass an optional
 default-empty `CONTENT_PROFILE` build arg into the social image build.
 For Part 1 reclassification and Part 3 timestamp/hashtag backdating on the demo

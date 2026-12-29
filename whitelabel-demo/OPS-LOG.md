@@ -6,6 +6,14 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — real dates and category hashtags for the 22 shorts on VM 103
+
+- Matched each short by the lecture id in its stored filename, plus title and author. Every date and category in the request agreed with TorahAnytime's own lecture record. Only `created_at` and `body.hashtags` changed.
+- **Hashtags already in use:** 102 `#jewishunderstanding`, 23 `#parasha`, 104 `#mussar`, 18 `#dafyomi`, 8 `#holidays`, 253 `#responsetotragicevents`.
+- **New hashtags:** 99 Dating and Marriage `#datingandmarriage`, 106 Middot `#middot`, 130 Pirkei Avot `#pirkeiavot`, 280 Short Clips `#shortclips`.
+- **Checked as `demo`:** Shorts opens with `499472` and `499540` (both 16.12.2026). "Torah Will Change You" is dated 12.07.2026 02:05 UTC, which shows as July 11 in New York, and appears under `#mussar`.
+- **Rollback:** previous values in `/opt/torah-anytime/backups/pre-shorts-dates-20261228.json`.
+
 ## 28.12.2026 — artist photo, 4-hour video limit and public follower lists on VM 103
 
 - **Music posts:** stored TorahAnytime's 800×800 Music Anytime photo in the demo's own media and added it as the second attachment on the 10 music posts. Nothing else on those posts changed. All 10 rows on Music, the post page for "Vayechi: One Heart" and the player show it.
