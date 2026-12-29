@@ -81,7 +81,7 @@ follow the plan, not the calendar. The rules and their wording live in one file,
 with the real numbers, and why they matter. There a grown-up can start
 from another day, skip the repeats or choose easier work. Their choice is recorded and shown.
 
-Each day has a **packet**: five double-sided sheets to begin with, from 1 to 10, set for
+Each day has a **packet**: five double-sided sheets to begin with, from 1 to 10 (light 1–3, medium 4–7, accelerated 8–10), set for
 each student and subject. How much a student can take varies, so Plan settings shows about
 how many minutes a day it comes to, from their own times once there are some. A plan is sized
 for five days a week, so five a day is 25 sheets. It ends when its days are up or every sheet is done, and a unit test always closes

@@ -313,7 +313,8 @@ function showSettings(student: Student, track: Track): void {
     <div class="hello"><a class="up" data-go href="?student=${student.id}&subject=${track.key}">${name}</a><h1>${track.name} plan settings</h1><p class="lead">A plan is set at the start and stays the same until it ends.</p></div>
     <section class="panel-card">
       <h2 id="pace-daily">Double-sided sheets a day</h2>
-      ${choices('daily', PACKETS.map((n) => [n, String(n)]), pace.daily)}
+      <div class="packet-sizes" role="group" aria-labelledby="pace-daily">${PACKETS.map(([label, sizes]) => `<div role="group" aria-label="${label}" ${sizes.includes(pace.daily) ? 'data-chosen' : ''}><span aria-hidden="true">${label}</span>
+        <div class="segmented">${sizes.map((n) => `<button data-daily="${n}" aria-pressed="${n === pace.daily}">${n}</button>`).join('')}</div></div>`).join('')}</div>
       <p>${dayMinutes(track, plan, readLog(student.id), pace.daily, name)} Fewer if it’s a struggle, more if it’s over too soon.</p>
       <h2 id="pace-weeks">How long a plan lasts</h2>${choices('weeks', WEEKS.map((n) => [n, n === 1 ? '1 week' : `${n} weeks`]), pace.weeks)}
       <p>That makes ${pace.daily * DAYS * pace.weeks} sheets in a plan, with room for ${pace.weeks === 1 ? 'two days' : 'four days'} off.</p>

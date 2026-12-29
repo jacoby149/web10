@@ -199,7 +199,7 @@ describe('the rules', () => {
     expect(saw(['85r', '85r'], fine)).toEqual([null])
   })
   it('works from one to ten sheets a day', () => {
-    for (const size of PACKETS) {
+    for (const size of PACKETS.flatMap(([, sizes]) => sizes)) {
       const day = (score: number) => Array<Score>(size).fill(score)
       expect(saw(day(100), day(75), day(100))).toEqual([2, 'hard-day'])
       expect(saw(day(100), day(85), day(85))).toEqual([2, 'two-days'])
