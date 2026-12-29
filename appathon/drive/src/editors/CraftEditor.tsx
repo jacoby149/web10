@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { ExternalLink } from 'lucide-react'
 import { craftApps } from '../apps.ts'
 import { fromHolder, type ToHolder } from '../bridge.ts'
 import { CRAFT_ORIGIN } from '../config.ts'
 import { classifyCraftSave, extOf } from '../format.ts'
 import type { Payload } from '../types.ts'
+import { ARTCRAFT_URL, craftDisplayName } from '../ui/ArtCraftCredit.tsx'
 import type { EditorProps, ExportedFile } from './types.ts'
 
 // Always address holder.html at its fixed path on the isolated editor origin,
@@ -126,14 +128,19 @@ export default function CraftEditor(props: EditorProps) {
   }, [])
 
   if (sameOrigin) return <p className="editor-note" role="alert">Editors must run on their own address. Set VITE_CRAFT_ORIGIN.</p>
+  const craftLabel = craftDisplayName(info.craft)
   return (
     <div className="craft">
       <iframe ref={frame} src={source} title={`${info.name}: ${name}`} allow="clipboard-read; clipboard-write; fullscreen" />
       {state !== 'ready' && (
         <div className="craft-cover" role="status">
           {state === 'loading' && <span className="spinner" />}
-          <strong>{state === 'loading' ? `Opening ${info.name}` : `${info.name} couldn’t open this`}</strong>
-          <p>{problem || `The first time downloads about ${info.mb} MB. After that it opens from your browser.`}</p>
+          <span className="wasm-pill">Powered by ArtCraft · WebAssembly port</span>
+          <strong>{state === 'loading' ? `Opening ${craftLabel} (${info.name})` : `${craftLabel} couldn’t open this`}</strong>
+          <p>{problem || `The first time downloads about ${info.mb} MB of WebAssembly. After that it runs locally from your browser.`}</p>
+          <a className="craft-cover-link" href={ARTCRAFT_URL} target="_blank" rel="noopener noreferrer">
+            Open-source pure Rust apps by ArtCraft <ExternalLink size={13} aria-hidden />
+          </a>
         </div>
       )}
       {state === 'ready' && problem && <p className="craft-problem" role="alert">{problem} <button onClick={() => setProblem('')}>Dismiss</button></p>}
