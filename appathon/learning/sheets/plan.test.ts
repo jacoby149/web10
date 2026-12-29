@@ -4,7 +4,7 @@ import { course } from '../math/src/program.ts'
 import { reconcile, RESULTS } from './cloud.ts'
 import { sheetId } from './course.ts'
 import { examine, REPEATING, rulesFor, startDay, type Repeating, type Sheet } from './heuristics.ts'
-import { EASIER, indexOn, NO_REPEATS, pathOf, planFor, upcoming } from './plan.ts'
+import { EASIER, indexOn, NO_REPEATS, PACKETS, pathOf, planFor, upcoming } from './plan.ts'
 import { addToLog, readEntry, readLog, type Entry } from './record.ts'
 import { plannedPace, project, skills, streak } from './stats.ts'
 import { addStudent, everyone, removeStudent, setAccount, students } from './students.ts'
@@ -110,6 +110,8 @@ describe('a plan for the week', () => {
     expect(plan(started)).toMatchObject({ repeating: 'less', nextPace: null, review: { suggested: 3, repeating: 'usual' } })
     // Choosing another day does not judge the last plan again.
     expect(plan([...started, { id: 'c', kind: 'choose', subject: 'math', start: 5, at: at() }])).toMatchObject({ repeating: 'less', review: { suggested: 3, chosen: 5, repeating: 'usual' } })
+    expect(readEntry(pace(10, 1))).not.toBeNull()
+    expect(readEntry(pace(11, 1))).toBeNull()
     expect(readEntry({ ...repeating('more') })).toMatchObject({ repeating: 'more' })
     expect(readEntry({ ...repeating('more'), repeating: 'lots' })).not.toHaveProperty('repeating')
   })
@@ -196,8 +198,8 @@ describe('the rules', () => {
     expect(saw(seventies, ['85r', '85r'], ['85r', '85r'])).toEqual([1, 'hard-day', 'still-hard'])
     expect(saw(['85r', '85r'], fine)).toEqual([null])
   })
-  it('works for two, three and five sheets a day', () => {
-    for (const size of [2, 3, 5]) {
+  it('works from one to ten sheets a day', () => {
+    for (const size of PACKETS) {
       const day = (score: number) => Array<Score>(size).fill(score)
       expect(saw(day(100), day(75), day(100))).toEqual([2, 'hard-day'])
       expect(saw(day(100), day(85), day(85))).toEqual([2, 'two-days'])

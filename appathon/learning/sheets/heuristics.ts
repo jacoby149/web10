@@ -1,6 +1,6 @@
 /**
  * The rules used when a plan ends. They judge each day's packet as a whole, so they read the
- * same for two sheets a day or five. Single sheets are only the evidence. Each rule says what
+ * same for one sheet a day or ten. Single sheets are only the evidence. Each rule says what
  * it saw and why that matters, so a grown-up can judge it. The numbers are our starting
  * guesses, to tune with students.
  */

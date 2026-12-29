@@ -53,7 +53,7 @@ When the plan ends, four rules look at all of it together. The next plan starts 
 **earliest day any of them points to** and repeats everything after it, good days included,
 because later work leans on earlier work. New work follows. Sheets not reached carry over.
 
-The rules judge each day's **packet as a whole**, so they read the same at two, three or five
+The rules judge each day's **packet as a whole**, so they read the same from one to ten
 sheets a day. If none applies, the student moves on.
 
 | What happened | Next plan |
@@ -81,7 +81,7 @@ follow the plan, not the calendar. The rules and their wording live in one file,
 with the real numbers, and why they matter. There a grown-up can start
 from another day, skip the repeats or choose easier work. Their choice is recorded and shown.
 
-Each day has a **packet**: five double-sided sheets to begin with, or two or three, set for
+Each day has a **packet**: five double-sided sheets to begin with, from 1 to 10, set for
 each student and subject. How much a student can take varies, so Plan settings shows about
 how many minutes a day it comes to, from their own times once there are some. A plan is sized
 for five days a week, so five a day is 25 sheets. It ends when its days are up or every sheet is done, and a unit test always closes

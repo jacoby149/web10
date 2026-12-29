@@ -38,8 +38,9 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L29 | A few rules decide, each explained, and a grown-up can overrule them | Operator: "should be explainable... which of our heuristics... why it happened" |
 | L30 | A packet starts at five double-sided sheets a day and varies by student | Operator: "like 5 double sided sheets... depending on how much the kid could take" |
 | L31 | The rules judge each day's packet, not single sheets | Operator: "more around day performance... performance per packet" |
-| L32 | Four rules instead of ten, and packets of 2, 3 or 5 sheets | Operator: "10 heuristics is so arbitrary. kumon does 3 sheets a day, 5 sheets a day 2 sheets a day" |
-| L33 | How much comes back is one setting for each student: less, usual or more | Operator: "can you tune this per kid" |
+| L32 | Four rules instead of ten | Operator: "10 heuristics is so arbitrary. kumon does 3 sheets a day, 5 sheets a day 2 sheets a day" |
+| L33 | A packet is 1 to 10 double-sided sheets, never more | Operator: "definitely no more than 10" |
+| L34 | How much comes back is one setting for each student: less, usual or more | Operator: "can you tune this per kid" |
 
 ## Open
 

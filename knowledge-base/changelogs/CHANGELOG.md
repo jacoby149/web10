@@ -1,7 +1,7 @@
 6.101.0 || 29.12.2026
 feat(appathon): **web10 Learning** guides each student and saves their progress on web10 (`appathon/learning/{main.ts,index.html,sheets/{coach,plan,stats,record,cloud,chart,students,app}.ts}`). Zero `api/` changes (D60).
 - **Home** shows each student, their week, and one button for what to do today. The curriculum is now a map behind a link.
-- **A daily packet** of five double-sided sheets to start, or two or three, set for each student, with about how many minutes that takes.
+- **A daily packet** of five double-sided sheets to start, 1 to 10 for each student, with about how many minutes that takes.
 - **A fixed plan for one or two weeks.** Tricky sheets are corrected and the student carries on. When the plan ends, the next one goes back to where it got shaky and repeats everything after it.
 - **It explains itself.** Four rules look at how each day's packet went, and a setting for each student repeats less or more. "See why" shows which were set off and why they matter, and lets a grown-up choose differently.
 - **Each student's page:** where they are, when they should finish each unit at their own pace, accuracy, time, practice days and what needs more time.

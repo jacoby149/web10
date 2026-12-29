@@ -39,6 +39,7 @@ test('web10 Learning guides a new student from level to done for today', async (
   const picked = (group: string) => page.getByRole('group', { name: group }).locator('[aria-pressed="true"]')
   await expect(picked('Double-sided sheets a day')).toHaveText('5')
   await expect(page.locator('.panel-card')).toContainText('minutes a day')
+  await expect(page.getByRole('group', { name: 'Double-sided sheets a day' }).getByRole('button')).toHaveCount(10)
   await page.getByRole('button', { name: '2', exact: true }).click()
   await expect(picked('Double-sided sheets a day')).toHaveText('2')
   await page.getByRole('link', { name: 'Sam', exact: true }).click()
