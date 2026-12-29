@@ -2,6 +2,10 @@
   "name": "Bubble Shooter · web10 games",
   "short_name": "Bubble Shooter",
   "description": "Aim, pop, drop the lot.",
+  "categories": [
+    "games",
+    "arcade"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#58c7f3",

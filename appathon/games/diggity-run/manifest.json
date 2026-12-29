@@ -2,6 +2,10 @@
   "name": "Diggity Run · web10 games",
   "short_name": "Diggity Run",
   "description": "Stream real human-narrated audiobooks while hopping across a skyline, synced automatically in the background.",
+  "categories": [
+    "games",
+    "books"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#171a4a",

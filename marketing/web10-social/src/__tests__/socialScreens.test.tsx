@@ -1073,7 +1073,7 @@ describe('Layout', () => {
       const group = within(screen.getByTestId(panel)).getByRole('group', { name: 'About web10' });
       const [about, rate] = within(group).getAllByRole(role);
       expect(about).toHaveAccessibleName(/^What is web10/);
-      expect(about).toHaveAttribute('href', 'https://web10.app');
+      expect(about).toHaveAttribute('href', 'https://web10.app/revolution');
       expect(rate).toHaveAccessibleName(/^Rate us on the App Store/);
       expect(rate).toHaveAttribute('href', 'https://web10.app/app-store/app/https%3A%2F%2Fsocial.web10.app%2F');
       for (const link of [about, rate]) {

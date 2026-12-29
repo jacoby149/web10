@@ -2,6 +2,10 @@
   "name": "Logic Grid · web10 games",
   "short_name": "Logic Grid",
   "description": "Classic logic grid puzzles in Small, Medium, and Large, scored for time.",
+  "categories": [
+    "games",
+    "puzzle"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#142b24",

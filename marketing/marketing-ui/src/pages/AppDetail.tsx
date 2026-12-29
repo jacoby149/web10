@@ -4,17 +4,8 @@ import { useParams, Link } from 'react-router-dom'
 import { ArrowLeft, ExternalLink, PackageX, Star, LogIn, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { AUTH_ORIGIN, SOCIAL_ORIGIN } from '@/lib/origins'
-import { catalogIconFor } from '@/lib/catalogBrand'
-
-function nodeApi(): string {
-  if (typeof window !== 'undefined') {
-    const q = new URLSearchParams(window.location.search).get('api')
-    if (q) return q
-    const h = window.location.hostname
-    if (h === 'localhost' || h === '127.0.0.1' || h.endsWith('.localhost')) return 'http://api.localhost'
-  }
-  return (import.meta as any).env?.VITE_API_URL || 'https://api.web10.app'
-}
+import { nodeApi, storePath, topicFor, toStoreApp } from '@/lib/store'
+import { AppArt, Breadcrumbs, TagLinks } from '@/components/StoreParts'
 
 // ---------------------------------------------------------------------------
 // Token (the `token` cookie the SDK sets on this origin — path=/, so the
@@ -95,27 +86,6 @@ interface AppDetailData {
     app_count: number
     active_users: { users_1d: number; users_30d: number; users_90d: number; users_1y: number }
     storage: number
-  }
-}
-
-function pickIcon(manifest: any): string | undefined {
-  const icons: { src: string; sizes?: string }[] = manifest?.icons
-  if (!Array.isArray(icons) || icons.length === 0) return undefined
-  const target = icons.find((ic) => ic.sizes?.includes('192') || ic.sizes?.includes('512'))
-  return target?.src ?? icons[0]?.src
-}
-
-function resolveIcon(appUrl: string, iconSrc: string): string {
-  if (!iconSrc) return ''
-  if (iconSrc.startsWith('http')) return iconSrc
-  try {
-    const base = new URL(appUrl)
-    if (!base.pathname.endsWith('/')) {
-      base.pathname = base.pathname.replace(/\/[^/]*$/, '/') ?? '/'
-    }
-    return new URL(iconSrc, base).href
-  } catch {
-    return iconSrc
   }
 }
 
@@ -265,7 +235,7 @@ function AppDetail() {
       <div className="min-h-screen bg-background px-4 py-16 sm:px-6 sm:py-24">
         <div className="mx-auto max-w-2xl">
           <Link
-            to="/app-store"
+            to={storePath('/')}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
@@ -296,7 +266,7 @@ function AppDetail() {
       <div className="min-h-screen bg-background px-4 py-16 text-foreground sm:px-6 sm:py-24">
         <div className="mx-auto max-w-2xl text-center">
           <Link
-            to="/app-store"
+            to={storePath('/')}
             className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
@@ -313,7 +283,7 @@ function AppDetail() {
               This app may have been removed or the link is outdated.
             </p>
             <Link
-              to="/app-store"
+              to={storePath('/')}
               className="mt-2 inline-flex items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-brand-foreground transition-colors duration-150 ease-out hover:bg-brand-600"
             >
               Browse App Store
@@ -324,11 +294,9 @@ function AppDetail() {
     )
   }
 
-  // Manifest is the identity source (D47) — prefer it over the stored values.
-  const name = manifest?.name || manifest?.short_name || app.name
-  const description = manifest?.description || app.description
-  const iconFromManifest = manifest && pickIcon(manifest)
-  const iconSrc = catalogIconFor(appUrl) ?? (iconFromManifest ? resolveIcon(app.url, iconFromManifest) : app.icon_url)
+  const listing = toStoreApp({ ...app, users_30d: app.metrics.users_30d }, manifest)
+  const { name, description } = listing
+  const topic = topicFor(listing.topic)
 
   const metricBlocks = [
     { value: app.metrics.users_30d, label: 'users · 30d' },
@@ -341,66 +309,33 @@ function AppDetail() {
   const shownStars = hoverStars || stars
 
   return (
-    <div className="min-h-screen bg-background px-4 py-16 text-foreground sm:px-6 sm:py-24">
-      <div className="mx-auto max-w-2xl">
-        <Link
-          to="/app-store"
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors duration-150 ease-out hover:text-foreground"
-          data-testid="back-to-store"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={1.75} />
-          Back to App Store
-        </Link>
-
-        {/* Header */}
-        <div className="mt-8 flex flex-col items-center gap-6 text-center sm:flex-row sm:text-left sm:gap-8">
-          <div className="relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-elevated sm:h-28 sm:w-28">
-            {iconSrc ? (
-              <ReliableImage
-                src={iconSrc}
-                alt={name}
-                className="h-full w-full object-contain"
-                onError={(e) => {
-                  e.currentTarget.style.display = 'none'
-                  const sibling = e.currentTarget.nextElementSibling as HTMLElement | null
-                  if (sibling?.dataset.fallback) sibling.style.display = 'flex'
-                }}
-              />
-            ) : null}
-            <div
-              data-fallback="true"
-              className={cn(
-                'absolute inset-0 flex items-center justify-center text-4xl font-semibold text-muted-foreground',
-                iconSrc ? 'hidden' : '',
-              )}
-            >
-              {name.charAt(0).toUpperCase()}
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-1 flex-col gap-3">
-            <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl" data-testid="app-detail-name">
-              {name}
-            </h1>
-            {description ? (
-              <p className="text-muted-foreground" data-testid="app-detail-description">
-                {description}
-              </p>
-            ) : null}
-            {/* Keep the store in Back history, not in a separate tab beneath Social's sign-in popup. */}
-            <a
-              href={app.url}
-              target={isCanonicalSocialUrl(app.url) ? undefined : '_blank'}
-              rel="noopener noreferrer"
-              className="inline-flex w-fit items-center gap-2 rounded-full bg-brand px-5 py-2.5 text-sm font-medium text-brand-foreground transition-colors duration-150 ease-out hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              data-testid="open-app-button"
-            >
-              Open
-              <ExternalLink className="h-4 w-4" strokeWidth={2} />
-            </a>
-          </div>
+    <main className="mx-auto max-w-7xl px-5 pb-16 text-foreground sm:px-8">
+      <Breadcrumbs items={[
+        { label: 'Apps', to: storePath('/') },
+        ...(topic ? [{ label: topic.name, to: storePath(`/app-store/topic/${topic.slug}`) }] : []),
+        { label: name },
+      ]} />
+      <div className={cn('grid items-center gap-8', listing.art ? 'lg:grid-cols-[3fr_2fr] lg:gap-12' : 'sm:grid-cols-[minmax(0,20rem)_1fr] sm:gap-12')}>
+        <AppArt app={listing} wide className={cn('w-full rounded-lg', listing.art ? 'aspect-video' : 'aspect-square max-w-80')} />
+        <div className="min-w-0">
+          <h1 className="text-balance break-words text-5xl font-extrabold leading-none tracking-tighter sm:text-6xl" data-testid="app-detail-name">{name}</h1>
+          {description ? <p className="mt-4 max-w-[50ch] text-xl leading-snug" data-testid="app-detail-description">{description}</p> : null}
+          <div className="mt-5"><TagLinks tags={listing.tags} topic={topic?.slug} /></div>
+          {/* Keep the store in Back history, not in a separate tab beneath Social's sign-in popup. */}
+          <a
+            href={app.url}
+            target={isCanonicalSocialUrl(app.url) ? undefined : '_blank'}
+            rel="noopener noreferrer"
+            className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-md bg-brand px-7 text-lg font-bold text-brand-foreground transition-colors duration-150 ease-out hover:bg-brand-600"
+            data-testid="open-app-button"
+          >
+            {listing.topic === 'games' ? 'Play now' : 'Open'}
+            <ExternalLink className="size-5" strokeWidth={2} />
+          </a>
         </div>
+      </div>
 
+      <div className="mx-auto max-w-3xl">
         {/* Metrics — the full breakdown (D49: the grid shows the headline,
             the detail page shows all of it) */}
         <div className="mt-12 grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="metrics-section">
@@ -600,7 +535,7 @@ function AppDetail() {
           This node — {app.node.users.toLocaleString()} members · {app.node.app_count.toLocaleString()} apps · {formatBytes(app.node.storage)} of data owned
         </p>
       </div>
-    </div>
+    </main>
   )
 }
 

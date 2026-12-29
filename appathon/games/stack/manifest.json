@@ -2,6 +2,10 @@
   "name": "Stack · web10 games",
   "short_name": "Stack",
   "description": "One-tap isometric tower builder with crisp slicing, perfect-alignment streaks, and shifting skies.",
+  "categories": [
+    "games",
+    "arcade"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f7d7c4",

@@ -2,6 +2,10 @@
   "name": "Spider · web10 games",
   "short_name": "Spider",
   "description": "Spider Solitaire. Eight runs to clear.",
+  "categories": [
+    "games",
+    "cards"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#22060c",

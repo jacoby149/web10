@@ -5,12 +5,12 @@ const p = port === '80' ? '' : `:${port}`;
 const BASE = `http://marketing.localhost${p}`;
 
 test.describe('marketing-ui route smoke', () => {
-  test('landing page (the pitch) renders without white-screen', async ({ page }) => {
-    // The pre-split layout (3.173.0): `/` is the PITCH (the "Your audience."
-    // landing page), not a replica of social discovery.
+  test('the store home page and the Revolution page render', async ({ page }) => {
     await page.goto(BASE);
     await expect(page).toHaveTitle(/web10/i);
-    await expect(page.locator('text=The web10')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('web10 social', { timeout: 10000 });
+    await page.goto(`${BASE}/revolution`);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('The web10 Revolution', { timeout: 10000 });
   });
 
   test('legacy Trending hands off to the public social feed', async ({ page }) => {

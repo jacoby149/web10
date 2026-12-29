@@ -101,7 +101,7 @@ function HeaderBrand() {
 }
 
 const aboutLinks = [
-  { label: 'What is web10', href: 'https://web10.app', icon: Sparkles },
+  { label: 'What is web10', href: 'https://web10.app/revolution', icon: Sparkles },
   { label: 'Rate us on the App Store', href: 'https://web10.app/app-store/app/https%3A%2F%2Fsocial.web10.app%2F', icon: Star },
 ];
 

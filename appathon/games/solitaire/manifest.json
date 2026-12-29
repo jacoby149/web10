@@ -2,6 +2,10 @@
   "name": "Solitaire · web10 games",
   "short_name": "Solitaire",
   "description": "Klondike on green felt.",
+  "categories": [
+    "games",
+    "cards"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0a4f2c",

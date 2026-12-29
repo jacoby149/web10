@@ -2,6 +2,11 @@
   "name": "Voxel Painter · web10 art",
   "short_name": "Voxel Painter",
   "description": "Build small worlds out of blocks.",
+  "categories": [
+    "art",
+    "drawing",
+    "3d"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#8fd3f0",

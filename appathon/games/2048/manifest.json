@@ -2,6 +2,10 @@
   "name": "2048 · web10 games",
   "short_name": "2048",
   "description": "Slide and merge warm ceramic tiles to reach 2048 and beyond in 4×4 or 5×5 modes.",
+  "categories": [
+    "games",
+    "puzzle"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f2ece1",

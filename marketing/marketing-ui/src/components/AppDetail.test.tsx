@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import '@testing-library/jest-dom';
 import { SOCIAL_ORIGIN } from '@/lib/origins';
@@ -11,6 +11,7 @@ vi.mock('lucide-react', () => ({
   PackageX: (props) => <svg data-testid="package-x" {...props} />,
   Star: (props) => <svg data-testid="star" {...props} />,
   LogIn: (props) => <svg data-testid="log-in" {...props} />,
+  ChevronRight: (props) => <svg {...props} />,
   Check: (props) => <svg data-testid="check" {...props} />,
 }));
 
@@ -310,13 +311,17 @@ describe('AppDetail', () => {
     });
   });
 
-  it('renders back to App Store link', async () => {
-    mockFetch();
+  it('shows breadcrumbs and tags from the app manifest', async () => {
+    mockFetch({ manifest: { name: 'Test App', categories: ['Games', '#Puzzle', '<b>'] } });
     const { default: AppDetail } = await import('@/pages/AppDetail');
     renderWithRouter(<AppDetail />);
-    await waitFor(() => {
-      expect(screen.getByTestId('back-to-store')).toHaveAttribute('href', '/app-store');
-    });
+    const crumbs = within(await screen.findByRole('navigation', { name: 'Breadcrumb' }));
+    expect(crumbs.getByRole('link', { name: 'Apps' })).toHaveAttribute('href', '/');
+    expect(await crumbs.findByRole('link', { name: 'Games' })).toHaveAttribute('href', '/app-store/topic/games');
+    expect(crumbs.getByText('Test App')).toHaveAttribute('aria-current', 'page');
+    const tags = within(screen.getByRole('list', { name: 'Tags' })).getAllByRole('link');
+    expect(tags.map((tag) => tag.textContent)).toEqual(['#games', '#puzzle']);
+    expect(tags[1]).toHaveAttribute('href', '/app-store/topic/games?tag=puzzle');
   });
 
   it('does not render description when empty', async () => {

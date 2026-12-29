@@ -2,6 +2,11 @@
   "name": "web10 Drive",
   "short_name": "Drive",
   "description": "Your files, on your own web10.",
+  "categories": [
+    "productivity",
+    "office",
+    "files"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#09090b",

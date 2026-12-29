@@ -2,6 +2,11 @@
   "name": "Web10 Worlds · web10 games",
   "short_name": "Web10 Worlds",
   "description": "An endless world of biomes, a bag of blocks and eight wands.",
+  "categories": [
+    "games",
+    "building",
+    "multiplayer"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#4a93d6",

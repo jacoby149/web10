@@ -42,6 +42,7 @@ for (const entry of entries) {
     name: `${entry.name} · web10 ${entry.kind}`,
     short_name: entry.name,
     description,
+    categories: entry.categories,
     start_url: './',
     display: 'standalone',
     background_color: themeColor,

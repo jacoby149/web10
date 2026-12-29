@@ -1,3 +1,11 @@
+6.92.0 || 29.12.2026
+feat(marketing): make the **App Store** the home page, with topics, tags, breadcrumbs and large app art (`marketing/marketing-ui/src/{lib/store.ts,pages/{AppStore,StoreTopic,AppDetail}.tsx,components/Store*.tsx}`, `appathon/**/manifest.json`).
+- **Home page:** opens on web10 social, web10 Ink, web10 Drive and Web10 Worlds, then topics, search and shelves (D128). `/app-store` redirects to it.
+- **The Revolution:** the former home page is unchanged at `/revolution`. Navigation is now Apps, The Revolution, Docs; Freedom and Appearance are in the footer.
+- **Tags:** apps set up to five with `categories` in their manifest. All web10 games, art tools, Drive, Ink and Learning now do.
+- **Search** covers every app. It missed any app past the first 20.
+- Planning: [app-store-categories.md](../strategy/app-store-categories.md) and white-label internet in [org-to-org.md](../strategy/org-to-org.md).
+
 6.91.1 || 28.12.2026
 fix(social): show follower counts on other people's profiles, and accept videos up to 4 hours (`marketing/web10-social/src/{data/groups.ts,lib/mediaProcessing.ts}`).
 - **Follower counts:** new accounts now start with a public follower list. It was hidden by default, so everyone except the owner saw no count.
@@ -10,7 +18,6 @@ feat(node): let one account act as, and create, the other accounts on its node (
 - **Acting as an account:** the identity switcher gains a searchable admin list. Posts, comments, reactions, edits, deletes and follows are recorded under the chosen account; `posted_by` keeps the operator's name.
 - **Creating an account:** username, name, biography, photo, contact and password. No code or mail is sent, and `created_by` names the operator.
 - **Stays with the account:** password, contact details, settings, private messages and any group the operator has no standing in. Third-party app tokens never carry the grant.
-
 6.90.3 || 28.12.2026
 fix(social): place only portrait videos on **Shorts** under the TorahAnytime profile, and repair the demo's fan interaction and timestamps (`marketing/web10-social/src/{lib/contentProfile.ts,data/feed.ts,context/UploadContext.tsx,components/{Discover,Feed,Shorts,Watch}}`, `whitelabel-demo/{OPS,OPS-LOG}.md`). Zero `api/` changes (D60).
 - Removed the torah-only "under 10 minutes" rule. Both profiles now share one rule: height > width is a Short and gets `#short`; landscape and square videos stay on Video, whatever their length.

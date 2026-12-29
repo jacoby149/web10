@@ -57,6 +57,16 @@
   --color-revolution-gray: #cbcbcb;
   --color-revolution-blue: #174a76;
 
+  /* App Store topic colours (design.md, App Store) */
+  --color-store-social: #0467f2;
+  --color-store-work: #ffc928;
+  --color-store-writing: #f4efe4;
+  --color-store-learning: #0b7a4c;
+  --color-store-art: #7b2ff2;
+  --color-store-games: #d42a25;
+  --color-store-light: #ffffff;
+  --color-store-dark: #17130a;
+
   /* semantic (§4) */
   --color-success: #22c55e;
   --color-warning: #f59e0b;
@@ -162,6 +172,31 @@
   --color-danger: #ef4444;
   --color-destructive: #ef4444;
   --color-danger-muted: #450a0a;
+}
+
+/* The store sits on the classic ink so app art carries the colour. */
+.store-surface {
+  --color-background: var(--color-classic-ink);
+  --color-surface: #141838;
+  --color-elevated: #1c2149;
+  --color-border: #343b73;
+  --color-input: var(--color-border);
+  --color-muted-foreground: #b3bbdd;
+}
+
+.store-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  pointer-events: none;
+  background: linear-gradient(0deg, color-mix(in srgb, var(--color-classic-ink) 94%, transparent), color-mix(in srgb, var(--color-classic-ink) 52%, transparent) 40%, transparent 72%);
+}
+
+.store-band {
+  background:
+    linear-gradient(color-mix(in srgb, var(--color-black) 58%, transparent), color-mix(in srgb, var(--color-black) 58%, transparent)),
+    url('/hero-fractal.jpg') center / cover var(--color-classic-ink);
 }
 
 /* Quiet charcoal surfaces off Home. Blue marks actions and selection, not panels. */

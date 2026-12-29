@@ -2,6 +2,10 @@
   "name": "web10 Ink",
   "short_name": "Ink",
   "description": "Write and publish long-form stories you own on web10.",
+  "categories": [
+    "writing",
+    "blog"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#09090b",

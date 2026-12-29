@@ -2,6 +2,10 @@
   "name": "Minesweeper · web10 games",
   "short_name": "Minesweeper",
   "description": "Minesweeper, the way you remember it.",
+  "categories": [
+    "games",
+    "puzzle"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#008080",

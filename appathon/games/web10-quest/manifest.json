@@ -2,6 +2,10 @@
   "name": "Web10 Quest · web10 games",
   "short_name": "Web10 Quest",
   "description": "Real-time 2D pixel adventure: endless 8-dungeon Worlds, enterable houses, secret cellars, A/B weapon combos, and 729M Mad-Libs quests.",
+  "categories": [
+    "games",
+    "adventure"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0d1118",

@@ -2,6 +2,10 @@
   "name": "Math Run · web10 games",
   "short_name": "Math Run",
   "description": "Run across tiled multiplication rectangles to build instant math intuition.",
+  "categories": [
+    "games",
+    "math"
+  ],
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0f172a",
