@@ -1,3 +1,8 @@
+6.101.1 || 29.12.2026
+fix(appathon): show the Math and Reading icons on learning.web10.app (`appathon/learning/scripts/build-site.mjs`).
+- The new home page uses them, but the standalone build did not copy them. The build now stops if they are missing.
+- 6.101.0 and this fix are live on learning.web10.app.
+
 6.101.0 || 29.12.2026
 feat(appathon): **web10 Learning** guides each student and saves their progress on web10 (`appathon/learning/{main.ts,index.html,sheets/{coach,plan,stats,record,cloud,chart,students,app}.ts}`). Zero `api/` changes (D60).
 - **Home** shows each student, their week, and one button for what to do today. The curriculum is now a map behind a link.

@@ -59,6 +59,7 @@ for (const asset of storeAssets) {
   cpSync(join(dist, 'learning', asset), join(out, asset))
 }
 for (const sub of ['math', 'reading']) {
+  cpSync(join(root, 'learning', sub, 'icon.svg'), join(out, sub, 'icon.svg'))
   const og = join(root, 'learning', sub, 'og-image.png')
   if (existsSync(og)) cpSync(og, join(out, sub, 'og-image.png'))
 }
@@ -99,7 +100,7 @@ const all = files(out)
 const LIMIT = 25 * 1024 * 1024
 const over = all.filter((name) => statSync(join(out, name)).size > LIMIT)
 if (over.length) throw new Error(`learning: over the 25 MiB Pages limit: ${over.join(', ')}`)
-for (const dest of [...pages.map(([, file]) => file), ...storeAssets]) {
+for (const dest of [...pages.map(([, file]) => file), ...storeAssets, 'math/icon.svg', 'reading/icon.svg']) {
   if (!existsSync(join(out, dest))) throw new Error(`${dest} missing from output`)
 }
 console.log(`${relative(root, out)}: ${all.length} files, ${(all.reduce((n, name) => n + statSync(join(out, name)).size, 0) / 1e6).toFixed(2)} MB`)
