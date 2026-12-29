@@ -88,7 +88,7 @@ export function dmGroupId(a: string, b: string): string {
 // role set below defines a 'member' role, and initial members always carry
 // an explicit role.
 
-const FOLLOWER_ROLES = [
+export const FOLLOWER_ROLES = [
   {
     name: 'owner',
     permissions: { '*': ['readAll', 'create', 'updateOwn', 'updateAll', 'deleteOwn', 'deleteAll', 'hideAll'], 'group': ['manageRoles', 'assignRoles', 'revokeRoles', 'deleteGroup'] },

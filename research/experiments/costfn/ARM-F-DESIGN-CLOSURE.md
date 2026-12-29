@@ -978,6 +978,18 @@ d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/exper
 8b8ae69d4808fa72da0012c562ea92b73598e4bf7a20c7695b3246931539129f  api/app/v3/endpoints/query.py
 ```
 
+28 December source-refresh pin move: `documents.py`, `groups.py`, `clickhouse.py`,
+`safe_query.py`, `feed.ts` and `core-feed-wire-v10.json` re-pin after the node
+identity grant and the portrait-only Shorts rule. The four captured requests are
+identical to the previous capture. Four hooked functions did change: `create_as`,
+`document_attachment`, `join_group` and `leave_group` now also accept a local
+account in `author_as`. Calls without one follow the same path as before. This
+moves hashes only and admits no run.
+
+28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
+portrait-only Shorts rule. The feed query and captured requests are identical.
+This moves hashes only and admits no run.
+
 28 December source-refresh pin move: `documents.py`, `clickhouse.py` and
 `safe_query.py` re-pin after the node identity grant. Two hooked functions
 changed: `create_as` and `document_attachment` now also accept a local account

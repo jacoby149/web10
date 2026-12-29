@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getV3Client } from './v3';
-import { matchesActingAuthor } from './actingIdentity';
+import { matchesActingAuthor, mutationAuthor, useActingAuthor } from './actingIdentity';
 
 export interface MutationAuthority { canEdit: boolean; canDelete: boolean }
 const denied: MutationAuthority = { canEdit: false, canDelete: false };
@@ -11,7 +11,7 @@ export async function readMutationAuthority(author: string | undefined, service:
   const token = w.readToken();
   if (!token || !author) return denied;
   if (!author.includes('/groups/')) {
-    const own = matchesActingAuthor(author, token.username, null);
+    const own = matchesActingAuthor(author, token.username, null) || !!mutationAuthor(author);
     return { canEdit: own, canDelete: own };
   }
   try {
@@ -31,6 +31,7 @@ export async function readMutationAuthority(author: string | undefined, service:
 }
 
 export function useMutationAuthority(author: string | undefined, service: string, refresh?: unknown): MutationAuthority {
+  useActingAuthor(); // an assumed account's controls follow the selection
   const token = getV3Client().readToken();
   const account = token ? `${token.provider}:${token.username}` : '';
   const key = `${account}:${author}:${service}`;
@@ -50,7 +51,7 @@ export function useMutationAuthority(author: string | undefined, service: string
     return () => { active = false; window.removeEventListener('focus', load); };
   }, [key, author, service, refresh]);
   if (token && !author?.includes('/groups/')) {
-    const own = matchesActingAuthor(author, token.username, null);
+    const own = matchesActingAuthor(author, token.username, null) || !!mutationAuthor(author);
     return { canEdit: own, canDelete: own };
   }
   return resolved?.key === key ? resolved.authority : denied;

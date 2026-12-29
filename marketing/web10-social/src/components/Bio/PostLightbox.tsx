@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { PostRecord, MediaRecord } from '@/data/types';
 import { mediaRefId } from '@/data/types';
 import { getWapi } from '@/data/wapi';
-import { useActingAuthor, matchesActingAuthor } from '@/data/actingIdentity';
+import { useActingAuthor, matchesActingAuthor, mutationAuthor } from '@/data/actingIdentity';
 import { useMutationAuthority } from '@/data/mutationAuthority';
 import { postPath } from '@/lib/postLinks';
 import {
@@ -384,7 +384,8 @@ export function PostLightbox({ post, mediaMap, onClose, onReload, postAuthor, po
 
   async function handleDelete() {
     try {
-      if (currentPost.author_key?.includes('/groups/')) await deletePost(currentPost._id || '', currentPost.author_key);
+      const author = mutationAuthor(currentPost.author_key);
+      if (author) await deletePost(currentPost._id || '', author);
       else await deletePost(currentPost._id || '');
       onClose();
       onReload?.();
@@ -418,7 +419,7 @@ export function PostLightbox({ post, mediaMap, onClose, onReload, postAuthor, po
   // exist only for the owner's personal posts (the screen supplies the props
   // in exactly that case) — group-authored posts pin to their own surface.
   const isPinnedPost = pinnedPostIds?.includes(currentPost._id || '') ?? false;
-  const canPin = !!onTogglePin && authority.canEdit && !currentPost.author_key?.includes('/groups/');
+  const canPin = !!onTogglePin && authority.canEdit && !mutationAuthor(currentPost.author_key);
 
   async function handleShare() {
     const url = `${window.location.origin}${postPath({ ...currentPost, author_username: postAuthor || currentPost.author_username })}${highlightedCommentId ? `?comment=${encodeURIComponent(highlightedCommentId)}` : ''}`;
@@ -588,7 +589,7 @@ export function PostLightbox({ post, mediaMap, onClose, onReload, postAuthor, po
             highlightedCommentId={highlightedCommentId}
             onAuthorClick={(username) => navigate(`/u/${username}`)}
             onEdit={authority.canEdit ? () => openComposer({ editingPost: currentPost }) : undefined}
-            onToggleVisibility={!authority.canEdit || currentPost.author_key?.includes('/groups/') ? undefined : handleToggleVisibility}
+            onToggleVisibility={!authority.canEdit || mutationAuthor(currentPost.author_key) ? undefined : handleToggleVisibility}
             visibilityToggling={togglingVisibility}
             onDelete={authority.canDelete ? handleDelete : undefined}
             onPin={canPin && !isPinnedPost ? () => onTogglePin(currentPost._id || '', true) : undefined}
