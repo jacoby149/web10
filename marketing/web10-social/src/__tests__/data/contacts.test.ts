@@ -98,7 +98,7 @@ describe('contacts v3 data layer', () => {
           { member_key: 'alice', role: 'owner' },
           { member_key: 'anyone', role: 'reader' },
         ],
-        { tags: ['web10-social-followers'] },
+        { tags: ['web10-social-followers'], membership_visibility: 'public' },
       );
       expect(mock.create).toHaveBeenCalledWith(
         'contacts',

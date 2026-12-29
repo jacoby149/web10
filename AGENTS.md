@@ -808,6 +808,12 @@ service and lists the group's memberships, without human owner self-healing.
 DMs, billing and administration retain personal authority. Local implementation
 and verification status: `knowledge-base/strategy/acting-identity.md`.
 
+A node identity grant (6.91.0) lets one account act as, and create, the other
+accounts on its own node. It is an `account_properties` row naming the covered
+services, never a role or username check. `posted_by` stays the operator and
+`created_by` names the creator. Message groups, settings and credentials stay out
+of reach. Contract: `knowledge-base/strategy/acting-identity.md`.
+
 Generic `/v3/attachment` reads/sets one named document/group link under live
 human app updateOwn and explicit group-author service updateOwn. True external
 targets require the document author's create grant, not borrowed human authority;

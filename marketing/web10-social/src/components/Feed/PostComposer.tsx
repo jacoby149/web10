@@ -1,4 +1,4 @@
-import { composerKindChoices, isDurationShortVideo, isTorahProfile, type ContentKind } from '@/lib/contentProfile';
+import { composerKindChoices, usesContentKinds, type ContentKind } from '@/lib/contentProfile';
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { ReliableImage } from '@web10/discover/image';
 import { ReliableVideo } from '@web10/discover/video';
@@ -11,7 +11,9 @@ import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { createPost, createRepost, updatePost, uploadMedia, readProfile, resolveMediaRefs, fanOutToFollowers, readMyAds, getWapi, readGroupIdentity, getDiscoverGroupId } from '@/data';
-import { getActingAuthor, actingPostGroups } from '@/data/actingIdentity';
+import { getActingAuthor, actingPostGroups, mutationAuthor } from '@/data/actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
+import { readActingFace } from '@/data/actingFace';
 import { getV3Client } from '@/data/v3';
 import { resolveFaceMedia, GROUP_FACE_SQL } from '@web10/discover/face';
 import type { MediaRecord, ProfileRecord, Visibility, AdRecord, AdAlbum, PostRecord, ResolvedMediaRef } from '@/data';
@@ -616,31 +618,36 @@ export default function PostComposer({
   // Music tab and the author's profile Music section.
   const [markAsMusic, setMarkAsMusic] = useState(false);
   const [markAsPodcast, setMarkAsPodcast] = useState(false);
-  const torahMode = isTorahProfile();
+  const usesKinds = usesContentKinds();
   const hasAudioMedia = mediaItems.some((m) => m.isAudio);
   const hasVideoMedia = mediaItems.some((m) => m.isVideo);
   const kindMediaType: 'audio' | 'video' | null = hasAudioMedia ? 'audio' : hasVideoMedia ? 'video' : null;
   const [contentKind, setContentKind] = useState<ContentKind>('shiur');
-  const effectiveContentKind: ContentKind | undefined = torahMode && kindMediaType
-    ? (kindMediaType === 'audio' ? (contentKind === 'music' ? 'music' : 'shiur') : (contentKind === 'general' ? 'general' : 'shiur'))
-    : undefined;
+  // A pick that does not apply to this media type falls back to the first that does.
+  const kindChoices = kindMediaType ? composerKindChoices(kindMediaType) : [];
+  const effectiveContentKind: ContentKind | undefined = (kindChoices.find((choice) => choice.value === contentKind) ?? kindChoices[0])?.value;
   const contentKindId = useId();
   const podcastEligible = mediaItems.length === 1 && (mediaItems[0].isAudio || mediaItems[0].isVideo);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragIdRef = useRef<number | null>(null);
 
   // Capture the draft's identity once. Navigation changes never reauthor it.
-  const [authorAs] = useState<string | null>(() => editingPost ? (editingPost.author_key?.includes('/groups/') ? editingPost.author_key : null) : getActingAuthor() || null);
+  const [authorAs] = useState<string | null>(() => editingPost ? mutationAuthor(editingPost.author_key) ?? null : getActingAuthor() || null);
   const [draftHuman] = useState(() => {
     const token = getWapi()?.readToken();
     return token ? { provider: token.provider, username: token.username } : null;
   });
-  const [selectedGroup, setSelectedGroup] = useState<{ name: string; avatarUrl?: string } | null>(authorAs ? { name: 'Loading group...' } : null);
+  const [selectedGroup, setSelectedGroup] = useState<{ name: string; avatarUrl?: string } | null>(authorAs ? { name: isAssumedAccount(authorAs) ? authorAs : 'Loading group...' } : null);
   useEffect(() => {
     if (!authorAs) return;
     let cancelled = false;
     (async () => {
       try {
+        if (isAssumedAccount(authorAs)) {
+          const face = await readActingFace(authorAs);
+          if (!cancelled) setSelectedGroup(face);
+          return;
+        }
         const identity = await readGroupIdentity(authorAs);
         if (!cancelled) setSelectedGroup({ name: identity.name || 'Group' });
         const faces = await resolveFaceMedia(async (sql, scope, prepare) => (await getV3Client().query(sql, { groups: scope, prepare })).rows, GROUP_FACE_SQL, [authorAs], 'group_id');
@@ -1107,7 +1114,7 @@ export default function PostComposer({
         ? { mode: 'pinned' as const, target: pinnedAd._id }
         : { mode: 'none' as const };
       console.log('[social-composer] saving existing post', { groupAuthor: !!authorAs, mediaChanged: updates.media_refs !== undefined });
-      await updatePost(editingPost._id || '', updates, adPreference, editingPost.author_key?.includes('/groups/') ? editingPost.author_key : undefined);
+      await updatePost(editingPost._id || '', updates, adPreference, authorAs || undefined);
       console.log('[social-composer] post saved (edit)', editingPost._id);
       onPostCreated?.();
     } catch (e) {
@@ -1389,20 +1396,17 @@ export default function PostComposer({
       // creator already signaled it by shooting/cropping vertical — auto-detect,
       // no toggle. The tag is the server-side feed filter; the Shorts feed also
       // re-derives 9:16 at render (the tag alone is client-asserted).
-      const isShort = torahMode
-        ? mediaItems.length === 1 && mediaItems[0].isVideo && isDurationShortVideo({ mime_type: mediaItems[0].file.type || 'video/mp4', duration_seconds: mediaItems[0].duration })
-        : (
-          mediaItems.length === 1 &&
-          mediaItems[0].isVideo &&
-          mediaItems[0].width > 0 &&
-          mediaItems[0].height > 0 &&
-          mediaItems[0].width < mediaItems[0].height
-        );
+      const isShort =
+        mediaItems.length === 1 &&
+        mediaItems[0].isVideo &&
+        mediaItems[0].width > 0 &&
+        mediaItems[0].height > 0 &&
+        mediaItems[0].width < mediaItems[0].height;
       // A music track (music.md): on default profile, auto-tag single audio as music.
-      // On the torah profile, the composer's content kind selector decides (`shiur` vs `music` vs `general`).
-      const isMusic = !torahMode && mediaItems.length === 1 && mediaItems[0].isAudio;
+      // When the node uses content kinds, the composer's content kind selector decides (`shiur` vs `music` vs `general`).
+      const isMusic = !effectiveContentKind && mediaItems.length === 1 && mediaItems[0].isAudio;
       const hasVideo = mediaItems.some((m) => m.isVideo);
-      const isMarkedMusic = !torahMode && markAsMusic && hasVideo;
+      const isMarkedMusic = !effectiveContentKind && markAsMusic && hasVideo;
       const composerTags: string[] = [];
       if ((isShort && !cropOnly) || (cropMediaId && cropTarget === 'shorts')) composerTags.push('short');
       if (isPodcast) composerTags.push('podcast');
@@ -1652,10 +1656,10 @@ export default function PostComposer({
                 </div>
               )}
 
-              {torahMode && kindMediaType && !isEditing && !repostingTo && (
+              {kindChoices.length > 0 && !isEditing && !repostingTo && (
                 <fieldset disabled={posting || uploading} className="mt-3 rounded-lg border border-border bg-surface px-3 pb-2" data-testid="content-kind-selector">
                   <legend className="px-1 text-sm font-medium text-foreground">Content kind</legend>
-                  {composerKindChoices(kindMediaType).map((choice) => (
+                  {kindChoices.map((choice) => (
                     <label key={choice.value} className="flex min-h-11 cursor-pointer items-center gap-2 px-1 py-1">
                       <input
                         type="radio"
@@ -1680,7 +1684,7 @@ export default function PostComposer({
                   sets the same `music` tag the audio flow sets, so the post
                   appears in the Music tab and the author's profile Music
                   section. No audio file, album art, or metadata required. */}
-              {!torahMode && mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
+              {!usesKinds && mediaItems.some((m) => m.isVideo) && !isEditing && !(markAsPodcast && podcastEligible) && (
                 <label className="mt-3 flex items-center gap-2 rounded-lg border border-border bg-surface p-3 cursor-pointer select-none" data-testid="mark-as-music-toggle">
                   <input
                     type="checkbox"

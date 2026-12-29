@@ -6,6 +6,59 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 28.12.2026 — real dates and category hashtags for the 22 shorts on VM 103
+
+- Matched each short by the lecture id in its stored filename, plus title and author. Every date and category in the request agreed with TorahAnytime's own lecture record. Only `created_at` and `body.hashtags` changed.
+- **Hashtags already in use:** 102 `#jewishunderstanding`, 23 `#parasha`, 104 `#mussar`, 18 `#dafyomi`, 8 `#holidays`, 253 `#responsetotragicevents`.
+- **New hashtags:** 99 Dating and Marriage `#datingandmarriage`, 106 Middot `#middot`, 130 Pirkei Avot `#pirkeiavot`, 280 Short Clips `#shortclips`.
+- **Checked as `demo`:** Shorts opens with `499472` and `499540` (both 16.12.2026). "Torah Will Change You" is dated 12.07.2026 02:05 UTC, which shows as July 11 in New York, and appears under `#mussar`.
+- **Rollback:** previous values in `/opt/torah-anytime/backups/pre-shorts-dates-20261228.json`.
+
+## 28.12.2026 — artist photo, 4-hour video limit and public follower lists on VM 103
+
+- **Music posts:** stored TorahAnytime's 800×800 Music Anytime photo in the demo's own media and added it as the second attachment on the 10 music posts. Nothing else on those posts changed. All 10 rows on Music, the post page for "Vayechi: One Heart" and the player show it.
+- **Video limit:** 4 hours, live in the social app. It is one constant for every node, not a demo setting. The siyum upload (lecture `98656`) is still to be posted. The transcoder allows at most six hours of work per rendition, so that file must encode at about two-thirds of real time or faster.
+- **Follower lists:** the app now makes them public for new accounts; the 27 existing ones were set in the data.
+- **Surfaces after the run:** Video 102, Shorts 22 (all portrait, all tagged `#short`), Shiurim 142, Music 10. Shorts and Shiurim grew by the 22 shorts posted that evening.
+- **Named check:** Haber's "Parashat Chayei Sarah: Acceptance" exists (12.11.2025) and carries Rachel Friedman's comment, now dated 13.11.2025.
+- **Rollback:** app image `pre-identity-grant`; music posts by removing the second media reference.
+
+## 28.12.2026 — operator identity grant live on VM 103
+
+**The standing model (older entries describe the group structure, now gone):**
+
+- The ten rabbis are person accounts: `yy-jacobson`, `paysach-krohn`, `zecharia-wallerstein`, `joey-haber`, `daniel-glatstein`, `david-ashear`, `dovid-goldwasser`, `ephraim-shapiro`, `meir-simcha-sperling`, `duvi-bensoussan`. Each authors his own posts. The rabbi groups are removed and are not recreated.
+- `demo` is the node's operator account. The fan accounts are ordinary accounts.
+- New rabbi content is authored by the rabbi's account. The operator reaches it from `demo` through the identity switcher, not a separate sign-in and not a group.
+
+**Change:** deployed `api` and `social` from `c75889c42`, then gave `demo` the grant for `posts`, `comments`, `reactions` and following. No other account holds it. Database backup `pre-identity-grant-20261228.zip`; images tagged `pre-identity-grant`.
+
+**Checked in a browser over an SSH tunnel, with signed session tokens rather than the gate and passwords:**
+
+- `demo` sees 27 accounts in the admin list, including `yy-jacobson` and `moshe-b`.
+- As `yy-jacobson`: a post showed as Rabbi YY Jacobson with `posted_by` `demo`. Edited, then deleted.
+- As `moshe-b`: a like was recorded under `moshe-b` with `posted_by` `demo`; a follow of Haber was recorded for `moshe-b` only. Both undone.
+- Signed in as `moshe-b`: no admin list and no create action.
+- Grant removed: the admin list disappeared. Restored: it came back.
+- Created a test account with a photo. It appeared in the directory and admin list, posted with `posted_by` `demo`, and signed in with its real password. Post and account deleted.
+- Counts before and after: 189 posts, 91 comments, 453 reactions, 28 accounts. The 22 posts above the last entry's 167 are shorts posted separately that evening.
+
+**Profile and playback checks:** profile pages, speaker cards and "View more people" all worked. Follower counts were missing because all 27 followers groups had hidden member lists; set to public. Video, shiur audio, music and a portrait short all played, so the earlier playback failure was that session, not the author transfer.
+
+## 28.12.2026 — seeded interaction, re-dated fan posts and portrait-only Shorts on VM 103
+
+Follows the rabbi conversion and fan-layer run (PR #1888). All fan accounts, comments and reactions on this node are seeded demo content, not real users.
+
+- **Before:** 27 comments on 26 posts; 84 reactions on 61 posts; the 12 fan posts all dated 28.12 23:45 – 29.12 00:29 UTC.
+- **Data (149 documents re-versioned, 433 inserted):** fan posts spread over 15–28.12, at most two a day, each author's pair at least two days apart. Existing comments kept word for word and re-dated; 64 comments and 369 reactions added. After: 91 comments on 75 posts, 453 reactions on 159 posts. Every item is dated after its post and no later than 28.12 23:59 UTC; comments avoid Shabbos.
+- **Reaction counts:** derived from a SHA-256 of the post id. Wallerstein, Jacobson, Sperling and Daily Dose posts get 3–9, other rabbi media 2–3, `demo` media 2–3, fan posts 1–4; twelve Dec 17–28 posts have fixed values so the default Balanced feed interleaves.
+- **Stay under 500 reactions:** Discover, Video and Watch count likes from one read capped at 500, so older posts would undercount past that.
+- **File audit:** `ffprobe` on all 102 video files found 0 mismatches with stored width, height or duration, and no portrait or square video. The four lectures reported missing from Video (`126375`, `134905`, `286841`, `120824`) had correct data. Removed the stale `short` tag from 26 landscape posts; no other rabbi post field changed.
+- **Deploy:** social only, from `86e2115b3`. Front proxy restarted. Gate still `302`/`401`; production `200`.
+- **Checked as `demo`** through `/v3/read` and a browser over an SSH tunnel, not through the Authelia login: Video 102, Shorts 0, Shiurim 120, Music 10. First 20 feed items have at most two fan posts in a row under both Balanced and Most recent.
+- **Open:** signed-out visitors see `0` for likes and comments on Discover and Video cards, because those counts load only when signed in. `/video?q=` searches only the posts already loaded, so older lectures are missed.
+- **Rollback:** data from `/opt/torah-anytime/backups/pre-interaction-20261228.json` (tombstone the inserted ids in `interaction-plan-20261228.json`); app by retagging `web10-torah-demo-social:pre-portrait-shorts-backup` as `latest`, recreating `social` and restarting the front proxy.
+
 ## 28.12.2026 — converted the 10 rabbi groups to person accounts and ran the fan layer on VM 103
 
 - Saved reversible pre-change export at `/opt/torah-anytime/backups/pre-rabbi-conversion-20261228.json` (`0600`, 547 KB, all six ClickHouse tables) and post-run fan-layer receipt at `/opt/torah-anytime/backups/fan-layer-receipt-20261228.json` (`0600`). No containers restarted; no production changes; external gate remains sealed (`302` / `401`).

@@ -1,4 +1,3 @@
-import { isTorahProfile } from '@/lib/contentProfile';
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Play, Search, X, Loader2 } from 'lucide-react';
@@ -184,7 +183,7 @@ function ShortsWallContent({ tuned }: { tuned: ReturnType<typeof useTunedSurface
         <div className="flex flex-col items-center gap-2 text-center px-6">
           <p className="text-sm font-medium text-foreground">No shorts yet</p>
           <p className="text-xs text-muted-foreground max-w-52">
-            {isTorahProfile() ? 'Short videos (under 10 minutes) you post will appear here.' : 'Vertical videos (9:16) you post will appear here.'}
+            Vertical videos (9:16) you post will appear here.
           </p>
           {tuned.enabled && tuned.hasMore && <button type="button" disabled={tuned.loading} onClick={tuned.next} className="min-h-11 rounded border border-border px-4 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring">Look for more shorts</button>}
         </div>

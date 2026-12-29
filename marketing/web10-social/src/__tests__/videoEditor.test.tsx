@@ -122,7 +122,7 @@ describe('PostComposer video edit step', () => {
     expect(screen.getByTestId('media-edit-button')).toBeInTheDocument();
   });
 
-  it.each([5514, 10800])('attaches a %s-second film without a duration error', async (duration) => {
+  it.each([5514, 14400])('attaches a %s-second film without a duration error', async (duration) => {
     getVideoInfoMock.mockResolvedValueOnce({ duration, width: 640, height: 480 });
     await attachVideo();
     expect(screen.queryByText(/Video is too long/)).toBeNull();
@@ -130,9 +130,9 @@ describe('PostComposer video edit step', () => {
   });
 
   it('shows the three-hour cap when an attached film exceeds it', async () => {
-    getVideoInfoMock.mockResolvedValueOnce({ duration: 10801, width: 640, height: 480 });
+    getVideoInfoMock.mockResolvedValueOnce({ duration: 14401, width: 640, height: 480 });
     await attachVideo();
-    expect(screen.getByText('Video is too long (180m 1s). Max is 3 hours.')).toBeInTheDocument();
+    expect(screen.getByText('Video is too long (240m 1s). Max is 4 hours.')).toBeInTheDocument();
     expect(uploadMediaMock).not.toHaveBeenCalled();
   });
 

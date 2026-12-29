@@ -4,7 +4,8 @@ import { fromV3DocToComment, fromResolvedMediaRef, extractUsername, type Comment
 import { sendNotification } from './notifications';
 import { readPostById, uploadMedia } from './posts';
 import { processImage, generateThumbnail, validateMedia } from '@/lib/mediaProcessing';
-import { getActingAuthor, matchesActingAuthor } from './actingIdentity';
+import { getActingAuthor, matchesActingAuthor, mutationAuthor } from './actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
 import { resolveFaceMedia, GROUP_FACE_SQL } from '@web10/discover/face';
 import { readReactionDocuments } from './reactions';
 import { readMutationAuthority } from './mutationAuthority';
@@ -153,7 +154,7 @@ export async function createComment(
     mention_usernames: mentionedUsernames(comment.text),
     post_id: comment.post_id,
     parent_id: comment.parent_id,
-    author_username: token.username,
+    author_username: isAssumedAccount(authorAs) ? authorAs : token.username,
     author_provider: token.provider,
     origin: comment.origin,
     origin_id: comment.origin_id,
@@ -229,7 +230,7 @@ export async function updateComment(
   if (updates.parent_id !== undefined) body.parent_id = updates.parent_id;
 
   const existing = await w.readById(id, 'comments');
-  const groupAuthor = existing?.author_key?.includes('/groups/') ? existing.author_key : undefined;
+  const groupAuthor = mutationAuthor(existing?.author_key);
   if (!(await readMutationAuthority(existing.author_key, 'comments')).canEdit) throw new Error('Not authorized to edit this comment');
   const doc = groupAuthor ? await w.update(id, body, { author_as: groupAuthor }) : await w.update(id, body);
   return fromV3DocToComment(doc);
@@ -248,7 +249,7 @@ export async function deleteComment(
 ): Promise<void> {
   const w = getV3Client();
   const existing = await w.readById(id, 'comments');
-  const groupAuthor = existing?.author_key?.includes('/groups/') ? existing.author_key : undefined;
+  const groupAuthor = mutationAuthor(existing?.author_key);
   if (!(await readMutationAuthority(existing.author_key, 'comments')).canDelete) throw new Error('Not authorized to delete this comment');
   if (groupAuthor) await w.delete(id, { author_as: groupAuthor });
   else await w.delete(id);

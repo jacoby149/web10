@@ -1,5 +1,37 @@
-6.90.2 || 28.12.2026
+6.92.1 || 28.12.2026
 docs(demo): record VM 103 conversion of the 10 rabbi groups to person accounts (`113` posts transferred with `posted_by='demo'` and copied MinIO avatars) and data-level fan layer (`64` follows, `84` likes, `27` comments, `12` poster text posts) in `whitelabel-demo/OPS-LOG.md`. Verified `167` total posts (`165` in `discover`), `Video 46 / Shorts 56 / Shiurim 120 / Music 10 / TextOnly 30`, `10/10` `prepare.face` avatars, `/v3/read` media signing, `0` leftover `new-group*` contracts/posts/identity docs, and sealed gate (`302`/`401`).
+
+6.92.0 || 28.12.2026
+feat(social): let a node's operator set up its content without a rebuild (`marketing/web10-social/src/{lib/socialSettings.ts,components/NodeSettings/ContentTab.tsx}`, `api/app/services/theme.py`).
+- **New Content tab in Node Settings:** choose the pages, their order and names, the content kinds authors pick from, and the upload limits. Changes apply the next time someone opens the app.
+- **How it is stored:** a generic `app_settings` entry in the node config, served by `GET /theme`. The node checks only its shape and size; each app validates its own fields (D60).
+- **Nothing saved means nothing changes.** `VITE_CONTENT_PROFILE` stays as the starting point for nodes that already use it.
+- This is the first of three stages of easier node setup. The import and the community seeding tool are not built.
+
+6.91.1 || 28.12.2026
+fix(social): show follower counts on other people's profiles, and accept videos up to 4 hours (`marketing/web10-social/src/{data/groups.ts,lib/mediaProcessing.ts}`).
+- **Follower counts:** new accounts now start with a public follower list. It was hidden by default, so everyone except the owner saw no count.
+- **Video length:** the limit goes from 3 to 4 hours. It is one constant in the app and applies to every node; the API has no length limit. File size is still 500 MB.
+- **TorahAnytime demo:** the 10 music posts now show the Music Anytime artist photo.
+
+6.91.0 || 28.12.2026
+feat(node): let one account act as, and create, the other accounts on its node (`api/app/v3/{services,endpoints,models}/identities.py`, `sdk/src/v3.ts`, `marketing/web10-social/src/components/Social/{ActingIdentitySwitcher,CreateAccountForm}.tsx`).
+- **The grant is data, not a role:** a row in the new `account_properties` table, naming the services it covers. It works only on its own node and can be moved or removed without a deploy.
+- **Acting as an account:** the identity switcher gains a searchable admin list. Posts, comments, reactions, edits, deletes and follows are recorded under the chosen account; `posted_by` keeps the operator's name.
+- **Creating an account:** username, name, biography, photo, contact and password. No code or mail is sent, and `created_by` names the operator.
+- **Stays with the account:** password, contact details, settings, private messages and any group the operator has no standing in. Third-party app tokens never carry the grant.
+
+6.90.3 || 28.12.2026
+fix(social): place only portrait videos on **Shorts** under the TorahAnytime profile, and repair the demo's fan interaction and timestamps (`marketing/web10-social/src/{lib/contentProfile.ts,data/feed.ts,context/UploadContext.tsx,components/{Discover,Feed,Shorts,Watch}}`, `whitelabel-demo/{OPS,OPS-LOG}.md`). Zero `api/` changes (D60).
+- Removed the torah-only "under 10 minutes" rule. Both profiles now share one rule: height > width is a Short and gets `#short`; landscape and square videos stay on Video, whatever their length.
+- Live on VM 103 (social container only): Video 46 → 102, Shorts 56 → 0, Shiurim 120 and Music 10 unchanged. All 102 video files matched their stored size and duration, so only 26 stale `short` tags were removed.
+- Demo data: 12 fan posts spread over Dec 15–28, comments 27 → 91, reactions 84 → 453, all dated after the post they belong to.
+
+6.90.2 || 28.12.2026
+fix(appathon): register **web10 Learning** with the web10 App Store and ship its PWA manifest and icon assets (`appathon/learning/{manifest.json,icon-192.png,icon-512.png,apple-touch-icon.png,index.html,main.ts,scripts/build-site.mjs}`, `appathon/vite.config.ts`, `appathon/shared/register.test.ts`, `appathon/e2e/learning.pw.ts`). Zero `api/` changes (D60).
+- Added `manifest.json`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` rendered from `appathon/learning/icon.svg`, and linked them from `appathon/learning/index.html` alongside `theme-color`.
+- Called `registerStoreApp()` from `appathon/learning/main.ts` so public `web10.app`/`dev.web10.app` hosts anonymously register `https://learning.web10.app/` (no user/child data, skipped on localhost and tests).
+- Preserved unhashed root-level `manifest.json`, `icon.svg`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` in `BUILD_LEARNING=1` builds and `dist-sites/learning/` with `application/manifest+json` and CORS headers.
 
 6.90.1 || 28.12.2026
 feat(appathon): theme the **web10 Games** sign-in pill, player card, and leaderboard widget to match every game's own world (`appathon/shared/{account.css,account.ts,leaderboard.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).

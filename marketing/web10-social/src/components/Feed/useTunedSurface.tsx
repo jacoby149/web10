@@ -7,7 +7,6 @@ import { createMixedFeedReader, type MixedFeedPage } from '@/data/mixedFeed';
 import { fromResolvedMediaRef, type PostRecord } from '@/data/types';
 import { getPreset, PRESETS, type KnobState } from '@/lib/powerMean';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { KnobRack } from '@/components/Discover/KnobRack';
 import { FeedSourcesEditor } from './FeedSourcesEditor';
 import { useFeedSources } from './useFeedSources';
@@ -22,10 +21,6 @@ export function preparedSurfaceMedia(post: PostRecord) {
 export function tunedShort(post: PostRecord) {
   const refs = shortMediaRefs(post);
   const ref = refs[0];
-  if (isTorahProfile()) {
-    if (refs.length !== 1 || typeof ref !== 'object' || !ref?.read_url || !isDurationShortVideo(ref)) return null;
-    return { post, media: fromResolvedMediaRef(ref) };
-  }
   if (!post.tags?.includes('short') || refs.length !== 1 || typeof ref !== 'object' || !ref?.read_url || !isPostShortMedia(post, ref)) return null;
   return { post, media: fromResolvedMediaRef(ref) };
 }
@@ -108,13 +103,12 @@ export function useTunedSurface(tag: 'short' | ListeningTag) {
     const initialCursor = !restored.current || paging.current.navigated ? paging.current.requested : cursor.current;
     paging.current.navigated = false;
     restored.current = true;
-    const serverTags = tag === 'short' && isTorahProfile() ? undefined : [tag];
     const options = { sources: JSON.parse(destinations), homeOrigin: control.home,
       credential: control.credential, knobState: knobs, actingAuthor: acting || undefined,
-      groupMode: 'discover' as const, ...(serverTags ? { tags: serverTags } : {}),
+      groupMode: 'discover' as const, tags: [tag],
       prepareAds: !trackList,
       isCurrent: () => live.current === captured && control.live() && getActingAuthor() === acting,
-      homeRead: (options: Parameters<typeof readFeedPage>[0]) => readFeedPage({ ...options, groups: [getDiscoverGroupId()], ...(serverTags ? { tags: serverTags } : {}), trackList }),
+      homeRead: (options: Parameters<typeof readFeedPage>[0]) => readFeedPage({ ...options, groups: [getDiscoverGroupId()], tags: [tag], trackList }),
     };
     let active: ReturnType<typeof createMixedFeedReader>;
     try { active = createMixedFeedReader({ ...options, initialCursor }); }

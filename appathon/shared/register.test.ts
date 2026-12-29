@@ -99,4 +99,28 @@ describe('App Store registration', () => {
     const [, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
     expect(JSON.parse(String(init.body)).body.url).toBe('https://games.web10.app/games/snake/')
   })
+
+  it('registers web10 Learning at its standalone root origin', () => {
+    const fetchSpy = vi.fn(() => Promise.resolve({ status: 200 }))
+    vi.stubGlobal('fetch', fetchSpy)
+    mockPage({
+      href: 'https://learning.web10.app/',
+      hostname: 'learning.web10.app',
+      title: 'web10 Learning',
+      description: 'Small-step math and reading sheets to print or write on by hand.',
+      manifestHref: 'manifest.json',
+    })
+    registerStoreApp()
+    expect(fetchSpy).toHaveBeenCalledOnce()
+    const [endpoint, init] = fetchSpy.mock.calls[0] as unknown as [string, RequestInit]
+    expect(endpoint).toBe('https://api.web10.app/v3/apps/register')
+    expect(JSON.parse(String(init.body))).toEqual({
+      body: {
+        url: 'https://learning.web10.app/',
+        name: 'web10 Learning',
+        description: 'Small-step math and reading sheets to print or write on by hand.',
+        icon_url: 'https://learning.web10.app/icon.svg',
+      },
+    })
+  })
 })

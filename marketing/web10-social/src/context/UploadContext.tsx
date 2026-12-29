@@ -1,4 +1,3 @@
-import { isDurationShortVideo, isTorahProfile } from '@/lib/contentProfile';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import type { MediaPostDraft, UploadAction, UploadTask } from '@/components/Uploads/uploadState';
@@ -9,6 +8,7 @@ import { loadUploads, saveUpload, uploadKey, videoDraft, StaleUploadRecord, type
 import { determinePostGroups } from '@/data/posts';
 import { ensureCloseFriends, ensureFollowers, getDiscoverGroupId } from '@/data/groups';
 import { actingPostGroups } from '@/data/actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
 import type { resumableTransfer as TransferFactory } from '@/lib/resumableTransfer';
 import { uploadAttempt } from '@/lib/uploadSession';
 import { API_ORIGIN, gateFetchInit } from '@/lib/origins';
@@ -34,13 +34,12 @@ function createIntent(row: SavedUpload): DeferredIntent {
   // videos, so they never reached the Music tab. Same rule as the composer's
   // standard path (PostComposer's composerTags).
   const tags: string[] = [];
-  if (isTorahProfile()) {
-    if (isDurationShortVideo({ mime_type: row.file.type || 'video/mp4', duration_seconds: draft.duration })) tags.push('short');
+  if (draft.width < draft.height) tags.push('short');
+  if (draft.contentKind) {
     if (draft.markAsPodcast) tags.push('podcast');
     else if (draft.contentKind === 'shiur') tags.push('shiur');
     else if (draft.contentKind === 'music') tags.push('music');
   } else {
-    if (draft.width < draft.height) tags.push('short');
     if (draft.markAsPodcast) tags.push('podcast');
     else if (draft.markAsMusic) tags.push('music');
   }
@@ -394,7 +393,7 @@ export function UploadProvider({ children, sessionKey }: { children: ReactNode; 
   const tasks: UploadTask[] = rows.filter(owned).map(row => ({ id: row.id, title: row.draft.title, description: row.draft.text,
     authorLabel: row.draft.authorLabel, audienceLabel: row.draft.visibility === 'public' ? 'Public' : 'Chosen audience', file: row.file,
     durationSeconds: row.draft.duration, uploadedBytes: row.uploaded_bytes, transferredBytes: moving[row.id], phase: row.phase, error: row.error,
-    postPath: row.doc_id ? row.draft.authorAs ? `/groups/${encodeURIComponent(row.draft.authorAs)}/p/${row.doc_id}` : `/u/${encodeURIComponent(row.owner.username)}/p/${row.doc_id}` : undefined }));
+    postPath: row.doc_id ? row.draft.authorAs && !isAssumedAccount(row.draft.authorAs) ? `/groups/${encodeURIComponent(row.draft.authorAs)}/p/${row.doc_id}` : `/u/${encodeURIComponent(row.draft.authorAs || row.owner.username)}/p/${row.doc_id}` : undefined }));
   return <UploadContext.Provider value={{ enabled, loading, tasks, error, queue, command, selectFile }}>{children}</UploadContext.Provider>;
 }
 

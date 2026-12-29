@@ -4,6 +4,7 @@ import { fromV3DocToReaction, type ReactionRecord } from './types';
 import { sendNotification } from './notifications';
 import { readPostById } from './posts';
 import { getActingAuthor, matchesActingAuthor } from './actingIdentity';
+import { isAssumedAccount } from '@/lib/identityKind';
 import type { V3Document } from './v3';
 
 /** Keyset-page target reactions so an identity beyond the first page is found. */
@@ -66,7 +67,7 @@ export async function createReaction(
     type: reaction.type,
     target_service: reaction.target_service,
     target_id: reaction.target_id,
-    author_username: token.username,
+    author_username: isAssumedAccount(authorAs) ? authorAs : token.username,
     author_provider: token.provider,
   };
 
@@ -88,7 +89,7 @@ export async function createReaction(
         if (post?.author_username) {
           sendNotification(
             { username: post.author_username, provider: token.provider },
-            { type: 'reaction', from: token.username, ref_doc_id: reaction.target_id },
+            { type: 'reaction', from: isAssumedAccount(authorAs) ? authorAs : token.username, ref_doc_id: reaction.target_id },
           );
         }
       })
@@ -358,7 +359,7 @@ export async function toggleRepost(
       type: 'repost',
       target_service: 'posts',
       target_id: targetId,
-      author_username: token.username,
+      author_username: isAssumedAccount(authorAs) ? authorAs : token.username,
       author_provider: token.provider,
     },
     { groups: targetGroups, ref_value: targetId, ...(authorAs ? { author_as: authorAs } : {}) },
