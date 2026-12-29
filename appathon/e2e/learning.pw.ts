@@ -21,3 +21,19 @@ test('web10 Learning shows the whole curriculum and opens units and tests', asyn
     expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375)
   }
 })
+
+test('web10 Learning ships App Store manifest and icon assets', async ({ request }) => {
+  const manifestRes = await request.get('/learning/manifest.json')
+  expect(manifestRes.status()).toBe(200)
+  const manifest = await manifestRes.json()
+  expect(manifest.name).toBe('web10 Learning')
+  expect(manifest.icons.map((icon: { src: string }) => icon.src)).toEqual([
+    'icon.svg',
+    'icon-192.png',
+    'icon-512.png',
+  ])
+  for (const asset of ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) {
+    const res = await request.get(`/learning/${asset}`)
+    expect(res.status(), asset).toBe(200)
+  }
+})

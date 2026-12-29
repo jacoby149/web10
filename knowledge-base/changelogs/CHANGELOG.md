@@ -10,6 +10,11 @@ fix(social): place only portrait videos on **Shorts** under the TorahAnytime pro
 - Removed the torah-only "under 10 minutes" rule. Both profiles now share one rule: height > width is a Short and gets `#short`; landscape and square videos stay on Video, whatever their length.
 - Live on VM 103 (social container only): Video 46 → 102, Shorts 56 → 0, Shiurim 120 and Music 10 unchanged. All 102 video files matched their stored size and duration, so only 26 stale `short` tags were removed.
 - Demo data: 12 fan posts spread over Dec 15–28, comments 27 → 91, reactions 84 → 453, all dated after the post they belong to.
+6.90.2 || 28.12.2026
+fix(appathon): register **web10 Learning** with the web10 App Store and ship its PWA manifest and icon assets (`appathon/learning/{manifest.json,icon-192.png,icon-512.png,apple-touch-icon.png,index.html,main.ts,scripts/build-site.mjs}`, `appathon/vite.config.ts`, `appathon/shared/register.test.ts`, `appathon/e2e/learning.pw.ts`). Zero `api/` changes (D60).
+- Added `manifest.json`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` rendered from `appathon/learning/icon.svg`, and linked them from `appathon/learning/index.html` alongside `theme-color`.
+- Called `registerStoreApp()` from `appathon/learning/main.ts` so public `web10.app`/`dev.web10.app` hosts anonymously register `https://learning.web10.app/` (no user/child data, skipped on localhost and tests).
+- Preserved unhashed root-level `manifest.json`, `icon.svg`, `icon-192.png`, `icon-512.png`, and `apple-touch-icon.png` in `BUILD_LEARNING=1` builds and `dist-sites/learning/` with `application/manifest+json` and CORS headers.
 
 6.90.1 || 28.12.2026
 feat(appathon): theme the **web10 Games** sign-in pill, player card, and leaderboard widget to match every game's own world (`appathon/shared/{account.css,account.ts,leaderboard.css}`, `appathon/e2e/play.pw.ts`). Zero `api/` changes (D60).
