@@ -50,8 +50,10 @@ test('web10 Learning guides a new student from level to done for today', async (
 
   await page.getByRole('link', { name: 'Print today’s packet' }).click()
   await expect(page.getByRole('heading', { name: 'Sheets for Sam' })).toBeVisible()
-  await expect(page.locator('.paper-sheet')).toHaveCount(2)
-  await expect(page.locator('.paper-sheet').first()).toContainText('Sam')
+  // A cover and two sheets take two papers.
+  await expect(page.locator('.paper-sheet')).toHaveCount(4)
+  await expect(page.getByLabel('Cover, day 1')).toContainText('Sam')
+  await expect(page.getByLabel('Cover, day 1')).toContainText('M1.1-02')
   await page.goBack()
 
   // Paper results flow from one sheet to the next without going back to a list.
@@ -95,9 +97,26 @@ test('web10 Learning guides a new student from level to done for today', async (
   await expect(page.locator('.tags')).toContainText('A hard day')
   await expect(page.locator('.plan-items li')).toHaveCount(5)
   await expect(page.locator('.plan-items li').first()).toContainText('Again, then new')
-  await page.getByRole('link', { name: 'Print the whole plan' }).click()
-  // Fifteen sheets, two to a paper, is eight papers with two sides each.
-  await expect(page.locator('.paper-sheet')).toHaveCount(16)
+  await page.getByRole('link', { name: 'Print the week' }).click()
+  await expect(page.getByRole('heading', { name: 'The week for Sam' })).toBeVisible()
+  // Five packets, each a cover and three sheets on two papers with two sides each.
+  await expect(page.getByLabel(/^Cover, day/)).toHaveCount(5)
+  await expect(page.locator('.paper-sheet')).toHaveCount(20)
+  const labels = (i: number) => page.locator('.paper-sheet').nth(i).locator('.page').evaluateAll((pages) => pages.map((p) => p.getAttribute('aria-label')))
+  // Cut, with the left pile on top: cover, first, second, third.
+  expect(await labels(0)).toEqual(['Cover, day 1', expect.stringMatching(/-04, front$/)])
+  expect(await labels(1)).toEqual([expect.stringMatching(/-04, back$/)])
+  expect(await labels(2)).toEqual([expect.stringMatching(/-03, front$/), expect.stringMatching(/-05, front$/)])
+  // Fifteen sheets have thirty sides, eight to a page, after the answer book's own cover.
+  await expect(page.locator('.key-cover')).toContainText('Answer book')
+  await expect(page.locator('.key-cover')).toContainText('Day 5')
+  await expect(page.locator('.key-page')).toHaveCount(4)
+  await expect(page.locator('.key-page').first()).toBeHidden()
+  const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
+  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(25)
+  await page.setViewportSize({ width: 375, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await page.setViewportSize({ width: 1280, height: 800 })
   await page.goBack()
 
   // Why, and a grown-up's own choice.

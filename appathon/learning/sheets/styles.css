@@ -138,6 +138,8 @@ dialog label { margin-top: 16px; }
 .page .work-line { fill: none; stroke: var(--print-soft); stroke-width: 0.4; }
 .page .carry-box { fill: none; stroke: var(--print-line); stroke-width: 0.3; stroke-dasharray: 1 0.9; }
 .page .cross-out { stroke: var(--print-worked); stroke-width: 0.7; stroke-linecap: round; }
+.page .cover-edge { fill: none; stroke: var(--print); stroke-width: 1.2; }
+.page text.cover-title { font-family: var(--font-digits); font-weight: 600; }
 .page .dot { fill: var(--print); }
 .page .group { fill: var(--paper); stroke: var(--print-line); stroke-width: 0.35; }
 
@@ -199,10 +201,15 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
 .print-note { padding: 16px; color: var(--color-muted-foreground); text-align: center; }
 .pages { display: grid; justify-content: center; gap: 24px; padding: 0 16px 64px; }
 /* Percentages of the paper's width, so the preview and the print match: 2.5% is 7 mm of Letter. */
-.paper-sheet, .key-page { display: grid; width: min(100vw - 32px, 960px); aspect-ratio: 11 / 8.5; padding: 2.5%; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow-float); }
+.paper-sheet, .key-page, .key-cover { display: grid; width: min(100vw - 32px, 960px); aspect-ratio: 11 / 8.5; padding: 2.5%; border-radius: 4px; background: var(--paper); box-shadow: var(--shadow-float); }
 .paper-sheet { position: relative; grid-template-columns: 1fr 1fr; gap: 5%; align-content: center; }
 .paper-sheet::after { position: absolute; inset: 0 auto 0 50%; border-left: 1px dashed var(--print-line); content: ""; }
 .key-page { grid-template-columns: repeat(4, 22%); gap: 14px; align-content: center; justify-content: center; }
+.key-page { position: relative; }
+.key-page > span { position: absolute; right: 2.5%; bottom: 1%; color: var(--print-soft); font: 400 9pt var(--font-sheet); }
+.key-cover { place-content: center stretch; }
+.key-note { color: var(--color-muted-foreground); text-align: center; }
+@media screen { .key-page { display: none; } }
 
 @media (max-width: 760px) {
   .home { padding-top: 20px; }
@@ -212,6 +219,7 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
   .sheets a { width: auto; }
   .unit-test .sheets { grid-template-columns: 1fr; }
   .bar { flex-wrap: wrap; padding: 8px; }
+  body[data-view="print"] .bar h1 { flex-basis: calc(100% - 60px); }
   .bar h1 span, #zoom + .icon-button { display: none; }
   body[data-view="sheet"] .bar .segmented > button { padding: 0 8px; }
   .tray, .result { align-items: stretch; flex-direction: column; }
@@ -228,9 +236,9 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24
 @page { size: 11in 8.5in; margin: 0; }
 @media print {
   html, body { min-width: 0; background: none; }
-  .bar, .print-note { display: none; }
+  .bar, .print-note, .key-note { display: none; }
   .pages { display: block; padding: 0; }
-  .paper-sheet, .key-page { width: 11in; height: 8.48in; aspect-ratio: auto; border-radius: 0; box-shadow: none; overflow: hidden; break-after: page; break-inside: avoid; }
+  .paper-sheet, .key-page, .key-cover { width: 11in; height: 8.48in; aspect-ratio: auto; border-radius: 0; box-shadow: none; overflow: hidden; break-after: page; break-inside: avoid; }
   .pages > :last-child { break-after: auto; }
   .page { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

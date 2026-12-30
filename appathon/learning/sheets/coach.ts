@@ -6,7 +6,7 @@ import { drawProjection } from './chart.ts'
 import { accountName, cloudStatus, connect, disconnect, eraseStudent, onCloud, startCloud, sync, warmUp } from './cloud.ts'
 import { sheetId, type Course } from './course.ts'
 import { packetsOf, pct, REPEATING, rulesFor, type Repeating, type Rule } from './heuristics.ts'
-import { DAYS, EASIER, nameOf, NO_REPEATS, PACKETS, planFor, reason, shaky, WEEKS, type Pace, type Plan, type Review } from './plan.ts'
+import { DAYS, EASIER, nameOf, NO_REPEATS, openWeeks, PACKETS, planFor, reason, shaky, WEEKS, type Pace, type Plan, type Review } from './plan.ts'
 import { addToLog, newId, readLog, type Entry } from './record.ts'
 import { accuracy, dayKey, doneOn, lastDays, project, results, skills, streak, unitProgress } from './stats.ts'
 import { addStudent, chooseStudent, cleanName, escapeHtml, putStudent, students, type Student } from './students.ts'
@@ -121,6 +121,13 @@ function dots(done: number, daily: number): string {
   return `<span class="dots" role="img" aria-label="${done} of ${daily} done today">${Array.from({ length: Math.min(total, 10) }, (_, i) => `<i ${i < done ? 'data-done' : ''}></i>`).join('')}</span>`
 }
 
+/** Prints a packet with a cover for each day left in the week, and the answer book. */
+function weekPrints(track: Track, student: Student, plan: Plan, main = false): string {
+  const weeks = openWeeks(plan)
+  // The front page only offers the week the student is in.
+  return (main ? weeks : weeks.slice(0, 1)).map((week) => `<a class="button ${main ? 'primary' : 'quiet'}" href="${sheetLink(track, student, `&print=week${plan.pace.weeks > 1 ? `&week=${week}` : ''}`)}">${ICONS.print}<span>Print ${plan.pace.weeks > 1 ? `week ${week}` : 'the week'}</span></a>`).join('')
+}
+
 interface Today { plan: Plan; done: number; daily: number; finishedToday: boolean }
 function today(track: Track, log: Entry[]): Today {
   const plan = planFor(track.course, track.key, log)
@@ -143,7 +150,7 @@ function todayCard(track: Track, student: Student, log: Entry[], full: boolean):
   const left = Math.max(1, daily - done)
   const start = sheetLink(track, student, `&sheet=${sheetId(plan.now)}&go=1`)
   const extras = full ? `<a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${test ? 'the test' : finishedToday ? 'more' : 'today’s packet'}</span></a>
-    <a class="button quiet" href="${sheetLink(track, student, `&sheet=${sheetId(plan.now)}&go=1&paper=1`)}">${ICONS.paper}<span>Enter paper results</span></a>` : ''
+    <a class="button quiet" href="${sheetLink(track, student, `&sheet=${sheetId(plan.now)}&go=1&paper=1`)}">${ICONS.paper}<span>Enter paper results</span></a>` : weekPrints(track, student, plan)
   if (finishedToday) {
     return `<article class="today" data-state="done">${head}${dots(done, daily)}
       <h3>${ICONS.check}Done for today</h3><p>Up next: ${nameOf(track.course, plan.now)}</p>
@@ -276,7 +283,6 @@ function dayMinutes(track: Track, plan: Plan, log: Entry[], daily: number, name:
 function weekPlan(track: Track, student: Student, log: Entry[]): string {
   const plan = planFor(track.course, track.key, log)
   if (!plan.items.length) return ''
-  const left = plan.items.filter((i) => !i.done).length
   const last = plan.ends && new Date(plan.ends.getTime() - 1)
   const { review } = plan
   const before = new Set(results(log, track.key).map((e) => e.sheet))
@@ -287,8 +293,9 @@ function weekPlan(track: Track, student: Student, log: Entry[]): string {
       ${seen.length ? `<ul class="tags">${seen.map((rule) => `<li>${rule.name}</li>`).join('')}</ul>` : ''}</div>
       <a class="button quiet" data-go href="${here}&view=why">See why</a></div>` : ''}
     <ol class="plan-items">${packets(track, plan, before)}</ol>
-    <div class="actions"><a class="button quiet" href="${sheetLink(track, student, `&print=today&n=${left}`)}">${ICONS.print}<span>Print ${left === plan.items.length ? 'the whole plan' : `the ${left} left`}</span></a>
-      <a class="button plain" data-go href="${here}&view=settings">Plan settings</a></div></section>`
+    <div class="actions">${weekPrints(track, student, plan, true)}
+      <a class="button plain" data-go href="${here}&view=settings">Plan settings</a></div>
+    <p class="small">A packet with its own cover for each day left, and an answer book for you.</p></section>`
 }
 
 const stamp = (track: Track) => ({ id: newId(), subject: track.key, at: new Date().toISOString() })

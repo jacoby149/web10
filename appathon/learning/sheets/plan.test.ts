@@ -4,7 +4,7 @@ import { course } from '../math/src/program.ts'
 import { reconcile, RESULTS } from './cloud.ts'
 import { sheetId } from './course.ts'
 import { examine, REPEATING, rulesFor, startDay, type Repeating, type Sheet } from './heuristics.ts'
-import { EASIER, indexOn, NO_REPEATS, PACKETS, pathOf, planFor, upcoming } from './plan.ts'
+import { byDay, EASIER, indexOn, NO_REPEATS, openWeeks, PACKETS, pathOf, planFor, upcoming, weekLeft } from './plan.ts'
 import { addToLog, readEntry, readLog, type Entry } from './record.ts'
 import { plannedPace, project, skills, streak } from './stats.ts'
 import { addStudent, everyone, removeStudent, setAccount, students } from './students.ts'
@@ -47,6 +47,14 @@ describe('a plan for the week', () => {
     const log = [put('M2.1-01'), ...week.map((s, i) => (i === 4 || i === 5 ? slip(s) : did(s)))]
     expect(plan(log).review).toMatchObject({ done: 10, of: 10, suggested: 3, chosen: null })
     expect(list(log)).toEqual([...week.slice(4).map((s) => `${s}*`), ...[3, 4, 5, 6].map((i) => name(i, 'M2.2'))])
+  })
+
+  it('splits a two-week plan into weeks to print', () => {
+    const p = planFor(course, 'math', [pace(2, 2, -2), put('M1.1-01', -1)], on(0))
+    expect(openWeeks(p)).toEqual([1, 2])
+    expect(weekLeft(p, 1).map((d) => d.day)).toEqual([1, 2, 3, 4, 5])
+    expect(weekLeft(p, 2).map((d) => d.day)).toEqual([6, 7, 8, 9, 10])
+    expect(weekLeft(p, 3)).toEqual([])
   })
 
   it('has only new work after a good week', () => {
@@ -144,6 +152,9 @@ describe('a plan for the week', () => {
     const p = plan([put('M2.1-01'), did(name(1))])
     expect(upcoming(p, 2, course).map(sheetId)).toEqual(['M2.1-02', 'M2.1-03'])
     expect(upcoming(p, 9, course)).toHaveLength(9)
+    // Day one has one sheet left, so the next two fall on different days.
+    expect(byDay(p, upcoming(p, 2, course)).map((d) => [d.day, d.refs.map(sheetId)])).toEqual([[1, ['M2.1-02']], [2, ['M2.1-03']]])
+    expect(weekLeft(p, 1).map((d) => d.refs.length)).toEqual([1, 2, 2, 2, 2])
   })
 
   it('offers a harder test after a perfect one, and an easier one when the first questions were missed', () => {

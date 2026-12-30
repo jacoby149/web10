@@ -234,6 +234,29 @@ export function upcoming(plan: Plan, count: number, course: Course): SheetRef[] 
   return test === 0 ? [left[0]!] : left.slice(0, test > 0 ? Math.min(test, count) : count)
 }
 
+/** One day's sheets, printed as a bundle with its own cover. */
+export interface Packet { day: number; refs: SheetRef[] }
+
+/** Sorts sheets from the plan into the days they belong to. */
+export function byDay(plan: Plan, refs: SheetRef[]): Packet[] {
+  const packets = new Map<number, SheetRef[]>()
+  for (const ref of refs) {
+    const day = Math.floor(Math.max(0, plan.items.findIndex((i) => key(i.ref) === key(ref))) / plan.pace.daily) + 1
+    packets.set(day, [...(packets.get(day) ?? []), ref])
+  }
+  return [...packets].map(([day, sheets]) => ({ day, refs: sheets }))
+}
+
+/** What is left of one week of the plan, day by day. The first week is 1. */
+export function weekLeft(plan: Plan, week: number): Packet[] {
+  const size = plan.pace.daily * DAYS
+  return byDay(plan, plan.items.slice((week - 1) * size, week * size).filter((i) => !i.done).map((i) => i.ref))
+}
+
+/** The weeks of the plan that still have sheets to do. */
+export const openWeeks = (plan: Plan): number[] =>
+  Array.from({ length: plan.pace.weeks }, (_, i) => i + 1).filter((week) => weekLeft(plan, week).length)
+
 /** One line about the sheet to do now. */
 export function reason(plan: Plan): string {
   if (plan.finished) return 'Finished everything we have built so far'

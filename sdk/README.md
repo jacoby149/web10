@@ -643,6 +643,10 @@ If you want e2e for your app, build it yourself on top of the SDK + WebRTC (the
 primitives are there); it stays your feature, not the platform's.
 
 
+## License
+
+The SDK is licensed under the Server Side Public License v1 (SSPL-1.0), same as the node. See the root [`LICENSE`](../LICENSE).
+
 
 > *End of web10 docs* ...
 

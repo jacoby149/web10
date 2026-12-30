@@ -1,3 +1,13 @@
+6.102.0 || 30.12.2026
+feat(appathon): **web10 Learning** prints a whole week, and keeps answers back until the work is done (`appathon/learning/sheets/{app,coach,cover,plan,subject}.ts`).
+- **Print the week** is on Home and on each student's page. It prints a packet for each day left, with a cover showing the day, the name, the sheets and room for scores.
+- **The answer book has its own cover,** with the pages for each day and how to mark.
+- **Cut a packet, put the left pile on the right, and it is in order.**
+- **No answers on screen until a sheet is finished,** including in the print preview. Old answer links no longer work on unfinished sheets.
+- **The device marks first,** in Math. The student sees what is right and wrong, not the answers. A grown-up can then open the answers and change any mark. Reading, and devices that cannot mark, go straight to the grown-up.
+- Checked in a browser and as a PDF, with a stand-in for the handwriting reader. Not printed on a real printer. learning.web10.app needs its own deploy.
+- Also: the SDK's license is now SSPL-1.0, like the node (it said MIT), and `README.md` and a new `NOTICE` name the copyright holder. Copies already obtained under MIT keep it.
+
 6.101.1 || 29.12.2026
 fix(appathon): show the Math and Reading icons on learning.web10.app (`appathon/learning/scripts/build-site.mjs`).
 - The new home page uses them, but the standalone build did not copy them. The build now stops if they are missing.

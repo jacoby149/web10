@@ -6,11 +6,12 @@ import './coach.css'
 import { createHistory, pushHistory, redoHistory, undoHistory, type HistoryStack } from '../../art/painter-studio/engine.ts'
 import { SIDES, sheetId, type SheetRef, type Side, type UnitInfo } from './course.ts'
 import { answerInk } from './answer.ts'
+import { drawAnswerCover, drawPacketCover, span, WIDE, type Contents } from './cover.ts'
 import { drawAptitude, drawPath, type UnitProgress } from './curriculum.ts'
 import { PAGE, type Rect } from './frame.ts'
 import { PEN_WIDTH, erase, strokePath, type Stroke } from './ink.ts'
 import { PASS, place } from './placement.ts'
-import { nameOf, planFor, reason, shaky, upcoming } from './plan.ts'
+import { byDay, nameOf, openWeeks, planFor, shaky, upcoming, weekLeft, type Packet } from './plan.ts'
 import { finishCheck, load, newWork, questionKey, save, totalQuestions, type Attempt, type Work } from './progress.ts'
 import { DOWNLOAD, canRead, chooseReader, readNumbers, readerChoice, stopReader } from './reader.ts'
 import { canSpeak, hush, say } from './speech.ts'
@@ -48,11 +49,11 @@ function route(): void {
   const params = new URLSearchParams(location.search)
   const asked = params.get('student')
   if (asked && students().some((s) => s.id === asked)) chooseStudent(asked)
-  const packet = params.get('print') === 'today' ? upcoming(planNow(), Number(params.get('n')) || 1, subject.course) : null
-  const print = packet?.[0] ?? subject.course.parseSheet(params.get('print'))
+  const packets = packetsFor(params)
+  const print = packets?.[0]?.refs[0] ?? subject.course.parseSheet(params.get('print'))
   const sheet = subject.course.parseSheet(params.get('sheet'))
   document.body.dataset.view = print ? 'print' : sheet ? 'sheet' : 'home'
-  if (print) showPrint(print, params, packet)
+  if (print) showPrint(print, params, packets)
   else if (sheet) showSheet(sheet, params)
   else if (params.get('view') === 'students') location.replace('../?view=students')
   else if (params.get('view') === 'progress') location.replace(homeOf(currentStudent()))
@@ -171,44 +172,94 @@ const nameOnPaper = () => {
 }
 
 const COUNTS = [1, 2, 4, 6, 8, 10]
+/** Pages of the answer book, eight sides of sheets to each. */
+const PER_KEY = 8
 
-/** Two sheets share a paper. Their backs swap places, so each lands behind its own front. */
-function paper([left, right]: SheetRef[]): string {
-  const half = (ref: SheetRef | undefined, side: Side) => (ref ? pageSvg(ref, side) : '<span></span>')
-  return `<section class="paper-sheet" aria-label="Front of the paper">${half(left, 'p1')}${half(right, 'p1')}</section>
-    <section class="paper-sheet" aria-label="Back of the paper">${half(right, 'p2')}${half(left, 'p2')}</section>`
+/** The plan's sheets to print, one packet a day. Null when printing from a set instead. */
+function packetsFor(params: URLSearchParams): Packet[] | null {
+  const what = params.get('print')
+  if (what !== 'today' && what !== 'week') return null
+  const plan = planNow()
+  if (what === 'today' || plan.testing) return byDay(plan, upcoming(plan, Number(params.get('n')) || 1, subject.course))
+  return weekLeft(plan, Number(params.get('week')) || openWeeks(plan)[0] || 1)
 }
 
-function showPrint(start: SheetRef, params: URLSearchParams, packet: SheetRef[] | null = null): void {
+/** Two half-pages share a paper. Their backs swap places, so each lands behind its own front. */
+interface Half { front: string; back: string }
+const NOTHING: Half = { front: '<span></span>', back: '<span></span>' }
+const sheetHalf = (ref: SheetRef): Half => ({ front: pageSvg(ref, 'p1'), back: pageSvg(ref, 'p2') })
+const paper = (left: Half, right = NOTHING) => `<section class="paper-sheet" aria-label="Front of the paper">${left.front}${right.front}</section>
+    <section class="paper-sheet" aria-label="Back of the paper">${right.back}${left.back}</section>`
+
+/** Laid out so that once cut, the left pile on top of the right one is in order, cover first. */
+function packetPapers(packet: Packet): string[] {
+  const cover = `<svg class="page" viewBox="0 0 ${PAGE.width} ${PAGE.height}" role="img" aria-label="Cover, day ${packet.day}">${drawPacketCover(subject, packet, currentStudent()?.name ?? null)}</svg>`
+  const halves = [{ front: cover, back: '<span></span>' }, ...packet.refs.map(sheetHalf)]
+  const papers = Math.ceil(halves.length / 2)
+  return Array.from({ length: papers }, (_, i) => paper(halves[i]!, halves[papers + i]))
+}
+
+/** Its pages are printed but not previewed, so opening this page on a screen gives nothing away. */
+function answerBook(packets: Array<{ label: string; refs: SheetRef[] }>): { html: string; pages: number } {
+  const sides = packets.flatMap(({ refs }) => refs.flatMap((ref) => SIDES.map((side) => [ref, side] as const)))
+  const pages = Array.from({ length: Math.ceil(sides.length / PER_KEY) }, (_, i) => sides.slice(i * PER_KEY, (i + 1) * PER_KEY))
+  let before = 0
+  const contents = packets.map(({ label, refs }): Contents => {
+    const first = Math.floor(before / PER_KEY) + 1
+    before += refs.length * 2
+    return { label, sheets: span(refs), first, last: Math.ceil(before / PER_KEY) }
+  })
+  return {
+    pages: pages.length,
+    html: `<section class="key-cover" aria-label="Answer book cover"><svg class="page" viewBox="0 0 ${WIDE.width} ${WIDE.height}" role="img" aria-label="Answer book">${drawAnswerCover(subject, contents, currentStudent()?.name ?? null)}</svg></section>
+      <p class="key-note">${pages.length === 1 ? 'The page of answers prints' : `${pages.length} pages of answers print`} after this cover. Answers are not shown on screen.</p>
+      ${pages.map((page, i) => `<section class="key-page" aria-label="Answers, page ${i + 1}">${page.map(([ref, side]) => pageSvg(ref, side, true)).join('')}<span>Answers · page ${i + 1}</span></section>`).join('')}`,
+  }
+}
+
+function showPrint(start: SheetRef, params: URLSearchParams, packets: Packet[] | null = null): void {
+  const what = params.get('print')!
+  const plan = packets && planNow()
+  // A level test comes before any plan, so it has no day.
+  const covered = plan && !plan.testing ? packets : null
+  const week = what === 'week' && covered ? Number(params.get('week')) || 0 : null
   const wanted = Number(params.get('n'))
-  const count = COUNTS.includes(wanted) || packet ? wanted || 1 : 4
+  const count = COUNTS.includes(wanted) || packets ? wanted || 1 : 4
   const wantedKey = params.get('key')
   const key = wantedKey === '0' || wantedKey === 'only' ? wantedKey : 'with'
-  const refs: SheetRef[] = packet ? [...packet] : []
   const test = subject.course.setOf(start)!.test
-  for (let ref: SheetRef | null = packet ? null : start; ref && refs.length < (test ? 1 : count); ref = subject.course.nextSheet(ref)) refs.push(ref)
-  const sides = refs.flatMap((ref) => SIDES.map((side) => [ref, side] as const))
-  const keys = Array.from({ length: Math.ceil(sides.length / 8) }, (_, i) => sides.slice(i * 8, i * 8 + 8))
-  const pairs = Array.from({ length: Math.ceil(refs.length / 2) }, (_, i) => refs.slice(i * 2, i * 2 + 2))
-  const id = packet ? 'today' : sheetId(start)
+  const refs: SheetRef[] = packets ? packets.flatMap((p) => p.refs) : []
+  for (let ref: SheetRef | null = packets ? null : start; ref && refs.length < (test ? 1 : count); ref = subject.course.nextSheet(ref)) refs.push(ref)
+  const papers = covered ? covered.flatMap(packetPapers)
+    : Array.from({ length: Math.ceil(refs.length / 2) }, (_, i) => paper(...refs.slice(i * 2, i * 2 + 2).map(sheetHalf) as [Half, Half?]))
+  const book = answerBook(covered?.map(({ day, refs }) => ({ label: `Day ${day}`, refs })) ?? [{ label: test ? 'Test' : refs.length === 1 ? 'Sheet' : 'Sheets', refs }])
+  const id = packets ? what : sheetId(start)
   const student = currentStudent()
-  document.title = `${subject.name} ${packet ? `for ${student?.name ?? 'today'}` : id}`
+  const who = student ? escapeHtml(student.name) : ''
+  const title = week !== null ? `${week ? `Week ${week}` : 'The week'}${who ? ` for ${who}` : ''}` : packets ? `Sheets for ${who || 'today'}` : `Print ${test ? '' : 'from '}${id}`
+  const link = (n: number, keys: string) => `?print=${id}${week === null ? `&n=${n}` : week ? `&week=${week}` : ''}${keys === 'with' ? '' : `&key=${keys}`}`
+  const amount = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
+  // The book's cover takes a side of its own.
+  const sheetsOfPaper = (key === 'only' ? 0 : papers.length) + (key === '0' ? 0 : Math.ceil((book.pages + 1) / 2))
+  document.title = `${subject.name} ${packets ? `for ${student?.name ?? what}` : id}`
   root.innerHTML = `
     <header class="bar">
-      <a class="icon-button" ${packet ? `href="${homeOf(student)}"` : `data-go href="${test?.kind === 'aptitude' ? '?' : `?unit=${start.unit}`}"`} aria-label="Back to sheets">${ICONS.back}</a>
-      <h1>${packet ? `Sheets for ${student ? escapeHtml(student.name) : 'today'}` : `Print ${test ? '' : 'from '}${id}`}</h1>
-      <div class="segmented" role="group" aria-label="How many sheets" ${test ? 'hidden' : ''}>${COUNTS.map((n) => `
-        <a data-go href="?print=${id}&n=${n}${key === 'with' ? '' : `&key=${key}`}" ${n === count ? 'aria-current="true"' : ''}>${n}</a>`).join('')}<span>sheets</span></div>
-      <div class="segmented" role="group" aria-label="What to print">${[['with', 'Both'], ['0', 'Sheets'], ['only', 'Answers']].map(([value, label]) => `
-        <a data-go href="?print=${id}&n=${count}${value === 'with' ? '' : `&key=${value}`}" ${value === key ? 'aria-current="true"' : ''}>${label}</a>`).join('')}</div>
+      <a class="icon-button" ${packets ? `href="${homeOf(student)}"` : `data-go href="${test?.kind === 'aptitude' ? '?' : `?unit=${start.unit}`}"`} aria-label="Back to sheets">${ICONS.back}</a>
+      <h1>${title}</h1>
+      <div class="segmented" role="group" aria-label="How many sheets" ${test || week !== null ? 'hidden' : ''}>${COUNTS.map((n) => `
+        <a data-go href="${link(n, key)}" ${n === count ? 'aria-current="true"' : ''}>${n}</a>`).join('')}<span>sheets</span></div>
+      <div class="segmented" role="group" aria-label="What to print">${[['with', 'Both'], ['0', covered ? 'Packets' : 'Sheets'], ['only', 'Answer book']].map(([value, label]) => `
+        <a data-go href="${link(count, value!)}" ${value === key ? 'aria-current="true"' : ''}>${label}</a>`).join('')}</div>
       <button class="button primary" id="print">${ICONS.print}<span>Print</span></button>
     </header>
-    <p class="print-note">8.5 × 11 paper, landscape, both sides, <b>flip on short edge</b>. Cut along the dashed line.${subject.printNote ? ` ${subject.printNote}` : ''}</p>
+    <p class="print-note">${covered && key !== 'only' ? `<b>${amount(covered.length, 'packet')}</b>, ` : ''}${amount(sheetsOfPaper, 'piece')} of 8.5 × 11 paper, landscape, both sides, <b>flip on short edge</b>.${key === 'only' ? '' : ` ${covered ? 'Cut one packet at a time along the dashed line, then put the left pile on top of the right.' : 'Cut along the dashed line.'}${subject.printNote ? ` ${subject.printNote}` : ''}`}</p>
     <main class="pages">
-      ${key === 'only' ? '' : pairs.map(paper).join('')}
-      ${key !== '0' ? keys.map((eight) => `<section class="key-page" aria-label="Answers">${eight.map(([ref, side]) => pageSvg(ref, side, true)).join('')}</section>`).join('') : ''}
+      ${key === 'only' ? '' : papers.join('')}
+      ${key === '0' ? '' : book.html}
     </main>`
-  root.querySelector('#print')!.addEventListener('click', () => { trace('print', { from: id, count, key }); window.print() })
+  // The answers are not on screen, so nothing else would fetch their type before printing.
+  for (const weight of [400, 700]) void document.fonts.load(`${weight} 1em Andika`)
+  root.querySelector('#print')!.addEventListener('click', () => { trace('print', { from: id, sheets: refs.length, packets: covered?.length ?? 0, key }); window.print() })
 }
 
 /** Shown on screen only; paper has no speaker. */
@@ -218,6 +269,9 @@ const drawSpeaker = ({ x, y }: Rect) =>
 // ── Writing on a sheet ───────────────────────────────────────────────────
 
 interface Step { side: Side; index: number }
+
+/** Offering the reader once per visit is enough; the button stays for later. */
+let offered = false
 
 function showSheet(ref: SheetRef, params: URLSearchParams): void {
   const set = subject.course.setOf(ref)!
@@ -237,11 +291,14 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   let index = Math.min(cells[side].length, Math.max(1, Number(params.get('q')) || 1)) - 1
   let pen = PENS[0]![1]
   let erasing = false
-  let answersShown = params.get('answers') === '1'
+  // Nothing on this screen shows an answer until the sheet is finished.
+  let answersShown = params.get('answers') === '1' && work.phase === 'done'
+  /** A grown-up has the answers open and is going over the marks. */
+  let reviewing = work.phase === 'check' && (Boolean(work.paper) || params.get('review') === '1')
   let penSeen = false
   /** Set while the device is marking: what to tell the person waiting. */
   let reading = ''
-  /** What came of the marking. */
+  /** Set when the marking did not work out. */
   let readerNote = ''
   const marks = Boolean(subject.numbers) && canRead()
   const talks = Boolean(subject.speech) && canSpeak()
@@ -256,7 +313,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
         <button data-side="p1">Front</button><button data-side="p2">Back</button>
       </div>
       <button class="button quiet" id="zoom"></button>
-      <a class="icon-button" data-go href="?print=${id}&n=1" aria-label="Print this sheet">${ICONS.print}</a>
+      <a class="icon-button" data-go href="?print=${id}&n=1&key=0" aria-label="Print this sheet">${ICONS.print}</a>
     </header>
     <main class="desk">
       <p class="coach" id="coach" role="status"></p>
@@ -272,20 +329,24 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
           <button class="icon-button" id="redo" aria-label="Redo" title="Redo">${ICONS.redo}</button>
         </div>
         <button class="button quiet" id="hear">${ICONS.hear}<span>Hear it</span></button>
-        <div class="extras"><button class="button quiet" id="paper">Done on paper</button><button class="button quiet" id="mark" data-testid="mark"></button><button class="button quiet" id="answers" data-answers></button></div>
+        <div class="extras"><button class="button quiet" id="paper">Done on paper</button><button class="button quiet" id="mark" data-testid="mark"></button><button class="button quiet" id="review" data-testid="review"></button></div>
         <div class="steps"><button class="button quiet" id="previous">Back</button><button class="button primary" id="next" data-testid="next"></button></div>
       </footer>
       <section class="result" id="result" hidden></section>
     </main>
     <dialog id="paper-dialog"><form method="dialog">
-      <h2>Enter a paper sheet</h2><p>Next, tap every answer that was wrong on paper. The right answers are shown.</p>
+      <h2>Enter a paper sheet</h2><p>This part is for a grown-up. The right answers come up next: tap every one that was wrong on paper.</p>
       ${set.minutes ? '<label for="paper-minutes">Minutes it took</label><input id="paper-minutes" type="number" inputmode="decimal" min="0.5" max="180" step="0.5" />' : ''}
       <menu><button class="button quiet" type="button" id="paper-cancel">Cancel</button><button class="button primary" value="mark">Mark it</button></menu>
     </form></dialog>
+    <dialog id="review-dialog"><form method="dialog">
+      <h2>Hand this to a grown-up</h2><p>Next you’ll see the right answers. ${marks ? 'Look over the marks and change any that are wrong.' : 'Tap any that need another try.'}</p>
+      <menu><button class="button quiet" value="no">Not yet</button><button class="button primary" value="yes">I’m the grown-up</button></menu>
+    </form></dialog>
     <dialog id="reader-dialog"><form method="dialog">
-      <h2>Mark sheets on this device</h2>
+      <h2>Let this device mark it?</h2>
       <p>This downloads a handwriting reader once, about ${(DOWNLOAD / 1e9).toFixed(1)} GB, so use Wi-Fi. The writing never leaves this device.</p>
-      <p>It can misread, so look over the answers it marks wrong.</p>
+      <p>It can misread, so a grown-up can check its marks and change them.</p>
       <menu><button class="button quiet" value="no">Not now</button><button class="button primary" value="yes">Download</button></menu>
     </form></dialog>
     <dialog id="blank-dialog"><form method="dialog">
@@ -300,6 +361,8 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   const nextButton = $<HTMLButtonElement>('#next')
   const previousButton = $<HTMLButtonElement>('#previous')
 
+  /** The device has marked this. Its marks stand unless a person changes them. */
+  const graded = () => work.misread !== undefined
   const writing = () => work.phase === 'write' || work.phase === 'fix'
   const close = () => zoomed && writing()
   const steps = (): Step[] => {
@@ -316,6 +379,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     if (close()) query.set('q', String(index + 1))
     else if (!zoomed) query.set('view', 'page')
     if (answersShown) query.set('answers', '1')
+    if (reviewing && !work.paper) query.set('review', '1')
     if (byPaper) query.set('paper', '1')
     history[replace ? 'replaceState' : 'pushState'](null, '', `?${query}`)
   }
@@ -329,7 +393,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   /** Says what the device saw, so a person can tell a wrong answer from a misreading. */
   function readAs(key: string): string {
     const seen = work.misread?.[key]
-    return seen === undefined ? '' : `<tspan class="read-as"> · ${seen === null ? 'can’t read' : `read ${seen}`}</tspan>`
+    return seen === undefined ? '' : `<tspan class="read-as">${reviewing ? ' · ' : ''}${seen === null ? 'can’t read' : `read ${seen}`}</tspan>`
   }
 
   function drawMarks(): void {
@@ -339,11 +403,15 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     markLayer.innerHTML = speakers + cells[side].map((cell, i) => {
       const wrong = work.wrong.includes(questionKey(side, i))
       const last = cell.boxes.at(-1)!
-      if (work.phase === 'check') answers.push(...cell.boxes.filter((box) => box.answer !== undefined).map((box) => `<text x="${box.x + box.w / 2}" y="${box.below ? box.y + box.h + 4.6 : box.y - 1.4}" class="answer" text-anchor="middle">${box.answer}${wrong ? readAs(boxKey(questionKey(side, i), cell.boxes.indexOf(box))) : ''}</text>`))
-      const mark = wrong
+      if (work.phase === 'check') cell.boxes.forEach((box, nth) => {
+        const label = (reviewing ? box.answer ?? '' : '') + (wrong ? readAs(boxKey(questionKey(side, i), nth)) : '')
+        if (label) answers.push(`<text x="${box.x + box.w / 2}" y="${box.below ? box.y + box.h + 4.6 : box.y - 1.4}" class="answer" text-anchor="middle">${label}</text>`)
+      })
+      // Until something has marked the sheet, only what was left undone is known.
+      const mark = !wrong && work.phase === 'check' && !graded() && !reviewing ? '' : wrong
         ? `<rect x="${cell.x - 2}" y="${cell.y + 1}" width="${cell.w - 2}" height="${cell.h - 2}" rx="5" class="wrong-ring"/><path d="M${last.x + last.w - 6} ${last.y + 2}l4 4m0-4l-4 4" class="wrong-mark"/>`
         : `<path d="M${last.x + last.w - 6.5} ${last.y + 4}l1.8 2 3-4" class="right-mark"/>`
-      const tap = work.phase === 'check' && !reading
+      const tap = reviewing && !reading
         ? `<rect x="${cell.x - 2}" y="${cell.y + 1}" width="${cell.w - 2}" height="${cell.h - 2}" rx="5" class="tap" data-question="${i}" role="checkbox" tabindex="0" aria-checked="${!wrong}" aria-label="Question ${i + 1} is right"/>` : ''
       return mark + tap
     }).join('') + answers.join('')
@@ -367,7 +435,6 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     svg.setAttribute('aria-label', `Sheet ${id}, ${side === 'p1' ? 'front' : 'back'}`)
     const print = subject.drawPage(ref, side, { filled: answersShown })
     inkLayer.toggleAttribute('hidden', answersShown)
-    markLayer.toggleAttribute('hidden', answersShown && writing())
     $('#print-layer').innerHTML = print
     const aside = close() ? cells[side][index]!.aside : undefined
     const above = $<SVGSVGElement>('#aside')
@@ -383,13 +450,14 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     const zoom = $('#zoom')
     zoom.textContent = zoomed ? 'Whole page' : 'One at a time'
     zoom.hidden = !writing()
-    $('.tools').hidden = !writing() || answersShown
-    $('#answers').textContent = answersShown ? 'Hide answers' : 'Answers'
-    $('#answers').setAttribute('aria-pressed', String(answersShown))
+    $('.tools').hidden = !writing()
     $('.tray').hidden = phase === 'done'
     $('#paper').hidden = phase !== 'write' || work.ink.p1.length + work.ink.p2.length > 0
     $('#mark').hidden = phase !== 'check' || Boolean(work.paper || work.misread) || !marks
     $('#mark').textContent = reading ? 'Mark it myself' : 'Mark it for me'
+    const needsPerson = phase === 'check' && !graded() && !reviewing
+    $('#review').hidden = phase !== 'check' || Boolean(work.paper || reading) || needsPerson
+    $('#review').textContent = reviewing ? 'Hide answers' : 'Check the marks'
     nextButton.disabled = Boolean(reading)
     $('#hear').hidden = !talks || !close() || !cells[side][index]!.hear
     syncTools()
@@ -397,11 +465,13 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     const list = steps()
     const here = list.findIndex((s) => s.side === side && (!close() || s.index === index))
     const last = close() ? here === list.length - 1 : side === 'p2' || (phase === 'fix' && !list.some((s) => s.side === 'p2'))
-    nextButton.textContent = last ? { write: 'I’m done', fix: 'Check again', check: 'Finished checking', done: '' }[phase] : close() ? 'Next' : 'Turn over'
+    const finished = reviewing ? 'Finished checking' : work.wrong.length && !set.test ? 'Fix mistakes' : 'Finish'
+    nextButton.textContent = needsPerson ? 'Grown-up check' : last ? { write: 'I’m done', fix: 'Check again', check: finished, done: '' }[phase] : close() ? 'Next' : 'Turn over'
     previousButton.hidden = close() ? here <= 0 : side === 'p1'
     $('#coach').textContent = {
       write: close() ? `Question ${here + 1} of ${list.length}` : set.test ? 'Do what you can. Leave out anything you don’t know.' : subject.coach.write,
-      check: work.paper ? 'Tap every answer that was wrong on paper.' : reading || readerNote || subject.coach.check,
+      check: work.paper ? 'Tap every answer that was wrong on paper.' : reading || (reviewing ? (graded() ? 'Grown-ups: tap any mark that is wrong to change it.' : subject.coach.check)
+        : graded() ? (work.wrong.length ? `${work.wrong.length} to look at. If a mark seems wrong, ask a grown-up to check it.` : 'All marked right!') : readerNote || subject.coach.hand),
       fix: subject.coach.fix(work.wrong.length),
       done: '',
     }[phase]
@@ -511,7 +581,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     if (event.button !== 0 || live) return
     const heard = hearAt(event)
     if (heard >= 0) { say(subject.speech!(ref, side, heard)); return }
-    if (!writing() || answersShown) return
+    if (!writing()) return
     if (event.pointerType === 'pen') penSeen = true
     // Once a stylus is in use, a resting palm is not writing.
     if (penSeen && event.pointerType === 'touch') return
@@ -557,7 +627,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
 
   const toggleMark = (target: Element | null) => {
     const question = target?.closest<SVGElement>('[data-question]')?.dataset.question
-    if (work.phase !== 'check' || reading || question === undefined) return
+    if (!reviewing || reading || question === undefined) return
     const key = questionKey(side, Number(question))
     work = { ...work, wrong: work.wrong.includes(key) ? work.wrong.filter((k) => k !== key) : [...work.wrong, key] }
     persist()
@@ -584,7 +654,6 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   }))
   $('#hear').addEventListener('click', () => say(subject.speech!(ref, side, index)))
   const toggleAnswers = () => { answersShown = !answersShown; syncUrl(false); draw() }
-  $('#answers').addEventListener('click', toggleAnswers)
   // The result panel is redrawn, so its button is caught here.
   $('#result').addEventListener('click', (event) => { if ((event.target as Element).closest('[data-answers]')) toggleAnswers() })
   $('#zoom').addEventListener('click', () => { zoomed = !zoomed; syncUrl(false); draw() })
@@ -614,12 +683,11 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
       const keys = new Set(todo.map((s) => questionKey(s.side, s.index)))
       work = { ...work, misread, wrong: [...work.wrong.filter((key) => !keys.has(key)), ...wrong] }
       trace('marked', { sheet: id, misread })
-      readerNote = work.wrong.length ? `${work.wrong.length} to look at. Tap a mark to change it.` : 'All right!'
       persist()
     } catch (error) {
       console.error('[sheets] could not mark', error)
       chooseReader('off')
-      readerNote = 'This device could not run the reader. Tap any answer that is wrong.'
+      readerNote = 'This device could not mark it. Ask a grown-up to check it.'
     }
     reading = ''
     draw()
@@ -641,11 +709,23 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     } else if (readerChoice()) {
       chooseReader('on')
       void markForMe(written())
-    } else {
-      readerDialog.returnValue = ''
-      readerDialog.showModal()
-    }
+    } else offerReader()
   })
+  function offerReader(): void {
+    offered = true
+    readerDialog.returnValue = ''
+    readerDialog.showModal()
+  }
+
+  const reviewDialog = $<HTMLDialogElement>('#review-dialog')
+  const askForGrownUp = () => { reviewDialog.returnValue = ''; reviewDialog.showModal() }
+  function review(open: boolean): void {
+    reviewing = open
+    trace(open ? 'review opened' : 'review closed', { sheet: id, graded: graded() })
+    moveTo(open ? { side: 'p1', index: 0 } : { side, index }, true)
+  }
+  reviewDialog.addEventListener('close', () => { if (reviewDialog.returnValue === 'yes') review(true) })
+  $('#review').addEventListener('click', () => (reviewing ? review(false) : askForGrownUp()))
 
   function sendToCheck(): void {
     stopClock()
@@ -656,7 +736,9 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     persist()
     moveTo({ side: 'p1', index: 0 })
     // After a correction, only what was redone is read again, so a person's marks stand.
-    if (marks && readerChoice() === 'on') void markForMe(redone)
+    if (!marks) return
+    if (readerChoice() === 'on') void markForMe(redone)
+    else if (!readerChoice() && !offered) offerReader()
   }
 
   const paperDialog = $<HTMLDialogElement>('#paper-dialog')
@@ -666,6 +748,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
     if (paperDialog.returnValue !== 'mark') return
     const minutes = Number(paperDialog.querySelector('input')?.value) || 0
     work = { ...newWork(subject.generator, work.history), phase: 'check', ms: minutes * 60_000, paper: true }
+    reviewing = true
     trace('marking from paper', { sheet: id, minutes })
     persist()
     moveTo({ side: 'p1', index: 0 })
@@ -678,6 +761,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   })
 
   nextButton.addEventListener('click', () => {
+    if (work.phase === 'check' && !graded() && !reviewing) return askForGrownUp()
     const list = steps()
     if (close()) {
       const following = list[list.findIndex((s) => s.side === side && s.index === index) + 1]
@@ -694,6 +778,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
       }
       trace('checked', { sheet: id, phase: work.phase, first: work.first, wrong: work.wrong })
       persist()
+      reviewing = false
       return moveTo(work.phase === 'fix' ? steps()[0]! : { side: 'p1', index: 0 })
     }
     const empty = blanks().length
@@ -710,7 +795,7 @@ function showSheet(ref: SheetRef, params: URLSearchParams): void {
   })
 
   const onKey = (event: KeyboardEvent) => {
-    if (dialog.open || paperDialog.open || readerDialog.open) return
+    if (root.querySelector('dialog[open]')) return
     if ((event.key === ' ' || event.key === 'Enter') && (event.target as Element).matches?.('[data-question]')) {
       event.preventDefault()
       toggleMark(event.target as Element)

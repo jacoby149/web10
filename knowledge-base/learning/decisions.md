@@ -26,7 +26,7 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L17 | One app for teacher and student | Operator: "it is just one app" |
 | L18 | Finish the four operations before fractions or younger levels | Operator: "the most most important essential" |
 | L19 | Set everything on the printed page in Andika | It was made for beginning readers; digits share one width |
-| L20 | An answer key for every sheet and test, open to anyone | Operator: "if they cheat they cheat", and keys matter "across the board" |
+| L20 | An answer key for every sheet and test. Open to anyone until L37 | Operator: "if they cheat they cheat", and keys matter "across the board" |
 | L21 | Mark only finished sheets, on the user's own device | Operator: "only grade once the work is done, using the users equipment" |
 | L22 | Read with LFM3-VL-2B | Operator. It read 118 of 120 test numbers and passed no wrong answer |
 | L23 | Never show the model the right answer | Shown it, the model passed 13 of 60 wrong answers |
@@ -43,6 +43,8 @@ Calls that shape web10 Learning. Project-wide decisions are in
 | L34 | How much comes back is one setting for each student: less, usual or more | Operator: "can you tune this per kid" |
 | L35 | Lead with signing in, using the games' account button, and still allow a try without it | Operator: "should be sign in, better to be signed in" |
 | L36 | No leaderboard or public posts about students | They are children, and their records are private by default |
+| L37 | No answers on screen until a sheet is finished; the device marks first, then a grown-up can correct it with the answers in view. Replaces the open keys in L20 | Operator, 30 December: "the see answers is too accessible... do it NO answers" |
+| L38 | The week prints as one packet a day with a cover on each, and the answer book has its own | Operator: "a print button for that whole week... cover page for each packet" |
 
 ## Open
 

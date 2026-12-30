@@ -87,7 +87,7 @@ how many minutes a day it comes to, from their own times once there are some. A 
 for five days a week, so five a day is 25 sheets. It ends when its days are up or every sheet is done, and a unit test always closes
 it. The next one starts with its first finished sheet, so a holiday does not use it up.
 Changing the sheets a day or the length counts from the next plan, unless this one has not
-been started. The whole plan can be printed at once.
+been started. The whole week can be printed at once, a packet for each day.
 
 A grown-up can also use "Move here" on any set, which starts a new plan there. Extra practice is recorded without changing the plan.
 
