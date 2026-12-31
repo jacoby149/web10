@@ -960,7 +960,7 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-d52d0a079fb376ca22b8f03ca82db824845608a9b86a2f51d8d3f8d2691a6850  api/app/v3/endpoints/documents.py
+cadee7ea08159e1f1da65478721c3868cb6bfbc999663ab9ddf7aa8911ba4fbe  api/app/v3/endpoints/documents.py
 1ef04503a22a02c263ac2189b8c411bd1eeade27c7f8505e581a5a2bfe2b84cf  api/app/v3/endpoints/groups.py
 0f73cc75be8450ff1dda8475e22df0b94342b539abcae7bddc6dd688327fc0a8  api/app/v3/services/clickhouse.py
 f949882e88c0363497045413f5c3ef20afb437b3ac48deba60e6b7aa511ba79d  api/app/v3/services/safe_query.py
@@ -978,10 +978,10 @@ d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/exper
 07cff5a57606b4afbaefba6d027ee732cc3a37df0dfca87b5206571ab1603bd5  api/app/v3/endpoints/query.py
 ```
 
-31 December source-refresh pin move: `clickhouse.py` re-pin after two security
-fixes on `dev` (6.102.2 and 6.102.6). Only `resolve_pinned_ads` and
-`detach_doc_from_groups` changed, and no research source hooks either. This moves
-hashes only and admits no run.
+31 December source-refresh pin move: `clickhouse.py` and `documents.py` re-pin
+after three security fixes on `dev` (6.102.2, 6.102.6 and 6.102.7). Only
+`resolve_pinned_ads`, `detach_doc_from_groups` and `read_documents` changed, and
+no research source hooks them. This moves hashes only and admits no run.
 
 29 December source-refresh pin move: `documents.py`, `groups.py`, `query.py`,
 `clickhouse.py` and `core-feed-wire-v10.json` re-pin after the assistant sign-in
