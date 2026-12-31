@@ -58,6 +58,16 @@ at a time, then in bursts for any screen that worked:
 python rack_discover.py DATASET --receipt restore.json --out discover-1 --rates 1 2
 ```
 
+`rack_indexed.py` sends the same two screens through
+[fast indexes](../../../knowledge-base/web10-v3/indexes.md). Its requests are recorded
+from the real app by `marketing/web10-social/src/__tests__/data/indexedWire.test.ts`.
+The restore must run a node with indexes until `index_state` says `ready`, with
+Social's indexes declared:
+
+```sh
+python rack_indexed.py DATASET --receipt restore.json --out indexed-1 --rates 1 2 7.5
+```
+
 ## Reading the results
 
 - `correct_in_window`: correct feeds finished before the burst ended.

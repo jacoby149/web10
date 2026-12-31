@@ -35,6 +35,8 @@ class PrepareSpec(BaseModel):
     generic primitives (D44/D49/D55/D57).
     """
 
+    # Replace rows picked from an index with their current, authorized documents.
+    documents: bool | None = None
     media: bool | None = None
     ads: bool | None = None
     face: PrepareFace | None = None
@@ -80,6 +82,8 @@ class QueryRequest(BaseModel):
     groups: list[str] | None = None
     prepare: PrepareSpec | None = None
     withGroupMeta: bool = False
+    # Return what the query read, with hints for services it scanned in full.
+    explain: bool = False
     # The surface label (D86): the screen the app shows the content on
     # ("feed" / "shorts" / "discover" / …). When present + the reader is
     # verified, the node logs a delivery impression per returned doc (the
@@ -93,3 +97,21 @@ class QueryRequest(BaseModel):
     # returned `doc_id` for this service. Absent = no delivery logged (the
     # query is not a content view — e.g. an aggregate / analytics query).
     content_service: ServiceName | None = None
+
+
+class DeclareIndexes(BaseModel):
+    token: str
+    service: ServiceName
+    # {name: {by: [field | {field, type}], sum?: field}}; validated by the service.
+    indexes: dict[str, dict] = Field(min_length=1, max_length=8)
+
+
+class ListIndexes(BaseModel):
+    token: str | None = None
+    service: ServiceName
+
+
+class RemoveIndex(BaseModel):
+    token: str
+    service: ServiceName
+    name: str

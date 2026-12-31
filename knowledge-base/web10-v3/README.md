@@ -32,6 +32,7 @@ web10-v3/
 │   ├── implementation.md  ← ClickHouse SQL behind every SDK call
 │   ├── contracts.md       ← service contracts, group contracts, blacklists
 │   └── document-typing.md ← leaf-level type convention
+├── indexes.md             ← fast indexes: the performance toolkit for any app (D131)
 ├── db/                    ← ClickHouse implementation & setup
 │   ├── clickhouse.md      ← current JSON/ref_value implementation: tables, indexes, patterns
 │   ├── design-revolution.md ← D115–D120 status map and canonical evidence links

@@ -81,6 +81,11 @@ def _start_hls_workers():
     # from every gunicorn worker.
     ch.ensure_discover_group()
 
+    from app.v3.services import indexes
+
+    indexes.ensure_schema()
+    indexes.start_worker()
+
     from app.services import deferred_worker
 
     deferred_worker.start_workers()

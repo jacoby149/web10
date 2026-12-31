@@ -103,6 +103,13 @@ small product tasks; no rack run or implementation is admitted by this note.
 - [ ] **RACK-GROUP-LIST-BOUND** — `get_user_groups` ranks every membership on the node before filtering to one person. Filter by member first, keep latest-row and tombstone rules, prove equal results, then repeat on the restored million-account node.
 - [ ] **RACK-FEED-PAGE-BOUND** — make the feed's page query read only the reader's groups and candidate posts. Keep current authorization, order and counts exact. Acceptance: the rack runner at 10,000 and 1,000,000 accounts, before and after.
 - [✓ 6.104.0] **RACK-DISCOVER-BASELINE** — measure the Discover post board, People and Groups at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-discover-20261231/RESULTS.md).
+- [~] **FAST-INDEXES (D131)** — [contract](../web10-v3/indexes.md). In order:
+  1. Node: index tables, refresh on every write, first build, sweep. Gate: random edits, deletes, attaches and detaches on a real ClickHouse, some at the same time, then compare with a full recount.
+  2. Node: index tables in the query engine, `prepare.documents`, `explain`, declare/list/remove. Gate: unreadable groups, raw tables and wrong roles are refused.
+  3. Existing reads get faster without app changes: node ads, newest and tagged board reads, reads by link, and a person's group list. Gate: same answers as before.
+  4. Library and docs. Gate: a made-up shop app works with no node code of its own.
+  5. Social: feed and Discover use the public tables, with the old queries as fallback. Gate: `DISCOVER-COUNTS-WRONG` passes.
+  6. Rack: feed and Discover at 10,000 and 1,000,000 accounts, before and after, plus the cost of a write.
 - [ ] **DISCOVER-COUNTS-WRONG** — Discover counts likes and comments from the latest 2,000 on the board, so popular older posts show 0. Count for the posts on the page instead, as the feed does. Acceptance: the rack runner reports no posts with wrong counts at 10,000 accounts.
 - [ ] **RACK-NODE-AD-LOOKUP** — `get_active_node_ads` reads every document on every read and is the largest cost of a Discover load. Skip it where no ad can show, and stop scanning for it. Keep ad eligibility and removal rules exact.
 - [ ] **RACK-LAYOUT-PROTOTYPE** — filters alone cannot bound these reads: the tables are not sorted by group, member or target post. On the research node only, prototype generic lookup tables for documents by group and time, engagement by target, and groups by member. Access is still checked against the original tables. Acceptance: exact answers, feed and Discover rack runs before and after, and the added cost of a write.

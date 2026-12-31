@@ -21,6 +21,7 @@ import app.settings as settings
 from app.services import config as config_svc
 from app.services.auth import get_password_hash
 from app.v3.services import clickhouse as ch
+from app.v3.services import indexes
 
 log = logging.getLogger(__name__)
 
@@ -172,6 +173,7 @@ def deliver_bug_report(report: dict) -> list[str]:
             }
             doc = ch.insert_document(BOT_USERNAME, "posts", body)
             ch.attach_doc_to_groups(doc["doc_id"], [group_id])
+            indexes.refresh("posts", BOT_USERNAME, doc["doc_id"])
             delivered.append(group_id)
             log.info(
                 "[bugbot] delivered report %s to %s (doc %s in %s)",

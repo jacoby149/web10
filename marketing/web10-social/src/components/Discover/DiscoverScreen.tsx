@@ -11,7 +11,8 @@ import {
   getDiscoverGroupId,
   toggleReactionKind,
   readRepostCounts,
-  readMyRepostedIds,
+  readFeedEngagementCounts,
+  readFeedReactions,
   readViewCounts,
   extractUsername,
   type ReactionKind,
@@ -615,83 +616,37 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
     }
     const token = getWapi().readToken();
     void (async () => {
-      // (1) Engagement counts (the ref pattern): one read of the reactions +
-      // comments collections over the discover group, counted client-side by
-      // ref_value (the target post's doc_id) — the same pattern the marketing
-      // trending page runs. Without this the knobs only ever see recency.
+      // (1) Counts and the reader's own marks, for the posts on this page only.
+      // Reading the board's latest reactions instead shows zero on any popular
+      // older post once the board is busy.
       const engagement = (async () => {
         try {
-          const w = getV3Client();
+          const ids = results.map((p) => p._id || '').filter(Boolean);
           const discoverId = getDiscoverGroupId();
-          const [reactionDocs, commentDocs, repostCounts, myReposts, viewCounts] = await Promise.all([
-            w.read('reactions', { groups: [discoverId], limit: 2000 }),
-            w.read('comments', { groups: [discoverId], limit: 2000 }),
-            // Repost (reposts.md: a repost is a POST, not a reaction). The
-            // count is the number of `repost_of` posts (readRepostCounts, the
-            // feed query's I3-scoped join lifted to a surface read) and the
-            // "I reposted this" fill is the reader's own repost post
-            // (readMyRepostedIds, the readFeedReactions own-post read lifted to
-            // a surface read). The legacy `type:'repost'` reaction still fills
-            // for old data (a read-only fallback).
-            readRepostCounts(results.map((p) => p._id || '').filter(Boolean), [discoverId]),
-            token ? readMyRepostedIds() : Promise.resolve(new Set<string>()),
+          const [totals, own, repostCounts, viewCounts] = await Promise.all([
+            readFeedEngagementCounts(ids, []),
+            token ? readFeedReactions(ids, [discoverId]) : Promise.resolve({ liked: {}, disliked: {}, reposted: {} }),
+            readRepostCounts(ids, [discoverId]),
             // Views / impressions (D86): impressions + reach per post — the
             // engine's delivery metrics (the same object the dashboard reads).
-            readViewCounts(results.map((p) => p._id || '').filter(Boolean), [discoverId]),
+            readViewCounts(ids, [discoverId]),
           ]);
           if (generation !== faceGeneration.current || reader !== JSON.stringify(getWapi()?.readToken() || null) || getActingAuthor() !== actingIdentity) return;
-          const likesByPost: Record<string, number> = {};
-          const dislikesByPost: Record<string, number> = {};
-          const commentsByPost: Record<string, number> = {};
-          // The reader's own reaction per post (v3 ownership is by username
-          // alone — the reaction's author_key is the bare username, the
-          // provider implicit, so match on username, not provider).
-          const likedByPost: Record<string, boolean> = {};
-          const dislikedByPost: Record<string, boolean> = {};
-          const legacyRepostedByPost: Record<string, boolean> = {};
-          for (const d of reactionDocs) {
-            if (d.ref_value) {
-              // Each reaction type is counted separately (the heart and the
-              // thumb each show their own tally — post-actions.md). The repost
-              // is NOT counted from reactions anymore (reposts.md — it is a
-              // post); the legacy `type:'repost'` reaction only feeds the
-              // read-only fill fallback for old data.
-              const type = (d.body as Record<string, unknown>)?.type as string | undefined;
-              if (type === 'like') likesByPost[d.ref_value] = (likesByPost[d.ref_value] || 0) + 1;
-              else if (type === 'dislike') dislikesByPost[d.ref_value] = (dislikesByPost[d.ref_value] || 0) + 1;
-              if (token && matchesActingAuthor(d.author_key, token.username, actingIdentity || null)) {
-                if (type === 'like') likedByPost[d.ref_value] = true;
-                else if (type === 'dislike') dislikedByPost[d.ref_value] = true;
-                else if (type === 'repost') legacyRepostedByPost[d.ref_value] = true;
-              }
-            }
-          }
-          for (const d of commentDocs) {
-            // The TOTAL count (top-level + replies): a reply's `ref_value` is
-            // its parent comment (comments.md), so key on `body.post_id`,
-            // which every comment carries.
-            const pid = (d.body as Record<string, unknown>)?.post_id as string | undefined;
-            if (pid) commentsByPost[pid] = (commentsByPost[pid] || 0) + 1;
-          }
+          const { liked: likedByPost, disliked: dislikedByPost, reposted: repostedByPost } = own;
           for (const p of results) {
-            p.likes = likesByPost[p._id || ''] || 0;
-            p.dislikes = dislikesByPost[p._id || ''] || 0;
-            p.reposts = repostCounts[p._id || ''] || 0;
-            p.comments = commentsByPost[p._id || ''] || 0;
-            p.impressions = viewCounts[p._id || '']?.impressions || 0;
-            p.reach = viewCounts[p._id || '']?.reach || 0;
+            const id = p._id || '';
+            // A failed count keeps what the page already had.
+            if (totals.likes) p.likes = totals.likes[id] || 0;
+            if (totals.dislikes) p.dislikes = totals.dislikes[id] || 0;
+            if (totals.comments) p.comments = totals.comments[id] || 0;
+            p.reposts = repostCounts[id] || 0;
+            p.impressions = viewCounts[id]?.impressions || 0;
+            p.reach = viewCounts[id]?.reach || 0;
           }
           // MERGE the reaction maps (a page's own-reactions are a subset of the
           // board's; a knob re-read re-derives the whole board's).
           setLikedMap((prev) => ({ ...prev, ...likedByPost }));
           setDislikedMap((prev) => ({ ...prev, ...dislikedByPost }));
-          // The repost fill: the reader's own repost post, OR a legacy
-          // `type:'repost'` reaction (old data, read-only fallback).
-          const repostedByPost: Record<string, boolean> = {};
-          for (const p of results) {
-            const id = p._id || '';
-            if (myReposts.has(id) || legacyRepostedByPost[id]) repostedByPost[id] = true;
-          }
           setRepostedMap((prev) => ({ ...prev, ...repostedByPost }));
           // Identity enrichment may already have replaced these objects.
           const counts = new Map(results.map((post) => [post._id, post]));
@@ -705,8 +660,8 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
           }));
           LOG(
             'engagement — counted',
-            Object.values(likesByPost).reduce((a, b) => a + b, 0), 'reactions +',
-            Object.values(commentsByPost).reduce((a, b) => a + b, 0), 'comments +',
+            Object.values(totals.likes ?? {}).reduce((a, b) => a + b, 0), 'likes +',
+            Object.values(totals.comments ?? {}).reduce((a, b) => a + b, 0), 'comments +',
             Object.values(repostCounts).reduce((a, b) => a + b, 0), 'reposts',
           );
         } catch (e) {

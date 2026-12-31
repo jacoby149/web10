@@ -50,7 +50,7 @@ export async function capture(rowCount = 21) {
         }
         return path === '/v3/query' ? { rows: [] } : {};
       }, 'http://capture.invalid');
-  const appCode = ['powerMeanScoreSql', 'buildFeedQuery', 'fromFeedQueryRow', 'readFeedEngagementCounts', 'readFeedPage']
+  const appCode = ['powerMeanScoreSql', 'buildFeedQuery', 'buildIndexedPosts', 'fromFeedQueryRow', 'countPlain', 'readFeedEngagementCounts', 'readFeedPage']
     .map(name => declaration(source.feed, name)).join('\n') + '\n' + declaration(source.posts, 'resolvePostAuthors') + '\n' +
     ['extractUsername', 'extractProvider', 'leafValue', 'numValue', 'parseProductFields',
       'fromV3DocToPost', 'fromV3FeedPost', 'dropAdPosts'].map(name => declaration(source.types, name)).join('\n');
@@ -69,12 +69,15 @@ export async function capture(rowCount = 21) {
   const parseContentKind = (value: unknown) =>
     value === 'shiur' || value === 'music' || value === 'general' ? value : undefined;
   const app = new Function('getV3Client', 'getFeedGroups', 'getDiscoverGroupId',
-    'knobStateToSort', 'resolveFaceMedia', 'GROUP_FACE_SQL', 'partitionShortMedia', 'parseContentKind', 'console',
+    'knobStateToSort', 'resolveFaceMedia', 'GROUP_FACE_SQL', 'partitionShortMedia', 'parseContentKind', 'indexed', 'console',
     transpiler.transformSync(appCode) + '; return readFeedPage({ limit: 20 });')(
       () => sdk, async () => ['__FEED_GROUPS__'], () => '__DISCOVER__',
       () => { throw new Error('Tuned ranking is outside this capture'); },
       () => { throw new Error('Group-author enrichment is outside this capture'); }, '',
       partitionShortMedia, parseContentKind,
+      // This capture stays the plain-query workload; the indexed one is
+      // social-indexed-wire-v1.json, recorded by a Social test.
+      (_name: string, _fast: unknown, plain: () => Promise<unknown>) => plain(),
       { log() {}, warn() {} });
   const result = await app;
   const quoted = Array.from({ length: rowCount }, (_, i) => `'__POST_${i}__'`).join(', ');

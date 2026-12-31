@@ -712,6 +712,15 @@ production inventory: `knowledge-base/web10-v3/db/service-names.md`.
 
 Single ClickHouse `documents` table, primary key `(author_key, doc_id)`. `doc_groups` maps documents to groups. `group_contracts` + `group_members` define access. Two contract types: app contracts (infrastructure trust, CORS-enforced) and group contracts (social access, role-enforced). Full model: `knowledge-base/web10-v3/db/clickhouse.md`.
 
+**Fast indexes (D131)** answer "what is new in these groups", "what links to this" and
+"how many" without scanning the node, for any app. Every document gets `newest`,
+`tagged` and `linked`; an admin can declare more per service. They are derived from
+`documents` + `doc_groups` and are never authority. **Any new code that writes either
+table must call `indexes.refresh(service, author_key, doc_id)` afterwards.** Make a slow
+read fast by adding to this toolkit, not with a Social-only table. Contract:
+`knowledge-base/web10-v3/indexes.md`; code: `api/app/v3/services/indexes.py`; real-engine
+test: `python -m tests.indexes_clickhouse`.
+
 The generic readable-group helper defaults to byte-bounded batched resolution;
 `READABLE_RESOLUTION_MODE=per-group` retains an authorization-preserving rollback.
 Explicit research overrides remain separate from default-off policy bypass/stub
