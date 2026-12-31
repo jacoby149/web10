@@ -16,7 +16,7 @@ export interface Subject {
   finished(cell: Cell, strokes: Stroke[]): boolean
   unfinished(count: number): string
   printNote: string
-  coach: { write: string; check: string; fix(count: number): string }
+  coach: { write: string; /** To the student, when only a person can mark it. */ hand: string; check: string; fix(count: number): string }
   /** The set each question of a test comes from. */
   sourceOf(ref: SheetRef, side: Side, index: number): string
   /** Every answer is a number, so the device can offer to read and mark them. */

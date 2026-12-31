@@ -21,6 +21,10 @@ async function trace(page: Page, side: Side, index: number, ref = FIRST) {
   }
 }
 
+const grownUp = async (page: Page) => {
+  await page.getByRole('button', { name: 'Grown-up check' }).click()
+  await page.getByRole('button', { name: 'I’m the grown-up' }).click()
+}
 const ink = (page: Page) => page.locator('#ink-layer path')
 
 test.beforeEach(async ({ page }) => {
@@ -52,6 +56,8 @@ test('web10 Reading: trace, listen, try again and finish a sheet', async ({ page
   await trace(page, 'p2', 3)
   await page.getByTestId('next').click()
 
+  await expect(page.getByText('read each one aloud to a grown-up')).toBeVisible()
+  await grownUp(page)
   await expect(page.getByText('Grown-ups: listen')).toBeVisible()
   await expect(page.locator('.wrong-ring')).toHaveCount(0)
   await page.getByRole('checkbox', { name: 'Question 2 is right' }).click()
@@ -59,6 +65,7 @@ test('web10 Reading: trace, listen, try again and finish a sheet', async ({ page
   await page.getByTestId('next').click()
   await expect(page.getByText('One to try again.')).toBeVisible()
   await page.getByTestId('next').click()
+  await grownUp(page)
   // Tried again, so it comes back unmarked for the grown-up to judge.
   await expect(page.getByRole('checkbox', { name: 'Question 2 is right' })).toBeChecked()
   await page.getByTestId('next').click()
@@ -91,5 +98,5 @@ test('web10 Reading: prints two sheets to a paper with an answer key and no spea
   await expect(page.locator('.speaker')).toHaveCount(0)
   await expect(page.locator('.key-page .page')).toHaveCount(8)
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
-  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(5)
+  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(6)
 })

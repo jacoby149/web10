@@ -17,6 +17,7 @@ start({
   printNote: 'Sit together: the reading aloud matters as much as the tracing.',
   coach: {
     write: 'Say each one aloud, then trace it.',
+    hand: 'All done! Now read each one aloud to a grown-up.',
     check: 'Grown-ups: listen to each one read aloud. Tap any that need another try.',
     fix: (count) => (count === 1 ? 'One to try again. Say it, then trace it.' : `${count} to try again. Say each one, then trace it.`),
   },

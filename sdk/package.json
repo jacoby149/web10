@@ -36,8 +36,8 @@
     "type": "git",
     "url": "git+https://github.com/jacoby149/web10.git"
   },
-  "author": "jacoby149",
-  "license": "MIT",
+  "author": "Jacob Hoffman",
+  "license": "SSPL-1.0",
   "bugs": {
     "url": "https://github.com/jacoby149/web10/issues"
   },

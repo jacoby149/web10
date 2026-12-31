@@ -20,6 +20,8 @@ Nothing here authorizes real children's data or a paid model host.
   two weeks, and shows progress and when they will get there.
 - [✓ 6.101.0] **MATH-2 Save on web10:** students and results follow the grown-up's account, and
   one family cannot read another's. Unfinished handwriting still stays on its device.
+- [✓ 6.102.0] **LEARN-7 Print the week, and answers kept back:** a packet with a cover for each day, an
+  answer book with its own, and no answers on screen until a sheet is finished.
 
 ## Next
 

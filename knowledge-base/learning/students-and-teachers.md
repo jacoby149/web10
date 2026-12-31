@@ -10,7 +10,7 @@ device picks who is learning. There is no separate teacher app.
   accuracy, time, practice days, what needs more time, and every finished sheet.
 - **Finding a level:** pick what feels comfortable; the test moves up or down from there.
 - **See why:** what set off each plan, in plain words, with a way to choose differently.
-- **Paper:** print today's sheets or the whole plan with the name on them, then enter results one after another.
+- **Paper:** print today's packet or the whole week, a cover on each day's packet and an answer book for the grown-up, then enter results one after another.
 - **A fixed plan:** one or two weeks of daily packets, 1 to 10 double-sided sheets a day in
   each subject, set under Plan settings. It starts at one week and 5 a day. See [the method](method.md#the-plan).
 - **Sign in:** the first screen leads with it, and the account button is the one the games use.

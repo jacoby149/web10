@@ -23,30 +23,47 @@ their answers fit on one more. An odd sheet or a test leaves the other half blan
 
 Margins are 7 mm. Answer boxes print at least 12 mm tall.
 
+**Print the week** prints what is left of the week, one packet a day. Each packet starts with
+a cover: the day, the student, its sheets with room for a score, and about how long it takes. Cut
+one packet at a time and put the left pile on top of the right, and it is in order with the cover
+first. A two-week plan prints a week at a time. Today's packet gets a cover too; sheets
+printed from a unit do not.
+
 ## Answer keys
 
-Every sheet and test in both subjects has one. Packets print with it unless told otherwise,
-or it prints alone. On screen, **Answers** shows it at any time, before, during or after
-writing, and the student's own writing comes back when it is hidden. Nothing guards it: a
-student who looks is only skipping their own practice. Missing or traced letters are filled
-in red, and Math shows its working. Tests hold every page to having a complete key.
+Every sheet and test in both subjects has one. They print as an **answer book** with its own cover,
+which lists the pages for each day and how to mark. It prints with the packets unless told
+otherwise, or alone.
+
+**On screen, no answer shows until the sheet is finished.** The print page previews the book's cover
+and leaves its answers to the paper. A sheet's own print button leaves the book out. After a sheet
+is finished, **Answers** shows its key. Missing or traced letters are filled in red, and
+Math shows its working. Tests hold every page to having a complete key.
+
+A grown-up opens the answers by saying they are one. That is a reminder, not a lock.
 
 ## What happens to a sheet
 
 ```mermaid
 flowchart LR
-  W[Write] --> C[Grown-up checks]
-  C -->|something wrong| F[Fix]
-  F --> C
+  W[Write] --> M[Device marks it]
+  M -.->|a mark looks wrong| C[Grown-up checks, with the answers]
+  W -->|device cannot mark| C
+  M -->|something wrong| F[Fix]
+  C -->|something wrong| F
+  F --> M
+  M -->|all right| D
   C -->|all right| D[Done: next, again, or teacher's choice]
 ```
 
 - **Write.** Finger, stylus or mouse, with four pens, an eraser and undo. Once a
   stylus is used, touch no longer draws, so a palm can rest. Phones show one
   question at a time.
-- **Check.** Unfinished questions start out marked. The grown-up taps the others
-  that are wrong. The right answers are shown. In Math the device can
-  [mark them first](grading.md).
+- **Mark.** Unfinished questions start out marked. In Math the device
+  [marks the rest](grading.md). The student sees what is right and wrong, never the answers.
+- **Check.** **Check the marks** hands the sheet to a grown-up, who sees the right answers and
+  can change any mark before the score counts. In Reading, or where the device cannot mark,
+  this step is needed to go on.
 - **Fix.** Wrong ones stay ringed. The first-try score does not change. Tests skip
   this step.
 
@@ -81,6 +98,7 @@ version is then ignored instead of landing on different questions.
 | `placement.ts` | Turns a test result into a starting point |
 | `deal.ts` | Seeded shuffling that covers every item before repeating |
 | `frame.ts` | Corner marks, header, QR code |
+| `cover.ts` | Covers for a day's packet and for the answer book |
 | `ink.ts` | Strokes, erasing, "is there writing here?" |
 | `answer.ts` | Finds the student's answer in a box and frames it for the reader |
 | `reader.ts`, `reader.worker.ts` | Reads handwritten numbers on the device |
