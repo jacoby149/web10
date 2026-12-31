@@ -251,6 +251,16 @@ class TestDetachDocFromGroups:
             sql = mock_client.command.call_args[0][0]
             assert "doc_groups" in sql
 
+    def test_detach_writes_millisecond_monotonic_timestamp(self):
+        """A same-second detach must outrank an earlier millisecond attachment
+        (just like set_doc_attachment), never truncate to second-precision now()."""
+        with _patch_client() as mock_client:
+            ch.detach_doc_from_groups("doc-1")
+            sql = mock_client.command.call_args[0][0]
+            assert "now()" not in sql
+            assert "now64(3)" in sql
+            assert "INTERVAL 1 MILLISECOND" in sql
+
 
 class TestGetDocGroups:
     def test_get_groups(self):

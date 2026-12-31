@@ -272,10 +272,13 @@ def test_update_self_retention_uses_current_attachment_sql(storage, monkeypatch,
         db.execute("CREATE TABLE doc_groups (doc_id TEXT, group_id TEXT, created_at INT, updated_at INT, deleted INT)")
         clock = [1]
         db.create_function("now", 0, lambda: clock[0])
+        db.create_function("now64", 1, lambda _p: clock[0])
+        db.create_function("greatest", 2, max)
 
         def execute(sql, params):
-            # Execute the helper's actual SQL, translating only driver binding.
-            return db.execute(sql.replace("%(doc_id)s", ":doc_id"), params)
+            # Execute the helper's actual SQL, translating only driver binding and CH interval syntax.
+            translated = sql.replace("%(doc_id)s", ":doc_id").replace(" + INTERVAL 1 MILLISECOND", " + 1")
+            return db.execute(translated, params)
 
         client = Mock()
         client.query.side_effect = lambda sql, params: SimpleNamespace(result_rows=execute(sql, params).fetchall())

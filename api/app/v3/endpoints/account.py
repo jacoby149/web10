@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 import app.exceptions as exceptions
 from app.services.auth import get_password_hash
@@ -46,6 +46,12 @@ def set_email(data: SetEmail):
 def verify_phone(data: VerifyCode):
     """Verify phone number with code."""
     user = _user(data)
+    phone = ch.get_phone_number(user)
+    if not phone:
+        raise exceptions.PHONE_NUMBER_MISSING
+    from app.services import contact_delivery as mobile
+
+    mobile.check_code(phone, data.code)
     ch.verify_phone(user)
     return {"phone_verified": True}
 
@@ -54,6 +60,17 @@ def verify_phone(data: VerifyCode):
 def verify_email(data: VerifyCode):
     """Verify email with code."""
     user = _user(data)
+    profile = ch.get_user_profile(user)
+    email = profile.get("email") if profile else None
+    if not email:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="email missing",
+            headers={"WWW-Authenticate": "Basic"},
+        )
+    from app.services import contact_delivery as mobile
+
+    mobile.check_code(email, data.code)
     ch.verify_email(user)
     return {"email_verified": True}
 
