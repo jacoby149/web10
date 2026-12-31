@@ -1,3 +1,7 @@
+6.102.9 || 30.12.2026
+fix(ops): require `CLICKHOUSE_PASSWORD` from stack env in `docker-compose.ecosystem.yml` (`HARDEN-07`).
+- Replaces the literal `CLICKHOUSE_PASSWORD: web10` with `${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in the stack env vars}`, passes it to the `api` service, and documents it in `ubuntu-deployment/env.{dev,prod}.example`. Set `CLICKHOUSE_PASSWORD` on live stack envs before deploying.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
