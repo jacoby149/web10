@@ -1,3 +1,7 @@
+6.102.10 || 30.12.2026
+docs(security): add phased `BP-1` migration plan for `HS256` -> `RS256`/`EdDSA` + JWKS (`knowledge-base/web10-v3/security/bp1-asymmetric-signing.md`).
+- Lays out four small PR phases (key storage/JWKS, dual-verify, signer flip, HS256 drop + `BP-4`/`BP-5`) reusing the existing `media_delivery` and `google_auth` RS256/JWKS conventions.
+
 6.102.9 || 30.12.2026
 fix(ops): require `CLICKHOUSE_PASSWORD` from stack env in `docker-compose.ecosystem.yml` (`HARDEN-07`).
 - Replaces the literal `CLICKHOUSE_PASSWORD: web10` with `${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in the stack env vars}`, passes it to the `api` service, and documents it in `ubuntu-deployment/env.{dev,prod}.example`. Set `CLICKHOUSE_PASSWORD` on live stack envs before deploying.
