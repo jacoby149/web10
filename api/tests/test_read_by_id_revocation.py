@@ -63,3 +63,32 @@ def test_another_live_group_still_grants_the_read():
     assert can_read(members, attachments, "bob", True)
     assert not can_read(members, attachments, "carol", True)
     assert not can_read(members, [("other", "h", 1, LIVE)], "bob", True)
+
+
+def test_read_by_id_denies_when_role_lacks_service_read_all():
+    """Membership alone is not permission to read a service: /v3/read by doc_id
+    must 404 when ch.readable_groups grants no readAll access on that service."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app as fastapi_app
+
+    client = TestClient(fastapi_app)
+    doc = {
+        "doc_id": "secret-note",
+        "author_key": "alice",
+        "body": {"text": "private"},
+        "tags": [],
+        "created_at": "2026-01-01T00:00:00Z",
+        "ref_value": "",
+        "ad_mode": "none",
+        "ad_target": "",
+        "posted_by": "alice",
+        "service": "notes",
+    }
+    with (
+        patch("app.v3.services.clickhouse.read_document_by_id", return_value=doc),
+        patch("app.v3.services.clickhouse.get_doc_groups", return_value=["g-public-posts"]),
+        patch("app.v3.services.clickhouse.readable_groups", return_value=[]),
+    ):
+        resp = client.post("/v3/read", json={"service": "notes", "doc_id": "secret-note"})
+    assert resp.status_code == 404

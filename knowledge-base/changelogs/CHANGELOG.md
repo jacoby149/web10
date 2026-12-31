@@ -1,3 +1,7 @@
+6.102.7 || 30.12.2026
+fix(security): enforce per-service `readAll` permission on `/v3/read` by `doc_id` (`api/app/v3/endpoints/documents.py`).
+- Previously `POST /v3/read` with `doc_id` returned the document as long as the reader belonged to a group containing it, even if `ch.readable_groups` returned `[]` (no `readAll` grant on that service). Now returns 404 when no readable group grants access to `data.service`.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
