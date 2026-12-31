@@ -395,6 +395,8 @@ class TestPinnedAdRead:
         ad = _doc("ad-1", "alice", _ad_body(), ["ad"], "2026-01-02 00:00:00")
         with (
             patch("app.v3.services.clickhouse.read_document_by_id", return_value=pinned),
+            patch("app.v3.services.clickhouse.get_doc_groups", return_value=[FOLLOWERS]),
+            patch("app.v3.services.clickhouse.readable_groups", return_value=[FOLLOWERS]),
             patch("app.v3.services.clickhouse.resolve_pinned_ads", return_value={"ad-1": ad}),
         ):
             resp = client.post(
@@ -415,6 +417,8 @@ class TestPinnedAdRead:
         pinned = _pinned_doc()
         with (
             patch("app.v3.services.clickhouse.read_document_by_id", return_value=pinned),
+            patch("app.v3.services.clickhouse.get_doc_groups", return_value=[FOLLOWERS]),
+            patch("app.v3.services.clickhouse.readable_groups", return_value=[FOLLOWERS]),
             patch("app.v3.services.clickhouse.resolve_pinned_ads", return_value={}),
         ):
             resp = client.post(

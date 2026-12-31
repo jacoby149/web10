@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Read-by-ID per-service `readAll` check (`POST /v3/read`, 30.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` enforces `if not doc["groups"]: raise exceptions.ENTRY_NOT_FOUND` right after `ch.readable_groups(...)` on the `doc_id` path of `POST /v3/read` (`api/app/v3/endpoints/documents.py:356-360`). Closes the gap where bare group membership (without `readAll` on the requested `service`) returned the document. Before: `test_read_by_id_denies_when_role_lacks_service_read_all` returned HTTP 200. After: returns HTTP 404. Live ClickHouse verification, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Monotonic millisecond detach timestamps (`detach_doc_from_groups`, 30.12.2026) — bounded local fix, OPEN
 
 `openrouter/google/gemini-helium` updates `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py:1240-1255`) from second-precision `now()` to `greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND)` grouped by `(doc_id, group_id)`, matching `set_doc_attachment`. Before: `test_detach_writes_millisecond_monotonic_timestamp` failed (`now()` present). After: `test_v3_clickhouse.py` + `test_group_author_self_target.py` + Ruff pass. Live ClickHouse verification, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
