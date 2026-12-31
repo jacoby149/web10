@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Monotonic millisecond detach timestamps (`detach_doc_from_groups`, 30.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` updates `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py:1240-1255`) from second-precision `now()` to `greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND)` grouped by `(doc_id, group_id)`, matching `set_doc_attachment`. Before: `test_detach_writes_millisecond_monotonic_timestamp` failed (`now()` present). After: `test_v3_clickhouse.py` + `test_group_author_self_target.py` + Ruff pass. Live ClickHouse verification, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Assistant approval screen (`ui/` OAuth consent, 29.12.2026) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` repaired the screen and self-reviewed it. Before, Close and Deny followed any `redirect_uri` in the link, including `javascript:` addresses on the authenticator's own origin. Now it only follows addresses the app registered, and shows that address beside the app's self-chosen name. `oauthConsent.test.tsx` covers both. Independent review and rollout remain OPEN.

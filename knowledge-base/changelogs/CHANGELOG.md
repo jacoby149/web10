@@ -1,3 +1,7 @@
+6.102.6 || 30.12.2026
+fix(security): write monotonic millisecond timestamps in `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py`).
+- Previously `detach_doc_from_groups` wrote second-precision `now()`, which could tie or lose against an earlier same-second millisecond attachment. Now matches `set_doc_attachment` using `greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND)` grouped per `(doc_id, group_id)`.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
