@@ -1,3 +1,9 @@
+6.102.1 || 30.12.2026
+chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
+- **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
+- **Isolated:** it cannot reach the router, Proxmox, iDRAC or the other VMs. Checked from the guest and a container.
+- Nothing has been measured on it yet beyond disk speed. Its address still needs a router reservation.
+
 6.102.0 || 30.12.2026
 feat(appathon): **web10 Learning** prints a whole week, and keeps answers back until the work is done (`appathon/learning/sheets/{app,coach,cover,plan,subject}.ts`).
 - **Print the week** is on Home and on each student's page. It prints a packet for each day left, with a cover showing the day, the name, the sheets and room for scores.
