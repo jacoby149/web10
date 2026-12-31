@@ -2,6 +2,18 @@
 fix(security): validate `provider` host, disable redirects, add timeout, and fail closed on sync throws in WebRTC `/certify` gate (`api/rtc/index.ts`).
 - Previously `api/rtc/index.ts` sent tokens to `https://${decoded.provider}/certify` from an unverified `jwt.decode` with no hostname validation, no redirect limit, no timeout, and synchronous `jwt.decode`/`axios.post` outside the promise catch. `CERTIFY_BASE_URL` operator overrides keep working identically.
 
+6.102.4 || 30.12.2026
+fix(security): refuse `postMessage` auth-token handoff without a valid `http(s)` referrer origin (`ui/src/interfaces/Interface.tsx`).
+- Previously `goToApp` fell back to `'*'` when `document.referrer` was empty (and sent `'null'` for non-http(s) URLs like `javascript:`), exposing raw JWTs to arbitrary cross-origin openers. Now it requires a parsed `http:`/`https:` origin and refuses to post or close otherwise.
+
+6.102.3 || 30.12.2026
+fix(security): verify the submitted code in `POST /v3/verify-phone` and `POST /v3/verify-email` (`api/app/v3/endpoints/account.py`).
+- Previously both endpoints ignored `data.code` and unconditionally marked the user's phone or email verified. Now both require a stored contact on the account and call `contact_delivery.check_code(contact, data.code)` (the same helper used by `/v3/recovery/verify`, supporting Twilio Verify, `TWILIO_E2E`, and Gmail/SendGrid email challenges) before calling `ch.verify_phone` / `ch.verify_email`.
+
+6.102.2 || 30.12.2026
+fix(security): break `documents` timestamp ties with `deleted DESC` in `resolve_pinned_ads` (`api/app/v3/services/clickhouse.py`).
+- Previously `resolve_pinned_ads` ranked `documents` by `ORDER BY updated_at DESC` alone, so a live row sharing a timestamp with a tombstone could still serve a deleted pinned ad depending on row order. Now matches `read_document_by_id` and `get_active_node_ads` with `ORDER BY updated_at DESC, deleted DESC`.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
