@@ -1,3 +1,7 @@
+6.102.10 || 30.12.2026
+docs(security): add phased `BP-1` migration plan for `HS256` -> `RS256`/`EdDSA` + JWKS (`knowledge-base/web10-v3/security/bp1-asymmetric-signing.md`).
+- Lays out four small PR phases (key storage/JWKS, dual-verify, signer flip, HS256 drop + `BP-4`/`BP-5`) reusing the existing `media_delivery` and `google_auth` RS256/JWKS conventions.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
