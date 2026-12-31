@@ -223,6 +223,45 @@ def same_answers(client):
     print(f"[ok] {len(plain)} existing reads give the same answers")
 
 
+def node_ads():
+    """The held list of node ads must show every change at once."""
+    clickhouse_reads = []
+    discover = ch.DISCOVER_GROUP_ID
+
+    def check(label):
+        fast = ch.get_active_node_ads()
+        indexes._enabled = False
+        plain = ch.get_active_node_ads()
+        indexes._enabled = True
+        assert fast == plain, (label, fast, plain)
+        clickhouse_reads.append(len(fast))
+        # What a caller does to its copy must not reach the next one.
+        [ad["body"].clear() for ad in fast]
+        assert ch.get_active_node_ads() == plain, label
+
+    made = []
+    for n in range(3):
+        doc = ch.insert_document(
+            PEOPLE[0], "posts", {"status": "active", "n": n}, "", ["ad", "node_ad"], posted_by=PEOPLE[0]
+        )
+        ch.attach_doc_to_groups(doc["doc_id"], [discover])
+        indexes.refresh("posts", PEOPLE[0], doc["doc_id"])
+        made.append(doc["doc_id"])
+        check("added")
+    ch.update_document(made[0], PEOPLE[0], "posts", {"status": "paused"}, "", ["ad", "node_ad"])
+    indexes.refresh("posts", PEOPLE[0], made[0])
+    check("paused")
+    ch.set_doc_attachment(made[1], discover, False)
+    indexes.refresh("posts", PEOPLE[0], made[1])
+    check("taken off the board")
+    ch.delete_document(made[2], PEOPLE[0], "posts")
+    ch.detach_doc_from_groups(made[2])
+    indexes.refresh("posts", PEOPLE[0], made[2])
+    check("deleted")
+    assert clickhouse_reads == [1, 2, 3, 2, 1, 0], clickhouse_reads
+    print("[ok] node ads follow every change")
+
+
 def queries(client, token):
     def ask(sql, status=200, reader=PEOPLE[0], groups=GROUPS, **extra):
         response = client.post("/v3/query", json={"token": token(reader), "sql": sql, "groups": groups, **extra})
@@ -377,6 +416,7 @@ def main():
     client = TestClient(app, raise_server_exceptions=False)  # without startup hooks
     queries(client, token)
     same_answers(client)
+    node_ads()
 
     indexes.remove(SERVICE, "by_stars")
     indexes.run_once("worker-a")

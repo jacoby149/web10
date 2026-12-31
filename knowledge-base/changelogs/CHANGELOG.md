@@ -1,3 +1,12 @@
+6.105.0 || 31.12.2026
+feat(node,sdk,social): **fast indexes any web10 app can use** (D131, [contract](../web10-v3/indexes.md)).
+- **For developers:** every service gets `newest`, `tagged` and `linked` tables in `w.query`. A node admin can add keys and totals with `w.declareIndexes`. `prepare.documents` fetches the winners and `explain` shows what a query read.
+- **Social's feed and Discover use the same public tables,** with the old queries as fallback. Discover's like and comment counts are now right; popular older posts showed 0.
+- **1,000,000 accounts, 16 vCPUs:** a feed loads in 0.36 s and holds 7.5/s. It never loaded before. Discover loads in 1.4 s and keeps up at 1/s, not 2/s.
+- **Cost:** about 0.1 s more per write, and index tables about twice the size of the documents and group links. Each node builds them in the background after deploying; that took 86 minutes at a million accounts.
+- **Changed:** totals now include likes from people who blocked the reader.
+- Not deployed. [Results](../../research/experiments/costfn/evidence/rack-indexed-20261231/RESULTS.md).
+
 6.104.0 || 31.12.2026
 feat(research): Discover load tests run on the rack (`research/experiments/costfn/rack_discover.py`, `RACK.md`).
 - **10,000 accounts, 16 vCPUs:** a Discover board load costs about 20 CPU-seconds, twice a feed. The node falls behind at one load a second. People and Groups keep up at two.

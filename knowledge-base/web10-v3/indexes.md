@@ -85,6 +85,15 @@ A plain query is also cheaper when it names its authors or documents
   so count those rows when it matters. Bodies stay hidden either way.
 - Someone in two groups that both hold a document sees it twice, as in a plain query.
 
+## What it costs
+
+Measured on a million accounts, 16 vCPUs
+([results](../../research/experiments/costfn/evidence/rack-indexed-20261231/RESULTS.md)):
+
+- A write takes about 0.1 s longer.
+- The index tables use about twice the disk of the documents they describe.
+- The first build took 86 minutes. Reads use their old path until it is done.
+
 ## How it stays correct
 
 `documents` and `doc_groups` remain the only authority. Everything here can be

@@ -191,6 +191,7 @@ def _boundary_cte_sql(
     member_key: str,
     document_ids: list[str] | None = None,
     author_keys: list[str] | None = None,
+    identities: list[tuple[str, str]] | None = None,
 ) -> str:
     """The body of the boundary CTE for ``service``: the service's docs,
     deduped (ReplacingMergeTree latest-row, not-deleted), joined to
@@ -235,6 +236,8 @@ def _boundary_cte_sql(
     # is still picked, and the delete never takes effect in the read.
     # Internal canonical lookups can narrow whole identity partitions, never
     # versions within them. IDs request a lookup, not permission to read it.
+    if identities is not None:
+        document_ids = [doc for _, doc in identities]
     exact_ids = ""
     if document_ids is not None:
         exact_ids = (
@@ -246,12 +249,18 @@ def _boundary_cte_sql(
         )
     # author_key is the other identity partition key, and leads the sort order.
     exact_authors, linked_docs = "", ""
-    if author_keys:
-        # Hex keeps an unusual name intact through every parser it passes.
-        authors = ", ".join(
-            quote_sql_string(a) if _PLAIN_KEY.fullmatch(a) else f"unhex('{a.encode('utf-8').hex()}')"
-            for a in sorted(set(author_keys))
-        )
+
+    # Hex keeps an unusual name intact through every parser it passes.
+    def key(value: str) -> str:
+        plain = _PLAIN_KEY.fullmatch(value)
+        return quote_sql_string(value) if plain else f"unhex('{value.encode('utf-8').hex()}')"
+
+    if identities:
+        # Whole pairs seek one place each; two lists would match every combination.
+        pairs = ", ".join(f"({key(author)}, {key(doc)})" for author, doc in sorted(set(identities)))
+        exact_authors = f" AND (author_key, doc_id) IN ({pairs})"
+    elif author_keys:
+        authors = ", ".join(key(a) for a in sorted(set(author_keys)))
         exact_authors = f" AND author_key IN ({authors})"
         if document_ids is None:
             linked_docs = (
@@ -605,6 +614,7 @@ def build_safe_query(
     group_meta: tuple[list[str], list[str]] | None = None,
     document_ids_by_service: dict[str, list[str]] | None = None,
     author_keys_by_service: dict[str, list[str]] | None = None,
+    identities_by_service: dict[str, list[tuple[str, str]]] | None = None,
     index_sql: dict[tuple[str, str], str] | None = None,
     scanned: set[str] | None = None,
 ) -> str:
@@ -639,6 +649,7 @@ def build_safe_query(
             partitions before ranking. Omitted services retain the normal path;
             an explicitly empty ID list returns no rows for that service.
         author_keys_by_service: the same internal restriction by author.
+        identities_by_service: the same by exact ``(author_key, doc_id)`` pairs.
         index_sql: the API-built SQL for each ``(service, index table)`` the query
             may use, already limited to the reader. Others are rejected.
         scanned: filled with the plain services read without an identity hint.
@@ -705,10 +716,11 @@ def build_safe_query(
         authors = (author_keys_by_service or {}).get(service)
         document_ids = hint.get("doc_id") if document_ids is None else document_ids
         authors = hint.get("author_key") if authors is None else authors
-        if scanned is not None and document_ids is None and not authors:
+        identities = (identities_by_service or {}).get(service)
+        if scanned is not None and document_ids is None and not authors and identities is None:
             scanned.add(service)
         boundary = _boundary_cte_sql(
-            service, readable_groups_by_service.get(service, []), member_key, document_ids, authors
+            service, readable_groups_by_service.get(service, []), member_key, document_ids, authors, identities
         )
         cte_defs.append(f"{_quote_ident(reference)} AS ({boundary})")
     cte_defs += [f"{cte} AS ({index_sql[table]})" for table, cte in index_ctes.items()]

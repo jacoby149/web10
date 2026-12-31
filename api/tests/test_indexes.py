@@ -145,3 +145,11 @@ def test_reads_use_their_original_path_until_ready(monkeypatch):
     assert refused.value.status == 409
     monkeypatch.setattr(indexes, "_load", MagicMock(side_effect=RuntimeError))
     assert not indexes.ready()
+
+
+def test_exact_pairs_reach_the_documents_table_whole():
+    sql = sq.build_safe_query(
+        "SELECT doc_id FROM reviews", GROUPS, "r", identities_by_service={"reviews": [("o'neil", "d1"), ("bob", "d2")]}
+    )
+    assert "(author_key, doc_id) IN (('bob', 'd2'), (" in sql and "o'neil" not in sql
+    assert "FROM doc_groups WHERE group_id IN" in sql and "doc_id IN ('d1', 'd2')" in sql

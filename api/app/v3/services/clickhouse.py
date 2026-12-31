@@ -1,4 +1,5 @@
 import base64
+import copy
 import hashlib
 import json
 import logging
@@ -3537,6 +3538,12 @@ def attach_pinned_ads(docs: list[dict], reader: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+# (index version, loaded at, ads). The list is public and the same for every reader.
+_node_ads: tuple[int, float, list[dict]] | None = None
+# Bounds how long an ad can outlive a write whose index refresh failed.
+_NODE_ADS_TTL_S = 30
+
+
 def get_active_node_ads() -> list[dict]:
     """Fetch active node ads from the discover group (bounded, D57).
 
@@ -3559,13 +3566,24 @@ def get_active_node_ads() -> list[dict]:
     node_config ``provider`` field, which drifts from ``settings.PROVIDER`` on
     deployed nodes → the query matched nothing → node ads never attached.)
     """
+    global _node_ads
     try:
         log.info("[ads] node inventory read: started")
         from app.v3.services import indexes
 
         # Identity keys only narrow the read; every rule below still decides.
-        only = ""
+        only, version = "", None
         if indexes.ready():
+            # Any change to one of these ads is refreshed under a higher version.
+            version = client.query(
+                f"SELECT max(version) FROM index_entries WHERE idx = '{indexes.TAGGED.id}' "
+                "AND group_id = %(discover)s AND k1 = 'node_ad'",
+                {"discover": DISCOVER_GROUP_ID},
+            ).result_rows[0][0]
+            held = _node_ads
+            if held and held[0] == version and time.monotonic() - held[1] < _NODE_ADS_TTL_S:
+                log.info("[ads] node inventory read: unchanged creatives=%d", len(held[2]))
+                return copy.deepcopy(held[2])
             only = (
                 " WHERE (author_key, doc_id) IN (SELECT author_key, doc_id FROM index_entries FINAL "
                 f"WHERE idx = '{indexes.TAGGED.id}' AND group_id = %(discover)s AND k1 = 'node_ad')"
@@ -3602,6 +3620,8 @@ def get_active_node_ads() -> list[dict]:
                     }
                 )
         log.info("[ads] node inventory read: completed creatives=%d", len(ads))
+        if version is not None:
+            _node_ads = (version, time.monotonic(), copy.deepcopy(ads))
         return ads
     except Exception:
         log.warning("[ads] node inventory read: failed")

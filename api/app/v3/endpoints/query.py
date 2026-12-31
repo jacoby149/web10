@@ -271,8 +271,7 @@ def _current_documents(rows: list[dict], reader: str, readable: dict[str, list[s
                 {service: groups},
                 member_key=reader,
                 max_limit=len(chunk) * 4,
-                document_ids_by_service={service: [doc for _, doc in chunk]},
-                author_keys_by_service={service: [author for author, _ in chunk]},
+                identities_by_service={service: chunk},
             )
             try:
                 columns, values = ch.execute_query(compiled, settings={"max_execution_time": MAX_EXECUTION_TIME_S})
@@ -381,6 +380,9 @@ def run_query(request: Request, data: QueryRequest):
         index_tables: set[tuple[str, str]] = set()
         needed = sq.query_services(data.sql, allowed, group_meta=bool(data.withGroupMeta), index_tables=index_tables)
         found_indexes = {table: indexes.lookup(*table) for table in index_tables}
+        # A total names no document, so prepare.documents looks elsewhere first.
+        listed = {service for (service, _), (_, totals) in found_indexes.items() if not totals}
+        needed = sorted(needed, key=lambda service: (service not in listed, service))
     except sq.UnsafeQueryError as e:
         raise HTTPException(status_code=403, detail=str(e))
     except indexes.IndexRefused as e:

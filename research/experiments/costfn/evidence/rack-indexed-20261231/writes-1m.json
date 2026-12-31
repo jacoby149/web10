@@ -1,0 +1,120 @@
+{
+ "users": 1000000,
+ "cases": [
+  {
+   "case": "post",
+   "writes": 50,
+   "at_once": 1,
+   "likes_before": null,
+   "save_ms": {
+    "p50": 124.5,
+    "p95": 128.8
+   },
+   "index_ms": {
+    "p50": 127.4,
+    "p95": 171.7
+   },
+   "delete_save_ms": {
+    "p50": 21.2,
+    "p95": 23.8
+   },
+   "delete_index_ms": {
+    "p50": 62.5,
+    "p95": 121.0
+   },
+   "writes_per_s": 4.2
+  },
+  {
+   "case": "like, typical post",
+   "writes": 50,
+   "at_once": 1,
+   "likes_before": 14,
+   "save_ms": {
+    "p50": 124.0,
+    "p95": 131.8
+   },
+   "index_ms": {
+    "p50": 97.9,
+    "p95": 179.7
+   },
+   "delete_save_ms": {
+    "p50": 20.7,
+    "p95": 23.5
+   },
+   "delete_index_ms": {
+    "p50": 96.3,
+    "p95": 198.4
+   },
+   "writes_per_s": 4.2
+  },
+  {
+   "case": "like, most liked post",
+   "writes": 50,
+   "at_once": 1,
+   "likes_before": 23514,
+   "save_ms": {
+    "p50": 122.6,
+    "p95": 128.7
+   },
+   "index_ms": {
+    "p50": 105.4,
+    "p95": 168.3
+   },
+   "delete_save_ms": {
+    "p50": 21.3,
+    "p95": 23.9
+   },
+   "delete_index_ms": {
+    "p50": 104.3,
+    "p95": 214.2
+   },
+   "writes_per_s": 4.1
+  },
+  {
+   "case": "like, typical post",
+   "writes": 50,
+   "at_once": 8,
+   "likes_before": 14,
+   "save_ms": {
+    "p50": 389.2,
+    "p95": 451.1
+   },
+   "index_ms": {
+    "p50": 173.5,
+    "p95": 362.8
+   },
+   "delete_save_ms": {
+    "p50": 25.0,
+    "p95": 33.9
+   },
+   "delete_index_ms": {
+    "p50": 217.7,
+    "p95": 268.5
+   },
+   "writes_per_s": 12.7
+  },
+  {
+   "case": "like, most liked post",
+   "writes": 50,
+   "at_once": 8,
+   "likes_before": 23514,
+   "save_ms": {
+    "p50": 368.1,
+    "p95": 445.1
+   },
+   "index_ms": {
+    "p50": 206.6,
+    "p95": 391.2
+   },
+   "delete_save_ms": {
+    "p50": 26.8,
+    "p95": 37.9
+   },
+   "delete_index_ms": {
+    "p50": 226.6,
+    "p95": 276.8
+   },
+   "writes_per_s": 12.8
+  }
+ ]
+}

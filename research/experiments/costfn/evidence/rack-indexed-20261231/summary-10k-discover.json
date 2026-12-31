@@ -1,0 +1,2585 @@
+{
+ "host": "rack:web10-research",
+ "profile": {
+  "cpus": 16,
+  "ram_gib": 32,
+  "api_gib": 8,
+  "engine_gib": 18,
+  "server_gib": 14,
+  "name": "16x32",
+  "usable_bytes": 33659998208
+ },
+ "api_workers": 4,
+ "dataset_id": "ab6dd90b2864dd7c17884990060e8857435deab6787c86b784b1e75aa1dcbcd0",
+ "accounts": 10000,
+ "engine": "26.10.4.207",
+ "burst_seconds": 60,
+ "drain_check_s": 3,
+ "client_timeout_s": 60,
+ "sources": {
+  "api_python_sha256": "c430bcd10a4b01017dcaa1364b90a41e7a0cd881e40c9c1ea57ab36cdb5a5d3d",
+  "api_lock_sha256": "ecaa9988e333b039c47ba7e7ef0284c6af5ad03259b766eb122d30783ed38ea8",
+  "research_compose_sha256": "45e0b7c1100367e166abbbab8e4f3b9945e10f15a13fbac10c44e4583d8aea78",
+  "harness_python_sha256": "0e11caeaee0202fd0e5a86b606ca65ff3f09fb6fc687b89f54b343a489d0bf6a",
+  "pagination_capture_sha256": "b17f4ace250469a0d08d5be31f75d1aa7c02ad41c78c9fda86721e92878175d7",
+  "wire_sha256": "d84d577a7262c4fda2674b19238d2eb1d0f9779783902fdeb6368f95d99ad80d"
+ },
+ "phases": [
+  {
+   "phase": "discover-one-at-a-time",
+   "rate_per_s": null,
+   "started_utc": "2026-12-31T18:51:51.371167+00:00",
+   "group_list_status": null,
+   "wall_s": 5.49,
+   "offered": 10,
+   "correct": 10,
+   "correct_in_window": 10,
+   "unfinished_at_drain_check": 0,
+   "last_finish_s": 5.49,
+   "page_ms": {
+    "p50": 307.1,
+    "p95": 441.2
+   },
+   "failures": {},
+   "max_start_lag_ms": 0.0,
+   "load_ms": {
+    "p50": 510.1,
+    "p95": 713.8,
+    "p99": 713.8
+   },
+   "cpu_s": {
+    "api": 4.1,
+    "clickhouse": 15.71,
+    "minio": 0.0
+   },
+   "memory_bytes": {
+    "api": 447610880,
+    "clickhouse": 1046335488,
+    "minio": 91648000
+   },
+   "oom_kills": {
+    "api": 0,
+    "clickhouse": 0,
+    "minio": 0
+   },
+   "clickhouse_rows": 78384809,
+   "clickhouse_bytes": 4708591567,
+   "queries": [
+    {
+     "shape": "1255069660029877084",
+     "kind": "Insert",
+     "tables": [
+      "web10.logs"
+     ],
+     "calls": 73,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 4253,
+     "p50_ms": 58,
+     "max_ms": 99,
+     "rows": 73,
+     "bytes": 33560,
+     "peak_bytes": 1356879,
+     "cpu_s": 0.054
+    },
+    {
+     "shape": "15953635486894324222",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events",
+      "web10.doc_groups"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 989,
+     "p50_ms": 97,
+     "max_ms": 117,
+     "rows": 46167650,
+     "bytes": 3266687760,
+     "peak_bytes": 51872073,
+     "cpu_s": 6.766
+    },
+    {
+     "shape": "18173435281451156343",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.index_totals",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 656,
+     "p50_ms": 58,
+     "max_ms": 110,
+     "rows": 1146880,
+     "bytes": 138598840,
+     "peak_bytes": 35160960,
+     "cpu_s": 1.061
+    },
+    {
+     "shape": "15555636127134140300",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 545,
+     "p50_ms": 53,
+     "max_ms": 71,
+     "rows": 3932160,
+     "bytes": 357259330,
+     "peak_bytes": 14934539,
+     "cpu_s": 0.944
+    },
+    {
+     "shape": "7406776498556211766",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 478,
+     "p50_ms": 46,
+     "max_ms": 88,
+     "rows": 57560,
+     "bytes": 57560,
+     "peak_bytes": 41070800,
+     "cpu_s": 0.578
+    },
+    {
+     "shape": "11921538862518757515",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 474,
+     "p50_ms": 43,
+     "max_ms": 70,
+     "rows": 197040,
+     "bytes": 17244573,
+     "peak_bytes": 41138344,
+     "cpu_s": 0.571
+    },
+    {
+     "shape": "3030065739353197246",
+     "kind": "Select",
+     "tables": [
+      "web10.app_contracts"
+     ],
+     "calls": 80,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 390,
+     "p50_ms": 5,
+     "max_ms": 8,
+     "rows": 160000,
+     "bytes": 11521040,
+     "peak_bytes": 4497124,
+     "cpu_s": 0.297
+    },
+    {
+     "shape": "4688782867049281427",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 70,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 354,
+     "p50_ms": 5,
+     "max_ms": 8,
+     "rows": 528450,
+     "bytes": 22026460,
+     "peak_bytes": 4510741,
+     "cpu_s": 0.248
+    },
+    {
+     "shape": "6242534605842429739",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 5,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 284,
+     "p50_ms": 54,
+     "max_ms": 77,
+     "rows": 876544,
+     "bytes": 55826271,
+     "peak_bytes": 41215191,
+     "cpu_s": 0.327
+    },
+    {
+     "shape": "54695950209086580",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 246,
+     "p50_ms": 23,
+     "max_ms": 47,
+     "rows": 21427810,
+     "bytes": 568894051,
+     "peak_bytes": 6699700,
+     "cpu_s": 1.202
+    },
+    {
+     "shape": "16502876244498981173",
+     "kind": "Insert",
+     "tables": [
+      "system.one",
+      "web10.index_state"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 236,
+     "p50_ms": 60,
+     "max_ms": 61,
+     "rows": 4,
+     "bytes": 4,
+     "peak_bytes": 1266999,
+     "cpu_s": 0.007
+    },
+    {
+     "shape": "6670526722513336319",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 227,
+     "p50_ms": 22,
+     "max_ms": 27,
+     "rows": 163840,
+     "bytes": 16783360,
+     "peak_bytes": 5647078,
+     "cpu_s": 0.253
+    },
+    {
+     "shape": "8668526569695315312",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 30,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 188,
+     "p50_ms": 6,
+     "max_ms": 10,
+     "rows": 1028700,
+     "bytes": 24675903,
+     "peak_bytes": 5610995,
+     "cpu_s": 0.19
+    },
+    {
+     "shape": "11899988706303820726",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 113,
+     "p50_ms": 7,
+     "max_ms": 47,
+     "rows": 81920,
+     "bytes": 7127780,
+     "peak_bytes": 7343125,
+     "cpu_s": 0.099
+    },
+    {
+     "shape": "48912564386213260",
+     "kind": "Select",
+     "tables": [
+      "web10.index_entries"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 80,
+     "p50_ms": 5,
+     "max_ms": 33,
+     "rows": 188416,
+     "bytes": 3934636,
+     "peak_bytes": 6527794,
+     "cpu_s": 0.093
+    },
+    {
+     "shape": "5659110452314467206",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 78,
+     "p50_ms": 7,
+     "max_ms": 12,
+     "rows": 81920,
+     "bytes": 7554370,
+     "peak_bytes": 6639912,
+     "cpu_s": 0.063
+    },
+    {
+     "shape": "2601567617899377313",
+     "kind": "Select",
+     "tables": [
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.index_entries"
+     ],
+     "calls": 1,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 75,
+     "p50_ms": 75,
+     "max_ms": 75,
+     "rows": 1291240,
+     "bytes": 117322428,
+     "peak_bytes": 27819815,
+     "cpu_s": 0.31
+    },
+    {
+     "shape": "12229210940497499405",
+     "kind": "Select",
+     "tables": [
+      "web10.group_contracts"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 62,
+     "p50_ms": 6,
+     "max_ms": 7,
+     "rows": 100000,
+     "bytes": 44300000,
+     "peak_bytes": 11225376,
+     "cpu_s": 0.051
+    },
+    {
+     "shape": "5117273093929492536",
+     "kind": "Select",
+     "tables": [
+      "web10.node_config"
+     ],
+     "calls": 20,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 51,
+     "p50_ms": 3,
+     "max_ms": 3,
+     "rows": 100,
+     "bytes": 5880,
+     "peak_bytes": 4456243,
+     "cpu_s": 0.028
+    },
+    {
+     "shape": "6128754424360532064",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 50,
+     "p50_ms": 9,
+     "max_ms": 34,
+     "rows": 54,
+     "bytes": 1126,
+     "peak_bytes": 4499012,
+     "cpu_s": 0.048
+    },
+    {
+     "shape": "6618855499300890557",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 10,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 42,
+     "p50_ms": 4,
+     "max_ms": 6,
+     "rows": 57344,
+     "bytes": 917504,
+     "peak_bytes": 4646585,
+     "cpu_s": 0.036
+    },
+    {
+     "shape": "12725388989787544873",
+     "kind": "Select",
+     "tables": [
+      "system.settings"
+     ],
+     "calls": 7,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 31,
+     "p50_ms": 4,
+     "max_ms": 5,
+     "rows": 13720,
+     "bytes": 6267478,
+     "peak_bytes": 4668029,
+     "cpu_s": 0.027
+    },
+    {
+     "shape": "9710357244629754437",
+     "kind": "Describe",
+     "tables": [],
+     "calls": 74,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 29,
+     "p50_ms": 0,
+     "max_ms": 5,
+     "rows": 962,
+     "bytes": 79920,
+     "peak_bytes": 4261028,
+     "cpu_s": 0.027
+    },
+    {
+     "shape": "4814431457932239801",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 19,
+     "p50_ms": 3,
+     "max_ms": 11,
+     "rows": 56,
+     "bytes": 2332,
+     "peak_bytes": 4475676,
+     "cpu_s": 0.014
+    },
+    {
+     "shape": "11467236917789805201",
+     "kind": "Select",
+     "tables": [
+      "web10.doc_groups",
+      "web10.documents"
+     ],
+     "calls": 1,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 18,
+     "p50_ms": 18,
+     "max_ms": 18,
+     "rows": 882300,
+     "bytes": 41468100,
+     "peak_bytes": 4520684,
+     "cpu_s": 0.045
+    },
+    {
+     "shape": "11840914113077374156",
+     "kind": "Select",
+     "tables": [
+      "web10.index_declarations"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 15,
+     "p50_ms": 4,
+     "max_ms": 4,
+     "rows": 12,
+     "bytes": 596,
+     "peak_bytes": 4457275,
+     "cpu_s": 0.009
+    },
+    {
+     "shape": "3479960878995112222",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 3,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 14,
+     "p50_ms": 4,
+     "max_ms": 7,
+     "rows": 36,
+     "bytes": 687,
+     "peak_bytes": 4367316,
+     "cpu_s": 0.012
+    },
+    {
+     "shape": "2676076635859635698",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 7,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 8,
+     "p50_ms": 1,
+     "max_ms": 2,
+     "rows": 7,
+     "bytes": 7,
+     "peak_bytes": 5364195,
+     "cpu_s": 0.012
+    },
+    {
+     "shape": "10422571677218958460",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 6,
+     "p50_ms": 1,
+     "max_ms": 3,
+     "rows": 4,
+     "bytes": 4,
+     "peak_bytes": 4321900,
+     "cpu_s": 0.001
+    },
+    {
+     "shape": "13423383893035622610",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 7,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 6,
+     "p50_ms": 1,
+     "max_ms": 1,
+     "rows": 7,
+     "bytes": 7,
+     "peak_bytes": 3260797,
+     "cpu_s": 0.001
+    }
+   ]
+  },
+  {
+   "phase": "discover-burst-1",
+   "rate_per_s": 1.0,
+   "started_utc": "2026-12-31T18:52:20.107560+00:00",
+   "group_list_status": null,
+   "wall_s": 59.56,
+   "offered": 60,
+   "correct": 60,
+   "correct_in_window": 60,
+   "unfinished_at_drain_check": 0,
+   "last_finish_s": 59.56,
+   "page_ms": {
+    "p50": 301.4,
+    "p95": 355.9
+   },
+   "failures": {},
+   "max_start_lag_ms": 2.4,
+   "load_ms": {
+    "p50": 494.4,
+    "p95": 554.1,
+    "p99": 701.1
+   },
+   "cpu_s": {
+    "api": 23.55,
+    "clickhouse": 96.51,
+    "minio": 0.02
+   },
+   "memory_bytes": {
+    "api": 457469952,
+    "clickhouse": 1258602496,
+    "minio": 91701248
+   },
+   "oom_kills": {
+    "api": 0,
+    "clickhouse": 0,
+    "minio": 0
+   },
+   "clickhouse_rows": 458239666,
+   "clickhouse_bytes": 27402917331,
+   "queries": [
+    {
+     "shape": "1255069660029877084",
+     "kind": "Insert",
+     "tables": [
+      "web10.logs"
+     ],
+     "calls": 476,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 30947,
+     "p50_ms": 64,
+     "max_ms": 116,
+     "rows": 476,
+     "bytes": 218834,
+     "peak_bytes": 1360991,
+     "cpu_s": 0.333
+    },
+    {
+     "shape": "15953635486894324222",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events",
+      "web10.doc_groups"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 5875,
+     "p50_ms": 95,
+     "max_ms": 119,
+     "rows": 277005900,
+     "bytes": 19600126560,
+     "peak_bytes": 52663643,
+     "cpu_s": 40.822
+    },
+    {
+     "shape": "18173435281451156343",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.index_totals",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 3548,
+     "p50_ms": 59,
+     "max_ms": 69,
+     "rows": 6881280,
+     "bytes": 831593040,
+     "peak_bytes": 35095800,
+     "cpu_s": 6.063
+    },
+    {
+     "shape": "15555636127134140300",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 3177,
+     "p50_ms": 53,
+     "max_ms": 55,
+     "rows": 23592960,
+     "bytes": 2143555980,
+     "peak_bytes": 15184922,
+     "cpu_s": 5.527
+    },
+    {
+     "shape": "11921538862518757515",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2810,
+     "p50_ms": 44,
+     "max_ms": 67,
+     "rows": 1182240,
+     "bytes": 103259269,
+     "peak_bytes": 41121592,
+     "cpu_s": 3.539
+    },
+    {
+     "shape": "7406776498556211766",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2525,
+     "p50_ms": 40,
+     "max_ms": 67,
+     "rows": 345360,
+     "bytes": 345360,
+     "peak_bytes": 41078672,
+     "cpu_s": 3.097
+    },
+    {
+     "shape": "3030065739353197246",
+     "kind": "Select",
+     "tables": [
+      "web10.app_contracts"
+     ],
+     "calls": 480,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2448,
+     "p50_ms": 5,
+     "max_ms": 8,
+     "rows": 960000,
+     "bytes": 69126240,
+     "peak_bytes": 4496732,
+     "cpu_s": 1.856
+    },
+    {
+     "shape": "4688782867049281427",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 420,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2076,
+     "p50_ms": 5,
+     "max_ms": 15,
+     "rows": 3170700,
+     "bytes": 132273080,
+     "peak_bytes": 4512037,
+     "cpu_s": 1.534
+    },
+    {
+     "shape": "6670526722513336319",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1450,
+     "p50_ms": 22,
+     "max_ms": 40,
+     "rows": 983040,
+     "bytes": 100700160,
+     "peak_bytes": 5646982,
+     "cpu_s": 1.588
+    },
+    {
+     "shape": "54695950209086580",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1278,
+     "p50_ms": 22,
+     "max_ms": 26,
+     "rows": 128575052,
+     "bytes": 3413463241,
+     "peak_bytes": 6692388,
+     "cpu_s": 7.063
+    },
+    {
+     "shape": "8668526569695315312",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 180,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1160,
+     "p50_ms": 6,
+     "max_ms": 9,
+     "rows": 6417960,
+     "bytes": 139091191,
+     "peak_bytes": 5615115,
+     "cpu_s": 1.21
+    },
+    {
+     "shape": "6242534605842429739",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 18,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1007,
+     "p50_ms": 52,
+     "max_ms": 79,
+     "rows": 3096576,
+     "bytes": 198648444,
+     "peak_bytes": 41175997,
+     "cpu_s": 0.969
+    },
+    {
+     "shape": "11899988706303820726",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 512,
+     "p50_ms": 8,
+     "max_ms": 24,
+     "rows": 491520,
+     "bytes": 42766680,
+     "peak_bytes": 6534357,
+     "cpu_s": 0.402
+    },
+    {
+     "shape": "12229210940497499405",
+     "kind": "Select",
+     "tables": [
+      "web10.group_contracts"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 423,
+     "p50_ms": 7,
+     "max_ms": 11,
+     "rows": 600000,
+     "bytes": 265800000,
+     "peak_bytes": 11228808,
+     "cpu_s": 0.332
+    },
+    {
+     "shape": "5659110452314467206",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 420,
+     "p50_ms": 7,
+     "max_ms": 10,
+     "rows": 491520,
+     "bytes": 45326220,
+     "peak_bytes": 6567136,
+     "cpu_s": 0.33
+    },
+    {
+     "shape": "48912564386213260",
+     "kind": "Select",
+     "tables": [
+      "web10.index_entries"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 313,
+     "p50_ms": 5,
+     "max_ms": 8,
+     "rows": 983040,
+     "bytes": 23460976,
+     "peak_bytes": 6527794,
+     "cpu_s": 0.385
+    },
+    {
+     "shape": "5117273093929492536",
+     "kind": "Select",
+     "tables": [
+      "web10.node_config"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 311,
+     "p50_ms": 3,
+     "max_ms": 4,
+     "rows": 600,
+     "bytes": 35280,
+     "peak_bytes": 4460339,
+     "cpu_s": 0.148
+    },
+    {
+     "shape": "18282743670767760845",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 5,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 270,
+     "p50_ms": 54,
+     "max_ms": 64,
+     "rows": 860160,
+     "bytes": 52560192,
+     "peak_bytes": 41156318,
+     "cpu_s": 0.278
+    },
+    {
+     "shape": "6618855499300890557",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 60,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 240,
+     "p50_ms": 4,
+     "max_ms": 7,
+     "rows": 0,
+     "bytes": 0,
+     "peak_bytes": 4563649,
+     "cpu_s": 0.158
+    },
+    {
+     "shape": "9710357244629754437",
+     "kind": "Describe",
+     "tables": [],
+     "calls": 478,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 234,
+     "p50_ms": 0,
+     "max_ms": 5,
+     "rows": 6214,
+     "bytes": 516240,
+     "peak_bytes": 4261028,
+     "cpu_s": 0.153
+    },
+    {
+     "shape": "11840914113077374156",
+     "kind": "Select",
+     "tables": [
+      "web10.index_declarations"
+     ],
+     "calls": 48,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 170,
+     "p50_ms": 3,
+     "max_ms": 7,
+     "rows": 144,
+     "bytes": 7152,
+     "peak_bytes": 4457275,
+     "cpu_s": 0.102
+    },
+    {
+     "shape": "2601567617899377313",
+     "kind": "Select",
+     "tables": [
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.index_entries"
+     ],
+     "calls": 2,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 146,
+     "p50_ms": 76,
+     "max_ms": 76,
+     "rows": 2582480,
+     "bytes": 234644272,
+     "peak_bytes": 31703969,
+     "cpu_s": 0.584
+    },
+    {
+     "shape": "4814431457932239801",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 48,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 130,
+     "p50_ms": 2,
+     "max_ms": 8,
+     "rows": 624,
+     "bytes": 26736,
+     "peak_bytes": 4436868,
+     "cpu_s": 0.137
+    },
+    {
+     "shape": "10422571677218958460",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 48,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 60,
+     "p50_ms": 1,
+     "max_ms": 6,
+     "rows": 48,
+     "bytes": 48,
+     "peak_bytes": 4321900,
+     "cpu_s": 0.015
+    },
+    {
+     "shape": "12725388989787544873",
+     "kind": "Select",
+     "tables": [
+      "system.settings"
+     ],
+     "calls": 6,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 34,
+     "p50_ms": 6,
+     "max_ms": 9,
+     "rows": 11760,
+     "bytes": 5372124,
+     "peak_bytes": 4668029,
+     "cpu_s": 0.028
+    },
+    {
+     "shape": "2676076635859635698",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 6,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 7,
+     "p50_ms": 1,
+     "max_ms": 2,
+     "rows": 6,
+     "bytes": 6,
+     "peak_bytes": 5364083,
+     "cpu_s": 0.01
+    },
+    {
+     "shape": "13423383893035622610",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 6,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 6,
+     "p50_ms": 1,
+     "max_ms": 1,
+     "rows": 6,
+     "bytes": 6,
+     "peak_bytes": 3260701,
+     "cpu_s": 0.002
+    }
+   ]
+  },
+  {
+   "phase": "discover-burst-2",
+   "rate_per_s": 2.0,
+   "started_utc": "2026-12-31T18:54:04.413109+00:00",
+   "group_list_status": null,
+   "wall_s": 60.0,
+   "offered": 120,
+   "correct": 120,
+   "correct_in_window": 119,
+   "unfinished_at_drain_check": 0,
+   "last_finish_s": 60.0,
+   "page_ms": {
+    "p50": 305.8,
+    "p95": 365.5
+   },
+   "failures": {},
+   "max_start_lag_ms": 2.9,
+   "load_ms": {
+    "p50": 484.8,
+    "p95": 551.6,
+    "p99": 617.5
+   },
+   "cpu_s": {
+    "api": 46.12,
+    "clickhouse": 181.04,
+    "minio": 0.02
+   },
+   "memory_bytes": {
+    "api": 463421440,
+    "clickhouse": 1639424000,
+    "minio": 91885568
+   },
+   "oom_kills": {
+    "api": 0,
+    "clickhouse": 0,
+    "minio": 0
+   },
+   "clickhouse_rows": 915234485,
+   "clickhouse_bytes": 54726100986,
+   "queries": [
+    {
+     "shape": "1255069660029877084",
+     "kind": "Insert",
+     "tables": [
+      "web10.logs"
+     ],
+     "calls": 765,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 89911,
+     "p50_ms": 107,
+     "max_ms": 224,
+     "rows": 765,
+     "bytes": 351504,
+     "peak_bytes": 1360975,
+     "cpu_s": 0.555
+    },
+    {
+     "shape": "15953635486894324222",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events",
+      "web10.doc_groups"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 11452,
+     "p50_ms": 94,
+     "max_ms": 114,
+     "rows": 554011800,
+     "bytes": 39200253120,
+     "peak_bytes": 52484228,
+     "cpu_s": 79.971
+    },
+    {
+     "shape": "18173435281451156343",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.index_totals",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 7124,
+     "p50_ms": 59,
+     "max_ms": 68,
+     "rows": 13762560,
+     "bytes": 1663186080,
+     "peak_bytes": 35094875,
+     "cpu_s": 12.077
+    },
+    {
+     "shape": "15555636127134140300",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 6400,
+     "p50_ms": 53,
+     "max_ms": 60,
+     "rows": 47185920,
+     "bytes": 4287111960,
+     "peak_bytes": 16714800,
+     "cpu_s": 11.095
+    },
+    {
+     "shape": "11921538862518757515",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 5834,
+     "p50_ms": 48,
+     "max_ms": 71,
+     "rows": 2364480,
+     "bytes": 206351020,
+     "peak_bytes": 41121592,
+     "cpu_s": 6.751
+    },
+    {
+     "shape": "7406776498556211766",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 5157,
+     "p50_ms": 43,
+     "max_ms": 61,
+     "rows": 690720,
+     "bytes": 690720,
+     "peak_bytes": 41075632,
+     "cpu_s": 6.085
+    },
+    {
+     "shape": "3030065739353197246",
+     "kind": "Select",
+     "tables": [
+      "web10.app_contracts"
+     ],
+     "calls": 960,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 4714,
+     "p50_ms": 5,
+     "max_ms": 10,
+     "rows": 1920000,
+     "bytes": 138252480,
+     "peak_bytes": 4496732,
+     "cpu_s": 3.4
+    },
+    {
+     "shape": "4688782867049281427",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 840,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 4214,
+     "p50_ms": 5,
+     "max_ms": 12,
+     "rows": 6341400,
+     "bytes": 264877513,
+     "peak_bytes": 4512901,
+     "cpu_s": 3.181
+    },
+    {
+     "shape": "6670526722513336319",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 3547,
+     "p50_ms": 28,
+     "max_ms": 47,
+     "rows": 1966080,
+     "bytes": 201400320,
+     "peak_bytes": 5646982,
+     "cpu_s": 3.422
+    },
+    {
+     "shape": "54695950209086580",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2598,
+     "p50_ms": 22,
+     "max_ms": 28,
+     "rows": 257166488,
+     "bytes": 6826614809,
+     "peak_bytes": 6731108,
+     "cpu_s": 14.068
+    },
+    {
+     "shape": "8668526569695315312",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 360,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2303,
+     "p50_ms": 6,
+     "max_ms": 11,
+     "rows": 12541008,
+     "bytes": 298673922,
+     "peak_bytes": 5615115,
+     "cpu_s": 2.385
+    },
+    {
+     "shape": "6242534605842429739",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 41,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2033,
+     "p50_ms": 48,
+     "max_ms": 61,
+     "rows": 7053312,
+     "bytes": 452779130,
+     "peak_bytes": 10610673,
+     "cpu_s": 1.983
+    },
+    {
+     "shape": "12229210940497499405",
+     "kind": "Select",
+     "tables": [
+      "web10.group_contracts"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 959,
+     "p50_ms": 7,
+     "max_ms": 18,
+     "rows": 1200000,
+     "bytes": 531600000,
+     "peak_bytes": 11228800,
+     "cpu_s": 0.733
+    },
+    {
+     "shape": "5659110452314467206",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 945,
+     "p50_ms": 7,
+     "max_ms": 24,
+     "rows": 983040,
+     "bytes": 90652440,
+     "peak_bytes": 6563032,
+     "cpu_s": 0.739
+    },
+    {
+     "shape": "11899988706303820726",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 783,
+     "p50_ms": 6,
+     "max_ms": 8,
+     "rows": 983040,
+     "bytes": 85533360,
+     "peak_bytes": 6538485,
+     "cpu_s": 0.617
+    },
+    {
+     "shape": "5117273093929492536",
+     "kind": "Select",
+     "tables": [
+      "web10.node_config"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 639,
+     "p50_ms": 3,
+     "max_ms": 4,
+     "rows": 1200,
+     "bytes": 70560,
+     "peak_bytes": 4460339,
+     "cpu_s": 0.355
+    },
+    {
+     "shape": "48912564386213260",
+     "kind": "Select",
+     "tables": [
+      "web10.index_entries"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 616,
+     "p50_ms": 5,
+     "max_ms": 7,
+     "rows": 1966080,
+     "bytes": 46920720,
+     "peak_bytes": 6527794,
+     "cpu_s": 0.776
+    },
+    {
+     "shape": "6618855499300890557",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 120,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 471,
+     "p50_ms": 4,
+     "max_ms": 7,
+     "rows": 0,
+     "bytes": 0,
+     "peak_bytes": 4567361,
+     "cpu_s": 0.311
+    },
+    {
+     "shape": "9710357244629754437",
+     "kind": "Describe",
+     "tables": [],
+     "calls": 768,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 392,
+     "p50_ms": 0,
+     "max_ms": 10,
+     "rows": 9984,
+     "bytes": 829440,
+     "peak_bytes": 5807678,
+     "cpu_s": 0.23
+    },
+    {
+     "shape": "18282743670767760845",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 7,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 342,
+     "p50_ms": 48,
+     "max_ms": 53,
+     "rows": 1204224,
+     "bytes": 74367428,
+     "peak_bytes": 10568139,
+     "cpu_s": 0.329
+    },
+    {
+     "shape": "2601567617899377313",
+     "kind": "Select",
+     "tables": [
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.index_entries"
+     ],
+     "calls": 3,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 218,
+     "p50_ms": 73,
+     "max_ms": 75,
+     "rows": 3873720,
+     "bytes": 351969100,
+     "peak_bytes": 32013725,
+     "cpu_s": 0.883
+    },
+    {
+     "shape": "11840914113077374156",
+     "kind": "Select",
+     "tables": [
+      "web10.index_declarations"
+     ],
+     "calls": 48,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 171,
+     "p50_ms": 3,
+     "max_ms": 8,
+     "rows": 144,
+     "bytes": 7152,
+     "peak_bytes": 5944797,
+     "cpu_s": 0.105
+    },
+    {
+     "shape": "4814431457932239801",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 48,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 125,
+     "p50_ms": 2,
+     "max_ms": 11,
+     "rows": 624,
+     "bytes": 26736,
+     "peak_bytes": 5935046,
+     "cpu_s": 0.131
+    },
+    {
+     "shape": "10422571677218958460",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 48,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 51,
+     "p50_ms": 1,
+     "max_ms": 4,
+     "rows": 48,
+     "bytes": 48,
+     "peak_bytes": 5836910,
+     "cpu_s": 0.017
+    },
+    {
+     "shape": "12725388989787544873",
+     "kind": "Select",
+     "tables": [
+      "system.settings"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 22,
+     "p50_ms": 5,
+     "max_ms": 7,
+     "rows": 7840,
+     "bytes": 3581416,
+     "peak_bytes": 4668029,
+     "cpu_s": 0.02
+    },
+    {
+     "shape": "2676076635859635698",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 4,
+     "p50_ms": 1,
+     "max_ms": 1,
+     "rows": 4,
+     "bytes": 4,
+     "peak_bytes": 5364147,
+     "cpu_s": 0.006
+    },
+    {
+     "shape": "13423383893035622610",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 3,
+     "p50_ms": 1,
+     "max_ms": 1,
+     "rows": 4,
+     "bytes": 4,
+     "peak_bytes": 3260701,
+     "cpu_s": 0.001
+    }
+   ]
+  },
+  {
+   "phase": "discover-burst-4",
+   "rate_per_s": 4.0,
+   "started_utc": "2026-12-31T18:56:32.563638+00:00",
+   "group_list_status": null,
+   "wall_s": 60.38,
+   "offered": 240,
+   "correct": 240,
+   "correct_in_window": 237,
+   "unfinished_at_drain_check": 0,
+   "last_finish_s": 60.38,
+   "page_ms": {
+    "p50": 426.2,
+    "p95": 629.6
+   },
+   "failures": {},
+   "max_start_lag_ms": 6.4,
+   "load_ms": {
+    "p50": 638.7,
+    "p95": 871.0,
+    "p99": 941.9
+   },
+   "cpu_s": {
+    "api": 94.26,
+    "clickhouse": 346.74,
+    "minio": 0.02
+   },
+   "memory_bytes": {
+    "api": 478703616,
+    "clickhouse": 2425626624,
+    "minio": 91910144
+   },
+   "oom_kills": {
+    "api": 0,
+    "clickhouse": 0,
+    "minio": 0
+   },
+   "clickhouse_rows": 1834357323,
+   "clickhouse_bytes": 109501799973,
+   "queries": [
+    {
+     "shape": "1255069660029877084",
+     "kind": "Insert",
+     "tables": [
+      "web10.logs"
+     ],
+     "calls": 1093,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 182938,
+     "p50_ms": 191,
+     "max_ms": 226,
+     "rows": 1093,
+     "bytes": 502680,
+     "peak_bytes": 1360991,
+     "cpu_s": 0.841
+    },
+    {
+     "shape": "15953635486894324222",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events",
+      "web10.doc_groups"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 24408,
+     "p50_ms": 99,
+     "max_ms": 198,
+     "rows": 1109471923,
+     "bytes": 78507874426,
+     "peak_bytes": 53945301,
+     "cpu_s": 155.498
+    },
+    {
+     "shape": "18173435281451156343",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.index_totals",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 15763,
+     "p50_ms": 63,
+     "max_ms": 98,
+     "rows": 27525120,
+     "bytes": 3326372160,
+     "peak_bytes": 39367638,
+     "cpu_s": 25.225
+    },
+    {
+     "shape": "15555636127134140300",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 13823,
+     "p50_ms": 55,
+     "max_ms": 81,
+     "rows": 94371840,
+     "bytes": 8574223920,
+     "peak_bytes": 20969390,
+     "cpu_s": 22.862
+    },
+    {
+     "shape": "11921538862518757515",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 11286,
+     "p50_ms": 46,
+     "max_ms": 90,
+     "rows": 3306264,
+     "bytes": 251247384,
+     "peak_bytes": 41120848,
+     "cpu_s": 12.223
+    },
+    {
+     "shape": "7406776498556211766",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 10214,
+     "p50_ms": 41,
+     "max_ms": 97,
+     "rows": 1381440,
+     "bytes": 1381440,
+     "peak_bytes": 41081424,
+     "cpu_s": 11.346
+    },
+    {
+     "shape": "3030065739353197246",
+     "kind": "Select",
+     "tables": [
+      "web10.app_contracts"
+     ],
+     "calls": 1920,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 10135,
+     "p50_ms": 5,
+     "max_ms": 37,
+     "rows": 3840000,
+     "bytes": 276504960,
+     "peak_bytes": 4496732,
+     "cpu_s": 7.366
+    },
+    {
+     "shape": "4688782867049281427",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 1680,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 9677,
+     "p50_ms": 5,
+     "max_ms": 38,
+     "rows": 12682800,
+     "bytes": 530897656,
+     "peak_bytes": 4611173,
+     "cpu_s": 7.14
+    },
+    {
+     "shape": "8092379920954856282",
+     "kind": "Insert",
+     "tables": [
+      "web10.content_events"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 8713,
+     "p50_ms": 55,
+     "max_ms": 77,
+     "rows": 12000,
+     "bytes": 1036560,
+     "peak_bytes": 1372559,
+     "cpu_s": 0.166
+    },
+    {
+     "shape": "54695950209086580",
+     "kind": "Select",
+     "tables": [
+      "web10.content_events"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 6990,
+     "p50_ms": 25,
+     "max_ms": 68,
+     "rows": 515724896,
+     "bytes": 13454871276,
+     "peak_bytes": 9512493,
+     "cpu_s": 27.274
+    },
+    {
+     "shape": "6670526722513336319",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.index_entries",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 6278,
+     "p50_ms": 24,
+     "max_ms": 55,
+     "rows": 3932160,
+     "bytes": 402800640,
+     "peak_bytes": 9291995,
+     "cpu_s": 6.325
+    },
+    {
+     "shape": "8668526569695315312",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 720,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 5229,
+     "p50_ms": 7,
+     "max_ms": 38,
+     "rows": 25770144,
+     "bytes": 719309951,
+     "peak_bytes": 6085793,
+     "cpu_s": 5.046
+    },
+    {
+     "shape": "6242534605842429739",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 68,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 3470,
+     "p50_ms": 49,
+     "max_ms": 70,
+     "rows": 11698176,
+     "bytes": 750370864,
+     "peak_bytes": 10609425,
+     "cpu_s": 3.328
+    },
+    {
+     "shape": "5659110452314467206",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 2006,
+     "p50_ms": 7,
+     "max_ms": 21,
+     "rows": 1966080,
+     "bytes": 181304880,
+     "peak_bytes": 6567040,
+     "cpu_s": 1.572
+    },
+    {
+     "shape": "11899988706303820726",
+     "kind": "Select",
+     "tables": [
+      "web10.index_totals"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1903,
+     "p50_ms": 7,
+     "max_ms": 39,
+     "rows": 1966080,
+     "bytes": 171066720,
+     "peak_bytes": 6538773,
+     "cpu_s": 1.463
+    },
+    {
+     "shape": "12229210940497499405",
+     "kind": "Select",
+     "tables": [
+      "web10.group_contracts"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1832,
+     "p50_ms": 7,
+     "max_ms": 24,
+     "rows": 2400000,
+     "bytes": 1063200000,
+     "peak_bytes": 11228824,
+     "cpu_s": 1.405
+    },
+    {
+     "shape": "5117273093929492536",
+     "kind": "Select",
+     "tables": [
+      "web10.node_config"
+     ],
+     "calls": 480,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1399,
+     "p50_ms": 3,
+     "max_ms": 9,
+     "rows": 2400,
+     "bytes": 141120,
+     "peak_bytes": 4460355,
+     "cpu_s": 0.78
+    },
+    {
+     "shape": "48912564386213260",
+     "kind": "Select",
+     "tables": [
+      "web10.index_entries"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1382,
+     "p50_ms": 5,
+     "max_ms": 29,
+     "rows": 3932160,
+     "bytes": 93849448,
+     "peak_bytes": 6527858,
+     "cpu_s": 1.628
+    },
+    {
+     "shape": "6618855499300890557",
+     "kind": "Select",
+     "tables": [
+      "web10.group_members"
+     ],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 1055,
+     "p50_ms": 4,
+     "max_ms": 15,
+     "rows": 0,
+     "bytes": 0,
+     "peak_bytes": 4567745,
+     "cpu_s": 0.699
+    },
+    {
+     "shape": "18282743670767760845",
+     "kind": "Select",
+     "tables": [
+      "web10.banned_users",
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.group_blacklist",
+      "web10.group_hidden_docs",
+      "web10.user_blacklist",
+      "web10.user_group_sharing"
+     ],
+     "calls": 18,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 967,
+     "p50_ms": 49,
+     "max_ms": 83,
+     "rows": 3096576,
+     "bytes": 191370379,
+     "peak_bytes": 10571419,
+     "cpu_s": 0.875
+    },
+    {
+     "shape": "9710357244629754437",
+     "kind": "Describe",
+     "tables": [],
+     "calls": 1097,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 740,
+     "p50_ms": 0,
+     "max_ms": 18,
+     "rows": 14261,
+     "bytes": 1184760,
+     "peak_bytes": 4261028,
+     "cpu_s": 0.422
+    },
+    {
+     "shape": "2601567617899377313",
+     "kind": "Select",
+     "tables": [
+      "web10.doc_groups",
+      "web10.documents",
+      "web10.index_entries"
+     ],
+     "calls": 8,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 684,
+     "p50_ms": 79,
+     "max_ms": 110,
+     "rows": 10329920,
+     "bytes": 939176290,
+     "peak_bytes": 36601807,
+     "cpu_s": 2.394
+    },
+    {
+     "shape": "11840914113077374156",
+     "kind": "Select",
+     "tables": [
+      "web10.index_declarations"
+     ],
+     "calls": 47,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 188,
+     "p50_ms": 3,
+     "max_ms": 16,
+     "rows": 141,
+     "bytes": 7003,
+     "peak_bytes": 4457787,
+     "cpu_s": 0.119
+    },
+    {
+     "shape": "12725388989787544873",
+     "kind": "Select",
+     "tables": [
+      "system.settings"
+     ],
+     "calls": 24,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 174,
+     "p50_ms": 6,
+     "max_ms": 17,
+     "rows": 47040,
+     "bytes": 21488496,
+     "peak_bytes": 4668029,
+     "cpu_s": 0.116
+    },
+    {
+     "shape": "4814431457932239801",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 47,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 170,
+     "p50_ms": 3,
+     "max_ms": 13,
+     "rows": 668,
+     "bytes": 28606,
+     "peak_bytes": 4501013,
+     "cpu_s": 0.172
+    },
+    {
+     "shape": "16502876244498981173",
+     "kind": "Insert",
+     "tables": [
+      "system.one",
+      "web10.index_state"
+     ],
+     "calls": 2,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 124,
+     "p50_ms": 63,
+     "max_ms": 63,
+     "rows": 2,
+     "bytes": 2,
+     "peak_bytes": 1266647,
+     "cpu_s": 0.004
+    },
+    {
+     "shape": "4189864505117946023",
+     "kind": "Describe",
+     "tables": [],
+     "calls": 240,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 87,
+     "p50_ms": 0,
+     "max_ms": 6,
+     "rows": 1680,
+     "bytes": 118800,
+     "peak_bytes": 4253996,
+     "cpu_s": 0.067
+    },
+    {
+     "shape": "2676076635859635698",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 24,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 57,
+     "p50_ms": 1,
+     "max_ms": 8,
+     "rows": 24,
+     "bytes": 24,
+     "peak_bytes": 5364227,
+     "cpu_s": 0.04
+    },
+    {
+     "shape": "10422571677218958460",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 47,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 55,
+     "p50_ms": 1,
+     "max_ms": 3,
+     "rows": 47,
+     "bytes": 47,
+     "peak_bytes": 4321900,
+     "cpu_s": 0.025
+    },
+    {
+     "shape": "13423383893035622610",
+     "kind": "Select",
+     "tables": [
+      "system.one"
+     ],
+     "calls": 24,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 23,
+     "p50_ms": 1,
+     "max_ms": 1,
+     "rows": 24,
+     "bytes": 24,
+     "peak_bytes": 3260701,
+     "cpu_s": 0.01
+    },
+    {
+     "shape": "11467236917789805201",
+     "kind": "Select",
+     "tables": [
+      "web10.doc_groups",
+      "web10.documents"
+     ],
+     "calls": 1,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 19,
+     "p50_ms": 19,
+     "max_ms": 19,
+     "rows": 882300,
+     "bytes": 41468100,
+     "peak_bytes": 4521188,
+     "cpu_s": 0.047
+    },
+    {
+     "shape": "6128754424360532064",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 4,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 18,
+     "p50_ms": 5,
+     "max_ms": 6,
+     "rows": 51,
+     "bytes": 1075,
+     "peak_bytes": 4449652,
+     "cpu_s": 0.016
+    },
+    {
+     "shape": "3479960878995112222",
+     "kind": "Select",
+     "tables": [
+      "web10.index_state"
+     ],
+     "calls": 1,
+     "failed": 0,
+     "codes": [
+      0
+     ],
+     "total_ms": 4,
+     "p50_ms": 4,
+     "max_ms": 4,
+     "rows": 13,
+     "bytes": 282,
+     "peak_bytes": 4413268,
+     "cpu_s": 0.004
+    }
+   ]
+  }
+ ],
+ "scope": "Short first-use loads with the load generator on the same VM. Not sustained capacity."
+}

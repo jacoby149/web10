@@ -1193,10 +1193,11 @@ export async function readFeedEngagementCounts(postIds: string[]): Promise<{ lik
   const likes: Record<string, number> = {};
   const dislikes: Record<string, number> = {};
   const comments: Record<string, number> = {};
-  for (const p of FEED_POSTS) {
-    likes[p._id] = p.likes;
-    dislikes[p._id] = 0;
-    comments[p._id] = p.comments;
+  for (const p of [...FEED_POSTS, ...DISCOVER_POSTS]) {
+    const id = p._id as string;
+    likes[id] = (p.likes as number) || 0;
+    dislikes[id] = 0;
+    comments[id] = (p.comments as number) || 0;
   }
   return { likes, dislikes, comments };
 }

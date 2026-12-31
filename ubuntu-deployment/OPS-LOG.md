@@ -3,6 +3,13 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 31.12.2026 — OpenCode (iqaluit) — fast index tests on VM 104
+did: Built fast indexes in both restored data sets and repeated the feed and
+  Discover tests, plus a write test that deletes what it writes.
+state: Both stacks are stopped with their volumes kept; the volumes now hold the
+  index tables. VM 104 only; nothing on production was touched.
+next: Unchanged: reserve VM 104's address in the router and pin it.
+
 ## 31.12.2026 — OpenCode (iqaluit) — Discover tests on VM 104
 did: Ran the Discover load tests against the two restored data sets.
 state: Both stacks are stopped again with their volumes kept. VM 104 only;
