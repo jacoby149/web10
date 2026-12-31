@@ -23,6 +23,7 @@ beforeEach(() => {
   vi.useFakeTimers()
   apply = vi.fn(async () => ok({}))
   vi.stubGlobal('fetch', vi.fn((url: string) => url.endsWith('/app-contracts/add') ? apply() : Promise.resolve(ok())))
+  Object.defineProperty(document, 'referrer', { value: 'https://caller.invalid/', configurable: true })
   subscriptions = vi.spyOn(window, 'addEventListener')
 })
 afterEach(() => {
@@ -486,4 +487,15 @@ it('a completed empty batch does not prevent a new account credential handoff', 
   expect(source.postMessage).toHaveBeenCalledTimes(1)
   await act(async () => { vi.advanceTimersByTime(300) })
   expect(close).toHaveBeenCalledTimes(1)
+})
+
+it.each(['', 'not-a-url', 'javascript:alert(1)'])('refuses to postMessage an auth token when document.referrer is %j', async (referrer) => {
+  Object.defineProperty(document, 'referrer', { value: referrer, configurable: true })
+  const I = mount(), opener = { postMessage: vi.fn() }
+  const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+  window.opener = opener
+  act(() => I.current.goToApp())
+  expect(opener.postMessage).not.toHaveBeenCalled()
+  await act(async () => { vi.advanceTimersByTime(300) })
+  expect(close).not.toHaveBeenCalled()
 })
