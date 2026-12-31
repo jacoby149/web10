@@ -1412,7 +1412,20 @@ function applyACR(cr: any) {
         if (token && window.opener && !handoffNone) {
             try {
                 const referrer = document.referrer;
-                const target = referrer ? new URL(referrer).origin : '*';
+                let target: string | null = null;
+                if (referrer) {
+                    try {
+                        const parsed = new URL(referrer);
+                        if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                            target = parsed.origin;
+                        }
+                    } catch { }
+                }
+                if (!target || target === 'null') {
+                    console.error('[auth-ui] goToApp — refusing token postMessage without valid http(s) referrer:', referrer)
+                    I.setStatus("Could not verify calling app origin.");
+                    return;
+                }
                 console.log('[auth-ui] goToApp — sending auth token to opener, target:', target, 'referrer:', referrer)
                 I.setStatus("Connecting…");
                 window.opener.postMessage({ type: 'auth', token }, target);
