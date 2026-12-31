@@ -45,6 +45,10 @@ with a deleted snapshot.
 
 ## Small product tasks to consider next
 
+**Rack node ready, 30 December 2026.** VM 104 (`web10-research`, 16 vCPU /
+32 GiB / 1 TiB) exists for these tasks; see the [ops log](../../ubuntu-deployment/OPS-LOG.md).
+None of them has run on it. The paper stays shelved.
+
 1. **Baseline real web10 on the rack first.** Use a pinned production revision,
    a disposable node, and ordinary Social requests. Record end-to-end time,
    worker CPU, database calls and rows/bytes, and exact responses. Start with

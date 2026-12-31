@@ -31,6 +31,15 @@ neither iDRAC nor a live IPv6 management destination was separately probed
 from VM 103. Demo internal smoke and public web10 readiness passed. No router,
 host-wide policy, or other VM changed in this follow-up.
 
+## VM 104 (research node), 30 December 2026
+
+Created with the VM 103 outbound rules, NIC firewall and MAC filtering active
+before first boot. From the guest and a disposable container, fresh connections
+to the router, Proxmox (IPv4 and link-local IPv6), iDRAC, VM 102 and VM 103 all
+failed; router TCP DNS, name lookup and public HTTPS passed. The IPv4 and IPv6
+drop rules were present in the running ruleset. It uses a DHCP lease, so no
+source address is pinned yet.
+
 ## Remaining limits
 
 - The guest's default public egress policy is **ACCEPT**. A public destination
