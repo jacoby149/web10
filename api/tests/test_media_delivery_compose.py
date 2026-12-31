@@ -54,7 +54,11 @@ def render(tmp_path, example, overrides=None, omitted=False):
     text = (DEPLOY / example).read_text()
     if omitted:
         text = "\n".join(line for line in text.splitlines() if not line.startswith("MEDIA_DELIVERY_"))
-    values = {"MINIO_PASSWORD": "synthetic-compose-password", **(overrides or {})}
+    values = {
+        "CLICKHOUSE_PASSWORD": "synthetic-clickhouse-password",
+        "MINIO_PASSWORD": "synthetic-compose-password",
+        **(overrides or {}),
+    }
     for name, value in values.items():
         assert "'" not in value  # Quoted dotenv PEM uses literal newlines, not shell escaping.
         text += f"\n{name}='{value}'\n"

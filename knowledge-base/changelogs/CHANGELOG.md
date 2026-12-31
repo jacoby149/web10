@@ -1,3 +1,7 @@
+6.102.9 || 30.12.2026
+fix(ops): require `CLICKHOUSE_PASSWORD` from stack env in `docker-compose.ecosystem.yml` (`HARDEN-07`).
+- Replaces the literal `CLICKHOUSE_PASSWORD: web10` with `${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in the stack env vars}`, passes it to the `api` service, and documents it in `ubuntu-deployment/env.{dev,prod}.example`. Set `CLICKHOUSE_PASSWORD` on live stack envs before deploying.
+
 6.102.8 || 30.12.2026
 fix(security): reject ClickHouse `SETTINGS` clauses in `safe_query.py` (`api/app/v3/services/safe_query.py`).
 - Previously caller queries could attach ClickHouse `SETTINGS` clauses on top-level `SELECT`s, subqueries, CTEs, or set-operation branches. `_validate` now walks the AST and rejects any node carrying `args["settings"]`.
