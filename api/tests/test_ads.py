@@ -598,3 +598,39 @@ class TestAdPreferenceWrite:
         assert resp.status_code == 200
         assert captured["ad_mode"] == "pinned"
         assert captured["ad_target"] == "ad-1"
+
+
+class TestResolvePinnedAdsDocTieOrder:
+    @pytest.mark.parametrize("live_first", [True, False])
+    def test_document_tombstone_wins_timestamp_tie(self, live_first):
+        """A deleted pinned-ad document row must deterministically beat a live
+        row sharing the same updated_at, regardless of storage row order."""
+        import json
+        import re
+        import sqlite3
+        from types import SimpleNamespace
+
+        from app.v3.services import clickhouse as ch
+
+        db = sqlite3.connect(":memory:")
+        db.executescript(
+            "CREATE TABLE documents (doc_id TEXT, author_key TEXT, body TEXT, tags TEXT, posted_by TEXT, deleted INTEGER, updated_at INTEGER);"
+            "CREATE TABLE doc_groups (doc_id TEXT, group_id TEXT, deleted INTEGER, updated_at INTEGER);"
+            "CREATE TABLE group_members (group_id TEXT, member_key TEXT, deleted INTEGER, updated_at INTEGER);"
+            "CREATE TABLE group_hidden_docs (group_id TEXT, doc_id TEXT, deleted INTEGER, updated_at INTEGER);"
+            "INSERT INTO doc_groups VALUES ('ad-1', 'g-1', 0, 1);"
+            "INSERT INTO group_members VALUES ('g-1', 'bob', 0, 1);"
+        )
+        live = ("ad-1", "alice", json.dumps({"text": "stale live"}), json.dumps(["ad"]), "alice", 0, 10)
+        tombstone = ("ad-1", "alice", json.dumps({"text": "deleted"}), json.dumps(["ad"]), "alice", 1, 10)
+        rows = [live, tombstone] if live_first else [tombstone, live]
+        db.executemany("INSERT INTO documents VALUES (?, ?, ?, ?, ?, ?, ?)", rows)
+
+        def fake_query(sql, params):
+            sqlite_sql = re.sub(r"%\(([^)]+)\)s", r":\1", sql)
+            return SimpleNamespace(result_rows=db.execute(sqlite_sql, params).fetchall())
+
+        with patch.object(ch, "client", SimpleNamespace(query=fake_query)):
+            result = ch.resolve_pinned_ads([{"ad_mode": "pinned", "ad_target": "ad-1"}], "bob")
+
+        assert result == {}
