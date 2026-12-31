@@ -3404,7 +3404,7 @@ def resolve_pinned_ads(docs: list[dict], reader: str) -> dict[str, dict]:
     result = client.query(
         "SELECT ad.doc_id, ad.author_key, ad.body, ad.tags, ad.posted_by "
         "FROM (SELECT doc_id, author_key, body, tags, deleted, posted_by, "
-        "row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn "
+        "row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC, deleted DESC) AS rn "
         f"FROM documents WHERE doc_id IN ({placeholders})) ad "
         "WHERE ad.rn = 1 AND ad.deleted = 0 "
         "AND ad.doc_id IN (SELECT pg.doc_id FROM (SELECT doc_id, group_id, deleted, "
