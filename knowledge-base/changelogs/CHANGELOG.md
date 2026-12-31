@@ -1,3 +1,7 @@
+6.102.5 || 30.12.2026
+fix(security): validate `provider` host, disable redirects, add timeout, and fail closed on sync throws in WebRTC `/certify` gate (`api/rtc/index.ts`).
+- Previously `api/rtc/index.ts` sent tokens to `https://${decoded.provider}/certify` from an unverified `jwt.decode` with no hostname validation, no redirect limit, no timeout, and synchronous `jwt.decode`/`axios.post` outside the promise catch. `CERTIFY_BASE_URL` operator overrides keep working identically.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
