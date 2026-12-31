@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Web10Error } from 'web10-npm';
+import { knobsKey, Web10Error } from 'web10-npm';
+import { knobStateToSort } from '../../lib/powerMean';
 import * as v3 from '../../data/v3';
 import { buildIndexedPosts, readDiscoverFeed, readFeedPage } from '../../data/feed';
-import { declareSocialIndexes, SOCIAL_INDEXES } from '../../data/indexed';
+import { boardKey, boardRanking, declareSocialIndexes, SOCIAL_INDEXES } from '../../data/indexed';
 import { getDiscoverGroupId } from '../../data/groups';
 import { engagementQueries } from '../helpers/engagementQueries';
 
@@ -50,6 +51,24 @@ describe('Social on the public indexes', () => {
     expect(options).toMatchObject({ groups: [followers('bob')], surface: 'feed', contentService: 'posts', prepare: { documents: true, media: true, ads: true } });
   });
 
+  it('reads Discover from the list for its knobs, and scores tags on the spot', async () => {
+    const w = client(async () => ({ rows: [doc('p1')] }));
+    await readDiscoverFeed(balanced, 50, undefined, 50, 'discover');
+    const [sql, options] = w.query.mock.calls[0];
+    expect(sql).toBe(`SELECT doc_id, author_key, group_id FROM posts.hot WHERE knobs = '${boardKey(balanced)}' ORDER BY rank LIMIT 50 OFFSET 50`);
+    expect(options).toMatchObject({ groups: [getDiscoverGroupId()], surface: 'discover', prepare: { documents: true } });
+    await readDiscoverFeed(balanced, 50, ['short']);
+    expect(w.query.mock.calls.some(([q]) => q.includes("has(p.tags, 'short')"))).toBe(true);
+  });
+
+  it('has a list for every position of the mixer', () => {
+    const kept = new Set(boardRanking().spec.settings.map(knobsKey));
+    for (let recency = 0; recency < 6; recency++) for (let likes = 0; likes < 6; likes++) for (let comments = 0; comments < 6; comments++) {
+      const sort = knobStateToSort({ recency, likes, comments, halfLife: 3, character: 3 });
+      if (sort) expect(kept).toContain(boardKey(sort));
+    }
+  });
+
   it('ranks with discover totals but leaves discover posts out of the following feed', async () => {
     const w = client(async () => ({ rows: [] }));
     await readFeedPage({ knobState: { recency: 3, likes: 3, comments: 2, halfLife: 3, character: 2 } });
@@ -95,6 +114,7 @@ describe('Social on the public indexes', () => {
     w.declareIndexes.mockRejectedValueOnce(new Web10Error('NOT_ADMIN', 401));
     await declareSocialIndexes();
     await declareSocialIndexes();
-    expect(w.declareIndexes).toHaveBeenCalledTimes(Object.keys(SOCIAL_INDEXES).length);
+    expect(w.declareIndexes).toHaveBeenCalledTimes(Object.keys(SOCIAL_INDEXES).length + 1);
+    expect(Object.keys(w.declareIndexes.mock.calls.at(-1)![1])).toEqual(['hot']);
   });
 });

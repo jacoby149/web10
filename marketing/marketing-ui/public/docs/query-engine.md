@@ -204,6 +204,9 @@ const { rows } = await w.query(
 )
 ```
 
+To keep documents sorted by your own formula, see
+[Scaling Your App](/docs/scaling).
+
 Things to know:
 
 - The node's admin declares indexes, because each one adds work to every later write.

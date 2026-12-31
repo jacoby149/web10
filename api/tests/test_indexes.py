@@ -153,3 +153,44 @@ def test_exact_pairs_reach_the_documents_table_whole():
     )
     assert "(author_key, doc_id) IN (('bob', 'd2'), (" in sql and "o'neil" not in sql
     assert "FROM doc_groups WHERE group_id IN" in sql and "doc_id IN ('d1', 'd2')" in sql
+
+
+RANKING = {
+    "groups": ["board"],
+    "inputs": {"likes": {"total": "reactions.linked"}},
+    "settings": [{"weight": 1, "freshness": 2}],
+    "score": "weight * ln(1 + likes) + freshness * posted",
+}
+
+
+@pytest.mark.parametrize(
+    "change, reason",
+    [
+        ({"score": "likes + now()"}, "cannot use"),
+        ({"score": "(SELECT 1)"}, "cannot use"),
+        ({"score": "likes + other"}, "cannot use"),
+        ({"score": "sleep(3)"}, "cannot use"),
+        ({"score": "'x'"}, "cannot use"),
+        ({"score": "likes; DROP TABLE documents"}, "score"),
+        (
+            {"settings": [{"weight": n, "freshness": 1} for n in range(1025)]},
+            "1025 knob settings asked for; the limit is 1024",
+        ),
+        ({"settings": [{"weight": 1}, {"freshness": 1}]}, "same knobs"),
+        ({"settings": [{"weight": 1, "freshness": 2}] * 2}, "twice"),
+        ({"settings": [{"weight": float("nan"), "freshness": 1}]}, "number"),
+        ({"groups": []}, "at least one group"),
+        ({"inputs": {"posted": {"total": "a.b"}}}, "different names"),
+    ],
+)
+def test_a_ranking_that_cannot_hold_still_or_is_too_big_is_refused(change, reason):
+    with pytest.raises(indexes.IndexRefused, match=reason) as refused:
+        indexes.parse_spec("hot", {**RANKING, **change})
+    assert refused.value.status == 400
+
+
+def test_a_ranking_keeps_1024_settings_and_hides_its_groups():
+    settings = [{"weight": n, "freshness": 1} for n in range(1024)]
+    ranking = indexes.parse_spec("hot", {**RANKING, "settings": settings})
+    assert ranking.summary == {"knobs": ["freshness", "weight"], "settings": 1024}
+    assert ranking.key((1.0, 0.5)) == '{"freshness":1,"weight":0.5}'

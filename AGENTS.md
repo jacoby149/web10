@@ -717,7 +717,10 @@ Single ClickHouse `documents` table, primary key `(author_key, doc_id)`. `doc_gr
 `tagged` and `linked`; an admin can declare more per service. They are derived from
 `documents` + `doc_groups` and are never authority. **Any new code that writes either
 table must call `indexes.refresh(service, author_key, doc_id)` afterwards.** Make a slow
-read fast by adding to this toolkit, not with a Social-only table. Contract:
+read fast by adding to this toolkit, not with a Social-only table. **Rankings (D132)**
+keep documents sorted by a formula the app declares (`rankings.py`,
+`knowledge-base/web10-v3/rankings.md`); scoring math stays in the app or the library.
+Contract:
 `knowledge-base/web10-v3/indexes.md`; code: `api/app/v3/services/indexes.py`; real-engine
 test: `python -m tests.indexes_clickhouse`.
 

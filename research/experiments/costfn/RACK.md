@@ -68,12 +68,9 @@ Social's indexes declared:
 python rack_indexed.py DATASET --receipt restore.json --out indexed-1 --rates 1 2 7.5
 ```
 
-`rack_writes.py` times what the indexes add to a write. It runs inside the API
-container, and deletes what it wrote:
-
-```sh
-docker exec -i API_CONTAINER uv run python - < rack_writes.py
-```
+`rack_writes.py` times what the indexes add to a write. It deletes
+what it wrote. Stop the API first, then pipe the script into Python in a container of the
+API's image, on the same network and with its `CLICKHOUSE_*` and `PROVIDER` settings.
 
 ## Reading the results
 
@@ -91,3 +88,4 @@ sustained capacity, and they are not comparable with the cloud numbers.
 - [Feed, 31 December 2026](evidence/rack-baseline-20261231/RESULTS.md)
 - [Discover, 31 December 2026](evidence/rack-discover-20261231/RESULTS.md)
 - [Both with fast indexes, 31 December 2026](evidence/rack-indexed-20261231/RESULTS.md)
+- [Discover on rankings, 31 December 2026](evidence/rack-rankings-20261231/RESULTS.md)

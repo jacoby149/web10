@@ -1,17 +1,19 @@
 # Rankings — a tunable mixer that is already sorted
 
-**Status: designed, not built** ([D132](../strategy/decisions.md)). It extends
-[fast indexes](indexes.md) and is generic: the node knows "keep these documents
-sorted by this score", never what a like is.
+Part of [fast indexes](indexes.md) ([D132](../strategy/decisions.md)). **The app writes
+the formula. The node reads numbers, applies it, sorts and indexes.** The node never
+knows what a like, a power mean or freshness is.
 
 ## The problem
 
-Discover scores every post on the node each time someone opens it. At a million
+Without this, Discover scores every post on the node each time someone opens it. At a million
 accounts that is 5.5 million rows and 3.9 CPU-seconds per load
 ([measured](../../research/experiments/costfn/evidence/rack-indexed-20261231/RESULTS.md)).
 Its score uses the current time, so it changes constantly and cannot be indexed.
 
-## The formula
+## Social's formula
+
+The library's `powerMeanRanking` writes this. Other apps can use it or write their own.
 
 ```text
 mix   = ( L × (1 + likes)^c + C × (1 + comments)^c ) ^ (1/c)
@@ -65,84 +67,106 @@ sorted by group, knobs, then score from high to low
 - The score is part of the sort order, so a change writes two rows: remove the old, add
   the new.
 
-Repeats are common. Social's mixer shows three knobs with six positions each, or 216
-settings. Only 127 give a different order.
+Social's mixer has three knobs with six positions each, or 216 settings. Only 127 give a
+different order.
 
-## Declaring one (proposed)
+## Declaring one
 
 ```js
-await w.declareRanking('posts', {
-  likes:     { count: 'reactions.by_target', where: { type: 'like' }, steps: 6 },
-  comments:  { count: 'comments.by_post', steps: 6 },
-  freshness: { time: 'created_at', steps: [1, 1.2, 2, 7, 30, 83] }, // times hotter per day
+import { powerMeanRanking } from 'web10-npm'
+
+const hot = powerMeanRanking({
+  groups: [board],
+  without: ['ad'],
+  mix: {
+    likes:    { total: 'reactions.by_target', where: 'like' },
+    comments: { total: 'comments.by_post' },
+  },
+  steps: 6,
+  freshness: [0, 0.5, 1, 2, 4, 8], // at 0.7 a day newer is twice as hot
 })
+await w.declareIndexes('posts', { hot: hot.spec })
 ```
 
-A shop would count orders and average stars instead. Rules:
+The helper only builds the plain declaration below. An app can write it by hand:
 
-- The node's admin declares, as with indexes.
-- **At most 1,024 knob settings.** Multiply the steps of every knob, before repeats are
-  removed: 6 × 6 × 6 is 216 and 8 × 8 × 8 is 512, but 8 × 8 × 8 × 8 is 4,096. The node
-  refuses more with HTTP 400, builds nothing, and returns the number asked for and the limit.
-- During a knob change the limit applies to the new version alone.
-- A formula outside this shape stays a plain query, over a short list of candidates.
+```js
+{
+  groups: [board],
+  inputs: { orders: { total: 'orders.by_product' }, stars: { total: 'reviews.by_product', value: 'total' } },
+  settings: [{ popular: 1, fresh: 0 }, { popular: 1, fresh: 0.1 }],
+  score: 'popular * ln(1 + orders + stars) + fresh * posted',
+}
+```
+
+- **`score`** may use the inputs, the knobs, `posted` (days since 1970), numbers,
+  `+ - * /`, comparisons, and `ln exp pow sqrt abs greatest least if`. The node writes
+  the formula out again from those parts and refuses anything else. There is no way to
+  read the current time.
+- **Why the node applies it, not the app:** one person's like changes someone else's
+  post. If browsers sent scores, anyone could send a fake one.
+- **At most 1,024 settings in a ranking,** and 4,096 on a node. More is refused with the
+  number asked for. The library drops settings that rank the same.
+- `groups` names where to rank. A node has far more groups than boards.
+- The node's admin declares, as with indexes. A total in use cannot be removed.
+
+Read it like any index table. `knobs` is the text from `hot.key(...)`:
+
+```sql
+SELECT doc_id, author_key, group_id FROM posts.hot WHERE knobs = '...' ORDER BY rank LIMIT 50
+```
 
 ## Changing the knobs later
 
-Scores are derived. The raw values are already kept: counts in `index_totals`, and the
-posting time on the document. So the node can build lists for new knobs over old
-documents by itself. No document is changed, and no author has to do anything.
+Use a new name. The numbers are already stored, so the node ranks every old document for
+the new knobs by itself. Nobody has to move their own posts.
 
-1. The app declares the new knobs. The node compares them with what it has.
-2. It builds only the settings that are new, in the background. The old lists stay
-   current and keep serving.
-3. When the new ones are ready, pages switch to them. Until then the app reads the old
-   ones, through the same fallback as indexes.
-4. The old lists are kept for a while, so the change can be undone, and then removed.
+1. Declare `hot2` beside `hot`. It builds in the background.
+2. Read `hot2`, and fall back to `hot` until it is ready:
+   `w.indexed('hot2', readNew, readOld)`.
+3. Remove `hot` once you no longer want to go back.
 
-`knobs` therefore holds real values, such as `"freshness":2` for twice as hot per day, and
-never a position such as "step 3". Equal text must always mean an equal score. Adding a
-step then reuses every existing list, and a different formula gets a new version.
+While both exist, each change ranks both, and both use disk. The node does not match up
+settings the two have in common; a build is cheap enough to repeat.
 
-| Change | What is built |
-|---|---|
-| Relabel or reorder knobs | Nothing |
-| Add a step | Only the settings that use it |
-| Remove a step | Nothing; its lists are removed |
-| Add a knob, or count something new | Settings that use it, after its total is built |
-
-A person's saved setting that no longer exists moves to the nearest one.
-
-While both versions exist, each rescore writes to both, and both use disk. The node
-checks the space first. The admin sees progress and can cancel.
+`knobs` holds real values, never positions such as "step 3", so the same text always means
+the same thing within a ranking.
 
 **Not chosen:** starting empty, which hides every older post, and asking each person to
 move their own posts, which loses the posts of everyone who does not.
 
 ## Keeping it current
 
-Reactions are saved at once. Changed documents are rescored in batches every few seconds,
-so 500 likes in a burst cost one rescore. A position can lag by seconds. Counts do not.
-The database already knows which totals changed, so a restart loses nothing and no Redis
-or queue is needed.
+A write refreshes its own indexes at once, as before. Every few seconds one worker ranks
+again whatever changed: written documents come from `index_stamps`, changed counts from
+`index_totals`. So 500 likes in a burst cost one new rank. A position can lag by seconds;
+counts do not. Nothing is queued in memory, and no Redis is needed.
 
-## To settle while building
+`index_rank_states` keeps the numbers each document was last ranked with. A new rank:
 
-- **Write cost** with 4, 127, 300 and 1,024 lists on the million-account node. 1,024 is the
-  operator's ceiling; lower it if writes suffer. One node also needs a limit across all its
-  rankings, since ten apps at 1,024 each would be 10,240 lists.
-- **Step values.** The new formula lets likes keep counting, where today's levels off.
-  Show both top 50s side by side and tune before switching.
-- **Filters.** A rare tag inside a sorted list means reading far. Tag pages may need
-  candidates from `tagged` instead.
-- **Several groups.** One list per group suits a board. A page over many groups must merge them.
-- **Removed rows** collect at the top of busy lists until ClickHouse merges them.
+1. saves the new numbers, marked not ranked yet;
+2. writes the new rows and removes the old ones, worked out from the old numbers;
+3. marks the new numbers ranked and the old ones gone.
 
-## Done when
+A crash between any two steps leaves something unmarked, and the next pass finishes it.
+When an old and a new score are equal they are one row, and it stays.
 
-1. Stored order equals live order on a real ClickHouse, through random edits, deletes and
-   group changes, some at the same time.
-2. A page of rankings costs less than a feed at a million accounts, together with stored
-   view totals.
-3. A small shop ranks products with no node code of its own.
-4. Knobs change on a live board: no page is empty or loses older posts, and undo works.
+`python -m tests.rankings_clickhouse` checks all of this on a real ClickHouse. After random
+writes, crashes at each step and two workers at once, every list must match an order worked
+out in Python from raw documents, with real ages at three different times.
+
+A ranking read runs on one thread. The winners are first in one list, and more threads each
+read far past them.
+
+## What it costs
+
+Measured on a million accounts, 16 vCPUs
+([results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md)):
+ranking fell from 3.9 CPU-seconds a load to 0.1. Social's 127 lists of 4 million posts take
+12.9 GiB and built in 10 minutes. A like is no slower for the person who made it.
+
+## Limits
+
+- A page over many groups must merge their lists. One list per group suits a board.
+- A rare tag inside a sorted list means reading far. Tag pages score on the spot instead.
+- Equal scores go newest first.

@@ -1,5 +1,7 @@
 import { getV3Client } from './v3';
-import type { V3IndexSpec } from 'web10-npm';
+import { powerMeanRanking, type V3IndexSpec, type V3RankingSpec } from 'web10-npm';
+import { RECENCY_WEIGHTS, WEIGHT_DETENTS, type PowerMeanSortConfig } from '@/lib/powerMean';
+import { getDiscoverGroupId } from './groups';
 import { getActingAuthor, matchesActingAuthor } from './actingIdentity';
 
 // ── Fast indexes (knowledge-base/web10-v3/indexes.md) ───────────────────────
@@ -11,6 +13,23 @@ export const SOCIAL_INDEXES: Record<string, Record<string, V3IndexSpec>> = {
   comments: { by_post: { by: ['post_id'] } },
   posts: { by_repost: { by: ['repost_of'] } },
 };
+
+/**
+ * Discover's mixer, sorted ahead of time at every knob position. The formula is
+ * Social's own and comes from the library; the node only stores and sorts.
+ * To change the knobs or the formula, use a new name and read the old one until the
+ * new one is ready (knowledge-base/web10-v3/rankings.md).
+ */
+export const boardRanking = () => powerMeanRanking({
+  groups: [getDiscoverGroupId()],
+  without: ['ad', 'product'],
+  mix: { likes: { total: 'reactions.by_target', where: 'like' }, comments: { total: 'comments.by_post' } },
+  steps: WEIGHT_DETENTS.length,
+  freshness: RECENCY_WEIGHTS,
+});
+
+export const boardKey = (sort: Partial<PowerMeanSortConfig>) =>
+  boardRanking().key({ likes: sort.likes ?? 0, comments: sort.comments ?? 0, freshness: sort.recency ?? 0 });
 
 const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
 export const sqlList = (values: string[]) => values.map(quote).join(', ');
@@ -30,7 +49,9 @@ export async function declareSocialIndexes(): Promise<void> {
   const key = `${token?.provider}/${token?.username}`;
   if (declared === key) return;
   declared = key;
-  for (const [service, indexes] of Object.entries(SOCIAL_INDEXES)) {
+  // The ranking counts the totals above it, so it comes last.
+  const all: [string, Record<string, V3IndexSpec | V3RankingSpec>][] = [...Object.entries(SOCIAL_INDEXES), ['posts', { hot: boardRanking().spec }]];
+  for (const [service, indexes] of all) {
     try {
       await w.declareIndexes(service, indexes);
     } catch (e) {

@@ -12,7 +12,7 @@ One server with 16 CPU threads and 32 GB of memory, holding a million test accou
 | Screen | Plain queries | With indexes |
 |---|---|---|
 | Feed | Never loaded | 0.36 s, and held 7.5 loads a second |
-| Discover board | Never loaded | 1.4 s, and held 1 load a second |
+| Discover board | Never loaded | 0.5 s, and held 4 loads a second |
 
 These were one-minute tests on made-up data, not a promise for your app. Each write took
 about 0.1 s longer, and the indexes used about twice the disk of the documents.
@@ -79,10 +79,53 @@ L and C set the balance. A low `c` wants both likes and comments, and a high `c`
 be enough. At `c = 0`, use `L × log(1 + likes) + C × log(1 + comments)` as `log(mix)`.
 Keep time outside the power mean, or it takes over as your app gets older.
 
-**Today** you write this score in your own query, over a limited set such as the last 30
-days. **Planned:** declare the knobs and let the node keep every setting sorted.
+## 5. Let the node keep it sorted
 
-## 5. Share what is the same for everyone
+Write the formula once and the node keeps every knob setting in order. The library writes
+the one above for you:
+
+```js
+import { powerMeanRanking } from 'web10-npm'
+
+const hot = powerMeanRanking({
+  groups: [board],
+  mix: {
+    likes: { total: 'reactions.by_target', where: 'like' },
+    comments: { total: 'comments.by_post' },
+  },
+  steps: 6,
+  freshness: [0, 0.5, 1, 2, 4, 8],
+})
+await w.declareIndexes('posts', { hot: hot.spec })
+
+const knobs = hot.key({ likes: 3, comments: 2, freshness: 2 })
+const { rows } = await w.query(
+  `SELECT doc_id, author_key FROM posts.hot WHERE knobs = '${knobs}' ORDER BY rank LIMIT 50`,
+  { groups: [board], prepare: { documents: true } },
+)
+```
+
+The formula is yours. For anything else, write `score` and `settings` by hand:
+
+```js
+await w.declareIndexes('products', {
+  top: {
+    groups: [shop],
+    inputs: { orders: { total: 'orders.by_product' } },
+    settings: [{ fresh: 0 }, { fresh: 0.1 }],
+    score: 'ln(1 + orders) + fresh * posted', // posted is in days
+  },
+})
+```
+
+- `score` can use your inputs, your knobs, `posted`, `+ - * /`, comparisons, and `ln`,
+  `exp`, `pow`, `sqrt`, `abs`, `greatest`, `least` and `if`.
+- A ranking keeps at most 1,024 settings.
+- New likes move a post within seconds.
+- To change your knobs, declare a new name. The node ranks your old documents for it while
+  the old one keeps working.
+
+## 6. Share what is the same for everyone
 
 A feed is personal. A trending page is nearly the same for everyone, so do that work once.
 Add only the personal parts per visitor, such as their own likes.

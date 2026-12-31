@@ -33,7 +33,7 @@ web10-v3/
 │   ├── contracts.md       ← service contracts, group contracts, blacklists
 │   └── document-typing.md ← leaf-level type convention
 ├── indexes.md             ← fast indexes: the performance toolkit for any app (D131)
-├── rankings.md            ← rankings: a tunable mixer kept sorted; designed, not built (D132)
+├── rankings.md            ← rankings: a formula the app writes, kept sorted by the node (D132)
 ├── db/                    ← ClickHouse implementation & setup
 │   ├── clickhouse.md      ← current JSON/ref_value implementation: tables, indexes, patterns
 │   ├── design-revolution.md ← D115–D120 status map and canonical evidence links

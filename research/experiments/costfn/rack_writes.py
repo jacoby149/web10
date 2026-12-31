@@ -1,7 +1,7 @@
 """What fast indexes add to a write, on a restored rack copy.
 
-Runs inside the API container, against service calls the endpoints make in the same
-order: ``docker exec -i API_CONTAINER uv run python - < rack_writes.py``. Each write
+Runs in a container of the API's image, against service calls the endpoints make in the
+same order. Stop the API first, or its own worker ranks some of the posts. Each write
 is timed in two parts: saving it, then refreshing its index rows. Every total is
 checked after the write and again after the write is deleted.
 """
@@ -67,6 +67,24 @@ def case(name, people, service, body, target, groups, workers=1):
             "writes_per_s": round(len(people) / wall, 1)}
 
 
+def rank_again(person, posts):
+    """Like this many different posts, then time the one pass that ranks them again."""
+    made = [write(person, "reactions", {"type": "like"}, post, [DISCOVER])[0] for post in posts]
+    before = time.perf_counter()
+    ranked = indexes.follow_rankings("rack")
+    spent = time.perf_counter() - before
+    for doc in made:
+        remove(person, "reactions", doc)
+    lists = sum(hasattr(i, "settings") for i in indexes.for_service("posts").values())
+    if ranked != lists * len(posts) or indexes.follow_rankings("rack") != lists * len(posts):
+        raise SystemExit(f"{ranked} posts ranked again, not {len(posts)}")
+    before = time.perf_counter()
+    if indexes.follow_rankings("rack"):
+        raise SystemExit("ranked again with nothing changed")
+    return {"posts": len(posts), "lists": sum(len(getattr(i, "settings", ())) for i in indexes.for_service("posts").values()),
+            "pass_ms": round(1000 * spent, 1), "idle_pass_ms": round(1000 * (time.perf_counter() - before), 1)}
+
+
 def main():
     logging.disable(logging.INFO)
     if not (indexes.ensure_schema() and indexes.ready() and indexes.ready("memberships")):
@@ -84,7 +102,16 @@ def main():
         case("like, typical post", people, "reactions", like, typical, [DISCOVER], AT_ONCE),
         case("like, most liked post", people, "reactions", like, busiest, [DISCOVER], AT_ONCE),
     ]
-    print(json.dumps({"users": int(rows("SELECT count() FROM users")[0][0]), "cases": results}, indent=1))
+    ranks = []
+    if any(hasattr(i, "settings") for i in indexes.for_service("posts").values()):
+        # The API that just stopped may still hold the job for a few minutes.
+        for ranking in (i for i in indexes.for_service("posts").values() if hasattr(i, "settings")):
+            while not indexes._claim(indexes._state_key("posts", ranking), "rack"):
+                time.sleep(5)
+        indexes.follow_rankings("rack")
+        some = [r[0] for r in rows(ranked + "LIMIT 200 OFFSET 1000")]
+        ranks = [rank_again(people[0], some[:n]) for n in (1, 20, 200)]
+    print(json.dumps({"rank_again": ranks, "users": int(rows("SELECT count() FROM users")[0][0]), "cases": results}, indent=1))
 
 
 main()

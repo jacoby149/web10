@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Rankings (`rankings.py`, `/v3/indexes/declare`, 31.12.2026) — feature review, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` built and self-reviewed rankings (D132). A node admin's formula is parsed, then written again from a short list of allowed math, so none of the submitted text reaches ClickHouse. `test_indexes.py` checks that `now()`, `sleep`, subqueries, strings, unknown names and more than 1,024 settings are refused. Ranking rows are limited to readable groups and apply the block, pause, hide and ban rules. `prepare.documents` checks access again. The public index list hides which groups are ranked. `api/tests/rankings_clickhouse.py` checks private groups and blocks on a real ClickHouse. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Fast indexes (`indexes.py`, `safe_query.py`, `/v3/query`, `/v3/indexes/*`, 31.12.2026) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` built and self-reviewed index tables in the query engine (D131). They are limited to the reader's readable groups for that service, and rows apply the block, pause, hide and ban rules. `prepare.documents` checks access again against `documents` and `doc_groups`. Only a node admin can declare or remove an index. `api/tests/indexes_clickhouse.py` runs on a real ClickHouse in CI: someone outside a private group sees none of its rows or totals, raw and unknown tables are refused, and existing reads give the same answers. Accepted: totals include authors who blocked the reader, banned authors and hidden documents. If an index refresh fails, a removed node ad can be served for up to 30 seconds. The PR is over the 500-line limit; the operator chose one PR on 31.12.2026. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.

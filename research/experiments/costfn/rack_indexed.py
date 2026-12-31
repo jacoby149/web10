@@ -21,7 +21,7 @@ from smoke_realism import literals, timestamp_ms
 
 WIRE = Path(__file__).resolve().parent / "evidence/social-indexed-wire-v1.json"
 INDEXES = {"reactions": {"by_target": {"by": ["ref_value", "type"]}}, "comments": {"by_post": {"by": ["post_id"]}},
-           "posts": {"by_repost": {"by": ["repost_of"]}}}
+           "posts": {"by_repost": {"by": ["repost_of"]}}}  # and Social's ranking, posts.hot
 
 
 def fill(request, reader, token, groups, rows):
@@ -94,6 +94,26 @@ def check_feed(reader, rows, answers, facts):
             links[item["kind"]] += int(item["n"]) * len((scope | {discover.DISCOVER}).intersection(item["groups"]))
         if likes[row["doc_id"]] != links["like"] or comments[row["doc_id"]] != links["comment"]:
             raise ValueError("wrong counts")
+
+
+def ranked_facts(stack):
+    """The Balanced page worked out from the original tables with real ages: a weighted
+    mean of likes and comments, cooling by e^-2 a day. Written apart from the app's text."""
+    inside = f"doc_id IN (SELECT doc_id FROM doc_groups FINAL WHERE deleted=0 AND group_id='{discover.DISCOVER}')"
+    posts = stack.sql(f"""SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.ms AS ms, e.likes AS likes,
+            e.comments AS comments, 0.6*log1p(likes) + 0.4*log1p(comments)
+                - 2 * (toUnixTimestamp64Milli(now64(3)) - ms) / 86400000 AS score
+        FROM (SELECT doc_id, author_key, toUnixTimestamp64Milli(created_at) AS ms FROM documents FINAL WHERE deleted=0
+            AND collection_name='posts' AND NOT hasAny(tags, ['ad', 'product']) AND {inside}) p
+        LEFT JOIN (SELECT ref_value, countIf(collection_name='reactions' AND JSONExtractString(body, 'type')='like') AS likes,
+            countIf(collection_name='comments') AS comments FROM documents FINAL WHERE deleted=0
+            AND collection_name IN ('reactions', 'comments') AND ref_value!='' GROUP BY ref_value) e
+        ON e.ref_value=p.doc_id ORDER BY score DESC LIMIT {discover.BOARD} WITH TIES""")
+    top = max(float(post["score"]) for post in posts)
+    for post in posts:
+        post["score"] = float(post["score"]) - top  # the same at any hour
+    ranked = sorted((round(post["score"], 9) for post in posts), reverse=True)[:discover.BOARD]
+    return {"posts": {post["doc_id"]: post for post in posts}, "ranked": ranked}
 
 
 def check_board(rows, answers, want):
@@ -212,7 +232,7 @@ async def measure(args):
             facts, _ = feed.page_facts(stack, pool, sum(sizes))
             people = list(facts["pages"])
         else:
-            facts, people = discover.board_facts(stack, "balanced", time.time() * 1000), list(pool)
+            facts, people = ranked_facts(stack), list(pool)
         for rate, size in zip((None, *args.rates), sizes):
             if size > len(people):
                 raise ValueError("not enough unused readers")

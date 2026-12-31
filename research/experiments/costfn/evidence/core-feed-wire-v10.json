@@ -4,11 +4,11 @@
   "sources": {
     "feed": {
       "path": "marketing/web10-social/src/data/feed.ts",
-      "sha256": "34953f853f386f5e662955ddb0d2a3e532fcf7ff8ced8baf1ac246ff0fa0f979"
+      "sha256": "c71d898edcc53ae8e2994457844bf3ad5d6b8c7064a58a3e88624b940b09a055"
     },
     "sdk": {
       "path": "sdk/src/v3.ts",
-      "sha256": "b468b7faae2db5edcb88e667950e532663acddaa513ef8f9a8cec2b0bd9b69f9"
+      "sha256": "03eb940ffd23348912d55453e42ee6f01bc2866f9da22ec2411482e34ed1c67e"
     },
     "posts": {
       "path": "marketing/web10-social/src/data/posts.ts",

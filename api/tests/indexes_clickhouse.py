@@ -330,6 +330,13 @@ def queries(client, token):
     print("[ok] queries, limits and permissions")
 
 
+def signed(person):
+    node = settings.PROVIDER
+    claims = {"username": person, "site": "x", "target": node, "provider": node}
+    expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
+    return jwt.encode({**claims, "expires": expires}, settings.PRIVATE_KEY, algorithm=settings.ALGORITHM)
+
+
 def main():
     from app.main import app
 
@@ -406,15 +413,9 @@ def main():
     assert indexes.sweep(since - 1_000_000) > 0
     compare("sweep repaired 30 missed refreshes")
 
-    def token(person):
-        node = settings.PROVIDER
-        claims = {"username": person, "site": "x", "target": node, "provider": node}
-        expires = (datetime.now(UTC) + timedelta(hours=1)).isoformat()
-        return jwt.encode({**claims, "expires": expires}, settings.PRIVATE_KEY, algorithm=settings.ALGORITHM)
-
     config.is_admin = lambda username: username == PEOPLE[0]
     client = TestClient(app, raise_server_exceptions=False)  # without startup hooks
-    queries(client, token)
+    queries(client, signed)
     same_answers(client)
     node_ads()
 

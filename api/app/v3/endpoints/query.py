@@ -17,7 +17,7 @@ from app.v3.endpoints.documents import _mint_hls_manifest_urls
 from app.v3.models import PrepareFace, PrepareSpec, QueryRequest
 from app.v3.models.query import DeclareIndexes, ListIndexes, RemoveIndex
 from app.v3.services import clickhouse as ch
-from app.v3.services import indexes
+from app.v3.services import indexes, rankings
 
 router = APIRouter(tags=["query"])
 log = logging.getLogger(__name__)
@@ -509,9 +509,13 @@ def run_query(request: Request, data: QueryRequest):
         rows = [(f"stub-{i:06d}", '{"stub": true}') for i in range(n)]
     else:
         try:
+            limits = {"max_execution_time": MAX_EXECUTION_TIME_S}
+            if index_tables and not scanned and all(isinstance(i, rankings.Ranking) for i, _ in found_indexes.values()):
+                # The winners are first in one sorted list. More threads each read on past them.
+                limits["max_threads"] = 1
             column_names, rows = ch.execute_query(
                 compiled,
-                settings={"max_execution_time": MAX_EXECUTION_TIME_S},
+                settings=limits,
                 **({"stats": stats} if data.explain else {}),
             )
         except ch.QueryExecutionError as e:

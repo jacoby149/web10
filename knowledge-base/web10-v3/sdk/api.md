@@ -566,6 +566,10 @@ const { rows } = await w.query(`
 queried through `w.query` as `service.name` and `service.name_totals`. Add
 `explain: true` for `stats`. Contract: [fast indexes](../indexes.md).
 
+`w.declareIndexes(service, { name: { score, settings, inputs, groups, without? } })` keeps
+documents sorted by a formula the app writes. `powerMeanRanking(...)` builds one and its
+`key(...)` names a setting. Contract: [rankings](../rankings.md).
+
 ### The prepare pass — mint the rows in the same call (D73)
 
 `w.query(sql, { groups, prepare })` takes an optional `prepare` spec. After the SELECT, the API resolves media, attaches ads and resolves the author's face in the same API call. API -> ClickHouse authorization of input rows does not make arbitrary projected owner/body columns canonical. Canonical preparation checks and remaining face/ad acceptance limits are documented in [query-engine.md](../query-engine.md#the-prepare-pass-read--resolve); this paragraph does not upgrade those gates.
