@@ -1977,12 +1977,78 @@ class TestSetEmail:
 
 
 class TestVerifyPhone:
+    def test_verify_phone_rejects_wrong_code(self, client, token):
+        """A wrong verification code must NOT mark the user's phone verified."""
+        import app.exceptions as exceptions
+
+        with (
+            patch("app.v3.endpoints.account.ch.get_phone_number", return_value="+15551234567"),
+            patch("app.services.contact_delivery.check_code", side_effect=exceptions.WRONG_CODE) as check,
+            patch("app.v3.endpoints.account.ch.verify_phone") as vp,
+        ):
+            resp = client.post("/v3/verify-phone", json={"token": token, "code": "000000"})
+        assert resp.status_code == 401
+        check.assert_called_once_with("+15551234567", "000000")
+        vp.assert_not_called()
+
+    def test_verify_phone_requires_phone_number(self, client, token):
+        with (
+            patch("app.v3.endpoints.account.ch.get_phone_number", return_value=None),
+            patch("app.v3.endpoints.account.ch.verify_phone") as vp,
+        ):
+            resp = client.post("/v3/verify-phone", json={"token": token, "code": "123456"})
+        assert resp.status_code == 401
+        assert resp.json()["detail"] == "phone number missing"
+        vp.assert_not_called()
+
     def test_verify_phone(self, client, token):
-        resp = client.post(
-            "/v3/verify-phone",
-            json={"token": token, "code": "123456"},
-        )
+        with (
+            patch("app.v3.endpoints.account.ch.get_phone_number", return_value="+15551234567"),
+            patch("app.services.contact_delivery.check_code", return_value="sid-ok") as check,
+            patch("app.v3.endpoints.account.ch.verify_phone") as vp,
+        ):
+            resp = client.post("/v3/verify-phone", json={"token": token, "code": "123456"})
         assert resp.status_code == 200
+        assert resp.json() == {"phone_verified": True}
+        check.assert_called_once_with("+15551234567", "123456")
+        vp.assert_called_once()
+
+
+class TestVerifyEmail:
+    def test_verify_email_rejects_wrong_code(self, client, token):
+        """A wrong verification code must NOT mark the user's email verified."""
+        import app.exceptions as exceptions
+
+        with (
+            patch("app.v3.endpoints.account.ch.get_user_profile", return_value={"email": "a@b.com"}),
+            patch("app.services.contact_delivery.check_code", side_effect=exceptions.WRONG_CODE) as check,
+            patch("app.v3.endpoints.account.ch.verify_email") as ve,
+        ):
+            resp = client.post("/v3/verify-email", json={"token": token, "code": "000000"})
+        assert resp.status_code == 401
+        check.assert_called_once_with("a@b.com", "000000")
+        ve.assert_not_called()
+
+    def test_verify_email_requires_email(self, client, token):
+        with (
+            patch("app.v3.endpoints.account.ch.get_user_profile", return_value={"email": None}),
+            patch("app.v3.endpoints.account.ch.verify_email") as ve,
+        ):
+            resp = client.post("/v3/verify-email", json={"token": token, "code": "123456"})
+        assert resp.status_code == 401
+        ve.assert_not_called()
+
+    def test_verify_email(self, client, token):
+        with (
+            patch("app.v3.endpoints.account.ch.get_user_profile", return_value={"email": "a@b.com"}),
+            patch("app.services.contact_delivery.check_code", return_value="a@b.com") as check,
+            patch("app.v3.endpoints.account.ch.verify_email") as ve,
+        ):
+            resp = client.post("/v3/verify-email", json={"token": token, "code": "123456"})
+        assert resp.status_code == 200
+        assert resp.json() == {"email_verified": True}
+        check.assert_called_once_with("a@b.com", "123456")
+        ve.assert_called_once()
 
 
 class TestProfile:

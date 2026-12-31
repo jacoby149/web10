@@ -17,6 +17,32 @@ interface DecodedToken {
 // the gate could never be reached on an HTTP stack and the fail-closed .catch
 // below would drop every connection — P2P dead.
 const CERTIFY_BASE_URL = process.env.CERTIFY_BASE_URL;
+const CERTIFY_TIMEOUT_MS = 5000;
+
+const BLOCKED_SUFFIXES = [".localhost", ".local", ".internal", ".invalid", ".arpa", ".test", ".example"];
+const HOSTNAME_RE = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+const IPV4_RE = /^(?:\d{1,3}\.){3}\d{1,3}$/;
+
+function isValidDecodedToken(decoded: unknown): decoded is DecodedToken {
+  if (!decoded || typeof decoded !== "object") return false;
+  const d = decoded as Record<string, unknown>;
+  return (
+    typeof d.provider === "string" &&
+    d.provider.length > 0 &&
+    typeof d.username === "string" &&
+    d.username.length > 0 &&
+    typeof d.site === "string" &&
+    d.site.length > 0
+  );
+}
+
+function resolveCertifyBase(provider: string): string | null {
+  if (CERTIFY_BASE_URL) return CERTIFY_BASE_URL;
+  const host = provider.toLowerCase();
+  if (!HOSTNAME_RE.test(host) || IPV4_RE.test(host)) return null;
+  if (BLOCKED_SUFFIXES.some((suffix) => host.endsWith(suffix))) return null;
+  return `https://${host}`;
+}
 
 const peerServer = PeerServer({
   port: 80,
@@ -25,47 +51,54 @@ const peerServer = PeerServer({
 });
 
 peerServer.on("connection", (client) => {
-  const rawToken = client.getToken();
-  if (typeof rawToken !== "string") {
-    client.getSocket()?.close();
-    return;
-  }
+  try {
+    const rawToken = client.getToken();
+    if (typeof rawToken !== "string") {
+      client.getSocket()?.close();
+      return;
+    }
 
-  const [token, label] = rawToken.split("~");
+    const [token, label] = rawToken.split("~");
 
-  const decoded = jwt.decode(token) as DecodedToken | false;
-  if (!decoded) {
-    client.getSocket()?.close();
-    return;
-  }
+    const decoded = jwt.decode(token);
+    if (!isValidDecodedToken(decoded)) {
+      client.getSocket()?.close();
+      return;
+    }
 
-  // The node's /certify verifies the token (signature + provider + expiry) and
-  // returns 200 only for a valid one. This is the gate: the socket is kept ONLY
-  // on a 200. Everything else — a non-200, or the call failing to reach the
-  // node at all — closes the socket (fail-closed). The .catch is load-bearing:
-  // without it, a certify that can't be reached (e.g. an https:// call against
-  // an HTTP-only stack) rejects, the socket is never closed, and P2P "works"
-  // for the wrong reason — a corrupted measure that masked the missing
-  // /certify endpoint (3.183.2).
-  const base = CERTIFY_BASE_URL ?? `https://${decoded.provider}`;
-  axios
-    .post(`${base}/certify`, { token })
-    .then((response) => {
-      if (response.status === 200) {
-        const id = `${decoded.provider} ${decoded.username} ${decoded.site} ${label}`
-          .replaceAll(".", "_");
-        console.log(client.getId());
-        console.log(id);
-        if (client.getId() === id) {
-          return;
+    const base = resolveCertifyBase(decoded.provider);
+    if (!base) {
+      console.error("certify blocked — invalid provider host:", decoded.provider);
+      client.getSocket()?.close();
+      return;
+    }
+
+    // The node's /certify verifies the token (signature + provider + expiry) and
+    // returns 200 only for a valid one. This is the gate: the socket is kept ONLY
+    // on a 200. Everything else — a non-200, or the call failing to reach the
+    // node at all — closes the socket (fail-closed).
+    axios
+      .post(`${base}/certify`, { token }, { maxRedirects: 0, timeout: CERTIFY_TIMEOUT_MS })
+      .then((response) => {
+        if (response.status === 200) {
+          const id = `${decoded.provider} ${decoded.username} ${decoded.site} ${label}`
+            .replaceAll(".", "_");
+          console.log(client.getId());
+          console.log(id);
+          if (client.getId() === id) {
+            return;
+          }
         }
-      }
-      client.getSocket()?.close();
-    })
-    .catch((err) => {
-      console.error("certify failed — closing socket:", err?.message ?? err);
-      client.getSocket()?.close();
-    });
+        client.getSocket()?.close();
+      })
+      .catch((err) => {
+        console.error("certify failed — closing socket:", err?.message ?? err);
+        client.getSocket()?.close();
+      });
+  } catch (err) {
+    console.error("certify threw — closing socket:", (err as Error)?.message ?? err);
+    client.getSocket()?.close();
+  }
 });
 
 peerServer.on("disconnect", (client) => {
