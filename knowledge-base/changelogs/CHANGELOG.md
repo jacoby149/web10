@@ -1,3 +1,7 @@
+6.102.4 || 30.12.2026
+fix(security): refuse `postMessage` auth-token handoff without a valid `http(s)` referrer origin (`ui/src/interfaces/Interface.tsx`).
+- Previously `goToApp` fell back to `'*'` when `document.referrer` was empty (and sent `'null'` for non-http(s) URLs like `javascript:`), exposing raw JWTs to arbitrary cross-origin openers. Now it requires a parsed `http:`/`https:` origin and refuses to post or close otherwise.
+
 6.102.3 || 30.12.2026
 fix(security): verify the submitted code in `POST /v3/verify-phone` and `POST /v3/verify-email` (`api/app/v3/endpoints/account.py`).
 - Previously both endpoints ignored `data.code` and unconditionally marked the user's phone or email verified. Now both require a stored contact on the account and call `contact_delivery.check_code(contact, data.code)` (the same helper used by `/v3/recovery/verify`, supporting Twilio Verify, `TWILIO_E2E`, and Gmail/SendGrid email challenges) before calling `ch.verify_phone` / `ch.verify_email`.

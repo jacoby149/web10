@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Auth JWT `postMessage` wildcard fallback (`ui/src/interfaces/Interface.tsx`, 30.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` removes the `'*'` wildcard (and opaque `'null'`) fallback when sending `{ type: 'auth', token }` to `window.opener` in `goToApp` (`ui/src/interfaces/Interface.tsx:1414-1429`). Now parses `document.referrer` and requires an `http:` or `https:` origin; otherwise logs an error, sets status `"Could not verify calling app origin."`, and returns without posting the token or closing the popup. Before: `consentOwnership.test.tsx` sent the raw token with `'*'` when `document.referrer` was `""` and `'null'` when it was `'javascript:alert(1)'` (2 failed, 36 passed). After: all tests pass. Note: browser `Referrer-Policy: no-referrer` callers must supply a trusted origin via referrer; connected browser verification, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Contact verification code check (`POST /v3/verify-phone`, `/v3/verify-email`, 30.12.2026) — bounded local fix, OPEN
 
 `openrouter/google/gemini-helium` enforces stored-contact presence and `contact_delivery.check_code(contact, data.code)` in `verify_phone` and `verify_email` (`api/app/v3/endpoints/account.py:45-70`) before calling `ch.verify_phone` / `ch.verify_email`. Reuses the existing recovery challenge verifier (`TWILIO_E2E`, Twilio Verify, Gmail/SendGrid). Before: 6/6 repro/contract tests failed (wrong code `"000000"` and missing contacts returned HTTP 200 and called `ch.verify_*`). After: 253/253 tests (`test_v3_endpoints.py`, `test_delegated_confinement.py`, `test_recovery.py`, `test_contact_delivery.py`) + Ruff pass. Live provider verification, challenge-to-contact binding against concurrent contact changes, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
