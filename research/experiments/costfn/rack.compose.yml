@@ -1,0 +1,16 @@
+# Ordinary web10 on the rack research VM. Stack last, after a restore_realism.py
+# overlay. The API runs the production command, not the research observer.
+services:
+  clickhouse:
+    mem_limit: ${RACK_ENGINE_GIB:?use rack_feed.py}g
+    environment:
+      RACK_SERVER_BYTES: ${RACK_SERVER_BYTES:?use rack_feed.py}
+    volumes:
+      - ./clickhouse-config/rack-memory.xml:/etc/clickhouse-server/config.d/costfn-memory.xml:ro
+  api:
+    mem_limit: ${RACK_API_GIB:?use rack_feed.py}g
+    environment:
+      PYTHONPATH: /web10
+      # Empty means the node's own default resolver.
+      QUERY_EVAL_READABLE_MODE: ""
+    command: ["uv", "run", "gunicorn", "-b", "0.0.0.0:80", "-w", "${RACK_WORKERS:?use rack_feed.py}", "-k", "uvicorn.workers.UvicornWorker", "app.main:app"]

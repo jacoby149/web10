@@ -3,6 +3,22 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 31.12.2026 — OpenCode (iqaluit) — Discover tests on VM 104
+did: Ran the Discover load tests against the two restored data sets.
+state: Both stacks are stopped again with their volumes kept. VM 104 only;
+  nothing on production was touched or checked.
+next: Unchanged: reserve VM 104's address in the router and pin it.
+
+## 31.12.2026 — OpenCode (iqaluit) — first feed tests on VM 104
+did:
+  - Copied the 20 GB synthetic million-account dataset from production MinIO to
+    VM 104 with 3-hour signed links, at up to 60 MB/s. All 11 checksums matched.
+    Nothing was written to production; the links were deleted afterwards.
+  - Restored it and a 10,000-account set on VM 104 and ran the feed tests.
+state: Both restored stacks are stopped, with their volumes kept. Production
+  returned 200 when checked during and after the work.
+next: Reserve VM 104's address in the router and pin it in the VM firewall.
+
 ## 30.12.2026 — OpenCode (iqaluit) — created the research node, VM 104
 did:
   - At operator request, created VM 104 (`web10-research`): 16 vCPUs, 32 GiB

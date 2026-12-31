@@ -22,8 +22,8 @@
 #
 # Everything runs on localhost. The three QUERY_EVAL_* flags are set per-cell
 # via subprocess env + compose interpolation; they default OFF, so flags never leak into
-# another cell. When done, the box is destroyed by the caller (spinup/teardown
-# in ../ or the DO scripts) — this script only manages the local compose stack.
+# another cell. This script only manages the local compose stack. The rack
+# research VM stays up; a rented cloud box must be destroyed by the caller.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -200,5 +200,5 @@ echo " done. results in ${RESULTS_DIR}/"
 echo "============================================"
 ls -la "${RESULTS_DIR}/"
 echo ""
-echo "next: copy ${RESULTS_DIR}/ off the box BEFORE destroying it,"
-echo "then destroy the droplet (../teardown.sh or the DO scripts)."
+echo "next: copy ${RESULTS_DIR}/ off this machine. If it is a rented cloud box,"
+echo "destroy it afterwards (../teardown.sh); the rack research VM stays up."

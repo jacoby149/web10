@@ -5,6 +5,9 @@ admissions below do not authorize new spend, resumed experiments, or recovery
 hosts. Preserve evidence and use the [product handoff](../../../knowledge-base/strategy/research-closeout-2026-12-11.md)
 for future, separately admitted testing on the web10 rack.
 
+**31 December 2026 — testing resumed on the rack.** Start at [RACK.md](RACK.md).
+The paper stays shelved and no cloud spend is authorized.
+
 ## Governing scheduling and handoff — 24 November 2026
 
 Jacob's task directive replaces the older scheduling and handoff rules for

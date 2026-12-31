@@ -978,6 +978,11 @@ d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/exper
 07cff5a57606b4afbaefba6d027ee732cc3a37df0dfca87b5206571ab1603bd5  api/app/v3/endpoints/query.py
 ```
 
+31 December source-refresh pin move: `clickhouse.py` and `documents.py` re-pin
+after three security fixes on `dev` (6.102.2, 6.102.6 and 6.102.7). Only
+`resolve_pinned_ads`, `detach_doc_from_groups` and `read_documents` changed, and
+no research source hooks them. This moves hashes only and admits no run.
+
 29 December source-refresh pin move: `documents.py`, `groups.py`, `query.py`,
 `clickhouse.py` and `core-feed-wire-v10.json` re-pin after the assistant sign-in
 work. The four captured requests are identical. Hooked functions now pass

@@ -111,6 +111,8 @@ and fanout are not default work.
 The RD4 records below preserve their stop/pass status. The 11 December closeout
 supersedes their run directives; no line below authorizes a new cloud run.
 
+- [✓ 6.103.0] **RACK-FEED-BASELINE** — real Social feed bursts against ordinary web10 on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+- [✓ 6.104.0] **RACK-DISCOVER-BASELINE** — Discover posts, People and Groups on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-discover-20261231/RESULTS.md).
 - [~ 6.39.12 driver wired; live parity pending] **RD4-DAU-SIZING-PAIR** — measure 16 vCPU / 32 GiB at 7.5 feeds/sec and 32 vCPU / 64 GiB at 15 feeds/sec only after the app-authored tally joins execute with scoped source CTEs and exact HTTP/native parity passes. Report measured peak separately from sustained capacity. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
 - [~ 6.39.10 native pending] **RD4-DAU-RUST-FORMS-ONLY** — keep only reusable query forms in Valkey, recheck 900 Rust HTTP responses, and repair load-generator timing without weakening the offer or drain gates. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [~ 6.39.9 native pending] **RD4-DAU-RUST-TALLY-BURST** — compare the Rust main tally stage against the banked Python/Valkey 900-reader run. Preserve cache and memory, require separate shadow parity and complete native receipts. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
