@@ -1,3 +1,7 @@
+6.102.5 || 30.12.2026
+fix(security): validate `provider` host, disable redirects, add timeout, and fail closed on sync throws in WebRTC `/certify` gate (`api/rtc/index.ts`).
+- Previously `api/rtc/index.ts` sent tokens to `https://${decoded.provider}/certify` from an unverified `jwt.decode` with no hostname validation, no redirect limit, no timeout, and synchronous `jwt.decode`/`axios.post` outside the promise catch. `CERTIFY_BASE_URL` operator overrides keep working identically.
+
 6.102.4 || 30.12.2026
 fix(security): refuse `postMessage` auth-token handoff without a valid `http(s)` referrer origin (`ui/src/interfaces/Interface.tsx`).
 - Previously `goToApp` fell back to `'*'` when `document.referrer` was empty (and sent `'null'` for non-http(s) URLs like `javascript:`), exposing raw JWTs to arbitrary cross-origin openers. Now it requires a parsed `http:`/`https:` origin and refuses to post or close otherwise.
