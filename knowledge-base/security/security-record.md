@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Monotonic millisecond detach timestamps (`detach_doc_from_groups`, 30.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` updates `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py:1240-1255`) from second-precision `now()` to `greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND)` grouped by `(doc_id, group_id)`, matching `set_doc_attachment`. Before: `test_detach_writes_millisecond_monotonic_timestamp` failed (`now()` present). After: `test_v3_clickhouse.py` + `test_group_author_self_target.py` + Ruff pass. Live ClickHouse verification, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## WebRTC `/certify` host validation & fail-closed gate (`api/rtc/index.ts`, BP-3 partial, 30.12.2026) — bounded local fix, OPEN
 
 `openrouter/google/gemini-helium` hardens the RTC signaling connection gate in `api/rtc/index.ts` while preserving operator-configured `CERTIFY_BASE_URL` (e.g. `http://api` on local/e2e stacks) and valid federated HTTPS nodes. Validates `decoded` has non-empty string `provider`, `username`, and `site`; when `CERTIFY_BASE_URL` is unset, requires `provider` to be a strict dotted DNS hostname and denies IPv4/IPv6 literals, `localhost`, `.localhost`, `.local`, `.internal`, `.invalid`, `.arpa`, `.test`, and `.example`; passes `{ maxRedirects: 0, timeout: 5000 }` to `axios.post`; wraps the connection handler in `try/catch` so synchronous throws close the socket. Before: `deny-evil.invalid` sent the token to `https://evil.invalid/certify`. After: `api/rtc/index.test.ts` passes all denied-provider, sync-throw, valid-federated, configured-base, and close-path assertions. One-use pre-upgrade tickets, PeerServer pre-auth ordering, DNS/private-IP pinning on federated hostnames, independent review, and rollout (`BP-3`) remain OPEN; no L1–L4 pass is claimed.

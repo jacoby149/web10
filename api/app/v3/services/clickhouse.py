@@ -1238,11 +1238,18 @@ def attach_doc_to_groups(doc_id: str, group_ids: list[str], version_time: dateti
 
 
 def detach_doc_from_groups(doc_id: str):
-    """Tombstone all group attachments for a document."""
+    """Tombstone all group attachments for a document.
+
+    Uses millisecond precision and advances past any stored ``updated_at``
+    (matching ``set_doc_attachment``) so a same-second detach always outranks
+    an earlier attachment.
+    """
     client.command(
         "INSERT INTO doc_groups (doc_id, group_id, created_at, updated_at, deleted) "
-        "SELECT doc_id, group_id, created_at, now(), 1 "
-        "FROM doc_groups WHERE doc_id = %(doc_id)s AND deleted = 0",
+        "SELECT doc_id, group_id, min(created_at), "
+        "greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND), 1 "
+        "FROM doc_groups WHERE doc_id = %(doc_id)s AND deleted = 0 "
+        "GROUP BY doc_id, group_id",
         {"doc_id": doc_id},
     )
 

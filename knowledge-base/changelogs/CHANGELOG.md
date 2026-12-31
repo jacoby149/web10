@@ -1,3 +1,7 @@
+6.102.6 || 30.12.2026
+fix(security): write monotonic millisecond timestamps in `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py`).
+- Previously `detach_doc_from_groups` wrote second-precision `now()`, which could tie or lose against an earlier same-second millisecond attachment. Now matches `set_doc_attachment` using `greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND)` grouped per `(doc_id, group_id)`.
+
 6.102.5 || 30.12.2026
 fix(security): validate `provider` host, disable redirects, add timeout, and fail closed on sync throws in WebRTC `/certify` gate (`api/rtc/index.ts`).
 - Previously `api/rtc/index.ts` sent tokens to `https://${decoded.provider}/certify` from an unverified `jwt.decode` with no hostname validation, no redirect limit, no timeout, and synchronous `jwt.decode`/`axios.post` outside the promise catch. `CERTIFY_BASE_URL` operator overrides keep working identically.
