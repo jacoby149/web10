@@ -115,7 +115,12 @@ small product tasks; no rack run or implementation is admitted by this note.
 - [✓ 6.105.0] **RACK-LAYOUT-PROTOTYPE** — filters alone cannot bound these reads: the tables are not sorted by group, member or target post. On the research node only, prototype generic lookup tables for documents by group and time, engagement by target, and groups by member. Access is still checked against the original tables. Acceptance: exact answers, feed and Discover rack runs before and after, and the added cost of a write.
 - [ ] **FAST-INDEXES-ROLLOUT** — before a deploy: check free disk (the indexes need about twice the size of `documents` + `doc_groups`), deploy to dev, wait until `index_state` says ready, compare feed and Discover, then production. A node admin opening Social declares its indexes. Needs the operator's go-ahead.
 - [ ] **DISCOVER-VIEWS-TOTAL** — view counts read every delivery event of the posts shown, about 40% of a Discover load at 1,000,000 accounts. Keep a total per document. Decide whether distinct readers may be a close estimate. Acceptance: rack runs before and after.
-- [ ] **DISCOVER-RANK-A-SET** — the board formula scores every post on the node. Rank a bounded set, such as recent plus most liked, and measure how often the first page differs from the full ranking.
+- [ ] **RANKINGS (D132)** — replaces DISCOVER-RANK-A-SET. [Contract](../web10-v3/rankings.md). In order:
+  1. Prove it on the research node: write cost and read speed with 4, 127 and 300 lists. Set the limit from the result.
+  2. Node: declare, build, batched rescoring, query table. Gate: stored order equals live order through random and simultaneous changes on a real ClickHouse.
+  3. Library, and a small shop that ranks products with no node code of its own.
+  4. Social: old and new Discover side by side for the operator, tune the steps, then switch.
+  5. With DISCOVER-VIEWS-TOTAL: a Discover load costs less than a feed at 1,000,000 accounts.
 - [ ] **ENGAGEMENT-COUNT-ONCE** — a like or comment attached to several groups the reader can see is counted once per group, on the old and new paths. Social can create these from the photo viewer and Music. Count each once.
 - [ ] **RACK-PEOPLE-DIRECTORY-BOUND** — People loads every account into the API before choosing 20. Page it in the database with the same access rules. Needs a data set with public profiles.
 - [~ 6.39.12 driver wired; live parity pending] **RD4-DAU-SIZING-PAIR** — execute the app-authored tally joins over scoped source CTEs before qualifying either offer rate. Require distinct first-use readers, exact response and native receipts, +3-second drain, and verified cleanup. Owns research only. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).

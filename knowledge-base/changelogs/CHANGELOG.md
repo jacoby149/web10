@@ -5,6 +5,7 @@ feat(node,sdk,social): **fast indexes any web10 app can use** (D131, [contract](
 - **1,000,000 accounts, 16 vCPUs:** a feed loads in 0.36 s and holds 7.5/s. It never loaded before. Discover loads in 1.4 s and keeps up at 1/s, not 2/s.
 - **Cost:** about 0.1 s more per write, and index tables about twice the size of the documents and group links. Each node builds them in the background after deploying; that took 86 minutes at a million accounts.
 - **Changed:** totals now include likes from people who blocked the reader.
+- **Docs:** a public [scaling guide](../../marketing/marketing-ui/public/docs/scaling.md) for app developers, and the design for [rankings](../web10-v3/rankings.md) (D132), which is not built yet.
 - Not deployed. [Results](../../research/experiments/costfn/evidence/rack-indexed-20261231/RESULTS.md).
 
 6.104.0 || 31.12.2026

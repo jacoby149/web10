@@ -20,6 +20,23 @@ superseded by a later entry remain visible as history.
 
 ---
 
+### D132 — Tunable feeds are kept sorted, and any app can define the knobs [DECIDED; not built]
+
+Operator, 31.12.2026: "still want to satisfy that product premise of highly tuneable
+feed" and "has to let people who make apps make their own knobs". The score becomes a
+power mean of what is counted, times a freshness boost, stored as its log. It never
+depends on the current time, so every knob setting can be a sorted list of ids. Knob
+settings are stored as readable JSON text. Contract: [rankings](../web10-v3/rankings.md).
+
+- Time moves outside the power mean, so Social's order will shift. The operator sees both
+  versions side by side before a switch.
+- Knobs can change later. The node builds the new lists from stored counts while the old
+  ones keep serving. Nobody has to move their own posts.
+- Discover should cost less than a feed, because it is nearly the same for everyone.
+
+**Rejects:** scoring every post per visit, copying posts into lists, Redis for ranking,
+and knobs built into the node.
+
 ### D131 — Speed comes from indexes any app can declare, not from work on Social [DECIDED]
 
 Operator, 31.12.2026: "i want to do this in a way that a dev can leverage this for

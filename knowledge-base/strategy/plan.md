@@ -112,6 +112,7 @@ The RD4 records below preserve their stop/pass status. The 11 December closeout
 supersedes their run directives; no line below authorizes a new cloud run.
 
 - [✓ 6.103.0] **RACK-FEED-BASELINE** — real Social feed bursts against ordinary web10 on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+- [ ] **RANKINGS (D132)** — keep a tunable mixer sorted for every knob setting, with knobs any app can define. [Contract](../web10-v3/rankings.md), [queue](parallel-execution.md).
 - [✓ 6.105.0; not deployed] **FAST-INDEXES (D131)** — the performance toolkit: indexes and totals any app can use, with Social's feed and Discover rebuilt on them. [Results](../../research/experiments/costfn/evidence/rack-indexed-20261231/RESULTS.md). [Contract](../web10-v3/indexes.md), [queue](parallel-execution.md).
 - [✓ 6.104.0] **RACK-DISCOVER-BASELINE** — Discover posts, People and Groups on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-discover-20261231/RESULTS.md).
 - [~ 6.39.12 driver wired; live parity pending] **RD4-DAU-SIZING-PAIR** — measure 16 vCPU / 32 GiB at 7.5 feeds/sec and 32 vCPU / 64 GiB at 15 feeds/sec only after the app-authored tally joins execute with scoped source CTEs and exact HTTP/native parity passes. Report measured peak separately from sustained capacity. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).

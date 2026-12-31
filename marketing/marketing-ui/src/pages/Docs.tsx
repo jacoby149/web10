@@ -38,6 +38,7 @@ const DOC_SECTIONS: { title: string; pages: DocPage[] }[] = [
       { slug: 'groups', title: 'Groups', file: '/docs/groups.md' },
       { slug: 'sdk', title: 'SDK Guide', file: '/docs/sdk.md' },
       { slug: 'query-engine', title: 'Query Engine', file: '/docs/query-engine.md' },
+      { slug: 'scaling', title: 'Scaling Your App', file: '/docs/scaling.md' },
       { slug: 'app-contracts', title: 'App Contracts', file: '/docs/app-contracts.md' },
       { slug: 'interop', title: 'Interoperability', file: '/docs/interop.md' },
       { slug: 'media', title: 'Media', file: '/docs/media.md' },
