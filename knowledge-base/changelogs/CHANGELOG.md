@@ -1,3 +1,7 @@
+6.102.3 || 30.12.2026
+fix(security): verify the submitted code in `POST /v3/verify-phone` and `POST /v3/verify-email` (`api/app/v3/endpoints/account.py`).
+- Previously both endpoints ignored `data.code` and unconditionally marked the user's phone or email verified. Now both require a stored contact on the account and call `contact_delivery.check_code(contact, data.code)` (the same helper used by `/v3/recovery/verify`, supporting Twilio Verify, `TWILIO_E2E`, and Gmail/SendGrid email challenges) before calling `ch.verify_phone` / `ch.verify_email`.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.

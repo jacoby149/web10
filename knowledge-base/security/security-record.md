@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Contact verification code check (`POST /v3/verify-phone`, `/v3/verify-email`, 30.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` enforces stored-contact presence and `contact_delivery.check_code(contact, data.code)` in `verify_phone` and `verify_email` (`api/app/v3/endpoints/account.py:45-70`) before calling `ch.verify_phone` / `ch.verify_email`. Reuses the existing recovery challenge verifier (`TWILIO_E2E`, Twilio Verify, Gmail/SendGrid). Before: 6/6 repro/contract tests failed (wrong code `"000000"` and missing contacts returned HTTP 200 and called `ch.verify_*`). After: 253/253 tests (`test_v3_endpoints.py`, `test_delegated_confinement.py`, `test_recovery.py`, `test_contact_delivery.py`) + Ruff pass. Live provider verification, challenge-to-contact binding against concurrent contact changes, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Assistant approval screen (`ui/` OAuth consent, 29.12.2026) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` repaired the screen and self-reviewed it. Before, Close and Deny followed any `redirect_uri` in the link, including `javascript:` addresses on the authenticator's own origin. Now it only follows addresses the app registered, and shows that address beside the app's self-chosen name. `oauthConsent.test.tsx` covers both. Independent review and rollout remain OPEN.

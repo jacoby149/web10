@@ -63,7 +63,12 @@ ACCOUNT_WRITES = [
 @pytest.mark.parametrize("path,body,write", ACCOUNT_WRITES)
 @pytest.mark.parametrize("delegated", [True, False])
 def test_only_the_person_changes_recovery_contacts(store, path, body, write, delegated):
-    with patch(f"app.v3.services.clickhouse.{write}") as effect:
+    with (
+        patch(f"app.v3.services.clickhouse.{write}") as effect,
+        patch("app.v3.services.clickhouse.get_phone_number", return_value="+15550001111"),
+        patch("app.v3.services.clickhouse.get_user_profile", return_value={"email": "alice@example.com"}),
+        patch("app.services.contact_delivery.check_code", return_value="ok"),
+    ):
         response = call(path, body, delegated=delegated)
     assert response.status_code == (403 if delegated else 200)
     assert effect.called is not delegated
