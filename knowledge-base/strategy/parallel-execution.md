@@ -99,6 +99,9 @@ small product tasks; no rack run or implementation is admitted by this note.
 
 ### Lane: api-request-logging
 **Owns:** ordinary API request metadata logging, its tests and benchmark lifecycle compatibility.
+- [✓ 6.103.0] **RACK-FEED-BASELINE** — real Social feed bursts against ordinary web10 on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+- [ ] **RACK-GROUP-LIST-BOUND** — `get_user_groups` ranks every membership on the node before filtering to one person. Filter by member first, keep latest-row and tombstone rules, prove equal results, then repeat on the restored million-account node.
+- [ ] **RACK-FEED-PAGE-BOUND** — make the feed's page query read only the reader's groups and candidate posts. Keep current authorization, order and counts exact. Acceptance: the rack runner at 10,000 and 1,000,000 accounts, before and after.
 - [~ 6.39.12 driver wired; live parity pending] **RD4-DAU-SIZING-PAIR** — execute the app-authored tally joins over scoped source CTEs before qualifying either offer rate. Require distinct first-use readers, exact response and native receipts, +3-second drain, and verified cleanup. Owns research only. [Contract](../../research/experiments/costfn/DAU-SIZING-PAIR.md).
 - [~ 6.39.10 native pending] **RD4-DAU-RUST-FORMS-ONLY** — retain the 898-offer receipt, bypass reader-specific Valkey lookups, and recheck all 900 Rust responses under a strict 60-second offer window. Preserve scheduling and partial-receipt evidence. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).
 - [~ 6.39.9 native pending] **RD4-DAU-RUST-TALLY-BURST** — on the same owned guest, keep Valkey, 16×8 workers, memory and offers fixed; change only main tally render. Retain exact SQL and response gates and time native calls. No production integration. [Contract](../../research/experiments/costfn/DAU-DIVERSE-900.md).

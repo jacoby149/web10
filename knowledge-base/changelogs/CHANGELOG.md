@@ -1,3 +1,11 @@
+6.103.0 || 31.12.2026
+feat(research): feed load tests run on the rack (`research/experiments/costfn/{rack_feed,rack_host,restore_realism}.py`, `rack.compose.yml`, `RACK.md`).
+- **Real Social feeds against ordinary web10,** with every answer checked against separate SQL. The DigitalOcean scripts are unchanged.
+- **10,000 accounts, 16 vCPUs:** a feed takes about 1.8 s. The node keeps up at 1 feed/s and falls behind at 2/s.
+- **1,000,000 accounts:** no feed completes. The page query passes the 10-second limit even alone.
+- **Cause:** the page query reads all documents and group links several times, whoever is asking. Listing a person's groups has the same problem.
+- The small benchmark now uses ClickHouse 26.10. No web10 code changed. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
