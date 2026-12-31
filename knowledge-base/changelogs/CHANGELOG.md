@@ -1,3 +1,7 @@
+6.102.8 || 30.12.2026
+fix(security): reject ClickHouse `SETTINGS` clauses in `safe_query.py` (`api/app/v3/services/safe_query.py`).
+- Previously caller queries could attach ClickHouse `SETTINGS` clauses on top-level `SELECT`s, subqueries, CTEs, or set-operation branches. `_validate` now walks the AST and rejects any node carrying `args["settings"]`.
+
 6.102.7 || 30.12.2026
 fix(security): enforce per-service `readAll` permission on `/v3/read` by `doc_id` (`api/app/v3/endpoints/documents.py`).
 - Previously `POST /v3/read` with `doc_id` returned the document as long as the reader belonged to a group containing it, even if `ch.readable_groups` returned `[]` (no `readAll` grant on that service). Now returns 404 when no readable group grants access to `data.service`.
