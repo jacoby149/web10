@@ -116,7 +116,7 @@ small product tasks; no rack run or implementation is admitted by this note.
 - [ ] **FAST-INDEXES-ROLLOUT** — before a deploy: check free disk (the indexes need about twice the size of `documents` + `doc_groups`), deploy to dev, wait until `index_state` says ready, compare feed and Discover, then production. A node admin opening Social declares its indexes. Needs the operator's go-ahead.
 - [ ] **DISCOVER-VIEWS-TOTAL** — view counts read every delivery event of the posts shown, about 40% of a Discover load at 1,000,000 accounts. Keep a total per document. Decide whether distinct readers may be a close estimate. Acceptance: rack runs before and after.
 - [ ] **RANKINGS (D132)** — replaces DISCOVER-RANK-A-SET. [Contract](../web10-v3/rankings.md). In order:
-  1. Prove it on the research node: write cost and read speed with 4, 127 and 300 lists. Set the limit from the result.
+  1. Prove it on the research node: write cost and read speed with 4, 127, 300 and 1,024 lists. 1,024 settings is the ceiling for one ranking; set the node-wide limit from the result.
   2. Node: declare, build, batched rescoring, query table. Gate: stored order equals live order through random and simultaneous changes on a real ClickHouse.
   3. Library, and a small shop that ranks products with no node code of its own.
   4. Social: old and new Discover side by side for the operator, tune the steps, then switch.

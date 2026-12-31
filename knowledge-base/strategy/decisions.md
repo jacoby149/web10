@@ -30,6 +30,7 @@ settings are stored as readable JSON text. Contract: [rankings](../web10-v3/rank
 
 - Time moves outside the power mean, so Social's order will shift. The operator sees both
   versions side by side before a switch.
+- A ranking has at most 1,024 knob settings. The node refuses more.
 - Knobs can change later. The node builds the new lists from stored counts while the old
   ones keep serving. Nobody has to move their own posts.
 - Discover should cost less than a feed, because it is nearly the same for everyone.

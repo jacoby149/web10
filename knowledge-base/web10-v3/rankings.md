@@ -81,7 +81,10 @@ await w.declareRanking('posts', {
 A shop would count orders and average stars instead. Rules:
 
 - The node's admin declares, as with indexes.
-- The node refuses a ranking with too many lists, and says how many it would make.
+- **At most 1,024 knob settings.** Multiply the steps of every knob, before repeats are
+  removed: 6 × 6 × 6 is 216 and 8 × 8 × 8 is 512, but 8 × 8 × 8 × 8 is 4,096. The node
+  refuses more with HTTP 400, builds nothing, and returns the number asked for and the limit.
+- During a knob change the limit applies to the new version alone.
 - A formula outside this shape stays a plain query, over a short list of candidates.
 
 ## Changing the knobs later
@@ -125,7 +128,9 @@ or queue is needed.
 
 ## To settle while building
 
-- **Write cost** with 4, 127 and 300 lists on the million-account node. This decides the limit.
+- **Write cost** with 4, 127, 300 and 1,024 lists on the million-account node. 1,024 is the
+  operator's ceiling; lower it if writes suffer. One node also needs a limit across all its
+  rankings, since ten apps at 1,024 each would be 10,240 lists.
 - **Step values.** The new formula lets likes keep counting, where today's levels off.
   Show both top 50s side by side and tune before switching.
 - **Filters.** A rare tag inside a sorted list means reading far. Tag pages may need
