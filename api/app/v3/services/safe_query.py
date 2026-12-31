@@ -385,6 +385,9 @@ def _validate(
     (``group_members``, ``group_contracts``) stay in ``RAW_TABLES`` and are
     rejected regardless of the flag: the wall extends, it does not weaken."""
     needed: set[str] = set()
+    for node in tree.walk():
+        if node.args.get("settings"):
+            raise UnsafeQueryError("SETTINGS clauses are not allowed")
     for table in tree.find_all(exp.Table):
         name = table.name
         if not name:

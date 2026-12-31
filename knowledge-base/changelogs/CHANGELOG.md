@@ -6,6 +6,17 @@ feat(research): feed load tests run on the rack (`research/experiments/costfn/{r
 - **Cause:** the page query reads all documents and group links several times, whoever is asking. Listing a person's groups has the same problem.
 - Research CI pins `anyio` to web10's version; a newer release broke a test on `dev`. The old research source pins are refreshed after 6.102.7.
 - The small benchmark now uses ClickHouse 26.10. No web10 code changed. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+6.102.10 || 30.12.2026
+docs(security): add phased `BP-1` migration plan for `HS256` -> `RS256`/`EdDSA` + JWKS (`knowledge-base/web10-v3/security/bp1-asymmetric-signing.md`).
+- Lays out four small PR phases (key storage/JWKS, dual-verify, signer flip, HS256 drop + `BP-4`/`BP-5`) reusing the existing `media_delivery` and `google_auth` RS256/JWKS conventions.
+
+6.102.9 || 30.12.2026
+fix(ops): require `CLICKHOUSE_PASSWORD` from stack env in `docker-compose.ecosystem.yml` (`HARDEN-07`).
+- Replaces the literal `CLICKHOUSE_PASSWORD: web10` with `${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in the stack env vars}`, passes it to the `api` service, and documents it in `ubuntu-deployment/env.{dev,prod}.example`. Set `CLICKHOUSE_PASSWORD` on live stack envs before deploying.
+
+6.102.8 || 30.12.2026
+fix(security): reject ClickHouse `SETTINGS` clauses in `safe_query.py` (`api/app/v3/services/safe_query.py`).
+- Previously caller queries could attach ClickHouse `SETTINGS` clauses on top-level `SELECT`s, subqueries, CTEs, or set-operation branches. `_validate` now walks the AST and rejects any node carrying `args["settings"]`.
 
 6.102.7 || 30.12.2026
 fix(security): enforce per-service `readAll` permission on `/v3/read` by `doc_id` (`api/app/v3/endpoints/documents.py`).
