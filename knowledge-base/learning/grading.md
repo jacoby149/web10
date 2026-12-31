@@ -16,10 +16,10 @@ the answers and marks them. The writing never leaves the device.
 3. The model is asked only "Read the handwritten number."
 4. Code compares the number with the answer key.
 5. Anything that does not match is marked, with what was read beside it. A person can
-   change any mark. After a correction, only what was redone is read again.
+   change any mark, with the right answers in view. The student sees the marks without the answers. After a correction, only what was redone is read again.
 
-**Mark it for me** appears once a sheet is finished, on devices with WebGPU. The first
-use asks before downloading. After that, finished sheets are marked without asking,
+Marking comes first, on devices with WebGPU. The first finished sheet asks before
+downloading; **Mark it for me** offers it again later. After that, finished sheets are marked without asking,
 until someone taps **Mark it myself**. If the device cannot run the reader, a person
 marks as before.
 

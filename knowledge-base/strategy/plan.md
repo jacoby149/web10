@@ -68,7 +68,9 @@ shelved, not an active execution queue. See the
 - [✓ 6.87.0] **APPATHON-LEARNING-PRINT** — LEARN-4 in the [roadmap](../learning/roadmap.md): about 600 Math and 200 Reading sheets again, and packets that print two to a landscape 8.5 × 11 paper, both sides.
 - [✓ 6.88.0] **APPATHON-MATH-ARITHMETIC** — MATH-4 and LEARN-5 in the [roadmap](../learning/roadmap.md): Units M5–M10 (adding to long division), and students, paper results and progress in the one Learning app.
 - [✓ 6.89.0] **APPATHON-MATH-MARKING** — MATH-5a in the [roadmap](../learning/roadmap.md): finished Math sheets written on screen are read by LFM3-VL-2B and marked on the student's own device. [Measurements](../learning/grading.md).
-- [ ] **APPATHON-LEARNING-SYNC** — MATH-2 in the [roadmap](../learning/roadmap.md): save students and results on web10 from the same app. Acceptance: a student can switch devices without losing anything, and one family cannot read another's records.
+- [✓ 6.101.0] **APPATHON-LEARNING-GUIDED** — LEARN-6 in the [roadmap](../learning/roadmap.md): the app keeps each student's place, sets a fixed one- or two-week plan, and shows progress and expected dates.
+- [✓ 6.101.0] **APPATHON-LEARNING-SYNC** — MATH-2 in the [roadmap](../learning/roadmap.md): save students and results on web10 from the same app. Acceptance: a student can switch devices without losing anything, and one family cannot read another's records.
+- [✓ 6.102.0] **APPATHON-LEARNING-WEEK** — LEARN-7 in the [roadmap](../learning/roadmap.md): print a week as daily packets with covers and an answer book, and keep answers off the screen until a sheet is finished and marked.
 - [ ] **APPATHON-READING-SOUNDS** — READ-2 in the [roadmap](../learning/roadmap.md): recorded letter sounds. Acceptance: every R1 and R2 sheet can be used without a grown-up saying the sound first.
 
 ## Rack hardening — the December 2026 advisory response

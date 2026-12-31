@@ -16,12 +16,15 @@ Nothing here authorizes real children's data or a paid model host.
 - [✓ 6.89.0] **MATH-5a Marking on the device:** Math written on screen is read and marked
   on the student's own device. See [grading](grading.md).
 
+- [✓ 6.101.0] **LEARN-6 A guided app:** the app keeps each student's place, sets a plan for one or
+  two weeks, and shows progress and when they will get there.
+- [✓ 6.101.0] **MATH-2 Save on web10:** students and results follow the grown-up's account, and
+  one family cannot read another's. Unfinished handwriting still stays on its device.
+- [✓ 6.102.0] **LEARN-7 Print the week, and answers kept back:** a packet with a cover for each day, an
+  answer book with its own, and no answers on screen until a sheet is finished.
+
 ## Next
 
-- [ ] **MATH-2 Save on web10** (both subjects, same app): students, results and sharing
-  follow the grown-up's account. Done when a student can switch devices without losing
-  anything, and one family cannot read another's records.
-  See [students and teachers](students-and-teachers.md).
 - [ ] **READ-2 Sounds:** record letter sounds. Done when every R1 and R2 sheet works
   without a grown-up saying the sound first.
 - [ ] **TRY-1 A real trial:** the reader on a real phone and a child's writing, one printer, one tablet with a stylus, one child.

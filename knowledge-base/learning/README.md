@@ -1,8 +1,8 @@
 # web10 Learning
 
-A student does one short sheet a day, fixes mistakes until every answer is right,
-and moves on when accuracy and ease show they are ready. A teacher tracks where
-each student is. web10 Learning makes those sheets for paper or handwriting on
+A student does a few short sheets a day, fixes mistakes until every answer is right,
+and moves on when accuracy and ease show they are ready. The app keeps each
+student's place, chooses what comes next, and shows where their pace leads. web10 Learning makes those sheets for paper or handwriting on
 screen.
 
 Two subjects run on one sheet engine:
@@ -13,8 +13,9 @@ Two subjects run on one sheet engine:
 | [web10 Reading](reading/README.md) | Units R1 to R3: 200 sheets, 3 unit tests, 2 aptitude tests | [`appathon/learning/reading/`](../../appathon/learning/reading/README.md) |
 
 **Status, 28 December 2026:** live at [learning.web10.app](https://learning.web10.app/)
-(Cloudflare Pages `web10-learning`). One app serves grown-ups and students. Students and
-their work are saved in one browser only, and no child has used it.
+(Cloudflare Pages `web10-learning`). One app serves grown-ups and students. A grown-up can
+save students and results on their own web10 (6.101.0, in code, not yet on the live
+site). No child has used it.
 
 ## Find what you need
 

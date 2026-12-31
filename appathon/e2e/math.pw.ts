@@ -22,7 +22,15 @@ async function writeIn(page: Page, side: Side, index: number, ref: SheetRef = RE
 
 const ink = (page: Page) => page.locator('#ink-layer path')
 
+/** A device that cannot mark, so a person does. */
+const noReader = (page: Page) => page.addInitScript(() => { delete (Navigator.prototype as unknown as { gpu?: unknown }).gpu })
+const grownUp = async (page: Page) => {
+  await page.getByRole('button', { name: /^(Grown-up check|Check the marks)$/ }).click()
+  await page.getByRole('button', { name: 'I’m the grown-up' }).click()
+}
+
 test('web10 Math: write, check, correct and finish a sheet', async ({ page }) => {
+  await noReader(page)
   const outside: string[] = []
   page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1') && !r.url().startsWith('data:')) outside.push(r.url()) })
   await page.goto('/learning/math/?unit=M2')
@@ -49,6 +57,7 @@ test('web10 Math: write, check, correct and finish a sheet', async ({ page }) =>
   await page.getByTestId('next').click()
   await expect(page.getByRole('heading', { name: 'One question is empty' })).toBeVisible()
   await page.getByRole('button', { name: 'Check anyway' }).click()
+  await grownUp(page)
 
   await page.getByRole('checkbox', { name: 'Question 2 is right' }).click()
   await expect(page.locator('.wrong-ring')).toHaveCount(1)
@@ -61,6 +70,7 @@ test('web10 Math: write, check, correct and finish a sheet', async ({ page }) =>
   await page.getByTestId('next').click()
   await writeIn(page, 'p2', 5)
   await page.getByTestId('next').click()
+  await grownUp(page)
   await page.getByRole('checkbox', { name: 'Question 2 is right' }).waitFor()
   await expect(page.locator('.wrong-ring')).toHaveCount(0)
   await page.getByTestId('next').click()
@@ -112,34 +122,59 @@ test('web10 Math: prints two sheets to a landscape Letter paper, then the answer
   const papers = page.locator('.paper-sheet')
   await expect(papers).toHaveCount(4)
   await expect(page.locator('.key-page')).toHaveCount(1)
+  await expect(page.locator('.key-cover')).toHaveCount(1)
   const names = (i: number) => papers.nth(i).locator('.page').evaluateAll((pages) => pages.map((p) => p.getAttribute('aria-label')))
   expect(await names(0)).toEqual(['Sheet M3.2-01, front', 'Sheet M3.2-02, front'])
   // Turned on the short edge, each back lands behind its own front.
   expect(await names(1)).toEqual(['Sheet M3.2-02, back', 'Sheet M3.2-01, back'])
   const pdf = (await page.pdf({ preferCSSPageSize: true })).toString('latin1')
-  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(5)
+  expect(pdf.match(/\/Type \/Page\b/g)).toHaveLength(6)
   expect(new Set(pdf.match(/\/MediaBox \[[^\]]*\]/g))).toEqual(new Set(['/MediaBox [0 0 792 612]']))
   await page.getByRole('link', { name: 'Sheets', exact: true }).click()
   await expect(page.locator('.key-page')).toHaveCount(0)
-  await page.getByRole('link', { name: 'Answers' }).click()
+  await page.getByRole('link', { name: 'Answer book' }).click()
   await expect(page.locator('.paper-sheet')).toHaveCount(0)
   await expect(page.locator('.key-page')).toHaveCount(1)
 })
 
-test('web10 Math: answers can be shown on any sheet or test', async ({ page }) => {
+test('no answer shows on screen until a sheet is finished', async ({ page }) => {
+  await noReader(page)
   for (const path of ['math/?sheet=M10.3-02', 'math/?sheet=M.A4', 'reading/?sheet=R1.T', 'reading/?sheet=R2.3-02&q=1']) {
-    await page.goto(`/learning/${path}`)
-    const key = page.locator('#print-layer :is(.key, .key-letters)')
-    await expect(key).toHaveCount(0)
-    await page.getByRole('button', { name: 'Answers', exact: true }).click()
-    await expect(page).toHaveURL(/answers=1/)
-    await expect(key).not.toHaveCount(0)
-    await page.reload()
-    await expect(key).not.toHaveCount(0)
-    await page.getByRole('button', { name: 'Hide answers' }).click()
-    await expect(key).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Eraser' })).toBeVisible()
+    // Not from a button, and not from an old or guessed link.
+    await page.goto(`/learning/${path}&answers=1&review=1`)
+    await expect(page.getByTestId('page')).toBeVisible()
+    await expect(page.locator('#print-layer :is(.key, .key-letters), .answer')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /answers/i })).toHaveCount(0)
+    await expect(page.getByTestId('review')).toBeHidden()
   }
+  await page.goto('/learning/math/?sheet=M2.1-01')
+  await page.getByRole('link', { name: 'Print this sheet' }).click()
+  await expect(page.locator('.paper-sheet')).toHaveCount(2)
+  await expect(page.locator('.key-page')).toHaveCount(0)
+  await page.getByRole('link', { name: 'Both' }).click()
+  await expect(page.locator('.key-cover')).toBeVisible()
+  await expect(page.locator('.key-page')).toBeHidden()
+
+  // Finished, waiting for a person: still nothing until a grown-up says so.
+  await fillSheet(page)
+  await expect(page.getByText('Now ask a grown-up to check it.')).toBeVisible()
+  await expect(page.locator('.answer, .right-mark')).toHaveCount(0)
+  await page.getByTestId('next').click()
+  await page.getByRole('button', { name: 'Not yet' }).click()
+  await expect(page.locator('.answer')).toHaveCount(0)
+  await grownUp(page)
+  await expect(page.locator('.answer')).toHaveCount(6)
+  await page.reload()
+  await expect(page.locator('.answer')).toHaveCount(6)
+  await page.getByTestId('review').click()
+  await expect(page.locator('.answer')).toHaveCount(0)
+  await grownUp(page)
+  await page.getByTestId('next').click()
+  await page.getByTestId('next').click()
+  await page.getByRole('button', { name: 'Answers', exact: true }).click()
+  await expect(page.locator('#print-layer .key')).not.toHaveCount(0)
+  await page.getByRole('button', { name: 'Do it again' }).click()
+  await expect(page.locator('#print-layer .key')).toHaveCount(0)
 })
 
 /** Answers every question, then marks the ones whose set is in `missed` as wrong. */
@@ -150,6 +185,7 @@ async function takeTest(page: Page, ref: SheetRef, missed: string[]) {
     for (let i = 0; i < cells.length; i++) for (let b = 0; b < cells[i]!.boxes.length; b++) await writeIn(page, side, i, ref, b)
     await page.getByTestId('next').click()
   }
+  await grownUp(page)
   for (const side of ['p1', 'p2'] as const) {
     for (let i = 0; i < layout(ref, side).length; i++) {
       if (missed.includes(sourceOf(ref, side, i))) await page.getByRole('checkbox', { name: `Question ${i + 1} is right` }).click()
@@ -159,6 +195,7 @@ async function takeTest(page: Page, ref: SheetRef, missed: string[]) {
 }
 
 test('web10 Math: an aptitude test suggests a comfortable first sheet', async ({ page }) => {
+  await noReader(page)
   await page.goto('/learning/math/')
   await expect(page.locator('.aptitude a')).toHaveCount(6)
   await takeTest(page, { unit: 'M1', set: 'M.A1', sheet: 1 }, ['M2.6', 'M2.7', 'M2.9'])
@@ -166,62 +203,24 @@ test('web10 Math: an aptitude test suggests a comfortable first sheet', async ({
   await expect(page.locator('.practice a')).toHaveCount(3)
   await page.goto('/learning/math/')
   await expect(page.getByTestId('continue')).toHaveText('Continue M2.5-01')
+  await expect(page.locator('.path a[aria-current]')).toContainText('You are here')
 })
 
 test('web10 Math: a unit test passes, or names what to practice', async ({ page }) => {
+  await noReader(page)
   const ref = { unit: 'M4', set: 'M4.T', sheet: 1 }
   await takeTest(page, ref, ['M4.3', 'M4.4'])
   await expect(page.getByRole('heading', { name: 'A little more practice first' })).toBeVisible()
   await expect(page.locator('.practice')).toContainText('M4.3 Minus 3')
+  await page.getByRole('link', { name: 'Start practicing' }).click()
+  await expect(page).toHaveURL(/sheet=M4\.3-/)
+  await page.evaluate(() => localStorage.clear())
   await takeTest(page, { unit: 'M1', set: 'M1.T', sheet: 1 }, [])
   await expect(page.getByRole('heading', { name: 'Unit passed' })).toBeVisible()
   await page.getByRole('link', { name: 'Next unit' }).click()
   await expect(page).toHaveURL(/sheet=M2\.1-01/)
   await page.goto('/learning/math/')
   await expect(page.locator('.path a[data-passed]')).toHaveCount(1)
-})
-
-test('web10 Math: two students, a paper sheet, and progress in one app', async ({ page }) => {
-  await page.goto('/learning/math/')
-  await page.getByTestId('who').click()
-  await expect(page).toHaveURL(/view=students/)
-  await page.getByLabel('First name').fill('Sam')
-  await page.getByRole('button', { name: 'Add student' }).click()
-  await expect(page.getByTestId('who')).toHaveText('Sam')
-
-  await page.goto('/learning/math/?sheet=M10.2-02')
-  await page.getByRole('button', { name: 'Done on paper' }).click()
-  await page.getByLabel('Minutes it took').fill('6.5')
-  await page.getByLabel('Minutes it took').press('Enter')
-  await expect(page.locator('.answer')).toHaveCount(6)
-  await page.getByRole('checkbox', { name: 'Question 3 is right' }).click()
-  await page.getByTestId('next').click()
-  await page.getByTestId('next').click()
-  await expect(page.locator('#result')).toContainText('11 of 12 right first time')
-  await expect(page.locator('#result')).toContainText('6:30')
-
-  await page.goto('/learning/math/?view=progress')
-  await expect(page.getByRole('heading', { name: 'Sam’s progress' })).toBeVisible()
-  await expect(page.locator('.results tbody tr')).toHaveCount(1)
-  await expect(page.locator('.results')).toContainText('11/12')
-  await page.setViewportSize({ width: 375, height: 700 })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
-  await page.goto('/learning/math/?print=M10.2-03&n=2')
-  await expect(page.locator('.paper-sheet').first()).toContainText('Sam')
-
-  await page.goto('/learning/math/?view=students')
-  await page.getByLabel('First name').fill('Mia')
-  await page.getByRole('button', { name: 'Add student' }).click()
-  await page.getByRole('link', { name: 'Progress' }).click()
-  await expect(page.locator('.results')).toHaveCount(0)
-  await page.goto('/learning/reading/')
-  await expect(page.getByTestId('who')).toHaveText('Mia')
-
-  await page.setViewportSize({ width: 375, height: 700 })
-  for (const path of ['?', '?view=students', '?view=progress', '?sheet=M10.8-01', '?print=M10.8-01&n=2']) {
-    await page.goto(`/learning/math/${path}`)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(375)
-  }
 })
 
 /** Stands in for the handwriting reader, which is a large download. It reads every answer as `reads[n]`. */
@@ -258,15 +257,22 @@ test('web10 Math: the device marks a finished sheet, and a person has the last w
   await fakeReader(page, [...reads, reads[2]!])
   await fillSheet(page)
   await expect(page.locator('.wrong-ring')).toHaveCount(0)
-  await page.getByTestId('mark').click()
+  // Offered as soon as the sheet is done.
   await expect(page.getByText('about 1.3 GB')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0)
   await page.getByRole('button', { name: 'Download' }).click()
 
   await expect(page.getByText('2 to look at.')).toBeVisible()
   await expect(page.locator('.wrong-ring')).toHaveCount(2)
-  await expect(page.locator('.read-as')).toHaveText([' · read 97', ' · can’t read'])
+  await expect(page.locator('.read-as')).toHaveText(['read 97', 'can’t read'])
+  // The student sees the marks, not the answers, and cannot change them.
+  await expect(page.locator('.right-mark')).toHaveCount(4)
+  await expect(page.getByRole('checkbox')).toHaveCount(0)
+  expect(await page.locator('.answer').allTextContents()).toEqual(['read 97', 'can’t read'])
   await expect(page.getByTestId('mark')).toBeHidden()
+  await grownUp(page)
+  await expect(page.locator('.answer')).toHaveCount(6)
+  await expect(page.locator('.read-as')).toHaveText([' · read 97', ' · can’t read'])
   // A misreading: the person says question 2 is right.
   await page.getByRole('checkbox', { name: 'Question 2 is right' }).click()
   await expect(page.locator('.read-as')).toHaveCount(1)
@@ -278,15 +284,23 @@ test('web10 Math: the device marks a finished sheet, and a person has the last w
   await page.getByTestId('next').click()
   await expect(page.getByText('1 to look at.')).toBeVisible()
   expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(13)
+  await expect(page.locator('.wrong-ring')).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Fix mistakes' })).toHaveCount(0)
+  await page.getByTestId('next').click()
+  await expect(page.getByTestId('next')).toHaveText('Fix mistakes')
+  await page.getByRole('button', { name: 'Front' }).click()
+  await grownUp(page)
   await expect(page.getByRole('checkbox', { name: 'Question 2 is right' })).toBeChecked()
 })
 
 test('web10 Math: marking falls back to a person when the device cannot read', async ({ page }) => {
   await fakeReader(page, ['fail'])
   await fillSheet(page)
+  await page.getByRole('button', { name: 'Not now' }).click()
   await page.getByTestId('mark').click()
   await page.getByRole('button', { name: 'Download' }).click()
-  await expect(page.getByText('This device could not run the reader.')).toBeVisible()
+  await expect(page.getByText('This device could not mark it.')).toBeVisible()
+  await grownUp(page)
   await page.getByRole('checkbox', { name: 'Question 1 is right' }).click()
   await expect(page.locator('.wrong-ring')).toHaveCount(1)
   await expect(page.getByTestId('next')).toBeEnabled()

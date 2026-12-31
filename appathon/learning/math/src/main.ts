@@ -19,6 +19,7 @@ start({
   printNote: 'Write the start and finish time on each sheet.',
   coach: {
     write: 'Write your answers in the boxes.',
+    hand: 'All done! Now ask a grown-up to check it.',
     check: 'Grown-ups: tap any answer that is wrong. Empty ones are already marked.',
     fix: (count) => (count === 1 ? 'One to fix. Find the mistake, rub it out and try again.' : `${count} to fix. Find each mistake, rub it out and try again.`),
   },

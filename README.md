@@ -184,6 +184,8 @@ is built with them).
 
 The web10 node is licensed under the **Server Side Public License v1 (SSPL-1.0)** — see [`LICENSE`](LICENSE).
 
+Copyright © 2021–2026 Jacob Hoffman, in the web10 source code.
+
 SSPL is a strong copyleft license. In plain terms:
 
 - **Run it, self-host it, build on it — free.** You may run an unmodified web10 node, modify it for your own use, and build apps on top of it. No license key, no fee, no cap.

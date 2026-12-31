@@ -19,7 +19,7 @@ app's code.
 - `drive/` — **web10 Drive**: files on your own web10, with Notes, Board and
   ArtCraft editors. It signs in and writes to web10. See `drive/README.md`.
 - `learning/` — **web10 Learning**: Math and Reading sheets to print or write on
-  by hand. Local-only for now. See `learning/README.md`.
+  by hand. Students and progress can be saved on web10. See `learning/README.md`.
 - `shared/` — design tokens, TypeScript runtime, and a typed Social-context
   interface/fixture shared by games and hubs.
 

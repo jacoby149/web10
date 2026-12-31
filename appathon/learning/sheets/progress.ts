@@ -10,6 +10,8 @@ export interface Attempt {
   at: string; right: number; total: number; ms: number
   /** Tests only: the sets whose questions were missed. */
   missed?: string[]
+  /** Aptitude tests only: every set asked about, in teaching order. */
+  tested?: string[]
   /** Done on paper and entered by a grown-up. */
   paper?: true
 }
