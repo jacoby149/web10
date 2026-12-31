@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Pinned-ad `documents` tie-breaker (`resolve_pinned_ads`, 30.12.2026) — bounded local fix, OPEN
+
+`openrouter/google/gemini-helium` adds `deleted DESC` as the tie-breaker in the `documents` `row_number()` window inside `resolve_pinned_ads` (`api/app/v3/services/clickhouse.py:3400`), matching `read_document_by_id`, `get_active_node_ads`, `doc_groups`, `group_members`, and `group_hidden_docs`. Before: `TestResolvePinnedAdsDocTieOrder[True]` served a stale live creative on an equal `updated_at` tie (1 failed, 1 passed). After: both row orders return `{}` (`test_ads.py` + `test_media_read_url_owner.py`: 182/182 passed, Ruff clean). Live ClickHouse, independent review, and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Assistant approval screen (`ui/` OAuth consent, 29.12.2026) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` repaired the screen and self-reviewed it. Before, Close and Deny followed any `redirect_uri` in the link, including `javascript:` addresses on the authenticator's own origin. Now it only follows addresses the app registered, and shows that address beside the app's self-chosen name. `oauthConsent.test.tsx` covers both. Independent review and rollout remain OPEN.

@@ -1,3 +1,7 @@
+6.102.2 || 30.12.2026
+fix(security): break `documents` timestamp ties with `deleted DESC` in `resolve_pinned_ads` (`api/app/v3/services/clickhouse.py`).
+- Previously `resolve_pinned_ads` ranked `documents` by `ORDER BY updated_at DESC` alone, so a live row sharing a timestamp with a tombstone could still serve a deleted pinned ad depending on row order. Now matches `read_document_by_id` and `get_active_node_ads` with `ORDER BY updated_at DESC, deleted DESC`.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
