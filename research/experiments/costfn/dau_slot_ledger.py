@@ -18,17 +18,33 @@ class TimedLimiter:
     def __init__(self, target, state):
         self.target, self.state = target, state
 
-    async def __aenter__(self):
-        self.queued = monotonic_ns()
-        await self.target.__aenter__()
+    def _begin(self, queued):
+        self.queued = queued
         self.slot = dict(queued=self.queued, start=monotonic_ns(), segments=[])
         self.state['slots'].append(self.slot)
         self.token = held.set(self.slot)
+
+    async def __aenter__(self):
+        queued = monotonic_ns()
+        await self.target.__aenter__()
+        self._begin(queued)
 
     async def __aexit__(self, *args):
         held.reset(self.token)
         try:
             return await self.target.__aexit__(*args)
+        finally:
+            self.slot['end'] = monotonic_ns()
+
+    async def acquire_on_behalf_of(self, borrower):
+        queued = monotonic_ns()
+        await self.target.acquire_on_behalf_of(borrower)
+        self._begin(queued)
+
+    def release_on_behalf_of(self, borrower):
+        held.reset(self.token)
+        try:
+            return self.target.release_on_behalf_of(borrower)
         finally:
             self.slot['end'] = monotonic_ns()
 
