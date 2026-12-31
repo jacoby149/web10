@@ -4,7 +4,7 @@ feat(research): feed load tests run on the rack (`research/experiments/costfn/{r
 - **10,000 accounts, 16 vCPUs:** a feed takes about 1.8 s. The node keeps up at 1 feed/s and falls behind at 2/s.
 - **1,000,000 accounts:** no feed completes. The page query passes the 10-second limit even alone.
 - **Cause:** the page query reads all documents and group links several times, whoever is asking. Listing a person's groups has the same problem.
-- Research CI pins `anyio` to web10's version; a newer release broke a test on `dev`.
+- Research CI pins `anyio` to web10's version; a newer release broke a test on `dev`. The old research source pin is refreshed after 6.102.6.
 - The small benchmark now uses ClickHouse 26.10. No web10 code changed. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
 6.102.6 || 30.12.2026
 fix(security): write monotonic millisecond timestamps in `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py`).
