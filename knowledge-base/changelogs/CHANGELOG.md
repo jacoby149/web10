@@ -1,3 +1,7 @@
+6.102.7 || 30.12.2026
+fix(security): enforce per-service `readAll` permission on `/v3/read` by `doc_id` (`api/app/v3/endpoints/documents.py`).
+- Previously `POST /v3/read` with `doc_id` returned the document as long as the reader belonged to a group containing it, even if `ch.readable_groups` returned `[]` (no `readAll` grant on that service). Now returns 404 when no readable group grants access to `data.service`.
+
 6.102.6 || 30.12.2026
 fix(security): write monotonic millisecond timestamps in `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py`).
 - Previously `detach_doc_from_groups` wrote second-precision `now()`, which could tie or lose against an earlier same-second millisecond attachment. Now matches `set_doc_attachment` using `greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND)` grouped per `(doc_id, group_id)`.
