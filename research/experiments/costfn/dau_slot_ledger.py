@@ -17,6 +17,8 @@ PRIORITY = ('pool_checkout', 'wire_response', 'engine_roundtrip', 'cache_access'
 class TimedLimiter:
     def __init__(self, target, state):
         self.target, self.state = target, state
+        self.token = None
+        self.slot = None
 
     def _begin(self, queued):
         self.queued = queued
@@ -24,17 +26,26 @@ class TimedLimiter:
         self.state['slots'].append(self.slot)
         self.token = held.set(self.slot)
 
+    def cleanup(self):
+        if self.token is not None:
+            try:
+                held.reset(self.token)
+            except ValueError:
+                return
+            self.token = None
+
     async def __aenter__(self):
         queued = monotonic_ns()
         await self.target.__aenter__()
         self._begin(queued)
 
     async def __aexit__(self, *args):
-        held.reset(self.token)
+        self.cleanup()
         try:
             return await self.target.__aexit__(*args)
         finally:
-            self.slot['end'] = monotonic_ns()
+            if self.slot is not None and 'end' not in self.slot:
+                self.slot['end'] = monotonic_ns()
 
     async def acquire_on_behalf_of(self, borrower):
         queued = monotonic_ns()
@@ -42,11 +53,12 @@ class TimedLimiter:
         self._begin(queued)
 
     def release_on_behalf_of(self, borrower):
-        held.reset(self.token)
+        self.cleanup()
         try:
             return self.target.release_on_behalf_of(borrower)
         finally:
-            self.slot['end'] = monotonic_ns()
+            if self.slot is not None and 'end' not in self.slot:
+                self.slot['end'] = monotonic_ns()
 
 
 @contextmanager
@@ -108,7 +120,11 @@ def install():
                 slot['worker_cpu_ns'] = thread_time_ns() - cpu
 
         actual = limiter if limiter is not None else threads.current_default_thread_limiter()
-        return await original(timed, *args, limiter=TimedLimiter(actual, state), **kwargs)
+        wrapped = TimedLimiter(actual, state)
+        try:
+            return await original(timed, *args, limiter=wrapped, **kwargs)
+        finally:
+            wrapped.cleanup()
 
     HTTPConnectionPool._get_conn = timed(HTTPConnectionPool._get_conn, 'pool_checkout')
     HTTPConnectionPool._make_request = timed(HTTPConnectionPool._make_request, 'wire_response')
