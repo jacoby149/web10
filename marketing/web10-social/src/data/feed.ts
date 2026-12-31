@@ -5,7 +5,7 @@ import { getActingAuthor, actingPostGroups } from './actingIdentity';
 import { fromV3DocToPost, fromV3DocToProfile, fromV3FeedPost, extractUsername, mediaRefId, dropAdPosts, type PostRecord, type ResolvedMediaRef } from './types';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
 import { resolveMediaRefs, resolvePostAuthors } from './posts';
-import { boardKey, indexed, readOwnMarks, readPostTotals, sqlList } from './indexed';
+import { boardSql, indexed, readOwnMarks, readPostTotals, sqlList } from './indexed';
 import type { MediaRecord } from './types';
 import { knobStateToSort } from '@/lib/powerMean';
 import { musicTrackFromPost, type ListeningTag, type MusicTrack } from './musicTrack';
@@ -62,7 +62,7 @@ export async function readDiscoverFeed(
     // Every knob position is already sorted. A tag is not, so it is scored on the spot.
     const sorted = async () => {
       const { rows } = await w.query(
-        `SELECT doc_id, author_key, group_id FROM posts.hot WHERE knobs = ${sqlList([boardKey(sort!)])} ORDER BY rank LIMIT ${limit}${offset ? ` OFFSET ${offset}` : ''}`,
+        boardSql(sort!, limit, offset),
         { groups: [getDiscoverGroupId()], prepare: { documents: true, media: true, ads: true }, ...(surface ? { surface, contentService: 'posts' } : {}) },
       );
       return rows as unknown as import('./v3').V3Document[];

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { knobsKey, Web10Error } from 'web10-npm';
-import { knobStateToSort } from '../../lib/powerMean';
+import { knobsKey, MAX_RANKING_SETTINGS, Web10Error } from 'web10-npm';
+import { knobStateToSort, scorePost as scoreSocial } from '../../lib/powerMean';
 import * as v3 from '../../data/v3';
 import { buildIndexedPosts, readDiscoverFeed, readFeedPage } from '../../data/feed';
-import { boardKey, boardRanking, declareSocialIndexes, SOCIAL_INDEXES } from '../../data/indexed';
+import { boardRanking, boardSql, declareSocialIndexes, SOCIAL_INDEXES } from '../../data/indexed';
 import { getDiscoverGroupId } from '../../data/groups';
 import { engagementQueries } from '../helpers/engagementQueries';
 
@@ -51,21 +51,51 @@ describe('Social on the public indexes', () => {
     expect(options).toMatchObject({ groups: [followers('bob')], surface: 'feed', contentService: 'posts', prepare: { documents: true, media: true, ads: true } });
   });
 
-  it('reads Discover from the list for its knobs, and scores tags on the spot', async () => {
+  it('reads Discover from the lists for its knobs, and scores tags on the spot', async () => {
     const w = client(async () => ({ rows: [doc('p1')] }));
     await readDiscoverFeed(balanced, 50, undefined, 50, 'discover');
     const [sql, options] = w.query.mock.calls[0];
-    expect(sql).toBe(`SELECT doc_id, author_key, group_id FROM posts.hot WHERE knobs = '${boardKey(balanced)}' ORDER BY rank LIMIT 50 OFFSET 50`);
+    expect(sql).toContain(`'{"comments_weight":0.4,"freshness":2,"likes_weight":0.6}' ORDER BY rank LIMIT 100`);
+    expect(sql).toContain(`'{"comments_weight":0.4,"freshness":0,"likes_weight":0.6}' ORDER BY rank LIMIT 100`);
+    expect(sql).toMatch(/LIMIT 50 OFFSET 50$/);
     expect(options).toMatchObject({ groups: [getDiscoverGroupId()], surface: 'discover', prepare: { documents: true } });
     await readDiscoverFeed(balanced, 50, ['short']);
     expect(w.query.mock.calls.some(([q]) => q.includes("has(p.tags, 'short')"))).toBe(true);
   });
 
-  it('has a list for every position of the mixer', () => {
-    const kept = new Set(boardRanking().spec.settings.map(knobsKey));
+  it('has the lists for every position of the mixer', () => {
+    const spec = boardRanking();
+    const kept = new Set(spec.settings.map(knobsKey));
+    expect(kept.size).toBeLessThanOrEqual(MAX_RANKING_SETTINGS);
     for (let recency = 0; recency < 6; recency++) for (let likes = 0; likes < 6; likes++) for (let comments = 0; comments < 6; comments++) {
       const sort = knobStateToSort({ recency, likes, comments, halfLife: 3, character: 3 });
-      if (sort) expect(kept).toContain(boardKey(sort));
+      if (sort) for (const [, key] of boardSql(sort, 50).matchAll(/knobs = '([^']+)'/g)) expect(kept).toContain(key);
+    }
+  });
+
+  it('merges the two lists into exactly the order the knobs always gave', () => {
+    const DAY = 86_400_000, now = Date.parse('2026-12-31T00:00:00Z');
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const posts = Array.from({ length: 400 }, () => ({
+      likes: Math.floor(10 ** (random() * 4)) - 1, comments: Math.floor(10 ** (random() * 3)) - 1, ageMs: random() * (random() < 0.5 ? 3 : 900) * DAY, reposts: 0,
+    }));
+    const curve = (k: number, n: number) => Math.log(Math.max(0.05, (k * Math.log1p(n)) / (1 + k * Math.log1p(n))));
+    // The page's own two lists, as the node would store them.
+    const stored = (p: typeof posts[0], k: Record<string, number>) =>
+      k.likes_weight * curve(1, p.likes) + k.comments_weight * curve(0.5, p.comments) + k.freshness * (now - p.ageMs) / DAY;
+    for (const [recency, likes, comments] of [[3, 3, 2], [5, 1, 1], [1, 5, 0], [2, 0, 4], [0, 3, 3], [4, 5, 5]]) {
+      const state = { recency, likes, comments, halfLife: 3, character: 3 };
+      const [fresh, all = fresh] = [...boardSql(knobStateToSort(state)!, 50).matchAll(/knobs = '([^']+)'/g)].map(([, key]) => JSON.parse(key));
+      const top = (k: Record<string, number>, value: (p: typeof posts[0]) => number) =>
+        [...posts].sort((a, b) => stored(b, k) - stored(a, k)).slice(0, 50).map((p) => [p, value(p)] as const);
+      const best = new Map<typeof posts[0], number>();
+      for (const [p, score] of [...top(fresh, (p) => stored(p, fresh) - fresh.freshness * now / DAY), ...top(all, (p) => stored(p, all) + fresh.freshness * Math.log(0.05))]) {
+        best.set(p, Math.max(best.get(p) ?? -Infinity, score));
+      }
+      const got = [...best].sort((a, b) => b[1] - a[1]).slice(0, 50).map(([p]) => scoreSocial(p, state));
+      const want = posts.map((p) => scoreSocial(p, state)).sort((a, b) => b - a).slice(0, 50);
+      got.forEach((score, n) => expect(score).toBeCloseTo(want[n], 9));
     }
   });
 

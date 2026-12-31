@@ -41,7 +41,7 @@ SCHEMA = (
     "group_id LowCardinality(String), knobs LowCardinality(String), rank Int64, newest_first Int64, "
     "author_key String, doc_id String, version UInt64, deleted UInt8) "
     "ENGINE = ReplacingMergeTree(version, deleted) "
-    "ORDER BY (service, idx, group_id, knobs, rank, newest_first, author_key, doc_id)",
+    "ORDER BY (service, idx, group_id, knobs, rank, newest_first, author_key, doc_id) SETTINGS index_granularity = 1024",
     # The numbers each document was last ranked with, so its old rows can be found.
     "CREATE TABLE IF NOT EXISTS index_rank_states (service LowCardinality(String), idx LowCardinality(String), "
     "doc_id String, group_id LowCardinality(String), author_key String, newest_first Int64, inputs Array(Float64), "

@@ -13,7 +13,7 @@ RESERVED = frozenset(
         "provider_service_contracts service_contracts users moderation_flags node_config "
         "group_meta memberships group account_properties app_actions "
         "index_entries index_entries_by_doc index_totals index_stamps index_declarations index_state index_ranks "
-        "index_rank_states group_members_by_member"
+        "index_rank_states group_members_by_member content_event_totals"
     ).split()
 )
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}", re.ASCII)

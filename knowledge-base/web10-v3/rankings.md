@@ -13,7 +13,31 @@ Its score uses the current time, so it changes constantly and cannot be indexed.
 
 ## Social's formula
 
-The library's `powerMeanRanking` writes this. Other apps can use it or write their own.
+Social keeps the exact order its mixer always gave (operator: "tune the recency to match
+before"). The score is a weighted average, on a log scale, of three signals:
+
+```text
+likes, comments = strength × log(1 + count), levelling off towards 1
+freshness       = e^(-age in days), which stops falling at 0.05, after about 3 days
+```
+
+**The 3-day stop needs two lists.** One stored number cannot stop counting age at a moment
+that differs for each post. Two can:
+
+| List | Score | Right for |
+|---|---|---|
+| Fresh | likes and comments, plus F × time posted | posts under 3 days old |
+| All time | likes and comments only | posts over 3 days old |
+
+A post's real score is the **higher** of the two. So the best 50 of each list, merged, hold
+the best 50 overall. This is exact, not an estimate. The page reads both lists in one query
+(`boardSql` in Social's `data/indexed.ts`), and the all-time list is the same setting with
+F at 0, so it is shared.
+
+## The simpler formula in the library
+
+`powerMeanRanking` writes this one, which never stops counting age and needs one list.
+Other apps can use it or write their own.
 
 ```text
 mix   = ( L × (1 + likes)^c + C × (1 + comments)^c ) ^ (1/c)
@@ -67,8 +91,8 @@ sorted by group, knobs, then score from high to low
 - The score is part of the sort order, so a change writes two rows: remove the old, add
   the new.
 
-Social's mixer has three knobs with six positions each, or 216 settings. Only 127 give a
-different order.
+Social's mixer has three knobs with six positions each, or 216 settings. They need 164
+different lists. Newest first is not one of them; `posts.newest` already has it.
 
 ## Declaring one
 

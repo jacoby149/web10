@@ -1,5 +1,5 @@
 import { getV3Client } from './v3';
-import { powerMeanRanking, type V3IndexSpec, type V3RankingSpec } from 'web10-npm';
+import { knobsKey, type V3IndexSpec, type V3RankingSpec } from 'web10-npm';
 import { RECENCY_WEIGHTS, WEIGHT_DETENTS, type PowerMeanSortConfig } from '@/lib/powerMean';
 import { getDiscoverGroupId } from './groups';
 import { getActingAuthor, matchesActingAuthor } from './actingIdentity';
@@ -16,20 +16,63 @@ export const SOCIAL_INDEXES: Record<string, Record<string, V3IndexSpec>> = {
 
 /**
  * Discover's mixer, sorted ahead of time at every knob position. The formula is
- * Social's own and comes from the library; the node only stores and sorts.
+ * Social's own, the same as `scorePost`: a weighted geometric mean of freshness,
+ * reactions and comments. The node only stores and sorts.
+ *
+ * Freshness is e^-age, and stops falling at 0.05 (about 3 days). No stored number can
+ * hold that, but two can. A post's score is the higher of its place on the fresh list,
+ * which never stops cooling, and on the all-time list, which never cools. So the best
+ * posts of both lists, merged, are exactly the best posts.
+ *
  * To change the knobs or the formula, use a new name and read the old one until the
  * new one is ready (knowledge-base/web10-v3/rankings.md).
  */
-export const boardRanking = () => powerMeanRanking({
-  groups: [getDiscoverGroupId()],
-  without: ['ad', 'product'],
-  mix: { likes: { total: 'reactions.by_target', where: 'like' }, comments: { total: 'comments.by_post' } },
-  steps: WEIGHT_DETENTS.length,
-  freshness: RECENCY_WEIGHTS,
-});
+const FLOOR = 0.05;
+const curve = (strength: number, count: string) =>
+  `ln(greatest(${FLOOR}, ${strength} * ln(1 + ${count}) / (1 + ${strength} * ln(1 + ${count}))))`;
+const round = (value: number) => Math.round(value * 1e6) / 1e6;
 
-export const boardKey = (sort: Partial<PowerMeanSortConfig>) =>
-  boardRanking().key({ likes: sort.likes ?? 0, comments: sort.comments ?? 0, freshness: sort.recency ?? 0 });
+function boardSetting(sort: Partial<PowerMeanSortConfig>) {
+  const likes = Math.max(0, sort.likes ?? 0), comments = Math.max(0, sort.comments ?? 0);
+  // Only the balance between the knobs counts, so 1/1/1 and 2/2/2 are one list.
+  const sum = likes + comments;
+  return { likes_weight: round(likes / sum), comments_weight: round(comments / sum), freshness: round(Math.max(0, sort.recency ?? 0) / sum) };
+}
+
+export function boardRanking(): V3RankingSpec {
+  const settings = new Map<string, Record<string, number>>();
+  for (const likes of WEIGHT_DETENTS) for (const comments of WEIGHT_DETENTS) for (const recency of RECENCY_WEIGHTS) {
+    if (!likes && !comments) continue; // newest first, which the node already keeps
+    const setting = boardSetting({ likes, comments, recency });
+    settings.set(knobsKey(setting), setting);
+  }
+  return {
+    groups: [getDiscoverGroupId()],
+    without: ['ad', 'product'],
+    inputs: {
+      likes: { total: 'reactions.by_target', where: 'like' },
+      dislikes: { total: 'reactions.by_target', where: 'dislike' },
+      comments: { total: 'comments.by_post' },
+    },
+    settings: [...settings.values()],
+    score: `likes_weight * ${curve(1, '(likes + dislikes)')} + comments_weight * ${curve(0.5, 'comments')} + freshness * posted`,
+  };
+}
+
+/** One page of the board, best first. */
+export function boardSql(sort: Partial<PowerMeanSortConfig>, limit: number, offset = 0): string {
+  const setting = boardSetting(sort);
+  const most = limit + offset;
+  const top = (knobs: Record<string, number>, score: string) =>
+    `SELECT doc_id, author_key, group_id, newest_first, ${score} AS score FROM (SELECT doc_id, author_key, group_id, newest_first, rank ` +
+    `FROM posts.hot WHERE knobs = ${sqlList([knobsKey(knobs)])} ORDER BY rank LIMIT ${most})`;
+  const allTime = top({ ...setting, freshness: 0 }, `-rank / 1000000000 + ${setting.freshness * Math.log(FLOOR)}`);
+  const lists = setting.freshness
+    ? `${top(setting, `-rank / 1000000000 - ${setting.freshness} * toUnixTimestamp64Milli(now64(3)) / 86400000`)} UNION ALL ${allTime}`
+    : allTime;
+  return `SELECT doc_id, author_key, group_id, max(score) AS best FROM (${lists}) GROUP BY doc_id, author_key, group_id, newest_first ` +
+    `ORDER BY best DESC, newest_first LIMIT ${limit}${offset ? ` OFFSET ${offset}` : ''}`;
+}
 
 const quote = (value: string) => `'${value.replace(/\\/g, '\\\\').replace(/'/g, "''")}'`;
 export const sqlList = (values: string[]) => values.map(quote).join(', ');
@@ -50,7 +93,7 @@ export async function declareSocialIndexes(): Promise<void> {
   if (declared === key) return;
   declared = key;
   // The ranking counts the totals above it, so it comes last.
-  const all: [string, Record<string, V3IndexSpec | V3RankingSpec>][] = [...Object.entries(SOCIAL_INDEXES), ['posts', { hot: boardRanking().spec }]];
+  const all: [string, Record<string, V3IndexSpec | V3RankingSpec>][] = [...Object.entries(SOCIAL_INDEXES), ['posts', { hot: boardRanking() }]];
   for (const [service, indexes] of all) {
     try {
       await w.declareIndexes(service, indexes);

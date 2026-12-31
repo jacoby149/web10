@@ -105,6 +105,7 @@ RAW_TABLES = frozenset(
         "index_ranks",
         "index_rank_states",
         "group_members_by_member",
+        "content_event_totals",
     }
 )
 

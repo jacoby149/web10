@@ -76,7 +76,7 @@
     {
       "path": "/v3/query",
       "payload": {
-        "sql": "SELECT doc_id, author_key, group_id FROM posts.hot WHERE knobs = '{\"character\":0,\"comments_weight\":0.4,\"freshness\":2,\"likes_weight\":0.6}' ORDER BY rank LIMIT 50",
+        "sql": "SELECT doc_id, author_key, group_id, max(score) AS best FROM (SELECT doc_id, author_key, group_id, newest_first, -rank / 1000000000 - 2 * toUnixTimestamp64Milli(now64(3)) / 86400000 AS score FROM (SELECT doc_id, author_key, group_id, newest_first, rank FROM posts.hot WHERE knobs = '{\"comments_weight\":0.4,\"freshness\":2,\"likes_weight\":0.6}' ORDER BY rank LIMIT 50) UNION ALL SELECT doc_id, author_key, group_id, newest_first, -rank / 1000000000 + -5.991464547107982 AS score FROM (SELECT doc_id, author_key, group_id, newest_first, rank FROM posts.hot WHERE knobs = '{\"comments_weight\":0.4,\"freshness\":0,\"likes_weight\":0.6}' ORDER BY rank LIMIT 50)) GROUP BY doc_id, author_key, group_id, newest_first ORDER BY best DESC, newest_first LIMIT 50",
         "groups": [
           "api.localhost/groups/web10/discover"
         ],

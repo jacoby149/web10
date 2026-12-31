@@ -262,6 +262,25 @@ def node_ads():
     print("[ok] node ads follow every change")
 
 
+def watch(rng, documents, times):
+    """People seeing posts. The usual five-minute limit per reader is off here."""
+    for _ in range(times):
+        seen = [d for _, d in rng.sample(documents, min(6, len(documents)))]
+        ch.log_content_deliveries(seen, SERVICE, rng.choice(PEOPLE), rng.choice(["feed", "discover"]))
+
+
+def same_views(label, documents):
+    ids = [d for _, d in documents]
+    assert indexes.ready("event_totals")
+    fast = ch.content_event_views_for_docs(ids, SERVICE, GROUPS)
+    indexes._enabled = False
+    plain = ch.content_event_views_for_docs(ids, SERVICE, GROUPS)
+    indexes._enabled = True
+    assert fast == plain and plain, (label, fast, plain)
+    assert ch.content_event_views_for_docs(ids, SERVICE, []) == {}
+    print(f"[ok] views, {label}: {sum(v['impressions'] for v in plain.values())} on {len(plain)} documents")
+
+
 def queries(client, token):
     def ask(sql, status=200, reader=PEOPLE[0], groups=GROUPS, **extra):
         response = client.post("/v3/query", json={"token": token(reader), "sql": sql, "groups": groups, **extra})
@@ -346,7 +365,8 @@ def main():
     indexes._enabled = False  # documents from before the toolkit existed
     [old.step() for _ in range(60)]
     indexes._enabled = True
-    indexes.BUILD_DELAY_S = 0
+    indexes.BUILD_DELAY_S, indexes.EVENT_DELAY_S, ch._CONTENT_EVENT_DELIVERY_WINDOW_S = 0, 1, 0
+    watch(random.Random(5), old.docs, 40)
     indexes.declare(SERVICE, {"by_product": {"by": ["product_id", "verdict"], "sum": "stars"}}, "admin")
     indexes.declare(SERVICE, {"by_stars": {"by": [{"field": "stars", "type": "number"}]}}, "admin")
     indexes.declare(SERVICE, {"by_product": {"by": ["product_id", "verdict"], "sum": "stars"}}, "admin")
@@ -365,8 +385,21 @@ def main():
     # Build while people keep writing, including to the documents being built.
     during = Writer(2)
     during.docs = list(old.docs)
-    together([lambda: indexes.run_once("worker-a"), lambda: [during.step() for _ in range(40)]])
+    viewed = list(old.docs)
+    together(
+        [
+            lambda: indexes.run_once("worker-a"),
+            lambda: [during.step() for _ in range(40)],
+            lambda: watch(random.Random(6), viewed, 150),
+        ]
+    )
     indexes.sweep(0)
+    same_views("counted while people were watching", during.docs)
+    # A first build that stopped half way starts again without counting twice.
+    indexes._set_state("event_totals", "building")
+    indexes.run_once("worker-a")
+    watch(random.Random(7), during.docs, 40)
+    same_views("built twice", during.docs)
     assert all(i["status"] == "ready" for i in indexes.describe(SERVICE)), indexes.describe(SERVICE)
     compare("built while people were writing")
 

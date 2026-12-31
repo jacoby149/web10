@@ -32,8 +32,8 @@ settings are stored as readable JSON text. Contract: [rankings](../web10-v3/rank
   developer side"). It is text the node applies to its own counts. The power mean lives in
   the library. Browsers never send scores, because one person's like changes someone
   else's post and a sent score could be faked.
-- Time moves outside the power mean, so Social's order will shift. The operator sees both
-  versions side by side before a switch.
+- **Social's order does not change** (operator: "tune the recency to match before"). Age
+  still stops counting after about 3 days, by merging a fresh list and an all-time list.
 - A ranking has at most 1,024 knob settings. The node refuses more.
 - Knobs change by declaring a new name. The node ranks old documents for it from stored
   counts while the old one keeps serving. Nobody has to move their own posts.

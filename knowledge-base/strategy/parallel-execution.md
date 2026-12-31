@@ -116,7 +116,7 @@ small product tasks; no rack run or implementation is admitted by this note.
 - [ ] **FAST-INDEXES-ROLLOUT** — before a deploy: check free disk (the indexes need about twice the size of `documents` + `doc_groups`), deploy to dev, wait until `index_state` says ready, compare feed and Discover, then production. A node admin opening Social declares its indexes. Needs the operator's go-ahead.
 - [ ] **DISCOVER-VIEWS-TOTAL** — view counts read every delivery event of the posts shown, about 40% of a Discover load at 1,000,000 accounts. Keep a total per document. Decide whether distinct readers may be a close estimate. Acceptance: rack runs before and after.
 - [✓ 6.106.0; not deployed] **RANKINGS (D132)** — the node keeps documents sorted by a formula the app writes. [Contract](../web10-v3/rankings.md), [results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
-- [ ] **RANKINGS-BALANCED-FEEL** — the operator compares old and new Balanced on real posts and picks the Freshness steps. Use a new ranking name if they change after a deploy.
+- [✓ 6.106.0] **RANKINGS-BALANCED-FEEL** — the operator chose the old order. Two lists merged give it exactly.
 - [ ] **RANKINGS-SHOP** — a small shop ranks products with a formula of its own and no node code.
 - [ ] **ENGAGEMENT-COUNT-ONCE** — a like or comment attached to several groups the reader can see is counted once per group, on the old and new paths. Social can create these from the photo viewer and Music. Count each once.
 - [ ] **RACK-PEOPLE-DIRECTORY-BOUND** — People loads every account into the API before choosing 20. Page it in the database with the same access rules. Needs a data set with public profiles.

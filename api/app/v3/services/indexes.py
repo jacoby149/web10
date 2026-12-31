@@ -28,7 +28,9 @@ DECLARATION_TTL_S = 10
 BUILD_DELAY_S = 15
 SWEEP_EVERY_S, SWEEP_OVERLAP_S, LEASE_S = 300, 600, 180
 # A build shares the machine with live requests.
-BUILD_SLICE_ROWS, BUILD_THREADS = 1_000_000, 4
+BUILD_SLICE_ROWS, BUILD_SLICE_EVENTS, BUILD_THREADS = 1_000_000, 20_000_000, 4
+# An event is stamped by the API just before it is saved.
+EVENT_DELAY_S = 10
 REFRESH_ATTEMPTS = 5
 
 DOCUMENT_COLUMNS = ("ref_value", "author_key", "posted_by")
@@ -133,7 +135,8 @@ SCHEMA = (
     "SELECT * FROM index_entries",
     "CREATE TABLE IF NOT EXISTS index_totals (service LowCardinality(String), idx LowCardinality(String), "
     "group_id String, k1 String, k2 String, n UInt64, total Float64, version UInt64) "
-    f"ENGINE = ReplacingMergeTree(version) ORDER BY ({_KEYS})",
+    # A page looks up many single rows, so the blocks read for each one are small.
+    f"ENGINE = ReplacingMergeTree(version) ORDER BY ({_KEYS}) SETTINGS index_granularity = 512",
     "CREATE TABLE IF NOT EXISTS index_stamps (author_key String, doc_id String, version UInt64, "
     "at DateTime DEFAULT now()) ENGINE = ReplacingMergeTree(version) ORDER BY (author_key, doc_id) "
     "TTL at + INTERVAL 1 DAY",
@@ -146,6 +149,12 @@ SCHEMA = (
     "ENGINE = ReplacingMergeTree(updated_at) ORDER BY (member_key, group_id)",
     "CREATE MATERIALIZED VIEW IF NOT EXISTS group_members_by_member_mv TO group_members_by_member AS "
     "SELECT group_id, member_key, role, joined_at, updated_at, deleted FROM group_members",
+    # Deliveries and distinct readers per document. ``live`` is 0 for events from before
+    # the view below existed, so an interrupted first build can start again.
+    "CREATE TABLE IF NOT EXISTS content_event_totals (service LowCardinality(String), doc_id String, "
+    "event_type LowCardinality(String), live UInt8, n SimpleAggregateFunction(sum, UInt64), "
+    "readers AggregateFunction(uniqCombined64, String)) ENGINE = AggregatingMergeTree "
+    "ORDER BY (service, doc_id, event_type, live) SETTINGS index_granularity = 128",
     *rankings.SCHEMA,
 )
 
@@ -505,6 +514,38 @@ def _build_memberships() -> None:
     )
 
 
+def _build_event_totals(heartbeat) -> None:
+    """New events are counted as they arrive, older ones here. One moment divides them."""
+    view = "content_event_totals_mv"
+    if not _rows(f"SELECT 1 FROM system.tables WHERE database = currentDatabase() AND name = '{view}'"):
+        _set_state("event_totals_from", str(_clock() // 1000 + EVENT_DELAY_S * 1000))
+        since = _load(force=True)[1]["event_totals_from"]
+        ch.client.command(
+            f"CREATE MATERIALIZED VIEW IF NOT EXISTS {view} TO content_event_totals AS SELECT service, doc_id, event_type, "
+            "1 AS live, count() AS n, uniqCombined64State(reader_key) AS readers FROM content_events "
+            f"WHERE seen_at >= fromUnixTimestamp64Milli({int(since)}) GROUP BY service, doc_id, event_type"
+        )
+    since = int(_load(force=True)[1]["event_totals_from"])
+    time.sleep(max(0.0, since / 1000 + EVENT_DELAY_S - _clock() / 1_000_000))
+    ch.client.command("DELETE FROM content_event_totals WHERE live = 0")
+    edges = [
+        row[0]
+        for row in _rows(
+            f"SELECT max(doc_id) AS edge FROM (SELECT doc_id, intDiv(sum(count()) OVER (ORDER BY doc_id), {BUILD_SLICE_EVENTS}) "
+            "AS slice FROM content_events GROUP BY doc_id) GROUP BY slice ORDER BY edge"
+        )
+    ]
+    for low, high in zip([None, *edges], edges):
+        heartbeat()
+        ch.client.command(
+            "INSERT INTO content_event_totals (service, doc_id, event_type, live, n, readers) SELECT service, doc_id, "
+            "event_type, 0, count(), uniqCombined64State(reader_key) FROM content_events WHERE "
+            f"seen_at < fromUnixTimestamp64Milli({since}) AND doc_id <= {q(high)}"
+            + (f" AND doc_id > {q(low)}" if low is not None else "")
+            + f" GROUP BY service, doc_id, event_type SETTINGS max_threads = {BUILD_THREADS}"
+        )
+
+
 def _follow(service: str, ranking: rankings.Ranking, since: int) -> int:
     """Rank again whatever changed since then, and remember how far this got."""
     now, total_ids = _clock(), _total_ids(ranking)
@@ -535,6 +576,8 @@ def run_once(owner: str) -> None:
     """One pass of the worker: missing builds, then removals, then the sweep."""
     declared, state = _load(force=True)
     jobs = [("memberships", None, [])] if state.get("memberships") != "ready" else []
+    if state.get("event_totals") != "ready":
+        jobs.append(("event_totals", None, []))
     if state.get("builtin") != "ready":
         jobs.append(("builtin", None, list(BUILTIN.values())))
     jobs += [
@@ -557,6 +600,8 @@ def run_once(owner: str) -> None:
         log.info("[indexes] build started: %s", key)
         if key == "memberships":
             _build_memberships()
+        elif key == "event_totals":
+            _build_event_totals(lambda: _set_state("lease:event_totals", owner))
         elif isinstance(indexes[0], rankings.Ranking):
             ranking = indexes[0]
             if not all(ready(_state_key(i.service, for_service(i.service)[i.index])) for i in ranking.inputs):
