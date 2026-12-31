@@ -1,3 +1,7 @@
+6.102.8 || 30.12.2026
+fix(security): reject ClickHouse `SETTINGS` clauses in `safe_query.py` (`api/app/v3/services/safe_query.py`).
+- Previously caller queries could attach ClickHouse `SETTINGS` clauses on top-level `SELECT`s, subqueries, CTEs, or set-operation branches. `_validate` now walks the AST and rejects any node carrying `args["settings"]`.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.

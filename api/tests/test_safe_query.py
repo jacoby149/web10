@@ -508,3 +508,21 @@ def test_backslash_in_ref_and_cursor_cannot_break_out():
     docs_lits = {lit.this for lit in docs_tree.find_all(exp.Literal) if lit.is_string}
     assert "2026-01-01\\" in docs_lits
     assert "doc\\" in docs_lits
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "SELECT doc_id FROM posts SETTINGS max_execution_time = 1",
+        "SELECT doc_id FROM (SELECT doc_id FROM posts SETTINGS max_memory_usage = 1000)",
+        "WITH c AS (SELECT doc_id FROM posts SETTINGS max_threads = 1) SELECT doc_id FROM c",
+        "SELECT doc_id FROM posts UNION ALL SELECT doc_id FROM posts SETTINGS max_threads = 1",
+    ],
+)
+def test_settings_clauses_are_rejected(sql):
+    from app.v3.services.safe_query import UnsafeQueryError, build_safe_query, query_services
+
+    with pytest.raises(UnsafeQueryError, match="SETTINGS"):
+        query_services(sql, allowed_services={"posts"})
+    with pytest.raises(UnsafeQueryError, match="SETTINGS"):
+        build_safe_query(sql, {"posts": [DISCOVER]}, "anon")
