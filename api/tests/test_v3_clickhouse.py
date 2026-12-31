@@ -2720,8 +2720,9 @@ class TestContentEventViewsForDocs:
             mock_client.query.return_value = _mock_result_rows([("p1", 50, 5)])
             ch.content_event_views_for_docs(["p1"], "posts", ["g1", "g2"])
             sql = mock_client.query.call_args[0][0]
-            # the I3 boundary: the doc must be in a readable group
-            assert "FROM doc_groups WHERE group_id IN" in sql
+            # the I3 boundary: the doc must currently be in a readable group
+            assert "FROM doc_groups WHERE doc_id IN (%(d0)s) AND group_id IN" in sql
+            assert "rn = 1 AND deleted = 0" in sql
             assert "deleted = 0" in sql
             params = mock_client.query.call_args[0][1]
             assert params["g0"] == "g1"

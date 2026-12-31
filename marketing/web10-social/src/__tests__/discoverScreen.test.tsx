@@ -9,6 +9,7 @@ vi.mock('@/data/v3', async (original) => {
 });
 
 // Mock lucide-react icons as simple span elements (any icon, no manual list)
+import { engagementQueries } from './helpers/engagementQueries';
 import { lucideMock } from './helpers/lucideMock';
 vi.mock('lucide-react', () => lucideMock);
 
@@ -150,10 +151,12 @@ describe('DiscoverScreen', () => {
     ['/hot-gossip', true], ['/video', true],
     ['/hot-gossip', false], ['/video', false],
   ] as const)('paints posts with neutral identity skeletons until profiles settle on %s (signed in: %s)', async (route, signedIn) => {
-    let releaseCounts!: (docs: unknown[]) => void;
-    const query = vi.fn().mockResolvedValue({ rows: [{ author_key: 'jacoby149', avatar_url: 'https://cdn.example/current-avatar.jpg' }] });
+    let releaseCounts!: () => void;
+    const counted = new Promise<void>((resolve) => { releaseCounts = resolve; });
+    const answer = engagementQueries({ likes: { 'old-one': 5 } });
+    const query = vi.fn(async (sql: string, _options: { prepare?: { face?: unknown } }) => { await counted; return answer(sql); });
     vi.mocked(data.getV3Client).mockReturnValue({
-      read: vi.fn().mockImplementation((service) => service === 'reactions' ? new Promise((resolve) => { releaseCounts = resolve; }) : Promise.resolve([])), query,
+      read: vi.fn().mockResolvedValue([]), query,
       readToken: () => signedIn ? { username: 'testuser', provider: 'test.localhost' } : null,
     } as unknown as ReturnType<typeof data.getV3Client>);
     const { getWapi } = await import('@/data/wapi');
@@ -185,7 +188,7 @@ describe('DiscoverScreen', () => {
       if (route === '/video') {
         fireEvent.click(screen.getAllByRole('button', { name: 'Like' })[0]); fireEvent.click(screen.getAllByRole('button', { name: 'Dislike' })[0]);
       }
-      await act(async () => { releaseCounts(Array.from({ length: 5 }, () => ({ ref_value: 'old-one', author_key: 'other', body: { type: 'like' } }))); });
+      await act(async () => { releaseCounts(); });
       await waitFor(() => {
         if (route === '/video') expect(screen.getAllByRole('button', { name: 'Remove dislike' }).some(button => button.textContent === '1')).toBe(true);
         else expect(screen.getAllByLabelText(/5 likes/).length).toBeGreaterThan(0);
@@ -509,20 +512,8 @@ describe('DiscoverScreen', () => {
     // raw engagement count (likes + comments + reposts) instead. The counts
     // come from the live engagement read (the v3 client), so seed it.
     (data.getV3Client as ReturnType<typeof vi.fn>).mockReturnValue({
-      read: vi.fn().mockImplementation(async (service: string) =>
-        service === 'reactions'
-          ? [
-              { doc_id: 'r1', author_key: 'test.localhost/other', body: { type: 'like' }, ref_value: 'p1', created_at: new Date().toISOString() },
-              { doc_id: 'r2', author_key: 'test.localhost/other2', body: { type: 'like' }, ref_value: 'p1', created_at: new Date().toISOString() },
-              { doc_id: 'r3', author_key: 'test.localhost/other3', body: { type: 'like' }, ref_value: 'p1', created_at: new Date().toISOString() },
-            ]
-          : service === 'comments'
-            ? [
-                { doc_id: 'c1', author_key: 'test.localhost/other', body: { post_id: 'p1' }, ref_value: 'p1', created_at: new Date().toISOString() },
-                { doc_id: 'c2', author_key: 'test.localhost/other2', body: { post_id: 'p1' }, ref_value: 'p1', created_at: new Date().toISOString() },
-              ]
-            : []
-      ),
+      read: vi.fn().mockResolvedValue([]),
+      query: vi.fn(engagementQueries({ likes: { p1: 3 }, comments: { p1: 2 } })),
       readToken: vi.fn().mockReturnValue({ provider: 'test.localhost', username: 'testuser' }),
     });
     (data.readDiscoverFeed as ReturnType<typeof vi.fn>).mockResolvedValue([
@@ -1827,14 +1818,9 @@ describe('DiscoverScreen — the engagement bar is interactive (post-actions.md)
   });
 
   it('a post the reader already liked shows a filled heart on load', async () => {
-    // Seed the reader's own like from the discover-group reaction read (the
-    // screen reads it via getV3Client().read('reactions')).
     (data.getV3Client as ReturnType<typeof vi.fn>).mockReturnValue({
-      read: vi.fn().mockImplementation(async (service: string) =>
-        service === 'reactions'
-          ? [{ doc_id: 'r1', author_key: 'test.localhost/testuser', body: { type: 'like' }, ref_value: 'p1', created_at: new Date().toISOString() }]
-          : []
-      ),
+      read: vi.fn().mockResolvedValue([]),
+      query: vi.fn(engagementQueries({ mine: [{ author_key: 'test.localhost/testuser', ref_value: 'p1', type: 'like' }] })),
       readToken: vi.fn().mockReturnValue({ provider: 'test.localhost', username: 'testuser' }),
     });
     await renderDiscover([

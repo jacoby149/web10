@@ -58,6 +58,23 @@ at a time, then in bursts for any screen that worked:
 python rack_discover.py DATASET --receipt restore.json --out discover-1 --rates 1 2
 ```
 
+`rack_indexed.py` sends the same two screens through
+[fast indexes](../../../knowledge-base/web10-v3/indexes.md). Its requests are recorded
+from the real app by `marketing/web10-social/src/__tests__/data/indexedWire.test.ts`.
+The restore must run a node with indexes until `index_state` says `ready`, with
+Social's indexes declared:
+
+```sh
+python rack_indexed.py DATASET --receipt restore.json --out indexed-1 --rates 1 2 7.5
+```
+
+`rack_writes.py` times what the indexes add to a write. It runs inside the API
+container, and deletes what it wrote:
+
+```sh
+docker exec -i API_CONTAINER uv run python - < rack_writes.py
+```
+
 ## Reading the results
 
 - `correct_in_window`: correct feeds finished before the burst ended.
@@ -73,3 +90,4 @@ sustained capacity, and they are not comparable with the cloud numbers.
 
 - [Feed, 31 December 2026](evidence/rack-baseline-20261231/RESULTS.md)
 - [Discover, 31 December 2026](evidence/rack-discover-20261231/RESULTS.md)
+- [Both with fast indexes, 31 December 2026](evidence/rack-indexed-20261231/RESULTS.md)

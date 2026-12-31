@@ -534,6 +534,20 @@ export interface V3OauthClient {
 export interface V3QueryResult {
   rows: Record<string, unknown>[]
   count: number
+  /** Present with `explain: true`: what the node read, and how to read less. */
+  stats?: { rows_read: number; bytes_read: number; duration_ms: number; hints: string[] }
+}
+
+/** One index: up to two fields to look up by, and optionally a number to add up. */
+export interface V3IndexSpec {
+  by: (string | { field: string; type: 'text' | 'number' })[]
+  sum?: string
+}
+
+export interface V3Index extends V3IndexSpec {
+  name: string
+  status: 'ready' | 'building'
+  builtin: boolean
 }
 
 // The prepare pass (D73): which post-query minting passes the engine runs on
@@ -553,6 +567,12 @@ export interface V3PrepareFace {
 }
 
 export interface V3Prepare {
+  /**
+   * Add each row's current body, tags and dates, checking access again. For rows
+   * picked from an index; each needs `doc_id` and `author_key`. A row whose
+   * document is gone or no longer readable is dropped.
+   */
+  documents?: boolean
   /** Presign `body.media_refs` (author-scoped) + mint per-reader HLS sigs. */
   media?: boolean
   /** Attach the pinned ad (`ad_mode`/`ad_target`) + the node ad. */
@@ -759,6 +779,8 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
   function get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
     return state.credentials ? authGet<T>(url, params, state.credentials) : authGet<T>(url, params)
   }
+
+  const indexMisses = new Map<string, number>()
 
   async function v3Post<T>(action: string, body: V3Body): Promise<T> {
     // Read token from state, falling back to the cookie. authListen sets the
@@ -1362,7 +1384,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       * `, { withGroupMeta: true })
       * ```
       */
-    async query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string }): Promise<V3QueryResult> {
+    async query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string; explain?: boolean }): Promise<V3QueryResult> {
       const payload: Record<string, unknown> = { sql }
       if (opts?.groups) payload.groups = opts.groups
       if (opts?.withGroupMeta) payload.withGroupMeta = true
@@ -1374,6 +1396,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       // path's delivery capture — the feed-as-query, D73). The app declares the
       // content service it's showing (the feed's `posts`).
       if (opts?.surface != null) payload.surface = opts.surface
+      if (opts?.explain) payload.explain = true
       if (opts?.contentService != null) payload.content_service = opts.contentService
       // Anon-capable (like the read endpoint): the token rides along when
       // present, but a missing token reads as the node's anon member.
@@ -1382,6 +1405,47 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       return state.credentials
         ? authPost<V3QueryResult>(`${apiOrigin}/v3/query`, payload, state.credentials)
         : authPost<V3QueryResult>(`${apiOrigin}/v3/query`, payload)
+    },
+
+    /**
+     * Add indexes to a service, so lookups and totals stay fast on a big node.
+     * Safe to repeat. Needs the node's admin; others can use `listIndexes`.
+     *
+     * ```ts
+     * await w.declareIndexes('reviews', { by_product: { by: ['product_id'], sum: 'stars' } })
+     * await w.query('SELECT product_id, total / n AS stars FROM reviews.by_product_totals')
+     * ```
+     */
+    async declareIndexes(service: string, indexes: Record<string, V3IndexSpec>): Promise<V3Index[]> {
+      return (await v3Post<{ indexes: V3Index[] }>('indexes/declare', { service, indexes })).indexes
+    },
+
+    /** A service's indexes, including the ones every service has, and their status. */
+    async listIndexes(service: string): Promise<V3Index[]> {
+      return (await post<{ indexes: V3Index[] }>(`${apiOrigin}/v3/indexes/list`, { service })).indexes
+    },
+
+    /** Remove a declared index. Documents are untouched. Needs the node's admin. */
+    async removeIndex(service: string, name: string): Promise<V3Index[]> {
+      return (await v3Post<{ indexes: V3Index[] }>('indexes/remove', { service, name })).indexes
+    },
+
+    /**
+     * Read through an index, or the plain way when this node cannot yet: an older
+     * node, an index nobody declared, or one still building. A miss is remembered
+     * for 30 seconds under `name`, so an app does not ask twice for every read.
+     */
+    async indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T> {
+      if ((indexMisses.get(name) ?? 0) > Date.now()) return plain()
+      try {
+        return await fast()
+      } catch (error) {
+        const status = error instanceof Web10Error ? error.status : 0
+        if (![403, 404, 409].includes(status)) throw error
+        console.log('[wapi] index read unavailable, reading the plain way:', name, status)
+        indexMisses.set(name, Date.now() + 30_000)
+        return plain()
+      }
     },
 
     /**
@@ -1985,7 +2049,11 @@ export interface V3Client {
   contentAnalytics(opts: { service: string; windowDays?: number }): Promise<{ rows: V3ContentEventRow[]; count: number }>
   contentViews(opts: { service: string; docIds: string[]; groups: string[] }): Promise<Record<string, { impressions: number; reach: number }>>
   readById(docId: string, collection: string, opts?: { surface?: string }): Promise<V3Document>
-  query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string }): Promise<V3QueryResult>
+  query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string; explain?: boolean }): Promise<V3QueryResult>
+  declareIndexes(service: string, indexes: Record<string, V3IndexSpec>): Promise<V3Index[]>
+  listIndexes(service: string): Promise<V3Index[]>
+  removeIndex(service: string, name: string): Promise<V3Index[]>
+  indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>
   listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest' }): Promise<V3PeoplePage>
   update(docId: string, body: Record<string, unknown>, opts?: { groups?: string[]; ad_preference?: V3AdPreference; author_as?: string }): Promise<V3Document>
   delete(docId: string, opts?: { author_as?: string }): Promise<{ doc_id: string; status: string }>

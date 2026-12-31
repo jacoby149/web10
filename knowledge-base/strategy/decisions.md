@@ -20,6 +20,42 @@ superseded by a later entry remain visible as history.
 
 ---
 
+### D132 — Tunable feeds are kept sorted, and any app can define the knobs [DECIDED; not built]
+
+Operator, 31.12.2026: "still want to satisfy that product premise of highly tuneable
+feed" and "has to let people who make apps make their own knobs". The score becomes a
+power mean of what is counted, times a freshness boost, stored as its log. It never
+depends on the current time, so every knob setting can be a sorted list of ids. Knob
+settings are stored as readable JSON text. Contract: [rankings](../web10-v3/rankings.md).
+
+- Time moves outside the power mean, so Social's order will shift. The operator sees both
+  versions side by side before a switch.
+- A ranking has at most 1,024 knob settings. The node refuses more.
+- Knobs can change later. The node builds the new lists from stored counts while the old
+  ones keep serving. Nobody has to move their own posts.
+- Discover should cost less than a feed, because it is nearly the same for everyone.
+
+**Rejects:** scoring every post per visit, copying posts into lists, Redis for ranking,
+and knobs built into the node.
+
+### D131 — Speed comes from indexes any app can declare, not from work on Social [DECIDED]
+
+Operator, 31.12.2026: "i want to do this in a way that a dev can leverage this for
+any web10 app". Every document is indexed by group, tag and link. An app can add its
+own keys and totals. Feed and Discover use the same public tables as everyone else.
+More kinds of total are added over time. This carries D114, D116, D119 and D120 into
+the product. Contract: [fast indexes](../web10-v3/indexes.md).
+
+- **Totals are shared.** Everyone who can read a group sees the same number, so a like
+  from someone who blocked you counts. The research totals were built per reader and
+  could not be kept up to date for a whole node.
+- **Apps name the index they use.** The node does not rewrite queries behind them.
+- **The node's admin declares,** because each index adds work to every later write.
+- Fanout (D113) waits until a measured feed still needs it.
+
+**Rejects:** Social-only tables in the node, app code running on writes, and porting
+the research adapters.
+
 ### D130 — One tool server for the whole protocol; the connection decides what works [DECIDED]
 
 Operator, 29.12.2026: "i want this to be generic and EVERYTHING can be done with

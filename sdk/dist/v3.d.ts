@@ -349,6 +349,26 @@ export interface V3OauthClient {
 export interface V3QueryResult {
     rows: Record<string, unknown>[];
     count: number;
+    /** Present with `explain: true`: what the node read, and how to read less. */
+    stats?: {
+        rows_read: number;
+        bytes_read: number;
+        duration_ms: number;
+        hints: string[];
+    };
+}
+/** One index: up to two fields to look up by, and optionally a number to add up. */
+export interface V3IndexSpec {
+    by: (string | {
+        field: string;
+        type: 'text' | 'number';
+    })[];
+    sum?: string;
+}
+export interface V3Index extends V3IndexSpec {
+    name: string;
+    status: 'ready' | 'building';
+    builtin: boolean;
 }
 export interface V3PrepareFace {
     /** The column holding the (JOINed) face body, e.g. `profile_body`. */
@@ -361,6 +381,12 @@ export interface V3PrepareFace {
     urlField?: string;
 }
 export interface V3Prepare {
+    /**
+     * Add each row's current body, tags and dates, checking access again. For rows
+     * picked from an index; each needs `doc_id` and `author_key`. A row whose
+     * document is gone or no longer readable is dropped.
+     */
+    documents?: boolean;
     /** Presign `body.media_refs` (author-scoped) + mint per-reader HLS sigs. */
     media?: boolean;
     /** Attach the pinned ad (`ad_mode`/`ad_target`) + the node ad. */
@@ -607,7 +633,12 @@ export interface V3Client {
         withGroupMeta?: boolean;
         surface?: string;
         contentService?: string;
+        explain?: boolean;
     }): Promise<V3QueryResult>;
+    declareIndexes(service: string, indexes: Record<string, V3IndexSpec>): Promise<V3Index[]>;
+    listIndexes(service: string): Promise<V3Index[]>;
+    removeIndex(service: string, name: string): Promise<V3Index[]>;
+    indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>;
     listPeopleDirectory(opts?: {
         limit?: number;
         offset?: number;

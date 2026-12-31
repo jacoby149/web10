@@ -14,7 +14,7 @@ from app.v3.endpoints.auth_helper import user as _user
 from app.v3.endpoints.documents import _check_app_permission
 from app.v3.models.identities import CreateAccount, ListIdentities
 from app.v3.services import clickhouse as ch
-from app.v3.services import identities
+from app.v3.services import identities, indexes
 
 router = APIRouter(tags=["identities"])
 log = logging.getLogger(__name__)
@@ -98,6 +98,7 @@ def create_account(request: Request, data: CreateAccount):
             posted_by=username,
         )
         ch.attach_doc_to_groups(doc["doc_id"], [f"{base}/{slug}" for slug in document.slugs])
+        indexes.refresh(document.service, username, doc["doc_id"])
     log.info("[identities] account created: groups=%d documents=%d", len(data.groups), len(data.documents))
     return {"username": username, "created_by": human}
 

@@ -1,0 +1,579 @@
+"""Fast indexes: generic lookups and totals over any service's documents.
+
+Contract and correctness argument: knowledge-base/web10-v3/indexes.md.
+``documents`` and ``doc_groups`` stay the only authority; everything written
+here can be deleted and rebuilt from them.
+"""
+
+import hashlib
+import json
+import logging
+import re
+import threading
+import time
+from dataclasses import dataclass, field
+from uuid import uuid4
+
+import app.settings as settings
+from app.v3.service_names import canonical_service
+from app.v3.services import clickhouse as ch
+from app.v3.services.safe_query import quote_sql_string as q
+
+log = logging.getLogger("web10-indexes")
+
+MAX_PER_SERVICE, MAX_PER_NODE = 8, 64
+DECLARATION_TTL_S = 10
+# Every worker has seen a new declaration by then, so its writes are covered.
+BUILD_DELAY_S = 15
+SWEEP_EVERY_S, SWEEP_OVERLAP_S, LEASE_S = 300, 600, 180
+# A build shares the machine with live requests.
+BUILD_SLICE_ROWS, BUILD_THREADS = 1_000_000, 4
+REFRESH_ATTEMPTS = 5
+
+DOCUMENT_COLUMNS = ("ref_value", "author_key", "posted_by")
+_ROW_COLUMNS = ("doc_id", "author_key", "group_id", "created_at", "newest_first")
+_TAKEN = {*_ROW_COLUMNS, "tags", "tag", "value", "n", "total", "body", "updated_at"}
+_NAME = re.compile(r"[a-z][a-z0-9_]{0,31}")
+_FIELD = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_KEYS = "service, idx, group_id, k1, k2"
+
+
+class IndexRefused(Exception):
+    """A request about indexes that cannot be honored. ``status`` is the HTTP code."""
+
+    def __init__(self, status: int, detail: str):
+        super().__init__(detail)
+        self.status, self.detail = status, detail
+
+
+@dataclass(frozen=True)
+class Index:
+    name: str
+    by: tuple[tuple[str, str], ...] = ()  # (field, "text" | "number")
+    sum: str | None = None
+    totals: bool = True
+    id: str = field(default="")
+
+    @property
+    def spec(self) -> dict:
+        by = [f if kind == "text" else {"field": f, "type": kind} for f, kind in self.by]
+        return {"by": by, **({"sum": self.sum} if self.sum else {})}
+
+
+NEWEST = Index("newest", totals=False, id="newest")
+TAGGED = Index("tagged", (("tag", "text"),), totals=False, id="tagged")
+LINKED = Index("linked", (("ref_value", "text"),), id="linked")
+BUILTIN = {index.name: index for index in (NEWEST, TAGGED, LINKED)}
+
+
+def parse_spec(name: str, spec: dict) -> Index:
+    """Validate a declaration. The id carries the definition, so rows written for
+    an older definition of the same name are never read as the new one."""
+    if not _NAME.fullmatch(name) or name.endswith("_totals") or name in BUILTIN:
+        raise IndexRefused(400, f"invalid or reserved index name '{name}'")
+    if not isinstance(spec, dict) or set(spec) - {"by", "sum"}:
+        raise IndexRefused(400, "an index takes only 'by' and 'sum'")
+    raw = spec.get("by")
+    if not isinstance(raw, list) or not 1 <= len(raw) <= 2:
+        raise IndexRefused(400, "'by' takes one or two fields")
+    by = []
+    for item in raw:
+        item = {"field": item, "type": "text"} if isinstance(item, str) else item
+        if (
+            not isinstance(item, dict)
+            or set(item) - {"field", "type"}
+            or item.get("type", "text") not in ("text", "number")
+        ):
+            raise IndexRefused(400, "a 'by' field is a name or {field, type: 'text' | 'number'}")
+        by.append((_field(item.get("field")), item.get("type", "text")))
+    if len({f for f, _ in by}) != len(by) or any(f in DOCUMENT_COLUMNS and kind != "text" for f, kind in by):
+        raise IndexRefused(400, "'by' fields must be different, and document columns are text")
+    total = _field(spec["sum"]) if spec.get("sum") is not None else None
+    if total in DOCUMENT_COLUMNS:
+        raise IndexRefused(400, "'sum' takes a number from the body")
+    index = Index(name, tuple(by), total)
+    digest = hashlib.sha256(json.dumps(index.spec, sort_keys=True).encode()).hexdigest()[:12]
+    return Index(name, tuple(by), total, id=f"{name}~{digest}")
+
+
+def _field(value) -> str:
+    if not isinstance(value, str) or not _FIELD.fullmatch(value) or (value in _TAKEN and value not in DOCUMENT_COLUMNS):
+        raise IndexRefused(400, "a field is a top-level body field; column names such as 'body' and 'n' are taken")
+    return value
+
+
+# ---------------------------------------------------------------------------
+# Schema
+# ---------------------------------------------------------------------------
+
+_ENTRY = (
+    "service LowCardinality(String), idx LowCardinality(String), group_id String, k1 String, k2 String, "
+    "rank Int64, author_key String, doc_id String, num Float64, created_at DateTime64(3), tags Array(String), "
+    "version UInt64, deleted UInt8"
+)
+SCHEMA = (
+    f"CREATE TABLE IF NOT EXISTS index_entries ({_ENTRY}) ENGINE = ReplacingMergeTree(version, deleted) "
+    f"ORDER BY ({_KEYS}, rank, author_key, doc_id)",
+    f"CREATE TABLE IF NOT EXISTS index_entries_by_doc ({_ENTRY}) ENGINE = ReplacingMergeTree(version, deleted) "
+    f"ORDER BY (author_key, doc_id, {_KEYS}, rank)",
+    "CREATE MATERIALIZED VIEW IF NOT EXISTS index_entries_by_doc_mv TO index_entries_by_doc AS "
+    "SELECT * FROM index_entries",
+    "CREATE TABLE IF NOT EXISTS index_totals (service LowCardinality(String), idx LowCardinality(String), "
+    "group_id String, k1 String, k2 String, n UInt64, total Float64, version UInt64) "
+    f"ENGINE = ReplacingMergeTree(version) ORDER BY ({_KEYS})",
+    "CREATE TABLE IF NOT EXISTS index_stamps (author_key String, doc_id String, version UInt64, "
+    "at DateTime DEFAULT now()) ENGINE = ReplacingMergeTree(version) ORDER BY (author_key, doc_id) "
+    "TTL at + INTERVAL 1 DAY",
+    "CREATE TABLE IF NOT EXISTS index_declarations (service String, name String, spec String, declared_by String, "
+    "updated_at DateTime64(6), deleted UInt8) ENGINE = ReplacingMergeTree(updated_at) ORDER BY (service, name)",
+    "CREATE TABLE IF NOT EXISTS index_state (name String, value String, updated_at DateTime64(6)) "
+    "ENGINE = ReplacingMergeTree(updated_at) ORDER BY name",
+    "CREATE TABLE IF NOT EXISTS group_members_by_member (group_id String, member_key String, role String, "
+    "joined_at DateTime64(3), updated_at DateTime64(3), deleted UInt8) "
+    "ENGINE = ReplacingMergeTree(updated_at) ORDER BY (member_key, group_id)",
+    "CREATE MATERIALIZED VIEW IF NOT EXISTS group_members_by_member_mv TO group_members_by_member AS "
+    "SELECT group_id, member_key, role, joined_at, updated_at, deleted FROM group_members",
+)
+
+_enabled = False
+_lock = threading.Lock()
+_declared: tuple[float, dict[str, dict[str, Index]], dict[str, str]] = (0.0, {}, {})
+
+
+def ensure_schema() -> bool:
+    """Create the tables. Until this succeeds every read uses its original path."""
+    global _enabled
+    try:
+        for statement in SCHEMA:
+            ch.client.command(statement)
+        _enabled = True
+        log.info("[indexes] schema ready")
+    except Exception as e:
+        log.warning("[indexes] schema skipped: %s", type(e).__name__)
+    return _enabled
+
+
+def _rows(sql: str) -> list[tuple]:
+    return list(ch.client.query(sql).result_rows)
+
+
+def _clock() -> int:
+    """The database's own clock, read before the statement that uses it."""
+    return int(_rows("SELECT toUnixTimestamp64Micro(now64(6))")[0][0])
+
+
+# ---------------------------------------------------------------------------
+# Declarations and state
+# ---------------------------------------------------------------------------
+
+
+def _load(force: bool = False) -> tuple[dict[str, dict[str, Index]], dict[str, str]]:
+    global _declared
+    loaded, declared, state = _declared
+    if not force and time.monotonic() - loaded < DECLARATION_TTL_S:
+        return declared, state
+    declared = {}
+    for service, name, spec in _rows(
+        "SELECT service, name, spec FROM (SELECT *, row_number() OVER (PARTITION BY service, name "
+        "ORDER BY updated_at DESC, deleted DESC) AS rn FROM index_declarations) WHERE rn = 1 AND deleted = 0"
+    ):
+        declared.setdefault(service, {})[name] = parse_spec(name, json.loads(spec))
+    state = dict(_rows("SELECT name, argMax(value, updated_at) FROM index_state GROUP BY name"))
+    with _lock:
+        _declared = (time.monotonic(), declared, state)
+    return declared, state
+
+
+def _set_state(name: str, value: str) -> None:
+    ch.client.command(f"INSERT INTO index_state SELECT {q(name)}, {q(value)}, now64(6)")
+
+
+def _state_key(service: str, index: Index) -> str:
+    return "builtin" if index.name in BUILTIN else f"index:{service}:{index.id}"
+
+
+def ready(name: str = "builtin") -> bool:
+    """Is this part of the toolkit safe to read from? Never raises."""
+    if not _enabled:
+        return False
+    try:
+        return _load()[1].get(name) == "ready"
+    except Exception as e:
+        log.warning("[indexes] state read failed: %s", type(e).__name__)
+        return False
+
+
+def for_service(service: str) -> dict[str, Index]:
+    return {**BUILTIN, **_load()[0].get(service, {})}
+
+
+def describe(service: str) -> list[dict]:
+    if not _enabled:
+        return []
+    _load(force=True)
+    return [
+        {"name": i.name, **i.spec, "status": "ready" if ready(_state_key(service, i)) else "building",
+         "builtin": i.name in BUILTIN}
+        for i in for_service(service).values()
+    ]  # fmt: skip
+
+
+def declare(service: str, specs: dict, declared_by: str) -> list[dict]:
+    """Add indexes to a service. Repeating a declaration changes nothing."""
+    if not _enabled:
+        raise IndexRefused(503, "indexes are not available on this node yet")
+    declared, _ = _load(force=True)
+    existing, added = declared.get(service, {}), []
+    if not isinstance(specs, dict) or not specs:
+        raise IndexRefused(400, "name at least one index")
+    for name, spec in specs.items():
+        index = parse_spec(name, spec)
+        if name in existing and existing[name].id != index.id:
+            raise IndexRefused(409, f"'{name}' is already declared differently on {service}; remove it first")
+        if name not in existing:
+            added.append(index)
+    if len(existing) + len(added) > MAX_PER_SERVICE or sum(map(len, declared.values())) + len(added) > MAX_PER_NODE:
+        raise IndexRefused(409, f"index limit reached: {MAX_PER_SERVICE} per service, {MAX_PER_NODE} per node")
+    for index in added:
+        # A declaration removed and added again must be built again.
+        _set_state(_state_key(service, index), "building")
+        ch.client.command(
+            f"INSERT INTO index_declarations SELECT {q(service)}, {q(index.name)}, "
+            f"{q(json.dumps(index.spec))}, {q(declared_by)}, now64(6), 0"
+        )
+        log.info("[indexes] declared %s.%s", service, index.name)
+    return describe(service)
+
+
+def remove(service: str, name: str) -> list[dict]:
+    index = _load(force=True)[0].get(service, {}).get(name)
+    if index is None:
+        raise IndexRefused(404, f"no declared index '{name}' on {service}")
+    ch.client.command(
+        f"INSERT INTO index_declarations SELECT {q(service)}, {q(name)}, {q(json.dumps(index.spec))}, '', now64(6), 1"
+    )
+    _set_state(_state_key(service, index), "removed")
+    log.info("[indexes] removed %s.%s", service, name)
+    return describe(service)
+
+
+# ---------------------------------------------------------------------------
+# Refresh: re-derive rows from the originals
+# ---------------------------------------------------------------------------
+
+
+def _value(name: str, kind: str) -> str:
+    if name in DOCUMENT_COLUMNS:
+        return name
+    if kind == "number":
+        return (
+            f"if(JSONType(body, {q(name)}) IN ('Int64', 'UInt64', 'Double'), "
+            f"toString(JSONExtractFloat(body, {q(name)})), '')"
+        )
+    return f"JSONExtractString(body, {q(name)})"
+
+
+def _entries_sql(indexes: list[Index]) -> str:
+    """One (idx, k1, k2, num) tuple per row a document should have in each group."""
+    parts = []
+    for index in indexes:
+        if index is TAGGED:
+            parts.append(f"arrayMap(t -> tuple('{TAGGED.id}', t, '', toFloat64(0)), arrayDistinct(tags))")
+            continue
+        keys = [_value(*item) for item in index.by] + ["''", "''"]
+        num = f"JSONExtractFloat(body, {q(index.sum)})" if index.sum else "toFloat64(0)"
+        parts.append(f"[tuple({q(index.id)}, {keys[0]}, {keys[1]}, {num})]")
+    return f"arrayFilter(x -> x.1 = '{NEWEST.id}' OR x.2 != '', arrayConcat({', '.join(parts)}))"
+
+
+def _derived_sql(indexes: list[Index], documents: str, links: str) -> str:
+    return (
+        "SELECT d.collection_name AS service, x.1 AS idx, g.group_id AS group_id, x.2 AS k1, x.3 AS k2, "
+        "-toUnixTimestamp64Milli(d.created_at) AS rank, d.author_key AS author_key, d.doc_id AS doc_id, "
+        f"x.4 AS num, d.created_at AS created_at, if(x.1 = '{NEWEST.id}', d.tags, []) AS tags, 1 AS live "
+        "FROM (SELECT collection_name, author_key, doc_id, created_at, tags, arrayJoin(entries) AS x FROM ("
+        f"SELECT collection_name, author_key, doc_id, created_at, tags, {_entries_sql(indexes)} AS entries "
+        "FROM (SELECT *, row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM documents WHERE {documents}) WHERE rn = 1 AND deleted = 0)) d "
+        "INNER JOIN (SELECT doc_id, group_id FROM (SELECT doc_id, group_id, deleted, "
+        "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM doc_groups WHERE {links}) WHERE rn = 1 AND deleted = 0) g ON g.doc_id = d.doc_id"
+    )
+
+
+_COLUMNS = "service, idx, group_id, k1, k2, rank, author_key, doc_id, num, created_at, tags, version, deleted"
+
+
+def _tuples(rows) -> str:
+    return ", ".join("(" + ", ".join(q(v) for v in row) + ")" for row in rows)
+
+
+def _recount(keys: list[tuple]) -> None:
+    """Recount whole keys. The clock is read after the rows were saved."""
+    for at in range(0, len(keys), 200):
+        chunk = _tuples(keys[at : at + 200])
+        version = _clock()
+        ch.client.command(
+            "INSERT INTO index_totals (service, idx, group_id, k1, k2, n, total, version) "
+            f"SELECT {_KEYS}, countIf(live = 1), sumIf(num, live = 1), {version} FROM ("
+            f"SELECT {_KEYS}, num, 1 AS live FROM index_entries FINAL WHERE ({_KEYS}) IN ({chunk}) "
+            f"UNION ALL SELECT x.1, x.2, x.3, x.4, x.5, toFloat64(0), 0 FROM (SELECT arrayJoin([{chunk}]) AS x)"
+            f") GROUP BY {_KEYS}"
+        )
+
+
+def refresh_documents(service: str, identities: list[tuple[str, str]]) -> None:
+    """Refresh (author_key, doc_id) pairs of one service. Raises on failure."""
+    indexes = list(for_service(service).values())
+    counted = [i.id for i in indexes if i.totals]
+    pending = list(dict.fromkeys(identities))
+    for _ in range(REFRESH_ATTEMPTS):
+        pairs, ids = _tuples(pending), ", ".join(q(d) for _, d in pending)
+        version = _clock()
+        ch.client.command(
+            f"INSERT INTO index_stamps (author_key, doc_id, version) SELECT x.1, x.2, {version} "
+            f"FROM (SELECT arrayJoin([{pairs}]) AS x)"
+        )
+        derived = _derived_sql(indexes, f"(author_key, doc_id) IN ({pairs})", f"doc_id IN ({ids})")
+        ch.client.command(
+            f"INSERT INTO index_entries ({_COLUMNS}) "
+            "SELECT service, idx, group_id, k1, k2, rank, author_key, doc_id, argMax(num, live), "
+            f"argMax(created_at, live), argMax(tags, live), {version}, max(live) = 0 FROM ({derived} UNION ALL "
+            "SELECT service, idx, group_id, k1, k2, rank, author_key, doc_id, num, created_at, tags, 0 AS live "
+            f"FROM index_entries_by_doc FINAL WHERE (author_key, doc_id) IN ({pairs})) "
+            "GROUP BY service, idx, group_id, k1, k2, rank, author_key, doc_id"
+        )
+        # Recount before checking for overlap: a repeat recounts what it changes.
+        _recount(
+            _rows(
+                f"SELECT DISTINCT {_KEYS} FROM index_entries_by_doc WHERE (author_key, doc_id) IN ({pairs}) "
+                f"AND version >= {version} AND idx IN ({', '.join(q(i) for i in counted)})"
+            )
+        )
+        pending = _rows(
+            f"SELECT author_key, doc_id FROM index_stamps WHERE (author_key, doc_id) IN ({pairs}) "
+            f"GROUP BY author_key, doc_id HAVING max(version) > {version}"
+        )
+        if not pending:
+            return
+    log.warning("[indexes] refresh kept overlapping for %d document(s); the sweep will repeat it", len(pending))
+
+
+def refresh(service: str, author_key: str, doc_id: str) -> None:
+    """Called after a document or its groups change. A failure never fails the write."""
+    if not _enabled:
+        return
+    started = time.perf_counter()
+    try:
+        refresh_documents(canonical_service(service), [(author_key, doc_id)])
+        log.info("[indexes] refreshed 1 document in %.1f ms", (time.perf_counter() - started) * 1000)
+    except Exception as e:
+        log.error("[indexes] refresh failed; the sweep will repair it: %s", type(e).__name__)
+
+
+# ---------------------------------------------------------------------------
+# First build, repair and the background worker
+# ---------------------------------------------------------------------------
+
+
+def _changed_since(start: int, service: str | None = None) -> dict[str, list[tuple[str, str]]]:
+    since = f"fromUnixTimestamp64Micro({int(start)})"
+    only = f" AND collection_name = {q(service)}" if service else ""
+    found: dict[str, list[tuple[str, str]]] = {}
+    for name, author, doc in _rows(
+        "SELECT DISTINCT collection_name, author_key, doc_id FROM documents WHERE (updated_at >= "
+        f"{since} OR doc_id IN (SELECT doc_id FROM doc_groups WHERE updated_at >= {since})){only}"
+    ):
+        found.setdefault(name, []).append((author, doc))
+    return found
+
+
+def sweep(start: int, service: str | None = None) -> int:
+    """Refresh everything written since ``start`` (microseconds)."""
+    count = 0
+    for name, documents in _changed_since(start, service).items():
+        for at in range(0, len(documents), 500):
+            refresh_documents(name, documents[at : at + 500])
+        count += len(documents)
+    return count
+
+
+def build(indexes: list[Index], service: str | None = None, heartbeat=lambda: None) -> None:
+    """Cover documents that predate these indexes, in bounded pieces."""
+    started = _clock()
+    only = f" AND collection_name = {q(service)}" if service else ""
+    # Slices follow the documents' own sort order, so each one is a seek.
+    edges = [
+        row[0]
+        for row in _rows(
+            "SELECT max(author_key) AS edge FROM (SELECT author_key, "
+            f"intDiv(sum(count()) OVER (ORDER BY author_key), {BUILD_SLICE_ROWS}) AS slice FROM documents "
+            f"WHERE 1 = 1{only} GROUP BY author_key) GROUP BY slice ORDER BY edge"
+        )
+    ]
+    for low, high in zip([None, *edges], [*edges, None]):
+        heartbeat()
+        scope = " AND ".join(
+            [
+                *([f"author_key > {q(low)}"] if low is not None else []),
+                *([f"author_key <= {q(high)}"] if high is not None else []),
+            ]
+        )
+        scope, version = (scope or "1 = 1") + only, _clock()
+        links = f"doc_id IN (SELECT doc_id FROM documents WHERE {scope})"
+        ch.client.command(
+            f"INSERT INTO index_entries ({_COLUMNS}) SELECT service, idx, group_id, k1, k2, rank, author_key, doc_id, "
+            f"num, created_at, tags, {version}, 0 FROM ({_derived_sql(indexes, scope, links)}) "
+            f"SETTINGS max_threads = {BUILD_THREADS}"
+        )
+    buckets = len(edges) + 1
+    counted = [i.id for i in indexes if i.totals]
+    for bucket in range(buckets if counted else 0):
+        heartbeat()
+        version = _clock()
+        ch.client.command(
+            "INSERT INTO index_totals (service, idx, group_id, k1, k2, n, total, version) "
+            f"SELECT {_KEYS}, count(), sum(num), {version} FROM index_entries FINAL "
+            f"WHERE idx IN ({', '.join(q(i) for i in counted)}) AND cityHash64(k1) % {buckets} = {bucket}"
+            + (f" AND service = {q(service)}" if service else "")
+            + f" GROUP BY {_KEYS} SETTINGS max_threads = {BUILD_THREADS}"
+        )
+    heartbeat()
+    # Writes that overlapped the pieces above.
+    sweep(started - SWEEP_OVERLAP_S * 1_000_000, service)
+
+
+def _claim(job: str, owner: str) -> bool:
+    """One worker per job. Two owners would only repeat work, never corrupt it."""
+    name = f"lease:{job}"
+    current = _rows(
+        f"SELECT argMax(value, updated_at), max(updated_at) > now64(6) - {LEASE_S} FROM index_state WHERE name = {q(name)}"
+    )
+    if current and current[0][1] and current[0][0] not in ("", owner):
+        return False
+    _set_state(name, owner)
+    time.sleep(0.5)
+    return _rows(f"SELECT argMax(value, updated_at) FROM index_state WHERE name = {q(name)}")[0][0] == owner
+
+
+def _build_memberships() -> None:
+    ch.client.command(
+        "INSERT INTO group_members_by_member (group_id, member_key, role, joined_at, updated_at, deleted) "
+        "SELECT group_id, member_key, role, joined_at, updated_at, deleted FROM group_members"
+    )
+
+
+def run_once(owner: str) -> None:
+    """One pass of the worker: missing builds, then removals, then the sweep."""
+    declared, state = _load(force=True)
+    jobs = [("memberships", None, [])] if state.get("memberships") != "ready" else []
+    if state.get("builtin") != "ready":
+        jobs.append(("builtin", None, list(BUILTIN.values())))
+    jobs += [
+        (_state_key(service, index), service, [index])
+        for service, indexes in declared.items()
+        for index in indexes.values()
+        if state.get(_state_key(service, index)) != "ready"
+    ]
+    for key, service, indexes in jobs:
+        if service:
+            age = _rows(
+                f"SELECT dateDiff('second', max(updated_at), now64(6)) FROM index_declarations "
+                f"WHERE service = {q(service)} AND name = {q(indexes[0].name)}"
+            )[0][0]
+            if age < BUILD_DELAY_S:
+                continue
+        if not _claim(key, owner):
+            continue
+        began = time.monotonic()
+        log.info("[indexes] build started: %s", key)
+        if key == "memberships":
+            _build_memberships()
+        else:
+            build(indexes, service, heartbeat=lambda key=key: _set_state(f"lease:{key}", owner))
+        if service and _load(force=True)[0].get(service, {}).get(indexes[0].name) != indexes[0]:
+            continue  # removed while building
+        _set_state(key, "ready")
+        log.info("[indexes] build finished: %s in %.1f s", key, time.monotonic() - began)
+        _load(force=True)
+    for key, value in state.items():
+        if key.startswith("index:") and value == "removed" and _claim(key, owner):
+            _, service, index_id = key.split(":", 2)
+            if index_id in {i.id for i in declared.get(service, {}).values()}:
+                continue
+            for table in ("index_entries", "index_entries_by_doc", "index_totals"):
+                ch.client.command(f"DELETE FROM {table} WHERE service = {q(service)} AND idx = {q(index_id)}")
+            _set_state(key, "cleared")
+    last = int(state.get("swept") or 0)
+    now = _clock()
+    if state.get("builtin") == "ready" and now - last > SWEEP_EVERY_S * 1_000_000 and _claim("sweep", owner):
+        count = sweep((last or now) - SWEEP_OVERLAP_S * 1_000_000)
+        _set_state("swept", str(now))
+        log.info("[indexes] sweep refreshed %d document(s)", count)
+
+
+_worker_started = False
+
+
+def start_worker() -> None:
+    global _worker_started
+    with _lock:
+        if _worker_started or not settings.INDEX_WORKER_ENABLED:
+            return
+        _worker_started = True
+    owner = uuid4().hex
+
+    def loop():
+        while True:
+            try:
+                if _enabled or ensure_schema():
+                    run_once(owner)
+            except Exception as e:
+                log.error("[indexes] worker pass failed: %s: %s", type(e).__name__, str(e)[:300])
+                time.sleep(55)
+            time.sleep(5)
+
+    threading.Thread(target=loop, daemon=True, name="web10-indexes").start()
+
+
+# ---------------------------------------------------------------------------
+# Reading
+# ---------------------------------------------------------------------------
+
+
+def lookup(service: str, table: str) -> tuple[Index, bool]:
+    """The index behind ``service.table`` and whether the totals were asked for."""
+    if not _enabled:
+        raise IndexRefused(409, "indexes are not ready on this node")
+    totals = table.endswith("_totals")
+    name = table.removesuffix("_totals")
+    index = for_service(service).get(name)
+    if index is None or (totals and not index.totals):
+        names = ", ".join(for_service(service))
+        raise IndexRefused(404, f"no index table '{service}.{table}'; {service} has: {names}")
+    if not ready(_state_key(service, index)):
+        raise IndexRefused(409, f"index '{service}.{name}' is still building")
+    return index, totals
+
+
+def table_sql(service: str, index: Index, totals: bool, groups: list[str], reader: str) -> str:
+    """The rows of one index table this reader may see. The query engine's boundary."""
+    from app.v3.services.safe_query import visibility_filters
+
+    keys = [
+        f"toFloat64OrZero({column}) AS {name}" if kind == "number" else f"{column} AS {name}"
+        for (name, kind), column in zip(index.by, ("k1", "k2"), strict=False)
+        if totals or name != "author_key"
+    ]
+    scope = f"service = {q(service)} AND idx = {q(index.id)} AND " + (
+        f"group_id IN ({', '.join(q(g) for g in groups)})" if groups else "1 = 0"
+    )
+    if totals:
+        columns = ", ".join(["group_id", *keys, "n", *(["total"] if index.sum else [])])
+        return f"SELECT {columns} FROM index_totals FINAL WHERE {scope} AND n > 0"
+    extra = [*keys, *(["tags"] if index is NEWEST else []), *(["num AS value"] if index.sum else [])]
+    columns = ", ".join(["doc_id", "author_key", "group_id", "created_at", "rank AS newest_first", *extra])
+    return (
+        f"SELECT {columns} FROM index_entries FINAL WHERE {scope} AND "
+        f"{visibility_filters(q(reader), 'author_key', 'group_id', 'doc_id')}"
+    )

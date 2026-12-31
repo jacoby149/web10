@@ -1,3 +1,4 @@
+import { indexed } from './indexed';
 import { getV3Client } from './v3';
 import { API_ORIGIN, gateFetchInit } from '../lib/origins';
 import {
@@ -280,12 +281,14 @@ export async function readRepostCounts(
   const w = getV3Client();
   const quoted = postIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(', ');
   try {
-    const result = await w.query(
+    const result = await indexed('reposts', () => w.query(
+      `SELECT repost_of, count(DISTINCT doc_id) AS n FROM posts.by_repost WHERE repost_of IN (${quoted}) GROUP BY repost_of`, { groups },
+    ), () => w.query(
       "SELECT JSONExtractString(body, 'repost_of') AS repost_of, count(DISTINCT doc_id) AS n " +
         `FROM posts WHERE JSONExtractString(body, 'repost_of') IN (${quoted}) ` +
         "GROUP BY JSONExtractString(body, 'repost_of')",
       { groups },
-    );
+    ));
     for (const row of result.rows) {
       const ref = String(row.repost_of);
       if (ref) counts[ref] = Number(row.n) || 0;

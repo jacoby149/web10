@@ -1,4 +1,5 @@
 import base64
+import copy
 import hashlib
 import json
 import logging
@@ -1929,6 +1930,13 @@ def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name
     ]
 
 
+def _memberships_table() -> str:
+    """The same rows, sorted by member once the copy is complete."""
+    from app.v3.services import indexes
+
+    return "group_members_by_member" if indexes.ready("memberships") else "group_members"
+
+
 def get_user_groups(member_key: str, tags: list[str] | None = None) -> list[dict]:
     """Get all groups a user belongs to (deduplicated by latest version).
 
@@ -1946,14 +1954,15 @@ def get_user_groups(member_key: str, tags: list[str] | None = None) -> list[dict
         tag_where = " AND (" + " AND ".join(f"has(gc.tags, %(tag{i})s)" for i in range(len(tags))) + ")"
         for i, t in enumerate(tags):
             params[f"tag{i}"] = t
+    memberships = _memberships_table()
     result = client.query(
         "SELECT gc.group_id, gc.join_policy, gc.tags, gm.role AS my_role "
         "FROM (SELECT group_id, member_key, role, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_members) gm "
+        f"FROM {memberships} WHERE member_key = %(member_key)s) gm "
         "JOIN (SELECT group_id, join_policy, tags, deleted, "
         "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc "
+        f"FROM group_contracts WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s)) gc "
         "ON gm.group_id = gc.group_id "
         "WHERE gm.rn = 1 AND gc.rn = 1 AND gm.deleted = 0 AND gc.deleted = 0 AND gm.member_key = %(member_key)s"
         + tag_where,
@@ -2002,14 +2011,15 @@ def get_user_public_groups(member_key: str, tag: str | None = None, limit: int =
     if tag:
         tag_where = " AND has(gc.tags, %(tag)s)"
         params["tag"] = tag
+    memberships = _memberships_table()
     result = client.query(
         "SELECT gc.group_id, gm.role, gm.joined_at, gc.join_policy, gc.discoverable, gc.tags "
         "FROM (SELECT group_id, member_key, role, joined_at, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_members) gm "
+        f"FROM {memberships} WHERE member_key = %(member_key)s) gm "
         "JOIN (SELECT group_id, join_policy, discoverable, tags, membership_visibility, deleted, "
         "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc "
+        f"FROM group_contracts WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s)) gc "
         "ON gm.group_id = gc.group_id "
         "WHERE gm.rn = 1 AND gc.rn = 1 AND gm.deleted = 0 AND gc.deleted = 0 "
         "AND gm.member_key = %(member_key)s AND gc.membership_visibility = 'public'"
@@ -2973,6 +2983,19 @@ def _group_docs_query(
     readable set. `tags` filters to docs carrying every given tag (the
     server-side tag filter, shorts.md).
     """
+    from app.v3.services import indexes
+
+    if limit is not None and not require_membership and len(tags or []) <= 1 and indexes.ready():
+        from app.v3.services.safe_query import quote_sql_string as quote
+
+        index = indexes.TAGGED if tags else indexes.NEWEST
+        picked = client.query(
+            f"SELECT doc_id, author_key FROM ({indexes.table_sql(service, index, False, group_ids, member_key)}) "
+            + (f"WHERE tag = {quote(tags[0])} " if tags else "")
+            + f"ORDER BY newest_first LIMIT {int(limit)} OFFSET {int(offset)}"
+        ).result_rows
+        return _documents_in_order(service, picked)
+
     limit_clause = "LIMIT %(limit)s OFFSET %(offset)s" if limit is not None else ""
     params: dict = {
         "member_key": member_key,
@@ -3156,20 +3179,60 @@ class QueryExecutionError(Exception):
     argument, a type mismatch — not a boundary breach."""
 
 
-def execute_query(compiled_sql: str, settings: dict | None = None) -> tuple[list[str], list[tuple]]:
+def execute_query(
+    compiled_sql: str, settings: dict | None = None, stats: dict | None = None
+) -> tuple[list[str], list[tuple]]:
     """Run a compiled (trusted) query and return ``(column_names, rows)``.
 
     The execution half of the flexible read: the SQL is already compiled by
     the safe-query engine (boundary CTEs injected, everything validated), so
     this just runs it. A ClickHouse error is re-raised as
     ``QueryExecutionError`` (the caller's SQL is the problem); a transport /
-    node failure propagates as-is (a 500, not the caller's fault).
+    node failure propagates as-is (a 500, not the caller's fault). ``stats``, when
+    given, is filled with the rows and bytes the database read.
     """
+    if stats is not None:
+        # The summary header is only complete once the query has finished.
+        settings = {**(settings or {}), "wait_end_of_query": 1}
     try:
         result = client.query(compiled_sql, settings=settings)
     except _ch_exceptions.Error as e:
         raise QueryExecutionError(str(e)) from e
+    if stats is not None:
+        summary = result.summary or {}
+        stats.update(rows_read=int(summary.get("read_rows", 0)), bytes_read=int(summary.get("read_bytes", 0)))
     return list(result.column_names), list(result.result_rows)
+
+
+def _documents_in_order(service: str, picked: list[tuple[str, str]]) -> list[dict]:
+    """Current documents for (doc_id, author_key) rows an index already limited to
+    the reader. Repeats stay (one per group); anything deleted since is dropped."""
+    from app.v3.services.safe_query import quote_sql_string as quote
+
+    found = {}
+    identities = sorted({(author, doc) for doc, author in picked})
+    for at in range(0, len(identities), 500):
+        pairs = ", ".join(f"({quote(author)}, {quote(doc)})" for author, doc in identities[at : at + 500])
+        for row in client.query(
+            "SELECT doc_id, author_key, body, ref_value, tags, created_at, updated_at, ad_mode, ad_target, posted_by "
+            "FROM (SELECT *, row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn "
+            f"FROM documents WHERE (author_key, doc_id) IN ({pairs})) "
+            f"WHERE rn = 1 AND deleted = 0 AND collection_name = {quote(service)}"
+        ).result_rows:
+            found[row[1], row[0]] = {
+                "doc_id": row[0],
+                "author_key": row[1],
+                "body": _parse_json(row[2]),
+                "ref_value": row[3],
+                "tags": list(row[4]),
+                "created_at": _iso_utc(row[5]),
+                "updated_at": _iso_utc(row[6]),
+                "ad_mode": row[7] or "none",
+                "ad_target": row[8] or "",
+                "posted_by": row[9] or "",
+                "service": service,
+            }
+    return [dict(found[author, doc]) for doc, author in picked if (author, doc) in found]
 
 
 def read_docs_by_ref(
@@ -3225,10 +3288,24 @@ def read_docs_by_ref(
                 f" AND (created_at < {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id < {cur_doc_sql}))"
             )
 
+    order_by = f"ORDER BY created_at {direction}, doc_id {direction} LIMIT {int(limit)}"
+    from app.v3.services import indexes
+
+    if indexes.ready():
+        picked = client.query(
+            build_safe_query(
+                f"SELECT doc_id, author_key FROM `{service}`.linked WHERE {ref_clause}{cursor_clause} {order_by}",
+                {service: group_ids},
+                member_key,
+                index_sql={
+                    (service, "linked"): indexes.table_sql(service, indexes.LINKED, False, group_ids, member_key)
+                },
+            )
+        ).result_rows
+        return _documents_in_order(service, picked)
     query = (
         f"SELECT doc_id, author_key, body, ref_value, tags, created_at, updated_at "
-        f"FROM {service} WHERE {ref_clause}{cursor_clause} "
-        f"ORDER BY created_at {direction}, doc_id {direction} LIMIT {int(limit)}"
+        f"FROM {service} WHERE {ref_clause}{cursor_clause} {order_by}"
     )
     # The engine injects the boundary CTE for `service` (group filter +
     # anti-joins) and validates the query (rejects raw tables / table
@@ -3276,8 +3353,15 @@ def read_ref_counts_by_ref(
         return {}
     quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
-    query = f"SELECT ref_value, count() AS n FROM {service} WHERE {ref_clause} GROUP BY ref_value"
-    compiled = build_safe_query(query, {service: group_ids}, member_key)
+    from app.v3.services import indexes
+
+    index_sql, source = None, service
+    if indexes.ready():
+        # Count rows, not the shared total: this read hides blocked authors.
+        source = f"`{service}`.linked"
+        index_sql = {(service, "linked"): indexes.table_sql(service, indexes.LINKED, False, group_ids, member_key)}
+    query = f"SELECT ref_value, count() AS n FROM {source} WHERE {ref_clause} GROUP BY ref_value"
+    compiled = build_safe_query(query, {service: group_ids}, member_key, index_sql=index_sql)
     result = client.query(compiled)
     return {row[0]: row[1] for row in result.result_rows}
 
@@ -3454,6 +3538,12 @@ def attach_pinned_ads(docs: list[dict], reader: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+# (index version, loaded at, ads). The list is public and the same for every reader.
+_node_ads: tuple[int, float, list[dict]] | None = None
+# Bounds how long an ad can outlive a write whose index refresh failed.
+_NODE_ADS_TTL_S = 30
+
+
 def get_active_node_ads() -> list[dict]:
     """Fetch active node ads from the discover group (bounded, D57).
 
@@ -3476,18 +3566,43 @@ def get_active_node_ads() -> list[dict]:
     node_config ``provider`` field, which drifts from ``settings.PROVIDER`` on
     deployed nodes → the query matched nothing → node ads never attached.)
     """
+    global _node_ads
     try:
         log.info("[ads] node inventory read: started")
+        from app.v3.services import indexes
+
+        # Identity keys only narrow the read; every rule below still decides.
+        only, version = "", None
+        if indexes.ready():
+            # Any change to one of these ads is refreshed under a higher version.
+            version = client.query(
+                f"SELECT max(version) FROM index_entries WHERE idx = '{indexes.TAGGED.id}' "
+                "AND group_id = %(discover)s AND k1 = 'node_ad'",
+                {"discover": DISCOVER_GROUP_ID},
+            ).result_rows[0][0]
+            held = _node_ads
+            if held and held[0] == version and time.monotonic() - held[1] < _NODE_ADS_TTL_S:
+                log.info("[ads] node inventory read: unchanged creatives=%d", len(held[2]))
+                return copy.deepcopy(held[2])
+            only = (
+                " WHERE (author_key, doc_id) IN (SELECT author_key, doc_id FROM index_entries FINAL "
+                f"WHERE idx = '{indexes.TAGGED.id}' AND group_id = %(discover)s AND k1 = 'node_ad')"
+            )
         result = client.query(
             "SELECT doc_id, author_key, body, tags, posted_by "
             "FROM (SELECT doc_id, author_key, body, tags, deleted, updated_at, posted_by, "
             "row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC, deleted DESC) AS rn "
-            "FROM documents) "
+            f"FROM documents{only}) "
             "WHERE rn = 1 AND deleted = 0 AND has(tags, 'node_ad') "
             "AND doc_id IN (SELECT pg.doc_id FROM (SELECT doc_id, group_id, deleted, "
             "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn "
-            "FROM doc_groups WHERE group_id = %(discover)s) pg "
-            "WHERE pg.rn = 1 AND pg.deleted = 0) "
+            "FROM doc_groups WHERE group_id = %(discover)s"
+            + (
+                only.replace(
+                    " WHERE (author_key, doc_id) IN (SELECT author_key, doc_id", " AND doc_id IN (SELECT doc_id"
+                )
+            )
+            + ") pg WHERE pg.rn = 1 AND pg.deleted = 0) "
             "ORDER BY updated_at DESC LIMIT 20",
             {"discover": DISCOVER_GROUP_ID},
         )
@@ -3505,6 +3620,8 @@ def get_active_node_ads() -> list[dict]:
                     }
                 )
         log.info("[ads] node inventory read: completed creatives=%d", len(ads))
+        if version is not None:
+            _node_ads = (version, time.monotonic(), copy.deepcopy(ads))
         return ads
     except Exception:
         log.warning("[ads] node inventory read: failed")
@@ -3578,14 +3695,15 @@ def get_groups_manages(member_key: str) -> list[dict]:
     checking if the group's roles JSON grants manageRoles to the user's role.
     Deduplicates group_members and group_contracts by latest version.
     """
+    memberships = _memberships_table()
     result = client.query(
         "SELECT gc.group_id, gc.join_policy, gc.roles, gc.discoverable, gm.role AS my_role "
         "FROM (SELECT group_id, member_key, role, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_members) gm "
+        f"FROM {memberships} WHERE member_key = %(member_key)s) gm "
         "JOIN (SELECT group_id, join_policy, roles, discoverable, deleted, "
         "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc "
+        f"FROM group_contracts WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s)) gc "
         "ON gm.group_id = gc.group_id "
         "WHERE gm.rn = 1 AND gc.rn = 1 AND gm.deleted = 0 AND gc.deleted = 0 AND gm.member_key = %(member_key)s",
         {"member_key": member_key},
@@ -5132,7 +5250,11 @@ def content_event_views_for_docs(doc_ids: list[str], service: str, group_ids: li
         f"WHERE e.service = %(svc)s "
         f"AND e.event_type = 'delivery' "
         f"AND e.doc_id IN ({placeholders}) "
-        f"AND e.doc_id IN (SELECT doc_id FROM doc_groups WHERE group_id IN ({group_placeholders}) AND deleted = 0) "
+        # Naming the documents lets the lookup seek; ranking first keeps a removed
+        # attachment from counting as a current one.
+        f"AND e.doc_id IN (SELECT doc_id FROM (SELECT doc_id, deleted, row_number() OVER ("
+        f"PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn FROM doc_groups "
+        f"WHERE doc_id IN ({placeholders}) AND group_id IN ({group_placeholders})) WHERE rn = 1 AND deleted = 0) "
         f"GROUP BY e.doc_id",
         {"svc": service, **params},
     )

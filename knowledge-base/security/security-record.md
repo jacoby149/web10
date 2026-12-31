@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Fast indexes (`indexes.py`, `safe_query.py`, `/v3/query`, `/v3/indexes/*`, 31.12.2026) — feature review, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` built and self-reviewed index tables in the query engine (D131). They are limited to the reader's readable groups for that service, and rows apply the block, pause, hide and ban rules. `prepare.documents` checks access again against `documents` and `doc_groups`. Only a node admin can declare or remove an index. `api/tests/indexes_clickhouse.py` runs on a real ClickHouse in CI: someone outside a private group sees none of its rows or totals, raw and unknown tables are refused, and existing reads give the same answers. Accepted: totals include authors who blocked the reader, banned authors and hidden documents. If an index refresh fails, a removed node ad can be served for up to 30 seconds. The PR is over the 500-line limit; the operator chose one PR on 31.12.2026. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Query engine `SETTINGS` rejection (`safe_query.py`, 30.12.2026) — bounded local fix, OPEN
 
 `openrouter/google/gemini-helium` rejects any AST node carrying ClickHouse `SETTINGS` (`node.args.get("settings")`) in `_validate` (`api/app/v3/services/safe_query.py:388-390`). Before: top-level, subquery, CTE, and `UNION ALL` queries with `SETTINGS` all passed `query_services` and `build_safe_query` (4/4 failed). After: all 4 raise `UnsafeQueryError`. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.

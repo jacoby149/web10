@@ -17,7 +17,7 @@ from app.v3.models import (
 )
 from app.v3.models.documents import DocumentAttachment
 from app.v3.services import clickhouse as ch
-from app.v3.services import identities, moderation
+from app.v3.services import identities, indexes, moderation
 
 router = APIRouter(tags=["documents"])
 log = logging.getLogger(__name__)
@@ -317,6 +317,7 @@ def create_as(
         else:
             ch.attach_doc_to_groups(doc_id, writable)
         result["groups"] = writable
+        indexes.refresh(data.service, display_author, doc_id)
         # Moderation: check the REAL author (the human), not the group.
         _moderate_post(real_author, doc_id, data.service, data.body, writable)
 
@@ -523,6 +524,7 @@ def update_document(request: Request, data: UpdateDocument):
         result["groups"] = data.groups
     else:
         result["groups"] = ch.get_doc_groups(data.doc_id)
+    indexes.refresh(existing["service"], author, data.doc_id)
 
     _record_app_action(human, client_id_of(data), "update", existing["service"], data.doc_id)
     return result
@@ -552,6 +554,7 @@ def document_attachment(request: Request, data: DocumentAttachment):
             raise HTTPException(status_code=403, detail="no write access to the requested group")
     if data.attached is not None:
         ch.set_doc_attachment(data.doc_id, data.group_id, data.attached)
+        indexes.refresh(service, author, data.doc_id)
         attached = data.attached
         _record_app_action(human, client_id_of(data), "attach" if attached else "detach", service, data.doc_id)
     log.info("[documents] attachment: mutation=%s attached=%s", data.attached is not None, attached)
@@ -578,6 +581,7 @@ def delete_document(request: Request, data: DeleteDocument):
 
     ch.delete_document(data.doc_id, author, existing["service"])
     ch.detach_doc_from_groups(data.doc_id)
+    indexes.refresh(existing["service"], author, data.doc_id)
     _record_app_action(human, client_id_of(data), "delete", existing["service"], data.doc_id)
     return {"doc_id": data.doc_id, "status": "deleted"}
 

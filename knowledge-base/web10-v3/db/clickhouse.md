@@ -12,6 +12,9 @@ evidence or production rollout is changed by this label.
 
 **v3 is ClickHouse-only.** FerretDB and Postgres have been removed from the stack. Every operation — auth, CRUD, groups, contracts, media, accounts — goes through ClickHouse. No MongoDB. No DocumentDB. One database, one query engine, one deployment.
 
+The `index_*` tables and `group_members_by_member` are derived copies for
+[fast indexes](../indexes.md). They are never authority.
+
 New API service identifiers and grant keys canonicalize to lowercase; ordinary
 names are 1–64 ASCII letter-first letters/digits/`-`/`_`, with reserved names and
 case-colliding grant keys rejected. This is local source enforcement, not a

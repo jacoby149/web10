@@ -16,6 +16,8 @@ export type {
   V3ContentEventRow,
   V3Document,
   V3QueryResult,
+  V3Index,
+  V3IndexSpec,
   V3Prepare,
   V3PrepareFace,
   V3FeedPost,

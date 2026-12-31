@@ -10,10 +10,14 @@ from sqlglot import ErrorLevel, exp, parse_one
 import app.exceptions as exceptions
 import app.settings as settings
 import app.v3.services.safe_query as sq
+from app.models.auth import Token
+from app.services.auth import check_admin
 from app.v3.endpoints.auth_helper import client_id_of, principal, user_or_anon
 from app.v3.endpoints.documents import _mint_hls_manifest_urls
 from app.v3.models import PrepareFace, PrepareSpec, QueryRequest
+from app.v3.models.query import DeclareIndexes, ListIndexes, RemoveIndex
 from app.v3.services import clickhouse as ch
+from app.v3.services import indexes
 
 router = APIRouter(tags=["query"])
 log = logging.getLogger(__name__)
@@ -162,6 +166,7 @@ def _prepare_face(docs: list[dict], face: PrepareFace, reader: str, readable: di
             member_key=reader,
             allowed_services=frozenset({service}),
             max_limit=max(MAX_ROWS, len(pairs)),
+            author_keys_by_service={service: sorted({author for author, _ in pairs})},
         )
         log.info("[query] canonical face read: started pairs=%d", len(pairs))
         try:
@@ -248,6 +253,39 @@ def _canonical_prepare_docs(rows: list[dict], reader: str, readable: dict[str, l
     ]
 
 
+def _current_documents(rows: list[dict], reader: str, readable: dict[str, list[str]]) -> list[dict]:
+    """``prepare.documents``: index rows name documents, and this reads them.
+
+    Same boundary as any query, narrowed to the named authors and documents. A row
+    whose document is gone or unreadable is dropped: an index is not authority.
+    """
+    if any(not isinstance(r.get(k), str) or not r[k] for r in rows for k in ("doc_id", "author_key")):
+        raise HTTPException(status_code=400, detail="prepare.documents needs doc_id and author_key on every row")
+    fields = "doc_id, author_key, posted_by, body, ref_value, tags, created_at, updated_at, ad_mode, ad_target"
+    found = {}
+    for service, groups in readable.items():
+        missing = {(r["author_key"], r["doc_id"]) for r in rows} - found.keys()
+        for chunk in (sorted(missing)[at : at + 200] for at in range(0, len(missing) if groups else 0, 200)):
+            compiled = sq.build_safe_query(
+                f"SELECT DISTINCT {fields} FROM `{service}`",
+                {service: groups},
+                member_key=reader,
+                max_limit=len(chunk) * 4,
+                identities_by_service={service: chunk},
+            )
+            try:
+                columns, values = ch.execute_query(compiled, settings={"max_execution_time": MAX_EXECUTION_TIME_S})
+            except ch.QueryExecutionError as e:
+                log.warning("[query] documents read: failed")
+                raise HTTPException(status_code=400, detail="could not read the selected documents") from e
+            for value in values:
+                doc = _serialize_row(dict(zip(columns, value)))
+                found[doc["author_key"], doc["doc_id"]] = doc
+    out = [{**r, **found[r["author_key"], r["doc_id"]]} for r in rows if (r["author_key"], r["doc_id"]) in found]
+    log.info("[query] documents read: requested=%d current=%d", len(rows), len(out))
+    return out
+
+
 def _prepare_rows(
     rows: list[dict], reader: str, prepare: PrepareSpec, readable: dict[str, list[str]], authenticated: bool = False
 ) -> list[dict]:
@@ -263,7 +301,13 @@ def _prepare_rows(
     if not rows:
         return rows
     docs = list(rows)
-    if prepare.media or prepare.ads:
+    if prepare.documents:
+        docs = _current_documents(rows, reader, readable)
+        if docs and prepare.ads:
+            docs = ch.attach_node_ads(ch.attach_pinned_ads(docs, reader), reader)
+        if docs and prepare.media:
+            docs = _mint_hls_manifest_urls(ch.resolve_media_urls_in_docs(docs), reader, authenticated)
+    elif prepare.media or prepare.ads:
         indexes = [
             i
             for i, row in enumerate(rows)
@@ -333,9 +377,16 @@ def run_query(request: Request, data: QueryRequest):
     # query is rejected before any group lookup happens.
     t2 = time.perf_counter()
     try:
-        needed = sq.query_services(data.sql, allowed, group_meta=bool(data.withGroupMeta))
+        index_tables: set[tuple[str, str]] = set()
+        needed = sq.query_services(data.sql, allowed, group_meta=bool(data.withGroupMeta), index_tables=index_tables)
+        found_indexes = {table: indexes.lookup(*table) for table in index_tables}
+        # A total names no document, so prepare.documents looks elsewhere first.
+        listed = {service for (service, _), (_, totals) in found_indexes.items() if not totals}
+        needed = sorted(needed, key=lambda service: (service not in listed, service))
     except sq.UnsafeQueryError as e:
         raise HTTPException(status_code=403, detail=str(e))
+    except indexes.IndexRefused as e:
+        raise HTTPException(status_code=e.status, detail=e.detail)
     t_parse_validate = time.perf_counter() - t2
 
     # Candidate groups: explicit `groups`, or all the reader's groups (the
@@ -405,6 +456,7 @@ def run_query(request: Request, data: QueryRequest):
         )
 
     t6 = time.perf_counter()
+    scanned: set[str] = set()
     try:
         if settings.QUERY_EVAL_NO_POLICY:
             # Line A: the no-policy baseline. Run the caller's SQL unscoped —
@@ -420,6 +472,11 @@ def run_query(request: Request, data: QueryRequest):
                 allowed_services=allowed,
                 max_limit=MAX_ROWS,
                 group_meta=group_meta,
+                index_sql={
+                    (service, name): indexes.table_sql(service, *found, readable[service], reader_principal)
+                    for (service, name), found in found_indexes.items()
+                },
+                scanned=scanned,
             )
     except sq.UnsafeQueryError as e:
         raise HTTPException(status_code=403, detail=str(e))
@@ -438,6 +495,7 @@ def run_query(request: Request, data: QueryRequest):
     )
 
     t7 = time.perf_counter()
+    stats: dict = {}
     if settings.QUERY_EVAL_STUB_EXECUTE:
         # Line C: the stubbed scan. Return a fixed N-row synthetic result
         # instead of running the compiled SQL — isolates the policy layer
@@ -451,7 +509,11 @@ def run_query(request: Request, data: QueryRequest):
         rows = [(f"stub-{i:06d}", '{"stub": true}') for i in range(n)]
     else:
         try:
-            column_names, rows = ch.execute_query(compiled, settings={"max_execution_time": MAX_EXECUTION_TIME_S})
+            column_names, rows = ch.execute_query(
+                compiled,
+                settings={"max_execution_time": MAX_EXECUTION_TIME_S},
+                **({"stats": stats} if data.explain else {}),
+            )
         except ch.QueryExecutionError as e:
             # The compiled query is structurally safe; a ClickHouse failure here
             # is the caller's SQL (a column the boundary CTE doesn't expose, a
@@ -519,4 +581,39 @@ def run_query(request: Request, data: QueryRequest):
         t_prepare * 1000,
         total_ms,
     )
+    if data.explain:
+        stats["duration_ms"] = round(duration_ms, 1)
+        stats["hints"] = [
+            f"{service} was read in full. Name its doc_id or author_key values, or use an index: "
+            + ", ".join(f"{service}.{index['name']}" for index in indexes.describe(service))
+            for service in sorted(scanned)
+        ]
+        return {"rows": out, "count": len(out), "stats": stats}
     return {"rows": out, "count": len(out)}
+
+
+def _index_request(call, *args) -> dict:
+    try:
+        return {"service": args[0], "indexes": call(*args)}
+    except indexes.IndexRefused as e:
+        raise HTTPException(status_code=e.status, detail=e.detail)
+
+
+@router.post("/indexes/declare")
+def declare_indexes(data: DeclareIndexes):
+    """Add indexes to a service (node admin). Safe to repeat."""
+    check_admin(Token(token=data.token))
+    return _index_request(indexes.declare, data.service, data.indexes, user_or_anon(data))
+
+
+@router.post("/indexes/list")
+def list_indexes(data: ListIndexes):
+    """A service's indexes and whether each is ready. Names and fields only."""
+    return _index_request(indexes.describe, data.service)
+
+
+@router.post("/indexes/remove")
+def remove_index(data: RemoveIndex):
+    """Remove a declared index and its rows (node admin). Documents are untouched."""
+    check_admin(Token(token=data.token))
+    return _index_request(indexes.remove, data.service, data.name)

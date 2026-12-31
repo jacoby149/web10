@@ -73,11 +73,11 @@ class DiscoverTests(unittest.TestCase):
         rows, _ = board()
         self.assertEqual(set(rack.board_followups(rows, "r", "t")),
                          {"reactions", "comments", "reposts", "own_posts", "views", "faces"})
-        # The app source these requests were read from; a change here means re-reading it.
+        # The app before fast indexes: the "latest 2,000" counts are gone from it now,
+        # and rack_indexed.py sends what replaced them.
         source = (Path(rack.__file__).resolve().parents[3] / "marketing/web10-social/src/components/Discover/DiscoverScreen.tsx").read_text()
-        for line in ("w.read('reactions', { groups: [discoverId], limit: 2000 })",
-                     "w.read('comments', { groups: [discoverId], limit: 2000 })", "readDiscoverFeed(sort, 50, undefined, 0,"):
-            self.assertIn(line, source)
+        self.assertIn("readDiscoverFeed(sort, 50, undefined, 0,", source)
+        self.assertNotIn("limit: 2000", source)
 
     def run_load(self, surface, respond):
         async def go():
