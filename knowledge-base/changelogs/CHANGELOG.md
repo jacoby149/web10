@@ -1,3 +1,7 @@
+6.102.4 || 30.12.2026
+fix(security): refuse `postMessage` auth-token handoff without a valid `http(s)` referrer origin (`ui/src/interfaces/Interface.tsx`).
+- Previously `goToApp` fell back to `'*'` when `document.referrer` was empty (and sent `'null'` for non-http(s) URLs like `javascript:`), exposing raw JWTs to arbitrary cross-origin openers. Now it requires a parsed `http:`/`https:` origin and refuses to post or close otherwise.
+
 6.102.1 || 30.12.2026
 chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
 - **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
