@@ -1,3 +1,11 @@
+6.104.0 || 31.12.2026
+feat(research): Discover load tests run on the rack (`research/experiments/costfn/rack_discover.py`, `RACK.md`).
+- **10,000 accounts, 16 vCPUs:** a Discover board load costs about 20 CPU-seconds, twice a feed. The node falls behind at one load a second. People and Groups keep up at two.
+- **1,000,000 accounts:** the board, People and popular Groups never load. Only newest Groups does.
+- **Found: wrong counts.** Discover counts from the latest 2,000 likes on the board, so its 50 top posts would show 0 likes instead of 261,896. Not fixed here.
+- **Largest cost:** the node-ad lookup reads every document, four times per load.
+- No web10 code changed. Fixes are queued in `parallel-execution.md`. [Results](../../research/experiments/costfn/evidence/rack-discover-20261231/RESULTS.md).
+
 6.103.0 || 31.12.2026
 feat(research): feed load tests run on the rack (`research/experiments/costfn/{rack_feed,rack_host,restore_realism}.py`, `rack.compose.yml`, `RACK.md`).
 - **Real Social feeds against ordinary web10,** with every answer checked against separate SQL. The DigitalOcean scripts are unchanged.

@@ -51,6 +51,13 @@ Datasets: the million-account set is in our MinIO
 takes under a minute: `realism_dataset.py OUT --accounts 10000 --readers 1000`,
 then `realism_validate.py` with `REALISM_CLICKHOUSE_DOCKER=1`.
 
+Discover uses the same restores. It loads the post board, People and Groups one
+at a time, then in bursts for any screen that worked:
+
+```sh
+python rack_discover.py DATASET --receipt restore.json --out discover-1 --rates 1 2
+```
+
 ## Reading the results
 
 - `correct_in_window`: correct feeds finished before the burst ended.
@@ -64,4 +71,5 @@ sustained capacity, and they are not comparable with the cloud numbers.
 
 ## Results
 
-See [31 December 2026](evidence/rack-baseline-20261231/RESULTS.md).
+- [Feed, 31 December 2026](evidence/rack-baseline-20261231/RESULTS.md)
+- [Discover, 31 December 2026](evidence/rack-discover-20261231/RESULTS.md)
