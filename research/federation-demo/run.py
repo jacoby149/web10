@@ -7,6 +7,7 @@ import os
 import secrets
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -17,6 +18,9 @@ domain_setting = os.environ.get("WEB10_DOMAIN_DEMO", "")
 if domain_setting not in ("", "0", "1"):
     raise SystemExit("WEB10_DOMAIN_DEMO must be unset, 0 or 1")
 DOMAIN_MODE = domain_setting == "1"
+MIXER_MODE = os.environ.get("WEB10_MIXER_DEMO") == "1"
+MIXER_ROOT = ROOT / "research/mixer-demo"
+BUN = "ghcr.io/jacoby149/base-bun:1-alpine"
 DOMAIN_ROOT = ROOT / "research/domain-portability-demo"
 domain_hooks = None
 if DOMAIN_MODE:
@@ -39,7 +43,7 @@ if DOMAIN_MODE:
     domain_hooks = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(domain_hooks)
 run_id = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) + f"-{os.getpid()}"
-OUT = ROOT / (".context/domain-portability-demo" if DOMAIN_MODE else ".context/federation-demo") / run_id
+OUT = ROOT / (".context/domain-portability-demo" if DOMAIN_MODE else ".context/mixer-demo" if MIXER_MODE else ".context/federation-demo") / run_id
 PROJECT = f"web10-federation-{run_id.lower()}"
 IMAGE = f"web10-federation-demo:{run_id}"
 OUT.mkdir(parents=True, mode=0o700)
@@ -77,7 +81,7 @@ revision = run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True).stdo
             "scenario_sha256": hashlib.sha256(
                 (DOMAIN_ROOT / "browser.mjs" if DOMAIN_MODE else HERE / "scenario.py").read_bytes()
             ).hexdigest(),
-            "mode": "domain-portability" if DOMAIN_MODE else "federation-iam",
+            "mode": "domain-portability" if DOMAIN_MODE else "server-mixer" if MIXER_MODE else "federation-iam",
         }
     )
 )
@@ -159,7 +163,7 @@ with (
             f"events {{}}\nhttp {{ log_format receipt '$request_method $uri $status'; access_log /tmp/certify.log receipt; server {{ listen 443 ssl; ssl_certificate /tls/{node}.crt; ssl_certificate_key /tls/{node}.key; location / {{ proxy_pass http://api-{node}:80; }} }} }}\n"
         )
         services[f"db-{node}"] = {
-            "image": "ghcr.io/jacoby149/base-clickhouse:24.8",
+            "image": "ghcr.io/jacoby149/base-clickhouse:26.10.4.207" if MIXER_MODE else "ghcr.io/jacoby149/base-clickhouse:24.8",
             "environment": {
                 "CLICKHOUSE_DB": "web10",
                 "CLICKHOUSE_USER": "demo",
@@ -185,7 +189,7 @@ with (
                 "--port",
                 "80",
             ],
-            "volumes": [f"{private / 'ca.crt'}:/tls/ca.crt:ro", f"{HERE}:/demo:ro"],
+            "volumes": [f"{private / 'ca.crt'}:/tls/ca.crt:ro", f"{MIXER_ROOT if MIXER_MODE else HERE}:/demo:ro"],
             "environment": {
                 "PROVIDER": host,
                 "PRIVATE_KEY": secrets.token_urlsafe(48),
@@ -322,6 +326,11 @@ with (
                 time.sleep(1)
         if DOMAIN_MODE:
             domain_hooks.execute(dc, docker, private, OUT, ROOT)
+        elif MIXER_MODE:
+            sys.path.insert(0, str(MIXER_ROOT))
+            import mixer
+
+            mixer.execute(dc, docker, PROJECT, private, OUT, BUN)
         else:
             result = subprocess.run(
                 compose + ["exec", "-T", "api-b", "/web10/.venv/bin/python", "/demo/scenario.py"],

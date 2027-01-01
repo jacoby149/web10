@@ -1,3 +1,9 @@
+6.110.5 || 01.01.2027
+docs(research): **tenth paper draft in PVLDB format** ([PDF](../../research/tenth-draft/main.pdf), [notes](../../research/tenth-draft/README.md)), restoring the Solid / AT Protocol / Mastodon comparisons and adding the server mixer.
+- Uses the official PVLDB single-blind template (12 pages total, references starting on page 11), with the live ranking/mixer controls screenshot, share-bound claim, and the ninth draft's million-account and replica-test results.
+- Includes the WIP two-node mixer test harness (`research/mixer-demo/` and the `WEB10_MIXER_DEMO=1` flag in `research/federation-demo/run.py`). Not yet passing end to end — an initial run failed its cursor-resume equality check, noted honestly in §11.9 and queued for the next PR.
+- No product code changed.
+
 6.110.4 || 01.01.2027
 docs(ops): **record the 6.110.1 deploys** to production and the TorahAnytime demo ([server log](../../ubuntu-deployment/OPS-LOG.md), [demo log](../../whitelabel-demo/OPS-LOG.md)).
 - Both kept their row counts. Production's fast lists are all ready; the demo's Social lists start when an admin opens it.

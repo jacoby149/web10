@@ -1,0 +1,1271 @@
+% DRAFT V10, for PVLDB. Build: tectonic main.tex
+\documentclass[sigconf, nonacm]{acmart}
+\usepackage{pvldb}
+\renewcommand\vldbdoi{XX.XX/XXX.XX}
+\renewcommand\vldbpages{XXX-XXX}
+\renewcommand\vldbavailabilityurl{https://github.com/jacoby149/web10}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{positioning,arrows.meta,fit,calc}
+\setlength{\emergencystretch}{2em}
+\newcommand{\sys}{web10}
+\newcommand{\evidence}[2]{\href{https://github.com/jacoby149/web10/tree/ae27a2f31882dffd2d28c2734a06572c1b8048dd/#1}{#2}}
+\newcommand{\rack}[2]{\evidence{research/experiments/costfn/evidence/#1}{#2}}
+\newtheorem{claim}{Claim}
+\definecolor{old}{HTML}{C2703D}
+\definecolor{new}{HTML}{1F7A5C}
+\definecolor{gate}{HTML}{6246A8}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,columns=fullflexible,
+  frame=single,framesep=4pt,rulecolor=\color{gray!50},backgroundcolor=\color{gray!6}}
+\pgfplotsset{every axis/.append style={font=\footnotesize,axis lines=left,
+  ymajorgrids,grid style={gray!20},tick align=outside,legend style={draw=none,fill=none}}}
+\title{Your Data, Your Rules: Composing Applications and Communities over User-Controlled Data}
+\author{Jacob Hoffman}
+\affiliation{\institution{Independent}\country{}}
+\tikzset{>=Stealth,
+  card/.style={draw=gray!65,rounded corners=2pt,align=center,inner sep=4pt,font=\footnotesize},
+  own/.style={card,draw=old,fill=old!9},
+  given/.style={card,draw=new,fill=new!8},
+  guard/.style={card,draw=gate,fill=gate!7}}
+\begin{document}
+\begin{abstract}
+People should be able to keep their data in one place, decide who and what may
+use it, and still have applications that are fast and communities that connect.
+Existing systems give up one of these. Personal data stores make every view
+across people a distributed query. Social protocols make every new kind of view
+a new backend. \textbf{\sys} is a deployed system that keeps all three, by
+letting many people's data share one columnar store behind a boundary that each
+person controls.
+
+Applications send SQL over services they name themselves. The node restricts
+every table to what the reader may see before anything is joined or counted. A
+social network, a file drive, a writing tool, games and worksheets run on one
+node this way and use each other's data without backends of their own. Across
+nodes, a reader sets how much of a page each community supplies. We show that no
+node can take more than its share by inflating its own numbers.
+
+Generality had a price: with a million accounts on one server, no feed ever
+loaded. We remove it with indexes, totals and rankings that applications
+declare and the same boundary protects, and prove that a popular kind of
+freshness decay is exactly the merge of two stored lists. One 16-thread server
+with a 2014 processor now holds a million accounts and 1.6 billion views, loads a
+feed in about half a second, and serves every screen and write together at five
+feeds per second with every answer checked.
+\end{abstract}
+\maketitle
+\vldbtopmatter
+
+\section{Introduction}
+\label{sec:intro}
+
+A creator can download every post they ever made and still lose what made the
+posts valuable: who follows them, who belongs to their groups, and who they
+allowed to read what. A person who joins a second application starts again with
+an empty profile. A member of two communities on two servers reads two feeds.
+Owning data should mean more than holding an export file. It should mean that
+every application a person trusts can compute over it, under rules that person
+sets.
+
+Three properties make that useful, and systems tend to provide two.
+
+\textbf{Control without isolation.} Solid~\cite{solid2016,solid-protocol2024}
+gives each person a pod with its own access rules. A view across people must then
+visit many pods, or depend on an index that someone else builds and that has to
+respect every pod's rules.
+
+\textbf{New applications without new backends.} AT
+Protocol~\cite{kleppmann2024} lets anyone define new kinds of record. An
+application whose view no existing service provides must copy records from the
+network, store them, and serve queries itself~\cite{at-statusphere}. Mastodon's
+interface offers social operations, and an application with other data brings its
+own server~\cite{mastodon-rest}.
+
+\textbf{Connected communities without one ranking.} Federated servers exchange
+posts, and the reader gets whatever the merged timeline produces. A large, loud
+server drowns a small one. The reader cannot ask for a tenth of the page from one
+community and the rest from another.
+
+\sys{} is a deployed system that provides all three. A node keeps many people's
+documents in one columnar store, ClickHouse~\cite{clickhouse2024}. Access is
+data: a grant is a row that its owner can add or remove. An application names its
+own services, such as \texttt{posts} or \texttt{scores}, and sends SQL over them.
+The node has no feed endpoint and no posts table. It replaces each service name
+with the rows this reader may see, and runs the result. Readers who belong to
+several nodes combine them in the client, with a fader for each.
+
+This generality was safe and, at scale, useless. With 1,000,000 accounts on a
+16-thread server, no feed finished, even alone on an idle machine. Each query read
+about 170 million rows to show 20 posts. The usual repair is a feed service, which
+would have served one application and ended the experiment. Instead we asked what
+feeds, leaderboards, shops and notes have in common. Each asks small questions:
+what is new in these groups, what points at this, how many, which are best.
+Applications now declare those questions, and the node keeps the answers behind
+the same boundary.
+
+This paper makes five contributions.
+\begin{enumerate}[leftmargin=*,nosep]
+\item \textbf{A shared store with user-controlled composition}
+(\S\ref{sec:model}--\S\ref{sec:compare}). Seven kinds of application share one
+node and each other's data. We show what each would need on Solid, AT Protocol and
+Mastodon.
+\item \textbf{A server mixer} (\S\ref{sec:mixer}). The reader sets each
+community's share of a page. We bound the error, and show that a node cannot
+enlarge its share by lying about its own popularity.
+\item \textbf{Declared, permission-bounded indexes}
+(\S\ref{sec:index}, \S\ref{sec:refresh}). Any application can index its JSON, keep
+totals and search words. We show why the highest version is right when refreshes
+overlap, without transactions.
+\item \textbf{Tunable rankings that stay sorted} (\S\ref{sec:rank}). A capped
+freshness decay is the exact merge of two time-independent lists.
+\item \textbf{An evaluation that includes the failures} (\S\ref{sec:eval}). One
+server, one million accounts, 1.6 billion views, every page compared with an
+independent answer, and a replication experiment that breaks the permission check.
+\end{enumerate}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[font=\footnotesize,>=Stealth,
+  box/.style={draw=gray!70,rounded corners=2pt,align=left,inner sep=5pt},
+  tab/.style={draw=new,fill=new!7,rounded corners=2pt,align=left,inner sep=5pt}]
+\node[box,text width=36mm] (app) {\textbf{Any application}\\ its own SQL over its own services, its own ranking formula};
+\node[box,draw=gate,fill=gate!6,text width=50mm,right=17mm of app] (gate) {\textbf{1. The boundary}\\ parse, find every table, resolve the groups this reader may read, replace each name with an authorized relation};
+\node[box,draw=gate,fill=gate!6,text width=36mm,right=17mm of gate] (prep) {\textbf{3. Fetch the winners}\\ current bodies by key, with access checked again};
+\node[tab,text width=50mm,below=10mm of gate] (idx) {\textbf{2. Derived, can be rebuilt}\\ entries, totals, words, rankings, memberships, group sizes};
+\node[tab,text width=36mm,below=10mm of prep] (orig) {\textbf{Originals, the only authority}\\ documents, attachments, members, roles};
+\draw[->] (app) -- node[above]{SQL, token} (gate);
+\draw[->] (gate) -- node[right]{small reads} (idx);
+\draw[->] (gate) -- node[above]{keys} (prep);
+\draw[->] (prep) -- (orig);
+\draw[->,densely dashed] (orig) -- node[above]{refresh} (idx);
+\draw[->] (app.south) |- node[pos=0.75,below]{declare indexes (admin)} (idx.west);
+\end{tikzpicture}
+\caption{Reading through an index. The node knows services, keys and groups, not feeds.}
+\label{fig:arch}
+\end{figure*}
+
+\section{Access is data}
+\label{sec:model}
+
+\textbf{Documents.} A document has an author, an identifier, a service name, a
+JSON body, tags and an optional reference to another document. A post and a
+game score differ only in their service name and in the body shape their
+applications agreed on. All of them live in one table, \texttt{documents},
+sorted by author and identifier.
+
+\textbf{Groups.} A document becomes visible to others by being attached to
+groups. Attachments are rows in \texttt{doc\_groups}. A group has roles, and a
+role maps services to operations: for example, \texttt{posts: readAll, create}.
+Membership is a row that gives a principal a role. Following someone is joining
+their followers group. Two reserved principals, \texttt{anyone} and
+\texttt{authenticated}, hold roles like any member, so making a group public is
+adding one row and not setting a flag elsewhere.
+
+\textbf{The readable set.} Let $G_s(p)$ be the groups in which principal $p$
+may read service $s$: those where $p$ is an active member, or where a class that
+includes $p$ holds \texttt{readAll} on $s$. Let $X(p)$ be the documents excluded
+for $p$ by blocks, paused sharing, hidden posts and node bans. Then
+\begin{equation}
+R_s(p)=\{(d,g) : d\in s,\ g\in G_s(p),\ d \text{ attached to } g\}\setminus X(p).
+\label{eq:readable}
+\end{equation}
+An application adds a second, separate gate. It may use a service only if the
+person approved it, in the manner of OAuth~\cite{oauth2012}. Approval does not
+widen $R_s(p)$.
+
+\textbf{Versions.} Updates append a newer version, and deletions append a
+tombstone. A reader ranks the full history of a key and only then discards
+tombstones. Discarding them first would bring back the version a deletion was
+meant to hide, which for a membership row means restoring revoked access.
+
+The operator of a node can read what it hosts. Search, ranking and moderation
+need plaintext. \sys{} gives people control over other users and over
+applications, not secrecy from the operator they chose.
+
+\section{The boundary}
+\label{sec:boundary}
+
+Filtering a query's output does not protect its input. Consider
+\begin{lstlisting}[language=SQL]
+SELECT author_key, count(*) FROM comments
+GROUP BY author_key
+\end{lstlisting}
+By the time a filter sees this result, hidden comments have already been
+counted. Access has to restrict what the query reads.
+
+The node therefore never runs the submitted string. It parses the SQL into a
+syntax tree, accepts only a read-only statement shape, and visits every table
+reference, including those in subqueries and common table expressions. Raw node
+tables, table functions and services the application was not granted are
+rejected. Each remaining name $s$ is bound to a relation that computes $R_s(p)$
+from equation~\eqref{eq:readable}. The node emits SQL from the tree, parses it
+again to confirm that it is one statement, and runs that.
+
+For the query above and a reader with two readable groups, the engine receives,
+in simplified form:
+\begin{lstlisting}[language=SQL]
+WITH comments AS (
+  SELECT d.*, g.group_id
+  FROM (/* newest version of each comment,
+           tombstones dropped last */) d
+  JOIN (/* newest version of each attachment */) g
+    ON g.doc_id = d.doc_id
+  WHERE g.group_id IN ('club-a', 'followers-b')
+    AND /* not blocked, paused, hidden, banned */)
+SELECT author_key, count(*) FROM comments
+GROUP BY author_key
+\end{lstlisting}
+The application's text survives below the definition, and the name it used now
+means something narrower than it could have asked for.
+
+It follows that any composition is safe if each input is. Joins, aggregates and
+rankings see only rows in some $R_s(p)$. An empty readable set gives an empty
+table. This is query modification, an old idea~\cite{stonebraker1974,rizvi2004}.
+What differs is who holds the pen: the policies are rows that end users edit,
+and the queries come from applications the node's operator did not write.
+
+\textbf{Resolving $G_s(p)$ must be cheap.} An early version asked about each
+group separately. In one historical trial on a four-vCPU host with 1,000
+candidate groups, the median request took 7.64\,s. Three batched lookups brought
+it to 363\,ms, while a one-group request became slower, from 9.5 to 25.4\,ms of
+resolution time
+(\evidence{research/experiments/costfn}{receipt}). That fixed the permission
+check. It did nothing for the query behind it.
+
+\section{Where does the join happen?}
+\label{sec:compare}
+
+Take one concrete page: a game's leaderboard that shows each player's score beside
+the name and picture they chose in a social application, leaving out anyone who
+has not shared theirs. The data comes from two applications and many people, and
+each person has their own rules. Every architecture must do this join somewhere.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+% Solid
+\node[font=\small\bfseries] (t1) {Solid: the application joins};
+\node[own,below=2mm of t1,text width=50mm] (sa) {\textbf{The game}\\fetch, check, join, sort, page};
+\node[card,below left=13mm and -14mm of sa,text width=10mm] (p1) {pod\\Ana};
+\node[card,right=2.5mm of p1,text width=10mm] (p2) {pod\\Ben};
+\node[card,right=2.5mm of p2,text width=10mm] (p3) {pod\\Chloe};
+\node[card,right=2.5mm of p3,text width=10mm] (p4) {pod\\\ldots};
+\foreach \p in {p1,p2,p3,p4}{\draw[<->,gray!80] (sa) -- (\p);}
+\node[own,below=5mm of $(p2.south)!0.5!(p3.south)$,text width=50mm] (si) {or an added index that copies pods\\and must honor every pod's rules};
+% AT
+\node[font=\small\bfseries,right=23mm of t1] (t2) {AT Protocol: a new backend joins};
+\node[own,below=2mm of t2,text width=50mm] (aa) {\textbf{The game}};
+\node[own,below=4.5mm of aa,text width=50mm] (a3) {serve queries over the copy};
+\node[own,below=2.5mm of a3,text width=50mm] (a2) {store it: engine, schema, indexes};
+\node[own,below=2.5mm of a2,text width=50mm] (a1) {copy records: create, update, delete};
+\node[card,below=4.5mm of a1,text width=50mm] (ar) {people's repositories};
+\draw[->] (ar)--(a1);\draw[->] (a1)--(a2);\draw[->] (a2)--(a3);\draw[->] (a3)--(aa);
+% web10
+\node[font=\small\bfseries,right=17mm of t2] (t3) {\sys{}: the node joins};
+\node[own,below=2mm of t3,text width=50mm] (wa) {\textbf{The game}: one SQL query};
+\node[guard,below=8.5mm of wa,text width=50mm] (w1) {the boundary: only rows this reader may see};
+\node[given,below=4mm of w1,text width=50mm] (w2) {scores, profiles, posts, files:\\one store, with declared indexes};
+\draw[->] ([xshift=-8mm]wa.south) -- node[left,font=\scriptsize]{SQL, token} ([xshift=-8mm]w1.north);
+\draw[<-] ([xshift=8mm]wa.south) -- node[right,font=\scriptsize]{rows} ([xshift=8mm]w1.north);
+\draw[<->] (w1)--(w2);
+\end{tikzpicture}
+\caption{The same leaderboard on three architectures. Orange is what the
+application's developer builds and runs; green and violet are supplied by the node.}
+\label{fig:compare}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{What the interfaces provide for a new application. ``Yes'' means that it
+comes with the system. These are properties of the designs, not measurements.}
+\label{tab:compare}
+\footnotesize\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lllll}
+\toprule
+& Solid & AT Protocol & Mastodon & \sys{} \\
+\midrule
+New kinds of data & yes & yes, as record types & in the app's own server & yes, as services \\
+Private data with per-person rules & yes, per resource & public repositories & per post & yes, per group and service \\
+Query across many people & visit pods or add an index & existing service or build one & fixed social operations & yes, application SQL \\
+New indexes and rankings & in the added index & in the built service & no & declared by the application \\
+Reuse another application's data & yes & yes & social data & yes, in the same query \\
+Reader sets each server's share & no & feeds are chosen whole & no & yes \\
+What the developer operates & the index, if any & the service, if built & a server & nothing \\
+What people give up & fast views across people & custom views without a service & custom views & isolation from the node's other users \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Figure~\ref{fig:compare} draws three answers. \textbf{In Solid}, data stays in
+pods. The application visits each player's pod, which makes latency follow the
+number of people, or it relies on an index outside the pods. That index can be
+built, and it then has to learn and enforce what every pod would have said.
+\textbf{In AT Protocol}, public records flow through the network. If an existing
+service already answers the query, the application uses it. Otherwise its
+developer writes the three parts shown: a process that follows record changes, a
+database with a schema and indexes, and a server. The protocol's own tutorial
+application does this with a synchronization tool, SQLite and a web
+server~\cite{at-statusphere}. \textbf{In \sys{}}, both services are already in one
+store, under the rules their owners set, and the developer writes the query.
+Mastodon's interface supplies profiles and posts but no place for scores, so the
+game runs a server for them.
+
+Table~\ref{tab:compare} sets out the trade. \sys{} is not free: people on a node
+share its capacity and trust its operator, where a pod can have an operator of its
+own. What they get is that a small developer can build something that works across
+everyone who agreed, with nothing to run.
+
+\section{Indexes any application can declare}
+\label{sec:index}
+
+\subsection{What the node was doing}
+
+A service name expands to the current version of its documents joined to their
+current attachments. The store is sorted by author, and a feed asks by group and
+time. Nothing lets the engine skip, so each reference to \texttt{posts} ranks
+history across the node. A feed refers to services several times: the page
+itself, its reactions, its comments, its views. At 10,000 accounts the page
+query alone read 9.0 million rows, about five times the size of both tables.
+
+\subsection{Declaring a question}
+
+Every document is indexed with no setup in three ways: newest first in each
+group, by tag, and by the document it points at. An application adds its own:
+\begin{lstlisting}
+declareIndexes('reviews', {
+  by_product: { by: ['product_id','verdict'],
+                sum: 'stars' },
+  words:      { text: ['title','text'] } })
+\end{lstlisting}
+The first line yields two tables. \texttt{reviews.by\_product} has one row per
+review with its keys. \texttt{reviews.by\_product\_totals} has one row per
+product and verdict with a count and a sum. The second yields a table with the
+words of each review. Applications query them like any service:
+\begin{lstlisting}[language=SQL]
+SELECT doc_id, author_key, group_id
+FROM posts.newest ORDER BY newest_first LIMIT 20
+\end{lstlisting}
+Because an index adds work to every later write of a service, the node's
+administrator makes the declaration. A node holds at most 64, and a service 8.
+An index that is still being built refuses queries with a distinct error, and
+the client library falls back to the plain query. Nothing waits for a build.
+
+The node does not rewrite queries behind an application's back. It reports how
+many rows a query read and which table would have helped.
+
+\subsection{The same boundary, twice}
+\label{sec:twice}
+
+All entries share one physical table, sorted by service, index, group, keys and
+reverse time. An index name binds to a relation over it in the same step that
+binds a service name, with the same group list and the same exclusions. Group
+comes before the keys in the sort order, so the access filter is also the seek:
+\emph{the permission check and the efficient path are the same prefix.}
+
+A complete leaderboard read shows the parts together. The application asks for
+the best scores on one board:
+\begin{lstlisting}[language=SQL]
+SELECT doc_id, author_key, group_id
+FROM scores.best WHERE knobs = '{"points":1}'
+ORDER BY rank LIMIT 50
+\end{lstlisting}
+The node confirms that the application may use \texttt{scores}, resolves which
+requested groups this reader may read, and binds \texttt{scores.best} to the rows
+of one ranking in those groups. The engine opens the sorted table at that group
+and setting and stops after about fifty rows. The node then fetches those fifty
+documents by key. Nothing in this path depends on how many games, players or
+posts the node holds, except through the depth of a sorted table.
+
+Index rows carry no body. An application picks its winners from the index and
+asks the node to attach documents to them. That step reads the originals by
+primary key and evaluates access again. An entry that outlived its document, or
+its attachment, loses its row here. A stale index can therefore cost a page an
+item; it cannot put a withdrawn body on the page. Word tables are the
+exception, since they hold text. They rely on the refresh in
+\S\ref{sec:refresh}, and a refresh that fails leaves old words searchable until
+the next repair sweep, which runs every five minutes.
+
+\textbf{Totals are weaker, on purpose.} A total is stored per group. It is shown
+only to those who can read that group, but it is the same number for all of
+them. A like by someone who blocked the reader still counts, and so does a
+comment that a moderator hid. Exact per-reader totals would need one counter per
+reader. An application that needs them counts the entry rows, which do respect
+every exclusion.
+
+\subsection{Three more derived tables}
+
+\textbf{Memberships by person.} ``Which groups am I in'' used to rank every
+membership on the node. A copy sorted by member answers it with one seek.
+\textbf{Group sizes.} A count per group and role lets directories sort by size.
+It may lag by seconds. Whether a reader may see a group is never read from it.
+\textbf{View totals.} Each document keeps its number of deliveries and a sketch
+of its distinct readers. Reach is exact for small documents and within about 1\%
+for large ones.
+
+\subsection{Smaller blocks}
+
+ClickHouse reads a table in blocks of rows, 8,192 by default, which suits scans.
+Fetching the 50 documents of a page by key read 2.8 million rows. We set blocks
+of 256 rows on the two largest original tables. An existing node rebuilds
+them while it serves, by copying, catching up and swapping
+(\S\ref{sec:ev-steps}).
+
+\section{Keeping derived rows right}
+\label{sec:refresh}
+
+ClickHouse offers no transactions across these tables. Two people can like the
+same post in the same millisecond, and an edit can overlap a deletion. The
+node's rule is never to apply a change to a derived row. It re-derives.
+
+\subsection{The protocol}
+
+After a write to document $d$ or its attachments is durable, the node runs:
+\begin{enumerate}[leftmargin=*,nosep]
+\item Read the database clock. Call it $v$. Append the stamp $(d,v)$.
+\item From the originals, compute the rows $d$ should have now.
+\item Write them with version $v$. Write a tombstone with version $v$ for every
+existing row of $d$ that is not among them.
+\item For each key whose total may have changed, read the clock again, recount
+the key from its entries, and write the total with that version.
+\item If $d$ now has a stamp later than $v$, start again.
+\end{enumerate}
+For every row key, the highest version wins.
+
+\begin{claim}
+Assume one server whose clock does not run backwards, distinct versions, and
+reads that see every earlier completed write. When all refreshes of $d$ have
+finished, the live entries of $d$ equal those derived from its final state.
+\end{claim}
+\begin{proof}
+Let $r$ be the refresh pass with the highest version $v$. For any write $w$ to
+$d$, the refresh that followed $w$ took its first version after $w$ was durable,
+and that version is at most $v$. So $r$ read the originals after every write,
+and the rows it derived are the final ones. They carry the highest version and
+win. It remains to exclude an extra live row from another pass $q$, with
+version $u<v$. If $q$ wrote the row before $r$ looked for existing rows, $r$ put
+a tombstone on it. Otherwise $q$ wrote it after $r$ had looked, and $r$ had
+stamped before looking. Then $q$'s final check, which comes after its own
+write, sees the stamp $v>u$ and $q$ starts again with a version above $v$,
+contradicting the choice of $r$.
+\end{proof}
+
+The number of restarts is bounded in practice. A document that keeps changing
+leaves the loop after a few passes, and the sweep described below finishes it.
+
+Totals follow in the same way. A recount takes its version after the rows that
+prompted it were saved, so the recount with the highest version has seen every
+row saved before any other recount began. Recounting also makes retries safe: a
+repeated refresh yields the same number, whereas a repeated increment would not.
+
+The price is that a recount reads all rows of its key. For a post with 23,514
+likes this was not measurably slower than for one with 14
+(\S\ref{sec:ev-write}). For a post with millions it would be.
+
+\subsection{Failure, repair and first build}
+
+A refresh that fails does not fail the write. The document is saved, and a sweep
+every five minutes refreshes everything that changed recently. The same
+statement, applied to many documents, builds an index the first time. A build
+notes when it began, covers old documents in bounded slices, then refreshes what
+was written meanwhile before it reports that it is ready. Derived tables can be
+dropped and rebuilt at any time, since only the originals have authority.
+
+A test in continuous integration runs random creates, edits, regroupings and
+deletions, some at once, against a real server. It then compares every entry and
+total with a recount written separately from the product's SQL.
+
+\section{Rankings that stay sorted}
+\label{sec:rank}
+
+Discovery pages rank. In the social application a person tunes three knobs,
+for recency, likes and comments, and the page reorders. Scoring every post for
+each visitor cost 3.9 CPU-seconds. The score also depended on the current time,
+so yesterday's order was not today's.
+
+\subsection{The formula may not know the time}
+
+An application declares a ranking as text, with the settings it offers:
+\begin{lstlisting}
+hot: { groups: [board],
+  inputs: { orders: {total:'orders.by_product'},
+            stars:  {total:'reviews.by_product',
+                     value:'total'} },
+  settings: [{popular:1, fresh:0},
+             {popular:1, fresh:0.1}],
+  score: 'popular * ln(1 + orders + stars)
+          + fresh * posted' }
+\end{lstlisting}
+The formula may use totals, knobs, the time of posting, arithmetic and a short
+list of functions. It cannot read the clock. The node rebuilds the expression
+from those parts and refuses anything else. It runs the formula itself, since a
+score sent by a browser could be forged.
+
+Exponential decay fits this rule. A post with quality $m$ and age
+$a=t-\mathit{posted}$ has score $m\,e^{-Fa}$ at time $t$. Its logarithm is
+$\ln m + F\,\mathit{posted} - F\,t$, and the last term is equal for all posts. So
+$\ln m+F\,\mathit{posted}$ gives the same order forever. Cormode et
+al.~\cite{cormode2009} call this forward decay. The node stores one small row per
+post and setting, sorted by group, setting and score. A page is the first rows
+of a range.
+
+\subsection{Decay that stops}
+
+The social application's formula was older than this design, and its order had
+to survive it. There, freshness falls as $e^{-a}$, with $a$ in days, until it
+reaches a floor $\phi=0.05$ after about three days, and then stays. An old
+favorite can hold its place. With quality $A$ on a log scale and freshness weight
+$F\ge 0$, the score is
+\begin{equation}
+S(t)=A+F\max(-a,\ \ln\phi).
+\label{eq:floor}
+\end{equation}
+No stored number orders this correctly, because each post stops ageing at a
+different moment. Two stored numbers do.
+
+\begin{claim}
+Let $L_1$ be all posts sorted by $A+F\,\mathit{posted}$, and $L_2$ all posts
+sorted by $A$. At any time $t$, the top $k$ posts by $S(t)$ are the top $k$, by
+$S(t)$, of the first $k$ posts of $L_1$ and the first $k$ of $L_2$ together.
+\end{claim}
+\begin{proof}
+Since $F\ge0$, $S=\max(f_1,f_2)$ with $f_1=A+F\,\mathit{posted}-F\,t$ and
+$f_2=A+F\ln\phi$. At a fixed $t$ these differ from the sort keys of $L_1$ and
+$L_2$ by constants, so each list is in the order of its $f_i$. Suppose post $x$
+is in neither prefix, and let $S(x)=f_i(x)$. The $k$ posts at the front of $L_i$
+have $f_i\ge f_i(x)$, hence $S\ge S(x)$. So $k$ other posts rank at least as high
+as $x$, and some top $k$ omits it. Ties are broken by posting time in both the
+lists and the merge.
+\end{proof}
+
+Figure~\ref{fig:twolists} shows one post on both lists. The argument uses only
+that the score is a maximum of terms that each keep a fixed order, so it extends
+to any number of stages. It resembles threshold algorithms for merging ranked
+lists~\cite{fagin2003}, in the easy case where a maximum needs no further
+probing. The second list does not depend on $F$, so all recency settings share
+it. The application's three knobs have six positions each. Of 216 settings, many
+rank alike, and 164 lists serve them all.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=4.5cm,xlabel={Age of the post (days)},
+  ylabel={Score, log scale},xmin=0,xmax=6,ymin=-6.5,ymax=0.6,legend pos=south west]
+\addplot[old,densely dashed,thick,domain=0:6]{-x};
+\addlegendentry{fresh list: never stops ageing}
+\addplot[gate,dotted,very thick,domain=0:6]{-2.9957};
+\addlegendentry{all-time list: never ages}
+\addplot[new,very thick,domain=0:2.9957]{-x};
+\addplot[new,very thick,domain=2.9957:6,forget plot]{-2.9957};
+\addlegendentry{the real score: the higher of the two}
+\end{axis}
+\end{tikzpicture}
+\caption{Freshness that stops falling is the maximum of two fixed orders.}
+\label{fig:twolists}
+\end{figure}
+
+\subsection{Maintenance}
+
+A like changes someone else's post, and with it up to 164 rows. The person who
+likes does not wait for that. A worker collects what changed every few seconds
+and ranks each document once, however many likes arrived. Before it writes, it
+saves the new inputs marked as unfinished. It then writes the new rows, removes
+the old ones, which it can compute from the old inputs, and clears the mark. A
+crash at any step leaves a mark for the next pass to finish. Counts on the page
+are current. A position can lag by seconds.
+
+\section{Mixing communities}
+\label{sec:mixer}
+
+People belong to more than one community, and communities want their own servers,
+names and rules. The question is what a reader sees when they follow people on
+several. Merging everything by score has two faults. Scores are not comparable: a
+post with 50 likes may be the best of the year on one node and ordinary on another,
+so the busiest node takes the page. And they are not trustworthy: each node counts
+its own likes, so a node that lies is rewarded.
+
+\sys{} lets the reader decide. Each server has a fader from 0 to 100
+(Figure~\ref{fig:mixer}). A reader can take most of a page from home and a tenth
+from a community they want to keep in view, or silence one for a week without
+unfollowing anyone. The faders work for posts, video, short video, music, and for
+the directories of people and groups.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[node distance=3mm]
+\node[given,text width=17mm] (n1) {\textbf{Home}\\own ranking};
+\node[given,below=of n1,text width=17mm] (n2) {\textbf{Music}\\own ranking};
+\node[given,below=of n2,text width=17mm] (n3) {\textbf{Town}\\own ranking};
+\foreach \n/\w/\l in {n1/14/70,n2/4/20,n3/2/10}{
+  \draw[gray!60,line width=2.2pt,line cap=round] ($(\n.east)+(4mm,0)$) -- ++(20mm,0);
+  \draw[new,line width=2.2pt,line cap=round] ($(\n.east)+(4mm,0)$) -- ++(\w mm,0);
+  \node[circle,draw=new,fill=white,inner sep=1.6pt] at ($(\n.east)+(4mm+\w mm,0)$) {};
+  \node[font=\scriptsize,anchor=west] at ($(\n.east)+(25mm,0)$) {\l};}
+\node[card,right=36mm of n2,text width=17mm] (page) {\textbf{One page}\\20 posts:\\14, 4, 2};
+\foreach \n in {n1,n2,n3}{\draw[->,gray!80] ($(\n.east)+(30.5mm,0)$) -- (page);}
+\end{tikzpicture}
+\\[3mm]
+\includegraphics[width=\columnwidth]{figs/controls.png}
+\caption{Top: the reader sets the shares, and each node ranks only its own posts.
+Bottom: the controls in the deployed application, with one server connected.}
+\label{fig:mixer}
+\end{figure}
+
+\textbf{Method.} The client sends the same query, with the reader's token, to each
+chosen node. Each node applies its own rules and returns its best posts in order.
+The client fills the page seat by seat. For every seat each source with weight
+$w_i$ gains credit $w_i$, the source with the most credit supplies its next post,
+and that source pays $W=\sum_i w_i$. Credits carry over to the next page. This is
+smooth weighted round-robin, long used to balance requests between servers; here
+it divides a reader's attention.
+
+\begin{claim}
+Let $k$ sources with fixed weights always have a next post, and let $c_i(n)$ be
+how many of the first $n$ posts come from source $i$. At the end of every page,
+\[ c_i(n) < n\,\frac{w_i}{W} + 1 \quad\text{and}\quad c_i(n) > n\,\frac{w_i}{W}-(k-1). \]
+\end{claim}
+\begin{proof}
+After $n$ seats the credit of $i$ is $e_i = n\,w_i - c_i(n)\,W$, and all credits
+sum to zero. At each seat the credits, after the gains, sum to $W>0$, so the
+largest is positive, and after paying $W$ it exceeds $-W$. Other credits only
+grow. So $e_i>-W$ always, which is the first bound. Because the credits sum to
+zero, $e_i=-\sum_{j\ne i}e_j<(k-1)W$, which is the second.
+\end{proof}
+
+With two servers the share is therefore never off by a whole post, after the first
+page or the hundredth, and a server at 1\% appears once in about a hundred posts
+and is not rounded away.
+
+\textbf{A node cannot buy attention with false numbers.} The bound does not mention
+scores. A node that multiplies its likes by a thousand changes the order of its own
+posts and nothing else. Its share is set by the reader, who can see where each post
+came from and turn the fader down.
+
+\textbf{Failure.} Each source keeps its own position. If a node is unreachable or
+refuses the reader, its seats go to the others, the page says so, and its position
+does not move, so nothing is skipped when it returns. A refused token is never
+retried anonymously. Adding a server to the list does not send it anything; the
+reader approves each address before their token goes there.
+
+\section{More than one node}
+\label{sec:nodes}
+
+A node is run by someone, and people will want to use groups on nodes they did
+not choose, or to change operators. Two questions have to stay separate: who is
+this, and what may they do here?
+
+\textbf{Identity travels. Access does not.} A principal is named by provider and
+username. When a node receives a token from elsewhere, it asks the issuing node
+over HTTPS whether the token is genuine, and remembers a positive answer until
+the token expires. The answer grants nothing. The serving node evaluates
+$R_s(p)$ over its own rows on every request, so removing a foreign member takes
+effect on the next read even though their token is still valid. Email works in a
+similar way: a receiving server can verify where a message came from and still
+decide what to do with it.
+
+Certification reads the issuing node, and never its database. The mixer of
+\S\ref{sec:mixer} rests on this: every node that supplies part of a page has
+checked the reader against its own rules.
+
+\textbf{An address that outlives an account.} A follow that names an account dies
+with it. In our prototype a creator publishes a DNS record that names their
+current node and username, the node checks that the record points back at the
+account, and the reader's follow stores only the domain. Changing operators means
+changing the record. The old operator can neither prevent the move nor see it
+coming. Only public discovery moves in this way. Private grants belong to the node
+that holds the data and have to be made again.
+
+\section{More than one server}
+\label{sec:replicas}
+
+When each query is small, more servers mean more readers, which was not true
+when no query could finish. A managed ClickHouse service offers replicas behind
+one address, and the node already takes its database address from configuration.
+It is tempting to stop there.
+
+Replication is asynchronous, and both the access model and
+\S\ref{sec:refresh} assume a reader sees completed writes. We ran the node's own
+functions on three replicated servers to learn what breaks
+(\S\ref{sec:ev-replicas}). Three things do.
+
+\textbf{Late removal.} A server that has stopped receiving updates still
+admits someone who was removed. This is the stale-permission problem that
+Zanzibar's consistency tokens address~\cite{zanzibar2019}.
+
+\textbf{Lost removal.} The node removes a member by selecting the member's
+current row and appending its tombstone. If that statement reaches a server that
+has not yet received the row, it selects nothing and appends nothing. It also
+reports success. When the servers catch up, the person is a member, and stays
+one. Lag is temporary. This is not.
+
+\textbf{Wrong totals.} A refresh that reads behind its own write derives an old
+answer and gives it the newest version.
+
+We tested two remedies. Both put the cost on writes. People tolerate a slower
+``remove'' or ``post'' far better than a slower feed or a wrong permission.
+
+\textbf{Majority.} A write waits for a majority of servers, and a read insists on
+everything a majority has acknowledged. A server that cannot prove it is current
+refuses to answer, so the check fails closed.
+
+\textbf{Everywhere.} A write waits for every server, and reads need nothing
+special. If a server is missing, the write reports failure. Nobody is told that a
+removal worked when it did not, but the community cannot write until the server
+returns or is taken out of service.
+
+\section{Evaluation}
+\label{sec:eval}
+
+We ask whether pages load at all (\S\ref{sec:ev-load}), what each step
+contributed (\S\ref{sec:ev-steps}), what one server holds when everything runs at
+once (\S\ref{sec:ev-mix}), what writes and storage pay (\S\ref{sec:ev-write}),
+whether smaller pages help (\S\ref{sec:ev-page}), what replication breaks
+(\S\ref{sec:ev-replicas}), whether the node stayed generic
+(\S\ref{sec:ev-generic}), whether the mixer keeps its promises
+(\S\ref{sec:ev-mixer}), and where access is best checked
+(\S\ref{sec:ev-where}).
+
+\subsection{Setup}
+
+\textbf{Machine.} One virtual machine with 16 vCPUs and 32\,GiB of memory on a
+server we own. The API runs its production command with four workers.
+ClickHouse 26.10.4.207 has a 14\,GiB limit. The load generator shares the
+machine.
+
+\textbf{Data.} A seeded generator produces 1,000,000 accounts, 88.2 million
+documents, 92.2 million attachments and 1.6 billion view events. Following has a
+heavy tail. Fifteen percent of accounts post, and the top 1\% of authors write
+74.7\% of posts, a share taken from a study of four online
+communities~\cite{vanmierlo}. Likes, comments and views are skewed toward a few
+posts. A second set has 10,000 accounts. These are modelling choices, not
+observations of our users.
+
+\textbf{Load.} Requests are those the real application sends, recorded from its
+code, and a load includes its follow-up requests. Readers arrive at a fixed rate
+for 60 seconds whether or not earlier loads have finished. We say a rate
+\emph{holds} if no load is still open three seconds after the minute ends.
+
+\textbf{Correctness.} Every page is compared with an answer computed by separate
+SQL over the original tables. A fast wrong page is a failure.
+
+\textbf{Use of AI tools.} AI coding agents wrote much of the system and test
+code, ran the experiments and drafted analysis, under the author's direction.
+The safeguard is the independent answers above, which the measured code does not
+produce, together with the published receipts.
+
+\subsection{Do pages load?}
+\label{sec:ev-load}
+
+\begin{table}[t]
+\caption{One load at a time, before and after fast indexes. ``Never'' means
+that no attempt succeeded.}
+\label{tab:load}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llrrrr}
+\toprule
+& & \multicolumn{2}{c}{Time} & \multicolumn{2}{c}{CPU-seconds} \\
+Page & Accounts & before & after & before & after \\
+\midrule
+Feed & 10,000 & 1.8 s & 0.33 s & 9.9 & 0.8 \\
+Feed & 1,000,000 & never & 0.36 s & -- & 1.5 \\
+Discover & 10,000 & 2.0 s & 0.51 s & 19.8 & 2.0 \\
+Discover & 1,000,000 & never & 1.4 s & -- & 10.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Before, no} (\rack{rack-baseline-20261231}{feed receipt},
+\rack{rack-discover-20261231}{Discover receipt}). At one million accounts all ten
+feeds tried one at a time failed. Each page query hit its 10-second limit after
+reading about 170 million rows, 15\,GB, and using about 63 CPU-seconds. Discovery
+ran out of memory or passed 60 seconds. So did the directories of people and of
+popular groups. At 10,000 accounts the node held one feed per second and fell
+behind at two.
+
+\textbf{After, yes} (\rack{rack-indexed-20261231}{receipt}).
+Table~\ref{tab:load} compares single loads. With a hundred times more accounts, a
+feed takes about the same time and roughly twice the CPU. The feed held 7.5
+loads per second at both sizes. Discovery loaded but was not yet cheap. It held
+one load per second and not two, which led to rankings.
+
+\begin{table}[t]
+\caption{Where the work went at 10,000 accounts, before indexes. Feed rows are
+per query; Discover rows sum the queries of a load.}
+\label{tab:where}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llr}
+\toprule
+Page & Step & CPU-seconds \\
+\midrule
+Feed & the page query (9.0 million rows) & 2.9 \\
+& reactions, comments, node adverts & 1.3--1.9 each \\
+& views & 0.5 \\
+\midrule
+Discover & node adverts, 4 queries & 7.5 \\
+& latest likes, comments and own posts & 6.2 \\
+& the ranked page & 2.4 \\
+& views & 1.2 \\
+& reposts & 1.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:where} shows why no single repair would have done. The ranked query
+was an eighth of a discovery load. The largest part was a lookup of adverts that
+read every document, four times per load, including for lists that never show one.
+Each of these steps is one of the questions in \S\ref{sec:index}: newest with a
+tag, what points at this, how many.
+
+The old discovery page was also wrong. It counted likes from the board's latest
+2,000, so all 50 top posts at 10,000 accounts displayed zero likes, where they
+had 261,896 between them. Totals fixed the numbers and the cost together.
+
+\subsection{What did each step buy?}
+\label{sec:ev-steps}
+
+\begin{table}[t]
+\caption{The highest rate held at one million accounts as each step was added.
+CPU is per load. Dashes were not run.}
+\label{tab:steps}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+& Feed & \multicolumn{2}{c}{Discover} \\
+Configuration & held/s & held/s & CPU-s \\
+\midrule
+Queries over the originals & 0 & 0 & -- \\
++ indexes and totals & 7.5 & 1 & 10.7 \\
++ rankings and view totals & 7.5 & 6 & 2.1--2.5 \\
+fresh copy, 8,192-row blocks & 12.5 & 6 & 2.2 \\
+fresh copy, 256-row blocks & 15 & 8 & 1.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:steps} adds the steps in the order we took them. In the first
+indexed version, 7.5 feeds per second was the highest rate tried, so that cell is
+a floor.
+
+\textbf{Rankings} (\rack{rack-rankings-20261231}{receipt}) cut choosing the 50
+posts from 3.9 to about 0.25 CPU-seconds. The order did not change. Every correct
+page matched one computed from the original tables with real ages. Fixing the
+ranking exposed the next cost: the right order brings back old, popular posts
+with very many view events. With lists but no view totals, the node ran out of
+memory at four loads per second and returned 25 correct pages of 240.
+
+\textbf{Smaller blocks} (\rack{rack-read-blocks-20270101}{receipt}) need a fair
+control, because copying a table also removes leftovers from it. We therefore
+compare two fresh copies that differ only in block size. At six loads per second,
+ClickHouse CPU per Discover load fell from 1.83 to 1.41 seconds. At 12.5 feeds
+per second, the 95th percentile fell from 2.88 to 0.78 seconds. Rebuilding both
+tables while serving took 31 minutes. Every row matched afterwards, and feeds
+were slower during the copy, typically 0.98 seconds instead of 0.37.
+
+\subsection{What does one server hold?}
+\label{sec:ev-mix}
+
+\begin{table}[t]
+\caption{Other pages at four loads per second, the highest rate tried. All
+loads were correct.}
+\label{tab:pages}
+\small
+\begin{tabular}{lrrr}
+\toprule
+Page & Typical & 95th pct. & CPU-seconds \\
+\midrule
+People & 0.30 s & 0.38 s & 0.97 \\
+Popular groups & 0.26 s & 0.28 s & 1.78 \\
+A profile & 0.35 s & 0.90 s & 1.69 \\
+Your own posts & 0.10 s & 0.12 s & 0.57 \\
+Followers & 0.08 s & 0.20 s & 0.50 \\
+Following & 0.09 s & 0.10 s & 0.38 \\
+Search & 0.36 s & 0.85 s & 2.33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth,height=4.9cm,ymode=log,xlabel={Feeds offered per second, with everything else in proportion},
+ ylabel={Feed load time (s)},xtick={4,5,6,7,8},xmin=3.7,xmax=8.3,ymin=0.3,ymax=80,
+ ytick={0.5,1,5,10,50},yticklabels={0.5,1,5,10,50},legend pos=south east]
+\fill[new!10] (axis cs:3.7,0.3) rectangle (axis cs:5.5,80);
+\addplot[new,thick,mark=*] coordinates {(4,0.58)(5,0.82)(6,13.6)(7,19.6)(8,26.1)};
+\addlegendentry{typical}
+\addplot[old,thick,densely dashed,mark=square*] coordinates {(4,0.97)(5,1.15)(6,25.8)(7,26.4)(8,37.9)};
+\addlegendentry{95th percentile}
+\node[font=\footnotesize,new!60!black] at (axis cs:4.6,45) {holds};
+\node[font=\footnotesize] at (axis cs:6.9,3.2) {falls behind};
+\end{axis}
+\end{tikzpicture}
+\caption{Every screen and write at once. The server holds five and not six.}
+\label{fig:mix}
+\end{figure}
+
+The remaining screens were measured alone first (Table~\ref{tab:pages},
+\rack{rack-pages-20270101}{receipt}). Then everything ran together. Each feed came
+with 0.3 discovery loads, one like, 0.1 posts and 0.8 loads of the other pages.
+Likes and posts were real writes through the API.
+
+Figure~\ref{fig:mix} shows a sharp edge. At five feeds per second, all 930
+requests were correct, including 330 writes, none were open at the end, and the
+server used 13.35 of 16 threads. At six, 195 requests were still open. The costs
+of the pages measured alone predict 13.31 threads for the mix at five, so page
+costs add up, and a different mix can be estimated from them.
+
+\textbf{Do writes disturb readers?} Before the other pages were added, we raised a
+mix of feeds, discovery, likes and posts in steps, with every page checked while
+the data changed beneath it. From two to five feeds per second, with as many
+likes, typical feed time went from 0.37 to 0.47 seconds and a like from 0.29 to
+0.57. All 2,016 requests were correct and none was late
+(\rack{rack-rankings-20261231}{receipt}). Writes cost more than they disturb.
+
+\textbf{Is that a lot?} One public figure helps with scale. Mastodon's operators
+report that mastodon.social serves up to 300,000 daily users from 9 to 15 machines
+of 16 cores and 64\,GB~\cite{mastodon-ops2026}, or about 20,000 to 33,000 for each
+machine. Our estimate below is in the same range on one machine with half the
+memory. It is not a like-for-like comparison. Theirs is real traffic over whole
+days, including delivery to other servers and media processing. Ours is an
+estimate from one-minute bursts. We take from it only that a general query
+interface need not cost an order of magnitude.
+
+\textbf{How many people is that?} It depends on habits we have not measured.
+Suppose people visit four times a day, half of the visits are a ten-second
+glance, and the busiest minutes carry three times the average. Then one server
+carries about 28,000 daily users. Heavier and lighter assumptions give 6,700 and
+104,000 (\evidence{research/experiments/costfn/DAU-MODEL.md}{model}). The split
+between readers, reactors and posters follows a study of X~\cite{yang2026}. The
+estimate leaves out media. We give the range because the middle alone would
+mislead.
+
+\subsection{What do writes and storage pay?}
+\label{sec:ev-write}
+
+\begin{table}[t]
+\caption{What indexes add to a write at one million accounts, averaged over 50
+writes per case. Every total was exact afterwards.}
+\label{tab:write}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrr}
+\toprule
+Write & At once & Saving & Added \\
+\midrule
+A post & 1 & 125 ms & 127 ms \\
+A like, post has 14 & 1 & 124 ms & 98 ms \\
+A like, post has 23,514 & 1 & 123 ms & 105 ms \\
+A like, post has 14 & 8 & 389 ms & 174 ms \\
+A like, post has 23,514 & 8 & 368 ms & 207 ms \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A person waits for both parts of Table~\ref{tab:write}, so a write takes about
+twice as long as before when nothing else is happening. Saving first and
+refreshing in batches would shorten that wait. It would also mean showing people
+their own writes before the index has them. We have not built it.
+
+Storage grows more than the documents do. Entries and totals take 13.5\,GiB for
+6.5\,GiB of documents and attachments, rankings take 16.6\,GiB, and view totals
+1.3\,GiB. First builds took 86, 16 and 3.3 minutes. On our production node, with
+about 1,300 documents, the application's own six indexes were ready 25 seconds
+after they were declared.
+
+\subsection{Do smaller pages help?}
+\label{sec:ev-page}
+
+\begin{table}[t]
+\caption{Discovery by page size, 360 visits each, all correct.}
+\label{tab:page}
+\small
+\begin{tabular}{lrr}
+\toprule
+Posts loaded & CPU-seconds per visit & First page complete \\
+\midrule
+50 & 1.81 & 0.79--0.82 s \\
+12 & 1.36 & 0.62--0.65 s \\
+12, then 12 & 2.51 & 0.68--0.73 s \\
+6 & 1.29 & 0.61--0.63 s \\
+6, then 6 & 2.39 & 0.63--0.68 s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+A phone shows a few posts, so loading 50 looks wasteful. We expected a page of
+six, with six more fetched behind it, to cost a quarter as much. It cost a third
+more (Table~\ref{tab:page}, \rack{rack-page-sizes-20270101}{receipt}). Six posts
+cost 71\% of what fifty do, because most of a load no longer depends on how many
+posts come back. It is permission checks and opening the ranked lists. Once
+indexes make the per-item work small, splitting a page repeats the part that is
+left. We kept fifty. The remaining fixed work is largely the same for every
+visitor, which makes sharing it the next target.
+
+\subsection{What does replication break?}
+\label{sec:ev-replicas}
+
+\begin{table*}[t]
+\caption{The node's own permission and refresh code on three replicated servers.
+\emph{Majority}: writes wait for two servers and reads require what two have
+acknowledged. \emph{Everywhere}: writes wait for all three and reads are ordinary.}
+\label{tab:replicas}
+\footnotesize\setlength{\tabcolsep}{5pt}
+\begin{tabular}{lrrr}
+\toprule
+& Default & Majority & Everywhere \\
+\midrule
+One server cut off: removed member still admitted there & 30 of 30 & 0, all 30 checks refused & 30 of 30, all 30 removals reported as failed \\
+Servers healthy: removed member still admitted & 0 of 300 & 0 of 300 & 0 of 300 \\
+Join on one server, removal through another: removal lost for good & 14 of 300 & 0 of 300 & 0 of 300 \\
+Totals wrong after 300 random writes, of 76 & 76 & 1 & 0 \\
+Eight writers at once: writes refused & 0 of 320 & 288 of 320 & 0 of 320 \\
+\midrule
+Permission check, typical / 95th percentile & 49 / 81 ms & 51 / 81 ms & 39 / 55 ms \\
+Removal, typical / 95th percentile & 71 / 132 ms & 158 / 485 ms & 173 / 426 ms \\
+Write with eight writers, typical / 95th percentile & 272 / 1,159 ms & not useful & 432 / 1,014 ms \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+We gave every table of the node a replicated engine on three small servers and
+called the node's own functions (Table~\ref{tab:replicas},
+\rack{rack-replicas-20270101}{receipt}). This is open-source ClickHouse
+replication on one physical machine, not a managed service, and it measures
+correctness, not added capacity. The same random writes on one server left no
+total wrong.
+
+With default settings, a server that was cut off admitted all 30 removed members.
+Healthy servers showed no late removal in 300 trials. The serious case is a person
+who joins through one server and is removed through another straight away. In 14
+of 300 trials the removal did nothing, and the person was still a member after
+all servers had synchronized. Two earlier runs lost 12 and 14. Sending each
+statement to the next server in turn also left every total wrong.
+
+Majority settings ended the lost removals, and a server that was behind refused to
+answer. They also failed in a way that a test with one writer would have missed.
+This engine allows one unconfirmed majority write per table, so with eight people
+writing at once it refused 288 of 320 writes. One refresh was refused for the same
+reason, which left one total for the sweep to repair.
+
+Waiting for every server kept all writes, lost no removals and left every total
+right. Checks were no slower than with default settings, and a removal took about
+two and a half times as long. What it gives up is writing while a server is missing. For a
+social application we think that is the right trade: a page that loads, and a
+button that says it failed.
+
+\subsection{Did the node stay generic?}
+\label{sec:ev-generic}
+
+\begin{table*}[t]
+\caption{Applications on one node, none of which the node knows by name. Each keeps
+its own services and reads what others wrote.}
+\label{tab:apps}
+\small
+\begin{tabular}{lll}
+\toprule
+Application & Services it writes & What it reuses \\
+\midrule
+Social & posts, comments, reactions, profile & shows files from the drive inside posts \\
+File drive & files, versions & shares with the groups people made in Social; posts a file to Social \\
+Long-form writing & articles & names and pictures from \texttt{profile}; the public board; moderation \\
+Games (17) & scores, saved worlds, world chat & names and pictures from \texttt{profile} on leaderboards \\
+Art tools (4) & artworks & publishes to the public board \\
+School worksheets & students, progress & the person's account and approvals \\
+Assistant server & none of its own & writes notes, articles and posts that the applications above open normally \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+The strongest test of a generic node is to build different things on it. We did
+(Table~\ref{tab:apps}). They share one table of documents and one set of access
+rules. A file in the drive is not a post, yet a person can share it with a group
+they created in the social application, and a post can show it. A score in a
+game appears beside the name and picture its player chose elsewhere. None of this
+needed an agreement between two backends, because there are no application
+backends. A search of the node's source for the service names of the drive, the writing
+tool, the games, the art tools and the worksheets finds one, in a comment. The node
+still knows some conventions: its directory of people reads \texttt{profile}, and it
+places the operator's adverts by a reserved tag.
+
+They reuse each other's data, not only the platform. The person approves each
+application for the services it may touch, so a game can read \texttt{profile}
+and cannot read files.
+
+An assistant is the newest kind of application. A small server offers a person's
+AI assistant tools for files, articles and posts, limited to what that person
+approved. It stores nothing itself. A note that an assistant writes is an
+ordinary document, so it opens in the drive. This path has been tested end to end
+on a local node and not yet by the public.
+
+On 1 January 2027 the production node held live documents under 19 service
+names. We built all of these applications, and few people use most of them: the
+drive had files from three people, and leaderboard scores came from one. They show
+what the interface can express and say nothing about adoption by others.
+
+The applications did shape the node. Attaching a document to a group, hiding a
+document of any service, and letting a program sign in for a person were all added
+because one of them needed it, and each was added for any service.
+
+\textbf{Revocation.} In an isolated browser test, a game displayed the profile a
+person had saved in the social application. Revoking the approval made its next
+query fail with an access error, and the page cleared
+(\evidence{research/interoperability-demo}{receipt}).
+
+\textbf{Across nodes.} A principal from one node was granted access to a group
+on another. Reads were denied before the grant, allowed after it, denied after
+removal and allowed again when restored, all with one token. A forged token was
+refused, and so was a local account with the same name. The second node asks the
+first only whether the token is genuine. It decides access by its own rows
+(\evidence{research/federation-demo}{receipt}).
+
+\textbf{Leaving.} A reader followed a creator by domain name. The creator's node
+was shut down, the domain was pointed to a new node, and the reader's unchanged
+follow showed the new node's public posts. Private access did not move with the
+domain (\evidence{research/domain-portability-demo}{receipt}). This is a
+prototype; follows in the social application are still tied to a node.
+
+\subsection{Does the mixer keep its promises?}
+\label{sec:ev-mixer}
+
+Not yet measured end to end. We have built a two-node harness that runs the
+application's own mixer code against two isolated nodes with independent signing
+keys (\texttt{research/mixer-demo/}), testing share allocation across
+weights, removal of a foreign member, node outage and recovery, and resuming from
+a saved cursor. A passing run is pending: the first attempt passed the mix and
+order checks but failed the check that resuming from a saved cursor matches an
+uninterrupted read, which remains to be diagnosed.
+
+\subsection{Where should access be checked?}
+\label{sec:ev-where}
+
+One could fetch rows first and check them in the API, perhaps in a faster
+language than Python. We examined the query log for 20 minutes of the page-size runs. The API
+used 0.34 of 1.77 CPU-seconds for a visit that loads 50 posts, so rewriting it could save at most
+about a fifth, even if the new one cost nothing. Filtering there would also
+move more rows out of the database, and it would come too late for counts
+(\S\ref{sec:boundary}).
+
+The log shows a better target. Lookups of memberships, roles and approvals took
+about 18\% of ClickHouse's time. Each is small. A page made about 18 of
+them, because it consists of several requests and each resolves the same person's
+access again. Choosing the ranked posts took about 33\%. Asking once per page, and
+sharing the ranked list between visitors, are worth more than a new language.
+
+\section{Lessons}
+\label{sec:lessons}
+
+\textbf{Look at cost per answer before adding servers.} An earlier cloud
+campaign tried larger machines, more reader processes and shared query
+compilation on a research version of the read path. Those steps lowered CPU per
+feed and never cleared a burst of 15 feeds per second. The change that mattered
+was making the work follow the answer.
+
+\textbf{Each fix reveals the next cost.} Permission lookups hid the page query.
+The page query hid counting. Counting hid ranking, ranking hid views, and views
+hid the block size. Measuring again after each step was worth more than any plan
+we wrote at the start.
+
+\textbf{Genericity is kept by deletion.} The primary application asked for a feed
+endpoint, a table of group faces, a followers check in sign-in, and an advert
+path tied to posts. We built all four and removed all four, though one
+unused table is still in the schema. The question that
+settled each case was whether a notes application, a music application or a shop
+would use it. Indexes passed. A feed table would not have.
+
+\textbf{Correctness arguments have addresses.} The refresh protocol is right on
+one server, and its documentation said so. The connection setting that would
+have pointed it at several servers was in a different file and said nothing.
+
+\section{Related work}
+\label{sec:related}
+
+\textbf{Data that people control.} Section~\ref{sec:compare} compares designs. Solid~\cite{solid2016,css2024} stores data in
+pods with access lists that their owners manage~\cite{wac2022,acp2022}.
+ActivityPub~\cite{activitypub2018} exchanges activities between servers. AT
+Protocol~\cite{kleppmann2024} separates repositories from indexing services and
+lets people change providers. In these systems a new cross-person view needs
+either an existing service that fits or a new one. \sys{} places the computation
+in the node that stores the data, and lets applications declare the structures
+that make it fast. The trade is that people on one node share its capacity and
+trust its operator.
+
+\textbf{Access control inside queries.} Query modification~\cite{stonebraker1974}
+and authorization views~\cite{rizvi2004} restrict what a query reads.
+PostgreSQL attaches policies to tables~\cite{postgres-rls}, and
+Qapla~\cite{qapla2017} enforces them in a layer below the application.
+Zanzibar~\cite{zanzibar2019} evaluates relationships at global scale and treats
+stale permissions as a first-class problem. We do not compare speed with any of
+these. Our concern is the next step: derived structures, declared by
+applications, that stay inside such a boundary.
+
+\textbf{Derived data under policies.} Multiverse databases~\cite{multiverse2019}
+give each user a precomputed, policy-compliant view of the database. They are
+the closest relative of this work. We chose the opposite side of the same trade:
+derived rows are shared by everyone, stored by group, and filtered for each
+reader when read. That keeps write cost independent of the number of readers, and
+it is why our totals cannot reflect one reader's blocks.
+Noria~\cite{noria2018} maintains application queries incrementally through
+data-flow. Our declarations are far less expressive, and in return each write
+re-derives one document with ordinary statements on an unmodified engine.
+
+\textbf{Feeds and ranking.} Bluesky lets readers choose among whole feeds that
+others run; the mixer divides one page among communities. Feeding Frenzy~\cite{feedingfrenzy2010} decides for
+each follower and author whether to push or pull. \sys{} only pulls, and the
+results suggest how far that goes when a pull is a seek.
+TAO~\cite{tao2013} serves a social graph from caches with privacy checked at
+read time. Forward decay~\cite{cormode2009} gives time-stable order for decay
+that never stops. We extend it to decay that does. Threshold
+algorithms~\cite{fagin2003} merge ranked lists under general monotone functions.
+
+\textbf{Shared tables.} Multi-tenant systems long kept many customers' data in
+generic tables with separate index tables~\cite{aulbach2008,force2009}. Our index
+table is a descendant. There, tenants are isolated from each other. Here, the
+point is to compute across people who chose to share.
+
+\section{Limitations}
+\label{sec:limitations}
+
+\textbf{Load.} These are one-minute bursts, mostly run once per rate, on one
+machine that also ran the load generator. They are not sustained capacity. A few
+requests lost their connection, such as one feed of 900 at 15 per second, and
+three reads in the mix at four feeds per second were not correct. We count them
+as failures and did not find the cause. The data is synthetic. Most of its
+profiles are visible to followers only, which makes some directory pages cheaper
+than they would be with public profiles. Pictures and video are not measured.
+
+\textbf{Baseline.} The ``before'' system is our own earlier version, with ordinary
+queries over the original tables. It shows what declared indexes changed. It is
+not a comparison with other systems, and we have not isolated the overhead of the
+boundary against an equivalent query without one.
+
+\textbf{Security.} The boundary depends on the parser, the generated SQL and the
+engine's reading of it. We test it with adversarial queries and have no formal
+proof. An independent security review of the index code has not been done. Totals
+ignore blocks, as \S\ref{sec:twice} explains.
+
+\textbf{The mixer.} It reads other nodes through ordinary queries and not yet
+through their declared indexes. The million-account results are for one node, and
+a page that mixes several large nodes would today be slow on each. Posts are
+compared within a node only, so the same post on two nodes appears twice.
+
+\textbf{Scale-out.} Waiting for every server is an experiment and not yet a
+product setting. We have not run on a managed service, measured the throughput of several
+servers, or divided the data among them. Production holds about 600 accounts, so
+it shows that the system runs and not how many people it can carry.
+
+\section{Conclusion}
+
+People can keep their data in one place, set the rules for it, and lose neither
+applications nor company. Different applications can share it in one query, with no
+backend of their own. Different communities can share a page, in proportions the
+reader chooses and no server can inflate. None of this has to be slow: the access
+filter and the fast path can be the same prefix of the same sorted table, and a
+node that knows only documents, groups and keys can hold a million-account social
+network on one old server. What it takes is careful derived data, derived from
+originals, checked again at the end, and honest about the single server that its
+correctness rests on.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{references}
+\end{document}
