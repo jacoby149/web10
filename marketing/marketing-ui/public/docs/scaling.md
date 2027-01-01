@@ -47,6 +47,15 @@ const { rows } = await w.query(
 Count for the posts on the page. Counting from "the latest 2,000 likes" shows 0 on a
 popular older post.
 
+For followers and group sizes, the node already keeps the counts. Ask for a whole page of
+people in one request:
+
+```js
+const counts = await w.countGroupMembers(groupIds)
+counts[groupIds[0]].joined.member // how many people joined
+counts[groupIds[0]].my_role // null if the reader is not in it
+```
+
 ## 3. Ask what a query read
 
 ```js
@@ -55,6 +64,13 @@ const { stats } = await w.query(sql, { groups, explain: true })
 
 If `rows_read` grows with the node and not with your page, use an index. `stats.hints`
 names the service that was read in full.
+
+For search, declare the fields people search and match whole words:
+
+```js
+await w.declareIndexes('posts', { words: { text: ['title', 'text'] } })
+// SELECT doc_id, author_key, group_id FROM posts.words WHERE hasAllTokens(text, 'bread') ORDER BY newest_first LIMIT 20
+```
 
 ## 4. Never sort by a number that depends on now
 
