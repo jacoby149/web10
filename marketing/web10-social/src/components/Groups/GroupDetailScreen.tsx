@@ -48,6 +48,7 @@ import ManageGroupSheet, { type ManageSection } from '@/components/Groups/Manage
 import GroupEditMode from '@/components/Groups/ManageGroup/GroupEditMode';
 import ManageMembersSection from '@/components/Groups/ManageGroup/MembersSection';
 import ManageRolesSection from '@/components/Groups/ManageGroup/RolesSection';
+import { ReviewQueueSection } from '@/components/Groups/ManageGroup/ReviewQueueSection';
 import { toast, errorMessage } from '@/components/shared/Toast';
 import { PostCard } from '@/components/Feed/FeedScreen';
 import { useRepost } from '@/context/RepostContext';
@@ -69,6 +70,7 @@ import {
   RefreshCw,
   Globe,
   MoreHorizontal,
+  ShieldCheck,
   ImagePlus,
   Play,
   Pencil,
@@ -857,6 +859,12 @@ export default function GroupDetailScreen({ groupId }: { groupId: string }) {
   // editing: Members + Roles + the published-delete two-tap confirm.
   const manageSections: ManageSection[] = [
     { id: 'members', label: 'Members', icon: Users, content: <ManageMembersSection groupId={detail.group_id} onSaved={load} /> },
+    {
+      id: 'reviews',
+      label: 'Reviews',
+      icon: ShieldCheck,
+      content: <ReviewQueueSection groupId={detail.group_id} compact />,
+    },
     {
       id: 'roles',
       label: 'Roles',

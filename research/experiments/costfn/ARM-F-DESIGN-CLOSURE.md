@@ -960,14 +960,14 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-772f96a8fb1a26ee2044189e7ca543507386c7bb9f776ac78ebed7f5890b786b  api/app/v3/endpoints/documents.py
-fcd2724fdfe4a0ddbe9ad91b1b7d3503ff6a5642d664c58e66fbe7418bf691b8  api/app/v3/endpoints/groups.py
-ea8f012e804c61b5af470fc852ee4187cf17655144e4559b9b184b5ac0222894  api/app/v3/services/clickhouse.py
+4f16dce19b40dfc04b30da510b45780b5fc09ed2ce91b8eec12b449c65351f35  api/app/v3/endpoints/documents.py
+95936da494cf00d61f0c50815761e0f09c36ac6a3d302ca35bfc7113d7adc706  api/app/v3/endpoints/groups.py
+262db809bd1c85002858679a9eb5e979fda38e2b1cb991717d7cfbc6b2946f17  api/app/v3/services/clickhouse.py
 21536d2ec6ad0321883a1634bcafd98b3319ea025b2ad471a77a0ffe08843618  api/app/v3/services/safe_query.py
 3426832eac8205f622e2a61376b5d3975d9d35aed3f337bb10755dd978a29c9d  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
-0db657bc0c94b7fbf4997ba4879f9c04334e19c10d02fefdbd972bd2049dfd06  research/experiments/costfn/evidence/core-feed-wire-v10.json
+238d3cba415e78ab8ae4c47424dc72c6807aaecb43e6c3c1c92902d512ba8806  research/experiments/costfn/evidence/core-feed-wire-v10.json
 b51f94c2f54ce84f9cc9bb0755f83956b365f0c793af880d88ec255ffd3a869c  research/experiments/costfn/arm_satellite_serve.py
 d0a177abee4e2d00be88f68d20bf01f7b3f9e38782f42728a8b11d54a6c02095  research/experiments/costfn/arm_satellite_counts.py
 69ba73271e91849b032dc1af7f88d7df9e6acf3d1e27e742b228da59f1b9a0e4  research/experiments/costfn/arm_satellite_metadata.py

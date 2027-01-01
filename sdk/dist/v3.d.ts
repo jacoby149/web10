@@ -91,6 +91,35 @@ export interface V3Document {
     ad?: V3Document;
     node_ad?: V3Document;
     posted_by?: string;
+    pending_groups?: string[];
+}
+/** Status of one document in one group under approval-before-publishing (D133). */
+export type V3ReviewStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
+/** Decision a moderator or node admin can record on a document in a group. */
+export type V3ReviewDecision = 'approve' | 'reject' | 'revoke';
+export interface V3ReviewItem {
+    group_id: string;
+    doc_id: string;
+    status: V3ReviewStatus;
+    submitted_at: string;
+    reviewed_at: string | null;
+    reviewed_by?: string;
+    submitted_by: string;
+    reasons: string[];
+    note: string;
+    node: boolean;
+    can_decide?: boolean;
+    author_key: string;
+    posted_by: string;
+    service: string;
+    body: Record<string, unknown>;
+    tags: string[];
+    ref_value: string;
+    version: string;
+}
+export interface V3ReviewPage {
+    items: V3ReviewItem[];
+    next_offset: number | null;
 }
 export interface V3Group {
     group_id: string;
@@ -564,6 +593,7 @@ export interface V3Client {
         doc_id: string;
         group_id: string;
         attached: boolean;
+        pending_groups?: string[];
     }>;
     state: {
         apiOrigin: string;
@@ -775,6 +805,28 @@ export interface V3Client {
         group_id: string;
         status: string;
     }>;
+    reviewQueue(opts?: {
+        group_id?: string;
+        service?: string;
+        status?: V3ReviewStatus;
+        limit?: number;
+        offset?: number;
+    }): Promise<V3ReviewPage>;
+    decideReview(docId: string, groupIds: string[], decision: V3ReviewDecision, opts?: {
+        version?: string;
+        note?: string;
+    }): Promise<{
+        doc_id: string;
+        groups: Record<string, V3ReviewStatus | {
+            error: string;
+        }>;
+    }>;
+    myReviews(opts?: {
+        service?: string;
+        status?: V3ReviewStatus;
+        limit?: number;
+        offset?: number;
+    }): Promise<V3ReviewPage>;
     getJoinRequests(groupId: string): Promise<V3JoinRequest[]>;
     approveJoinRequest(groupId: string, requesterKey: string): Promise<{
         group_id: string;

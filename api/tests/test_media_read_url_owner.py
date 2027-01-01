@@ -232,7 +232,7 @@ def _probe(case):
             "documents (doc_id String, author_key String, body String, tags Array(String), posted_by String, deleted UInt8, updated_at UInt64)",
             "doc_groups (doc_id String, group_id String, deleted UInt8, updated_at UInt64)",
             "group_members (group_id String, member_key String, role String, joined_at UInt64, deleted UInt8, updated_at UInt64)",
-            "group_hidden_docs (group_id String, doc_id String, deleted UInt8, updated_at UInt64)",
+            "group_hidden_docs (group_id String, doc_id String, deleted UInt8, updated_at UInt64, state String DEFAULT 'hidden')",
         ]
         body = json.dumps({"text": "synthetic restricted creative", "type": "minio", "value": key, "status": "active"})
         setup = (
@@ -242,7 +242,7 @@ def _probe(case):
                 "CREATE TABLE documents (doc_id TEXT, author_key TEXT, body TEXT, tags TEXT, posted_by TEXT, deleted INTEGER, updated_at INTEGER)",
                 "CREATE TABLE doc_groups (doc_id TEXT, group_id TEXT, deleted INTEGER, updated_at INTEGER)",
                 "CREATE TABLE group_members (group_id TEXT, member_key TEXT, role TEXT, joined_at INTEGER, deleted INTEGER, updated_at INTEGER)",
-                "CREATE TABLE group_hidden_docs (group_id TEXT, doc_id TEXT, deleted INTEGER, updated_at INTEGER)",
+                "CREATE TABLE group_hidden_docs (group_id TEXT, doc_id TEXT, deleted INTEGER, updated_at INTEGER, state TEXT DEFAULT 'hidden')",
             ]
         )
         if is_doc or is_hidden:
@@ -385,14 +385,16 @@ def _probe(case):
             if state not in {"active", "same-group-active", "alternate-hidden"}:
                 hidden_doc = "unrelated" if state == "other-document" else "creative"
                 hidden_group = "unrelated-group" if state == "other-group" else "creative-group"
-                hide_row = f"INSERT INTO group_hidden_docs VALUES ('{hidden_group}','{hidden_doc}',0,2)"
+                hide_row = f"INSERT INTO group_hidden_docs (group_id, doc_id, deleted, updated_at) VALUES ('{hidden_group}','{hidden_doc}',0,2)"
                 if state in {"unhidden-tie", "unhidden-tie-reversed"}:
-                    unhide_row = "INSERT INTO group_hidden_docs VALUES ('creative-group','creative',1,2)"
+                    unhide_row = "INSERT INTO group_hidden_docs (group_id, doc_id, deleted, updated_at) VALUES ('creative-group','creative',1,2)"
                     setup += [unhide_row, hide_row] if state == "unhidden-tie-reversed" else [hide_row, unhide_row]
                 else:
                     setup.append(hide_row)
                     if state in {"unhidden", "same-group-unhidden"}:
-                        setup.append("INSERT INTO group_hidden_docs VALUES ('creative-group','creative',1,3)")
+                        setup.append(
+                            "INSERT INTO group_hidden_docs (group_id, doc_id, deleted, updated_at) VALUES ('creative-group','creative',1,3)"
+                        )
             if state.startswith("alternate-") or state in {"crossed-grants", "both-hidden"}:
                 setup.append("INSERT INTO doc_groups VALUES ('creative','alternate-group',0,1)")
                 if state != "crossed-grants":
@@ -402,7 +404,9 @@ def _probe(case):
                 if state == "alternate-removed":
                     setup.append("INSERT INTO doc_groups VALUES ('creative','alternate-group',1,3)")
                 if state in {"alternate-hidden", "both-hidden"}:
-                    setup.append("INSERT INTO group_hidden_docs VALUES ('alternate-group','creative',0,2)")
+                    setup.append(
+                        "INSERT INTO group_hidden_docs (group_id, doc_id, deleted, updated_at) VALUES ('alternate-group','creative',0,2)"
+                    )
         db = sqlite3.connect(":memory:", check_same_thread=False)
         if not connected:
             db.create_function("has", 2, lambda tags, tag: tag in json.loads(tags))

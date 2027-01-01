@@ -20,6 +20,17 @@ superseded by a later entry remain visible as history.
 
 ---
 
+### D133 — Approval before publishing: `submit` op + per-group review state [DECIDED]
+
+Operator, 01.01.2027: "so real addition to the protocol, like another group contract feature... submit is like a create lite! ... when you create, it is inserting approved docs, which could be rescinded after the fact." Contract: [groups/reviews.md](../web10-v3/groups/reviews.md).
+
+- **Node enforces, SDK wraps, apps style (D60).** One new group-role op (`submit`) sits beside `create`. Status (`pending`, `approved`, `rejected`, `revoked`) belongs to `(group_id, doc_id)` inside `group_hidden_docs` — never inside the author-controlled document body.
+- **`create` writes no review row.** Missing row = approved on arrival, zero migration and zero extra cost for existing posting.
+- **Fail-closed:** pending holds are saved before attaching or saving new text. Edits to approved submitted docs return them to `pending`. Revoked stays revoked across edits and re-attaches.
+- **Node-wide switch:** `review_scope` (`off` | `discover` | `public`) + `review_services` + `review_trusted_users` sit above group contracts and can only make rules stricter. Only node admins can approve node holds (owners cannot approve themselves in their own followers group). DMs and private drafts are never held.
+
+**Rejects:** app-only status flags (bypassable via direct API / second app), storing status in document `body`, and editing `DISCOVER_ROLES` for node-wide gating.
+
 ### D132 — Tunable feeds are kept sorted, and the app writes the formula [DECIDED]
 
 Operator, 31.12.2026: "still want to satisfy that product premise of highly tuneable

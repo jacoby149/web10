@@ -2133,3 +2133,23 @@ describe('fast indexes', () => {
     expect(plain).not.toHaveBeenCalled()
   })
 })
+
+describe('reviews (D133)', () => {
+  const setup = () => createV3Client({ apiOrigin: 'https://api.test', token: 'tok' })
+
+  it('sends review queue, decision, and my-reviews payloads', async () => {
+    const send = vi.spyOn(http, 'authPost').mockReset().mockResolvedValue({ items: [], next_offset: null })
+    const w = setup()
+    await w.reviewQueue({ group_id: 'g1', service: 'shop_listings', status: 'pending', limit: 20, offset: 0 })
+    await w.decideReview('doc-1', ['g1'], 'approve', { version: '2027-01-01T00:00:00+00:00', note: 'Looks good' })
+    await w.myReviews({ service: 'shop_listings', status: 'rejected' })
+    expect(send.mock.calls.map(([url]) => url.split('/v3/')[1])).toEqual([
+      'reviews/queue',
+      'reviews/decide',
+      'reviews/mine',
+    ])
+    expect(send.mock.calls[0][1]).toMatchObject({ group_id: 'g1', service: 'shop_listings', status: 'pending', limit: 20, offset: 0 })
+    expect(send.mock.calls[1][1]).toMatchObject({ doc_id: 'doc-1', group_ids: ['g1'], decision: 'approve', version: '2027-01-01T00:00:00+00:00', note: 'Looks good' })
+    expect(send.mock.calls[2][1]).toMatchObject({ service: 'shop_listings', status: 'rejected' })
+  })
+})

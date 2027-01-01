@@ -139,6 +139,40 @@ export interface V3Document {
   // is the JWT username while author_key is the group_id. Server-set,
   // unforgeable.
   posted_by?: string
+  // Approval before publishing (D133): groups where this document is waiting for review.
+  pending_groups?: string[]
+}
+
+/** Status of one document in one group under approval-before-publishing (D133). */
+export type V3ReviewStatus = 'pending' | 'approved' | 'rejected' | 'revoked'
+
+/** Decision a moderator or node admin can record on a document in a group. */
+export type V3ReviewDecision = 'approve' | 'reject' | 'revoke'
+
+export interface V3ReviewItem {
+  group_id: string
+  doc_id: string
+  status: V3ReviewStatus
+  submitted_at: string
+  reviewed_at: string | null
+  reviewed_by?: string
+  submitted_by: string
+  reasons: string[]
+  note: string
+  node: boolean
+  can_decide?: boolean
+  author_key: string
+  posted_by: string
+  service: string
+  body: Record<string, unknown>
+  tags: string[]
+  ref_value: string
+  version: string
+}
+
+export interface V3ReviewPage {
+  items: V3ReviewItem[]
+  next_offset: number | null
 }
 
 export interface V3Group {
@@ -1522,7 +1556,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       docId: string,
       groupId: string,
       opts?: { author_as?: string; attached?: boolean },
-    ): Promise<{ doc_id: string; group_id: string; attached: boolean }> {
+    ): Promise<{ doc_id: string; group_id: string; attached: boolean; pending_groups?: string[] }> {
       return v3Post('attachment', { doc_id: docId, group_id: groupId, ...opts })
     },
 
@@ -1552,6 +1586,50 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       const payload: V3Body = {}
       if (allowedOrigin) payload.allowed_origin = allowedOrigin
       return v3Post<{ status: string }>('app-contracts/revoke', payload)
+    },
+
+    // ── Reviews (approval before publishing, D133) ────────────────────────
+
+    async reviewQueue(opts?: {
+      group_id?: string
+      service?: string
+      status?: V3ReviewStatus
+      limit?: number
+      offset?: number
+    }): Promise<V3ReviewPage> {
+      const payload: V3Body = {}
+      if (opts?.group_id) payload.group_id = opts.group_id
+      if (opts?.service) payload.service = opts.service
+      if (opts?.status) payload.status = opts.status
+      if (opts?.limit !== undefined) payload.limit = opts.limit
+      if (opts?.offset !== undefined) payload.offset = opts.offset
+      return v3Post<V3ReviewPage>('reviews/queue', payload)
+    },
+
+    async decideReview(
+      docId: string,
+      groupIds: string[],
+      decision: V3ReviewDecision,
+      opts?: { version?: string; note?: string },
+    ): Promise<{ doc_id: string; groups: Record<string, V3ReviewStatus | { error: string }> }> {
+      const payload: V3Body = { doc_id: docId, group_ids: groupIds, decision }
+      if (opts?.version !== undefined) payload.version = opts.version
+      if (opts?.note !== undefined) payload.note = opts.note
+      return v3Post('reviews/decide', payload)
+    },
+
+    async myReviews(opts?: {
+      service?: string
+      status?: V3ReviewStatus
+      limit?: number
+      offset?: number
+    }): Promise<V3ReviewPage> {
+      const payload: V3Body = {}
+      if (opts?.service) payload.service = opts.service
+      if (opts?.status) payload.status = opts.status
+      if (opts?.limit !== undefined) payload.limit = opts.limit
+      if (opts?.offset !== undefined) payload.offset = opts.offset
+      return v3Post<V3ReviewPage>('reviews/mine', payload)
     },
 
     // ── Groups ────────────────────────────────────────────────────────────
@@ -2063,7 +2141,7 @@ contracts: V3CR[],
  * The v3 client interface.
  */
 export interface V3Client {
-  documentAttachment(docId: string, groupId: string, opts?: { author_as?: string; attached?: boolean }): Promise<{ doc_id: string; group_id: string; attached: boolean }>
+  documentAttachment(docId: string, groupId: string, opts?: { author_as?: string; attached?: boolean }): Promise<{ doc_id: string; group_id: string; attached: boolean; pending_groups?: string[] }>
   state: {
     apiOrigin: string
     token: string | null
@@ -2148,6 +2226,11 @@ export interface V3Client {
   inviteMember(groupId: string, memberKey: string, role: string): Promise<V3InviteResponse>
   acceptInvite(groupId: string): Promise<V3GroupMember>
   declineInvite(groupId: string): Promise<{ group_id: string; status: string }>
+
+  // Approval before publishing (D133)
+  reviewQueue(opts?: { group_id?: string; service?: string; status?: V3ReviewStatus; limit?: number; offset?: number }): Promise<V3ReviewPage>
+  decideReview(docId: string, groupIds: string[], decision: V3ReviewDecision, opts?: { version?: string; note?: string }): Promise<{ doc_id: string; groups: Record<string, V3ReviewStatus | { error: string }> }>
+  myReviews(opts?: { service?: string; status?: V3ReviewStatus; limit?: number; offset?: number }): Promise<V3ReviewPage>
 
   // Join request management (owner/moderator)
   getJoinRequests(groupId: string): Promise<V3JoinRequest[]>

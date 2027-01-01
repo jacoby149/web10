@@ -4,6 +4,7 @@ import logging
 import re
 import socket
 import ssl
+import time
 from urllib.parse import urlsplit
 
 import urllib3
@@ -183,6 +184,9 @@ def patch_config(token: Token, update: ConfigUpdate):
         from datetime import UTC, datetime
 
         changes["posthog_capture_since"] = datetime.now(UTC).isoformat()
+    if changes.get("review_scope") == "public" and current.get("review_scope") != "public":
+        # Posts from before this keep their place if their group becomes public later.
+        changes["review_since"] = time.time_ns() // 1000
     current.update(changes)
     config_svc.save_config(current)
     return {"status": "updated", "changed": list(changes.keys())}

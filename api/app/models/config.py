@@ -10,6 +10,7 @@ from app.services.theme import (
     validate_palette,
     validate_short_text,
 )
+from app.v3.service_names import ServiceName
 
 
 class SetupRequest(BaseModel):
@@ -79,6 +80,11 @@ class ConfigUpdate(BaseModel):
     auto_moderate: bool | None = None
     moderation_enabled: bool | None = None
     auto_hide_users: list[str] | None = None
+    # Approval before publishing (D133): nowhere, the discover board, or every
+    # group people outside it can read.
+    review_scope: Literal["off", "discover", "public"] | None = None
+    review_services: list[ServiceName] | None = Field(default=None, max_length=50)
+    review_trusted_users: list[str] | None = None
     node_ad_percentage: int | None = None
     node_ad_overwrite: bool | None = None
     brand_text: str | None = Field(default=None, max_length=80)

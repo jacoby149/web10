@@ -722,6 +722,40 @@
           payload.allowed_origin = allowedOrigin;
         return v3Post("app-contracts/revoke", payload);
       },
+      async reviewQueue(opts) {
+        const payload = {};
+        if (opts?.group_id)
+          payload.group_id = opts.group_id;
+        if (opts?.service)
+          payload.service = opts.service;
+        if (opts?.status)
+          payload.status = opts.status;
+        if (opts?.limit !== undefined)
+          payload.limit = opts.limit;
+        if (opts?.offset !== undefined)
+          payload.offset = opts.offset;
+        return v3Post("reviews/queue", payload);
+      },
+      async decideReview(docId, groupIds, decision, opts) {
+        const payload = { doc_id: docId, group_ids: groupIds, decision };
+        if (opts?.version !== undefined)
+          payload.version = opts.version;
+        if (opts?.note !== undefined)
+          payload.note = opts.note;
+        return v3Post("reviews/decide", payload);
+      },
+      async myReviews(opts) {
+        const payload = {};
+        if (opts?.service)
+          payload.service = opts.service;
+        if (opts?.status)
+          payload.status = opts.status;
+        if (opts?.limit !== undefined)
+          payload.limit = opts.limit;
+        if (opts?.offset !== undefined)
+          payload.offset = opts.offset;
+        return v3Post("reviews/mine", payload);
+      },
       async createGroup(name, joinPolicy, roles, members, opts) {
         const payload = {
           name,

@@ -170,6 +170,7 @@ export async function createComment(
   const refValue = comment.parent_id || comment.post_id;
   if (!targetGroups.length) throw new Error('This comment has no authorized destination. Reload the post and try again.');
   const doc = await w.create('comments', body, { groups: targetGroups, ref_value: refValue, ...(authorAs ? { author_as: authorAs } : {}) });
+  if (doc.pending_groups?.length) return fromV3DocToComment(doc);
   for (const username of mentionedUsernames(comment.text)) {
     sendNotification({ username, provider: token.provider }, { type: 'comment_mention', from: authorAs || token.username, ref_doc_id: doc.doc_id });
   }

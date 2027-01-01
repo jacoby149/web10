@@ -7,7 +7,10 @@ import {
   hiddenStoryTitle,
   type HiddenStory,
   type InkModeration,
+  type InkReviewItem,
   type ModerationFlag,
+  type ReviewDecision,
+  type ReviewStatus,
 } from '../moderation.ts'
 import type { InkRoute } from '../types.ts'
 import { MarkdownBody } from './MarkdownBody.tsx'
@@ -39,6 +42,11 @@ export function ModerationView({ moderation, onNotify, onNavigate, onChanged }: 
 
   const [busyDocId, setBusyDocId] = useState<string | null>(null)
   const [busyUser, setBusyUser] = useState<string | null>(null)
+  const [reviewStatus, setReviewStatus] = useState<ReviewStatus>('pending')
+  const [reviews, setReviews] = useState<InkReviewItem[]>([])
+  const [reviewsLoading, setReviewsLoading] = useState(true)
+  const [reviewNote, setReviewNote] = useState<Record<string, string>>({})
+  const [busyReviewId, setBusyReviewId] = useState<string | null>(null)
 
   const loadSettings = useCallback(async () => {
     setLoading(true)
@@ -79,11 +87,43 @@ export function ModerationView({ moderation, onNotify, onNavigate, onChanged }: 
     }
   }, [moderation])
 
+  const loadReviews = useCallback(async (status: ReviewStatus = reviewStatus) => {
+    setReviewsLoading(true)
+    try {
+      setReviews(await moderation.readReviewQueue(status))
+    } catch {
+      setReviews([])
+    } finally {
+      setReviewsLoading(false)
+    }
+  }, [moderation, reviewStatus])
+
+  const handleDecision = async (item: InkReviewItem, decision: ReviewDecision) => {
+    setBusyReviewId(item.doc_id)
+    try {
+      await moderation.decideReview(item.doc_id, decision, {
+        version: decision === 'approve' ? item.version : undefined,
+        note: reviewNote[item.doc_id]?.trim() || undefined,
+      })
+      setReviews((prev) => prev.filter((r) => r.doc_id !== item.doc_id))
+      onNotify(decision === 'approve' ? 'Story approved.' : decision === 'reject' ? 'Story rejected.' : 'Story removed from Discover.')
+      onChanged()
+    } catch (err) {
+      onNotify(err instanceof Error ? err.message : 'Could not record decision.')
+    } finally {
+      setBusyReviewId(null)
+    }
+  }
+
   useEffect(() => {
     void loadSettings()
     void loadFlags()
     void loadHidden()
   }, [loadSettings, loadFlags, loadHidden])
+
+  useEffect(() => {
+    void loadReviews(reviewStatus)
+  }, [loadReviews, reviewStatus])
 
   const saveConfig = async (update: {
     moderation_enabled?: boolean
@@ -312,6 +352,116 @@ export function ModerationView({ moderation, onNotify, onNavigate, onChanged }: 
           </div>
         </div>
       )}
+
+      {/* Approval queue (D133) */}
+      <div className="ink-mod-section" data-testid="ink-mod-reviews">
+        <h3>Approval queue</h3>
+        <p className="ink-mod-help">
+          Stories held before publishing to Discover. Approve to make a story public, reject with a note, or revoke an approved story.
+        </p>
+        <div className="ink-mod-chips" role="tablist" aria-label="Approval status filter">
+          {(['pending', 'approved', 'rejected', 'revoked'] as ReviewStatus[]).map((st) => (
+            <button
+              key={st}
+              type="button"
+              role="tab"
+              aria-selected={reviewStatus === st}
+              className={`ink-btn ink-btn-sm ${reviewStatus === st ? 'ink-btn-secondary' : 'ink-btn-quiet'}`}
+              onClick={() => setReviewStatus(st)}
+              data-testid={`ink-mod-review-tab-${st}`}
+            >
+              {st[0]!.toUpperCase() + st.slice(1)}
+            </button>
+          ))}
+        </div>
+        {reviewsLoading ? (
+          <div className="ink-skel ink-skel-line" />
+        ) : reviews.length === 0 ? (
+          <p className="ink-mod-empty" data-testid="ink-mod-reviews-empty">
+            No {reviewStatus} Ink stories.
+          </p>
+        ) : (
+          <div className="ink-mod-list" data-testid="ink-mod-reviews-list">
+            {reviews.map((item) => {
+              const title = typeof item.body?.title === 'string' && item.body.title.trim() ? item.body.title.trim() : 'Untitled story'
+              const markdown = typeof item.body?.markdown === 'string' ? item.body.markdown : ''
+              const isExpanded = expandedId === `rev-${item.doc_id}`
+              const busy = busyReviewId === item.doc_id
+              return (
+                <div key={item.doc_id} className="ink-mod-item" data-testid={`ink-mod-review-${item.doc_id}`}>
+                  <div className="ink-mod-item-row">
+                    <div className="ink-mod-item-copy">
+                      <strong>{title}</strong>
+                      <span>
+                        @{item.submitted_by || item.author_key} · {formatShortDate(item.submitted_at)}
+                        {item.reasons.length > 0 ? ` · ${formatFlagReason(item.reasons)}` : ''}
+                      </span>
+                    </div>
+                    <div className="ink-mod-item-actions">
+                      <button
+                        type="button"
+                        className="ink-btn ink-btn-quiet ink-btn-sm"
+                        onClick={() => setExpandedId(isExpanded ? null : `rev-${item.doc_id}`)}
+                      >
+                        {isExpanded ? <ChevronUp size={14} aria-hidden="true" /> : <ChevronDown size={14} aria-hidden="true" />}
+                        <span>{isExpanded ? 'Hide' : 'Preview'}</span>
+                      </button>
+                      {reviewStatus !== 'approved' && (
+                        <button
+                          type="button"
+                          className="ink-btn ink-btn-secondary ink-btn-sm"
+                          disabled={busy || item.can_decide === false}
+                          onClick={() => void handleDecision(item, 'approve')}
+                          data-testid={`ink-mod-review-approve-${item.doc_id}`}
+                        >
+                          Approve
+                        </button>
+                      )}
+                      {reviewStatus === 'pending' && (
+                        <button
+                          type="button"
+                          className="ink-btn ink-btn-danger-ghost ink-btn-sm"
+                          disabled={busy || item.can_decide === false}
+                          onClick={() => void handleDecision(item, 'reject')}
+                          data-testid={`ink-mod-review-reject-${item.doc_id}`}
+                        >
+                          Reject
+                        </button>
+                      )}
+                      {reviewStatus === 'approved' && (
+                        <button
+                          type="button"
+                          className="ink-btn ink-btn-danger-ghost ink-btn-sm"
+                          disabled={busy || item.can_decide === false}
+                          onClick={() => void handleDecision(item, 'revoke')}
+                          data-testid={`ink-mod-review-revoke-${item.doc_id}`}
+                        >
+                          Revoke
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="ink-mod-add-row">
+                    <input
+                      type="text"
+                      className="ink-mod-input"
+                      value={reviewNote[item.doc_id] ?? ''}
+                      onChange={(e) => setReviewNote((prev) => ({ ...prev, [item.doc_id]: e.target.value }))}
+                      placeholder="Optional note for the author"
+                      aria-label={`Reviewer note for ${title}`}
+                    />
+                  </div>
+                  {isExpanded && markdown && (
+                    <div className="ink-mod-preview">
+                      <MarkdownBody markdown={markdown} />
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
 
       {/* Hidden Ink stories restore list */}
       <div className="ink-mod-section">

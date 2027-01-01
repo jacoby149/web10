@@ -276,7 +276,11 @@ export function App() {
       const published = await store.publish(existing, input)
       setActiveArticle(published)
       navigate({ view: 'story', id: published.id, author: published.author })
-      notify('Published to Discover.')
+      notify(
+        published.reviewStatus === 'pending'
+          ? 'Submitted — waiting for approval before appearing on Discover.'
+          : 'Published to Discover.',
+      )
     } catch (err) {
       setError(needsApproval(err) ? 'Sign in and approve web10 Ink permissions first.' : errorText(err))
     } finally {

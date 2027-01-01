@@ -85,7 +85,7 @@ def can_target(group_id: str, author: str, service: str, human: str) -> bool:
     """May ``author``'s document attach here when ``human`` is acting?"""
     if author != human and is_account(author) and not visible_group(group_id, human):
         return False
-    return ch.can_write_group(group_id, author, service)
+    return ch.can_write_group(group_id, author, service) or ch.can_submit_to_group(group_id, author, service)
 
 
 def visible_group(group_id: str, human: str) -> bool:

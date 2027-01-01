@@ -185,3 +185,28 @@ describe('InkModeration', () => {
     expect(formatFlagReason([])).toBe('Flagged')
   })
 })
+
+describe('InkModeration reviews (D133)', () => {
+  it('scopes review queue, decide, and mine calls to web10_ink_articles and discover', async () => {
+    const calls: Array<{ url: string; body: Record<string, unknown> }> = []
+    const http = vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body ?? '{}')) })
+      return new Response(JSON.stringify({ items: [], groups: {} }), { status: 200 })
+    })
+    const mod = new InkModeration({
+      apiOrigin: 'https://api.web10.app',
+      provider: 'api.web10.app',
+      http: http as typeof fetch,
+      getToken: () => 'tok-admin',
+    })
+    await mod.readReviewQueue('pending')
+    await mod.decideReview('doc-1', 'approve', { version: 'v1', note: 'ok' })
+    await mod.readMyReviews()
+    expect(calls[0]!.url).toBe('https://api.web10.app/v3/reviews/queue')
+    expect(calls[0]!.body).toMatchObject({ group_id: 'api.web10.app/groups/web10/discover', service: ARTICLES_SERVICE, status: 'pending' })
+    expect(calls[1]!.url).toBe('https://api.web10.app/v3/reviews/decide')
+    expect(calls[1]!.body).toMatchObject({ doc_id: 'doc-1', group_ids: ['api.web10.app/groups/web10/discover'], decision: 'approve', version: 'v1', note: 'ok' })
+    expect(calls[2]!.url).toBe('https://api.web10.app/v3/reviews/mine')
+    expect(calls[2]!.body).toMatchObject({ service: ARTICLES_SERVICE })
+  })
+})

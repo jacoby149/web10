@@ -23,6 +23,7 @@ from . import (
     preview,
     query,
     recovery,
+    reviews,
     users,
 )
 
@@ -83,6 +84,9 @@ router.include_router(logs.router, prefix="")
 
 # Content moderation (D59) — the review queue + auto-hide list
 router.include_router(moderation.router, prefix="/moderation")
+
+# Approval before publishing (D133) — submissions, decisions and a person's own statuses
+router.include_router(reviews.router, prefix="/reviews")
 
 # Access health — the confirmatory verifyAccess oracle (generic: token + user + contract)
 router.include_router(access.router, prefix="/access")

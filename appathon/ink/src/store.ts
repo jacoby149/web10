@@ -305,7 +305,8 @@ export class InkStore {
       const groups = [this.homeGroup, this.discoverGroup]
       log('create & publish ->', { title: body.title, groups })
       const created = await client.create(ARTICLES_SERVICE, body as unknown as Record<string, unknown>, { groups })
-      log('create & publish <-', { id: created.doc_id })
+      const waiting = Boolean(created.pending_groups?.includes(this.discoverGroup))
+      log('create & publish <-', { id: created.doc_id, waiting })
       return {
         id: created.doc_id,
         author: this.me!.username,
@@ -319,15 +320,19 @@ export class InkStore {
         readMinutes: body.read_minutes,
         status: 'published',
         publishedAt,
+        reviewStatus: waiting ? 'pending' : undefined,
         createdAt: body.updated_at,
         updatedAt: body.updated_at,
         homeGroup: this.homeGroup,
       }
     }
     log('publish existing ->', { id: existing.id, discoverGroup: this.discoverGroup })
-    await client.update(existing.id, body as unknown as Record<string, unknown>)
-    await client.documentAttachment(existing.id, this.discoverGroup, { attached: true })
-    log('publish existing <-', { id: existing.id })
+    const updated = await client.update(existing.id, body as unknown as Record<string, unknown>)
+    const attached = await client.documentAttachment(existing.id, this.discoverGroup, { attached: true })
+    const waiting = Boolean(
+      attached.pending_groups?.includes(this.discoverGroup) || updated.pending_groups?.includes(this.discoverGroup),
+    )
+    log('publish existing <-', { id: existing.id, waiting })
     return {
       ...existing,
       title: body.title,
@@ -339,6 +344,7 @@ export class InkStore {
       readMinutes: body.read_minutes,
       status: 'published',
       publishedAt,
+      reviewStatus: waiting ? 'pending' : undefined,
       updatedAt: body.updated_at,
     }
   }

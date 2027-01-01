@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Approval before publishing (`reviews.py`, `endpoints/reviews.py`, `documents.py`, `groups.py`, `clickhouse.py`, 01.01.2027) — feature review, OPEN
+
+Built per D133 (`knowledge-base/web10-v3/groups/reviews.md`). Per-`(group_id, doc_id)` state reuses `group_hidden_docs`, keeping every existing feed, `w.query`, index, ranking, ad, and carrier-post read exclusion intact. Fail-closed holds precede attachment and updates; delegated assistant tokens are refused on `/v3/reviews/*`; non-admin `/v3/reviews/decide` returns uniform `401` on unauthorized groups and missing docs; `list_reviews` matches `author_key` when recorded; `before_opening` holds recent unreviewed docs when a private group opens under `review_scope="public"`. Verified with `api/tests/reviews_clickhouse.py` (real ClickHouse) and `api/tests/test_reviews.py`. **Independent review and rollout remain OPEN; no L1–L4 pass is claimed.**
+
 ## Node speed status endpoint (`indexes.py`, `query.py`, `/v3/indexes/status`, 01.01.2027) — feature review, OPEN
 
 `openrouter/google/gemini-helium` added admin-only `POST /v3/indexes/status` returning built-in fast-table states (`builtin`, `memberships`, `event_totals`, `group_sizes`) and read-block layout status (`documents`, `doc_groups` via `table_blocks.status`/`block_rows`). Non-admins are denied by `check_admin`; block-read failures degrade to `unknown` without leaking exception details. Covered by `api/tests/test_indexes.py` (`test_node_status_reports_tables_and_read_blocks`, `test_node_status_handles_disabled_and_block_read_errors`, `test_indexes_status_endpoint_is_admin_only`) and Social tests (`indexed.test.ts`, `nodeSettings.test.tsx`). Independent review and rollout remain OPEN.

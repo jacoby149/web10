@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, X, Loader2, Ban, EyeOff, ShieldAlert, UserX } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -7,8 +8,12 @@ import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast, errorMessage } from '@/components/shared/Toast';
 import { getNodeConfig } from '@/data/ads-catalog';
+import { ReviewQueueSection } from '@/components/Groups/ManageGroup/ReviewQueueSection';
 import {
   readModerationFlags,
+  saveReviewConfig,
+  type ReviewScope,
+  type ReviewStatus,
   setUserAutoHidden,
   saveModerationConfig,
   readHiddenPosts,
@@ -53,6 +58,17 @@ export function ModerationTab() {
   const [hiddenPostsLoading, setHiddenPostsLoading] = useState(true);
   const [unhidingPost, setUnhidingPost] = useState<string | null>(null);
 
+  // Approval before publishing (D133)
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawReview = searchParams.get('review');
+  const reviewStatus: ReviewStatus =
+    rawReview === 'approved' || rawReview === 'rejected' || rawReview === 'revoked' ? rawReview : 'pending';
+  const [reviewScope, setReviewScope] = useState<ReviewScope>('off');
+  const [reviewServices, setReviewServices] = useState<string[]>([]);
+  const [newReviewService, setNewReviewService] = useState('');
+  const [reviewTrusted, setReviewTrusted] = useState<string[]>([]);
+  const [newReviewTrusted, setNewReviewTrusted] = useState('');
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -62,6 +78,10 @@ export function ModerationTab() {
       setWords(Array.isArray(cfg.sensitive_words) ? (cfg.sensitive_words as string[]) : []);
       setHiddenUsers(Array.isArray(cfg.auto_hide_users) ? (cfg.auto_hide_users as string[]) : []);
       setBannedUsers(await getBannedUsers());
+      const scope = cfg.review_scope;
+      setReviewScope(scope === 'discover' || scope === 'public' ? scope : 'off');
+      setReviewServices(Array.isArray(cfg.review_services) ? (cfg.review_services as string[]) : []);
+      setReviewTrusted(Array.isArray(cfg.review_trusted_users) ? (cfg.review_trusted_users as string[]) : []);
     } catch (e) {
       toast.error(errorMessage(e, 'Failed to load the moderation settings'));
     } finally {
@@ -232,6 +252,168 @@ export function ModerationTab() {
           disabled={saving}
           testId="moderation-auto"
         />
+      </div>
+
+      {/* Approval before publishing (D133) */}
+      <div className="space-y-3 rounded-lg border border-border bg-card p-4" data-testid="review-settings-card">
+        <div>
+          <Label className="text-foreground">Approval before publishing</Label>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Hold new posts or comments until a node admin approves them. Off by default. DMs and private drafts are never held.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Approval scope">
+          {([
+            { id: 'off', label: 'Off' },
+            { id: 'discover', label: 'Discover only' },
+            { id: 'public', label: 'Everything public' },
+          ] as const).map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={reviewScope === opt.id}
+              disabled={saving}
+              onClick={async () => {
+                setReviewScope(opt.id);
+                setSaving(true);
+                try {
+                  await saveReviewConfig({ review_scope: opt.id });
+                  toast.success('Approval rule saved');
+                } catch (e) {
+                  toast.error(errorMessage(e, 'Failed to save approval rule'));
+                } finally {
+                  setSaving(false);
+                }
+              }}
+              data-testid={`review-scope-${opt.id}`}
+              className={cn(
+                'rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                reviewScope === opt.id
+                  ? 'border-brand-300 bg-brand-muted text-foreground'
+                  : 'border-border bg-elevated text-muted-foreground hover:text-foreground',
+              )}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">Content types held (e.g. posts, comments, web10_ink_articles)</p>
+          <div className="flex gap-2">
+            <Input
+              value={newReviewService}
+              onChange={(e) => setNewReviewService(e.target.value)}
+              placeholder="add a service"
+              aria-label="Add a content type to hold for approval"
+              data-testid="review-service-input"
+            />
+            <Button
+              disabled={saving || !newReviewService.trim()}
+              onClick={async () => {
+                const svc = newReviewService.trim().toLowerCase();
+                if (!svc || reviewServices.includes(svc)) return;
+                const next = [...reviewServices, svc];
+                setReviewServices(next);
+                setNewReviewService('');
+                try {
+                  await saveReviewConfig({ review_services: next });
+                  toast.success('Content types saved');
+                } catch (e) {
+                  toast.error(errorMessage(e, 'Failed to save content types'));
+                }
+              }}
+              data-testid="review-service-add"
+            >
+              Add
+            </Button>
+          </div>
+          {reviewServices.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {reviewServices.map((svc) => (
+                <span key={svc} className="inline-flex items-center gap-1 rounded-full border border-border bg-elevated px-2.5 py-1 font-mono text-xs text-foreground">
+                  {svc}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${svc}`}
+                    onClick={async () => {
+                      const next = reviewServices.filter((s) => s !== svc);
+                      setReviewServices(next);
+                      try { await saveReviewConfig({ review_services: next }); } catch (e) { toast.error(errorMessage(e, 'Failed to save approval settings')); }
+                    }}
+                    className="text-muted-foreground hover:text-danger"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">Trusted usernames (skip the node-wide approval rule)</p>
+          <div className="flex gap-2">
+            <Input
+              value={newReviewTrusted}
+              onChange={(e) => setNewReviewTrusted(e.target.value)}
+              placeholder="add a username"
+              aria-label="Add a trusted username"
+              data-testid="review-trusted-input"
+            />
+            <Button
+              disabled={saving || !newReviewTrusted.trim()}
+              onClick={async () => {
+                const user = newReviewTrusted.trim().replace(/^@/, '');
+                if (!user || reviewTrusted.includes(user)) return;
+                const next = [...reviewTrusted, user];
+                setReviewTrusted(next);
+                setNewReviewTrusted('');
+                try {
+                  await saveReviewConfig({ review_trusted_users: next });
+                  toast.success('Trusted list saved');
+                } catch (e) {
+                  toast.error(errorMessage(e, 'Failed to save trusted list'));
+                }
+              }}
+              data-testid="review-trusted-add"
+            >
+              Add
+            </Button>
+          </div>
+          {reviewTrusted.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {reviewTrusted.map((user) => (
+                <span key={user} className="inline-flex items-center gap-1 rounded-full border border-border bg-elevated px-2.5 py-1 font-mono text-xs text-foreground">
+                  @{user}
+                  <button
+                    type="button"
+                    aria-label={`Remove @${user}`}
+                    onClick={async () => {
+                      const next = reviewTrusted.filter((u) => u !== user);
+                      setReviewTrusted(next);
+                      try { await saveReviewConfig({ review_trusted_users: next }); } catch (e) { toast.error(errorMessage(e, 'Failed to save approval settings')); }
+                    }}
+                    className="text-muted-foreground hover:text-danger"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="space-y-2 border-t border-border pt-3">
+          <Label className="text-muted-foreground">Approval queue</Label>
+          <ReviewQueueSection
+            initialStatus={reviewStatus}
+            onStatusChange={(next) => {
+              const params = new URLSearchParams(searchParams);
+              if (next === 'pending') params.delete('review');
+              else params.set('review', next);
+              setSearchParams(params, { replace: false });
+            }}
+          />
+        </div>
       </div>
 
       {/* The blocklist */}

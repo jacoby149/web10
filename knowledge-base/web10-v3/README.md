@@ -56,6 +56,7 @@ web10-v3/
 │   ├── access.md          ← who can do what in a group (the D58 read/write gate)
 │   ├── identity.md        ← profiles, URLs, service-scoped roles
 │   ├── requests.md        ← app→user group consent (GCR), auto-approve, bundling
+│   ├── reviews.md         ← approval before publishing (D133): `submit` op + per-group review queue
 │   ├── contract-healing.md ← the app owns its own contracts: diff a group contract against its canonical spec + the consensual (additive, non-clobbering) self-heal
 │   └── social-contracts.md ← the exact group contracts the social app creates
 ├── social/                ← web10-social implementation

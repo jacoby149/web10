@@ -35,6 +35,72 @@ export interface ModerationConfig {
   auto_hide_users: string[];
 }
 
+export type ReviewScope = 'off' | 'discover' | 'public';
+export type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'revoked';
+export type ReviewDecision = 'approve' | 'reject' | 'revoke';
+
+export interface ReviewItem {
+  group_id: string;
+  doc_id: string;
+  status: ReviewStatus;
+  submitted_at: string;
+  reviewed_at: string | null;
+  reviewed_by?: string;
+  submitted_by: string;
+  reasons: string[];
+  note: string;
+  node: boolean;
+  can_decide?: boolean;
+  author_key: string;
+  posted_by: string;
+  service: string;
+  body: Record<string, unknown>;
+  tags: string[];
+  ref_value: string;
+  version: string;
+}
+
+export interface ReviewPage {
+  items: ReviewItem[];
+  next_offset: number | null;
+}
+
+export async function saveReviewConfig(update: {
+  review_scope?: ReviewScope;
+  review_services?: string[];
+  review_trusted_users?: string[];
+}): Promise<void> {
+  await updateNodeConfig(update);
+}
+
+export async function readReviewQueue(opts: {
+  group_id?: string;
+  service?: string;
+  status?: ReviewStatus;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<ReviewPage> {
+  return adminPost<ReviewPage>('/v3/reviews/queue', opts);
+}
+
+export async function decideReview(
+  doc_id: string,
+  group_ids: string[],
+  decision: ReviewDecision,
+  opts: { version?: string; note?: string } = {},
+): Promise<{ doc_id: string; groups: Record<string, ReviewStatus | { error: string }> }> {
+  return adminPost('/v3/reviews/decide', { doc_id, group_ids, decision, ...opts });
+}
+
+export async function readMyReviews(opts: {
+  service?: string;
+  status?: ReviewStatus;
+  limit?: number;
+  offset?: number;
+} = {}): Promise<ReviewPage> {
+  return adminPost<ReviewPage>('/v3/reviews/mine', opts);
+}
+
 /** A parsed web10 permalink (the operator pastes one in the Link tab). */
 export interface ParsedWeb10Link {
   kind: 'post' | 'profile' | 'group';
