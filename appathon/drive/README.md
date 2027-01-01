@@ -142,7 +142,5 @@ Addresses can be set with `VITE_API_ORIGIN`, `VITE_AUTH_ORIGIN`,
   **Open web10 Social**.
 - **Social → Drive:** Social renders trusted Drive links (`drive.web10.app`,
   `drive.dev.web10.app`, and `drive.localhost` locally) as read-only
-  `<DriveEmbed>` iframes. Set `DRIVE_URL` in `ubuntu-deployment` (passed as
-  `VITE_DRIVE_URL` in `docker-compose.ecosystem.yml` and
-  `marketing/web10-social/Dockerfile`) to show **Drive** in Social's desktop
-  and mobile **More** menus; empty/unset hides it.
+  `<DriveEmbed>` iframes. Social does not carry a Drive link in its **More**
+  menu.

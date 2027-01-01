@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink, HardDrive, Headphones } from 'lucide-react';
+import { User, Users, MessageSquare, LogOut, LogIn, Bug, Store, Gamepad2, Radio, Zap, Clapperboard, Settings, MoreHorizontal, X, Bell, ChevronDown, DollarSign, Flame, Shield, Video, Music, Mic, Palette, Sparkles, Star, ExternalLink, Headphones } from 'lucide-react';
 import { getSocialSettings, type Surface } from '@/lib/socialSettings';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
@@ -25,7 +25,6 @@ import { ThemeMark } from '@/components/shared/ThemeMark';
 import { AnnouncementBanner } from '@/components/shared/AnnouncementBanner';
 import { useNodeTheme } from '@/lib/nodeTheme';
 import { SocialWordmark } from '@/components/shared/SocialWordmark';
-import { DRIVE_URL } from '@/lib/origins';
 
 interface LayoutProps {
   onLogout: () => void;
@@ -107,20 +106,6 @@ const aboutLinks = [
   { label: 'What is web10', href: 'https://web10.app/revolution', icon: Sparkles },
   { label: 'Rate us on the App Store', href: 'https://web10.app/app-store/app/https%3A%2F%2Fsocial.web10.app%2F', icon: Star },
 ];
-
-function MoreDriveLink({ menu = false }: { menu?: boolean }) {
-  if (!DRIVE_URL) return null;
-  return (
-    <a href={DRIVE_URL} target="_blank" rel="noopener noreferrer" role={menu ? 'menuitem' : undefined}
-      data-testid={menu ? 'nav-drive-desktop' : 'nav-drive-mobile'}
-      className="flex min-h-11 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground hover:bg-elevated focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring">
-      <HardDrive aria-hidden="true" className="size-5 shrink-0" strokeWidth={1.75} />
-      <span className="flex-1">Drive</span>
-      <ExternalLink aria-hidden="true" className="size-3 shrink-0 text-muted-foreground" />
-      <span className="sr-only"> (opens in a new tab)</span>
-    </a>
-  );
-}
 
 function MoreAboutLinks({ menu = false }: { menu?: boolean }) {
   return (
@@ -464,7 +449,6 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     <Mic className="h-5 w-5" strokeWidth={1.75} />{displayNavLabel(podcastsPath, 'Podcasts')}
                   </button>
                 )}
-                <MoreDriveLink menu />
                 <MoreAboutLinks menu />
                 <p className="px-3 py-1.5 text-[0.625rem] font-medium uppercase tracking-wider text-muted-foreground/50">
                   Coming soon
@@ -835,7 +819,6 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
                     <Icon className="h-5 w-5" strokeWidth={1.75} />{displayNavLabel(path, label)}
                   </button>
                 ))}
-                <MoreDriveLink />
                 {/* Messages keeps its route/unread indicator, outside the primary dock. */}
                 {!isAnon && <button
                   data-testid="nav-messages-mobile"

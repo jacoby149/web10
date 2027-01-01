@@ -1,3 +1,6 @@
+6.110.5 || 01.01.2027
+fix(social): **remove the Drive link from web10 Social's More menus** and its `DRIVE_URL` / `VITE_DRIVE_URL` config wiring (`Layout.tsx`, `origins.ts`, `Dockerfile`, `docker-compose.ecosystem.yml`, `env.{dev,prod}.example`, `driveEmbed.test.tsx`, `appathon/drive/README.md`). web10 Drive is a separate app; `<DriveEmbed>` for user-pasted Drive file links stays unchanged.
+
 6.110.4 || 01.01.2027
 docs(ops): **record the 6.110.1 deploys** to production and the TorahAnytime demo ([server log](../../ubuntu-deployment/OPS-LOG.md), [demo log](../../whitelabel-demo/OPS-LOG.md)).
 - Both kept their row counts. Production's fast lists are all ready; the demo's Social lists start when an admin opens it.
