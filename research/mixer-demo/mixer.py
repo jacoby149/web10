@@ -1,24 +1,19 @@
 """The mixer scenario for federation-demo/run.py, which owns the two nodes and their cleanup."""
 
 import json
-import os
 import subprocess
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
 
 def execute(dc, docker, project, private, out, bun):
-    def bundle():
-        subprocess.run(
-            ["bun", "build", str(HERE / "reader.ts"), "--target=bun", f"--outfile={private / 'reader.js'}"],
-            check=True, capture_output=True, text=True,
-        )  # fmt: skip
-        for path in (private, private / "reader.js", private / "ca.crt"):
-            path.chmod(0o755 if path.is_dir() else 0o644)
-
-    bundle()
+    subprocess.run(
+        ["bun", "build", str(HERE / "reader.ts"), "--target=bun", f"--outfile={private / 'reader.js'}"],
+        check=True, capture_output=True, text=True,
+    )  # fmt: skip
+    for path in (private, private / "reader.js", private / "ca.crt"):
+        path.chmod(0o755 if path.is_dir() else 0o644)
     with (out / "seed.stderr").open("w") as errors:
         seeded = dc("exec", "-T", "api-b", "/web10/.venv/bin/python", "/demo/seed.py", stdout=subprocess.PIPE, stderr=errors).stdout
     seed, results = json.loads(seeded), {}
@@ -34,20 +29,9 @@ def execute(dc, docker, project, private, out, bun):
         assert done.returncode == 0, f"{stage} failed: {done.stderr[-600:]}"
         results[stage] = json.loads(done.stdout)
 
-    # WEB10_MIXER_HOLD=1 keeps both nodes up after a failure: touch "again" in the output folder.
-    while True:
-        try:
-            read("mix")
-            break
-        except AssertionError as error:
-            if os.environ.get("WEB10_MIXER_HOLD") != "1":
-                raise
-            print(error, flush=True)
-            while not (out / "again").exists():
-                time.sleep(1)
-            (out / "again").unlink()
-            bundle()
-    seed["cursor"] = results["mix"].pop("cursor")
+    read("mix")
+    read("resume")
+    seed["cursor"] = results["resume"].pop("cursor")
     dc("stop", "tls-b", capture_output=True)
     read("down")
     dc("start", "tls-b", capture_output=True)

@@ -1,0 +1,120 @@
+{
+ "mix": {
+  "one_ranking_b_posts_in_first_100": 0,
+  "mixes": [
+   {
+    "weights": [
+     100,
+     0
+    ],
+    "b_posts_per_page": [
+     0,
+     0,
+     0,
+     0,
+     0
+    ],
+    "b_posts_of_100": 0,
+    "page_ms": 1401
+   },
+   {
+    "weights": [
+     99,
+     1
+    ],
+    "b_posts_per_page": [
+     0,
+     0,
+     1,
+     0,
+     0
+    ],
+    "b_posts_of_100": 1,
+    "page_ms": 2272
+   },
+   {
+    "weights": [
+     90,
+     10
+    ],
+    "b_posts_per_page": [
+     2,
+     2,
+     2,
+     2,
+     2
+    ],
+    "b_posts_of_100": 10,
+    "page_ms": 3166
+   },
+   {
+    "weights": [
+     75,
+     25
+    ],
+    "b_posts_per_page": [
+     5,
+     5,
+     5,
+     5,
+     5
+    ],
+    "b_posts_of_100": 25,
+    "page_ms": 3250
+   },
+   {
+    "weights": [
+     50,
+     50
+    ],
+    "b_posts_per_page": [
+     10,
+     10,
+     10,
+     10,
+     10
+    ],
+    "b_posts_of_100": 50,
+    "page_ms": 2004
+   },
+   {
+    "weights": [
+     10,
+     90
+    ],
+    "b_posts_per_page": [
+     18,
+     18,
+     18,
+     18,
+     18
+    ],
+    "b_posts_of_100": 90,
+    "page_ms": 1461
+   }
+  ]
+ },
+ "resume": {
+  "reopened_feeds_identical": 20
+ },
+ "down": {
+  "posts_while_b_down": 55,
+  "error": "Node read failed; retry to resume"
+ },
+ "back": {
+  "posts": 60,
+  "b_posts": 15
+ },
+ "removed": {
+  "removed_author_posts": 0,
+  "b_posts_of_60": 30
+ },
+ "certify_calls_to_home": 1,
+ "seed": {
+  "posts_each": 120,
+  "likes_per_post": {
+   "a": 4,
+   "b": 1
+  }
+ }
+}

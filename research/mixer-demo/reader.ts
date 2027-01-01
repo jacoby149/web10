@@ -15,18 +15,25 @@ const from = (posts: SourcedPost[], origin: string) => posts.filter(post => post
 const keys = (posts: SourcedPost[]) => posts.map(post => post.source_key);
 const median = (values: number[]) => values.sort((x, y) => x - y)[values.length >> 1];
 
-async function read(sources: Source[], pages: number, cursor?: string) {
-  const session = reader(sources, cursor), posts: SourcedPost[] = [], counts: number[] = [], ms: number[] = [];
-  let errors = {}, cursors: string[] = [];
+// Nodes allow 60 queries a minute per reader, so start pages at least this far apart.
+const PAGE_GAP_MS = 1050;
+let lastStart = 0;
+
+/** A failed source read shortens the page, so it must never pass for a mixing result. */
+async function read(sources: Source[], pages: number, cursor?: string, mayFail?: string) {
+  const session = reader(sources, cursor), posts: SourcedPost[] = [], counts: number[] = [], ms: number[] = [], snapshots: string[] = [];
+  let errors: Record<string, string> = {};
   for (let page = 0; page < pages; page++) {
-    const started = performance.now(), result = await session.next();
+    await Bun.sleep(Math.max(0, lastStart + PAGE_GAP_MS - performance.now()));
+    const started = lastStart = performance.now(), result = await session.next();
     ms.push(performance.now() - started);
     posts.push(...result.posts); counts.push(from(result.posts, B).length);
-    errors = result.errors; cursors.push(result.page_cursor!);
+    errors = result.errors; snapshots.push(session.snapshot());
+    const unexpected = Object.entries(errors).filter(([origin]) => origin !== mayFail);
+    assert(!unexpected.length, `a source read failed on page ${page + 1} after ${Math.round(ms.at(-1)!)} ms: ${JSON.stringify(unexpected)}`);
   }
-  const snapshot = session.snapshot();
   session.dispose();
-  return { posts, counts, errors, snapshot, ms: Math.round(median(ms)) };
+  return { posts, counts, errors, snapshots, ms: Math.round(median(ms)) };
 }
 
 const out: Record<string, unknown> = {};
@@ -50,17 +57,23 @@ if (stage === 'mix') {
     }
     (out.mixes as unknown[]).push({ weights: [a, b], b_posts_per_page: counts, b_posts_of_100: from(posts, B).length, page_ms: ms });
   }
-  // The same total read in one session, and again from a saved cursor after two pages.
-  const whole = await read(mix(75, 25), 5), first = await read(mix(75, 25), 2), rest = await read(mix(75, 25), 3, first.snapshot);
-  const resumed = [...first.posts, ...rest.posts], same = JSON.stringify(keys(resumed)) === JSON.stringify(keys(whole.posts));
-  if (!same) {
-    const at = resumed.findIndex((post, i) => post.source_key !== whole.posts[i]?.source_key);
-    const show = (posts: SourcedPost[]) => posts.slice(Math.max(0, at - 2), at + 5).map((post: any) => [post.text, post.created_at, post.score, post.likes, post.source_origin.slice(8, 14)]);
-    throw Error('resuming changed the feed ' + JSON.stringify({ at, total: [resumed.length, whole.posts.length], repeated: resumed.length - new Set(keys(resumed)).size,
-      skipped: keys(whole.posts).filter(key => !keys(resumed).includes(key)).length, resumed: show(resumed), whole: show(whole.posts), cursor: JSON.parse(first.snapshot).anchors }));
+}
+if (stage === 'resume') {
+  // Save the position after every page, then reopen the feed from each one.
+  let reopened = 0;
+  for (const [a, b] of [[99, 1], [90, 10], [75, 25], [50, 50], [10, 90]]) {
+    const whole = await read(mix(a, b), 5);
+    for (let after = 1; after < 5; after++) {
+      const rest = await read(mix(a, b), 5 - after, whole.snapshots[after - 1]);
+      const want = keys(whole.posts.slice(after * 20)), got = keys(rest.posts);
+      const at = want.findIndex((key, i) => key !== got[i]);
+      assert(at < 0 && got.length === want.length, 'resuming changed the feed ' + JSON.stringify({ mix: [a, b], after, at, lengths: [got.length, want.length],
+        want: want.slice(Math.max(0, at - 1), at + 3), got: got.slice(Math.max(0, at - 1), at + 3), cursor: JSON.parse(whole.snapshots[after - 1]) }));
+      reopened++;
+    }
+    if (a === 75) out.cursor = whole.snapshots[1];
   }
-  out.resumed_feed_identical = true;
-  out.cursor = first.snapshot;
+  out.reopened_feeds_identical = reopened;
 }
 if (stage === 'removed') {
   const { posts, errors } = await read(mix(50, 50), 3);
@@ -70,7 +83,7 @@ if (stage === 'removed') {
   out.removed_author_posts = 0; out.b_posts_of_60 = from(posts, B).length;
 }
 if (stage === 'down') {
-  const { posts, errors } = await read(mix(75, 25), 3, seed.cursor);
+  const { posts, errors } = await read(mix(75, 25), 3, seed.cursor, B);
   assert(Object.keys(errors).length === 1 && B in errors, 'only B fails');
   assert(from(posts, B).length === 0 && from(posts, A).length >= 55, `A keeps going: ${from(posts, A).length}`);
   out.posts_while_b_down = posts.length; out.error = Object.values(errors)[0];
