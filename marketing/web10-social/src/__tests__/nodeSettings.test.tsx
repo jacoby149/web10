@@ -66,6 +66,16 @@ vi.mock('@/data/profile', async () => {
   const actual = await vi.importActual<typeof import('@/data/profile')>('@/data/profile');
   return { ...actual, lookupUserProfile: (...a: unknown[]) => lookupUserProfile(...a) };
 });
+const readSocialSpeedStatus = vi.fn();
+const declareSocialIndexes = vi.fn();
+vi.mock('@/data/indexed', async () => {
+  const actual = await vi.importActual<typeof import('@/data/indexed')>('@/data/indexed');
+  return {
+    ...actual,
+    readSocialSpeedStatus: (...a: unknown[]) => readSocialSpeedStatus(...a),
+    declareSocialIndexes: (...a: unknown[]) => declareSocialIndexes(...a),
+  };
+});
 
 import NodeSettingsScreen from '@/components/NodeSettings/NodeSettingsScreen';
 
@@ -115,6 +125,22 @@ beforeEach(() => {
   readUserPostsForModeration.mockResolvedValue({ posts: [POST], face: { username: 'badguy', provider: 'web10.app', display_name: 'Bad Guy' } });
   readPostById.mockResolvedValue(POST);
   lookupUserProfile.mockResolvedValue({ username: 'badguy', provider: 'web10.app', display_name: 'Bad Guy' });
+  readSocialSpeedStatus.mockResolvedValue({
+    node: {
+      enabled: true,
+      tables: { builtin: 'ready', memberships: 'ready', event_totals: 'ready', group_sizes: 'ready' },
+      blocks: { documents: { status: 'old', rows_per_block: 8192 }, doc_groups: { status: 'old', rows_per_block: 8192 } },
+    },
+    lists: [
+      { service: 'posts', name: 'hot', label: 'Discover ranking', status: 'ready' },
+      { service: 'posts', name: 'words', label: 'Post search', status: 'building' },
+      { service: 'posts', name: 'by_repost', label: 'Repost counts', status: 'ready' },
+      { service: 'reactions', name: 'by_target', label: 'Like counts', status: 'ready' },
+      { service: 'comments', name: 'by_post', label: 'Comment counts', status: 'ready' },
+      { service: 'profile', name: 'names', label: 'Profile name search', status: 'missing' },
+    ],
+  });
+  declareSocialIndexes.mockResolvedValue({ ok: true, errors: [] });
 });
 
 describe('NodeSettingsScreen — the admin gate', () => {
@@ -306,5 +332,36 @@ describe('NodeSettingsScreen — the Link tab', () => {
     fireEvent.click(screen.getByTestId('link-load'));
     expect(await screen.findByTestId('link-user')).toBeInTheDocument();
     expect(readUserPostsForModeration).toHaveBeenCalledWith('badguy');
+  });
+});
+
+describe('NodeSettingsScreen — the Speed tab', () => {
+  it('shows list status, read-block command, and runs forced setup', async () => {
+    renderAt('/node-settings?tab=speed');
+    expect(await screen.findByTestId('node-speed-settings')).toBeInTheDocument();
+    expect(screen.getByTestId('speed-summary-badge')).toHaveTextContent('Setup needed');
+    expect(screen.getByTestId('speed-list-posts-words')).toHaveTextContent('Building');
+    expect(screen.getByTestId('speed-list-profile-names')).toHaveTextContent('Not set up');
+    expect(screen.getByTestId('speed-block-command')).toHaveTextContent('python -m app.v3.services.table_blocks --apply');
+
+    fireEvent.click(screen.getByTestId('speed-setup'));
+    await waitFor(() => expect(declareSocialIndexes).toHaveBeenCalledWith({ force: true }));
+  });
+
+  it('shows errors when setup fails', async () => {
+    declareSocialIndexes.mockResolvedValueOnce({ ok: false, errors: ['posts: forbidden'] });
+    renderAt('/node-settings?tab=speed');
+    fireEvent.click(await screen.findByTestId('speed-setup'));
+    expect(await screen.findByTestId('speed-setup-errors')).toHaveTextContent('posts: forbidden');
+  });
+
+  it('degrades cleanly on older nodes without node status', async () => {
+    readSocialSpeedStatus.mockResolvedValueOnce({
+      node: null,
+      lists: [{ service: 'posts', name: 'hot', label: 'Discover ranking', status: 'ready' }],
+    });
+    renderAt('/node-settings?tab=speed');
+    expect(await screen.findByTestId('speed-older-node')).toBeInTheDocument();
+    expect(screen.queryByTestId('speed-block-documents')).not.toBeInTheDocument();
   });
 });

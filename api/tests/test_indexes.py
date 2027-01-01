@@ -194,3 +194,57 @@ def test_a_ranking_keeps_1024_settings_and_hides_its_groups():
     ranking = indexes.parse_spec("hot", {**RANKING, "settings": settings})
     assert ranking.summary == {"knobs": ["freshness", "weight"], "settings": 1024}
     assert ranking.key((1.0, 0.5)) == '{"freshness":1,"weight":0.5}'
+
+
+def test_node_status_reports_tables_and_read_blocks(monkeypatch):
+    from app.v3.services import table_blocks
+
+    monkeypatch.setattr(indexes, "_enabled", True)
+    monkeypatch.setattr(indexes, "_load", lambda force=False: ({}, {"builtin": "ready", "memberships": "building"}))
+    monkeypatch.setattr(table_blocks, "status", lambda t: "done" if t == "documents" else "old")
+    monkeypatch.setattr(table_blocks, "block_rows", lambda t: 256 if t == "documents" else 8192)
+    got = indexes.node_status()
+    assert got == {
+        "enabled": True,
+        "tables": {
+            "builtin": "ready",
+            "memberships": "building",
+            "event_totals": "pending",
+            "group_sizes": "pending",
+        },
+        "blocks": {
+            "documents": {"status": "done", "rows_per_block": 256},
+            "doc_groups": {"status": "old", "rows_per_block": 8192},
+        },
+    }
+
+
+def test_node_status_handles_disabled_and_block_read_errors(monkeypatch):
+    from app.v3.services import table_blocks
+
+    monkeypatch.setattr(indexes, "_enabled", False)
+    monkeypatch.setattr(table_blocks, "status", MagicMock(side_effect=RuntimeError("boom")))
+    got = indexes.node_status()
+    assert got["enabled"] is False
+    assert all(v == "unavailable" for v in got["tables"].values())
+    assert all(v == {"status": "unknown", "rows_per_block": 0} for v in got["blocks"].values())
+
+
+def test_indexes_status_endpoint_is_admin_only(monkeypatch):
+    from fastapi import FastAPI, HTTPException
+    from fastapi.testclient import TestClient
+
+    from app.v3.endpoints import query as query_ep
+
+    app = FastAPI()
+    app.include_router(query_ep.router, prefix="/v3")
+    client = TestClient(app)
+
+    monkeypatch.setattr(query_ep, "check_admin", MagicMock(side_effect=HTTPException(status_code=403, detail="nope")))
+    assert client.post("/v3/indexes/status", json={"token": "user"}).status_code == 403
+
+    monkeypatch.setattr(query_ep, "check_admin", lambda data: None)
+    expected = {"enabled": True, "tables": {"builtin": "ready"}, "blocks": {}}
+    monkeypatch.setattr(indexes, "node_status", lambda: expected)
+    resp = client.post("/v3/indexes/status", json={"token": "admin"})
+    assert resp.status_code == 200 and resp.json() == expected

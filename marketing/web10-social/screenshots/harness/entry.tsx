@@ -227,6 +227,7 @@ if (screen === 'post-detail' || screen === 'group-post-detail' || screen === 'po
       : screen === 'node-settings' ? '/node-settings'
       : screen === 'node-settings-people' ? '/node-settings?tab=people'
       : screen === 'node-settings-link' ? '/node-settings?tab=link'
+      : screen === 'node-settings-speed' ? '/node-settings?tab=speed'
       : anon ? '/discover'
       : '/messages';
 
