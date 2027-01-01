@@ -501,9 +501,9 @@ export async function readUserPublicProfile(
   const escaped = username.replace(/'/g, "''");
   // The posts, author-filtered, scoped to [followers, discover]. The prepare
   // pass mints the rows (media + HLS + ads) — the feed's render-ready shape.
+  // It names the posts, and the node then fetches just those (`documents`).
   const postsSql =
-    'SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.posted_by AS posted_by, p.body AS body, p.tags AS tags, ' +
-    'p.created_at AS created_at, p.ref_value AS ref_value, p.ad_mode AS ad_mode, p.ad_target AS ad_target ' +
+    'SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id ' +
     `FROM posts p WHERE p.author_key = '${escaped}' ` +
     "AND NOT has(p.tags, 'ad') AND NOT has(p.tags, 'product') " +
     'ORDER BY toUnixTimestamp64Milli(p.created_at) DESC ' +
@@ -519,7 +519,7 @@ export async function readUserPublicProfile(
     // The D86 surface label + content service: when present, the node logs a
     // delivery impression per returned post (the query path's delivery capture)
     // — the profile surface's delivery, which gates the card's dwell signals.
-    w.query(postsSql, { groups, prepare: { media: true, ads: true }, ...(surface ? { surface, contentService: 'posts' } : {}) }),
+    w.query(postsSql, { groups, prepare: { documents: true, media: true, ads: true }, ...(surface ? { surface, contentService: 'posts' } : {}) }),
     w.query(faceSql, { groups, prepare: { face: { bodyField: 'body', mediaField: 'avatar_ref', urlField: 'avatar_url' } } }).catch(() => {
       console.warn('[profile] optional avatar read failed; retaining posts');
       return { rows: [] };

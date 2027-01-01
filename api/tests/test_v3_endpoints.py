@@ -1781,22 +1781,25 @@ class TestGroupMembersList:
 class TestCountGroupMembers:
     """Counts follow the member list's visibility: nothing a reader could not already list."""
 
-    def ask(self, client, body, roles=(), visibility=(), counts=()):
-        with patch("app.v3.services.clickhouse.client") as db:
+    def ask(self, client, body, roles=(), visibility=(), sizes=None, found=()):
+        with (
+            patch("app.v3.services.clickhouse.client") as db,
+            patch("app.v3.services.indexes.group_sizes", return_value=sizes or {}) as counted,
+        ):
             answers = [roles] if body.get("token") else []
-            db.query.side_effect = [MagicMock(result_rows=list(rows)) for rows in (*answers, visibility, counts)]
-            return client.post("/v3/groups/members/count", json=body), db
+            db.query.side_effect = [MagicMock(result_rows=list(rows)) for rows in (*answers, visibility, found)]
+            return client.post("/v3/groups/members/count", json=body), counted
 
     def test_hidden_group_is_left_out_like_a_missing_one(self, client):
-        resp, db = self.ask(
+        resp, counted = self.ask(
             client,
             {"group_ids": ["open", "secret", "none"]},
             (),
             [("open", "public"), ("secret", "hidden")],
-            [("open", "member", 3, 0)],
+            {"open": (4, {"member": 3})},
         )
         assert resp.json() == {"groups": {"open": {"joined": {"member": 3}, "my_role": None, "matching": 0}}}
-        assert db.query.call_args.args[1]["groups"] == ["open"]  # the hidden one is never counted
+        counted.assert_called_once_with(["open"])  # the hidden one is never counted
 
     def test_member_sees_a_hidden_group(self, client, token):
         resp, _ = self.ask(
@@ -1804,7 +1807,8 @@ class TestCountGroupMembers:
             {"token": token, "group_ids": ["secret"], "members": ["bob"]},
             [("secret", "member")],
             [("secret", "hidden")],
-            [("secret", "member", 2, 1)],
+            {"secret": (2, {"member": 2})},
+            [("secret", "bob")],
         )
         assert resp.json()["groups"]["secret"] == {"joined": {"member": 2}, "my_role": "member", "matching": 1}
 

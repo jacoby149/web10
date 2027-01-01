@@ -1921,12 +1921,9 @@ def group_member_counts(group_ids: list[str]) -> dict[str, int]:
     """Member counts from the kept sizes, a few seconds old at most, or counted now."""
     from app.v3.services import indexes
 
-    if not group_ids or not indexes.ready("group_sizes"):
+    if not indexes.ready("group_sizes"):
         return _get_group_member_counts(group_ids)
-    result = client.query(
-        "SELECT group_id, n FROM group_sizes FINAL WHERE group_id IN %(group_ids)s", {"group_ids": group_ids}
-    )
-    return {row[0]: int(row[1]) for row in result.result_rows}
+    return {group: n for group, (n, _) in indexes.group_sizes(group_ids).items()}
 
 
 def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name", q: str = "") -> list[dict]:
@@ -1937,42 +1934,46 @@ def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name
 
     order = {
         "name": "gc.group_id",
-        "newest": "gc.created_at DESC, gc.group_id",
+        "newest": "gc.made DESC, gc.group_id",
         "popular": "coalesce(mc.cnt, 0) DESC, gc.group_id",
     }[sort]
-    counts_join = (
-        " LEFT JOIN (SELECT group_id, n AS cnt FROM group_sizes FINAL) mc ON gc.group_id = mc.group_id "
-        if sort == "popular" and indexes.ready("group_sizes")
-        else (
-            " LEFT JOIN (SELECT group_id, count() AS cnt FROM ("
-            "SELECT group_id, member_key, deleted FROM group_members "
-            "QUALIFY row_number() OVER (PARTITION BY group_id, member_key "
-            "ORDER BY updated_at DESC, deleted DESC) = 1) WHERE deleted = 0 GROUP BY group_id) mc "
-            "ON gc.group_id = mc.group_id "
+    counts_join = ""
+    if sort == "popular":
+        sizes = (
+            "SELECT group_id, n AS cnt FROM group_sizes FINAL"
+            if indexes.ready("group_sizes")
+            else "SELECT group_id, count() AS cnt FROM (SELECT group_id, member_key FROM group_members "
+            "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0) GROUP BY group_id"
         )
-        if sort == "popular"
-        else " "
+        counts_join = f" LEFT JOIN ({sizes}) mc ON gc.group_id = mc.group_id "
+    # The page is picked from short columns. Contracts can be long and are read for it alone.
+    match = (
+        "WHERE arrayExists(part -> positionCaseInsensitiveUTF8(part, %(q)s) > 0, "
+        "arraySlice(splitByChar('/', group_id), -2)) "
+        if q
+        else ""
     )
+    picked = [
+        row[0]
+        for row in client.query(
+            "SELECT gc.group_id FROM (SELECT group_id, argMax(created_at, (updated_at, deleted)) AS made "
+            f"FROM group_contracts {match}GROUP BY group_id HAVING argMax(deleted, (updated_at, deleted)) = 0 "
+            f"AND argMax(discoverable, (updated_at, deleted)) = 1) gc {counts_join}ORDER BY {order} "
+            "LIMIT %(limit)s OFFSET %(offset)s",
+            {"limit": limit, "offset": offset, **({"q": q} if q else {})},
+        ).result_rows
+    ]
+    if not picked:
+        return []
     result = client.query(
-        "SELECT gc.group_id, gc.join_policy, gc.roles, gc.created_at "
-        "FROM (SELECT group_id, join_policy, roles, discoverable, deleted, created_at, "
-        "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc "
-        + counts_join
-        + "WHERE rn = 1 AND deleted = 0 AND discoverable = 1 "
-        + (
-            "AND arrayExists(part -> positionCaseInsensitiveUTF8(part, %(q)s) > 0, "
-            "arraySlice(splitByChar('/', gc.group_id), -2)) "
-            if q
-            else ""
-        )
-        + f"ORDER BY {order} "
-        "LIMIT %(limit)s OFFSET %(offset)s",
-        {"limit": limit, "offset": offset, **({"q": q} if q else {})},
+        "SELECT group_id, join_policy, roles, created_at FROM (SELECT * FROM group_contracts WHERE group_id IN %(picked)s "
+        "ORDER BY updated_at DESC, deleted DESC LIMIT 1 BY group_id) WHERE deleted = 0 AND discoverable = 1",
+        {"picked": picked},
     )
+    rows = sorted(result.result_rows, key=lambda row: picked.index(row[0]))
     return [
         {"group_id": row[0], "join_policy": row[1], "roles": _parse_json(row[2]), "created_at": _iso_utc(row[3])}
-        for row in result.result_rows
+        for row in rows
     ]
 
 
@@ -2016,7 +2017,7 @@ def get_user_groups(member_key: str, tags: list[str] | None = None) -> list[dict
     )
     # Collect group ids for member-count lookup
     group_ids = [row[0] for row in result.result_rows]
-    counts = _get_group_member_counts(group_ids)
+    counts = group_member_counts(group_ids)
 
     seen = set()
     out = []
@@ -2105,7 +2106,10 @@ def count_user_public_groups(member_key: str, tag: str | None = None) -> dict[st
 
 
 def count_group_members(group_ids: list[str], reader: str | None, members: list[str]) -> dict[str, dict]:
-    """Counts for many groups in one read. ``reader`` is a certified principal, or None."""
+    """Counts for many groups at once. ``reader`` is a certified principal, or None. The
+    counts can be a few seconds old. The reader's own role and the visibility never are."""
+    from app.v3.services import indexes
+
     group_ids = sorted(set(group_ids))
     mine = [reader] if reader else []
     if reader and "/" not in reader:
@@ -2127,26 +2131,19 @@ def count_group_members(group_ids: list[str], reader: str | None, members: list[
             {"groups": group_ids},
         ).result_rows
     }
-    out = {g: {"joined": {}, "my_role": roles.get(g), "matching": 0} for g in public if public[g] or g in roles}
-    if not out:
-        return out
-    creators = []
-    for group in out:
-        provider, marker, rest = group.partition("/groups/users/")
-        if marker:
-            name = rest.split("/")[0]
-            creators += [(group, key) for key in (name, f"{provider}/{name}", f"{provider}/users/{name}")]
-    rows = client.query(
-        "SELECT group_id, role, count(), countIf(member_key IN %(members)s) FROM ("
-        "SELECT group_id, member_key, argMax(role, (updated_at, deleted)) AS role FROM group_members "
-        "WHERE group_id IN %(groups)s AND member_key NOT IN ('anyone', 'authenticated', 'anon') "
-        + ("AND (group_id, member_key) NOT IN %(creators)s " if creators else "")
-        + "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0) GROUP BY group_id, role",
-        {"groups": list(out), "members": members or [""], **({"creators": creators} if creators else {})},
-    ).result_rows
-    for group, role, n, matching in rows:
-        out[group]["joined"][role] = int(n)
-        out[group]["matching"] += int(matching)
+    shown = [g for g in public if public[g] or g in roles]
+    out = {g: {"joined": {}, "my_role": roles.get(g), "matching": 0} for g in shown}
+    for group, (_, joined) in indexes.group_sizes(shown).items():
+        out[group]["joined"] = joined
+    if shown and members:
+        makers = {g: g.partition("/groups/users/")[2].split("/")[0] for g in shown}
+        found = client.query(
+            "SELECT group_id, member_key FROM group_members WHERE group_id IN %(groups)s AND member_key IN %(members)s "
+            "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0",
+            {"groups": shown, "members": members},
+        ).result_rows
+        for group, member in found:
+            out[group]["matching"] += member != makers[group]
     return out
 
 
@@ -3099,11 +3096,20 @@ def _group_docs_query(
         from app.v3.services.safe_query import quote_sql_string as quote
 
         index = indexes.TAGGED if tags else indexes.NEWEST
-        picked = client.query(
-            f"SELECT doc_id, author_key FROM ({indexes.table_sql(service, index, False, group_ids, member_key)}) "
-            + (f"WHERE tag = {quote(tags[0])} " if tags else "")
-            + f"ORDER BY newest_first LIMIT {int(limit)} OFFSET {int(offset)}"
-        ).result_rows
+        where = f"tag = {quote(tags[0])}" if tags else "1 = 1"
+
+        def page(extra: str) -> list:
+            return client.query(
+                f"SELECT doc_id, author_key FROM ({indexes.table_sql(service, index, False, group_ids, member_key)}) "
+                f"WHERE {where}{extra} ORDER BY newest_first LIMIT {int(limit)} OFFSET {int(offset)}"
+            ).result_rows
+
+        # Merging row versions reads a whole group first, which is slow for a big one. So find
+        # a time that is surely late enough, and merge only what is newer.
+        cutoff = indexes.cutoff(service, index, group_ids, tags[0] if tags else "", 2 * (limit + offset) + 100)
+        picked = page(f" AND newest_first <= {cutoff}") if cutoff is not None else []
+        if len(picked) < limit:
+            picked = page("")
         return _documents_in_order(service, picked)
 
     limit_clause = "LIMIT %(limit)s OFFSET %(offset)s" if limit is not None else ""

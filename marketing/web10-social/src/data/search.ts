@@ -12,37 +12,29 @@ const DEFAULT_LIMIT = 5;
 // filters, which also covers a node without the search indexes.
 const POOL_SIZE = 50;
 
-// In-flight coalescing only (V2-06): searchPosts and searchVideo read the exact
-// same discover board pool concurrently. Keyed by credential/origin scope and
-// pool size so account/token switches never share a request; cleared on settle
-// so subsequent searches always read fresh data.
-const inFlightBoardPools = new Map<string, Promise<PostRecord[]>>();
+// In-flight coalescing only (V2-06): the post, video and shorts sections read the same
+// board pool and the same word matches at once. Keyed by credential/origin scope so
+// account/token switches never share a request; cleared on settle so subsequent
+// searches always read fresh data.
+const inFlight = new Map<string, Promise<PostRecord[]>>();
 
-function boardPoolScopeKey(limit: number): string {
+function shared(what: string, read: () => Promise<PostRecord[]>): Promise<PostRecord[]> {
   const client = typeof getV3Client === 'function' ? getV3Client() : undefined;
-  const apiOrigin = client?.state?.apiOrigin ?? '';
-  const stateToken = client?.state?.token ?? '';
   const cookieToken = typeof readTokenCookie === 'function' ? (readTokenCookie() ?? '') : '';
-  return JSON.stringify([apiOrigin, stateToken, cookieToken, limit]);
-}
-
-function readSharedDiscoverPool(limit = POOL_SIZE): Promise<PostRecord[]> {
-  const key = boardPoolScopeKey(limit);
-  const existing = inFlightBoardPools.get(key);
-  if (existing) {
-    LOG('readSharedDiscoverPool — reusing in-flight pool', { limit });
-    return existing;
-  }
-  LOG('readSharedDiscoverPool — starting board pool read', { limit });
-  const pending = readDiscoverFeed(null, limit).finally(() => {
-    if (inFlightBoardPools.get(key) === pending) {
-      inFlightBoardPools.delete(key);
-    }
-    LOG('readSharedDiscoverPool — cleared in-flight pool', { limit });
+  const key = JSON.stringify([client?.state?.apiOrigin ?? '', client?.state?.token ?? '', cookieToken, what]);
+  const existing = inFlight.get(key);
+  if (existing) return existing;
+  LOG('shared read — starting');
+  const pending = read().finally(() => {
+    if (inFlight.get(key) === pending) inFlight.delete(key);
+    LOG('shared read — settled');
   });
-  inFlightBoardPools.set(key, pending);
+  inFlight.set(key, pending);
   return pending;
 }
+
+const recentPosts = () => shared('recent', () => readDiscoverFeed(null, POOL_SIZE));
+const postsWithWords = (q: string) => shared(`words:${q}`, () => searchDiscoverPosts(q, POOL_SIZE));
 
 export interface SearchResults {
   people: PersonCard[];
@@ -134,7 +126,7 @@ function postMatches(post: PostRecord, q: string): boolean {
 export async function searchPosts(query: string, limit = DEFAULT_LIMIT): Promise<PostRecord[]> {
   const q = normalize(query);
   if (!q) return [];
-  const [found, pool] = await Promise.all([searchDiscoverPosts(q, POOL_SIZE), readSharedDiscoverPool(POOL_SIZE)]);
+  const [found, pool] = await Promise.all([postsWithWords(q), recentPosts()]);
   const filtered = merge(found, pool.filter((p) => postMatches(p, q)), (p) => p._id, limit);
   LOG('searchPosts —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);
@@ -150,8 +142,8 @@ export async function searchPosts(query: string, limit = DEFAULT_LIMIT): Promise
 export async function searchVideo(query: string, limit = DEFAULT_LIMIT): Promise<PostRecord[]> {
   const q = normalize(query);
   if (!q) return [];
-  const [found, pool] = await Promise.all([searchDiscoverPosts(q, POOL_SIZE, 'video'), readSharedDiscoverPool(POOL_SIZE)]);
-  const filtered = merge(found, pool.filter((p) => postHasVideo(p) && postMatches(p, q)), (p) => p._id, limit);
+  const [found, pool] = await Promise.all([postsWithWords(q), recentPosts()]);
+  const filtered = merge(found.filter(postHasVideo), pool.filter((p) => postHasVideo(p) && postMatches(p, q)), (p) => p._id, limit);
   LOG('searchVideo —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);
 }
@@ -166,7 +158,7 @@ export async function searchVideo(query: string, limit = DEFAULT_LIMIT): Promise
 export async function searchShorts(query: string, limit = DEFAULT_LIMIT): Promise<ShortPost[]> {
   const q = normalize(query);
   if (!q) return [];
-  const [found, pool] = await Promise.all([readShortsFeed(POOL_SIZE, 0, q), readShortsFeed(POOL_SIZE)]);
+  const [found, pool] = await Promise.all([postsWithWords(q).then((posts) => readShortsFeed(POOL_SIZE, 0, posts)), readShortsFeed(POOL_SIZE)]);
   const filtered = merge(found, pool.filter((s) => postMatches(s.post, q)), (s) => s.post._id, limit);
   LOG('searchShorts —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);

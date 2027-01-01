@@ -243,8 +243,24 @@ def directories():
                 out["groups", sort, q] = [g["group_id"] for g in ch.list_discoverable_groups(6, 1, sort, q)]
         return out
 
+    def listed(sort, q):
+        """The directory worked out in Python from each group's own contract and members."""
+        out = []
+        for (group,) in ch.client.query("SELECT DISTINCT group_id FROM group_contracts").result_rows:
+            contract = ch.get_group(group)
+            if contract and contract["discoverable"] and any(q.lower() in p.lower() for p in group.split("/")[-2:]):
+                made = contract["created_at"] if sort == "newest" else ""
+                size = len(ch.get_group_members(group, limit=1000)) if sort == "popular" else 0
+                out.append((made, size, group))
+        out.sort(key=lambda g: g[2])
+        return [g[2] for g in sorted(out, key=lambda g: g[:2], reverse=True)]
+
     def check(label):
         assert indexes.ready("group_sizes")
+        for sort in ("popular", "newest", "name"):
+            for q in ("", "person_2", "FOLLOWERS", "%"):
+                got = [g["group_id"] for g in ch.list_discoverable_groups(6, 1, sort, q)]
+                assert got == listed(sort, q)[1:7], (label, sort, q)
         fast = pages()
         # Only the kept sizes are switched off: the profile word index decides what ``q`` searches.
         ready, indexes.ready = indexes.ready, lambda name="builtin": name != "group_sizes" and ready(name)
@@ -268,6 +284,32 @@ def directories():
     check("after 60 follows and unfollows")
 
 
+def newest_pages():
+    """A page found through a cutoff must equal the page from a full read, also when the
+    cutoff is too early because old versions and hidden posts filled it."""
+    real, used = indexes.cutoff, Counter()
+
+    def short(service, index, groups, tag, enough):
+        found = real(service, index, groups, tag, max(1, enough // 20))
+        used[found is not None] += 1
+        return found
+
+    for reader in ("anon", *PEOPLE[:3]):
+        for group in GROUPS:
+            for tags in (None, ["a"], ["node_ad"]):
+                for limit, offset in ((1, 0), (5, 0), (20, 3), (500, 0)):
+                    pages = []
+                    for indexes.cutoff in (lambda *_: None, real, short):
+                        docs = ch.read_documents_in_groups(
+                            [group], reader, SERVICE, limit, offset, require_membership=False, tags=tags
+                        )
+                        pages.append([d["created_at"] for d in docs])
+                    assert pages[0] == pages[1] == pages[2], (reader, group, tags, limit, offset)
+    indexes.cutoff = real
+    assert used[True] > 20, used
+    print(f"[ok] newest pages are the same with and without a cutoff ({used[True]} used one)")
+
+
 def member_counts():
     """Counts for many groups at once, against the full member lists."""
     home, rng = settings.PROVIDER, random.Random(11)
@@ -281,7 +323,13 @@ def member_counts():
             ch.remove_group_member(group, key)
     gone = groups[-1]
     ch.delete_group(gone)
-    for reader in (None, "fan1", "fan2", "far.test/users/fan2", "stranger"):
+    indexes._set_state("lease:group_sizes", "")
+    indexes.follow_group_sizes("worker-a")
+    ready = indexes.ready
+    for kept, reader in (
+        (k, r) for k in (True, False) for r in (None, "fan1", "fan2", "far.test/users/fan2", "stranger")
+    ):
+        indexes.ready = ready if kept else lambda name="builtin": name != "group_sizes" and ready(name)
         forms = {reader, f"{home}/users/{reader}"} if reader and "/" not in reader else {reader}
         want = {}
         for n, group in enumerate(groups[:-1]):
@@ -299,11 +347,12 @@ def member_counts():
         for group, (joined, matching, mine) in want.items():
             assert (got[group]["joined"], got[group]["matching"]) == (joined, matching), (reader, group)
             assert got[group]["my_role"] in (mine or [None]), (reader, group)
+    indexes.ready = ready
     for name in names:
         rows = ch.get_user_public_groups(name, tag="fans", limit=1000)
         assert ch.count_user_public_groups(name, "fans") == Counter(r["role"] for r in rows), name
         assert not ch.count_user_public_groups(name, "other")
-    print(f"[ok] member counts for {len(groups)} groups match their member lists")
+    print(f"[ok] member counts for {len(groups)} groups match their member lists, kept or counted now")
 
 
 def together(jobs):
@@ -604,6 +653,7 @@ def main():
     queries(client, signed)
     same_answers(client)
     node_ads()
+    newest_pages()
     directories()
     member_counts()
 

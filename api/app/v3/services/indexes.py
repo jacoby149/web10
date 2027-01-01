@@ -178,8 +178,8 @@ SCHEMA = (
     "version UInt64, deleted UInt8, INDEX words text TYPE text(tokenizer = splitByNonAlpha, "
     "preprocessor = lowerUTF8(text))) ENGINE = ReplacingMergeTree(version, deleted) "
     "ORDER BY (service, idx, group_id, newest_first, author_key, doc_id)",
-    # How many members each group has. The first view notes which groups changed.
-    "CREATE TABLE IF NOT EXISTS group_sizes (group_id String, n UInt64, version UInt64) "
+    # How many members each group has, and how many joined by role. The view notes which groups changed.
+    "CREATE TABLE IF NOT EXISTS group_sizes (group_id String, n UInt64, joined Map(String, UInt64), version UInt64) "
     "ENGINE = ReplacingMergeTree(version) ORDER BY group_id",
     "CREATE TABLE IF NOT EXISTS group_size_changes (at DateTime, group_id String) "
     "ENGINE = ReplacingMergeTree ORDER BY (at, group_id) TTL at + INTERVAL 1 DAY",
@@ -570,12 +570,35 @@ def build_texts(index: Index, service: str, heartbeat=lambda: None) -> None:
     sweep(started - SWEEP_OVERLAP_S * 1_000_000, service)
 
 
+def group_sizes_sql(only: str) -> str:
+    """Every member row, and the people who joined, by role: not the group's creator
+    (named in its id, D84: in any form) and not the ``anyone`` style rows."""
+    return (
+        "SELECT group_id, countIf(gone = 0) AS n, sumMapIf(map(role, toUInt64(1)), gone = 0 "
+        "AND member_key NOT IN ('anyone', 'authenticated', 'anon') "
+        "AND NOT has([maker, concat(home, '/', maker), concat(home, '/users/', maker)], member_key)) AS joined FROM ("
+        "SELECT group_id, member_key, splitByString('/groups/users/', group_id) AS halves, "
+        "if(length(halves) > 1, halves[1], '') AS home, splitByChar('/', halves[2])[1] AS maker, "
+        "argMax(role, (updated_at, deleted)) AS role, argMax(deleted, (updated_at, deleted)) AS gone "
+        f"FROM group_members WHERE {only} GROUP BY group_id, member_key) GROUP BY group_id"
+    )
+
+
+def group_sizes(group_ids: list[str]) -> dict[str, tuple[int, dict[str, int]]]:
+    """(members, joined by role) of each group, from the kept sizes or counted now."""
+    if not group_ids:
+        return {}
+    only = f"group_id IN ({', '.join(q(g) for g in group_ids)})"
+    kept = ready("group_sizes")
+    rows = _rows(f"SELECT group_id, n, joined FROM group_sizes FINAL WHERE {only}" if kept else group_sizes_sql(only))
+    return {group: (int(n), {role: int(c) for role, c in joined.items() if c}) for group, n, joined in rows}
+
+
 def _count_groups(only: str) -> None:
     version = _clock()
     ch.client.command(
-        f"INSERT INTO group_sizes (group_id, n, version) SELECT group_id, countIf(gone = 0), {version} FROM ("
-        "SELECT group_id, member_key, argMax(deleted, (updated_at, deleted)) AS gone FROM group_members "
-        f"WHERE {only} GROUP BY group_id, member_key) GROUP BY group_id SETTINGS max_threads = {BUILD_THREADS}"
+        f"INSERT INTO group_sizes (group_id, n, joined, version) SELECT group_id, n, joined, {version} "
+        f"FROM ({group_sizes_sql(only)}) SETTINGS max_threads = {BUILD_THREADS}"
     )
 
 
@@ -801,6 +824,18 @@ def lookup(service: str, table: str) -> tuple[Index | rankings.Ranking, bool]:
     return index, totals
 
 
+def cutoff(service: str, index: Index, groups: list[str], tag: str, enough: int) -> int | None:
+    """A ``newest_first`` that at least ``enough`` stored rows of one group reach, old versions
+    included. None when that would not save a read. It bounds a page and decides nothing."""
+    if len(groups) != 1:
+        return None
+    rows = _rows(
+        f"SELECT max(rank), count() FROM (SELECT rank FROM index_entries WHERE service = {q(service)} AND idx = {q(index.id)} "
+        f"AND group_id = {q(groups[0])} AND k1 = {q(tag)} AND k2 = '' AND deleted = 0 ORDER BY rank LIMIT {int(enough)})"
+    )
+    return rows[0][0] if rows and rows[0][1] == enough else None
+
+
 def table_sql(service: str, index: Index | rankings.Ranking, totals: bool, groups: list[str], reader: str) -> str:
     """The rows of one index table this reader may see. The query engine's boundary."""
     from app.v3.services.safe_query import visibility_filters
@@ -823,6 +858,9 @@ def table_sql(service: str, index: Index | rankings.Ranking, totals: bool, group
     scope = f"service = {q(service)} AND idx = {q(index.id)} AND " + (
         f"group_id IN ({', '.join(q(g) for g in groups)})" if groups else "1 = 0"
     )
+    if index in (NEWEST, TAGGED):
+        # The unused key columns are empty. Saying so lets a time range skip within the group.
+        scope += " AND k2 = ''" + (" AND k1 = ''" if index is NEWEST else "")
     if totals:
         columns = ", ".join(["group_id", *keys, "n", *(["total"] if index.sum else [])])
         return f"SELECT {columns} FROM index_totals FINAL WHERE {scope} AND n > 0"

@@ -83,9 +83,12 @@ export async function readDiscoverFeed(
   }
 }
 
-/** Posts on the whole board with these words, or none on a node without the word index. */
-export async function searchDiscoverPosts(query: string, limit: number, tag?: string): Promise<PostRecord[]> {
-  const sql = wordsSql(query, limit, tag);
+/**
+ * Posts on the whole board with these words, or none on a node without the word index. Up to
+ * `limit` videos, shorts and other posts each, so one read serves every section of a search.
+ */
+export async function searchDiscoverPosts(query: string, limit: number): Promise<PostRecord[]> {
+  const sql = wordsSql(query, limit);
   if (!sql) return [];
   try {
     const { rows } = await indexed('words', () => getV3Client().query(sql, {
@@ -168,11 +171,10 @@ export interface ShortsPage {
  * size, before the 9:16 gate). See {@link readShortsFeed} for the two-layer
  * filter; this is the same read, paged.
  */
-export async function readShortsPage(limit = 50, offset = 0, query?: string): Promise<ShortsPage> {
+export async function readShortsPage(limit = 50, offset = 0, found?: PostRecord[]): Promise<ShortsPage> {
   // surface: 'shorts' — the D86 delivery capture for the shorts wall (the
   // on-surface "N views" is the reach over these deliveries).
-  const posts = query ? await searchDiscoverPosts(query, limit, 'short')
-    : await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
+  const posts = found?.filter((p) => p.tags?.includes('short')) ?? await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
   // The board page size (before the render-time gate) — the paging signal.
   const hasMore = posts.length >= limit;
   const withMedia = posts.filter((p) => shortMediaRefs(p).length === 1);
@@ -259,8 +261,8 @@ export async function readShortsPage(limit = 50, offset = 0, query?: string): Pr
  * genuine 9:16 shorts for the first page. The paged variant (the wall's
  * infinite scroll) is {@link readShortsPage}, which also returns `hasMore`.
  */
-export async function readShortsFeed(limit = 50, offset = 0, query?: string): Promise<ShortPost[]> {
-  const { shorts } = await readShortsPage(limit, offset, query);
+export async function readShortsFeed(limit = 50, offset = 0, found?: PostRecord[]): Promise<ShortPost[]> {
+  const { shorts } = await readShortsPage(limit, offset, found);
   return shorts;
 }
 

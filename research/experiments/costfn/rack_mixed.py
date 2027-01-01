@@ -145,6 +145,14 @@ async def phase(stack, args, manifest, wire, readers, rates, facts, targets):
     return result
 
 
+def like_targets(stack, facts):
+    """Posts no page shows, so liking them changes no expected answer."""
+    shown = set(facts["discover"]["posts"]).union(*facts["feed"]["pages"].values())
+    likes = stack.sql("SELECT k1 AS doc FROM index_totals FINAL WHERE service='reactions' AND startsWith(idx, 'by_target~') "
+                      f"AND group_id='{discover.DISCOVER}' AND k2='like' AND n BETWEEN 5 AND 500 ORDER BY cityHash64(k1) LIMIT 5000")
+    return [row["doc"] for row in likes if row["doc"] not in shown]
+
+
 async def measure(args):
     host, chosen = rack_host.require(), rack_host.profile(args.profile)
     receipt = json.loads(args.receipt.read_bytes())
@@ -159,10 +167,7 @@ async def measure(args):
     sizes = [sum(kind in ("feed", "discover") for _, kind in plan(rates, args.seconds)) + args.writers for rates in loads]
     facts = {"feed": feed.page_facts(stack, manifest["readers"][1:], sum(sizes))[0],
              "discover": discover.board_facts(stack, "balanced", time.time() * 1000)}
-    shown = set(facts["discover"]["posts"]).union(*facts["feed"]["pages"].values())
-    likes = stack.sql("SELECT k1 AS doc FROM index_totals FINAL WHERE service='reactions' AND startsWith(idx, 'by_target~') "
-                      f"AND group_id='{discover.DISCOVER}' AND k2='like' AND n BETWEEN 5 AND 500 ORDER BY cityHash64(k1) LIMIT 5000")
-    targets = [row["doc"] for row in likes if row["doc"] not in shown]
+    targets = like_targets(stack, facts)
     readers, phases = list(facts["feed"]["pages"]), []
     for rates, size in zip(loads, sizes):
         mine, readers = readers[:size], readers[size:]

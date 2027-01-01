@@ -34,7 +34,7 @@ import { readDiscoverFeed, readShortsFeed, searchDiscoverPosts } from '@/data/fe
 
 /** The recent shorts. A node with no word index finds nothing for the other read. */
 const recentShorts = (shorts: unknown) =>
-  vi.mocked(readShortsFeed).mockImplementation(async (_limit, _offset, query) => (query ? [] : shorts) as any);
+  vi.mocked(readShortsFeed).mockImplementation(async (_limit, _offset, found) => (found ? [] : shorts) as any);
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -320,6 +320,7 @@ describe('globalSearch', () => {
     expect(fetchPeoplePage).toHaveBeenCalledTimes(1);
     expect(readGroupDirectory).toHaveBeenCalledTimes(1);
     expect(readDiscoverFeed).toHaveBeenCalledTimes(1);
+    expect(searchDiscoverPosts).toHaveBeenCalledTimes(1);
     expect(readShortsFeed).toHaveBeenCalledTimes(2); // by word, and the latest
   });
 
