@@ -13,6 +13,6 @@
     "@playwright/test": "^1.62.1",
     "@types/node": "^22.20.3",
     "stripe": "^22.6.0",
-    "typescript": "~7.0.2"
+    "typescript": "~7.1.2"
   }
 }
