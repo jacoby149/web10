@@ -275,6 +275,8 @@ async def mixed_phase(stack, args, manifest, wires, readers, rates, facts, targe
     writers, new = [next(pool) for _ in range(args.writers)], {}
     async with client_for(stack, args) as client:
         sessions, _ = await feed.sign_in(client, manifest, [r for _, kind, r in jobs if r and kind not in KINDS] + writers, facts["feed"])
+        for writer in writers:
+            await mixed.approve(client, manifest["origin"], sessions[writer][0])
         tokens = await tokens_for(client, manifest, list(visits))
         posts, usage, wall, start, tasks = iter(targets * 9), stack.usage(), time.time(), time.perf_counter(), []
 
