@@ -1,5 +1,8 @@
 # web10 - Research Paper Strategy
 
+> **Daily users, 1 January 2027:** how many people one server carries, from measured page
+> costs and stated habits, with every assumption marked: [the model](experiments/costfn/DAU-MODEL.md).
+
 > **Current experiment directive, 11 November 2026:**
 > [derived-realism operator decisions](experiments/costfn/REALISM-DATASET-DECISIONS.md)
 > preserve the complete attachment and conversation approvals; the

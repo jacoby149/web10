@@ -106,3 +106,4 @@ sustained capacity, and they are not comparable with the cloud numbers.
 - [Discover on rankings, 31 December 2026](evidence/rack-rankings-20261231/RESULTS.md)
 - [Smaller read blocks, 1 January 2027](evidence/rack-read-blocks-20270101/RESULTS.md)
 - [People, Groups, profiles and search, 1 January 2027](evidence/rack-pages-20270101/RESULTS.md)
+- [Discover page sizes and daily users, 1 January 2027](DAU-MODEL.md)

@@ -1,0 +1,814 @@
+{
+ "host": "rack:web10-research",
+ "profile": {
+  "cpus": 16,
+  "ram_gib": 32,
+  "api_gib": 8,
+  "engine_gib": 18,
+  "server_gib": 14,
+  "name": "16x32",
+  "usable_bytes": 33659998208
+ },
+ "api_workers": 4,
+ "dataset_id": "2d6bbc4d89dfa5f9bfc43da3d8bc1395a915ae26061a4f120a0f1e3e19f8dddd",
+ "accounts": 1000000,
+ "burst_seconds": 60,
+ "drain_check_s": 3,
+ "sources": {
+  "api_python_sha256": "7f747be8c66e374e276ba7eadadfc40596470c2e434fbc81ad201afaed3a5fa0",
+  "api_lock_sha256": "ecaa9988e333b039c47ba7e7ef0284c6af5ad03259b766eb122d30783ed38ea8",
+  "research_compose_sha256": "45e0b7c1100367e166abbbab8e4f3b9945e10f15a13fbac10c44e4583d8aea78",
+  "harness_python_sha256": "43cb0ec3c13035d3b0b612ecaae0ceca53292a17a22a712fa118642f1c8a8b3f",
+  "pagination_capture_sha256": "b17f4ace250469a0d08d5be31f75d1aa7c02ad41c78c9fda86721e92878175d7",
+  "wire_sha256": "d84d577a7262c4fda2674b19238d2eb1d0f9779783902fdeb6368f95d99ad80d"
+ },
+ "phases": [
+  {
+   "phase": "everything-at-4-feeds",
+   "rates_per_s": {
+    "feed": 4.0,
+    "discover": 1.2,
+    "like": 4.0,
+    "post": 0.4,
+    "profile": 1.2,
+    "own": 0.4,
+    "followers": 0.2,
+    "following": 0.2,
+    "people": 0.2,
+    "groups": 0.2,
+    "search": 0.4
+   },
+   "wall_s": 60.41,
+   "discover": {
+    "offered": 72,
+    "correct": 72,
+    "correct_in_window": 72,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 1212.3,
+     "p95": 1620.2
+    },
+    "failures": {}
+   },
+   "feed": {
+    "offered": 240,
+    "correct": 240,
+    "correct_in_window": 239,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 584.6,
+     "p95": 971.2
+    },
+    "failures": {}
+   },
+   "followers": {
+    "offered": 12,
+    "correct": 12,
+    "correct_in_window": 12,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 434.6,
+     "p95": 1078.6
+    },
+    "failures": {}
+   },
+   "following": {
+    "offered": 12,
+    "correct": 12,
+    "correct_in_window": 12,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 421.0,
+     "p95": 656.3
+    },
+    "failures": {}
+   },
+   "groups": {
+    "offered": 12,
+    "correct": 12,
+    "correct_in_window": 12,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 585.3,
+     "p95": 2858.8
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 240,
+    "correct": 240,
+    "correct_in_window": 239,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 588.3,
+     "p95": 948.8
+    },
+    "failures": {}
+   },
+   "own": {
+    "offered": 24,
+    "correct": 22,
+    "correct_in_window": 22,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 425.5,
+     "p95": 718.9
+    },
+    "failures": {
+     "connection_error": 2
+    }
+   },
+   "people": {
+    "offered": 12,
+    "correct": 12,
+    "correct_in_window": 12,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 954.4,
+     "p95": 1309.8
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 24,
+    "correct": 24,
+    "correct_in_window": 24,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 721.1,
+     "p95": 1066.8
+    },
+    "failures": {}
+   },
+   "profile": {
+    "offered": 72,
+    "correct": 72,
+    "correct_in_window": 72,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 522.2,
+     "p95": 1340.6
+    },
+    "failures": {}
+   },
+   "search": {
+    "offered": 24,
+    "correct": 23,
+    "correct_in_window": 23,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 891.2,
+     "p95": 2068.2
+    },
+    "failures": {
+     "connection_error": 1
+    }
+   },
+   "cpu_s": {
+    "api": 104.1,
+    "clickhouse": 531.1,
+    "minio": 0.1
+   },
+   "memory_bytes": {
+    "api": 504504320,
+    "clickhouse": 15731060736,
+    "minio": 98336768
+   },
+   "written": 264,
+   "deleted": 264
+  },
+  {
+   "phase": "everything-at-5-feeds",
+   "rates_per_s": {
+    "feed": 5.0,
+    "discover": 1.5,
+    "like": 5.0,
+    "post": 0.5,
+    "profile": 1.5,
+    "own": 0.5,
+    "followers": 0.25,
+    "following": 0.25,
+    "people": 0.25,
+    "groups": 0.25,
+    "search": 0.5
+   },
+   "wall_s": 60.33,
+   "discover": {
+    "offered": 90,
+    "correct": 90,
+    "correct_in_window": 89,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 1453.4,
+     "p95": 1922.2
+    },
+    "failures": {}
+   },
+   "feed": {
+    "offered": 300,
+    "correct": 300,
+    "correct_in_window": 298,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 824.7,
+     "p95": 1147.6
+    },
+    "failures": {}
+   },
+   "followers": {
+    "offered": 15,
+    "correct": 15,
+    "correct_in_window": 15,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 491.3,
+     "p95": 992.8
+    },
+    "failures": {}
+   },
+   "following": {
+    "offered": 15,
+    "correct": 15,
+    "correct_in_window": 15,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 493.9,
+     "p95": 620.9
+    },
+    "failures": {}
+   },
+   "groups": {
+    "offered": 15,
+    "correct": 15,
+    "correct_in_window": 15,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 773.9,
+     "p95": 997.6
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 300,
+    "correct": 300,
+    "correct_in_window": 298,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 719.4,
+     "p95": 1034.0
+    },
+    "failures": {}
+   },
+   "own": {
+    "offered": 30,
+    "correct": 30,
+    "correct_in_window": 30,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 486.9,
+     "p95": 712.3
+    },
+    "failures": {}
+   },
+   "people": {
+    "offered": 15,
+    "correct": 15,
+    "correct_in_window": 15,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 1164.0,
+     "p95": 1483.2
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 30,
+    "correct": 30,
+    "correct_in_window": 30,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 912.8,
+     "p95": 1251.0
+    },
+    "failures": {}
+   },
+   "profile": {
+    "offered": 90,
+    "correct": 90,
+    "correct_in_window": 90,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 699.5,
+     "p95": 1923.4
+    },
+    "failures": {}
+   },
+   "search": {
+    "offered": 30,
+    "correct": 30,
+    "correct_in_window": 30,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 1188.6,
+     "p95": 2420.5
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 131.2,
+    "clickhouse": 669.6,
+    "minio": 0.1
+   },
+   "memory_bytes": {
+    "api": 513835008,
+    "clickhouse": 14420094976,
+    "minio": 98344960
+   },
+   "written": 330,
+   "deleted": 330
+  },
+  {
+   "phase": "everything-at-6-feeds",
+   "rates_per_s": {
+    "feed": 6.0,
+    "discover": 1.8,
+    "like": 6.0,
+    "post": 0.6,
+    "profile": 1.8,
+    "own": 0.6,
+    "followers": 0.3,
+    "following": 0.3,
+    "people": 0.3,
+    "groups": 0.3,
+    "search": 0.6
+   },
+   "wall_s": 72.33,
+   "discover": {
+    "offered": 108,
+    "correct": 106,
+    "correct_in_window": 69,
+    "unfinished_at_drain_check": 29,
+    "ms": {
+     "p50": 14896.5,
+     "p95": 30054.9
+    },
+    "failures": {
+     "connection_error": 2
+    }
+   },
+   "feed": {
+    "offered": 360,
+    "correct": 360,
+    "correct_in_window": 245,
+    "unfinished_at_drain_check": 93,
+    "ms": {
+     "p50": 13611.7,
+     "p95": 25790.2
+    },
+    "failures": {}
+   },
+   "followers": {
+    "offered": 18,
+    "correct": 18,
+    "correct_in_window": 14,
+    "unfinished_at_drain_check": 3,
+    "ms": {
+     "p50": 8667.7,
+     "p95": 20930.7
+    },
+    "failures": {}
+   },
+   "following": {
+    "offered": 18,
+    "correct": 18,
+    "correct_in_window": 13,
+    "unfinished_at_drain_check": 2,
+    "ms": {
+     "p50": 6015.4,
+     "p95": 18803.4
+    },
+    "failures": {}
+   },
+   "groups": {
+    "offered": 18,
+    "correct": 18,
+    "correct_in_window": 15,
+    "unfinished_at_drain_check": 3,
+    "ms": {
+     "p50": 4702.3,
+     "p95": 16482.7
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 360,
+    "correct": 360,
+    "correct_in_window": 303,
+    "unfinished_at_drain_check": 29,
+    "ms": {
+     "p50": 4951.9,
+     "p95": 15221.4
+    },
+    "failures": {}
+   },
+   "own": {
+    "offered": 36,
+    "correct": 36,
+    "correct_in_window": 32,
+    "unfinished_at_drain_check": 3,
+    "ms": {
+     "p50": 6204.1,
+     "p95": 17198.2
+    },
+    "failures": {}
+   },
+   "people": {
+    "offered": 18,
+    "correct": 18,
+    "correct_in_window": 12,
+    "unfinished_at_drain_check": 6,
+    "ms": {
+     "p50": 14826.7,
+     "p95": 23699.4
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 36,
+    "correct": 36,
+    "correct_in_window": 30,
+    "unfinished_at_drain_check": 4,
+    "ms": {
+     "p50": 4973.7,
+     "p95": 17705.4
+    },
+    "failures": {}
+   },
+   "profile": {
+    "offered": 108,
+    "correct": 108,
+    "correct_in_window": 88,
+    "unfinished_at_drain_check": 13,
+    "ms": {
+     "p50": 7651.6,
+     "p95": 18280.7
+    },
+    "failures": {}
+   },
+   "search": {
+    "offered": 36,
+    "correct": 36,
+    "correct_in_window": 25,
+    "unfinished_at_drain_check": 10,
+    "ms": {
+     "p50": 12532.3,
+     "p95": 24157.4
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 173.8,
+    "clickhouse": 787.8,
+    "minio": 0.0
+   },
+   "memory_bytes": {
+    "api": 645713920,
+    "clickhouse": 15629193216,
+    "minio": 98365440
+   },
+   "written": 396,
+   "deleted": 396
+  },
+  {
+   "phase": "everything-at-7-feeds",
+   "rates_per_s": {
+    "feed": 7.0,
+    "discover": 2.1,
+    "like": 7.0,
+    "post": 0.7,
+    "profile": 2.1,
+    "own": 0.7,
+    "followers": 0.35,
+    "following": 0.35,
+    "people": 0.35,
+    "groups": 0.35,
+    "search": 0.7
+   },
+   "wall_s": 79.16,
+   "discover": {
+    "offered": 126,
+    "correct": 125,
+    "correct_in_window": 78,
+    "unfinished_at_drain_check": 44,
+    "ms": {
+     "p50": 21246.7,
+     "p95": 27468.4
+    },
+    "failures": {
+     "connection_error": 1
+    }
+   },
+   "feed": {
+    "offered": 420,
+    "correct": 420,
+    "correct_in_window": 267,
+    "unfinished_at_drain_check": 137,
+    "ms": {
+     "p50": 19608.6,
+     "p95": 26414.6
+    },
+    "failures": {}
+   },
+   "followers": {
+    "offered": 21,
+    "correct": 21,
+    "correct_in_window": 14,
+    "unfinished_at_drain_check": 6,
+    "ms": {
+     "p50": 15496.3,
+     "p95": 23386.6
+    },
+    "failures": {}
+   },
+   "following": {
+    "offered": 21,
+    "correct": 21,
+    "correct_in_window": 15,
+    "unfinished_at_drain_check": 4,
+    "ms": {
+     "p50": 15839.5,
+     "p95": 21631.0
+    },
+    "failures": {}
+   },
+   "groups": {
+    "offered": 21,
+    "correct": 21,
+    "correct_in_window": 13,
+    "unfinished_at_drain_check": 6,
+    "ms": {
+     "p50": 20785.0,
+     "p95": 25545.7
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 420,
+    "correct": 420,
+    "correct_in_window": 332,
+    "unfinished_at_drain_check": 67,
+    "ms": {
+     "p50": 9398.7,
+     "p95": 15319.1
+    },
+    "failures": {}
+   },
+   "own": {
+    "offered": 42,
+    "correct": 42,
+    "correct_in_window": 34,
+    "unfinished_at_drain_check": 6,
+    "ms": {
+     "p50": 9487.9,
+     "p95": 16221.7
+    },
+    "failures": {}
+   },
+   "people": {
+    "offered": 21,
+    "correct": 21,
+    "correct_in_window": 11,
+    "unfinished_at_drain_check": 9,
+    "ms": {
+     "p50": 25449.7,
+     "p95": 33757.8
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 42,
+    "correct": 42,
+    "correct_in_window": 34,
+    "unfinished_at_drain_check": 7,
+    "ms": {
+     "p50": 9836.9,
+     "p95": 14548.6
+    },
+    "failures": {}
+   },
+   "profile": {
+    "offered": 126,
+    "correct": 119,
+    "correct_in_window": 90,
+    "unfinished_at_drain_check": 22,
+    "ms": {
+     "p50": 11377.4,
+     "p95": 20142.3
+    },
+    "failures": {
+     "http_400": 7
+    }
+   },
+   "search": {
+    "offered": 42,
+    "correct": 32,
+    "correct_in_window": 21,
+    "unfinished_at_drain_check": 12,
+    "ms": {
+     "p50": 18061.7,
+     "p95": 28052.3
+    },
+    "failures": {
+     "http_400": 10
+    }
+   },
+   "cpu_s": {
+    "api": 203.0,
+    "clickhouse": 936.4,
+    "minio": 0.1
+   },
+   "memory_bytes": {
+    "api": 669876224,
+    "clickhouse": 14532980736,
+    "minio": 98344960
+   },
+   "written": 462,
+   "deleted": 462
+  },
+  {
+   "phase": "everything-at-8-feeds",
+   "rates_per_s": {
+    "feed": 8.0,
+    "discover": 2.4,
+    "like": 8.0,
+    "post": 0.8,
+    "profile": 2.4,
+    "own": 0.8,
+    "followers": 0.4,
+    "following": 0.4,
+    "people": 0.4,
+    "groups": 0.4,
+    "search": 0.8
+   },
+   "wall_s": 85.19,
+   "discover": {
+    "offered": 144,
+    "correct": 127,
+    "correct_in_window": 65,
+    "unfinished_at_drain_check": 57,
+    "ms": {
+     "p50": 27657.2,
+     "p95": 38167.4
+    },
+    "failures": {
+     "connection_error": 17
+    }
+   },
+   "feed": {
+    "offered": 480,
+    "correct": 447,
+    "correct_in_window": 243,
+    "unfinished_at_drain_check": 194,
+    "ms": {
+     "p50": 26081.1,
+     "p95": 37883.9
+    },
+    "failures": {
+     "connection_error": 33
+    }
+   },
+   "followers": {
+    "offered": 24,
+    "correct": 23,
+    "correct_in_window": 12,
+    "unfinished_at_drain_check": 10,
+    "ms": {
+     "p50": 23896.1,
+     "p95": 33979.4
+    },
+    "failures": {
+     "connection_error": 1
+    }
+   },
+   "following": {
+    "offered": 24,
+    "correct": 23,
+    "correct_in_window": 13,
+    "unfinished_at_drain_check": 10,
+    "ms": {
+     "p50": 18738.6,
+     "p95": 34199.7
+    },
+    "failures": {
+     "connection_error": 1
+    }
+   },
+   "groups": {
+    "offered": 24,
+    "correct": 23,
+    "correct_in_window": 13,
+    "unfinished_at_drain_check": 8,
+    "ms": {
+     "p50": 24084.1,
+     "p95": 29786.8
+    },
+    "failures": {
+     "connection_error": 1
+    }
+   },
+   "like": {
+    "offered": 480,
+    "correct": 461,
+    "correct_in_window": 354,
+    "unfinished_at_drain_check": 84,
+    "ms": {
+     "p50": 11322.4,
+     "p95": 20713.5
+    },
+    "failures": {
+     "ConnectError": 19
+    }
+   },
+   "own": {
+    "offered": 48,
+    "correct": 44,
+    "correct_in_window": 34,
+    "unfinished_at_drain_check": 8,
+    "ms": {
+     "p50": 14753.5,
+     "p95": 20228.3
+    },
+    "failures": {
+     "connection_error": 4
+    }
+   },
+   "people": {
+    "offered": 24,
+    "correct": 20,
+    "correct_in_window": 8,
+    "unfinished_at_drain_check": 9,
+    "ms": {
+     "p50": 32449.2,
+     "p95": 47313.1
+    },
+    "failures": {
+     "connection_error": 4
+    }
+   },
+   "post": {
+    "offered": 48,
+    "correct": 44,
+    "correct_in_window": 37,
+    "unfinished_at_drain_check": 6,
+    "ms": {
+     "p50": 10005.4,
+     "p95": 19301.3
+    },
+    "failures": {
+     "ConnectError": 4
+    }
+   },
+   "profile": {
+    "offered": 144,
+    "correct": 116,
+    "correct_in_window": 94,
+    "unfinished_at_drain_check": 22,
+    "ms": {
+     "p50": 15317.6,
+     "p95": 23799.3
+    },
+    "failures": {
+     "http_400": 8,
+     "connection_error": 20
+    }
+   },
+   "search": {
+    "offered": 48,
+    "correct": 27,
+    "correct_in_window": 22,
+    "unfinished_at_drain_check": 5,
+    "ms": {
+     "p50": 22190.5,
+     "p95": 36682.2
+    },
+    "failures": {
+     "http_400": 8,
+     "connection_error": 13
+    }
+   },
+   "cpu_s": {
+    "api": 223.1,
+    "clickhouse": 1013.8,
+    "minio": 0.1
+   },
+   "memory_bytes": {
+    "api": 686014464,
+    "clickhouse": 14354636800,
+    "minio": 98390016
+   },
+   "written": 505,
+   "deleted": 505
+  }
+ ],
+ "scope": "Short bursts with the load generator on the same VM. Not sustained capacity."
+}

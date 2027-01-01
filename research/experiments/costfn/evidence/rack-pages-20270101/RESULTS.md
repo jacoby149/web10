@@ -20,10 +20,17 @@ People and popular Groups [never loaded](../rack-discover-20261231/RESULTS.md) h
 
 ## Everything together
 
-With 4 feeds, 1.2 Discover loads, 4 likes, 0.4 posts and 3 of the pages above each second,
-nothing was open after 3 seconds and all 264 likes and posts were saved. Three of 744 requests
-lost their connection. A feed typically took 0.58 s and a like 0.59 s. It used about 10.6 of
-the 16 CPU threads. **Higher rates were still running when this was written.**
+Each feed load comes with 0.3 Discover loads, a like, 0.1 posts and 0.8 of the pages above.
+
+| Feeds a second | Open 3 s later | Feed, typical / p95 | Like, typical | CPU threads used |
+|---|---|---|---|---|
+| 4 | 0 | 0.58 / 0.97 s | 0.59 s | 10.6 of 16 |
+| **5** | **0** | 0.82 / 1.15 s | 0.72 s | 13.3 |
+| 6 | 195 | 13.6 / 25.8 s | 4.95 s | not useful |
+| 7 and 8 | more | not useful | not useful | not useful |
+
+**It holds 5, not 6.** At 5 all 930 requests were correct. At 7 and 8 some profile and search
+loads also failed with HTTP 400; the cause is not known.
 
 An earlier mix is discarded: its test users had not let the app write, so the node refused
 every like and post.
@@ -34,4 +41,4 @@ every like and post.
 - The page table ran before one later change: a group with no kept count is now counted at once.
 - Most profiles in this data set are for followers only, so faces are often refused and quick.
 
-[Receipts](pages.json) for the page table.
+Receipts: [page table](pages.json), [full mix](mixed.json).

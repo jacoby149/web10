@@ -1,3 +1,9 @@
+6.110.1 || 01.01.2027
+docs(research): **a daily-user model with real habits** ([model](../../research/experiments/costfn/DAU-MODEL.md)).
+- One server is about 28,000 daily users in the middle case, and 6,700 to 104,000 across the habits tried. Most habits are still assumptions.
+- **Loading Discover in two small pages costs the server more, not less:** 2.39 CPU-seconds for 6 then 6, and 1.81 for 50 at once.
+- Adds the full mix of every screen: it holds 5 feeds a second, not 6.
+
 6.110.0 || 01.01.2027
 feat(node,sdk,social): **Node Settings gets a Speed tab** (`/node-settings?tab=speed`) showing fast-list status, a manual **Set up** button, and read-block status.
 - **Node (generic, admin-only):** `POST /v3/indexes/status` reports built-in fast-table states (`builtin`, `memberships`, `event_totals`, `group_sizes`) and read-block layout (`documents`, `doc_groups`).
