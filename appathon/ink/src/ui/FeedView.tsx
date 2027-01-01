@@ -1,11 +1,16 @@
 import { useMemo } from 'react'
-import { BookOpen, FileText, PenLine, Search, X } from 'lucide-react'
+import { BookOpen, EyeOff, FileText, PenLine, Search, X } from 'lucide-react'
 import { collectTopTags, filterArticlesLocally, formatShortDate } from '../model.ts'
+import type { InkModeration } from '../moderation.ts'
 import type { Article, AuthorFace, FeedTab, InkRoute, Me, StoryFilter } from '../types.ts'
 import { Avatar } from './Avatar.tsx'
+import { ModerationView } from './ModerationView.tsx'
 
 interface Props {
   me: Me | null
+  isAdmin: boolean
+  adminLoading: boolean
+  moderation: InkModeration
   tab: FeedTab
   tag: string | null
   q: string
@@ -15,14 +20,21 @@ interface Props {
   followedCount: number
   loading: boolean
   error: string | null
+  busy: boolean
   onNavigate(route: InkRoute): void
   onRetry(): void
   onSignIn(): void
   onWrite(): void
+  onNotify(message: string): void
+  onHideStory(article: Article): void
+  onModerationChanged(): void
 }
 
 export function FeedView({
   me,
+  isAdmin,
+  adminLoading,
+  moderation,
   tab,
   tag,
   q,
@@ -32,10 +44,14 @@ export function FeedView({
   followedCount,
   loading,
   error,
+  busy,
   onNavigate,
   onRetry,
   onSignIn,
   onWrite,
+  onNotify,
+  onHideStory,
+  onModerationChanged,
 }: Props) {
   const topTags = useMemo(() => collectTopTags(articles, 10), [articles])
 
@@ -96,6 +112,7 @@ export function FeedView({
           ['discover', 'Discover'],
           ['following', 'Following'],
           ['stories', 'Your stories'],
+          ...(isAdmin ? [['moderation', 'Moderation'] as const] : []),
         ] as const).map(([id, label]) => (
           <button
             key={id}
@@ -110,6 +127,36 @@ export function FeedView({
         ))}
       </nav>
 
+      {tab === 'moderation' ? (
+        adminLoading ? (
+          <div className="ink-skeleton-list" aria-busy="true" aria-label="Checking permissions">
+            <div className="ink-skeleton-card">
+              <div className="ink-skel ink-skel-title" />
+              <div className="ink-skel ink-skel-line" />
+            </div>
+          </div>
+        ) : !isAdmin ? (
+          <div className="ink-empty" data-testid="ink-not-found">
+            <h2>Page not found</h2>
+            <p>This page doesn&apos;t exist.</p>
+            <button
+              type="button"
+              className="ink-btn ink-btn-secondary"
+              onClick={() => onNavigate({ view: 'feed', tab: 'discover', tag: null, q: '', status: 'all' })}
+            >
+              Browse Discover
+            </button>
+          </div>
+        ) : (
+          <ModerationView
+            moderation={moderation}
+            onNotify={onNotify}
+            onNavigate={onNavigate}
+            onChanged={onModerationChanged}
+          />
+        )
+      ) : (
+      <>
       {tab === 'stories' && me && (
         <div className="ink-subfilters" role="group" aria-label="Story status">
           {([
@@ -262,20 +309,34 @@ export function FeedView({
                   {featured.title}
                 </button>
                 <p className="ink-featured-excerpt">{featured.excerpt}</p>
-                {featured.tags.length > 0 && (
-                  <div className="ink-card-tags">
-                    {featured.tags.map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        className="ink-tag"
-                        onClick={() => onNavigate({ view: 'feed', tab, tag: t, q, status })}
-                      >
-                        #{t}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="ink-card-foot">
+                  {featured.tags.length > 0 ? (
+                    <div className="ink-card-tags">
+                      {featured.tags.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className="ink-tag"
+                          onClick={() => onNavigate({ view: 'feed', tab, tag: t, q, status })}
+                        >
+                          #{t}
+                        </button>
+                      ))}
+                    </div>
+                  ) : <span />}
+                  {isAdmin && tab !== 'stories' && (
+                    <button
+                      type="button"
+                      className="ink-mod-inline-btn"
+                      disabled={busy}
+                      onClick={() => onHideStory(featured)}
+                      data-testid={`ink-hide-story-${featured.id}`}
+                    >
+                      <EyeOff size={13} aria-hidden="true" />
+                      <span>Hide</span>
+                    </button>
+                  )}
+                </div>
               </div>
               {featured.coverUrl && (
                 <button
@@ -333,7 +394,7 @@ export function FeedView({
                           </button>
                         ))}
                       </div>
-                      {tab === 'stories' && (
+                      {tab === 'stories' ? (
                         <button
                           type="button"
                           className="ink-inline-action"
@@ -341,7 +402,18 @@ export function FeedView({
                         >
                           Edit
                         </button>
-                      )}
+                      ) : isAdmin ? (
+                        <button
+                          type="button"
+                          className="ink-mod-inline-btn"
+                          disabled={busy}
+                          onClick={() => onHideStory(article)}
+                          data-testid={`ink-hide-story-${article.id}`}
+                        >
+                          <EyeOff size={13} aria-hidden="true" />
+                          <span>Hide</span>
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                   {article.coverUrl && (
@@ -359,6 +431,8 @@ export function FeedView({
             })}
           </div>
         </div>
+      )}
+      </>
       )}
     </main>
   )

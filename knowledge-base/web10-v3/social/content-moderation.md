@@ -138,6 +138,29 @@ New fields on `node_config`:
 
 All set in the Node Config UI / Node Settings. Changes apply immediately (read on each read, no cache).
 
+## web10 Ink Moderation Surface (6.108.0)
+
+**Motivating case (2026-12-28 / 2027-01-01):** On 2027-01-01, Ink's public Discover feed contained only two stories; the top story was a crude sexual story by `coolguydavid` (David Kerrigan, published 2026-12-28, titled `"im gay"`, tagged `#lol`). Ink had no flag, no hide control, no restore list, and no admin moderation surface of any kind — leaving a node operator preparing to show web10 to organizations (TorahAnytime, Chabad, the OU, SermonAudio) able to moderate Social but powerless inside Ink.
+
+**Generic backend support (D60 — zero Ink-specific names in `api/`):**
+- `_moderate_document` (`api/app/v3/endpoints/documents.py`) runs for **any** document service attached to `DISCOVER_GROUP_ID`, not only `posts`. It scans standard readable body fields (`title`, `subtitle`, `text`, `markdown`) via `moderation.extract_text()` and runs on all three Discover-write seams: `POST /v3/create`, `POST /v3/update` (when already attached to Discover), and `POST /v3/attachment` (`attached=true`, which Ink uses when publishing an existing private draft).
+- `moderation_flags` gains `service String DEFAULT ''` (DDL template + boot `ALTER TABLE`), and `POST /v3/moderation/flags` accepts optional `service` to filter the queue and returns `doc_ids` per flagged user so an app can act on individual flagged documents.
+- `POST /v3/groups/hidden` (`ch.get_hidden_docs`) returns `service` per hidden document and accepts optional `service` to filter the restore list.
+- `POST /v3/moderation/auto-hide` already sweeps all of a user's docs on `DISCOVER_GROUP_ID` regardless of service (D60), so hiding an author from Ink performs the same retroactive sweep as Social.
+
+**Ink's admin-only UI (`appathon/ink/`):**
+- Data layer: `appathon/ink/src/moderation.ts` (`InkModeration`), using the same `POST /am_admin` gate as Social's `useNodeAdmin`. Signed-out and non-admin visitors see zero moderation controls anywhere in Ink; direct navigation to `/?tab=moderation` renders a neutral not-found state.
+- Surface: `/?tab=moderation` (`appathon/ink/src/ui/ModerationView.tsx`) — shared node-level switches (`moderation_enabled`, `auto_moderate`), `sensitive_words` blocklist editor, `auto_hide_users` list, **Hidden stories** restore list (filtered to `web10_ink_articles`, with safe Markdown preview and **Unhide**), and **Review queue** (filtered to `web10_ink_articles`, showing flag reason and per-story **Hide**/**Unhide** plus **Hide author**/**Hiding author**).
+- Inline admin controls: subtle **Hide** button on Discover and Author story cards, plus an admin moderation bar (**Hide from Discover**, **Hide @author** with confirmation) in Reader view and **Hide @author** on Author view.
+- **Unchanged boundaries:** Group-level hide permissions stay unchanged. Node-level bans (`banned_users`) stay in Social/node administration and are **not** exposed in Ink. Social's Moderation tab and API calls behave identically (omitting `service`). The authenticator gains no moderation surface.
+- **Settings scope:** Ink reads and writes the existing node-level `node_config` fields, matching Social. Scoping detection settings and queues per app is a separate decision and does not block this surface.
+
+**Checks gating it:**
+- `api/tests/test_moderation.py` (generic `extract_text`, non-`posts` Discover moderation, I3 private-draft anti-test, `/v3/attachment` + `/v3/update` hooks, `service` filter + `doc_ids` on `/v3/moderation/flags`)
+- `api/tests/test_v3_clickhouse.py` + `api/tests/test_v3_endpoints.py` (`get_hidden_docs` / `/v3/groups/hidden` `service` field and filter)
+- `appathon/ink/src/moderation.test.ts` + `appathon/ink/src/model.test.ts` (included in `appathon/vitest.config.ts`)
+- `appathon/e2e/ink.pw.ts` (non-admin sees zero controls + `/?tab=moderation` not-found; admin hides story, reviews flag, restores story, no Ban control; desktop light/dark + 375px zero overflow)
+
 ## Copyright Takedowns: the "Post-It Note" DMCA rule
 
 Content moderation (above) is the **operator's** curation lever — the node owner keeps the board clean. **Copyright takedowns** are a different, **legal-compliance** surface: a third-party rights holder (not the operator) asks for infringing content to be removed. web10 follows the **"Post-It Note" rule** — the deliberately-small takedown path that keeps a node legally protected while it's small.

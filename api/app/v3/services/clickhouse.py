@@ -230,9 +230,11 @@ def ensure_apps_schema():
         # operator's action is a node_config update, not a row mutation).
         client.command(
             "CREATE TABLE IF NOT EXISTS moderation_flags ("
-            "username String, doc_id String, matched_words Array(String), created_at DateTime64(3)"
+            "username String, doc_id String, matched_words Array(String), "
+            "service String DEFAULT '', created_at DateTime64(3)"
             ") ENGINE = MergeTree ORDER BY (username, created_at)"
         )
+        client.command("ALTER TABLE moderation_flags ADD COLUMN IF NOT EXISTS service String DEFAULT ''")
         # bug_reports — the bug-report store (D70). Pre-existing volumes
         # predate the table; the DDL template covers fresh volumes.
         client.command(
@@ -2179,24 +2181,31 @@ def unhide_doc_from_group(group_id: str, doc_id: str):
     )
 
 
-def get_hidden_docs(group_id: str) -> list[dict]:
+def get_hidden_docs(group_id: str, service: str | None = None) -> list[dict]:
     """List documents hidden from a group (the moderation takedown list).
 
-    Joins the documents table to surface author + body for the admin's
-    restore list. Dedup first (latest row per doc, tombstones included) then
-    filter deleted=0 — a restored doc's stale hidden row must not linger.
+    Joins the documents table to surface author + body + service for the
+    admin's restore list. Dedup first (latest row per doc, tombstones included)
+    then filter deleted=0 — a restored doc's stale hidden row must not linger.
+    When ``service`` is provided, only hidden docs belonging to that service
+    are returned (D60 generic filter).
     """
+    params: dict = {"group_id": group_id}
+    service_clause = ""
+    if service:
+        service_clause = "AND d.collection_name = %(service)s "
+        params["service"] = service
     result = client.query(
-        "SELECT hd.doc_id, hd.moderator_key, hd.hidden_at, d.author_key, d.body "
+        "SELECT hd.doc_id, hd.moderator_key, hd.hidden_at, d.author_key, d.body, d.collection_name "
         "FROM (SELECT doc_id, moderator_key, hidden_at, deleted, "
         "row_number() OVER (PARTITION BY doc_id ORDER BY updated_at DESC, deleted DESC) as rn "
         "FROM group_hidden_docs WHERE group_id = %(group_id)s) hd "
-        "LEFT JOIN (SELECT doc_id, author_key, body FROM (SELECT doc_id, author_key, body, deleted, "
+        "LEFT JOIN (SELECT doc_id, author_key, body, collection_name FROM (SELECT doc_id, author_key, body, collection_name, deleted, "
         "row_number() OVER (PARTITION BY doc_id ORDER BY updated_at DESC) as rn "
         "FROM documents) WHERE rn = 1 AND deleted = 0) d ON d.doc_id = hd.doc_id "
-        "WHERE hd.rn = 1 AND hd.deleted = 0 "
+        f"WHERE hd.rn = 1 AND hd.deleted = 0 {service_clause}"
         "ORDER BY hd.hidden_at DESC",
-        {"group_id": group_id},
+        params,
     )
     return [
         {
@@ -2205,6 +2214,7 @@ def get_hidden_docs(group_id: str) -> list[dict]:
             "hidden_at": _iso_utc(row[2]),
             "author_key": row[3] or "",
             "body": _parse_json(row[4]) if row[4] else {},
+            "service": row[5] if len(row) > 5 and row[5] else "",
         }
         for row in result.result_rows
     ]
@@ -2299,41 +2309,52 @@ def get_user_discover_posts(username: str) -> list[str]:
     return [row[0] for row in result.result_rows]
 
 
-def insert_moderation_flag(username: str, doc_id: str, matched_words: list[str]) -> None:
+def insert_moderation_flag(username: str, doc_id: str, matched_words: list[str], service: str = "") -> None:
     """Append a moderation flag (the review queue). Append-only — every flag is
     kept as an audit row; the queue is a GROUP BY view over them."""
     client.insert(
         "moderation_flags",
-        [[username, doc_id, list(matched_words), _now()]],
-        column_names=["username", "doc_id", "matched_words", "created_at"],
+        [[username, doc_id, list(matched_words), service or "", _now()]],
+        column_names=["username", "doc_id", "matched_words", "service", "created_at"],
     )
 
 
-def get_moderation_flags() -> list[dict]:
+def get_moderation_flags(service: str | None = None) -> list[dict]:
     """The review queue: one row per flagged user — the flag count, the latest
-    flag time, and a sample of the matched words. Newest first.
+    flag time, a sample of the matched words, and the flagged doc_ids. Newest
+    first. When ``service`` is provided, only flags recorded for that service
+    are included.
 
     ``arrayFlatten(groupArray(matched_words))`` collects EVERY matched word
     across a user's flags into a single array on a single row (one row per
     user). The earlier ``arrayJoin(groupArray(...))`` split a multi-flag user
     into one row PER flag (duplicating the user in the queue) — the flatten
     keeps the GROUP BY's one-row-per-user guarantee."""
-    result = client.query(
+    params: dict = {}
+    where_clause = ""
+    if service:
+        where_clause = "WHERE service = %(service)s "
+        params["service"] = service
+    sql = (
         "SELECT username, count(*) AS flag_count, max(created_at) AS last_flagged, "
-        "arrayFlatten(groupArray(matched_words)) AS all_words "
-        "FROM moderation_flags GROUP BY username ORDER BY last_flagged DESC"
+        "arrayFlatten(groupArray(matched_words)) AS all_words, "
+        "groupUniqArray(doc_id) AS doc_ids "
+        f"FROM moderation_flags {where_clause}GROUP BY username ORDER BY last_flagged DESC"
     )
+    result = client.query(sql, params) if params else client.query(sql)
     flags = []
     for row in result.result_rows:
         # all_words is the flattened array of every matched word for the user;
         # surface a deduped sample (the queue UI shows a snippet, not a dump).
         words = list(dict.fromkeys(w for w in row[3] if w))
+        doc_ids = list(dict.fromkeys(d for d in (row[4] if len(row) > 4 and row[4] else []) if d))
         flags.append(
             {
                 "username": row[0],
                 "flag_count": int(row[1]),
                 "last_flagged": str(row[2]),
                 "matched_words": words[:10],
+                "doc_ids": doc_ids[:20],
             }
         )
     return flags

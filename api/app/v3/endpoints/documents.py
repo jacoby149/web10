@@ -34,31 +34,35 @@ def _log_deliveries(docs: list[dict], reader: str, service: str, surface: str | 
     ch.log_content_deliveries([d["doc_id"] for d in docs], service, reader, surface)
 
 
-def _moderate_post(author: str, doc_id: str, service: str, body: dict, groups: list[str]) -> None:
-    """Content moderation (D59) — the post-create hook.
+def _moderate_document(author: str, doc_id: str, service: str, body: dict, groups: list[str]) -> None:
+    """Content moderation (D59) — the Discover write/attach/update hook.
 
-    Only posts attached to the discover board are moderated. A post by a user
-    on ``auto_hide_users`` is always auto-hidden; a post whose text trips the
-    blocklist is auto-hidden when ``auto_moderate`` is on (otherwise flagged
-    only). Every hit records a flag for the operator's review queue. The hide
-    uses the existing ``group_hidden_docs`` mechanism — the author's own copy
-    is untouched (I3). Best-effort: a moderation failure never fails the post.
+    Generic across document services (D60): any document attached to the
+    discover board is checked. A doc by a user on ``auto_hide_users`` is always
+    auto-hidden; a doc whose readable text fields trip the blocklist is
+    auto-hidden when ``auto_moderate`` is on (otherwise flagged only). Every
+    hit records a flag (with ``service``) for the operator's review queue. The
+    hide uses the existing ``group_hidden_docs`` mechanism — the author's own
+    copy is untouched (I3). Best-effort: a moderation failure never fails the
+    write.
     """
-    if service != "posts" or ch.DISCOVER_GROUP_ID not in (groups or []):
+    if ch.DISCOVER_GROUP_ID not in (groups or []):
         return
     try:
         cfg = moderation.moderation_config()
         if not cfg["moderation_enabled"]:
             return
-        text = body.get("text", "") if isinstance(body, dict) else ""
+        text = moderation.extract_text(body)
         reasons = moderation.should_auto_hide(author, text, cfg)
         if not reasons:
             return
-        moderation.record_flag(author, doc_id, reasons)
+        moderation.record_flag(author, doc_id, reasons, service=service)
         is_listed = "auto_hide_users" in reasons
         if is_listed or cfg["auto_moderate"]:
             ch.hide_doc_from_group(ch.DISCOVER_GROUP_ID, doc_id, moderation.NODE_MODERATOR)
-            log.info("[moderation] auto-hidden doc=%s author=%s reasons=%s", doc_id, author, reasons)
+            log.info(
+                "[moderation] auto-hidden doc=%s service=%s author=%s reasons=%s", doc_id, service, author, reasons
+            )
     except Exception as e:
         log.warning("[moderation] auto-hide failed (non-fatal): %s: %s", type(e).__name__, e)
 
@@ -319,7 +323,7 @@ def create_as(
         result["groups"] = writable
         indexes.refresh(data.service, display_author, doc_id)
         # Moderation: check the REAL author (the human), not the group.
-        _moderate_post(real_author, doc_id, data.service, data.body, writable)
+        _moderate_document(real_author, doc_id, data.service, data.body, writable)
 
     _record_app_action(real_author, client_id, "create", data.service, doc_id)
     return result
@@ -525,6 +529,7 @@ def update_document(request: Request, data: UpdateDocument):
     else:
         result["groups"] = ch.get_doc_groups(data.doc_id)
     indexes.refresh(existing["service"], author, data.doc_id)
+    _moderate_document(human, data.doc_id, existing["service"], merged_body, result["groups"])
 
     _record_app_action(human, client_id_of(data), "update", existing["service"], data.doc_id)
     return result
@@ -556,6 +561,8 @@ def document_attachment(request: Request, data: DocumentAttachment):
         ch.set_doc_attachment(data.doc_id, data.group_id, data.attached)
         indexes.refresh(service, author, data.doc_id)
         attached = data.attached
+        if attached is True:
+            _moderate_document(human, data.doc_id, service, existing.get("body") or {}, [data.group_id])
         _record_app_action(human, client_id_of(data), "attach" if attached else "detach", service, data.doc_id)
     log.info("[documents] attachment: mutation=%s attached=%s", data.attached is not None, attached)
     return {"doc_id": data.doc_id, "group_id": data.group_id, "attached": attached}
