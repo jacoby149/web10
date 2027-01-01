@@ -4,9 +4,10 @@ Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
 ## 31.12.2026 — OpenCode (iqaluit) — ranking tests on VM 104
-did: Built Discover rankings in both data sets and repeated the Discover and write tests.
-state: Both stacks are stopped with their volumes kept. The million-account volume grew by
-  about 13 GiB. VM 104 only; nothing on production was touched.
+did: Built Discover rankings and view totals in the data sets and repeated the Discover, feed
+  and write tests.
+state: The million-account stack is running and idle; the other is stopped. Its volume grew by
+  about 18 GiB. Some of its test accounts now let the app write. VM 104 only; nothing on production was touched.
 next: Unchanged: reserve VM 104's address in the router and pin it.
 
 ## 31.12.2026 — OpenCode (iqaluit) — fast index tests on VM 104
