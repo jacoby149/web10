@@ -1,0 +1,28 @@
+{
+ "what": "ClickHouse SELECT CPU by query shape, last 20 minutes of the page-size runs on VM 104, 1 January 2027. Shapes over 1 CPU-second.",
+ "page_loads": 2519,
+ "total_cpu_s": 2189,
+ "permission_cpu_s": {
+  "memberships": [
+   156.5,
+   112.2
+  ],
+  "app_approvals": 101.6,
+  "roles": 10.4,
+  "public_classes": 8.3,
+  "account": 8.6
+ },
+ "permission_lookups": {
+  "memberships": [
+   7557,
+   12596
+  ],
+  "app_approvals": 20153,
+  "roles": 2519,
+  "public_classes": 2519
+ },
+ "ranked_list_cpu_s": [
+  510.0,
+  202.6
+ ]
+}

@@ -1,0 +1,182 @@
+{
+ "clickhouse": "26.10.4.207",
+ "tables": 44,
+ "modes": {
+  "default": null,
+  "majority": {
+   "async_insert": 0,
+   "insert_quorum": 2,
+   "insert_quorum_parallel": 0,
+   "select_sequential_consistency": 1
+  },
+  "everywhere": {
+   "async_insert": 0,
+   "insert_quorum": 3,
+   "insert_quorum_parallel": 1,
+   "insert_quorum_timeout": 2000
+  }
+ },
+ "default": {
+  "index_totals_one_server": {
+   "writes": 300,
+   "writes_refused": 0,
+   "refresh_failures": 0,
+   "rows": 897,
+   "rows_missing": 0,
+   "rows_extra": 0,
+   "missing_by_index": {},
+   "totals": 76,
+   "totals_wrong": 0
+  },
+  "cut_off": {
+   "trials": 30,
+   "still_allowed": 30,
+   "denied": 0,
+   "refused_to_answer": 0,
+   "still_allowed_after_reconnect": 0
+  },
+  "right_away": {
+   "trials": 300,
+   "still_allowed": 0,
+   "until_denied_ms_max": 0,
+   "check_ms_p50": 48.78,
+   "check_ms_p95": 80.69,
+   "remove_ms_p50": 70.5,
+   "remove_ms_p95": 132.43
+  },
+  "lost_removal": {
+   "trials": 300,
+   "still_allowed_after_full_sync": 14
+  },
+  "at_once": {
+   "writes": 320,
+   "saved": 320,
+   "refused": {},
+   "write_ms_p50": 271.84,
+   "write_ms_p95": 1158.94
+  },
+  "index_totals": {
+   "writes": 300,
+   "writes_refused": 0,
+   "refresh_failures": 0,
+   "rows": 897,
+   "rows_missing": 16,
+   "rows_extra": 0,
+   "missing_by_index": {
+    "newest": 3,
+    "tagged": 4,
+    "linked": 3,
+    "by_product": 3,
+    "by_stars": 3
+   },
+   "totals": 76,
+   "totals_wrong": 76
+  }
+ },
+ "majority": {
+  "index_totals_one_server": {
+   "writes": 300,
+   "writes_refused": 0,
+   "refresh_failures": 0,
+   "rows": 897,
+   "rows_missing": 0,
+   "rows_extra": 0,
+   "missing_by_index": {},
+   "totals": 76,
+   "totals_wrong": 0
+  },
+  "cut_off": {
+   "trials": 30,
+   "still_allowed": 0,
+   "denied": 0,
+   "refused_to_answer": 30,
+   "error": "REPLICA_IS_NOT_IN_QUORUM",
+   "still_allowed_after_reconnect": 0
+  },
+  "right_away": {
+   "trials": 300,
+   "still_allowed": 0,
+   "until_denied_ms_max": 0,
+   "check_ms_p50": 51.45,
+   "check_ms_p95": 80.66,
+   "remove_ms_p50": 158.17,
+   "remove_ms_p95": 485.39
+  },
+  "lost_removal": {
+   "trials": 300,
+   "still_allowed_after_full_sync": 0
+  },
+  "at_once": {
+   "writes": 320,
+   "saved": 39,
+   "refused": {
+    "UNSATISFIED_QUORUM_FOR_PREVIOUS_WRITE": 288
+   },
+   "write_ms_p50": 44.27,
+   "write_ms_p95": 496.57
+  },
+  "index_totals": {
+   "writes": 300,
+   "writes_refused": 0,
+   "refresh_failures": 1,
+   "rows": 897,
+   "rows_missing": 0,
+   "rows_extra": 0,
+   "missing_by_index": {},
+   "totals": 76,
+   "totals_wrong": 1
+  }
+ },
+ "everywhere": {
+  "index_totals_one_server": {
+   "writes": 300,
+   "writes_refused": 0,
+   "refresh_failures": 0,
+   "rows": 897,
+   "rows_missing": 0,
+   "rows_extra": 0,
+   "missing_by_index": {},
+   "totals": 76,
+   "totals_wrong": 0
+  },
+  "cut_off": {
+   "trials": 30,
+   "still_allowed": 30,
+   "denied": 0,
+   "refused_to_answer": 0,
+   "removal_reported_as_failed": 30,
+   "still_allowed_after_reconnect": 0
+  },
+  "right_away": {
+   "trials": 300,
+   "still_allowed": 0,
+   "until_denied_ms_max": 0,
+   "check_ms_p50": 38.62,
+   "check_ms_p95": 55.27,
+   "remove_ms_p50": 173.38,
+   "remove_ms_p95": 426.21
+  },
+  "lost_removal": {
+   "trials": 300,
+   "still_allowed_after_full_sync": 0
+  },
+  "at_once": {
+   "writes": 320,
+   "saved": 320,
+   "refused": {},
+   "write_ms_p50": 431.69,
+   "write_ms_p95": 1014.25
+  },
+  "index_totals": {
+   "writes": 300,
+   "writes_refused": 0,
+   "refresh_failures": 0,
+   "rows": 897,
+   "rows_missing": 0,
+   "rows_extra": 0,
+   "missing_by_index": {},
+   "totals": 76,
+   "totals_wrong": 0
+  }
+ }
+}
