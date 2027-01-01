@@ -1,3 +1,11 @@
+6.110.6 || 01.01.2027
+docs(research): **the tenth paper draft gets its diagrams back, and the two-node mixer test passes** ([PDF](../../research/tenth-draft/main.pdf), [test](../../research/mixer-demo/README.md)).
+- **New title:** "Your Data, Your Rules: Extending the Decentralized Web with web10".
+- **Five diagrams redrawn for print:** web10 beside Solid, the same three apps on Bluesky, Mastodon and web10, reading from another node, leaving a node, and one profile in two apps.
+- **Mixer:** each server got exactly the share the reader set, including 1 post in 100 at 1%. Ranked by score alone, the quieter server got none. 20 reopened feeds matched.
+- **The earlier failed run is not fully explained.** The test could not tell a server that failed to answer from a changed feed. Now it can.
+- No product code changed.
+
 6.110.5 || 01.01.2027
 docs(research): **tenth paper draft in PVLDB format** ([PDF](../../research/tenth-draft/main.pdf), [notes](../../research/tenth-draft/README.md)), restoring the Solid / AT Protocol / Mastodon comparisons and adding the server mixer.
 - Uses the official PVLDB single-blind template (12 pages total, references starting on page 11), with the live ranking/mixer controls screenshot, share-bound claim, and the ninth draft's million-account and replica-test results.

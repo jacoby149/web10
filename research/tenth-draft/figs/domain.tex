@@ -1,0 +1,15 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.append style={font=\footnotesize}]
+\node[card,text width=20mm] (f) at (11.5,15) {\textbf{A reader's}\\\textbf{follow}\\\texttt{ben.example}\\[2pt]never changes};
+\node[own,text width=20mm] (d) at (42,15) {\textbf{Ben's DNS}\\\textbf{record}\\names his node\\[2pt]Ben edits it};
+\node[card,densely dashed,text=gray,text width=18mm] (a) at (73.5,24) {old node,\\shut down};
+\node[given,text width=18mm] (b) at (73.5,6) {\textbf{new node},\\Ben's posts};
+\draw[->] (f)--(d);
+\draw[->,densely dashed,gray] (d.east) -- node[above,sloped,font=\scriptsize]{before} (a.west);
+\draw[->,new,line width=.8pt] (d.east) -- node[below,sloped,font=\scriptsize]{after} (b.west);
+\end{tikzpicture}
+\caption{Leaving a node without losing readers (prototype). Ben changes one record.
+Nobody follows him again, and the old operator has no say.}
+\label{fig:domain}
+\end{figure}

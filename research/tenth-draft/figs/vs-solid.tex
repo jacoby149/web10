@@ -1,0 +1,30 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.append style={font=\footnotesize}]
+\draw[gray!55,rounded corners=3pt] (0,0) rectangle (86,55);
+\draw[new,rounded corners=3pt,line width=.8pt] (92,0) rectangle (178,55);
+\node[anchor=west,font=\small\bfseries] at (2,51) {Solid: the application joins};
+\node[anchor=west,font=\small\bfseries,text=new] at (94,51) {\sys{}: the node joins};
+% Solid
+\node[own,text width=46mm] (a) at (43,41) {\textbf{The game}\\fetch, check, join, sort, page};
+\foreach \x/\n in {11/Ana,32/Ben,53/Chloe,74/Dov}{
+  \node[card,text width=14mm] (p) at (\x,20) {\textbf{\n's pod}\\own rules};
+  \draw[<->,gray!80] (a.south) -- (p.north);}
+\node[fill=white,inner sep=1.5pt,font=\footnotesize\itshape] at (43,30) {one trip for each person};
+\node[own,densely dashed,text width=76mm] at (43,6.5) {or an added index that copies the pods and must honor every pod's rules};
+% web10
+\node[own,text width=46mm] (b) at (135,41) {\textbf{The game}\\one SQL query, sent to each};
+\foreach \x/\n in {107/Home,135/Music,163/Town}{
+  \draw[new!60,rounded corners=2pt,fill=new!3] (\x-13,3) rectangle (\x+13,26);
+  \node[font=\footnotesize\bfseries] at (\x,23.3) {\n\ node};
+  \node[guard,text width=20mm,inner sep=2.5pt] at (\x,17) {the boundary};
+  \node[given,text width=20mm,inner sep=2.5pt] at (\x,8.2) {everyone's data,\\one store};
+  \draw[<->,new] (b.south) -- (\x,26);}
+\node[fill=white,inner sep=1.5pt,font=\footnotesize\itshape] at (135,31.5) {one trip for each community};
+\end{tikzpicture}
+\caption{\sys{} and Solid. Both let people set their own rules. They differ in where
+people's data meets: in the application, or in the node. In all comparisons, orange is
+what the application's developer builds, violet enforces access, and green comes with the
+node.}
+\label{fig:solid}
+\end{figure*}

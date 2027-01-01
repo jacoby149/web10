@@ -107,7 +107,9 @@ would be the overclaim that sinks the paper.
 
 ## The title
 
-Current: **"Your Data, Your Rules: Extending the Decentralized Web."**
+Current: **"Your Data, Your Rules: Extending the Decentralized Web with web10."** The operator
+asked for web10 back in the title on 2027-01-01.
+
 The operator shortened the title on 2026-11-03 to emphasize user-managed
 access without suggesting that the whole cross-node system executes in one
 query. Query-boundary enforcement remains a contribution in the paper.
@@ -117,7 +119,8 @@ The title history (for the record):
 2. `Your Data, Your Rules, One Query: A User-Sovereign Social Platform Composed of Generic Lakehouse Primitives`
 3. `Your Data, Your Rules, One Query: Extending the Decentralized Web` (previous title)
 4. `Your Data, Your Rules: Query-Layer Access for a Social Data Platform` (the deflated one, rejected)
-5. `Your Data, Your Rules: Extending the Decentralized Web` (current)
+5. `Your Data, Your Rules: Extending the Decentralized Web`
+6. `Your Data, Your Rules: Extending the Decentralized Web with web10` (current)
 
 ## What the paper now claims (the three contributions)
 

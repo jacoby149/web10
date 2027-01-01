@@ -1,0 +1,49 @@
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.append style={font=\footnotesize},
+  app/.style={own,text width=12.5mm,inner sep=2.5pt,text height=1.7mm,text depth=.6mm},
+  page/.style={card,text width=50mm,fill=gray!7}]
+\draw[gray!55,rounded corners=3pt] (0,0) rectangle (57,79);
+\draw[gray!55,rounded corners=3pt] (60.5,0) rectangle (117.5,79);
+\draw[new,rounded corners=3pt,line width=.8pt] (121,0) rectangle (178,79);
+\node[anchor=west,font=\small\bfseries] at (1.5,75) {AT Protocol (Bluesky)};
+\node[anchor=west,font=\small\bfseries] at (62,75) {Mastodon};
+\node[anchor=west,font=\small\bfseries,text=new] at (122.5,75) {\sys{}};
+\foreach \o in {0,60.5,121}{
+  \foreach \x/\n in {10/Social,28.5/Game,47/Shop}{
+    \node[app] at (\o+\x,67.5) {\textbf{\n}};}
+  \node[page] at (\o+28.5,5.5) {scores and listings, beside the\\name and picture people chose};}
+% AT Protocol
+\node[card,text width=50mm] (r) at (28.5,55.5) {\textbf{People's repositories}\\profiles, scores, listings};
+\foreach \x in {10,28.5,47}{\draw[->,gray!80] (\x,65) -- (\x,59.7);}
+\node[card,text width=12mm,inner sep=3pt] (s) at (9.5,31) {\textbf{Reuse}\\a service,\\if one fits};
+\draw[own/.style={},draw=old,densely dashed,rounded corners=2pt] (19.5,12.5) rectangle (55,48.5);
+\node[font=\footnotesize\bfseries,text=old] at (37.25,45.8) {or build and run one};
+\node[own,text width=29mm,inner sep=3pt] (c1) at (37.25,38.5) {\textbf{1. Copy} records:\\create, update, delete};
+\node[own,text width=29mm,inner sep=3pt] (c2) at (37.25,28.2) {\textbf{2. Store} them:\\engine, schema, indexes};
+\node[own,text width=29mm,inner sep=3pt] (c3) at (37.25,17.9) {\textbf{3. Serve} them:\\queries and a server};
+\draw[->] (c1)--(c2);\draw[->] (c2)--(c3);
+\draw[->,gray!80] (9.5,51.3) -- (s);\draw[->,gray!80] (37.25,51.3) -- (37.25,48.5);
+\draw[->,gray!80] (s) -- (9.5,9.7);\draw[->,gray!80] (37.25,12.5) -- (37.25,9.7);
+% Mastodon
+\node[card,text width=13mm,inner sep=3pt] (m) at (70.5,35) {\textbf{The social}\\\textbf{server}\\[3pt]profiles,\\posts,\\fixed\\operations};
+\node[own,text width=30mm] (o) at (98.5,35) {\textbf{Your own server}\\\textbf{and database}\\[3pt]scores, listings;\\fetch the profiles;\\join them in\\your own code};
+\draw[->,gray!80] (70.5,65) -- (m);
+\draw[->,gray!80] (89,65) -- (o.north -| 89,0);\draw[->,gray!80] (107.5,65) -- (o.north -| 107.5,0);
+\draw[->,gray!80] (m) -- (o);
+\draw[->,gray!80] (o.south) -- (98.5,9.7);
+% web10
+\draw[new!60,rounded corners=2pt,fill=new!3] (123.5,13) rectangle (175.5,58.5);
+\node[font=\footnotesize\bfseries,text=new] at (149.5,55) {Already running on the node};
+\foreach \x in {131,149.5,168}{\draw[->,gray!80] (\x,65) -- (\x,58.5);}
+\node[fill=white,inner sep=1pt,font=\scriptsize] at (140.2,61.8) {SQL, token};
+\node[guard,text width=44mm] (g) at (149.5,45) {\textbf{The boundary}\\only rows this reader may see};
+\node[given,text width=44mm] (d) at (149.5,24.5) {\textbf{One store joins them}\\[1pt]\texttt{profile}\enspace \texttt{scores}\enspace \texttt{listings}\\[1pt]with indexes the application declares};
+\draw[->] (g)--(d);
+\draw[->,gray!80] (149.5,13) -- (149.5,9.7);
+\end{tikzpicture}
+\caption{The same three applications, and the same page, on three systems. Orange is what
+the developers of the game and the shop build and run. On \sys{} it stops at the
+applications. (The three AT Protocol steps are jobs, not necessarily three servers.)}
+\label{fig:compare}
+\end{figure*}
