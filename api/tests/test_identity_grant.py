@@ -94,7 +94,7 @@ def node(monkeypatch):
     for name, value in patches.items():
         monkeypatch.setattr(ch, name, value)
     monkeypatch.setattr(settings, "ADMIN_ACT_AS_ANYONE", True)
-    monkeypatch.setattr(documents, "_moderate_post", lambda *a: None)
+    monkeypatch.setattr(documents, "_moderate_document", lambda *a: None)
     return n
 
 

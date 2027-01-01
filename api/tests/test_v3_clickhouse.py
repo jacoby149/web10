@@ -2112,7 +2112,7 @@ class TestGetHiddenDocs:
             mock_client.query.return_value = _mock_result_rows([])
             ch.get_hidden_docs("g", service="web10_ink_articles")
             sql, params = mock_client.query.call_args[0]
-            assert "AND d.service = %(service)s" in sql
+            assert "AND d.collection_name = %(service)s" in sql
             assert params == {"group_id": "g", "service": "web10_ink_articles"}
 
     def test_empty(self):

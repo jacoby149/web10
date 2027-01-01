@@ -960,9 +960,9 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-8b2dfb6a7df2458f5c34722314af17aeaa8ae92da67ea3a4452ab5198d29ab67  api/app/v3/endpoints/documents.py
-1ef04503a22a02c263ac2189b8c411bd1eeade27c7f8505e581a5a2bfe2b84cf  api/app/v3/endpoints/groups.py
-a7c5d5153f832e1406de05f4cfa17ec2f72dfb1b81bf78c994c49e78b827c824  api/app/v3/services/clickhouse.py
+772f96a8fb1a26ee2044189e7ca543507386c7bb9f776ac78ebed7f5890b786b  api/app/v3/endpoints/documents.py
+2d652ed67b90b038dfd5dabc1086412b70c00bb17f3c4d62d7ae3fe50a5056b3  api/app/v3/endpoints/groups.py
+7a976341df41b988541701d99fe9d19b9c137ddcf6a98bcc66be40c226a9e95e  api/app/v3/services/clickhouse.py
 ca5d0e2a56b4cefe044a18b7060373144e6680ce79c8ad1ec5d5dd9fb6971c74  api/app/v3/services/safe_query.py
 dfaf2266bfa535f5f49efdc08da58fe90e8178c0d8678fad2c7312a735d36284  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
@@ -1025,6 +1025,8 @@ hashes only and admits no run.
 28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
 portrait-only Shorts rule. The feed query and captured requests are identical.
 This moves hashes only and admits no run.
+
+1 January source-refresh pin move (Ink moderation / generic Discover moderation): `documents.py`, `groups.py`, and `clickhouse.py` re-pin after generalizing Discover moderation across services and adding optional `service` filters on `/v3/moderation/flags` and `/v3/groups/hidden`. This moves hashes only and admits no run.
 
 1 January source-refresh pin move: `clickhouse.py` re-pins after the read-block rebuild. The
 hooked functions are unchanged. This moves hashes only and admits no run.

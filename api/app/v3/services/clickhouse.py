@@ -2193,14 +2193,14 @@ def get_hidden_docs(group_id: str, service: str | None = None) -> list[dict]:
     params: dict = {"group_id": group_id}
     service_clause = ""
     if service:
-        service_clause = "AND d.service = %(service)s "
+        service_clause = "AND d.collection_name = %(service)s "
         params["service"] = service
     result = client.query(
-        "SELECT hd.doc_id, hd.moderator_key, hd.hidden_at, d.author_key, d.body, d.service "
+        "SELECT hd.doc_id, hd.moderator_key, hd.hidden_at, d.author_key, d.body, d.collection_name "
         "FROM (SELECT doc_id, moderator_key, hidden_at, deleted, "
         "row_number() OVER (PARTITION BY doc_id ORDER BY updated_at DESC, deleted DESC) as rn "
         "FROM group_hidden_docs WHERE group_id = %(group_id)s) hd "
-        "LEFT JOIN (SELECT doc_id, author_key, body, service FROM (SELECT doc_id, author_key, body, service, deleted, "
+        "LEFT JOIN (SELECT doc_id, author_key, body, collection_name FROM (SELECT doc_id, author_key, body, collection_name, deleted, "
         "row_number() OVER (PARTITION BY doc_id ORDER BY updated_at DESC) as rn "
         "FROM documents) WHERE rn = 1 AND deleted = 0) d ON d.doc_id = hd.doc_id "
         f"WHERE hd.rn = 1 AND hd.deleted = 0 {service_clause}"
