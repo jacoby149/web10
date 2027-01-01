@@ -44,7 +44,7 @@ export interface AuthorFace {
   bio: string | null
 }
 
-export type FeedTab = 'discover' | 'following' | 'stories'
+export type FeedTab = 'discover' | 'following' | 'stories' | 'moderation'
 export type StoryFilter = 'all' | 'draft' | 'published'
 
 export type InkRoute =

@@ -2,9 +2,14 @@ from pydantic import BaseModel
 
 
 class ModerationFlags(BaseModel):
-    """Admin requests the content-moderation review queue (D59)."""
+    """Admin requests the content-moderation review queue (D59).
+
+    Optional ``service`` narrows the queue to flags recorded for one document
+    service (e.g. ``web10_ink_articles``). Omitted returns all flags.
+    """
 
     token: str
+    service: str | None = None
 
 
 class ModerationAutoHide(BaseModel):

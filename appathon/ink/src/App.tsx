@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { currentUser, getClient, listenForSignIn, signIn, signOut } from './auth.ts'
 import { parseRoute, routeSearch } from './model.ts'
+import { InkModeration } from './moderation.ts'
 import { InkStore, errorText, needsApproval } from './store.ts'
 import type { Article, ArticleDraftInput, AuthorFace, InkRoute, Me } from './types.ts'
 import { ArticleEditor } from './ui/ArticleEditor.tsx'
@@ -24,11 +25,48 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
+  const [isAdmin, setIsAdmin] = useState(false)
+  const [adminLoading, setAdminLoading] = useState(() => Boolean(currentUser()))
+  const [hiddenUsers, setHiddenUsers] = useState<string[]>([])
 
   const store = useMemo(
     () => new InkStore(me ? getClient() : null, me),
     [me?.provider, me?.username],
   )
+
+  const moderation = useMemo(
+    () => new InkModeration({ provider: store.provider }),
+    [store.provider],
+  )
+
+  // Node-admin gate: matches Social's useNodeAdmin (`POST /am_admin`).
+  useEffect(() => {
+    let cancelled = false
+    if (!me) {
+      setIsAdmin(false)
+      setAdminLoading(false)
+      setHiddenUsers([])
+      return
+    }
+    setAdminLoading(true)
+    void moderation.checkAdmin().then(async (admin) => {
+      if (cancelled) return
+      setIsAdmin(admin)
+      if (admin) {
+        try {
+          const cfg = await moderation.getSettings()
+          if (!cancelled) setHiddenUsers(cfg.auto_hide_users)
+        } catch {
+          if (!cancelled) setHiddenUsers([])
+        }
+      } else {
+        setHiddenUsers([])
+      }
+    }).finally(() => {
+      if (!cancelled) setAdminLoading(false)
+    })
+    return () => { cancelled = true }
+  }, [me?.username, me?.provider, moderation, reloadTick])
 
   const notify = useCallback((message: string) => {
     setToast(message)
@@ -103,6 +141,10 @@ export function App() {
     const load = async () => {
       setError(null)
       if (route.view === 'feed') {
+        if (route.tab === 'moderation') {
+          setLoading(false)
+          return
+        }
         if (route.tab !== 'discover' && !me) {
           setArticles([])
           setLoading(false)
@@ -269,6 +311,41 @@ export function App() {
     }
   }, [store, navigate, notify])
 
+  const handleHideStory = useCallback(async (article: Article) => {
+    setBusy(true)
+    try {
+      await moderation.hideStory(article.id)
+      setArticles((prev) => prev.filter((a) => a.id !== article.id))
+      if (route.view === 'story' && route.id === article.id) {
+        setActiveArticle(null)
+        navigate({ view: 'feed', tab: 'discover', tag: null, q: '', status: 'all' })
+      }
+      notify('Story hidden from Discover.')
+    } catch (err) {
+      notify(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }, [moderation, route, navigate, notify])
+
+  const handleToggleHideAuthor = useCallback(async (username: string) => {
+    const hide = !hiddenUsers.includes(username)
+    setBusy(true)
+    try {
+      const next = await moderation.setUserAutoHidden(username, hide)
+      setHiddenUsers(next)
+      if (hide) {
+        setArticles((prev) => prev.filter((a) => a.author !== username))
+      }
+      notify(hide ? `Hiding @${username} from Discover.` : `Restored @${username} to Discover.`)
+      setReloadTick((t) => t + 1)
+    } catch (err) {
+      notify(errorText(err))
+    } finally {
+      setBusy(false)
+    }
+  }, [moderation, hiddenUsers, notify])
+
   const retry = useCallback(() => setReloadTick((t) => t + 1), [])
 
   return (
@@ -287,6 +364,9 @@ export function App() {
       {route.view === 'feed' && (
         <FeedView
           me={me}
+          isAdmin={isAdmin}
+          adminLoading={adminLoading}
+          moderation={moderation}
           tab={route.tab}
           tag={route.tag}
           q={route.q}
@@ -296,10 +376,14 @@ export function App() {
           followedCount={followedCount}
           loading={loading}
           error={error}
+          busy={busy}
           onNavigate={navigate}
           onRetry={retry}
           onSignIn={handleSignIn}
           onWrite={handleWrite}
+          onNotify={notify}
+          onHideStory={handleHideStory}
+          onModerationChanged={() => setReloadTick((t) => t + 1)}
         />
       )}
 
@@ -310,8 +394,13 @@ export function App() {
           articles={articles}
           loading={loading}
           error={error}
+          isAdmin={isAdmin}
+          isAuthorHidden={hiddenUsers.includes(route.username)}
+          busy={busy}
           onNavigate={navigate}
           onRetry={retry}
+          onHideStory={handleHideStory}
+          onToggleHideAuthor={handleToggleHideAuthor}
         />
       )}
 
@@ -322,10 +411,14 @@ export function App() {
           loading={loading}
           error={error}
           busy={busy}
+          isAdmin={isAdmin}
+          isAuthorHidden={Boolean(activeArticle && hiddenUsers.includes(activeArticle.author))}
           onNavigate={navigate}
           onRetry={retry}
           onUnpublish={handleUnpublish}
           onDelete={handleDelete}
+          onHideStory={handleHideStory}
+          onToggleHideAuthor={handleToggleHideAuthor}
         />
       )}
 

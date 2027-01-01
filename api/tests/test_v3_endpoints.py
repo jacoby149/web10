@@ -2928,9 +2928,10 @@ class TestGroupModeration:
                         "hidden_at": "2026-01-02",
                         "author_key": "alice",
                         "body": {"text": "bad"},
+                        "service": "posts",
                     }
                 ],
-            ),
+            ) as mock_hidden,
         ):
             resp = client.post("/v3/groups/hidden", json={"token": token, "group_id": "g1"})
         assert resp.status_code == 200
@@ -2938,6 +2939,20 @@ class TestGroupModeration:
         assert hidden[0]["doc_id"] == "doc-1"
         assert hidden[0]["author_key"] == "alice"
         assert hidden[0]["body"]["text"] == "bad"
+        assert hidden[0]["service"] == "posts"
+        mock_hidden.assert_called_once_with("g1", service=None)
+
+    def test_hidden_list_filtered_by_service(self, client, token):
+        with (
+            patch("app.v3.endpoints.groups._require_moderation_any"),
+            patch("app.v3.services.clickhouse.get_hidden_docs", return_value=[]) as mock_hidden,
+        ):
+            resp = client.post(
+                "/v3/groups/hidden",
+                json={"token": token, "group_id": "g1", "service": "web10_ink_articles"},
+            )
+        assert resp.status_code == 200
+        mock_hidden.assert_called_once_with("g1", service="web10_ink_articles")
 
     def test_hide_requires_moderation(self, client, token):
         """The gate runs before the hide — a non-moderator never reaches it."""

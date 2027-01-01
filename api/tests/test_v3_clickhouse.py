@@ -2096,6 +2096,7 @@ class TestGetHiddenDocs:
                         datetime(2026, 1, 2),
                         "alice",
                         '{"text":"bad post"}',
+                        "posts",
                     ),
                 ]
             )
@@ -2104,6 +2105,15 @@ class TestGetHiddenDocs:
             assert rows[0]["author_key"] == "alice"
             assert rows[0]["moderator_key"] == "admin1"
             assert rows[0]["body"]["text"] == "bad post"
+            assert rows[0]["service"] == "posts"
+
+    def test_filters_by_service(self):
+        with _patch_client() as mock_client:
+            mock_client.query.return_value = _mock_result_rows([])
+            ch.get_hidden_docs("g", service="web10_ink_articles")
+            sql, params = mock_client.query.call_args[0]
+            assert "AND d.service = %(service)s" in sql
+            assert params == {"group_id": "g", "service": "web10_ink_articles"}
 
     def test_empty(self):
         with _patch_client() as mock_client:

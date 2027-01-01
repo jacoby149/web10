@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowLeft, Check, Copy, EyeOff, PenLine, Share2, Trash2 } from 'lucide-react'
+import { ArrowLeft, Check, Copy, EyeOff, PenLine, Share2, Shield, Trash2 } from 'lucide-react'
 import { SOCIAL_ORIGIN } from '../config.ts'
 import { formatShortDate, routeSearch, socialComposeUrl } from '../model.ts'
 import type { Article, AuthorFace, InkRoute } from '../types.ts'
@@ -12,10 +12,14 @@ interface Props {
   loading: boolean
   error: string | null
   busy: boolean
+  isAdmin: boolean
+  isAuthorHidden: boolean
   onNavigate(route: InkRoute): void
   onRetry(): void
   onUnpublish(article: Article): void
   onDelete(article: Article): void
+  onHideStory(article: Article): void
+  onToggleHideAuthor(username: string): void
 }
 
 export function ReaderView({
@@ -24,13 +28,17 @@ export function ReaderView({
   loading,
   error,
   busy,
+  isAdmin,
+  isAuthorHidden,
   onNavigate,
   onRetry,
   onUnpublish,
   onDelete,
+  onHideStory,
+  onToggleHideAuthor,
 }: Props) {
   const [copied, setCopied] = useState(false)
-  const [confirmAction, setConfirmAction] = useState<'unpublish' | 'delete' | null>(null)
+  const [confirmAction, setConfirmAction] = useState<'unpublish' | 'delete' | 'hide-author' | null>(null)
 
   if (loading) {
     return (
@@ -197,18 +205,55 @@ export function ReaderView({
             </button>
           </div>
         )}
+        {isAdmin && article.status === 'published' && (
+          <div className="ink-mod-reader-bar" data-testid="ink-reader-mod-bar">
+            <span className="ink-mod-reader-label">
+              <Shield size={14} aria-hidden="true" />
+              Moderation
+            </span>
+            <div className="ink-mod-item-actions">
+              <button
+                type="button"
+                className="ink-btn ink-btn-danger-ghost ink-btn-sm"
+                disabled={busy}
+                onClick={() => onHideStory(article)}
+                data-testid="ink-reader-hide-story"
+              >
+                <EyeOff size={14} aria-hidden="true" />
+                <span>Hide from Discover</span>
+              </button>
+              <button
+                type="button"
+                className={isAuthorHidden ? 'ink-btn ink-btn-secondary ink-btn-sm' : 'ink-btn ink-btn-quiet ink-btn-sm'}
+                disabled={busy}
+                onClick={() => setConfirmAction('hide-author')}
+                data-testid="ink-reader-hide-author"
+              >
+                <span>{isAuthorHidden ? `Hiding @${article.author}` : `Hide @${article.author}`}</span>
+              </button>
+            </div>
+          </div>
+        )}
       </article>
 
       {confirmAction && (
         <div className="ink-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ink-confirm-title">
           <div className="ink-modal">
             <h2 id="ink-confirm-title">
-              {confirmAction === 'unpublish' ? 'Unpublish this story?' : 'Delete this story forever?'}
+              {confirmAction === 'unpublish'
+                ? 'Unpublish this story?'
+                : confirmAction === 'hide-author'
+                  ? (isAuthorHidden ? `Restore @${article.author} to Discover?` : `Hide @${article.author} from Discover?`)
+                  : 'Delete this story forever?'}
             </h2>
             <p>
               {confirmAction === 'unpublish'
                 ? 'It will be removed from Discover and kept as a private draft in your web10 account.'
-                : 'This permanently deletes the story document from your web10 account. This cannot be undone.'}
+                : confirmAction === 'hide-author'
+                  ? (isAuthorHidden
+                    ? `This removes @${article.author} from this node's hidden-authors list and restores their Discover items.`
+                    : `This adds @${article.author} to this node's hidden-authors list and retroactively hides their existing Discover items. Their own copies stay intact.`)
+                  : 'This permanently deletes the story document from your web10 account. This cannot be undone.'}
             </p>
             <div className="ink-modal-actions">
               <button type="button" className="ink-btn ink-btn-secondary" onClick={() => setConfirmAction(null)}>
@@ -216,17 +261,26 @@ export function ReaderView({
               </button>
               <button
                 type="button"
-                className={confirmAction === 'delete' ? 'ink-btn ink-btn-danger' : 'ink-btn ink-btn-primary'}
+                className={
+                  confirmAction === 'delete' || (confirmAction === 'hide-author' && !isAuthorHidden)
+                    ? 'ink-btn ink-btn-danger'
+                    : 'ink-btn ink-btn-primary'
+                }
                 disabled={busy}
                 data-testid="ink-confirm-action"
                 onClick={() => {
                   const action = confirmAction
                   setConfirmAction(null)
                   if (action === 'unpublish') onUnpublish(article)
+                  else if (action === 'hide-author') onToggleHideAuthor(article.author)
                   else onDelete(article)
                 }}
               >
-                {confirmAction === 'unpublish' ? 'Unpublish' : 'Delete forever'}
+                {confirmAction === 'unpublish'
+                  ? 'Unpublish'
+                  : confirmAction === 'hide-author'
+                    ? (isAuthorHidden ? 'Restore author' : 'Hide author')
+                    : 'Delete forever'}
               </button>
             </div>
           </div>
