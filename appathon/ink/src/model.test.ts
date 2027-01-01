@@ -62,6 +62,14 @@ describe('ink model helpers', () => {
       q: 'notes',
       status: 'draft',
     })
+    expect(parseRoute('?tab=moderation')).toEqual({
+      view: 'feed',
+      tab: 'moderation',
+      tag: null,
+      q: '',
+      status: 'all',
+    })
+    expect(routeSearch({ view: 'feed', tab: 'moderation', tag: null, q: '', status: 'all' })).toBe('?tab=moderation')
     expect(parseRoute('?story=abc-123&by=alice')).toEqual({ view: 'story', id: 'abc-123', author: 'alice' })
     expect(parseRoute('?u=bob')).toEqual({ view: 'author', username: 'bob' })
     expect(parseRoute('?write=new')).toEqual({ view: 'write', id: null })

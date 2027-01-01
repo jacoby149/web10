@@ -1,0 +1,140 @@
+{
+ "rank_again": [
+  {
+   "posts": 1,
+   "lists": 127,
+   "pass_ms": 408.6,
+   "idle_pass_ms": 186.7
+  },
+  {
+   "posts": 20,
+   "lists": 127,
+   "pass_ms": 458.7,
+   "idle_pass_ms": 310.2
+  },
+  {
+   "posts": 200,
+   "lists": 127,
+   "pass_ms": 1081.8,
+   "idle_pass_ms": 353.8
+  }
+ ],
+ "users": 1000000,
+ "cases": [
+  {
+   "case": "post",
+   "writes": 50,
+   "at_once": 1,
+   "likes_before": null,
+   "save_ms": {
+    "p50": 122.0,
+    "p95": 127.1
+   },
+   "index_ms": {
+    "p50": 115.2,
+    "p95": 138.3
+   },
+   "delete_save_ms": {
+    "p50": 21.5,
+    "p95": 25.0
+   },
+   "delete_index_ms": {
+    "p50": 64.2,
+    "p95": 125.6
+   },
+   "writes_per_s": 4.4
+  },
+  {
+   "case": "like, typical post",
+   "writes": 50,
+   "at_once": 1,
+   "likes_before": 14,
+   "save_ms": {
+    "p50": 121.5,
+    "p95": 127.5
+   },
+   "index_ms": {
+    "p50": 116.7,
+    "p95": 198.5
+   },
+   "delete_save_ms": {
+    "p50": 21.9,
+    "p95": 24.6
+   },
+   "delete_index_ms": {
+    "p50": 145.7,
+    "p95": 207.6
+   },
+   "writes_per_s": 4.1
+  },
+  {
+   "case": "like, most liked post",
+   "writes": 50,
+   "at_once": 1,
+   "likes_before": 23514,
+   "save_ms": {
+    "p50": 122.9,
+    "p95": 128.1
+   },
+   "index_ms": {
+    "p50": 106.3,
+    "p95": 208.7
+   },
+   "delete_save_ms": {
+    "p50": 21.4,
+    "p95": 23.4
+   },
+   "delete_index_ms": {
+    "p50": 154.4,
+    "p95": 169.0
+   },
+   "writes_per_s": 4.1
+  },
+  {
+   "case": "like, typical post",
+   "writes": 50,
+   "at_once": 8,
+   "likes_before": 14,
+   "save_ms": {
+    "p50": 359.0,
+    "p95": 445.1
+   },
+   "index_ms": {
+    "p50": 204.8,
+    "p95": 308.2
+   },
+   "delete_save_ms": {
+    "p50": 26.0,
+    "p95": 38.0
+   },
+   "delete_index_ms": {
+    "p50": 221.6,
+    "p95": 365.6
+   },
+   "writes_per_s": 13.3
+  },
+  {
+   "case": "like, most liked post",
+   "writes": 50,
+   "at_once": 8,
+   "likes_before": 23514,
+   "save_ms": {
+    "p50": 392.6,
+    "p95": 525.7
+   },
+   "index_ms": {
+    "p50": 181.4,
+    "p95": 363.9
+   },
+   "delete_save_ms": {
+    "p50": 25.5,
+    "p95": 38.4
+   },
+   "delete_index_ms": {
+    "p50": 231.7,
+    "p95": 326.9
+   },
+   "writes_per_s": 12.7
+  }
+ ]
+}

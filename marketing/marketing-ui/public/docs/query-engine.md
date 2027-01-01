@@ -172,12 +172,58 @@ ORDER BY comments DESC
 LIMIT 20
 ```
 
+## Making it fast
+
+A plain query reads the service's whole history. On a small node that is fine. On a
+big one, use an index. Every service has these with nothing to set up:
+
+| Table | Answers |
+|---|---|
+| `posts.newest` | What is new in these groups? |
+| `posts.tagged` | What is new with this `tag`? |
+| `comments.linked` | What points at this `ref_value`? |
+| `comments.linked_totals` | How many (`n`) point at it? |
+
+Pick from the index, then ask for the documents. This is a fast feed for any app:
+
+```js
+const { rows } = await w.query(
+  "SELECT doc_id, author_key, group_id FROM posts.newest ORDER BY newest_first LIMIT 20",
+  { prepare: { documents: true, media: true } },
+)
+```
+
+For your own fields, declare an index. This one gives a shop its reviews by product,
+and a running count and sum of stars:
+
+```js
+await w.declareIndexes('reviews', { by_product: { by: ['product_id'], sum: 'stars' } })
+
+const { rows } = await w.query(
+  "SELECT product_id, total / n AS stars, n FROM reviews.by_product_totals WHERE product_id IN ('p1', 'p2')",
+)
+```
+
+To keep documents sorted by your own formula, see
+[Scaling Your App](/docs/scaling).
+
+Things to know:
+
+- The node's admin declares indexes, because each one adds work to every later write.
+- A new index is `building` until old documents are covered. `w.listIndexes('reviews')`
+  shows the status. `w.indexed(name, fast, plain)` uses the plain query until then.
+- Totals are the same for everyone who can read the group. They include documents a
+  plain query would hide from you, such as those by someone who blocked you.
+- Pass `explain: true` to get `stats`: the rows read, and what to index.
+- Naming authors or documents (`author_key IN ('ann')`) makes a plain query cheap too.
+
 ## When to use what
 
 | Need | Use |
 |---|---|
 | A post's comments/reactions | The read's `ref` filter (simpler, same boundary) |
 | Engagement counts for a batch of posts | The read's `count` shape (`readRefCounts`) |
+| Feeds, counts and lookups on a busy node | `w.query` on an index |
 | Arbitrary filtering, joins, aggregation | `w.query` |
 
 The fixed shapes are faster to write; the query engine is the escape hatch

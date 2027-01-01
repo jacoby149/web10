@@ -1,11 +1,11 @@
 import { getV3Client } from './v3';
 import type { PowerMeanSort } from './v3';
 import { getDiscoverGroupId, getMyGroups, getFeedGroups, followersGroupId } from './groups';
-import { getActingAuthor, matchesActingAuthor, actingPostGroups } from './actingIdentity';
+import { getActingAuthor, actingPostGroups } from './actingIdentity';
 import { fromV3DocToPost, fromV3DocToProfile, fromV3FeedPost, extractUsername, mediaRefId, dropAdPosts, type PostRecord, type ResolvedMediaRef } from './types';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
 import { resolveMediaRefs, resolvePostAuthors } from './posts';
-import { readReactionDocuments } from './reactions';
+import { boardSql, indexed, readOwnMarks, readPostTotals, sqlList, wordsSql } from './indexed';
 import type { MediaRecord } from './types';
 import { knobStateToSort } from '@/lib/powerMean';
 import { musicTrackFromPost, type ListeningTag, type MusicTrack } from './musicTrack';
@@ -38,7 +38,16 @@ export async function readDiscoverFeed(
 ): Promise<PostRecord[]> {
   const w = getV3Client();
   try {
-    const docs = await w.read('posts', {
+    // A ranked board scores totals in the query engine. Newest-first and tagged
+    // boards need nothing from here: the node already reads those by index.
+    const ranked = async () => {
+      const { rows } = await w.query(buildIndexedPosts({ sort: { recency: 0, likes: 0, comments: 0, half_life_ms: 0, character: -1, ...sort }, limit, offset, tags }), {
+        groups: [getDiscoverGroupId()], prepare: { documents: true, media: true, ads: true },
+        ...(surface ? { surface, contentService: 'posts' } : {}),
+      });
+      return rows as unknown as import('./v3').V3Document[];
+    };
+    const read = () => w.read('posts', {
       groups: [getDiscoverGroupId()],
       limit,
       offset,
@@ -50,6 +59,16 @@ export async function readDiscoverFeed(
       // these deliveries.
       ...(surface ? { surface } : {}),
     });
+    // Every knob position is already sorted. A tag is not, so it is scored on the spot.
+    const sorted = async () => {
+      const { rows } = await w.query(
+        boardSql(sort!, limit, offset),
+        { groups: [getDiscoverGroupId()], prepare: { documents: true, media: true, ads: true }, ...(surface ? { surface, contentService: 'posts' } : {}) },
+      );
+      return rows as unknown as import('./v3').V3Document[];
+    };
+    const scored = () => indexed('board', ranked, read);
+    const docs = !sort ? await read() : tags?.length ? await scored() : await indexed('hot', sorted, scored);
     const posts = docs.map(fromV3DocToPost);
     // Without a server sort, keep the chronological default (newest first).
     // With a server sort the node already returned pre-sorted results —
@@ -60,6 +79,24 @@ export async function readDiscoverFeed(
     // Ad docs are attached to posts via the join, not standalone feed posts.
     return resolvePostAuthors(dropAdPosts(posts));
   } catch {
+    return [];
+  }
+}
+
+/**
+ * Posts on the whole board with these words, or none on a node without the word index. Up to
+ * `limit` videos, shorts and other posts each, so one read serves every section of a search.
+ */
+export async function searchDiscoverPosts(query: string, limit: number): Promise<PostRecord[]> {
+  const sql = wordsSql(query, limit);
+  if (!sql) return [];
+  try {
+    const { rows } = await indexed('words', () => getV3Client().query(sql, {
+      groups: [getDiscoverGroupId()], prepare: { documents: true, media: true },
+    }), async () => ({ rows: [], count: 0 }));
+    return resolvePostAuthors(dropAdPosts((rows as unknown as import('./v3').V3Document[]).map(fromV3DocToPost)));
+  } catch (e) {
+    console.log('[discover] word search failed:', e);
     return [];
   }
 }
@@ -134,10 +171,10 @@ export interface ShortsPage {
  * size, before the 9:16 gate). See {@link readShortsFeed} for the two-layer
  * filter; this is the same read, paged.
  */
-export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage> {
+export async function readShortsPage(limit = 50, offset = 0, found?: PostRecord[]): Promise<ShortsPage> {
   // surface: 'shorts' — the D86 delivery capture for the shorts wall (the
   // on-surface "N views" is the reach over these deliveries).
-  const posts = await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
+  const posts = found?.filter((p) => p.tags?.includes('short')) ?? await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
   // The board page size (before the render-time gate) — the paging signal.
   const hasMore = posts.length >= limit;
   const withMedia = posts.filter((p) => shortMediaRefs(p).length === 1);
@@ -224,8 +261,8 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
  * genuine 9:16 shorts for the first page. The paged variant (the wall's
  * infinite scroll) is {@link readShortsPage}, which also returns `hasMore`.
  */
-export async function readShortsFeed(limit = 50, offset = 0): Promise<ShortPost[]> {
-  const { shorts } = await readShortsPage(limit, offset);
+export async function readShortsFeed(limit = 50, offset = 0, found?: PostRecord[]): Promise<ShortPost[]> {
+  const { shorts } = await readShortsPage(limit, offset, found);
   return shorts;
 }
 
@@ -498,6 +535,38 @@ function powerMeanScoreSql(createdMs: string, reactions: string, comments: strin
 }
 
 /**
+ * One page of posts picked from the index: identities, order and score only. The
+ * bodies come from `prepare.documents`. `except` leaves out a group whose
+ * reactions and comments count but whose posts do not belong on this page.
+ */
+export function buildIndexedPosts(opts: {
+  sort: FeedRanking | null; limit: number; offset?: number; tags?: string[]; except?: string;
+  cursor?: FeedCursor | null; stable?: boolean; rankingClockMs?: number;
+}): string {
+  const { sort, cursor } = opts;
+  for (const value of [opts.limit, opts.offset ?? 0]) if (!Number.isSafeInteger(value) || value < 0) throw new Error('Invalid feed limit');
+  if (sort && Object.values(sort).some((value) => typeof value !== 'number' || !Number.isFinite(value))) throw new Error('Invalid feed ranking');
+  const newest = !sort || (sort.likes <= 0 && sort.comments <= 0);
+  const score = newest ? '0' : powerMeanScoreSql('p.created_at', 'coalesce(r.n, 0)', 'coalesce(c.n, 0)', sort, opts.rankingClockMs);
+  const where = ["NOT has(p.tags, 'ad')", "NOT has(p.tags, 'product')", ...(opts.tags ?? []).map((tag) => `has(p.tags, ${sqlList([tag])})`)];
+  if (opts.except) where.push(`p.group_id != ${sqlList([opts.except])}`);
+  if (cursor) {
+    const ms = cursor.created_at ? Date.parse(cursor.created_at) : NaN;
+    if ((newest || opts.stable) && !Number.isFinite(ms)) throw new Error('Invalid feed cursor timestamp');
+    if (!newest && (typeof cursor.score !== 'number' || !Number.isFinite(cursor.score))) throw new Error('Invalid feed cursor score');
+    if (opts.stable) {
+      where.push(`tuple(${newest ? '' : `(${score}), `}-p.newest_first, p.author_key, p.doc_id) < tuple(${newest ? '' : `${cursor.score}, `}${ms}, ${sqlList([cursor.author_key!, cursor.doc_id!])})`);
+    } else where.push(newest ? `p.newest_first > ${-ms}` : `(${score}) < ${cursor.score}`);
+  }
+  const totals = newest ? '' :
+    "LEFT JOIN (SELECT ref_value, sum(n) AS n FROM reactions.by_target_totals WHERE type IN ('like', 'dislike') GROUP BY ref_value) r ON r.ref_value = p.doc_id " +
+    'LEFT JOIN (SELECT post_id, sum(n) AS n FROM comments.by_post_totals GROUP BY post_id) c ON c.post_id = p.doc_id ';
+  const order = `${newest ? '' : `${score} DESC, `}p.newest_first${opts.stable ? ', p.author_key DESC, p.doc_id DESC' : ''}`;
+  return `SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id, (${score}) AS score FROM posts.newest p ${totals}` +
+    `WHERE ${where.join(' AND ')} ORDER BY ${order} LIMIT ${opts.limit}${opts.offset ? ` OFFSET ${opts.offset}` : ''}`;
+}
+
+/**
  * The feed query (D73): a page of posts, ranked in SQL, keyset-cursor paged,
  * with exact reaction + comment counts and the author's profile body. The
  * engine wraps `posts` / `reactions` / `comments` / `profile` in boundary CTEs
@@ -630,6 +699,12 @@ export function fromFeedQueryRow(row: Record<string, unknown>): PostRecord {
   return fromV3FeedPost(feedPost as unknown as import('./v3').V3FeedPost);
 }
 
+interface FeedCounts {
+  likes: Record<string, number> | null;
+  dislikes: Record<string, number> | null;
+  comments: Record<string, number> | null;
+}
+
 /**
  * Read the real engagement tallies (likes, dislikes, comments) for a page of
  * feed posts.
@@ -656,15 +731,20 @@ export function fromFeedQueryRow(row: Record<string, unknown>): PostRecord {
 export async function readFeedEngagementCounts(
   postIds: string[],
   feedGroups: string[],
-): Promise<{
-  likes: Record<string, number> | null;
-  dislikes: Record<string, number> | null;
-  comments: Record<string, number> | null;
-}> {
+): Promise<FeedCounts> {
   const empty = { likes: {}, dislikes: {}, comments: {} };
   if (!postIds.length) return empty;
+  const groups = [...new Set([...feedGroups, getDiscoverGroupId()])];
+  try {
+    return await indexed<FeedCounts>('totals', () => readPostTotals(postIds, groups), () => countPlain(postIds, groups));
+  } catch (e) {
+    console.warn('[social-feed] counts unavailable; keeping what the page has:', e);
+    return { likes: null, dislikes: null, comments: null };
+  }
+}
+
+async function countPlain(postIds: string[], groups: string[]): Promise<FeedCounts> {
   const w = getV3Client();
-  const groups = [...feedGroups, getDiscoverGroupId()];
   const quoted = postIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(', ');
   const [reactionRows, commentRows] = await Promise.all([
     w.query(
@@ -756,12 +836,25 @@ export async function readFeedPage(opts: {
 
   const sort = opts.knobState ? knobStateToSort(opts.knobState) : null;
   const limit = opts.limit ?? 20;
+  const newest = !sort || (sort.likes <= 0 && sort.comments <= 0);
+  const discover = getDiscoverGroupId();
+  // Hashtags live in the body, which the index does not carry.
+  const fast = async () => {
+    const page = await w.query(
+      buildIndexedPosts({ sort, cursor: opts.cursor, limit: limit + 1, tags: opts.tags, stable: opts.stable, rankingClockMs: opts.rankingClockMs,
+        // Reactions and comments are written to discover, so a ranked page reads both.
+        except: newest || feedGroups.includes(discover) ? undefined : discover }),
+      { groups: newest || feedGroups.includes(discover) ? feedGroups : [...feedGroups, discover], surface: opts.surface ?? 'feed',
+        contentService: 'posts', prepare: { documents: true, media: true, ads: !opts.trackList } },
+    );
+    return { rows: page.rows, faces: false };
+  };
   const sql = buildFeedQuery(sort, opts.cursor ?? null, limit, opts);
   // The prepare pass (D73): mint media + HLS + ads + the author's face so the
   // query returns render-ready rows in one round-trip. The D86 surface label +
   // content service: the node logs a delivery impression per returned post
   // (the server-side, un-gameable floor) — the feed-as-query's delivery capture.
-  const result = await w.query(sql, {
+  const plain = async () => ({ faces: true, rows: (await w.query(sql, {
     groups: feedGroups,
     surface: opts.surface ?? 'feed',
     contentService: 'posts',
@@ -770,7 +863,8 @@ export async function readFeedPage(opts: {
       ads: !opts.trackList,
       face: { bodyField: 'profile_body', mediaField: 'avatar_ref', authorColumn: 'author_key', urlField: 'avatar_url' },
     },
-  });
+  })).rows });
+  const result = opts.hashtags?.length ? await plain() : await indexed('feed', fast, plain);
   current();
   const posts = dropAdPosts(result.rows.map(fromFeedQueryRow));
   // The in-query reaction / comment joins are filtered to the feed's follower
@@ -780,6 +874,7 @@ export async function readFeedPage(opts: {
   // the engine's reach over the discover group — the same object the dashboard
   // shows, not a client-written counter.
   const postIds = posts.map((p) => p._id || '').filter(Boolean);
+  const faces = result.faces ? Promise.resolve(posts) : resolveDiscoverProfiles(posts);
   if (postIds.length && !opts.trackList) {
     const [counts, viewCounts] = await Promise.all([
       readFeedEngagementCounts(postIds, feedGroups),
@@ -803,6 +898,9 @@ export async function readFeedPage(opts: {
       p.reach = viewCounts[id]?.reach ?? 0;
     }
   }
+  // Faces and counts travel together; a face result is a copy, so take its fields.
+  (await faces).forEach((post, i) => { posts[i].profile = post.profile; posts[i].avatar_url = post.avatar_url; });
+  current();
   const has_more = posts.length > limit;
   const page = posts.slice(0, limit);
   // The next cursor rides on the last row: created_at (Newest) or score (tuned).
@@ -878,6 +976,8 @@ export async function readFeedEngagement(
  */
 export async function readFeedReactions(
   postIds: string[],
+  /** Where to look, when the caller knows. Default: every group in the feed. */
+  scope?: string[],
 ): Promise<{ liked: Record<string, boolean>; disliked: Record<string, boolean>; reposted: Record<string, boolean> }> {
   const empty = { liked: {}, disliked: {}, reposted: {} };
   if (!postIds.length) return empty;
@@ -893,44 +993,10 @@ export async function readFeedReactions(
   // reader is a member of the discover group (auto-joined on signup), so the
   // read sees their own reactions there.
   try {
-    const groups = [...(await getFeedGroups()), getDiscoverGroupId()];
-    if (!groups.length) return empty;
-    // The batched ref read (the engagement-count shape): one request returns
-    // every reaction whose ref_value is one of the feed's posts. The reader is
-    // a member of every feed group (followers groups), so the read sees their
-    // own reactions on each post.
-    const docs = await readReactionDocuments(postIds, groups);
-    const liked: Record<string, boolean> = {};
-    const disliked: Record<string, boolean> = {};
-    const reposted: Record<string, boolean> = {};
-    for (const doc of docs) {
-      // v3 ownership — username alone (see above).
-      if (!matchesActingAuthor(doc.author_key, token.username)) continue;
-      const type = ((doc.body as Record<string, unknown>).type as string) || 'like';
-      const ref = doc.ref_value;
-      if (!ref) continue;
-      if (type === 'like') liked[ref] = true;
-      else if (type === 'dislike') disliked[ref] = true;
-      // A legacy `type: 'repost'` reaction (pre-3.106.0) still counts as a
-      // repost so an old repost keeps its filled icon. New reposts are posts
-      // (checked below).
-      else if (type === 'repost') reposted[ref] = true;
-    }
-    // A repost (reposts.md) is a real post doc the reader authored whose
-    // body.repost_of points at the feed's posts. Read the reader's own posts
-    // and mark each original they've reposted. Scoped to the reader's own
-    // followers group (where their posts live).
-    try {
-      const identity = getActingAuthor();
-      const myPosts = await w.read('posts', { groups: identity ? await actingPostGroups(identity) : [followersGroupId(token.username)] });
-      for (const doc of myPosts) {
-        if (!matchesActingAuthor(doc.author_key, token.username)) continue;
-        const repostOf = (doc.body as Record<string, unknown>).repost_of as string | undefined;
-        if (repostOf) reposted[repostOf] = true;
-      }
-    } catch (e) {
-      console.warn('[social-feed] readFeedReactions — own-post repost read failed (non-fatal):', e);
-    }
+    const identity = getActingAuthor();
+    const own = identity ? await actingPostGroups(identity) : [followersGroupId(token.username)];
+    const groups = [...new Set([...(scope ?? await getFeedGroups()), ...own, getDiscoverGroupId()])];
+    const { liked, disliked, reposted } = await readOwnMarks(postIds, groups);
     console.log(
       '[social-feed] readFeedReactions —',
       Object.keys(liked).length, 'liked +',

@@ -1,0 +1,150 @@
+{
+ "host": "rack:web10-research",
+ "profile": {
+  "cpus": 16,
+  "ram_gib": 32,
+  "api_gib": 8,
+  "engine_gib": 18,
+  "server_gib": 14,
+  "name": "16x32",
+  "usable_bytes": 33659998208
+ },
+ "api_workers": 4,
+ "dataset_id": "2d6bbc4d89dfa5f9bfc43da3d8bc1395a915ae26061a4f120a0f1e3e19f8dddd",
+ "accounts": 1000000,
+ "seconds": 60,
+ "drain_check_s": 3,
+ "sources": {
+  "api_python_sha256": "39053b39d3af109ab10454be5d7f56c8222229d05a74ab08b81c2279e5822bba",
+  "api_lock_sha256": "ecaa9988e333b039c47ba7e7ef0284c6af5ad03259b766eb122d30783ed38ea8",
+  "research_compose_sha256": "45e0b7c1100367e166abbbab8e4f3b9945e10f15a13fbac10c44e4583d8aea78",
+  "harness_python_sha256": "a73aff615507165ca5b94ee2707573b8a8d301477bb909a31cb183894a460a52",
+  "pagination_capture_sha256": "b17f4ace250469a0d08d5be31f75d1aa7c02ad41c78c9fda86721e92878175d7",
+  "wire_sha256": "d84d577a7262c4fda2674b19238d2eb1d0f9779783902fdeb6368f95d99ad80d"
+ },
+ "phases": [
+  {
+   "phase": "like5",
+   "rates_per_s": {
+    "like": 5.0
+   },
+   "wall_s": 60.05,
+   "like": {
+    "offered": 300,
+    "correct": 300,
+    "correct_in_window": 299,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 263.8,
+     "p95": 354.7
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 8.5,
+    "clickhouse": 69.5,
+    "minio": 0.1
+   },
+   "memory_bytes": {
+    "api": 462938112,
+    "clickhouse": 17010941952,
+    "minio": 96505856
+   },
+   "written": 300,
+   "deleted": 300
+  },
+  {
+   "phase": "like10",
+   "rates_per_s": {
+    "like": 10.0
+   },
+   "wall_s": 60.61,
+   "like": {
+    "offered": 600,
+    "correct": 600,
+    "correct_in_window": 596,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 534.0,
+     "p95": 743.1
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 16.7,
+    "clickhouse": 131.0,
+    "minio": 0.0
+   },
+   "memory_bytes": {
+    "api": 492331008,
+    "clickhouse": 17150271488,
+    "minio": 96550912
+   },
+   "written": 600,
+   "deleted": 600
+  },
+  {
+   "phase": "like20",
+   "rates_per_s": {
+    "like": 20.0
+   },
+   "wall_s": 60.58,
+   "like": {
+    "offered": 1200,
+    "correct": 1200,
+    "correct_in_window": 1189,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 578.8,
+     "p95": 820.3
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 32.0,
+    "clickhouse": 243.4,
+    "minio": 0.1
+   },
+   "memory_bytes": {
+    "api": 472666112,
+    "clickhouse": 18518364160,
+    "minio": 96534528
+   },
+   "written": 1200,
+   "deleted": 1200
+  },
+  {
+   "phase": "like40",
+   "rates_per_s": {
+    "like": 40.0
+   },
+   "wall_s": 60.88,
+   "like": {
+    "offered": 2400,
+    "correct": 2399,
+    "correct_in_window": 2347,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 729.4,
+     "p95": 1552.7
+    },
+    "failures": {
+     "RemoteProtocolError": 1
+    }
+   },
+   "cpu_s": {
+    "api": 65.6,
+    "clickhouse": 480.7,
+    "minio": 0.0
+   },
+   "memory_bytes": {
+    "api": 513871872,
+    "clickhouse": 18230779904,
+    "minio": 96559104
+   },
+   "written": 2399,
+   "deleted": 2399
+  }
+ ],
+ "scope": "One-minute bursts with the load generator on the same VM. Not sustained capacity."
+}

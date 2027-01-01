@@ -960,14 +960,14 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-d52d0a079fb376ca22b8f03ca82db824845608a9b86a2f51d8d3f8d2691a6850  api/app/v3/endpoints/documents.py
-1ef04503a22a02c263ac2189b8c411bd1eeade27c7f8505e581a5a2bfe2b84cf  api/app/v3/endpoints/groups.py
-6291575a47b7142f9182013884d1ef71fc37a2cdb2c09e08047be5577c27e33d  api/app/v3/services/clickhouse.py
-f949882e88c0363497045413f5c3ef20afb437b3ac48deba60e6b7aa511ba79d  api/app/v3/services/safe_query.py
-9270834cf0a274942117b9aa7bb6ee1b3d937d43329230079df63db8294db491  marketing/web10-social/src/data/feed.ts
+772f96a8fb1a26ee2044189e7ca543507386c7bb9f776ac78ebed7f5890b786b  api/app/v3/endpoints/documents.py
+fcd2724fdfe4a0ddbe9ad91b1b7d3503ff6a5642d664c58e66fbe7418bf691b8  api/app/v3/endpoints/groups.py
+ea8f012e804c61b5af470fc852ee4187cf17655144e4559b9b184b5ac0222894  api/app/v3/services/clickhouse.py
+21536d2ec6ad0321883a1634bcafd98b3319ea025b2ad471a77a0ffe08843618  api/app/v3/services/safe_query.py
+3426832eac8205f622e2a61376b5d3975d9d35aed3f337bb10755dd978a29c9d  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
-4c35f97f659feaea9c068b4cc7d666ab7dcf8c5c3b9d79932c57156b56b827dc  research/experiments/costfn/evidence/core-feed-wire-v10.json
+0db657bc0c94b7fbf4997ba4879f9c04334e19c10d02fefdbd972bd2049dfd06  research/experiments/costfn/evidence/core-feed-wire-v10.json
 b51f94c2f54ce84f9cc9bb0755f83956b365f0c793af880d88ec255ffd3a869c  research/experiments/costfn/arm_satellite_serve.py
 d0a177abee4e2d00be88f68d20bf01f7b3f9e38782f42728a8b11d54a6c02095  research/experiments/costfn/arm_satellite_counts.py
 69ba73271e91849b032dc1af7f88d7df9e6acf3d1e27e742b228da59f1b9a0e4  research/experiments/costfn/arm_satellite_metadata.py
@@ -975,8 +975,13 @@ f661fef290535840fddf80a4778e39f3fef137d539291ae129170396070e1874  research/exper
 fa0df8ffc81f5d92a1d02dbdfc679697c2774833274b375036c113efd07153c8  research/experiments/costfn/arm_satellite_reconcile.py
 d75eb688562d0b0cf0a2e9c10fd15a351bc695a1e9a2096e967968c4882fb6d5  research/experiments/costfn/smoke_realism.py
 99e97795794646c42730248d539f22bb8cda66b33611efd89804bbacb9f04681  research/experiments/costfn/core_feed.py
-07cff5a57606b4afbaefba6d027ee732cc3a37df0dfca87b5206571ab1603bd5  api/app/v3/endpoints/query.py
+33d9b9c662ee02ead404a8333da9c98e3fcc519eb2e5672f3eea8242309a296d  api/app/v3/endpoints/query.py
 ```
+
+31 December source-refresh pin move: `clickhouse.py` and `documents.py` re-pin
+after three security fixes on `dev` (6.102.2, 6.102.6 and 6.102.7). Only
+`resolve_pinned_ads`, `detach_doc_from_groups` and `read_documents` changed, and
+no research source hooks them. This moves hashes only and admits no run.
 
 29 December source-refresh pin move: `documents.py`, `groups.py`, `query.py`,
 `clickhouse.py` and `core-feed-wire-v10.json` re-pin after the assistant sign-in
@@ -1020,6 +1025,26 @@ hashes only and admits no run.
 28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
 portrait-only Shorts rule. The feed query and captured requests are identical.
 This moves hashes only and admits no run.
+
+1 January third pin move: `query.py` and `core-feed-wire-v10.json` re-pin after adding the admin-only `/v3/indexes/status` endpoint and `nodeIndexStatus()` SDK helper. The captured feed requests are identical. This moves hashes only and admits no run.
+
+1 January second pin move: the pins move again after member counts and node-wide search. The
+captured feed requests are identical. This moves hashes only and admits no run.
+
+1 January source-refresh pin move (Ink moderation / generic Discover moderation): `documents.py`, `groups.py`, and `clickhouse.py` re-pin after generalizing Discover moderation across services and adding optional `service` filters on `/v3/moderation/flags` and `/v3/groups/hidden`. This moves hashes only and admits no run.
+
+1 January source-refresh pin move: `clickhouse.py` re-pins after the read-block rebuild. The
+hooked functions are unchanged. This moves hashes only and admits no run.
+
+31 December source-refresh pin move: the pins move again after rankings (D132). The
+captured plain requests are identical. This moves hashes only and admits no run.
+
+31 December source-refresh pin move: `documents.py`, `query.py`,
+`clickhouse.py`, `safe_query.py`, `feed.ts` and both captures re-pin after fast
+indexes (D131). The
+captured plain requests are identical. `create_as`, `update_document`,
+`document_attachment` and `delete_document` now also refresh indexes after their
+writes. This moves hashes only and admits no run.
 
 8 December source refresh: pin `core-feed-wire-v10.json` and
 `core-feed-next-page-v8.json` to the merged Social source. All four request

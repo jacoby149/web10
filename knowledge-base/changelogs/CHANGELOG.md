@@ -1,3 +1,117 @@
+6.110.1 || 01.01.2027
+docs(research): **a daily-user model with real habits** ([model](../../research/experiments/costfn/DAU-MODEL.md)).
+- One server is about 28,000 daily users in the middle case, and 6,700 to 104,000 across the habits tried. Most habits are still assumptions.
+- **Loading Discover in two small pages costs the server more, not less:** 2.39 CPU-seconds for 6 then 6, and 1.81 for 50 at once.
+- Adds the full mix of every screen: it holds 5 feeds a second, not 6.
+
+6.110.0 || 01.01.2027
+feat(node,sdk,social): **Node Settings gets a Speed tab** (`/node-settings?tab=speed`) showing fast-list status, a manual **Set up** button, and read-block status.
+- **Node (generic, admin-only):** `POST /v3/indexes/status` reports built-in fast-table states (`builtin`, `memberships`, `event_totals`, `group_sizes`) and read-block layout (`documents`, `doc_groups`).
+- **SDK:** `w.nodeIndexStatus()` and `V3NodeIndexStatus` / `V3BlockStatus` types.
+- **Social:** shows Ready / Building / Not set up / Error for built-in and Social lists, polls every 5 seconds while building, lets admins re-run setup with real error feedback, and displays the copyable `table_blocks` command when a rebuild or finish step is needed. Degrades cleanly on older nodes without `/v3/indexes/status`.
+- Not deployed.
+
+6.109.0 || 01.01.2027
+feat(node,sdk,social): **People, Groups, profiles, follower lists and search work at a million accounts.**
+- **Any app can use these:** declare a word index with `{ text: [...] }`, count up to 100 groups at once with `countGroupMembers`, and search the whole node with `q` on the people and group directories. [Contract](../web10-v3/indexes.md).
+- **1,000,000 accounts, 16 vCPUs:** each page kept up at 4 loads a second, typically in 0.08 to 0.36 s. People and popular Groups never loaded before. [Results](../../research/experiments/costfn/evidence/rack-pages-20270101/RESULTS.md).
+- **Fixed:** follower lists now show whether you follow each person, and leave out the owner and public-access rows.
+- **Cost:** about 250 MB at a million accounts, built in under 3 minutes. Counts can be a few seconds old.
+- **After deploying,** a node admin opens Social once to turn on its search indexes. Older data is filled in by the node.
+- Nothing existing was removed. Service names `index_texts`, `group_sizes` and `group_size_changes` are now reserved. Independent review is open. Not deployed.
+
+6.108.0 || 01.01.2027
+feat(node,ink): **add moderation to web10 Ink and generalize Discover moderation across services (D59/D60).**
+- **Backend (generic, zero Ink-specific routes):** `_moderate_document` now checks **any** document service attached to `DISCOVER_GROUP_ID` (scanning `title`/`subtitle`/`text`/`markdown`) across `/v3/create`, `/v3/update` (when attached to Discover), and `/v3/attachment` (`attached=true`, used when publishing an existing draft). `moderation_flags` adds `service String DEFAULT ''` (DDL template + boot `ALTER TABLE`), `/v3/moderation/flags` accepts optional `service` and returns `doc_ids`, and `/v3/groups/hidden` returns `service` and accepts optional `service`. Social omits `service` and behaves identically.
+- **Ink (`appathon/ink/`):** admin-only moderation gated by `POST /am_admin` (same check as Social's Node Settings). Adds `/?tab=moderation` (shared `node_config` switches + sensitive words, `auto_hide_users` list, hidden Ink stories restore list with safe preview and **Unhide**, flagged Ink stories review queue with flag reasons and per-story **Hide**/**Unhide** plus retroactive **Hide author**/**Hiding author**), plus inline **Hide** / **Hide @author** controls on Discover, Author, and Reader views. Non-admins and signed-out visitors see zero moderation controls (`/?tab=moderation` shows not-found). Node-level `banned_users` stays out of Ink; the authenticator gains no moderation surface.
+- **Test fix:** added `ink/**/*.test.ts` to `appathon/vitest.config.ts` so Ink unit tests actually run under `bun run test`.
+- **Docs & checks:** extended [content-moderation.md](../web10-v3/social/content-moderation.md) (recording the 2026-12-28 `coolguydavid` story as the motivating case) and `appathon/ink/README.md`. Verified: 454 API tests + ruff, 12 Ink unit tests, `tsc --noEmit`, `ink:site` build, 3 Playwright E2E tests, and desktop light/dark + 375px screenshots.
+
+6.107.0 || 01.01.2027
+feat(node): **`documents` and `doc_groups` use smaller read blocks** (256 rows instead of 8,192), so a page reads far fewer rows it does not need.
+- **1,000,000 accounts, 16 vCPUs:** Discover holds 8/s instead of 6/s and feeds 15/s instead of 12.5/s. [Results](../../research/experiments/costfn/evidence/rack-read-blocks-20270101/RESULTS.md).
+- **New nodes get this by themselves.** Existing nodes need one command, which keeps the node running and can be undone: [how to rebuild](../web10-v3/db/clickhouse.md#read-blocks). It took 31 minutes at a million accounts, with slower feeds while it copied.
+- A write that meets the swap is repeated instead of failing.
+- Not run on any live node.
+
+6.106.0 || 31.12.2026
+feat(node,sdk,social): **rankings: any app can keep documents sorted by its own formula** (D132, [contract](../web10-v3/rankings.md)).
+- **The app writes the formula, the node only sorts.** Scores never use the current time, so a stored order holds still. `powerMeanRanking` in the library builds a tunable mixer.
+- **Social's Discover board** reads a ready list for each of its knob positions instead of scoring every post.
+- **The order is the same as before.** Two lists merged give it exactly.
+- **View counts come from kept totals** instead of every view event. Reach is within about 1% for posts with many readers.
+- **1,000,000 accounts, 16 vCPUs:** a Discover load went from 1.4 s to about 0.75 s, and holds 6/s instead of 1/s. Feeds, Discover, likes and posts at the same time were all correct. [Results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
+- **Cost:** about 18 GiB at a million accounts. The first build took 20 minutes.
+- A ranking has at most 1,024 knob settings. Not deployed.
+
+6.105.0 || 31.12.2026
+feat(node,sdk,social): **fast indexes any web10 app can use** (D131, [contract](../web10-v3/indexes.md)).
+- **For developers:** every service gets `newest`, `tagged` and `linked` tables in `w.query`. A node admin can add keys and totals with `w.declareIndexes`. `prepare.documents` fetches the winners and `explain` shows what a query read.
+- **Social's feed and Discover use the same public tables,** with the old queries as fallback. Discover's like and comment counts are now right; popular older posts showed 0.
+- **1,000,000 accounts, 16 vCPUs:** a feed loads in 0.36 s and holds 7.5/s. It never loaded before. Discover loads in 1.4 s and keeps up at 1/s, not 2/s.
+- **Cost:** about 0.1 s more per write, and index tables about twice the size of the documents and group links. Each node builds them in the background after deploying; that took 86 minutes at a million accounts.
+- **Changed:** totals now include likes from people who blocked the reader.
+- **Docs:** a public [scaling guide](../../marketing/marketing-ui/public/docs/scaling.md) for app developers, and the design for [rankings](../web10-v3/rankings.md) (D132), which is not built yet.
+- Not deployed. [Results](../../research/experiments/costfn/evidence/rack-indexed-20261231/RESULTS.md).
+
+6.104.0 || 31.12.2026
+feat(research): Discover load tests run on the rack (`research/experiments/costfn/rack_discover.py`, `RACK.md`).
+- **10,000 accounts, 16 vCPUs:** a Discover board load costs about 20 CPU-seconds, twice a feed. The node falls behind at one load a second. People and Groups keep up at two.
+- **1,000,000 accounts:** the board, People and popular Groups never load. Only newest Groups does.
+- **Found: wrong counts.** Discover counts from the latest 2,000 likes on the board, so its 50 top posts would show 0 likes instead of 261,896. Not fixed here.
+- **Largest cost:** the node-ad lookup reads every document, four times per load.
+- No web10 code changed. Fixes are queued in `parallel-execution.md`. [Results](../../research/experiments/costfn/evidence/rack-discover-20261231/RESULTS.md).
+
+6.103.0 || 31.12.2026
+feat(research): feed load tests run on the rack (`research/experiments/costfn/{rack_feed,rack_host,restore_realism}.py`, `rack.compose.yml`, `RACK.md`).
+- **Real Social feeds against ordinary web10,** with every answer checked against separate SQL. The DigitalOcean scripts are unchanged.
+- **10,000 accounts, 16 vCPUs:** a feed takes about 1.8 s. The node keeps up at 1 feed/s and falls behind at 2/s.
+- **1,000,000 accounts:** no feed completes. The page query passes the 10-second limit even alone.
+- **Cause:** the page query reads all documents and group links several times, whoever is asking. Listing a person's groups has the same problem.
+- Research CI pins `anyio` to web10's version; a newer release broke a test on `dev`. The old research source pins are refreshed after 6.102.7.
+- The small benchmark now uses ClickHouse 26.10. No web10 code changed. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+6.102.10 || 30.12.2026
+docs(security): add phased `BP-1` migration plan for `HS256` -> `RS256`/`EdDSA` + JWKS (`knowledge-base/web10-v3/security/bp1-asymmetric-signing.md`).
+- Lays out four small PR phases (key storage/JWKS, dual-verify, signer flip, HS256 drop + `BP-4`/`BP-5`) reusing the existing `media_delivery` and `google_auth` RS256/JWKS conventions.
+
+6.102.9 || 30.12.2026
+fix(ops): require `CLICKHOUSE_PASSWORD` from stack env in `docker-compose.ecosystem.yml` (`HARDEN-07`).
+- Replaces the literal `CLICKHOUSE_PASSWORD: web10` with `${CLICKHOUSE_PASSWORD:?set CLICKHOUSE_PASSWORD in the stack env vars}`, passes it to the `api` service, and documents it in `ubuntu-deployment/env.{dev,prod}.example`. Set `CLICKHOUSE_PASSWORD` on live stack envs before deploying.
+
+6.102.8 || 30.12.2026
+fix(security): reject ClickHouse `SETTINGS` clauses in `safe_query.py` (`api/app/v3/services/safe_query.py`).
+- Previously caller queries could attach ClickHouse `SETTINGS` clauses on top-level `SELECT`s, subqueries, CTEs, or set-operation branches. `_validate` now walks the AST and rejects any node carrying `args["settings"]`.
+
+6.102.7 || 30.12.2026
+fix(security): enforce per-service `readAll` permission on `/v3/read` by `doc_id` (`api/app/v3/endpoints/documents.py`).
+- Previously `POST /v3/read` with `doc_id` returned the document as long as the reader belonged to a group containing it, even if `ch.readable_groups` returned `[]` (no `readAll` grant on that service). Now returns 404 when no readable group grants access to `data.service`.
+
+6.102.6 || 30.12.2026
+fix(security): write monotonic millisecond timestamps in `detach_doc_from_groups` (`api/app/v3/services/clickhouse.py`).
+- Previously `detach_doc_from_groups` wrote second-precision `now()`, which could tie or lose against an earlier same-second millisecond attachment. Now matches `set_doc_attachment` using `greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND)` grouped per `(doc_id, group_id)`.
+
+6.102.5 || 30.12.2026
+fix(security): validate `provider` host, disable redirects, add timeout, and fail closed on sync throws in WebRTC `/certify` gate (`api/rtc/index.ts`).
+- Previously `api/rtc/index.ts` sent tokens to `https://${decoded.provider}/certify` from an unverified `jwt.decode` with no hostname validation, no redirect limit, no timeout, and synchronous `jwt.decode`/`axios.post` outside the promise catch. `CERTIFY_BASE_URL` operator overrides keep working identically.
+
+6.102.4 || 30.12.2026
+fix(security): refuse `postMessage` auth-token handoff without a valid `http(s)` referrer origin (`ui/src/interfaces/Interface.tsx`).
+- Previously `goToApp` fell back to `'*'` when `document.referrer` was empty (and sent `'null'` for non-http(s) URLs like `javascript:`), exposing raw JWTs to arbitrary cross-origin openers. Now it requires a parsed `http:`/`https:` origin and refuses to post or close otherwise.
+
+6.102.3 || 30.12.2026
+fix(security): verify the submitted code in `POST /v3/verify-phone` and `POST /v3/verify-email` (`api/app/v3/endpoints/account.py`).
+- Previously both endpoints ignored `data.code` and unconditionally marked the user's phone or email verified. Now both require a stored contact on the account and call `contact_delivery.check_code(contact, data.code)` (the same helper used by `/v3/recovery/verify`, supporting Twilio Verify, `TWILIO_E2E`, and Gmail/SendGrid email challenges) before calling `ch.verify_phone` / `ch.verify_email`.
+
+6.102.2 || 30.12.2026
+fix(security): break `documents` timestamp ties with `deleted DESC` in `resolve_pinned_ads` (`api/app/v3/services/clickhouse.py`).
+- Previously `resolve_pinned_ads` ranked `documents` by `ORDER BY updated_at DESC` alone, so a live row sharing a timestamp with a tombstone could still serve a deleted pinned ad depending on row order. Now matches `read_document_by_id` and `get_active_node_ads` with `ORDER BY updated_at DESC, deleted DESC`.
+
+6.102.1 || 30.12.2026
+chore(ops): set up a research node on the rack, VM 104 (`ubuntu-deployment/OPS-LOG.md`).
+- **16 vCPUs, 32 GiB RAM, 1 TiB** on its own SSD, kept to one CPU socket so production is not crowded.
+- **Isolated:** it cannot reach the router, Proxmox, iDRAC or the other VMs. Checked from the guest and a container.
+- Nothing has been measured on it yet beyond disk speed. Its address still needs a router reservation.
+
 6.102.0 || 30.12.2026
 feat(appathon): **web10 Learning** prints a whole week, and keeps answers back until the work is done (`appathon/learning/sheets/{app,coach,cover,plan,subject}.ts`).
 - **Print the week** is on Home and on each student's page. It prints a packet for each day left, with a cover showing the day, the name, the sheets and room for scores.

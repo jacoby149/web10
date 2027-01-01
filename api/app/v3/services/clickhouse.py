@@ -1,4 +1,5 @@
 import base64
+import copy
 import hashlib
 import json
 import logging
@@ -54,6 +55,27 @@ class _LazyClickHouse:
 
     def __getattr__(self, name):
         return getattr(_get_client(), name)
+
+    def command(self, *args, **kwargs):
+        return _through_swap(lambda: _get_client().command(*args, **kwargs))
+
+    def insert(self, *args, **kwargs):
+        return _through_swap(lambda: _get_client().insert(*args, **kwargs))
+
+
+def _through_swap(write):
+    """Repeat a write that met two tables changing places (``table_blocks.py``).
+
+    ClickHouse refuses it with this one error. Rows carry versions, so saving the same
+    one twice changes nothing."""
+    for wait in (0.05, 0.2, 0.5, 1):
+        try:
+            return write()
+        except _ch_exceptions.Error as error:
+            if "TABLE_UUID_MISMATCH" not in str(error):
+                raise
+            time.sleep(wait)
+    return write()
 
 
 client = _LazyClickHouse()
@@ -208,9 +230,11 @@ def ensure_apps_schema():
         # operator's action is a node_config update, not a row mutation).
         client.command(
             "CREATE TABLE IF NOT EXISTS moderation_flags ("
-            "username String, doc_id String, matched_words Array(String), created_at DateTime64(3)"
+            "username String, doc_id String, matched_words Array(String), "
+            "service String DEFAULT '', created_at DateTime64(3)"
             ") ENGINE = MergeTree ORDER BY (username, created_at)"
         )
+        client.command("ALTER TABLE moderation_flags ADD COLUMN IF NOT EXISTS service String DEFAULT ''")
         # bug_reports — the bug-report store (D70). Pre-existing volumes
         # predate the table; the DDL template covers fresh volumes.
         client.command(
@@ -1238,11 +1262,18 @@ def attach_doc_to_groups(doc_id: str, group_ids: list[str], version_time: dateti
 
 
 def detach_doc_from_groups(doc_id: str):
-    """Tombstone all group attachments for a document."""
+    """Tombstone all group attachments for a document.
+
+    Uses millisecond precision and advances past any stored ``updated_at``
+    (matching ``set_doc_attachment``) so a same-second detach always outranks
+    an earlier attachment.
+    """
     client.command(
         "INSERT INTO doc_groups (doc_id, group_id, created_at, updated_at, deleted) "
-        "SELECT doc_id, group_id, created_at, now(), 1 "
-        "FROM doc_groups WHERE doc_id = %(doc_id)s AND deleted = 0",
+        "SELECT doc_id, group_id, min(created_at), "
+        "greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND), 1 "
+        "FROM doc_groups WHERE doc_id = %(doc_id)s AND deleted = 0 "
+        "GROUP BY doc_id, group_id",
         {"doc_id": doc_id},
     )
 
@@ -1888,38 +1919,71 @@ def _get_group_member_counts(group_ids: list[str]) -> dict[str, int]:
     return {row[0]: row[1] for row in result.result_rows}
 
 
-def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name") -> list[dict]:
+def group_member_counts(group_ids: list[str]) -> dict[str, int]:
+    """Member counts from the kept sizes, a few seconds old at most, or counted now."""
+    from app.v3.services import indexes
+
+    if not indexes.ready("group_sizes"):
+        return _get_group_member_counts(group_ids)
+    return {group: n for group, (n, _) in indexes.group_sizes(group_ids).items()}
+
+
+def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name", q: str = "") -> list[dict]:
     """List the discoverable groups (the directory). Minimal: id, join_policy,
-    roles. The endpoint layers on member count + identity (name, tags)."""
+    roles. The endpoint layers on member count + identity (name, tags). ``q`` keeps
+    groups whose name or owner contains it."""
+    from app.v3.services import indexes
+
     order = {
         "name": "gc.group_id",
-        "newest": "gc.created_at DESC, gc.group_id",
+        "newest": "gc.made DESC, gc.group_id",
         "popular": "coalesce(mc.cnt, 0) DESC, gc.group_id",
     }[sort]
-    counts_join = (
-        (
-            " LEFT JOIN (SELECT group_id, count() AS cnt FROM ("
-            "SELECT group_id, member_key, deleted FROM group_members "
-            "QUALIFY row_number() OVER (PARTITION BY group_id, member_key "
-            "ORDER BY updated_at DESC, deleted DESC) = 1) WHERE deleted = 0 GROUP BY group_id) mc "
-            "ON gc.group_id = mc.group_id "
+    counts_join = ""
+    if sort == "popular":
+        sizes = (
+            "SELECT group_id, n AS cnt FROM group_sizes FINAL"
+            if indexes.ready("group_sizes")
+            else "SELECT group_id, count() AS cnt FROM (SELECT group_id, member_key FROM group_members "
+            "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0) GROUP BY group_id"
         )
-        if sort == "popular"
-        else " "
+        counts_join = f" LEFT JOIN ({sizes}) mc ON gc.group_id = mc.group_id "
+    # The page is picked from short columns. Contracts can be long and are read for it alone.
+    match = (
+        "WHERE arrayExists(part -> positionCaseInsensitiveUTF8(part, %(q)s) > 0, "
+        "arraySlice(splitByChar('/', group_id), -2)) "
+        if q
+        else ""
     )
+    picked = [
+        row[0]
+        for row in client.query(
+            "SELECT gc.group_id FROM (SELECT group_id, argMax(created_at, (updated_at, deleted)) AS made "
+            f"FROM group_contracts {match}GROUP BY group_id HAVING argMax(deleted, (updated_at, deleted)) = 0 "
+            f"AND argMax(discoverable, (updated_at, deleted)) = 1) gc {counts_join}ORDER BY {order} "
+            "LIMIT %(limit)s OFFSET %(offset)s",
+            {"limit": limit, "offset": offset, **({"q": q} if q else {})},
+        ).result_rows
+    ]
+    if not picked:
+        return []
     result = client.query(
-        "SELECT gc.group_id, gc.join_policy, gc.roles, gc.created_at "
-        "FROM (SELECT group_id, join_policy, roles, discoverable, deleted, created_at, "
-        "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc " + counts_join + "WHERE rn = 1 AND deleted = 0 AND discoverable = 1 "
-        f"ORDER BY {order} "
-        "LIMIT %(limit)s OFFSET %(offset)s",
-        {"limit": limit, "offset": offset},
+        "SELECT group_id, join_policy, roles, created_at FROM (SELECT * FROM group_contracts WHERE group_id IN %(picked)s "
+        "ORDER BY updated_at DESC, deleted DESC LIMIT 1 BY group_id) WHERE deleted = 0 AND discoverable = 1",
+        {"picked": picked},
     )
+    rows = sorted(result.result_rows, key=lambda row: picked.index(row[0]))
     return [
         {"group_id": row[0], "join_policy": row[1], "roles": _parse_json(row[2]), "created_at": _iso_utc(row[3])}
-        for row in result.result_rows
+        for row in rows
     ]
+
+
+def _memberships_table() -> str:
+    """The same rows, sorted by member once the copy is complete."""
+    from app.v3.services import indexes
+
+    return "group_members_by_member" if indexes.ready("memberships") else "group_members"
 
 
 def get_user_groups(member_key: str, tags: list[str] | None = None) -> list[dict]:
@@ -1939,14 +2003,15 @@ def get_user_groups(member_key: str, tags: list[str] | None = None) -> list[dict
         tag_where = " AND (" + " AND ".join(f"has(gc.tags, %(tag{i})s)" for i in range(len(tags))) + ")"
         for i, t in enumerate(tags):
             params[f"tag{i}"] = t
+    memberships = _memberships_table()
     result = client.query(
         "SELECT gc.group_id, gc.join_policy, gc.tags, gm.role AS my_role "
         "FROM (SELECT group_id, member_key, role, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_members) gm "
+        f"FROM {memberships} WHERE member_key = %(member_key)s) gm "
         "JOIN (SELECT group_id, join_policy, tags, deleted, "
         "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc "
+        f"FROM group_contracts WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s)) gc "
         "ON gm.group_id = gc.group_id "
         "WHERE gm.rn = 1 AND gc.rn = 1 AND gm.deleted = 0 AND gc.deleted = 0 AND gm.member_key = %(member_key)s"
         + tag_where,
@@ -1954,7 +2019,7 @@ def get_user_groups(member_key: str, tags: list[str] | None = None) -> list[dict
     )
     # Collect group ids for member-count lookup
     group_ids = [row[0] for row in result.result_rows]
-    counts = _get_group_member_counts(group_ids)
+    counts = group_member_counts(group_ids)
 
     seen = set()
     out = []
@@ -1995,14 +2060,15 @@ def get_user_public_groups(member_key: str, tag: str | None = None, limit: int =
     if tag:
         tag_where = " AND has(gc.tags, %(tag)s)"
         params["tag"] = tag
+    memberships = _memberships_table()
     result = client.query(
         "SELECT gc.group_id, gm.role, gm.joined_at, gc.join_policy, gc.discoverable, gc.tags "
         "FROM (SELECT group_id, member_key, role, joined_at, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_members) gm "
+        f"FROM {memberships} WHERE member_key = %(member_key)s) gm "
         "JOIN (SELECT group_id, join_policy, discoverable, tags, membership_visibility, deleted, "
         "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc "
+        f"FROM group_contracts WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s)) gc "
         "ON gm.group_id = gc.group_id "
         "WHERE gm.rn = 1 AND gc.rn = 1 AND gm.deleted = 0 AND gc.deleted = 0 "
         "AND gm.member_key = %(member_key)s AND gc.membership_visibility = 'public'"
@@ -2021,6 +2087,66 @@ def get_user_public_groups(member_key: str, tag: str | None = None, limit: int =
         }
         for row in result.result_rows
     ]
+
+
+def count_user_public_groups(member_key: str, tag: str | None = None) -> dict[str, int]:
+    """How many groups :func:`get_user_public_groups` lists in all, by role."""
+    memberships = _memberships_table()
+    result = client.query(
+        "SELECT gm.role, count() FROM (SELECT group_id, argMax(role, (updated_at, deleted)) AS role "
+        f"FROM {memberships} WHERE member_key = %(member_key)s GROUP BY group_id "
+        "HAVING argMax(deleted, (updated_at, deleted)) = 0) gm "
+        "JOIN (SELECT group_id FROM group_contracts "
+        f"WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s) GROUP BY group_id "
+        "HAVING argMax(deleted, (updated_at, deleted)) = 0 "
+        "AND argMax(membership_visibility, (updated_at, deleted)) = 'public'"
+        + (" AND has(argMax(tags, (updated_at, deleted)), %(tag)s)" if tag else "")
+        + ") gc ON gm.group_id = gc.group_id GROUP BY gm.role",
+        {"member_key": member_key, **({"tag": tag} if tag else {})},
+    )
+    return {row[0]: int(row[1]) for row in result.result_rows}
+
+
+def count_group_members(group_ids: list[str], reader: str | None, members: list[str]) -> dict[str, dict]:
+    """Counts for many groups at once. ``reader`` is a certified principal, or None. The
+    counts can be a few seconds old. The reader's own role and the visibility never are."""
+    from app.v3.services import indexes
+
+    group_ids = sorted(set(group_ids))
+    mine = [reader] if reader else []
+    if reader and "/" not in reader:
+        mine.append(f"{settings.PROVIDER}/users/{reader}")  # D84: either form of a local person
+    roles = {}
+    if mine:
+        rows = client.query(
+            "SELECT group_id, argMax(role, (updated_at, deleted)) FROM group_members "
+            "WHERE group_id IN %(groups)s AND member_key IN %(mine)s GROUP BY group_id, member_key "
+            "HAVING argMax(deleted, (updated_at, deleted)) = 0",
+            {"groups": group_ids, "mine": mine},
+        ).result_rows
+        roles = dict(rows)
+    public = {
+        row[0]: row[1] == "public"
+        for row in client.query(
+            "SELECT group_id, argMax(membership_visibility, (updated_at, deleted)) FROM group_contracts "
+            "WHERE group_id IN %(groups)s GROUP BY group_id HAVING argMax(deleted, (updated_at, deleted)) = 0",
+            {"groups": group_ids},
+        ).result_rows
+    }
+    shown = [g for g in public if public[g] or g in roles]
+    out = {g: {"joined": {}, "my_role": roles.get(g), "matching": 0} for g in shown}
+    for group, (_, joined) in indexes.group_sizes(shown).items():
+        out[group]["joined"] = joined
+    if shown and members:
+        makers = {g: g.partition("/groups/users/")[2].split("/")[0] for g in shown}
+        found = client.query(
+            "SELECT group_id, member_key FROM group_members WHERE group_id IN %(groups)s AND member_key IN %(members)s "
+            "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0",
+            {"groups": shown, "members": members},
+        ).result_rows
+        for group, member in found:
+            out[group]["matching"] += member != makers[group]
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -2141,24 +2267,31 @@ def unhide_doc_from_group(group_id: str, doc_id: str):
     )
 
 
-def get_hidden_docs(group_id: str) -> list[dict]:
+def get_hidden_docs(group_id: str, service: str | None = None) -> list[dict]:
     """List documents hidden from a group (the moderation takedown list).
 
-    Joins the documents table to surface author + body for the admin's
-    restore list. Dedup first (latest row per doc, tombstones included) then
-    filter deleted=0 — a restored doc's stale hidden row must not linger.
+    Joins the documents table to surface author + body + service for the
+    admin's restore list. Dedup first (latest row per doc, tombstones included)
+    then filter deleted=0 — a restored doc's stale hidden row must not linger.
+    When ``service`` is provided, only hidden docs belonging to that service
+    are returned (D60 generic filter).
     """
+    params: dict = {"group_id": group_id}
+    service_clause = ""
+    if service:
+        service_clause = "AND d.collection_name = %(service)s "
+        params["service"] = service
     result = client.query(
-        "SELECT hd.doc_id, hd.moderator_key, hd.hidden_at, d.author_key, d.body "
+        "SELECT hd.doc_id, hd.moderator_key, hd.hidden_at, d.author_key, d.body, d.collection_name "
         "FROM (SELECT doc_id, moderator_key, hidden_at, deleted, "
         "row_number() OVER (PARTITION BY doc_id ORDER BY updated_at DESC, deleted DESC) as rn "
         "FROM group_hidden_docs WHERE group_id = %(group_id)s) hd "
-        "LEFT JOIN (SELECT doc_id, author_key, body FROM (SELECT doc_id, author_key, body, deleted, "
+        "LEFT JOIN (SELECT doc_id, author_key, body, collection_name FROM (SELECT doc_id, author_key, body, collection_name, deleted, "
         "row_number() OVER (PARTITION BY doc_id ORDER BY updated_at DESC) as rn "
         "FROM documents) WHERE rn = 1 AND deleted = 0) d ON d.doc_id = hd.doc_id "
-        "WHERE hd.rn = 1 AND hd.deleted = 0 "
+        f"WHERE hd.rn = 1 AND hd.deleted = 0 {service_clause}"
         "ORDER BY hd.hidden_at DESC",
-        {"group_id": group_id},
+        params,
     )
     return [
         {
@@ -2167,6 +2300,7 @@ def get_hidden_docs(group_id: str) -> list[dict]:
             "hidden_at": _iso_utc(row[2]),
             "author_key": row[3] or "",
             "body": _parse_json(row[4]) if row[4] else {},
+            "service": row[5] if len(row) > 5 and row[5] else "",
         }
         for row in result.result_rows
     ]
@@ -2261,41 +2395,52 @@ def get_user_discover_posts(username: str) -> list[str]:
     return [row[0] for row in result.result_rows]
 
 
-def insert_moderation_flag(username: str, doc_id: str, matched_words: list[str]) -> None:
+def insert_moderation_flag(username: str, doc_id: str, matched_words: list[str], service: str = "") -> None:
     """Append a moderation flag (the review queue). Append-only — every flag is
     kept as an audit row; the queue is a GROUP BY view over them."""
     client.insert(
         "moderation_flags",
-        [[username, doc_id, list(matched_words), _now()]],
-        column_names=["username", "doc_id", "matched_words", "created_at"],
+        [[username, doc_id, list(matched_words), service or "", _now()]],
+        column_names=["username", "doc_id", "matched_words", "service", "created_at"],
     )
 
 
-def get_moderation_flags() -> list[dict]:
+def get_moderation_flags(service: str | None = None) -> list[dict]:
     """The review queue: one row per flagged user — the flag count, the latest
-    flag time, and a sample of the matched words. Newest first.
+    flag time, a sample of the matched words, and the flagged doc_ids. Newest
+    first. When ``service`` is provided, only flags recorded for that service
+    are included.
 
     ``arrayFlatten(groupArray(matched_words))`` collects EVERY matched word
     across a user's flags into a single array on a single row (one row per
     user). The earlier ``arrayJoin(groupArray(...))`` split a multi-flag user
     into one row PER flag (duplicating the user in the queue) — the flatten
     keeps the GROUP BY's one-row-per-user guarantee."""
-    result = client.query(
+    params: dict = {}
+    where_clause = ""
+    if service:
+        where_clause = "WHERE service = %(service)s "
+        params["service"] = service
+    sql = (
         "SELECT username, count(*) AS flag_count, max(created_at) AS last_flagged, "
-        "arrayFlatten(groupArray(matched_words)) AS all_words "
-        "FROM moderation_flags GROUP BY username ORDER BY last_flagged DESC"
+        "arrayFlatten(groupArray(matched_words)) AS all_words, "
+        "groupUniqArray(doc_id) AS doc_ids "
+        f"FROM moderation_flags {where_clause}GROUP BY username ORDER BY last_flagged DESC"
     )
+    result = client.query(sql, params) if params else client.query(sql)
     flags = []
     for row in result.result_rows:
         # all_words is the flattened array of every matched word for the user;
         # surface a deduped sample (the queue UI shows a snippet, not a dump).
         words = list(dict.fromkeys(w for w in row[3] if w))
+        doc_ids = list(dict.fromkeys(d for d in (row[4] if len(row) > 4 and row[4] else []) if d))
         flags.append(
             {
                 "username": row[0],
                 "flag_count": int(row[1]),
                 "last_flagged": str(row[2]),
                 "matched_words": words[:10],
+                "doc_ids": doc_ids[:20],
             }
         )
     return flags
@@ -2966,6 +3111,28 @@ def _group_docs_query(
     readable set. `tags` filters to docs carrying every given tag (the
     server-side tag filter, shorts.md).
     """
+    from app.v3.services import indexes
+
+    if limit is not None and not require_membership and len(tags or []) <= 1 and indexes.ready():
+        from app.v3.services.safe_query import quote_sql_string as quote
+
+        index = indexes.TAGGED if tags else indexes.NEWEST
+        where = f"tag = {quote(tags[0])}" if tags else "1 = 1"
+
+        def page(extra: str) -> list:
+            return client.query(
+                f"SELECT doc_id, author_key FROM ({indexes.table_sql(service, index, False, group_ids, member_key)}) "
+                f"WHERE {where}{extra} ORDER BY newest_first LIMIT {int(limit)} OFFSET {int(offset)}"
+            ).result_rows
+
+        # Merging row versions reads a whole group first, which is slow for a big one. So find
+        # a time that is surely late enough, and merge only what is newer.
+        cutoff = indexes.cutoff(service, index, group_ids, tags[0] if tags else "", 2 * (limit + offset) + 100)
+        picked = page(f" AND newest_first <= {cutoff}") if cutoff is not None else []
+        if len(picked) < limit:
+            picked = page("")
+        return _documents_in_order(service, picked)
+
     limit_clause = "LIMIT %(limit)s OFFSET %(offset)s" if limit is not None else ""
     params: dict = {
         "member_key": member_key,
@@ -3149,20 +3316,60 @@ class QueryExecutionError(Exception):
     argument, a type mismatch — not a boundary breach."""
 
 
-def execute_query(compiled_sql: str, settings: dict | None = None) -> tuple[list[str], list[tuple]]:
+def execute_query(
+    compiled_sql: str, settings: dict | None = None, stats: dict | None = None
+) -> tuple[list[str], list[tuple]]:
     """Run a compiled (trusted) query and return ``(column_names, rows)``.
 
     The execution half of the flexible read: the SQL is already compiled by
     the safe-query engine (boundary CTEs injected, everything validated), so
     this just runs it. A ClickHouse error is re-raised as
     ``QueryExecutionError`` (the caller's SQL is the problem); a transport /
-    node failure propagates as-is (a 500, not the caller's fault).
+    node failure propagates as-is (a 500, not the caller's fault). ``stats``, when
+    given, is filled with the rows and bytes the database read.
     """
+    if stats is not None:
+        # The summary header is only complete once the query has finished.
+        settings = {**(settings or {}), "wait_end_of_query": 1}
     try:
         result = client.query(compiled_sql, settings=settings)
     except _ch_exceptions.Error as e:
         raise QueryExecutionError(str(e)) from e
+    if stats is not None:
+        summary = result.summary or {}
+        stats.update(rows_read=int(summary.get("read_rows", 0)), bytes_read=int(summary.get("read_bytes", 0)))
     return list(result.column_names), list(result.result_rows)
+
+
+def _documents_in_order(service: str, picked: list[tuple[str, str]]) -> list[dict]:
+    """Current documents for (doc_id, author_key) rows an index already limited to
+    the reader. Repeats stay (one per group); anything deleted since is dropped."""
+    from app.v3.services.safe_query import quote_sql_string as quote
+
+    found = {}
+    identities = sorted({(author, doc) for doc, author in picked})
+    for at in range(0, len(identities), 500):
+        pairs = ", ".join(f"({quote(author)}, {quote(doc)})" for author, doc in identities[at : at + 500])
+        for row in client.query(
+            "SELECT doc_id, author_key, body, ref_value, tags, created_at, updated_at, ad_mode, ad_target, posted_by "
+            "FROM (SELECT *, row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn "
+            f"FROM documents WHERE (author_key, doc_id) IN ({pairs})) "
+            f"WHERE rn = 1 AND deleted = 0 AND collection_name = {quote(service)}"
+        ).result_rows:
+            found[row[1], row[0]] = {
+                "doc_id": row[0],
+                "author_key": row[1],
+                "body": _parse_json(row[2]),
+                "ref_value": row[3],
+                "tags": list(row[4]),
+                "created_at": _iso_utc(row[5]),
+                "updated_at": _iso_utc(row[6]),
+                "ad_mode": row[7] or "none",
+                "ad_target": row[8] or "",
+                "posted_by": row[9] or "",
+                "service": service,
+            }
+    return [dict(found[author, doc]) for doc, author in picked if (author, doc) in found]
 
 
 def read_docs_by_ref(
@@ -3218,10 +3425,24 @@ def read_docs_by_ref(
                 f" AND (created_at < {cur_created_sql} OR (created_at = {cur_created_sql} AND doc_id < {cur_doc_sql}))"
             )
 
+    order_by = f"ORDER BY created_at {direction}, doc_id {direction} LIMIT {int(limit)}"
+    from app.v3.services import indexes
+
+    if indexes.ready():
+        picked = client.query(
+            build_safe_query(
+                f"SELECT doc_id, author_key FROM `{service}`.linked WHERE {ref_clause}{cursor_clause} {order_by}",
+                {service: group_ids},
+                member_key,
+                index_sql={
+                    (service, "linked"): indexes.table_sql(service, indexes.LINKED, False, group_ids, member_key)
+                },
+            )
+        ).result_rows
+        return _documents_in_order(service, picked)
     query = (
         f"SELECT doc_id, author_key, body, ref_value, tags, created_at, updated_at "
-        f"FROM {service} WHERE {ref_clause}{cursor_clause} "
-        f"ORDER BY created_at {direction}, doc_id {direction} LIMIT {int(limit)}"
+        f"FROM {service} WHERE {ref_clause}{cursor_clause} {order_by}"
     )
     # The engine injects the boundary CTE for `service` (group filter +
     # anti-joins) and validates the query (rejects raw tables / table
@@ -3269,8 +3490,15 @@ def read_ref_counts_by_ref(
         return {}
     quoted = ", ".join(quote_sql_string(r) for r in refs)
     ref_clause = f"ref_value = {quoted}" if len(refs) == 1 else f"ref_value IN ({quoted})"
-    query = f"SELECT ref_value, count() AS n FROM {service} WHERE {ref_clause} GROUP BY ref_value"
-    compiled = build_safe_query(query, {service: group_ids}, member_key)
+    from app.v3.services import indexes
+
+    index_sql, source = None, service
+    if indexes.ready():
+        # Count rows, not the shared total: this read hides blocked authors.
+        source = f"`{service}`.linked"
+        index_sql = {(service, "linked"): indexes.table_sql(service, indexes.LINKED, False, group_ids, member_key)}
+    query = f"SELECT ref_value, count() AS n FROM {source} WHERE {ref_clause} GROUP BY ref_value"
+    compiled = build_safe_query(query, {service: group_ids}, member_key, index_sql=index_sql)
     result = client.query(compiled)
     return {row[0]: row[1] for row in result.result_rows}
 
@@ -3397,7 +3625,7 @@ def resolve_pinned_ads(docs: list[dict], reader: str) -> dict[str, dict]:
     result = client.query(
         "SELECT ad.doc_id, ad.author_key, ad.body, ad.tags, ad.posted_by "
         "FROM (SELECT doc_id, author_key, body, tags, deleted, posted_by, "
-        "row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn "
+        "row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC, deleted DESC) AS rn "
         f"FROM documents WHERE doc_id IN ({placeholders})) ad "
         "WHERE ad.rn = 1 AND ad.deleted = 0 "
         "AND ad.doc_id IN (SELECT pg.doc_id FROM (SELECT doc_id, group_id, deleted, "
@@ -3447,6 +3675,12 @@ def attach_pinned_ads(docs: list[dict], reader: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+# (index version, loaded at, ads). The list is public and the same for every reader.
+_node_ads: tuple[int, float, list[dict]] | None = None
+# Bounds how long an ad can outlive a write whose index refresh failed.
+_NODE_ADS_TTL_S = 30
+
+
 def get_active_node_ads() -> list[dict]:
     """Fetch active node ads from the discover group (bounded, D57).
 
@@ -3469,18 +3703,43 @@ def get_active_node_ads() -> list[dict]:
     node_config ``provider`` field, which drifts from ``settings.PROVIDER`` on
     deployed nodes → the query matched nothing → node ads never attached.)
     """
+    global _node_ads
     try:
         log.info("[ads] node inventory read: started")
+        from app.v3.services import indexes
+
+        # Identity keys only narrow the read; every rule below still decides.
+        only, version = "", None
+        if indexes.ready():
+            # Any change to one of these ads is refreshed under a higher version.
+            version = client.query(
+                f"SELECT max(version) FROM index_entries WHERE idx = '{indexes.TAGGED.id}' "
+                "AND group_id = %(discover)s AND k1 = 'node_ad'",
+                {"discover": DISCOVER_GROUP_ID},
+            ).result_rows[0][0]
+            held = _node_ads
+            if held and held[0] == version and time.monotonic() - held[1] < _NODE_ADS_TTL_S:
+                log.info("[ads] node inventory read: unchanged creatives=%d", len(held[2]))
+                return copy.deepcopy(held[2])
+            only = (
+                " WHERE (author_key, doc_id) IN (SELECT author_key, doc_id FROM index_entries FINAL "
+                f"WHERE idx = '{indexes.TAGGED.id}' AND group_id = %(discover)s AND k1 = 'node_ad')"
+            )
         result = client.query(
             "SELECT doc_id, author_key, body, tags, posted_by "
             "FROM (SELECT doc_id, author_key, body, tags, deleted, updated_at, posted_by, "
             "row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC, deleted DESC) AS rn "
-            "FROM documents) "
+            f"FROM documents{only}) "
             "WHERE rn = 1 AND deleted = 0 AND has(tags, 'node_ad') "
             "AND doc_id IN (SELECT pg.doc_id FROM (SELECT doc_id, group_id, deleted, "
             "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn "
-            "FROM doc_groups WHERE group_id = %(discover)s) pg "
-            "WHERE pg.rn = 1 AND pg.deleted = 0) "
+            "FROM doc_groups WHERE group_id = %(discover)s"
+            + (
+                only.replace(
+                    " WHERE (author_key, doc_id) IN (SELECT author_key, doc_id", " AND doc_id IN (SELECT doc_id"
+                )
+            )
+            + ") pg WHERE pg.rn = 1 AND pg.deleted = 0) "
             "ORDER BY updated_at DESC LIMIT 20",
             {"discover": DISCOVER_GROUP_ID},
         )
@@ -3498,6 +3757,8 @@ def get_active_node_ads() -> list[dict]:
                     }
                 )
         log.info("[ads] node inventory read: completed creatives=%d", len(ads))
+        if version is not None:
+            _node_ads = (version, time.monotonic(), copy.deepcopy(ads))
         return ads
     except Exception:
         log.warning("[ads] node inventory read: failed")
@@ -3571,14 +3832,15 @@ def get_groups_manages(member_key: str) -> list[dict]:
     checking if the group's roles JSON grants manageRoles to the user's role.
     Deduplicates group_members and group_contracts by latest version.
     """
+    memberships = _memberships_table()
     result = client.query(
         "SELECT gc.group_id, gc.join_policy, gc.roles, gc.discoverable, gm.role AS my_role "
         "FROM (SELECT group_id, member_key, role, deleted, "
         "row_number() OVER (PARTITION BY group_id, member_key ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_members) gm "
+        f"FROM {memberships} WHERE member_key = %(member_key)s) gm "
         "JOIN (SELECT group_id, join_policy, roles, discoverable, deleted, "
         "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc "
+        f"FROM group_contracts WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s)) gc "
         "ON gm.group_id = gc.group_id "
         "WHERE gm.rn = 1 AND gc.rn = 1 AND gm.deleted = 0 AND gc.deleted = 0 AND gm.member_key = %(member_key)s",
         {"member_key": member_key},
@@ -4218,8 +4480,113 @@ def list_users(include_created_at: bool = False) -> list[dict]:
     ]
 
 
+def _profile_fields() -> tuple[str, tuple[str, ...]]:
+    """The word index someone declared on ``profile``, if any: its id and fields."""
+    from app.v3.services import indexes
+
+    for index in indexes.for_service("profile").values() if indexes.ready() else ():
+        if getattr(index, "text", ()) and indexes.ready(f"index:profile:{index.id}"):
+            return index.id, index.text
+    return "", ()
+
+
+def _user_matches(q: str, username: str, face: dict, fields: tuple[str, ...]) -> bool:
+    """The handle, or a profile field that is indexed for search."""
+    return any(q.lower() in str(v).lower() for v in (username, *(face.get(f) or "" for f in fields)))
+
+
+def _latest_faces(docs: list[dict]) -> dict[str, dict]:
+    found: dict[str, dict] = {}
+    for doc in docs:
+        current = found.get(doc["author_key"])
+        if current is None or doc["created_at"] > current["created_at"]:
+            found[doc["author_key"]] = doc
+    return found
+
+
+def _public_users_page(reader: str, authenticated: bool, limit: int, offset: int, sort: str, q: str) -> list[dict]:
+    """The same directory, a page at a time. A readable group always has a member row for
+    the reader or for everyone, so those rows give every candidate. Candidates are taken
+    in order, and each still goes through :func:`readable_groups_batched`."""
+    from app.v3.services.safe_query import quote_sql_string as quote
+
+    prefix, suffix = f"{settings.PROVIDER}/groups/users/", "/followers"
+    keys = ["anyone", "anon", *(["authenticated"] if authenticated else []), reader]
+    name = f"substring(group_id, {len(prefix) + 1}, length(group_id) - {len(prefix) + len(suffix)})"
+    groups = (
+        f"SELECT group_id FROM group_members_by_member WHERE member_key IN ({', '.join(map(quote, keys))}) "
+        f"AND deleted = 0 AND startsWith(group_id, {quote(prefix)}) AND endsWith(group_id, {quote(suffix)})"
+    )
+    index_id, fields = _profile_fields() if q else ("", ())
+    match = ""
+    if q:
+        match = f" AND (positionCaseInsensitiveUTF8(username, {quote(q)}) > 0"
+        if index_id:
+            like = q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            match += (
+                f" OR username IN (SELECT author_key FROM index_texts FINAL WHERE service = 'profile' "
+                f"AND idx = {quote(index_id)} AND lowerUTF8(text) LIKE {quote(f'%{like}%')})"
+            )
+        match += ")"
+    if sort == "newest":
+        candidates = (
+            "SELECT username FROM (SELECT username, argMax(created_at, (updated_at, deleted)) AS made, "
+            f"argMax(deleted, (updated_at, deleted)) AS gone FROM users WHERE username IN (SELECT {name} FROM ({groups})) "
+            f"GROUP BY username) WHERE gone = 0{match} ORDER BY made DESC, username"
+        )
+    else:
+        candidates = (
+            f"SELECT username FROM (SELECT {name} AS username, n FROM group_sizes FINAL WHERE group_id IN ({groups})) "
+            f"WHERE 1 = 1{match} ORDER BY n DESC, username"
+        )
+    found: list[dict] = []
+    at, size = 0, max(100, 2 * (offset + limit))
+    while len(found) < offset + limit:
+        names = [row[0] for row in client.query(f"{candidates} LIMIT {size} OFFSET {at}").result_rows]
+        if not names:
+            break
+        by_group = {f"{prefix}{username}{suffix}": username for username in names}
+        readable = readable_groups_batched(reader, "profile", authenticated, list(by_group))
+        made = dict(
+            client.query(
+                "SELECT username, argMax(created_at, (updated_at, deleted)) FROM users WHERE username IN %(names)s "
+                "GROUP BY username HAVING argMax(deleted, (updated_at, deleted)) = 0",
+                {"names": names},
+            ).result_rows
+        )
+        keep = [(g, by_group[g]) for g in readable if by_group[g] in made]
+        faces = _page_faces(keep, reader) if q else {}
+        for group, username in keep:
+            if not q or _user_matches(q, username, faces.get(username, {}), fields):
+                found.append({"group": group, "username": username, "created_at": _iso_utc(made[username])})
+        at, size = at + size, size * 2
+    page = found[offset : offset + limit]
+    faces = _page_faces([(row["group"], row["username"]) for row in page], reader)
+    counts = group_member_counts([row["group"] for row in page])
+    return [
+        {
+            "username": row["username"],
+            "follower_count": counts.get(row["group"], 0),
+            "profile": faces.get(row["username"]) or {"display_name": row["username"]},
+            "created_at": row["created_at"],
+        }
+        for row in page
+    ]
+
+
+def _page_faces(people: list[tuple[str, str]], reader: str) -> dict[str, dict]:
+    """The profile each person keeps in their own followers group."""
+    if not people:
+        return {}
+    names = {username for _, username in people}
+    docs = read_documents_in_groups(
+        [group for group, _ in people], reader, "profile", limit=10_000, require_membership=False
+    )
+    return {author: doc["body"] for author, doc in _latest_faces(docs).items() if author in names}
+
+
 def list_public_users(
-    reader: str, authenticated: bool, limit: int = 20, offset: int = 0, sort: str = "popular"
+    reader: str, authenticated: bool, limit: int = 20, offset: int = 0, sort: str = "popular", q: str = ""
 ) -> list[dict]:
     """The public people directory (D0, discover-reorg): one server-side
     composition returning a page of user cards ranked by follower count.
@@ -4248,6 +4615,11 @@ def list_public_users(
     primitive (a user's followers = the member list of their followers
     group), so the node never learns an app's concepts.
     """
+    from app.v3.services import indexes
+
+    if all(map(indexes.ready, ("builtin", "memberships", "group_sizes"))):
+        return _public_users_page(reader, authenticated, limit, offset, sort, q)
+
     users = list_users(include_created_at=True)
     if not users:
         return []
@@ -4281,16 +4653,13 @@ def list_public_users(
     # DISTINCT profile docs, where the newest face has the newest created_at).
     # Store the DOC (not the body) so the comparison key is available; the body
     # is extracted per user below.
-    face_by_user: dict[str, dict] = {}
-    for doc in faces:
-        current = face_by_user.get(doc["author_key"])
-        if current is None or doc["created_at"] > current["created_at"]:
-            face_by_user[doc["author_key"]] = doc
+    face_by_user = _latest_faces(faces)
 
     # The unspoofable follower count: count(group_members) per followers group.
     counts = _get_group_member_counts(readable)
 
     created = {u["username"]: u.get("created_at") for u in users}
+    fields = _profile_fields()[1] if q else ()
     rows = []
     for username, gid in user_to_group.items():
         if gid not in readable_set:
@@ -4301,6 +4670,8 @@ def list_public_users(
         # app concept: the directory is populated from birth instead of reading
         # empty until every user opens their profile.
         face = (face_by_user.get(username) or {}).get("body") or {"display_name": username}
+        if q and not _user_matches(q, username, face, fields):
+            continue
         rows.append(
             {
                 "username": username,
@@ -5108,8 +5479,13 @@ def content_event_views_for_docs(doc_ids: list[str], service: str, group_ids: li
     service (the ``doc_groups`` join), so a reader only sees the metrics for
     docs they can read. The counts themselves are global — the group filter
     limits WHICH docs the reader can query, not the count. No window filter:
-    the on-surface number is a lifetime count (bounded by the table's 1-year
-    TTL). A doc with no events is absent (the caller treats absent as 0)."""
+    the on-surface number is a lifetime count. A doc with no events is absent
+    (the caller treats absent as 0).
+
+    Kept totals answer this once they are built. Reach is then exact for small
+    documents and within about 1% for large ones."""
+    from app.v3.services import indexes
+
     if not doc_ids or not group_ids:
         return {}
     unique = list(dict.fromkeys(doc_ids))
@@ -5117,15 +5493,20 @@ def content_event_views_for_docs(doc_ids: list[str], service: str, group_ids: li
     group_placeholders = ", ".join(f"%(g{i})s" for i in range(len(group_ids)))
     params = {f"d{i}": d for i, d in enumerate(unique)}
     params.update({f"g{i}": g for i, g in enumerate(group_ids)})
+    kept = indexes.ready("event_totals")
     result = client.query(
         f"SELECT e.doc_id, "
-        f"count() AS impressions, "
-        f"countDistinct(e.reader_key) AS reach "
-        f"FROM content_events e "
+        f"{'sum(e.n)' if kept else 'count()'} AS impressions, "
+        f"{'uniqCombined64Merge(e.readers)' if kept else 'countDistinct(e.reader_key)'} AS reach "
+        f"FROM {'content_event_totals' if kept else 'content_events'} e "
         f"WHERE e.service = %(svc)s "
         f"AND e.event_type = 'delivery' "
         f"AND e.doc_id IN ({placeholders}) "
-        f"AND e.doc_id IN (SELECT doc_id FROM doc_groups WHERE group_id IN ({group_placeholders}) AND deleted = 0) "
+        # Naming the documents lets the lookup seek; ranking first keeps a removed
+        # attachment from counting as a current one.
+        f"AND e.doc_id IN (SELECT doc_id FROM (SELECT doc_id, deleted, row_number() OVER ("
+        f"PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn FROM doc_groups "
+        f"WHERE doc_id IN ({placeholders}) AND group_id IN ({group_placeholders})) WHERE rn = 1 AND deleted = 0) "
         f"GROUP BY e.doc_id",
         {"svc": service, **params},
     )

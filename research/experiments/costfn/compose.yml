@@ -19,7 +19,7 @@ services:
       QUERY_EVAL_READABLE_MODE: "${QUERY_EVAL_READABLE_MODE:-per-group}"
     command: ["uv", "run", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "80"]
   clickhouse:
-    image: ghcr.io/jacoby149/base-clickhouse:24.3
+    image: ghcr.io/jacoby149/base-clickhouse:26.10.4.207
     volumes:
       - clickhouse-data:/var/lib/clickhouse
       - ../../../clickhouse-init:/docker-entrypoint-initdb.d:ro

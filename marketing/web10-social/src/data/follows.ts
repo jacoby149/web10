@@ -1,4 +1,5 @@
 import { getV3Client } from './v3';
+import type { V3GroupCount } from 'web10-npm';
 import { followersGroupId, getGroupMembers, blockUser, unblockUser, GROUP_TAG } from './groups';
 import { extractProvider, extractUsername } from './types';
 import { sendNotification } from './notifications';
@@ -55,6 +56,23 @@ export async function unfollowUser(username: string, provider?: string): Promise
 }
 
 /**
+ * Counts, and whether the reader is in, for up to 100 people's followers groups in one
+ * request. `members` also counts how many of those people follow each. A group the reader
+ * may not list is missing. Null means this node is too old to answer.
+ */
+export async function readFollowCounts(groupIds: string[], members?: string[]): Promise<Record<string, V3GroupCount> | null> {
+  const w = getV3Client();
+  if (!w.countGroupMembers) return null;
+  try {
+    return await w.countGroupMembers(groupIds, members?.length ? { members: members.slice(0, 5000) } : undefined);
+  } catch (e) {
+    if (![404, 405].includes((e as { status?: number }).status ?? 0)) throw e;
+    console.log('[social-follows] node cannot count groups together; counting one by one');
+    return null;
+  }
+}
+
+/**
  * Check if the current user follows a given user.
  *
  * Following IS group membership, so the check is: is the user's followers
@@ -66,8 +84,11 @@ export async function isFollowing(username: string, provider?: string): Promise<
   const w = getV3Client();
   try {
     const author_as = followActor();
+    const groupId = followersGroupId(username, provider);
+    const counts = author_as ? null : await readFollowCounts([groupId]);
+    if (counts) return !!counts[groupId]?.my_role;
     const groups = await (author_as ? w.getMyGroups({ author_as, service: 'posts' }) : w.getMyGroups());
-    return groups.some((g) => g.group_id === followersGroupId(username, provider));
+    return groups.some((g) => g.group_id === groupId);
   } catch {
     return false;
   }
@@ -79,6 +100,11 @@ export async function isFollowing(username: string, provider?: string): Promise<
 export async function getFollowersCount(username: string, provider?: string): Promise<number> {
   const w = getV3Client();
   const groupId = followersGroupId(username, provider);
+  const counts = await readFollowCounts([groupId]);
+  if (counts) {
+    if (!counts[groupId]) throw new Error('These followers are not visible.');
+    return counts[groupId].joined.member ?? 0;
+  }
   const node = groupId.split('/groups/')[0];
   const excluded = new Set([username, `${node}/${username}`, `${node}/users/${username}`, 'anyone', 'authenticated', 'anon']);
   const seen = new Set<string>();
@@ -103,7 +129,8 @@ export async function getFollowersCount(username: string, provider?: string): Pr
 export async function getFollowingCount(): Promise<number> {
   const w = getV3Client();
   const groups = await w.getMyGroups();
-  return groups.filter((g) => g.group_id.endsWith('/followers')).length;
+  // My own followers group is in the list too, and nobody follows themselves.
+  return groups.filter((g) => g.group_id.endsWith('/followers') && g.my_role !== 'owner').length;
 }
 
 /**
@@ -111,7 +138,7 @@ export async function getFollowingCount(): Promise<number> {
  */
 export async function listFollowers(username: string): Promise<{ username: string; provider: string }[]> {
   const members = await getGroupMembers(followersGroupId(username));
-  return members.map((m) => ({
+  return members.filter((m) => m.role === 'member').map((m) => ({
     username: extractUsername(m.member_key),
     provider: extractProvider(m.member_key),
   }));
@@ -134,7 +161,7 @@ export async function listUserFollowing(
   username: string,
   provider?: string,
   opts?: { limit?: number; offset?: number },
-): Promise<{ username: string; provider: string }[]> {
+): Promise<{ username: string; provider: string; role?: string }[]> {
   const w = getV3Client();
   const memberKey = provider ? `${provider}/${username}` : username;
   const page = await w.byUserGroups(memberKey, {
@@ -142,19 +169,20 @@ export async function listUserFollowing(
     limit: opts?.limit,
     offset: opts?.offset,
   });
-  return page.groups.map((g) => ({ username: g.owner, provider: g.group_id.split('/')[0] || 'web10' }));
+  return page.groups.map((g) => ({ username: g.owner, provider: g.group_id.split('/')[0] || 'web10', role: g.role }));
 }
 
 /**
  * D80: who follows `username` — the followers of the user's followers group.
  * Now a public read (membership_visibility='public'), so it works for any
- * viewer, not just the user's own followers. Paged (limit / offset).
+ * viewer, not just the user's own followers. Paged (limit / offset). A page holds
+ * every member, so `role` tells followers from the owner and the public grant rows.
  */
 export async function listUserFollowers(
   username: string,
   provider?: string,
   opts?: { limit?: number; offset?: number },
-): Promise<{ username: string; provider: string }[]> {
+): Promise<{ username: string; provider: string; role?: string }[]> {
   const w = getV3Client();
   const members = await w.getGroupMembers(followersGroupId(username, provider), {
     limit: opts?.limit,
@@ -162,7 +190,9 @@ export async function listUserFollowers(
   });
   return members.map((m) => ({
     username: extractUsername(m.member_key),
-    provider: m.member_key.split('/')[0] || 'web10',
+    // A bare key is someone on this node, not a server with their name.
+    provider: extractProvider(m.member_key),
+    role: m.role,
   }));
 }
 
@@ -178,8 +208,9 @@ export async function countUserFollowingReal(username: string, provider?: string
   for (let offset = 0; ; offset += 100) {
     console.log('[social-follows] reading following count page', { offset });
     const page = await w.byUserGroups(provider ? `${provider}/${username}` : username, {
-      tag: GROUP_TAG.followers, limit: 100, offset,
+      tag: GROUP_TAG.followers, limit: 100, offset, ...(w.countGroupMembers ? { count: true } : {}),
     });
+    if (page.roles) return page.roles.member ?? 0;
     console.log('[social-follows] following count page read', { offset, rows: page.groups.length });
     for (const group of page.groups) {
       if (seen.has(group.group_id)) throw new Error('Membership changed while counting following. Retry.');

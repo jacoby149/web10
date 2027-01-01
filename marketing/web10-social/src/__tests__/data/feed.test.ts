@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as v3 from '../../data/v3';
 import { readDiscoverFeed, resolveDiscoverProfiles, readShortsFeed, readMusicFeed, readFeedPage, readFeedReactions } from '../../data/feed';
 import { getFeedGroups } from '../../data/groups';
+import { engagementQueries } from '../helpers/engagementQueries';
 
 function mockV3Client() {
   const mock = {
@@ -855,46 +856,30 @@ describe('feed v3 data layer', () => {
         { group_id: 'web10.app/groups/users/alice/followers', join_policy: 'open', my_role: 'owner', member_count: 10 },
         { group_id: 'web10.app/groups/users/bob/followers', join_policy: 'open', my_role: 'member', member_count: 50 },
       ]);
-      // Two reads: (1) the batched reactions ref read, (2) the reader's own
-      // posts (to find their reposts — a repost is a post, reposts.md). The
-      // mock routes by service.
-      mock.read.mockImplementation(async (service: string) => {
-        if (service === 'reactions') {
-          return [
-            reactionDoc('r1', 'alice', 'like', 'p1'),    // mine → liked p1
-            reactionDoc('r2', 'alice', 'dislike', 'p2'), // mine → disliked p2
-            reactionDoc('r3', 'bob', 'like', 'p1'),      // not mine → ignored
-            reactionDoc('r4', 'bob', 'like', 'p3'),      // not mine → ignored
-          ];
-        }
-        // posts — alice's own posts (no reposts in this case).
-        return [];
-      });
+      const query = vi.fn(engagementQueries({ mine: [
+        { author_key: 'web10.app/users/alice', ref_value: 'p1', type: 'like' },
+        { author_key: 'alice', ref_value: 'p2', type: 'dislike' },
+        { author_key: 'web10.app/users/bob', ref_value: 'p3', type: 'like' }, // never mine
+      ] }));
+      mock.query.mockImplementation(query);
 
       const { liked, disliked, reposted } = await readFeedReactions(['p1', 'p2', 'p3']);
 
       expect(liked).toEqual({ p1: true });
       expect(disliked).toEqual({ p2: true });
       expect(reposted).toEqual({});
-      // The reactions read is scoped to the feed (followers) groups, batched over the post ids.
-      expect(mock.read).toHaveBeenCalledWith(
-        'reactions',
-        expect.objectContaining({ groups: expect.any(Array), ref: ['p1', 'p2', 'p3'] }),
-      );
+      // Named by author, so the read stays small however many reactions a post has.
+      const [sql, options] = query.mock.calls.find(([text]) => text.includes('FROM reactions')) as unknown as [string, { groups: string[] }];
+      expect(sql).toMatch(/author_key IN \('alice'.*ref_value IN \('p1', 'p2', 'p3'\)/);
+      expect(options.groups).toContain('web10.app/groups/users/bob/followers');
+      expect(mock.read).not.toHaveBeenCalled();
     });
 
     it('marks a post as reposted when the reader has a repost post for it (reposts.md)', async () => {
       mock.getMyGroups.mockResolvedValue([
         { group_id: 'web10.app/groups/users/alice/followers', join_policy: 'open', my_role: 'owner', member_count: 10 },
       ]);
-      mock.read.mockImplementation(async (service: string) => {
-        if (service === 'reactions') return [];
-        // posts — alice's own posts, one of which is a repost of p9.
-        return [
-          { doc_id: 'my1', author_key: 'web10.app/users/alice', body: { text: 'normal' } },
-          { doc_id: 'my2', author_key: 'web10.app/users/alice', body: { text: 'quote', repost_of: 'p9' } },
-        ];
-      });
+      mock.query.mockImplementation(engagementQueries({ reposted: [{ author_key: 'web10.app/users/alice', repost_of: 'p9' }] }));
 
       const { reposted } = await readFeedReactions(['p9']);
       // The reader's repost post (repost_of: 'p9') marks p9 as reposted.
@@ -927,7 +912,7 @@ describe('feed v3 data layer', () => {
       mock.getMyGroups.mockResolvedValue([
         { group_id: 'web10.app/groups/users/alice/followers', join_policy: 'open', my_role: 'owner', member_count: 10 },
       ]);
-      mock.read.mockRejectedValue(new Error('boom'));
+      mock.query.mockRejectedValue(new Error('boom'));
       const { liked, disliked } = await readFeedReactions(['p1']);
       expect(liked).toEqual({});
       expect(disliked).toEqual({});

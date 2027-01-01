@@ -1,3 +1,46 @@
+// src/ranking.ts
+var MAX_RANKING_SETTINGS = 1024;
+function knobsKey(setting) {
+  return JSON.stringify(Object.fromEntries(Object.keys(setting).sort().map((name) => [name, setting[name] + 0 || 0])));
+}
+var share = (value) => Math.round(value * 1e6) / 1e6;
+function powerMeanRanking(options) {
+  const names = Object.keys(options.mix);
+  const { steps = 6, freshness = [0, 0.5, 1, 2, 4, 8], character = [0] } = options;
+  const setting = (faders2) => {
+    const sum2 = names.reduce((total, name) => total + Math.max(0, faders2[name] || 0), 0);
+    const used = names.filter((name) => faders2[name] > 0).length;
+    return {
+      ...Object.fromEntries(names.map((name) => [`${name}_weight`, sum2 ? share(Math.max(0, faders2[name] || 0) / sum2) : 0])),
+      freshness: sum2 ? faders2.freshness : 1,
+      character: used > 1 ? faders2.character ?? character[0] : 0
+    };
+  };
+  let faders = [{}];
+  for (const name of names)
+    faders = faders.flatMap((f) => Array.from({ length: steps }, (_, step) => ({ ...f, [name]: step })));
+  const asked = faders.length * freshness.length * character.length;
+  if (asked > MAX_RANKING_SETTINGS)
+    throw new Error(`${asked} knob settings asked for; the limit is ${MAX_RANKING_SETTINGS}`);
+  const settings = new Map;
+  for (const f of faders)
+    for (const speed of freshness)
+      for (const c of character) {
+        const one = setting({ ...f, freshness: speed, character: c });
+        settings.set(knobsKey(one), one);
+      }
+  const sum = (part) => names.map((name) => `${name}_weight * ${part(name)}`).join(" + ");
+  return {
+    spec: {
+      groups: options.groups,
+      ...options.without ? { without: options.without } : {},
+      inputs: options.mix,
+      settings: [...settings.values()],
+      score: `if(${names.map((name) => `${name}_weight`).join(" + ")} = 0, 0, if(character = 0, ` + `${sum((name) => `ln(1 + ${name})`)}, ln(${sum((name) => `pow(1 + ${name}, character)`)}) / character)) + freshness * posted`
+    },
+    key: (faders2) => knobsKey(setting(faders2))
+  };
+}
 // src/http.ts
 class Web10Error extends Error {
   status;
@@ -268,6 +311,7 @@ function createV3Client(options = {}) {
   function get(url, params) {
     return state.credentials ? authGet(url, params, state.credentials) : authGet(url, params);
   }
+  const indexMisses = new Map;
   async function v3Post(action, body) {
     const token = state.token ?? readTokenCookie();
     if (!token) {
@@ -627,12 +671,40 @@ function createV3Client(options = {}) {
         payload.prepare = opts.prepare;
       if (opts?.surface != null)
         payload.surface = opts.surface;
+      if (opts?.explain)
+        payload.explain = true;
       if (opts?.contentService != null)
         payload.content_service = opts.contentService;
       const token = state.token ?? readTokenCookie();
       if (token)
         payload.token = token;
       return state.credentials ? authPost(`${apiOrigin}/v3/query`, payload, state.credentials) : authPost(`${apiOrigin}/v3/query`, payload);
+    },
+    async declareIndexes(service, indexes) {
+      return (await v3Post("indexes/declare", { service, indexes })).indexes;
+    },
+    async listIndexes(service) {
+      return (await post(`${apiOrigin}/v3/indexes/list`, { service })).indexes;
+    },
+    async removeIndex(service, name) {
+      return (await v3Post("indexes/remove", { service, name })).indexes;
+    },
+    async nodeIndexStatus() {
+      return v3Post("indexes/status", {});
+    },
+    async indexed(name, fast, plain) {
+      if ((indexMisses.get(name) ?? 0) > Date.now())
+        return plain();
+      try {
+        return await fast();
+      } catch (error) {
+        const status = error instanceof Web10Error ? error.status : 0;
+        if (![403, 404, 409].includes(status))
+          throw error;
+        console.log("[wapi] index read unavailable, reading the plain way:", name, status);
+        indexMisses.set(name, Date.now() + 30000);
+        return plain();
+      }
     },
     async listPeopleDirectory(opts) {
       const payload = {};
@@ -642,6 +714,8 @@ function createV3Client(options = {}) {
         payload.offset = opts.offset;
       if (opts?.sort != null)
         payload.sort = opts.sort;
+      if (opts?.q)
+        payload.q = opts.q;
       const token = state.token ?? readTokenCookie();
       if (token)
         payload.token = token;
@@ -791,8 +865,18 @@ function createV3Client(options = {}) {
         user,
         tag: opts?.tag,
         limit: opts?.limit,
-        offset: opts?.offset
+        offset: opts?.offset,
+        ...opts?.count ? { count: "true" } : {}
       });
+    },
+    async countGroupMembers(groupIds, opts) {
+      const body = { group_ids: groupIds };
+      if (opts?.members?.length)
+        body.members = opts.members;
+      const token = state.token ?? readTokenCookie();
+      if (token)
+        body.token = token;
+      return (await post(`${apiOrigin}/v3/groups/members/count`, body)).groups;
     },
     async addGroupMember(groupId, memberKey, role) {
       return v3Post("groups/members/add", {
@@ -992,8 +1076,10 @@ export {
   setTokenCookie,
   scrubTokenCookie,
   readTokenCookie,
+  powerMeanRanking,
   pickThumbnail,
   mergeGroupRolesForReconcile,
+  knobsKey,
   isTokenExpired,
   findDanglingGrants,
   extractDetail,
@@ -1001,5 +1087,6 @@ export {
   decodeJwt,
   createV3Client,
   cookieDict,
-  Web10Error
+  Web10Error,
+  MAX_RANKING_SETTINGS
 };

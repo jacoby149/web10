@@ -94,6 +94,10 @@ for a set of docs:
   the table's 1-year TTL).
 - **Reach** — `countDistinct(reader_key)` over the delivery rows.
 
+Once a node has built `content_event_totals`, both come from kept totals per document
+instead of every row. Impressions stay exact. Reach is exact for small documents and within
+about 1% for large ones.
+
 It is **I3-scoped**: a doc only returns metrics if it is in one of the
 reader's readable groups for the service (the `doc_groups` join) — a reader
 sees a post's metrics only if they can read that post. The counts themselves are

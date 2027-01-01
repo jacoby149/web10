@@ -1,6 +1,6 @@
 # web10 Ink
 
-Medium-style long-form writing and publishing powered by your own web10 node (`https://ink.web10.app`). Zero `api/` changes (D60).
+Medium-style long-form writing and publishing powered by your own web10 node (`https://ink.web10.app`). Uses the generic `web10_ink_articles` service and generic D60 node moderation primitives (zero Ink-specific API routes).
 
 ## How it works
 
@@ -8,7 +8,8 @@ Medium-style long-form writing and publishing powered by your own web10 node (`h
 - **Private drafts:** stored in the author's invite-only `{provider}/groups/users/{username}/web10-ink` group (created lazily on first save).
 - **Publishing:** updates `status: 'published'` and attaches the article to `{provider}/groups/web10/discover`. Unpublishing detaches it from Discover (immediate revocation on API `6.56.1+`) and keeps the draft private.
 - **Public reads & avatars:** Discover, Author mini-publications (`/?u=<username>`), and Story reader pages (`/?story=<docId>`) work signed out using token-free `POST /v3/query` calls, with a separate token-free `profile` + `prepare.face` read for Social display names and avatars.
-- **URL state:** every view and filter lives in the query string (`?tab=discover|following|stories`, `?status=draft|published`, `?tag=`, `?q=`, `?story=`, `?u=`, `?write=new|<id>`).
+- **Moderation (node admins only):** gated by `POST /am_admin` (same check as Social's Node Settings). Node admins get a `/?tab=moderation` tab (shared node-level settings, hidden authors, hidden Ink stories restore list with safe preview and **Unhide**, and flagged Ink stories review queue with flag reasons and per-story **Hide**/**Unhide**), plus inline **Hide** controls on Discover, Author, and Reader views. Non-admins and signed-out visitors see zero moderation controls, and node-level bans (`banned_users`) stay in node settings. Contract: `knowledge-base/web10-v3/social/content-moderation.md`.
+- **URL state:** every view and filter lives in the query string (`?tab=discover|following|stories|moderation`, `?status=draft|published`, `?tag=`, `?q=`, `?story=`, `?u=`, `?write=new|<id>`).
 - **Safe Markdown rendering:** both writer and reader use Tiptap/ProseMirror with `http`/`https`/`mailto` link filtering and zero `dangerouslySetInnerHTML`.
 
 ## Development

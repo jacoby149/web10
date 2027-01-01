@@ -1031,9 +1031,11 @@ export async function readGroupDirectory(
   limit = 50,
   offset = 0,
   sort?: 'popular' | 'newest',
+  /** Part of a group's name or owner. An older node ignores it, so callers still filter. */
+  q?: string,
 ): Promise<GroupDirectoryEntry[]> {
   LOG('readGroupDirectory — start', { limit, offset });
-  const dirUrl = `${API_ORIGIN}/v3/groups/directory?limit=${limit}&offset=${offset}${sort ? `&sort=${sort}` : ''}`;
+  const dirUrl = `${API_ORIGIN}/v3/groups/directory?limit=${limit}&offset=${offset}${sort ? `&sort=${sort}` : ''}${q?.trim() ? `&q=${encodeURIComponent(q.trim())}` : ''}`;
   const res = await fetch(
     dirUrl,
     gateFetchInit(dirUrl, { headers: { 'Content-Type': 'application/json' } }),

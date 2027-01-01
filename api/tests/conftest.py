@@ -31,6 +31,19 @@ import pytest
 
 import app.settings as settings
 
+# The mocked database would let the index worker run in the background.
+settings.INDEX_WORKER_ENABLED = False
+
+
+@pytest.fixture(autouse=True)
+def _indexes_off():
+    """A test that starts the app would leave fast indexes on for the next one."""
+    from app.v3.services import indexes
+
+    indexes._enabled = False
+    yield
+    indexes._enabled = False
+
 
 def _make_token(payload: dict) -> str:
     return jwt.encode(payload, settings.PRIVATE_KEY, algorithm=settings.ALGORITHM)

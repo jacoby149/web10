@@ -8,6 +8,7 @@
  */
 
 // V3 client
+export { powerMeanRanking, knobsKey, MAX_RANKING_SETTINGS, type V3RankingInput, type V3RankingSpec } from './ranking'
 export { createV3Client, pickThumbnail, diffGroupContract, mergeGroupRolesForReconcile, findDanglingGrants, type V3Client } from './v3'
 export type {
   V3ClientOptions,
@@ -16,6 +17,10 @@ export type {
   V3ContentEventRow,
   V3Document,
   V3QueryResult,
+  V3Index,
+  V3IndexSpec,
+  V3BlockStatus,
+  V3NodeIndexStatus,
   V3Prepare,
   V3PrepareFace,
   V3FeedPost,
@@ -27,6 +32,7 @@ export type {
   V3GroupContractDiff,
   V3UserGroupMembership,
   V3UserGroupsPage,
+  V3GroupCount,
   V3InviteResponse,
   V3JoinRequest,
   V3ServiceContract,

@@ -2096,3 +2096,40 @@ describe('v3 client — oauth (D92 O10)', () => {
     })
   })
 })
+
+describe('fast indexes', () => {
+  const setup = () => createV3Client({ apiOrigin: 'http://api.localhost', token: makeJwt({ username: 'alice' }) })
+
+  it('declares, lists and removes through the node', async () => {
+    const send = vi.spyOn(http, 'authPost').mockResolvedValue({ service: 'reviews', indexes: [] })
+    const w = setup()
+    await w.declareIndexes('reviews', { by_product: { by: ['product_id'], sum: 'stars' } })
+    await w.listIndexes('reviews')
+    await w.removeIndex('reviews', 'by_product')
+    expect(send.mock.calls.map(([url]) => url.split('/v3/')[1])).toEqual(['indexes/declare', 'indexes/list', 'indexes/remove'])
+    expect(send.mock.calls[0][1]).toMatchObject({ service: 'reviews', indexes: { by_product: { by: ['product_id'], sum: 'stars' } } })
+    expect(send.mock.calls[1][1]).not.toHaveProperty('token')
+  })
+
+  it('sends explain and prepare.documents', async () => {
+    const send = vi.spyOn(http, 'authPost').mockResolvedValue({ rows: [], count: 0 })
+    await setup().query('SELECT doc_id, author_key FROM reviews.newest', { explain: true, prepare: { documents: true } })
+    expect(send.mock.calls.at(-1)![1]).toMatchObject({ explain: true, prepare: { documents: true } })
+  })
+
+  it('falls back when an index is missing and does not ask again right away', async () => {
+    const w = setup()
+    const fast = vi.fn().mockRejectedValue(new Web10Error('still building', 409))
+    expect(await w.indexed('counts', fast, async () => 'plain')).toBe('plain')
+    expect(await w.indexed('counts', fast, async () => 'plain')).toBe('plain')
+    expect(fast).toHaveBeenCalledTimes(1)
+    expect(await w.indexed('other', async () => 'fast', async () => 'plain')).toBe('fast')
+  })
+
+  it('does not hide a node or network failure behind the plain query', async () => {
+    const plain = vi.fn()
+    await expect(setup().indexed('counts', async () => { throw new Web10Error('down', 500) }, plain)).rejects.toThrow('down')
+    await expect(setup().indexed('counts', async () => { throw new TypeError('Failed to fetch') }, plain)).rejects.toThrow('fetch')
+    expect(plain).not.toHaveBeenCalled()
+  })
+})

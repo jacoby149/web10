@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { createV3Client } from 'web10-npm'
+import { createV3Client } from 'web10-npm'
  *
  * const w = createV3Client({ apiOrigin: 'https://api.web10.app' })
  *
@@ -30,6 +30,7 @@
  * const groups = await w.getMyGroups()
  * ```
  */
+import type { V3RankingSpec } from './ranking';
 import type { TokenPayload } from './types';
 export interface V3ClientOptions {
     /** API origin (e.g. "https://api.web10.app" or "http://api.localhost") */
@@ -349,6 +350,43 @@ export interface V3OauthClient {
 export interface V3QueryResult {
     rows: Record<string, unknown>[];
     count: number;
+    /** Present with `explain: true`: what the node read, and how to read less. */
+    stats?: {
+        rows_read: number;
+        bytes_read: number;
+        duration_ms: number;
+        hints: string[];
+    };
+}
+/** One index: up to two fields to look up by, and optionally a number to add up. */
+export interface V3KeyIndexSpec {
+    by: (string | {
+        field: string;
+        type: 'text' | 'number';
+    })[];
+    sum?: string;
+}
+/** A word index: up to four body fields whose words can be searched. */
+export interface V3WordIndexSpec {
+    text: string[];
+}
+export type V3IndexSpec = V3KeyIndexSpec | V3WordIndexSpec;
+export interface V3BlockStatus {
+    status: 'old' | 'copying' | 'swapped' | 'done' | 'unknown';
+    rows_per_block: number;
+}
+export interface V3NodeIndexStatus {
+    enabled: boolean;
+    tables: Record<string, 'ready' | 'building' | 'pending' | 'unavailable'>;
+    blocks: Record<string, V3BlockStatus>;
+}
+export interface V3Index extends Partial<V3KeyIndexSpec>, Partial<V3WordIndexSpec> {
+    name: string;
+    /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
+    knobs?: string[];
+    settings?: number;
+    status: 'ready' | 'building';
+    builtin: boolean;
 }
 export interface V3PrepareFace {
     /** The column holding the (JOINed) face body, e.g. `profile_body`. */
@@ -361,6 +399,12 @@ export interface V3PrepareFace {
     urlField?: string;
 }
 export interface V3Prepare {
+    /**
+     * Add each row's current body, tags and dates, checking access again. For rows
+     * picked from an index; each needs `doc_id` and `author_key`. A row whose
+     * document is gone or no longer readable is dropped.
+     */
+    documents?: boolean;
     /** Presign `body.media_refs` (author-scoped) + mint per-reader HLS sigs. */
     media?: boolean;
     /** Attach the pinned ad (`ad_mode`/`ad_target`) + the node ad. */
@@ -455,6 +499,15 @@ export interface V3UserGroupsPage {
     groups: V3UserGroupMembership[];
     limit: number;
     offset: number;
+    /** With `count`: how many groups there are over every page, by role. */
+    roles?: Record<string, number>;
+}
+export interface V3GroupCount {
+    /** People by role, without the group's creator and the `anyone` style rows. */
+    joined: Record<string, number>;
+    my_role: string | null;
+    /** How many of the given `members` are in the group. */
+    matching: number;
 }
 /** Overall verdict. `inconclusive` = a check couldn't run (store unreadable)
  *  and nothing is decisively wrong — the client takes no action, retries later. */
@@ -607,11 +660,18 @@ export interface V3Client {
         withGroupMeta?: boolean;
         surface?: string;
         contentService?: string;
+        explain?: boolean;
     }): Promise<V3QueryResult>;
+    declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]>;
+    listIndexes(service: string): Promise<V3Index[]>;
+    removeIndex(service: string, name: string): Promise<V3Index[]>;
+    nodeIndexStatus(): Promise<V3NodeIndexStatus>;
+    indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>;
     listPeopleDirectory(opts?: {
         limit?: number;
         offset?: number;
         sort?: 'popular' | 'newest';
+        q?: string;
     }): Promise<V3PeoplePage>;
     update(docId: string, body: Record<string, unknown>, opts?: {
         groups?: string[];
@@ -702,7 +762,11 @@ export interface V3Client {
         tag?: string;
         limit?: number;
         offset?: number;
+        count?: boolean;
     }): Promise<V3UserGroupsPage>;
+    countGroupMembers(groupIds: string[], opts?: {
+        members?: string[];
+    }): Promise<Record<string, V3GroupCount>>;
     addGroupMember(groupId: string, memberKey: string, role: string): Promise<V3GroupMember>;
     removeGroupMember(groupId: string, memberKey: string): Promise<V3GroupMember>;
     inviteMember(groupId: string, memberKey: string, role: string): Promise<V3InviteResponse>;

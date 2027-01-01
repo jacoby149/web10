@@ -1,0 +1,508 @@
+{
+  "people": [
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/users/directory",
+      "payload": {
+        "limit": 20,
+        "offset": 0,
+        "sort": "popular",
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "avatar_ref",
+            "urlField": "avatar_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "banner_ref",
+            "urlField": "banner_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/groups/list",
+      "payload": {
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 2,
+      "method": "POST",
+      "path": "/v3/groups/members/count",
+      "payload": {
+        "group_ids": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "members": [
+          "__FOLLOWED__"
+        ],
+        "token": "__TOKEN__"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "stage": 0,
+      "method": "GET",
+      "path": "/v3/groups/directory?limit=20&offset=0&sort=popular"
+    }
+  ],
+  "profile": [
+    {
+      "stage": 0,
+      "method": "GET",
+      "path": "/v3/groups/by-user?user=api.localhost%2F__PERSON__&tag=web10-social-saved&limit=100"
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/groups/members/count",
+      "payload": {
+        "group_ids": [
+          "api.localhost/groups/users/__PERSON__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "GET",
+      "path": "/v3/groups/by-user?user=api.localhost%2F__PERSON__&tag=web10-social-followers&limit=100&offset=0&count=true"
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/read",
+      "payload": {
+        "service": "profile",
+        "groups": [
+          "api.localhost/groups/users/__PERSON__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/groups/members/count",
+      "payload": {
+        "group_ids": [
+          "api.localhost/groups/users/__PERSON__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id FROM posts p WHERE p.author_key = '__PERSON__' AND NOT has(p.tags, 'ad') AND NOT has(p.tags, 'product') ORDER BY toUnixTimestamp64Milli(p.created_at) DESC LIMIT 50",
+        "groups": [
+          "api.localhost/groups/users/__PERSON__/followers",
+          "api.localhost/groups/web10/discover"
+        ],
+        "prepare": {
+          "documents": true,
+          "media": true,
+          "ads": true
+        },
+        "surface": "profile",
+        "content_service": "posts",
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key = '__PERSON__' LIMIT 1",
+        "groups": [
+          "api.localhost/groups/users/__PERSON__/followers",
+          "api.localhost/groups/web10/discover"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "avatar_ref",
+            "urlField": "avatar_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key = '__PERSON__' LIMIT 1",
+        "groups": [
+          "api.localhost/groups/users/__PERSON__/followers",
+          "api.localhost/groups/web10/discover"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "banner_ref",
+            "urlField": "banner_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    }
+  ],
+  "own": [
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/read",
+      "payload": {
+        "service": "profile",
+        "groups": [
+          "api.localhost/groups/users/__READER__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id FROM posts.newest p WHERE NOT has(p.tags, 'ad') AND NOT has(p.tags, 'product') ORDER BY p.newest_first LIMIT 50",
+        "groups": [
+          "api.localhost/groups/users/__READER__/followers",
+          "api.localhost/groups/users/__READER__/close-friends"
+        ],
+        "prepare": {
+          "documents": true,
+          "media": true,
+          "ads": true
+        },
+        "surface": "profile",
+        "content_service": "posts",
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/groups/list",
+      "payload": {
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/groups/members/count",
+      "payload": {
+        "group_ids": [
+          "api.localhost/groups/users/__READER__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/groups/list",
+      "payload": {
+        "tags": [
+          "web10-social-saved"
+        ],
+        "token": "__TOKEN__"
+      }
+    }
+  ],
+  "followers": [
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/groups/members/list",
+      "payload": {
+        "group_id": "api.localhost/groups/users/__PERSON__/followers",
+        "limit": 20,
+        "offset": 0,
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "avatar_ref",
+            "urlField": "avatar_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "banner_ref",
+            "urlField": "banner_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/groups/members/count",
+      "payload": {
+        "group_ids": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    }
+  ],
+  "following": [
+    {
+      "stage": 0,
+      "method": "GET",
+      "path": "/v3/groups/by-user?user=api.localhost%2F__PERSON__&tag=web10-social-followers&limit=20&offset=0"
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "avatar_ref",
+            "urlField": "avatar_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "banner_ref",
+            "urlField": "banner_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/groups/members/count",
+      "payload": {
+        "group_ids": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    }
+  ],
+  "search": [
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/users/directory",
+      "payload": {
+        "limit": 50,
+        "offset": 0,
+        "q": "qqword",
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "GET",
+      "path": "/v3/groups/directory?limit=50&offset=0&q=qqword"
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT doc_id, author_key, group_id FROM posts.words WHERE lowerUTF8(text) LIKE '%qqword%' AND NOT has(tags, 'ad') AND NOT has(tags, 'product') ORDER BY newest_first LIMIT 50 BY has(tags, 'video'), has(tags, 'short')",
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "prepare": {
+          "documents": true,
+          "media": true
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/read",
+      "payload": {
+        "service": "posts",
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "limit": 50,
+        "offset": 0,
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 0,
+      "method": "POST",
+      "path": "/v3/read",
+      "payload": {
+        "service": "posts",
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "limit": 50,
+        "offset": 0,
+        "tags": [
+          "short"
+        ],
+        "surface": "shorts",
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "avatar_ref",
+            "urlField": "avatar_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__ONE__', '__TWO__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "banner_ref",
+            "urlField": "banner_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 1,
+      "method": "POST",
+      "path": "/v3/groups/list",
+      "payload": {
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "stage": 2,
+      "method": "POST",
+      "path": "/v3/groups/members/count",
+      "payload": {
+        "group_ids": [
+          "api.localhost/groups/users/__ONE__/followers",
+          "api.localhost/groups/users/__TWO__/followers"
+        ],
+        "members": [
+          "__FOLLOWED__"
+        ],
+        "token": "__TOKEN__"
+      }
+    }
+  ]
+}

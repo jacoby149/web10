@@ -3,6 +3,7 @@ export * from './v3';
 export * from './types';
 export * from './groups';
 export * from './posts';
+export * from './indexed';
 export * from './ads';
 export * from './ads-catalog';
 export * from './ad-projection';

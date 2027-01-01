@@ -10,6 +10,7 @@ import { readProfile, resolveMediaRefs } from '@/data';
 import type { ProfileRecord } from '@/data';
 import { useNotifications } from '@/hooks/useNotifications';
 import { useMessagesUnread } from '@/hooks/useMessagesUnread';
+import { declareSocialIndexes } from '@/data/indexed';
 import { useNodeAdmin } from '@/components/Monetization/useNodeAdmin';
 import NotificationBell from '@/components/Notifications/NotificationBell';
 import NotificationsScreen from '@/components/Notifications/NotificationsScreen';
@@ -167,6 +168,7 @@ export default function Layout({ onLogout, onLogin, isAnon: isAnonProp, onReport
   const { unread: messagesUnread } = useMessagesUnread();
   const moreUnread = !isAnon && pathname !== podcastsPath ? messagesUnread : 0;
   const { isAdmin: isNodeAdmin } = useNodeAdmin();
+  useEffect(() => { if (isNodeAdmin) void declareSocialIndexes(); }, [isNodeAdmin]);
   const isNotifications = pathname === '/notifications';
   // The notifications panel (the operator: notifications "just toggles open
   // closed, also an x button to hide the page, sending you back to where you

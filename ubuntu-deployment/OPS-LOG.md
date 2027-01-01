@@ -3,6 +3,68 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 01.01.2027 — OpenCode (iqaluit) — read-block tests on VM 104
+did: Rebuilt `documents` and `doc_groups` with 256-row blocks on the million-account test node,
+  under load, and repeated the feed, Discover and write tests.
+state: That node runs the 6.107.0 API and keeps the new tables. Scratch copies are deleted.
+  VM 104 only; nothing on dev or production was touched.
+next: Unchanged.
+
+## 31.12.2026 — OpenCode (iqaluit) — ranking tests on VM 104
+did: Built Discover rankings and view totals in the data sets and repeated the Discover, feed
+  and write tests.
+state: The million-account stack is running and idle; the other is stopped. Its volume grew by
+  about 18 GiB. Some of its test accounts now let the app write. VM 104 only; nothing on production was touched.
+next: Unchanged: reserve VM 104's address in the router and pin it.
+
+## 31.12.2026 — OpenCode (iqaluit) — fast index tests on VM 104
+did: Built fast indexes in both restored data sets and repeated the feed and
+  Discover tests, plus a write test that deletes what it writes.
+state: Both stacks are stopped with their volumes kept; the volumes now hold the
+  index tables. VM 104 only; nothing on production was touched.
+next: Unchanged: reserve VM 104's address in the router and pin it.
+
+## 31.12.2026 — OpenCode (iqaluit) — Discover tests on VM 104
+did: Ran the Discover load tests against the two restored data sets.
+state: Both stacks are stopped again with their volumes kept. VM 104 only;
+  nothing on production was touched or checked.
+next: Unchanged: reserve VM 104's address in the router and pin it.
+
+## 31.12.2026 — OpenCode (iqaluit) — first feed tests on VM 104
+did:
+  - Copied the 20 GB synthetic million-account dataset from production MinIO to
+    VM 104 with 3-hour signed links, at up to 60 MB/s. All 11 checksums matched.
+    Nothing was written to production; the links were deleted afterwards.
+  - Restored it and a 10,000-account set on VM 104 and ran the feed tests.
+state: Both restored stacks are stopped, with their volumes kept. Production
+  returned 200 when checked during and after the work.
+next: Reserve VM 104's address in the router and pin it in the VM firewall.
+
+## 30.12.2026 — OpenCode (iqaluit) — created the research node, VM 104
+did:
+  - At operator request, created VM 104 (`web10-research`): 16 vCPUs, 32 GiB
+    RAM, 1 TiB thin disk, Debian 13 cloud image (checksum verified), key-only
+    SSH as `web10ops`, Docker, and a `dev` clone at `~/web10`.
+  - Put it on its own SSD. The drive with serial ending 800021 (the erased
+    insurance clone) had no signatures and 64 zero samples, so it became volume
+    group `research` and Proxmox storage `research-ssd`.
+  - Kept it out of production's way: CPU affinity and memory are bound to
+    socket 1, its CPU weight is half the default, and it does not autostart.
+  - Applied the VM 103 outbound firewall rules before first boot.
+state:
+  - From the guest and a container, fresh connections to the router, Proxmox
+    (IPv4 and IPv6), iDRAC, VM 102 and VM 103 all failed. DNS and public HTTPS
+    worked. VMs 102 and 103 stayed running; web10.app, its API and Social
+    returned 200 afterward.
+  - Guest kernel 6.12.123, `tls` module absent.
+  - Disk, 24 GiB fully written file, direct I/O: 168 MB/s write, 388 MB/s read,
+    24,406 random 4k reads/s, 5,974 random 4k writes/s.
+  - No web10 stack, dataset, credentials or public route on it.
+next: Its address is a DHCP lease. Reserve it in the router, then pin it in the
+  VM firewall. One SSD with no mirror or backup: copy results off the node.
+  Then run the rack baseline in the
+  [closeout](../knowledge-base/strategy/research-closeout-2026-12-11.md).
+
 ## 27.12.2026 — OpenCode (istanbul) — prod certificate renewal and nightly database backups
 did:
   - The certificate copied from the old box covered all prod and dev names,

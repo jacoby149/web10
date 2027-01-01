@@ -96,6 +96,19 @@ RAW_TABLES = frozenset(
         "node_config",
         "account_properties",
         "app_actions",
+        "index_entries",
+        "index_entries_by_doc",
+        "index_totals",
+        "index_stamps",
+        "index_declarations",
+        "index_state",
+        "index_ranks",
+        "index_rank_states",
+        "group_members_by_member",
+        "content_event_totals",
+        "index_texts",
+        "group_sizes",
+        "group_size_changes",
     }
 )
 
@@ -134,6 +147,7 @@ def _quote_group_ids(group_ids: list[str]) -> str:
     return ", ".join(quote_sql_string(g) for g in group_ids)
 
 
+_PLAIN_KEY = re.compile(r"[A-Za-z0-9_.:/@ -]+")
 _IDENT_SAFE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -148,8 +162,42 @@ def _quote_ident(name: str) -> str:
     return name if _IDENT_SAFE.match(name) and name.upper() not in ClickHouse.Tokenizer.KEYWORDS else f"`{name}`"
 
 
+def visibility_filters(mk: str, author: str, group: str, doc: str) -> str:
+    """The block, pause, hide and ban rules as one WHERE fragment over the given
+    columns. ``mk`` is the already quoted reader."""
+    return (
+        # user_blacklist: hide docs by authors the reader blocked (user-wide).
+        f"{author} NOT IN (SELECT user_key FROM (SELECT user_key, blocked_key, deleted, "
+        f"row_number() OVER (PARTITION BY user_key, blocked_key ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM user_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = {mk}) "
+        # group_blacklist: hide docs by authors the reader blocked in THIS group.
+        f"AND ({author}, {group}) NOT IN (SELECT user_key, group_id FROM (SELECT user_key, group_id, blocked_key, deleted, "
+        f"row_number() OVER (PARTITION BY user_key, group_id, blocked_key ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM group_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = {mk}) "
+        # user_group_sharing: hide docs by authors who paused sharing in THIS
+        # group (the author's own reads are exempt — "pause sharing without
+        # leaving").
+        f"AND NOT ({author} != {mk} AND ({author}, {group}) IN (SELECT user_key, group_id FROM (SELECT user_key, group_id, sharing_enabled, deleted, "
+        f"row_number() OVER (PARTITION BY user_key, group_id ORDER BY updated_at DESC) AS rn "
+        f"FROM user_group_sharing) WHERE rn = 1 AND deleted = 0 AND sharing_enabled = 0)) "
+        # group_hidden_docs: hide docs a moderator hid in THIS group.
+        f"AND ({doc}, {group}) NOT IN (SELECT doc_id, group_id FROM (SELECT group_id, doc_id, deleted, "
+        f"row_number() OVER (PARTITION BY group_id, doc_id ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM group_hidden_docs) WHERE rn = 1 AND deleted = 0) "
+        # banned_users (D59a): hide docs by node-banned users (service-agnostic).
+        f"AND {author} NOT IN (SELECT username FROM (SELECT username, deleted, "
+        f"row_number() OVER (PARTITION BY username ORDER BY updated_at DESC, deleted DESC) AS rn "
+        f"FROM banned_users) WHERE rn = 1 AND deleted = 0)"
+    )
+
+
 def _boundary_cte_sql(
-    service: str, readable_groups: list[str], member_key: str, document_ids: list[str] | None = None
+    service: str,
+    readable_groups: list[str],
+    member_key: str,
+    document_ids: list[str] | None = None,
+    author_keys: list[str] | None = None,
+    identities: list[tuple[str, str]] | None = None,
 ) -> str:
     """The body of the boundary CTE for ``service``: the service's docs,
     deduped (ReplacingMergeTree latest-row, not-deleted), joined to
@@ -194,6 +242,8 @@ def _boundary_cte_sql(
     # is still picked, and the delete never takes effect in the read.
     # Internal canonical lookups can narrow whole identity partitions, never
     # versions within them. IDs request a lookup, not permission to read it.
+    if identities is not None:
+        document_ids = [doc for _, doc in identities]
     exact_ids = ""
     if document_ids is not None:
         exact_ids = (
@@ -203,11 +253,31 @@ def _boundary_cte_sql(
             if document_ids
             else " AND 1 = 0"
         )
+    # author_key is the other identity partition key, and leads the sort order.
+    exact_authors, linked_docs = "", ""
+
+    # Hex keeps an unusual name intact through every parser it passes.
+    def key(value: str) -> str:
+        plain = _PLAIN_KEY.fullmatch(value)
+        return quote_sql_string(value) if plain else f"unhex('{value.encode('utf-8').hex()}')"
+
+    if identities:
+        # Whole pairs seek one place each; two lists would match every combination.
+        pairs = ", ".join(f"({key(author)}, {key(doc)})" for author, doc in sorted(set(identities)))
+        exact_authors = f" AND (author_key, doc_id) IN ({pairs})"
+    elif author_keys:
+        authors = ", ".join(key(a) for a in sorted(set(author_keys)))
+        exact_authors = f" AND author_key IN ({authors})"
+        if document_ids is None:
+            linked_docs = (
+                f" AND doc_id IN (SELECT doc_id FROM documents WHERE collection_name = {quote_sql_string(service)}"
+                f"{exact_authors})"
+            )
     dedup_docs = (
         f"SELECT {_CTE_COLUMNS} FROM ("
         f"SELECT {_CTE_COLUMNS}, deleted, "
         f"row_number() OVER (PARTITION BY doc_id, author_key ORDER BY updated_at DESC) AS rn "
-        f"FROM documents WHERE collection_name = {quote_sql_string(service)}{exact_ids}"
+        f"FROM documents WHERE collection_name = {quote_sql_string(service)}{exact_ids}{exact_authors}"
         f") WHERE rn = 1 AND deleted = 0"
     )
     # group_id is a partition key: remove whole unreadable histories before
@@ -217,7 +287,7 @@ def _boundary_cte_sql(
         "SELECT doc_id, group_id FROM ("
         "SELECT doc_id, group_id, deleted, "
         "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC) AS rn "
-        f"FROM doc_groups WHERE group_id IN ({_quote_group_ids(readable_groups)}){exact_ids}"
+        f"FROM doc_groups WHERE group_id IN ({_quote_group_ids(readable_groups)}){exact_ids}{linked_docs}"
         ") WHERE rn = 1 AND deleted = 0"
     )
     if not readable_groups:
@@ -245,30 +315,7 @@ def _boundary_cte_sql(
     #       unless d.author_key = reader (the author's own reads are exempt)
     #   group_hidden_docs: hd.doc_id = d.doc_id AND hd.group_id = dg.group_id
     #     → exclude (d.doc_id, dg.group_id) IN (doc_id, group_id)
-    filters = (
-        # user_blacklist: hide docs by authors the reader blocked (user-wide).
-        f"d.author_key NOT IN (SELECT user_key FROM (SELECT user_key, blocked_key, deleted, "
-        f"row_number() OVER (PARTITION BY user_key, blocked_key ORDER BY updated_at DESC, deleted DESC) AS rn "
-        f"FROM user_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = {mk}) "
-        # group_blacklist: hide docs by authors the reader blocked in THIS group.
-        f"AND (d.author_key, dg.group_id) NOT IN (SELECT user_key, group_id FROM (SELECT user_key, group_id, blocked_key, deleted, "
-        f"row_number() OVER (PARTITION BY user_key, group_id, blocked_key ORDER BY updated_at DESC, deleted DESC) AS rn "
-        f"FROM group_blacklist) WHERE rn = 1 AND deleted = 0 AND blocked_key = {mk}) "
-        # user_group_sharing: hide docs by authors who paused sharing in THIS
-        # group (the author's own reads are exempt — "pause sharing without
-        # leaving").
-        f"AND NOT (d.author_key != {mk} AND (d.author_key, dg.group_id) IN (SELECT user_key, group_id FROM (SELECT user_key, group_id, sharing_enabled, deleted, "
-        f"row_number() OVER (PARTITION BY user_key, group_id ORDER BY updated_at DESC) AS rn "
-        f"FROM user_group_sharing) WHERE rn = 1 AND deleted = 0 AND sharing_enabled = 0)) "
-        # group_hidden_docs: hide docs a moderator hid in THIS group.
-        f"AND (d.doc_id, dg.group_id) NOT IN (SELECT doc_id, group_id FROM (SELECT group_id, doc_id, deleted, "
-        f"row_number() OVER (PARTITION BY group_id, doc_id ORDER BY updated_at DESC, deleted DESC) AS rn "
-        f"FROM group_hidden_docs) WHERE rn = 1 AND deleted = 0) "
-        # banned_users (D59a): hide docs by node-banned users (service-agnostic).
-        f"AND d.author_key NOT IN (SELECT username FROM (SELECT username, deleted, "
-        f"row_number() OVER (PARTITION BY username ORDER BY updated_at DESC, deleted DESC) AS rn "
-        f"FROM banned_users) WHERE rn = 1 AND deleted = 0)"
-    )
+    filters = visibility_filters(mk, "d.author_key", "dg.group_id", "d.doc_id")
     return (
         f"SELECT d.doc_id, d.author_key, d.posted_by, d.body, d.ref_value, d.tags, "
         f"d.created_at, d.updated_at, d.ad_mode, d.ad_target, dg.group_id FROM ({dedup_docs}) d "
@@ -361,11 +408,67 @@ def _caller_cte_names(tree: exp.Expression) -> set[str]:
     return {cte.alias_or_name for cte in tree.find_all(exp.CTE) if cte.alias_or_name}
 
 
+_INDEX_CTE = "web10_index_"
+# A hint repeats its values, so long lists would eat the statement size limit.
+_MAX_HINT_BYTES = 32 * 1024
+
+
+def index_references(tree: exp.Expression) -> list[tuple[exp.Table, str, str]]:
+    """Every ``service.index`` table in a parsed query (fast indexes)."""
+    found = []
+    for table in tree.find_all(exp.Table):
+        if table.name and table.db and not table.catalog:
+            try:
+                found.append((table, canonical_service(table.db), table.name))
+            except ValueError as error:
+                raise UnsafeQueryError(str(error)) from error
+    return found
+
+
+def _identity_hints(tree: exp.Expression, reference: str) -> dict[str, list[str]]:
+    """Literal ``author_key`` / ``doc_id`` values that every row of a plain service
+    must match. Both are identity keys, so narrowing the input by them cannot
+    change which version of a document wins. Used once, at the top level of an
+    AND, over that one table: anything else gets no hint."""
+    tables = [t for t in tree.find_all(exp.Table) if t.name == reference and not t.db]
+    if len(tables) != 1:
+        return {}
+    select, source = tables[0].find_ancestor(exp.Select), tables[0].parent
+    if not isinstance(source, exp.From) or source.parent is not select or select.args.get("joins"):
+        return {}
+    where, hints = select.args.get("where"), {}
+    if where is None:
+        return {}
+    alias = tables[0].alias_or_name
+    for part in where.this.flatten() if isinstance(where.this, exp.And) else [where.this]:
+        part = part.unnest()
+        if isinstance(part, exp.EQ):
+            column, values = part.this, [part.expression]
+        elif isinstance(part, exp.In) and not part.args.get("query") and part.expressions:
+            column, values = part.this, part.expressions
+        else:
+            continue
+        if (
+            isinstance(column, exp.Column)
+            and column.name in ("author_key", "doc_id")
+            and column.table in ("", alias)
+            and all(isinstance(v, exp.Literal) and v.is_string for v in values)
+            and sum(len(v.this.encode("utf-8")) + 4 for v in values) <= _MAX_HINT_BYTES
+        ):
+            hints.setdefault(column.name, [v.this for v in values])
+    # ClickHouse lets an alias defined anywhere stand in for a column.
+    for node in tree.find_all(exp.Alias, exp.CTE):
+        if node.alias in hints and not (isinstance(node.this, exp.Column) and node.this.name == node.alias):
+            return {}
+    return hints
+
+
 def _validate(
     tree: exp.Expression,
     allowed: frozenset[str] | None,
     caller_ctes: set[str],
     group_meta: bool = False,
+    indexes: bool = False,
 ) -> set[str]:
     """Walk every table reference in the caller's query. Reject raw tables,
     table functions (empty name), ungranted services, and unknown tables.
@@ -385,6 +488,12 @@ def _validate(
     (``group_members``, ``group_contracts``) stay in ``RAW_TABLES`` and are
     rejected regardless of the flag: the wall extends, it does not weaken."""
     needed: set[str] = set()
+    if any(name.lower().startswith(_INDEX_CTE) for name in caller_ctes):
+        raise UnsafeQueryError(f"names starting with '{_INDEX_CTE}' are reserved")
+    indexed = {id(table): service for table, service, _ in index_references(tree)} if indexes else {}
+    for node in tree.walk():
+        if node.args.get("settings"):
+            raise UnsafeQueryError("SETTINGS clauses are not allowed")
     for table in tree.find_all(exp.Table):
         name = table.name
         if not name:
@@ -393,6 +502,11 @@ def _validate(
             raise UnsafeQueryError("table functions are not allowed")
         if name.lower() in RAW_TABLES:
             raise UnsafeQueryError(f"query references raw table '{name}'")
+        if id(table) in indexed:
+            # An index table is a view of its service: same grant, same groups.
+            if allowed is not None and indexed[id(table)] not in allowed:
+                raise UnsafeQueryError(f"query references unknown table '{table.db}.{name}'")
+            continue
         if table.db or table.catalog:
             raise UnsafeQueryError("database-qualified tables are not service references")
         if name == GROUP_META:
@@ -433,6 +547,7 @@ def query_services(
     user_sql: str,
     allowed_services: frozenset[str] | set[str] | None = None,
     group_meta: bool = False,
+    index_tables: set[tuple[str, str]] | None = None,
 ) -> set[str]:
     """Parse + validate a caller query and return the services it references.
 
@@ -450,6 +565,9 @@ def query_services(
     ``group_meta`` (QE-A): when True, the reserved name ``group_meta`` is
     recognized as an API-built CTE (not a service) and excluded from the
     returned set.
+
+    ``index_tables``: pass a set to allow ``service.index`` tables. The ones used
+    are added to it, and their services are returned like any other.
 
     Raises:
         UnsafeQueryError: the query is unsafe (raw table, table function,
@@ -474,9 +592,13 @@ def query_services(
 
     # 3. Validate every table reference; collect the services the query uses.
     caller_ctes = _caller_cte_names(tree)
-    needed = _validate(tree, allowed, caller_ctes, group_meta)
+    needed = _validate(tree, allowed, caller_ctes, group_meta, index_tables is not None)
     needed.discard(GROUP_META)
-    return {canonical_service(service) for service in needed}
+    services = {canonical_service(service) for service in needed}
+    if index_tables is not None:
+        index_tables.update((service, name) for _, service, name in index_references(tree))
+        services.update(service for service, _ in index_tables)
+    return services
 
 
 def _service_map(value):
@@ -497,6 +619,10 @@ def build_safe_query(
     max_limit: int | None = None,
     group_meta: tuple[list[str], list[str]] | None = None,
     document_ids_by_service: dict[str, list[str]] | None = None,
+    author_keys_by_service: dict[str, list[str]] | None = None,
+    identities_by_service: dict[str, list[tuple[str, str]]] | None = None,
+    index_sql: dict[tuple[str, str], str] | None = None,
+    scanned: set[str] | None = None,
 ) -> str:
     """Compile a caller's ClickHouse SELECT into a boundary-enforced query.
 
@@ -528,6 +654,11 @@ def build_safe_query(
             request field or grant. Narrow complete document/attachment history
             partitions before ranking. Omitted services retain the normal path;
             an explicitly empty ID list returns no rows for that service.
+        author_keys_by_service: the same internal restriction by author.
+        identities_by_service: the same by exact ``(author_key, doc_id)`` pairs.
+        index_sql: the API-built SQL for each ``(service, index table)`` the query
+            may use, already limited to the reader. Others are rejected.
+        scanned: filled with the plain services read without an identity hint.
 
     Returns:
         The final SQL — the boundary CTEs (API-built, group-filtered, with the
@@ -564,7 +695,17 @@ def build_safe_query(
 
     # 3. Validate every table reference; collect the tables the query uses.
     caller_ctes = _caller_cte_names(tree)
-    needed = _validate(tree, allowed, caller_ctes, group_meta is not None)
+    needed = _validate(tree, allowed, caller_ctes, group_meta is not None, index_sql is not None)
+    hints = {reference: _identity_hints(tree, reference) for reference in needed if reference != GROUP_META}
+    index_ctes: dict[tuple[str, str], str] = {}
+    for table, service, name in index_references(tree) if index_sql is not None else []:
+        if (service, name) not in index_sql:
+            raise UnsafeQueryError(f"query references unknown table '{service}.{name}'")
+        cte = index_ctes.setdefault((service, name), f"{_INDEX_CTE}{len(index_ctes)}")
+        if not table.alias:
+            table.set("alias", exp.TableAlias(this=exp.to_identifier(name)))
+        table.set("this", exp.to_identifier(cte))
+        table.set("db", None)
 
     # 4. Re-emit the (validated) caller query, then inject the boundary CTEs
     #    first so caller CTEs that reference a service resolve.
@@ -576,10 +717,19 @@ def build_safe_query(
     cte_defs = []
     for reference in sorted(s for s in needed if s != GROUP_META):
         service = canonical_service(reference)
+        hint = hints[reference]
+        document_ids = document_ids_by_service.get(service)
+        authors = (author_keys_by_service or {}).get(service)
+        document_ids = hint.get("doc_id") if document_ids is None else document_ids
+        authors = hint.get("author_key") if authors is None else authors
+        identities = (identities_by_service or {}).get(service)
+        if scanned is not None and document_ids is None and not authors and identities is None:
+            scanned.add(service)
         boundary = _boundary_cte_sql(
-            service, readable_groups_by_service.get(service, []), member_key, document_ids_by_service.get(service)
+            service, readable_groups_by_service.get(service, []), member_key, document_ids, authors, identities
         )
         cte_defs.append(f"{_quote_ident(reference)} AS ({boundary})")
+    cte_defs += [f"{cte} AS ({index_sql[table]})" for table, cte in index_ctes.items()]
     if GROUP_META in needed and group_meta is not None:
         readable_ids, candidate_ids = group_meta
         cte_defs.append(f"{GROUP_META} AS ({_group_meta_cte_sql(readable_ids, candidate_ids)})")

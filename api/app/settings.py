@@ -137,6 +137,10 @@ HLS_WORKER_CONCURRENCY = int(os.getenv("HLS_WORKER_CONCURRENCY", "1"))
 # budget within it; short clips/thumbnails keep a ten-minute maximum.
 HLS_FFMPEG_TIMEOUT = int(os.getenv("HLS_FFMPEG_TIMEOUT", "21600"))
 
+# Fast indexes: builds, repairs and sweeps run in the API process. Off leaves
+# every read on its original path until something else completes a build.
+INDEX_WORKER_ENABLED = os.getenv("INDEX_WORKER_ENABLED", "true").strip().lower() in ("1", "true", "yes")
+
 # Production read-gate algorithm; rollback never disables authorization.
 READABLE_RESOLUTION_MODE = os.getenv("READABLE_RESOLUTION_MODE", "batched").strip().lower()
 if READABLE_RESOLUTION_MODE not in ("batched", "per-group"):
@@ -169,7 +173,7 @@ if QUERY_EVAL_READABLE_MODE not in ("", "per-group", "batched"):
 for v in list(globals()):
     # Evaluation values above already parse their environment types. In
     # particular, the string "0" must not enable a policy-bypass flag.
-    if v in ("READABLE_RESOLUTION_MODE", "ADMIN_ACT_AS_ANYONE") or v.startswith(
+    if v in ("READABLE_RESOLUTION_MODE", "ADMIN_ACT_AS_ANYONE", "INDEX_WORKER_ENABLED") or v.startswith(
         ("QUERY_EVAL_", "MEDIA_DELIVERY_", "RESUMABLE_")
     ):
         continue

@@ -1,3 +1,4 @@
+import { indexed } from './indexed';
 import { getV3Client } from './v3';
 import { API_ORIGIN, gateFetchInit } from '../lib/origins';
 import {
@@ -280,12 +281,14 @@ export async function readRepostCounts(
   const w = getV3Client();
   const quoted = postIds.map((id) => `'${id.replace(/'/g, "''")}'`).join(', ');
   try {
-    const result = await w.query(
+    const result = await indexed('reposts', () => w.query(
+      `SELECT repost_of, count(DISTINCT doc_id) AS n FROM posts.by_repost WHERE repost_of IN (${quoted}) GROUP BY repost_of`, { groups },
+    ), () => w.query(
       "SELECT JSONExtractString(body, 'repost_of') AS repost_of, count(DISTINCT doc_id) AS n " +
         `FROM posts WHERE JSONExtractString(body, 'repost_of') IN (${quoted}) ` +
         "GROUP BY JSONExtractString(body, 'repost_of')",
       { groups },
-    );
+    ));
     for (const row of result.rows) {
       const ref = String(row.repost_of);
       if (ref) counts[ref] = Number(row.n) || 0;
@@ -403,11 +406,10 @@ export async function readMyPosts(opts?: { limit?: number; surface?: string }): 
     'ORDER BY toUnixTimestamp64Milli(p.created_at) DESC ' +
     `LIMIT ${limit}`;
   try {
-    const result = await w.query(sql, {
-      groups: myGroups,
-      ...(opts?.surface ? { surface: opts.surface, contentService: 'posts' } : {}),
-      prepare: { media: true, ads: true },
-    });
+    const scope = { groups: myGroups, ...(opts?.surface ? { surface: opts.surface, contentService: 'posts' } : {}) };
+    const result = await indexed('newest',
+      () => w.query(newestPostsSql(limit), { ...scope, prepare: { documents: true, media: true, ads: true } }),
+      () => w.query(sql, { ...scope, prepare: { media: true, ads: true } }));
     return dropAdPosts(result.rows.map((r) => fromV3DocToPost(r as unknown as V3Document)));
   } catch (e) {
     console.error('[social-feed] readMyPosts — query failed, falling back to group read:', e);
@@ -415,6 +417,11 @@ export async function readMyPosts(opts?: { limit?: number; surface?: string }): 
     return dropAdPosts(posts);
   }
 }
+
+/** The newest posts in these groups, without ads and products, looked up instead of searched for. */
+const newestPostsSql = (limit: number) =>
+  'SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id FROM posts.newest p ' +
+  `WHERE NOT has(p.tags, 'ad') AND NOT has(p.tags, 'product') ORDER BY p.newest_first LIMIT ${limit}`;
 
 /**
  * Read posts for a specific user's followers group.
@@ -435,10 +442,10 @@ export async function readUserPosts(username: string, optsOrProvider?: { limit?:
     `LIMIT ${limit}`;
   try {
     const w = getV3Client();
-    const result = await w.query(sql, {
-      groups: [followersGroupId(username)],
-      prepare: { media: true, ads: true },
-    });
+    const groups = [followersGroupId(username)];
+    const result = await indexed('newest',
+      () => w.query(newestPostsSql(limit), { groups, prepare: { documents: true, media: true, ads: true } }),
+      () => w.query(sql, { groups, prepare: { media: true, ads: true } }));
     return dropAdPosts(result.rows.map((r) => fromV3DocToPost(r as unknown as V3Document)));
   } catch (e) {
     console.error('[social-feed] readUserPosts — query failed, falling back to group read:', e);
@@ -494,9 +501,9 @@ export async function readUserPublicProfile(
   const escaped = username.replace(/'/g, "''");
   // The posts, author-filtered, scoped to [followers, discover]. The prepare
   // pass mints the rows (media + HLS + ads) — the feed's render-ready shape.
+  // It names the posts, and the node then fetches just those (`documents`).
   const postsSql =
-    'SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.posted_by AS posted_by, p.body AS body, p.tags AS tags, ' +
-    'p.created_at AS created_at, p.ref_value AS ref_value, p.ad_mode AS ad_mode, p.ad_target AS ad_target ' +
+    'SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id ' +
     `FROM posts p WHERE p.author_key = '${escaped}' ` +
     "AND NOT has(p.tags, 'ad') AND NOT has(p.tags, 'product') " +
     'ORDER BY toUnixTimestamp64Milli(p.created_at) DESC ' +
@@ -512,7 +519,7 @@ export async function readUserPublicProfile(
     // The D86 surface label + content service: when present, the node logs a
     // delivery impression per returned post (the query path's delivery capture)
     // — the profile surface's delivery, which gates the card's dwell signals.
-    w.query(postsSql, { groups, prepare: { media: true, ads: true }, ...(surface ? { surface, contentService: 'posts' } : {}) }),
+    w.query(postsSql, { groups, prepare: { documents: true, media: true, ads: true }, ...(surface ? { surface, contentService: 'posts' } : {}) }),
     w.query(faceSql, { groups, prepare: { face: { bodyField: 'body', mediaField: 'avatar_ref', urlField: 'avatar_url' } } }).catch(() => {
       console.warn('[profile] optional avatar read failed; retaining posts');
       return { rows: [] };

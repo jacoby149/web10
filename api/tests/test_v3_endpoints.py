@@ -1027,7 +1027,7 @@ class TestGroupDirectory:
             response = client.get("/v3/groups/directory?sort=newest&limit=2&offset=3")
             assert response.status_code == 200
             assert response.json()["sort"] == "newest"
-            read.assert_called_once_with(limit=2, offset=3, sort="newest")
+            read.assert_called_once_with(limit=2, offset=3, sort="newest", q="")
             for query in ["sort=updated_at", "limit=0", "limit=101", "offset=-1", "sort=popular%20DESC"]:
                 assert client.get(f"/v3/groups/directory?{query}").status_code == 400
 
@@ -1070,6 +1070,15 @@ class TestGroupByUser:
             resp = client.get("/v3/groups/by-user", params={"user": "alice", "tag": "web10-social-followers"})
         assert resp.status_code == 200
         m.assert_called_once_with("alice", tag="web10-social-followers", limit=50, offset=0)
+
+    def test_count_covers_every_page(self, client):
+        with (
+            patch("app.v3.services.clickhouse.get_user_public_groups", return_value=[]),
+            patch("app.v3.services.clickhouse.count_user_public_groups", return_value={"member": 240}) as m,
+        ):
+            resp = client.get("/v3/groups/by-user", params={"user": "api.localhost/alice", "tag": "t", "count": "true"})
+        assert resp.json()["roles"] == {"member": 240}
+        m.assert_called_once_with("alice", "t")
 
     def test_provider_username_form_normalizes_to_bare(self, client):
         """The documented ``provider/username`` form resolves to the same rows
@@ -1769,6 +1778,48 @@ class TestGroupMembersList:
         assert resp.status_code == 401
 
 
+class TestCountGroupMembers:
+    """Counts follow the member list's visibility: nothing a reader could not already list."""
+
+    def ask(self, client, body, roles=(), visibility=(), sizes=None, found=()):
+        with (
+            patch("app.v3.services.clickhouse.client") as db,
+            patch("app.v3.services.indexes.group_sizes", return_value=sizes or {}) as counted,
+        ):
+            answers = [roles] if body.get("token") else []
+            db.query.side_effect = [MagicMock(result_rows=list(rows)) for rows in (*answers, visibility, found)]
+            return client.post("/v3/groups/members/count", json=body), counted
+
+    def test_hidden_group_is_left_out_like_a_missing_one(self, client):
+        resp, counted = self.ask(
+            client,
+            {"group_ids": ["open", "secret", "none"]},
+            (),
+            [("open", "public"), ("secret", "hidden")],
+            {"open": (4, {"member": 3})},
+        )
+        assert resp.json() == {"groups": {"open": {"joined": {"member": 3}, "my_role": None, "matching": 0}}}
+        counted.assert_called_once_with(["open"])  # the hidden one is never counted
+
+    def test_member_sees_a_hidden_group(self, client, token):
+        resp, _ = self.ask(
+            client,
+            {"token": token, "group_ids": ["secret"], "members": ["bob"]},
+            [("secret", "member")],
+            [("secret", "hidden")],
+            {"secret": (2, {"member": 2})},
+            [("secret", "bob")],
+        )
+        assert resp.json()["groups"]["secret"] == {"joined": {"member": 2}, "my_role": "member", "matching": 1}
+
+    def test_bad_token_is_refused_not_read_as_anon(self, client):
+        assert self.ask(client, {"token": "junk", "group_ids": ["open"]})[0].status_code == 401
+
+    def test_limits(self, client):
+        for body in ({"group_ids": []}, {"group_ids": ["g"] * 101}, {"group_ids": ["g"], "members": ["m"] * 5001}):
+            assert self.ask(client, body)[0].status_code == 422
+
+
 # ---------------------------------------------------------------------------
 # Block in group
 # ---------------------------------------------------------------------------
@@ -1977,12 +2028,78 @@ class TestSetEmail:
 
 
 class TestVerifyPhone:
+    def test_verify_phone_rejects_wrong_code(self, client, token):
+        """A wrong verification code must NOT mark the user's phone verified."""
+        import app.exceptions as exceptions
+
+        with (
+            patch("app.v3.endpoints.account.ch.get_phone_number", return_value="+15551234567"),
+            patch("app.services.contact_delivery.check_code", side_effect=exceptions.WRONG_CODE) as check,
+            patch("app.v3.endpoints.account.ch.verify_phone") as vp,
+        ):
+            resp = client.post("/v3/verify-phone", json={"token": token, "code": "000000"})
+        assert resp.status_code == 401
+        check.assert_called_once_with("+15551234567", "000000")
+        vp.assert_not_called()
+
+    def test_verify_phone_requires_phone_number(self, client, token):
+        with (
+            patch("app.v3.endpoints.account.ch.get_phone_number", return_value=None),
+            patch("app.v3.endpoints.account.ch.verify_phone") as vp,
+        ):
+            resp = client.post("/v3/verify-phone", json={"token": token, "code": "123456"})
+        assert resp.status_code == 401
+        assert resp.json()["detail"] == "phone number missing"
+        vp.assert_not_called()
+
     def test_verify_phone(self, client, token):
-        resp = client.post(
-            "/v3/verify-phone",
-            json={"token": token, "code": "123456"},
-        )
+        with (
+            patch("app.v3.endpoints.account.ch.get_phone_number", return_value="+15551234567"),
+            patch("app.services.contact_delivery.check_code", return_value="sid-ok") as check,
+            patch("app.v3.endpoints.account.ch.verify_phone") as vp,
+        ):
+            resp = client.post("/v3/verify-phone", json={"token": token, "code": "123456"})
         assert resp.status_code == 200
+        assert resp.json() == {"phone_verified": True}
+        check.assert_called_once_with("+15551234567", "123456")
+        vp.assert_called_once()
+
+
+class TestVerifyEmail:
+    def test_verify_email_rejects_wrong_code(self, client, token):
+        """A wrong verification code must NOT mark the user's email verified."""
+        import app.exceptions as exceptions
+
+        with (
+            patch("app.v3.endpoints.account.ch.get_user_profile", return_value={"email": "a@b.com"}),
+            patch("app.services.contact_delivery.check_code", side_effect=exceptions.WRONG_CODE) as check,
+            patch("app.v3.endpoints.account.ch.verify_email") as ve,
+        ):
+            resp = client.post("/v3/verify-email", json={"token": token, "code": "000000"})
+        assert resp.status_code == 401
+        check.assert_called_once_with("a@b.com", "000000")
+        ve.assert_not_called()
+
+    def test_verify_email_requires_email(self, client, token):
+        with (
+            patch("app.v3.endpoints.account.ch.get_user_profile", return_value={"email": None}),
+            patch("app.v3.endpoints.account.ch.verify_email") as ve,
+        ):
+            resp = client.post("/v3/verify-email", json={"token": token, "code": "123456"})
+        assert resp.status_code == 401
+        ve.assert_not_called()
+
+    def test_verify_email(self, client, token):
+        with (
+            patch("app.v3.endpoints.account.ch.get_user_profile", return_value={"email": "a@b.com"}),
+            patch("app.services.contact_delivery.check_code", return_value="a@b.com") as check,
+            patch("app.v3.endpoints.account.ch.verify_email") as ve,
+        ):
+            resp = client.post("/v3/verify-email", json={"token": token, "code": "123456"})
+        assert resp.status_code == 200
+        assert resp.json() == {"email_verified": True}
+        check.assert_called_once_with("a@b.com", "123456")
+        ve.assert_called_once()
 
 
 class TestProfile:
@@ -2862,9 +2979,10 @@ class TestGroupModeration:
                         "hidden_at": "2026-01-02",
                         "author_key": "alice",
                         "body": {"text": "bad"},
+                        "service": "posts",
                     }
                 ],
-            ),
+            ) as mock_hidden,
         ):
             resp = client.post("/v3/groups/hidden", json={"token": token, "group_id": "g1"})
         assert resp.status_code == 200
@@ -2872,6 +2990,20 @@ class TestGroupModeration:
         assert hidden[0]["doc_id"] == "doc-1"
         assert hidden[0]["author_key"] == "alice"
         assert hidden[0]["body"]["text"] == "bad"
+        assert hidden[0]["service"] == "posts"
+        mock_hidden.assert_called_once_with("g1", service=None)
+
+    def test_hidden_list_filtered_by_service(self, client, token):
+        with (
+            patch("app.v3.endpoints.groups._require_moderation_any"),
+            patch("app.v3.services.clickhouse.get_hidden_docs", return_value=[]) as mock_hidden,
+        ):
+            resp = client.post(
+                "/v3/groups/hidden",
+                json={"token": token, "group_id": "g1", "service": "web10_ink_articles"},
+            )
+        assert resp.status_code == 200
+        mock_hidden.assert_called_once_with("g1", service="web10_ink_articles")
 
     def test_hide_requires_moderation(self, client, token):
         """The gate runs before the hide — a non-moderator never reaches it."""

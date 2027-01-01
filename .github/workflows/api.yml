@@ -52,3 +52,42 @@ jobs:
 
       - name: Protected media edge and Python interoperability
         run: node --test ../media-delivery/delivery.test.mjs tests/media_delivery_interop.test.mjs
+
+  indexes:
+    name: api (fast indexes on a real ClickHouse)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    services:
+      clickhouse:
+        image: ghcr.io/jacoby149/base-clickhouse:26.10.4.207
+        env:
+          CLICKHOUSE_DB: index_test
+          CLICKHOUSE_USER: web10
+          CLICKHOUSE_PASSWORD: web10
+        ports: ['8123:8123']
+        options: >-
+          --health-cmd "clickhouse-client --user web10 --password web10 --database index_test --query 'SELECT 1'"
+          --health-interval 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: api/uv.lock
+      - run: uv sync --frozen --extra test
+      - name: Random and simultaneous writes against a full recount
+        run: |
+          uv run python -m tests.indexes_clickhouse
+          curl -sf -u web10:web10 http://localhost:8123/ --data-binary 'CREATE DATABASE index_test_rankings'
+          CLICKHOUSE_DATABASE=index_test_rankings uv run python -m tests.rankings_clickhouse
+          curl -sf -u web10:web10 http://localhost:8123/ --data-binary 'CREATE DATABASE index_test_blocks'
+          CLICKHOUSE_DATABASE=index_test_blocks uv run python -m tests.table_blocks_clickhouse
+        env:
+          CLICKHOUSE_HOST: localhost
+          CLICKHOUSE_PORT: '8123'
+          CLICKHOUSE_DATABASE: index_test
+          CLICKHOUSE_USER: web10
+          CLICKHOUSE_PASSWORD: web10

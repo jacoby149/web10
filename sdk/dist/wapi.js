@@ -278,6 +278,7 @@
     function get(url, params) {
       return state.credentials ? authGet(url, params, state.credentials) : authGet(url, params);
     }
+    const indexMisses = new Map;
     async function v3Post(action, body) {
       const token = state.token ?? readTokenCookie();
       if (!token) {
@@ -637,12 +638,40 @@
           payload.prepare = opts.prepare;
         if (opts?.surface != null)
           payload.surface = opts.surface;
+        if (opts?.explain)
+          payload.explain = true;
         if (opts?.contentService != null)
           payload.content_service = opts.contentService;
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
         return state.credentials ? authPost(`${apiOrigin}/v3/query`, payload, state.credentials) : authPost(`${apiOrigin}/v3/query`, payload);
+      },
+      async declareIndexes(service, indexes) {
+        return (await v3Post("indexes/declare", { service, indexes })).indexes;
+      },
+      async listIndexes(service) {
+        return (await post(`${apiOrigin}/v3/indexes/list`, { service })).indexes;
+      },
+      async removeIndex(service, name) {
+        return (await v3Post("indexes/remove", { service, name })).indexes;
+      },
+      async nodeIndexStatus() {
+        return v3Post("indexes/status", {});
+      },
+      async indexed(name, fast, plain) {
+        if ((indexMisses.get(name) ?? 0) > Date.now())
+          return plain();
+        try {
+          return await fast();
+        } catch (error) {
+          const status = error instanceof Web10Error ? error.status : 0;
+          if (![403, 404, 409].includes(status))
+            throw error;
+          console.log("[wapi] index read unavailable, reading the plain way:", name, status);
+          indexMisses.set(name, Date.now() + 30000);
+          return plain();
+        }
       },
       async listPeopleDirectory(opts) {
         const payload = {};
@@ -652,6 +681,8 @@
           payload.offset = opts.offset;
         if (opts?.sort != null)
           payload.sort = opts.sort;
+        if (opts?.q)
+          payload.q = opts.q;
         const token = state.token ?? readTokenCookie();
         if (token)
           payload.token = token;
@@ -801,8 +832,18 @@
           user,
           tag: opts?.tag,
           limit: opts?.limit,
-          offset: opts?.offset
+          offset: opts?.offset,
+          ...opts?.count ? { count: "true" } : {}
         });
+      },
+      async countGroupMembers(groupIds, opts) {
+        const body = { group_ids: groupIds };
+        if (opts?.members?.length)
+          body.members = opts.members;
+        const token = state.token ?? readTokenCookie();
+        if (token)
+          body.token = token;
+        return (await post(`${apiOrigin}/v3/groups/members/count`, body)).groups;
       },
       async addGroupMember(groupId, memberKey, role) {
         return v3Post("groups/members/add", {

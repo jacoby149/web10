@@ -251,6 +251,16 @@ class TestDetachDocFromGroups:
             sql = mock_client.command.call_args[0][0]
             assert "doc_groups" in sql
 
+    def test_detach_writes_millisecond_monotonic_timestamp(self):
+        """A same-second detach must outrank an earlier millisecond attachment
+        (just like set_doc_attachment), never truncate to second-precision now()."""
+        with _patch_client() as mock_client:
+            ch.detach_doc_from_groups("doc-1")
+            sql = mock_client.command.call_args[0][0]
+            assert "now()" not in sql
+            assert "now64(3)" in sql
+            assert "INTERVAL 1 MILLISECOND" in sql
+
 
 class TestGetDocGroups:
     def test_get_groups(self):
@@ -1793,17 +1803,21 @@ class TestListDiscoverableGroups:
 
     def test_lists_discoverable(self):
         with _patch_client() as mock_client:
-            mock_client.query.return_value = _mock_result_rows(
-                [
-                    (
-                        "web10.app/groups/alice/jazz",
-                        "open",
-                        '[{"name": "member", "permissions": ["readAll"]}]',
-                        datetime(2026, 1, 1),
-                    ),
-                    ("web10.app/groups/bob/chess", "request", "[]", datetime(2026, 1, 2)),
-                ]
-            )
+            # The page's order comes from the first read, its contracts from the second.
+            mock_client.query.side_effect = [
+                _mock_result_rows([("web10.app/groups/alice/jazz",), ("web10.app/groups/bob/chess",)]),
+                _mock_result_rows(
+                    [
+                        ("web10.app/groups/bob/chess", "request", "[]", datetime(2026, 1, 2)),
+                        (
+                            "web10.app/groups/alice/jazz",
+                            "open",
+                            '[{"name": "member", "permissions": ["readAll"]}]',
+                            datetime(2026, 1, 1),
+                        ),
+                    ]
+                ),
+            ]
             result = ch.list_discoverable_groups()
             assert [g["group_id"] for g in result] == [
                 "web10.app/groups/alice/jazz",
@@ -1811,8 +1825,10 @@ class TestListDiscoverableGroups:
             ]
             assert result[0]["join_policy"] == "open"
             assert result[0]["roles"][0]["name"] == "member"
-            # the query filters on discoverable = 1
-            assert "discoverable = 1" in mock_client.query.call_args[0][0]
+            # both reads leave out a group that is no longer listed
+            picking, details = (call.args[0] for call in mock_client.query.call_args_list)
+            assert "argMax(discoverable, (updated_at, deleted)) = 1" in picking
+            assert "WHERE deleted = 0 AND discoverable = 1" in details
 
     def test_empty(self):
         with _patch_client() as mock_client:
@@ -1821,7 +1837,7 @@ class TestListDiscoverableGroups:
 
     def test_sorts_canonical_creation_or_current_membership_before_limit(self):
         for sort, order in [
-            ("newest", "gc.created_at DESC, gc.group_id"),
+            ("newest", "gc.made DESC, gc.group_id"),
             ("popular", "coalesce(mc.cnt, 0) DESC, gc.group_id"),
         ]:
             with _patch_client() as mock_client:
@@ -1829,12 +1845,11 @@ class TestListDiscoverableGroups:
                 ch.list_discoverable_groups(limit=2, offset=3, sort=sort)
                 sql, params = mock_client.query.call_args.args
                 assert f"ORDER BY {order} LIMIT" in sql
-                assert "WHERE rn = 1 AND deleted = 0 AND discoverable = 1" in sql
-                assert "ORDER BY updated_at DESC, deleted DESC" in sql
+                assert "argMax(deleted, (updated_at, deleted)) = 0" in sql
+                assert "argMax(created_at, (updated_at, deleted)) AS made" in sql
                 assert params == {"limit": 2, "offset": 3}
                 if sort == "popular":
-                    assert "PARTITION BY group_id, member_key" in sql
-                    assert ") WHERE deleted = 0 GROUP BY group_id" in sql
+                    assert "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0" in sql
 
 
 class TestMigrateDiscoverableDefaultFlip:
@@ -2086,6 +2101,7 @@ class TestGetHiddenDocs:
                         datetime(2026, 1, 2),
                         "alice",
                         '{"text":"bad post"}',
+                        "posts",
                     ),
                 ]
             )
@@ -2094,6 +2110,15 @@ class TestGetHiddenDocs:
             assert rows[0]["author_key"] == "alice"
             assert rows[0]["moderator_key"] == "admin1"
             assert rows[0]["body"]["text"] == "bad post"
+            assert rows[0]["service"] == "posts"
+
+    def test_filters_by_service(self):
+        with _patch_client() as mock_client:
+            mock_client.query.return_value = _mock_result_rows([])
+            ch.get_hidden_docs("g", service="web10_ink_articles")
+            sql, params = mock_client.query.call_args[0]
+            assert "AND d.collection_name = %(service)s" in sql
+            assert params == {"group_id": "g", "service": "web10_ink_articles"}
 
     def test_empty(self):
         with _patch_client() as mock_client:
@@ -2710,8 +2735,9 @@ class TestContentEventViewsForDocs:
             mock_client.query.return_value = _mock_result_rows([("p1", 50, 5)])
             ch.content_event_views_for_docs(["p1"], "posts", ["g1", "g2"])
             sql = mock_client.query.call_args[0][0]
-            # the I3 boundary: the doc must be in a readable group
-            assert "FROM doc_groups WHERE group_id IN" in sql
+            # the I3 boundary: the doc must currently be in a readable group
+            assert "FROM doc_groups WHERE doc_id IN (%(d0)s) AND group_id IN" in sql
+            assert "rn = 1 AND deleted = 0" in sql
             assert "deleted = 0" in sql
             params = mock_client.query.call_args[0][1]
             assert params["g0"] == "g1"

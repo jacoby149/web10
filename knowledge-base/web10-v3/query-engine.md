@@ -15,6 +15,9 @@ and rejects maximal payload decomposition. Their [canonical decision map](db/des
 does not claim a production migration. Earlier design alternatives remain
 labelled discussion, not a second description of the implemented SQL interface.
 
+**Making queries fast** is [fast indexes](indexes.md): tables such as `posts.newest`
+that any app can query here.
+
 How far do we let an app query the node? v2 let an app run any Mongo query
 inside a user's collection. v3 has one shared ClickHouse table and group-based
 authorization. This doc discusses how to restore v2's query power —

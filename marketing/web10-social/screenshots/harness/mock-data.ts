@@ -228,10 +228,16 @@ export async function countUserFollowing(): Promise<number> { return PEERS.lengt
 // D80: the real following/followers reads (the profile's clickable counts).
 // Seeded from the same peer set so the list screens render with content.
 export async function listUserFollowing(): Promise<unknown[]> {
-  return PEERS.map((p) => ({ username: p.username, provider: p.provider }));
+  return PEERS.map((p) => ({ username: p.username, provider: p.provider, role: 'member' }));
+}
+export async function resolvePersonCards(people: { username: string; provider: string }[]): Promise<unknown[]> {
+  return people.map((p, i) => ({
+    ...p, display_name: PEERS.find((peer) => peer.username === p.username)?.display_name ?? p.username,
+    followers_count: 12400 - i * 3100, mutuals: 0, is_following: i % 2 === 0,
+  }));
 }
 export async function listUserFollowers(): Promise<unknown[]> {
-  return PEERS.map((p) => ({ username: p.username, provider: p.provider }));
+  return PEERS.map((p) => ({ username: p.username, provider: p.provider, role: 'member' }));
 }
 export async function countUserFollowingReal(): Promise<number> { return PEERS.length; }
 export async function readUserPublicPosts(): Promise<unknown[]> { return PROFILE_POSTS; }
@@ -1193,10 +1199,11 @@ export async function readFeedEngagementCounts(postIds: string[]): Promise<{ lik
   const likes: Record<string, number> = {};
   const dislikes: Record<string, number> = {};
   const comments: Record<string, number> = {};
-  for (const p of FEED_POSTS) {
-    likes[p._id] = p.likes;
-    dislikes[p._id] = 0;
-    comments[p._id] = p.comments;
+  for (const p of [...FEED_POSTS, ...DISCOVER_POSTS]) {
+    const id = p._id as string;
+    likes[id] = (p.likes as number) || 0;
+    dislikes[id] = 0;
+    comments[id] = (p.comments as number) || 0;
   }
   return { likes, dislikes, comments };
 }

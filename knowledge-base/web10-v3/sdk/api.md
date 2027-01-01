@@ -559,12 +559,25 @@ const { rows } = await w.query(`
 
 `rows` is keyed by the query's column names (a `body` column comes back parsed, datetimes ISO-8601 UTC); `count` is the number of rows. Scope the read to specific groups with `w.query(sql, { groups: [...] })` (default: all the reader's groups). Spec'd in `query-engine.md` + `safe-query.md`.
 
+### Fast indexes (D131)
+
+`w.declareIndexes(service, { name: { by, sum? } })`, `w.listIndexes(service)`,
+`w.removeIndex(service, name)` and `w.indexed(name, fast, plain)`. Index tables are
+queried through `w.query` as `service.name` and `service.name_totals`. Add
+`explain: true` for `stats`. Contract: [fast indexes](../indexes.md).
+
+`w.declareIndexes(service, { name: { score, settings, inputs, groups, without? } })` keeps
+documents sorted by a formula the app writes. `powerMeanRanking(...)` builds one and its
+`key(...)` names a setting. Contract: [rankings](../rankings.md).
+
 ### The prepare pass — mint the rows in the same call (D73)
 
 `w.query(sql, { groups, prepare })` takes an optional `prepare` spec. After the SELECT, the API resolves media, attaches ads and resolves the author's face in the same API call. API -> ClickHouse authorization of input rows does not make arbitrary projected owner/body columns canonical. Canonical preparation checks and remaining face/ad acceptance limits are documented in [query-engine.md](../query-engine.md#the-prepare-pass-read--resolve); this paragraph does not upgrade those gates.
 
 ```ts
 type V3Prepare = {
+  documents?: true, // for index rows: add the current body, tags and dates,
+                  // checking access again; needs doc_id + author_key
   media?: true,   // presign the row's body.media_refs (author-scoped) + mint
                   // per-reader HLS sigs for transcoded video
   ads?:   true,   // attach the pinned ad (ad_mode/ad_target) + the node ad

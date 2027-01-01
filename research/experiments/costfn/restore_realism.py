@@ -1,6 +1,6 @@
 """Fresh research-node restore of validated derived Parquet; never V2 fallback.
 
-Run only on the approved DO host. Input is read-only, receipt hashes are explicit,
+Run only on the approved DO host, or on the rack research VM with --rack. Input is read-only, receipt hashes are explicit,
 and an existing project is refused. This is preparation, not pilot acceptance.
 """
 import argparse
@@ -80,11 +80,16 @@ def server_ready(compose, env):
     return process.startswith(b"clickhouse") and query(compose, env, "SELECT 1").strip() == "1"
 
 
-def restore(directory, validation, expected_id, expected_receipt_sha, project, port, receipt, *, engine='24.8.14.39'):
+def restore(directory, validation, expected_id, expected_receipt_sha, project, port, receipt, *, engine='24.8.14.39', rack=False):
     started = time.monotonic()
     receipt = Path(receipt).resolve()
     image = 'clickhouse/clickhouse-server:24.8.14.39@sha256:1ffa82edee000a42c09313bd9f1293d94c570aee74babc1b3ca9983a35fa597b'
-    if engine != '24.8.14.39':
+    if rack:
+        import rack_host
+        from engagement_modern import ENGINE, IMAGE
+        rack_host.require()
+        engine, image = ENGINE, IMAGE
+    elif engine != '24.8.14.39':
         from engagement_modern import ENGINE, IMAGE, admitted
         import arm_t
         if engine != ENGINE:
@@ -139,6 +144,10 @@ def restore(directory, validation, expected_id, expected_receipt_sha, project, p
         if table in ("group_contracts", "group_members") and int(query(compose, env,
                 f"SELECT count() FROM {table} WHERE group_id!='api.localhost/groups/web10/discover'")):
             raise ValueError("unexpected non-boot group data")
+    if rack:
+        # The frozen dataset's oldest events passed the node's one-year expiry in
+        # late December 2026. Keep all of them in this disposable copy.
+        query(compose, env, "ALTER TABLE content_events REMOVE TTL")
     imported = {}
     for table in TABLES:
         then = time.monotonic()
@@ -164,7 +173,7 @@ def restore(directory, validation, expected_id, expected_receipt_sha, project, p
     result = {"dataset_id": expected_id, "validation_sha256": expected_receipt_sha,
               "complete": True, "node_import_complete": True, "connected_correctness": False,
               "pilot_ready": False, "project": project, "api": base, "api_port": port,
-              "overlay": str(overlay), "counts_before": baseline, "imports": imported,
+              "overlay": str(overlay), "event_expiry_removed": rack, "counts_before": baseline, "imports": imported,
               "preparation_seconds": round(time.monotonic() - started, 3), "sources": provenance.sources(),
               "envelope": realism_runner.compose(project, port)["envelope"]}
     with receipt.open("x") as stream:
@@ -182,5 +191,6 @@ if __name__ == "__main__":
     p.add_argument("--project", required=True)
     p.add_argument("--port", type=int, default=6095)
     p.add_argument("--receipt", type=Path, required=True)
+    p.add_argument("--rack", action="store_true", help="rack research VM, on web10's current ClickHouse")
     a = p.parse_args()
-    restore(a.directory, a.validation, a.expected_id, a.validation_sha256, a.project, a.port, a.receipt)
+    restore(a.directory, a.validation, a.expected_id, a.validation_sha256, a.project, a.port, a.receipt, rack=a.rack)

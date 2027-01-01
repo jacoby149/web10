@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { createV3Client } from 'web10-npm'
+import { createV3Client } from 'web10-npm'
  *
  * const w = createV3Client({ apiOrigin: 'https://api.web10.app' })
  *
@@ -30,6 +30,8 @@
  * const groups = await w.getMyGroups()
  * ```
  */
+
+import type { V3RankingSpec } from './ranking'
 
 import { authPost, authGet, Web10Error } from './http'
 import { isPopupMessage, trackAuthPopup } from './popup'
@@ -534,6 +536,41 @@ export interface V3OauthClient {
 export interface V3QueryResult {
   rows: Record<string, unknown>[]
   count: number
+  /** Present with `explain: true`: what the node read, and how to read less. */
+  stats?: { rows_read: number; bytes_read: number; duration_ms: number; hints: string[] }
+}
+
+/** One index: up to two fields to look up by, and optionally a number to add up. */
+export interface V3KeyIndexSpec {
+  by: (string | { field: string; type: 'text' | 'number' })[]
+  sum?: string
+}
+
+/** A word index: up to four body fields whose words can be searched. */
+export interface V3WordIndexSpec {
+  text: string[]
+}
+
+export type V3IndexSpec = V3KeyIndexSpec | V3WordIndexSpec
+
+export interface V3BlockStatus {
+  status: 'old' | 'copying' | 'swapped' | 'done' | 'unknown'
+  rows_per_block: number
+}
+
+export interface V3NodeIndexStatus {
+  enabled: boolean
+  tables: Record<string, 'ready' | 'building' | 'pending' | 'unavailable'>
+  blocks: Record<string, V3BlockStatus>
+}
+
+export interface V3Index extends Partial<V3KeyIndexSpec>, Partial<V3WordIndexSpec> {
+  name: string
+  /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
+  knobs?: string[]
+  settings?: number
+  status: 'ready' | 'building'
+  builtin: boolean
 }
 
 // The prepare pass (D73): which post-query minting passes the engine runs on
@@ -553,6 +590,12 @@ export interface V3PrepareFace {
 }
 
 export interface V3Prepare {
+  /**
+   * Add each row's current body, tags and dates, checking access again. For rows
+   * picked from an index; each needs `doc_id` and `author_key`. A row whose
+   * document is gone or no longer readable is dropped.
+   */
+  documents?: boolean
   /** Presign `body.media_refs` (author-scoped) + mint per-reader HLS sigs. */
   media?: boolean
   /** Attach the pinned ad (`ad_mode`/`ad_target`) + the node ad. */
@@ -683,6 +726,16 @@ export interface V3UserGroupsPage {
   groups: V3UserGroupMembership[]
   limit: number
   offset: number
+  /** With `count`: how many groups there are over every page, by role. */
+  roles?: Record<string, number>
+}
+
+export interface V3GroupCount {
+  /** People by role, without the group's creator and the `anyone` style rows. */
+  joined: Record<string, number>
+  my_role: string | null
+  /** How many of the given `members` are in the group. */
+  matching: number
 }
 
 // ── Access health (verifyAccess) ────────────────────────────────────────────
@@ -759,6 +812,8 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
   function get<T>(url: string, params?: Record<string, unknown>): Promise<T> {
     return state.credentials ? authGet<T>(url, params, state.credentials) : authGet<T>(url, params)
   }
+
+  const indexMisses = new Map<string, number>()
 
   async function v3Post<T>(action: string, body: V3Body): Promise<T> {
     // Read token from state, falling back to the cookie. authListen sets the
@@ -1362,7 +1417,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       * `, { withGroupMeta: true })
       * ```
       */
-    async query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string }): Promise<V3QueryResult> {
+    async query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string; explain?: boolean }): Promise<V3QueryResult> {
       const payload: Record<string, unknown> = { sql }
       if (opts?.groups) payload.groups = opts.groups
       if (opts?.withGroupMeta) payload.withGroupMeta = true
@@ -1374,6 +1429,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       // path's delivery capture — the feed-as-query, D73). The app declares the
       // content service it's showing (the feed's `posts`).
       if (opts?.surface != null) payload.surface = opts.surface
+      if (opts?.explain) payload.explain = true
       if (opts?.contentService != null) payload.content_service = opts.contentService
       // Anon-capable (like the read endpoint): the token rides along when
       // present, but a missing token reads as the node's anon member.
@@ -1385,17 +1441,65 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
     },
 
     /**
+     * Add indexes to a service, so lookups and totals stay fast on a big node.
+     * Safe to repeat. Needs the node's admin; others can use `listIndexes`.
+     *
+     * ```ts
+     * await w.declareIndexes('reviews', { by_product: { by: ['product_id'], sum: 'stars' } })
+     * await w.query('SELECT product_id, total / n AS stars FROM reviews.by_product_totals')
+     * ```
+     */
+    async declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]> {
+      return (await v3Post<{ indexes: V3Index[] }>('indexes/declare', { service, indexes })).indexes
+    },
+
+    /** A service's indexes, including the ones every service has, and their status. */
+    async listIndexes(service: string): Promise<V3Index[]> {
+      return (await post<{ indexes: V3Index[] }>(`${apiOrigin}/v3/indexes/list`, { service })).indexes
+    },
+
+    /** Remove a declared index. Documents are untouched. Needs the node's admin. */
+    async removeIndex(service: string, name: string): Promise<V3Index[]> {
+      return (await v3Post<{ indexes: V3Index[] }>('indexes/remove', { service, name })).indexes
+    },
+
+    /** Built-in fast tables and read-block layout status. Needs the node's admin. */
+    async nodeIndexStatus(): Promise<V3NodeIndexStatus> {
+      return v3Post<V3NodeIndexStatus>('indexes/status', {})
+    },
+
+    /**
+     * Read through an index, or the plain way when this node cannot yet: an older
+     * node, an index nobody declared, or one still building. A miss is remembered
+     * for 30 seconds under `name`, so an app does not ask twice for every read.
+     */
+    async indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T> {
+      if ((indexMisses.get(name) ?? 0) > Date.now()) return plain()
+      try {
+        return await fast()
+      } catch (error) {
+        const status = error instanceof Web10Error ? error.status : 0
+        if (![403, 404, 409].includes(status)) throw error
+        console.log('[wapi] index read unavailable, reading the plain way:', name, status)
+        indexMisses.set(name, Date.now() + 30_000)
+        return plain()
+      }
+    },
+
+    /**
      * The public people directory (D0, discover-reorg): a paged,
      * follower-ranked list of users whose profile face the reader can read.
      * Anon-capable (like `query` / `read`): the token rides along when present,
      * but a missing token reads as the node's anon member (the public subset).
      * A signed-in reader sees more (their follows + the public subset).
      */
-    async listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest' }): Promise<V3PeoplePage> {
+    async listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest'; q?: string }): Promise<V3PeoplePage> {
       const payload: Record<string, unknown> = {}
       if (opts?.limit != null) payload.limit = opts.limit
       if (opts?.offset != null) payload.offset = opts.offset
       if (opts?.sort != null) payload.sort = opts.sort
+      // Part of a handle or display name. An older node ignores it, so filter the page too.
+      if (opts?.q) payload.q = opts.q
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
       return post<V3PeoplePage>(`${apiOrigin}/v3/users/directory`, payload)
@@ -1626,14 +1730,28 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
      */
     async byUserGroups(
       user: string,
-      opts?: { tag?: string; limit?: number; offset?: number },
+      opts?: { tag?: string; limit?: number; offset?: number; count?: boolean },
     ): Promise<V3UserGroupsPage> {
       return get<V3UserGroupsPage>(`${apiOrigin}/v3/groups/by-user`, {
         user,
         tag: opts?.tag,
         limit: opts?.limit,
         offset: opts?.offset,
+        ...(opts?.count ? { count: 'true' } : {}),
       })
+    },
+
+    /**
+     * Member counts for up to 100 groups in one request, with the reader's own role in
+     * each. `members` also asks how many of those people are in each group. A group whose
+     * members the reader may not list is missing from the answer.
+     */
+    async countGroupMembers(groupIds: string[], opts?: { members?: string[] }): Promise<Record<string, V3GroupCount>> {
+      const body: Record<string, unknown> = { group_ids: groupIds }
+      if (opts?.members?.length) body.members = opts.members
+      const token = state.token ?? readTokenCookie()
+      if (token) body.token = token
+      return (await post<{ groups: Record<string, V3GroupCount> }>(`${apiOrigin}/v3/groups/members/count`, body)).groups
     },
 
     async addGroupMember(
@@ -1985,8 +2103,13 @@ export interface V3Client {
   contentAnalytics(opts: { service: string; windowDays?: number }): Promise<{ rows: V3ContentEventRow[]; count: number }>
   contentViews(opts: { service: string; docIds: string[]; groups: string[] }): Promise<Record<string, { impressions: number; reach: number }>>
   readById(docId: string, collection: string, opts?: { surface?: string }): Promise<V3Document>
-  query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string }): Promise<V3QueryResult>
-  listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest' }): Promise<V3PeoplePage>
+  query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string; explain?: boolean }): Promise<V3QueryResult>
+  declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]>
+  listIndexes(service: string): Promise<V3Index[]>
+  removeIndex(service: string, name: string): Promise<V3Index[]>
+  nodeIndexStatus(): Promise<V3NodeIndexStatus>
+  indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>
+  listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest'; q?: string }): Promise<V3PeoplePage>
   update(docId: string, body: Record<string, unknown>, opts?: { groups?: string[]; ad_preference?: V3AdPreference; author_as?: string }): Promise<V3Document>
   delete(docId: string, opts?: { author_as?: string }): Promise<{ doc_id: string; status: string }>
 
@@ -2018,7 +2141,8 @@ export interface V3Client {
   requestJoin(groupId: string): Promise<{ group_id: string; status: string }>
   leaveGroup(groupId: string, opts?: { author_as?: string }): Promise<V3GroupMember>
   getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<V3GroupMember[]>
-  byUserGroups(user: string, opts?: { tag?: string; limit?: number; offset?: number }): Promise<V3UserGroupsPage>
+  byUserGroups(user: string, opts?: { tag?: string; limit?: number; offset?: number; count?: boolean }): Promise<V3UserGroupsPage>
+  countGroupMembers(groupIds: string[], opts?: { members?: string[] }): Promise<Record<string, V3GroupCount>>
   addGroupMember(groupId: string, memberKey: string, role: string): Promise<V3GroupMember>
   removeGroupMember(groupId: string, memberKey: string): Promise<V3GroupMember>
   inviteMember(groupId: string, memberKey: string, role: string): Promise<V3InviteResponse>

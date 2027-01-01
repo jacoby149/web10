@@ -515,6 +515,13 @@ export default function UserProfileScreen({ username, provider: requestedProvide
         // listMedia is owner-scoped), so anon + non-followers saw no posts and
         // no profile picture. The query engine is anon-capable, author-scoped,
         // and returns the posts with media resolved inline + the face URLs.
+        // None of these needs the others, so they all start now.
+        const collectionsRead = readUserPublicCollections(username, provider).catch((e) => {
+          console.error('[social] loadData — readUserPublicCollections failed:', e);
+          return null;
+        });
+        const followersRead = countFollowers(username, provider).catch(() => null);
+        const followingRead = countUserFollowingReal(username, provider).catch(() => null);
         const [p, fr, pub] = await Promise.all([
           readUserProfile(username, provider).catch(() => null),
           readFollow(username, provider).catch(() => null),
@@ -534,10 +541,7 @@ export default function UserProfileScreen({ username, provider: requestedProvide
         // membership_visibility='public' groups, so a private collection never
         // surfaces. Isolated: a failure degrades the tab to absent, never the
         // profile.
-        const loadedCollections = await readUserPublicCollections(username, provider).catch((e) => {
-          console.error('[social] loadData — readUserPublicCollections failed:', e);
-          return null;
-        });
+        const loadedCollections = await collectionsRead;
         if (!current()) return;
         setCollections(loadedCollections);
         // The pinned gap (profile-pins.md): the owner's public pins not on the
@@ -571,21 +575,15 @@ export default function UserProfileScreen({ username, provider: requestedProvide
         setMediaMap(mediaMapInit);
 
         // Follower count from the public ledger (per-user, never the viewer's)
-        try {
-          fCount = await countFollowers(username, provider);
-        } catch {
-          // Ledger unavailable — fCount stays null (hide tile)
-        }
+        fCount = await followersRead; // null = ledger unavailable → hide the tile
         if (!current()) return;
 
         // Following count from the public ledger (per-user, never the viewer's).
         // D80: the REAL following read (who X follows) — the old
         // `countUserFollowing` miscounted X's followers, not who X follows.
-        try {
-          fc = await countUserFollowingReal(username, provider);
-        } catch {
-          if (current()) setFollowingCountError(true);
-        }
+        const followed = await followingRead;
+        if (followed !== null) fc = followed;
+        else if (current()) setFollowingCountError(true);
       }
 
       if (!current()) return;

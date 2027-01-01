@@ -1,0 +1,178 @@
+{
+  "feed": [
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id, (0) AS score FROM posts.newest p WHERE NOT has(p.tags, 'ad') AND NOT has(p.tags, 'product') ORDER BY p.newest_first LIMIT 21",
+        "groups": [
+          "api.localhost/groups/users/__FOLLOWED__/followers"
+        ],
+        "prepare": {
+          "documents": true,
+          "media": true,
+          "ads": true
+        },
+        "surface": "feed",
+        "content_service": "posts",
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__AUTHOR_0__', '__AUTHOR_1__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__AUTHOR_0__/followers",
+          "api.localhost/groups/users/__AUTHOR_1__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "avatar_ref",
+            "urlField": "avatar_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT ref_value, type, sum(n) AS n FROM reactions.by_target_totals WHERE ref_value IN ('__POST_0__', '__POST_1__') GROUP BY ref_value, type",
+        "groups": [
+          "api.localhost/groups/users/__FOLLOWED__/followers",
+          "api.localhost/groups/web10/discover"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT post_id, sum(n) AS n FROM comments.by_post_totals WHERE post_id IN ('__POST_0__', '__POST_1__') GROUP BY post_id",
+        "groups": [
+          "api.localhost/groups/users/__FOLLOWED__/followers",
+          "api.localhost/groups/web10/discover"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/contentViews",
+      "payload": {
+        "service": "posts",
+        "doc_ids": [
+          "__POST_0__",
+          "__POST_1__"
+        ],
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "token": "__TOKEN__"
+      }
+    }
+  ],
+  "discover": [
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT doc_id, author_key, group_id, max(score) AS best FROM (SELECT doc_id, author_key, group_id, newest_first, -rank / 1000000000 - 2 * toUnixTimestamp64Milli(now64(3)) / 86400000 AS score FROM (SELECT doc_id, author_key, group_id, newest_first, rank FROM posts.hot WHERE knobs = '{\"comments_weight\":0.4,\"freshness\":2,\"likes_weight\":0.6}' ORDER BY rank LIMIT 50) UNION ALL SELECT doc_id, author_key, group_id, newest_first, -rank / 1000000000 + -5.991464547107982 AS score FROM (SELECT doc_id, author_key, group_id, newest_first, rank FROM posts.hot WHERE knobs = '{\"comments_weight\":0.4,\"freshness\":0,\"likes_weight\":0.6}' ORDER BY rank LIMIT 50)) GROUP BY doc_id, author_key, group_id, newest_first ORDER BY best DESC, newest_first LIMIT 50",
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "prepare": {
+          "documents": true,
+          "media": true,
+          "ads": true
+        },
+        "surface": "discover",
+        "content_service": "posts",
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT author_key AS author_key, body AS body FROM profile WHERE author_key IN ('__AUTHOR_0__', '__AUTHOR_1__') QUALIFY row_number() OVER (PARTITION BY author_key ORDER BY created_at DESC) = 1",
+        "groups": [
+          "api.localhost/groups/users/__AUTHOR_0__/followers",
+          "api.localhost/groups/users/__AUTHOR_1__/followers"
+        ],
+        "prepare": {
+          "face": {
+            "bodyField": "body",
+            "mediaField": "avatar_ref",
+            "urlField": "avatar_url"
+          }
+        },
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT ref_value, type, sum(n) AS n FROM reactions.by_target_totals WHERE ref_value IN ('__POST_0__', '__POST_1__') GROUP BY ref_value, type",
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT post_id, sum(n) AS n FROM comments.by_post_totals WHERE post_id IN ('__POST_0__', '__POST_1__') GROUP BY post_id",
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT DISTINCT author_key, ref_value, JSONExtractString(body, 'type') AS type FROM reactions WHERE author_key IN ('__READER__', 'api.localhost/__READER__', 'api.localhost/users/__READER__') AND ref_value IN ('__POST_0__', '__POST_1__')",
+        "groups": [
+          "api.localhost/groups/web10/discover",
+          "api.localhost/groups/users/__READER__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT DISTINCT author_key, JSONExtractString(body, 'repost_of') AS repost_of FROM posts WHERE author_key IN ('__READER__', 'api.localhost/__READER__', 'api.localhost/users/__READER__') AND JSONExtractString(body, 'repost_of') IN ('__POST_0__', '__POST_1__')",
+        "groups": [
+          "api.localhost/groups/web10/discover",
+          "api.localhost/groups/users/__READER__/followers"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/query",
+      "payload": {
+        "sql": "SELECT repost_of, count(DISTINCT doc_id) AS n FROM posts.by_repost WHERE repost_of IN ('__POST_0__', '__POST_1__') GROUP BY repost_of",
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "token": "__TOKEN__"
+      }
+    },
+    {
+      "path": "/v3/contentViews",
+      "payload": {
+        "service": "posts",
+        "doc_ids": [
+          "__POST_0__",
+          "__POST_1__"
+        ],
+        "groups": [
+          "api.localhost/groups/web10/discover"
+        ],
+        "token": "__TOKEN__"
+      }
+    }
+  ]
+}
