@@ -8,7 +8,7 @@ const K_COMMENTS = 0.5;
 const K_REPOSTS = 0.3;
 
 function saturate(value: number, k: number): number {
-  return value / (1 + value);
+  return (k * value) / (1 + k * value);
 }
 
 function normalizeRecency(ageMs: number, halfLifeMs: number): number {

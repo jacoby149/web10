@@ -1,3 +1,13 @@
+6.106.0 || 31.12.2026
+feat(node,sdk,social): **rankings: any app can keep documents sorted by its own formula** (D132, [contract](../web10-v3/rankings.md)).
+- **The app writes the formula, the node only sorts.** Scores never use the current time, so a stored order holds still. `powerMeanRanking` in the library builds a tunable mixer.
+- **Social's Discover board** reads a ready list for each of its knob positions instead of scoring every post.
+- **The order is the same as before.** Two lists merged give it exactly.
+- **View counts come from kept totals** instead of every view event. Reach is within about 1% for posts with many readers.
+- **1,000,000 accounts, 16 vCPUs:** a Discover load went from 1.4 s to about 0.75 s, and holds 6/s instead of 1/s. Feeds, Discover, likes and posts at the same time were all correct. [Results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
+- **Cost:** about 18 GiB at a million accounts. The first build took 20 minutes.
+- A ranking has at most 1,024 knob settings. Not deployed.
+
 6.105.0 || 31.12.2026
 feat(node,sdk,social): **fast indexes any web10 app can use** (D131, [contract](../web10-v3/indexes.md)).
 - **For developers:** every service gets `newest`, `tagged` and `linked` tables in `w.query`. A node admin can add keys and totals with `w.declareIndexes`. `prepare.documents` fetches the winners and `explain` shows what a query read.

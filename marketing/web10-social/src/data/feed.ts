@@ -5,7 +5,7 @@ import { getActingAuthor, actingPostGroups } from './actingIdentity';
 import { fromV3DocToPost, fromV3DocToProfile, fromV3FeedPost, extractUsername, mediaRefId, dropAdPosts, type PostRecord, type ResolvedMediaRef } from './types';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
 import { resolveMediaRefs, resolvePostAuthors } from './posts';
-import { indexed, readOwnMarks, readPostTotals, sqlList } from './indexed';
+import { boardSql, indexed, readOwnMarks, readPostTotals, sqlList } from './indexed';
 import type { MediaRecord } from './types';
 import { knobStateToSort } from '@/lib/powerMean';
 import { musicTrackFromPost, type ListeningTag, type MusicTrack } from './musicTrack';
@@ -59,7 +59,16 @@ export async function readDiscoverFeed(
       // these deliveries.
       ...(surface ? { surface } : {}),
     });
-    const docs = sort ? await indexed('board', ranked, read) : await read();
+    // Every knob position is already sorted. A tag is not, so it is scored on the spot.
+    const sorted = async () => {
+      const { rows } = await w.query(
+        boardSql(sort!, limit, offset),
+        { groups: [getDiscoverGroupId()], prepare: { documents: true, media: true, ads: true }, ...(surface ? { surface, contentService: 'posts' } : {}) },
+      );
+      return rows as unknown as import('./v3').V3Document[];
+    };
+    const scored = () => indexed('board', ranked, read);
+    const docs = !sort ? await read() : tags?.length ? await scored() : await indexed('hot', sorted, scored);
     const posts = docs.map(fromV3DocToPost);
     // Without a server sort, keep the chronological default (newest first).
     // With a server sort the node already returned pre-sorted results —

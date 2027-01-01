@@ -22,7 +22,7 @@ function record() {
     if (path === '/v3/groups/list') return Response.json([{ group_id: `${NODE}/groups/users/__FOLLOWED__/followers` }]);
     if (path.startsWith('/v3/apps/')) return Response.json({}); // the library's own visit ping
     sent.push({ path, payload: { ...payload, token: '__TOKEN__' } });
-    const page = /FROM posts\.newest/.test(payload.sql ?? '');
+    const page = /FROM posts\.(newest|hot)/.test(payload.sql ?? '');
     const rows = page ? [0, 1].map((n) => ({ doc_id: `__POST_${n}__`, author_key: `__AUTHOR_${n}__`, group_id: 'g', body: {}, tags: [], created_at: '2026-01-01T00:00:00Z' })) : [];
     return Response.json(path === '/v3/query' ? { rows, count: rows.length } : {});
   });

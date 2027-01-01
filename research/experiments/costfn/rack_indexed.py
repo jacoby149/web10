@@ -21,7 +21,7 @@ from smoke_realism import literals, timestamp_ms
 
 WIRE = Path(__file__).resolve().parent / "evidence/social-indexed-wire-v1.json"
 INDEXES = {"reactions": {"by_target": {"by": ["ref_value", "type"]}}, "comments": {"by_post": {"by": ["post_id"]}},
-           "posts": {"by_repost": {"by": ["repost_of"]}}}
+           "posts": {"by_repost": {"by": ["repost_of"]}}}  # and Social's ranking, posts.hot
 
 
 def fill(request, reader, token, groups, rows):
@@ -69,7 +69,9 @@ def check_views(answers, before, after):
             for doc in after:
                 for field in ("impressions", "reach"):
                     low, high = (int(v.get(doc, {}).get(field, 0)) for v in (before, after))
-                    if doc in answer and not low <= answer[doc][field] <= high:
+                    # Kept totals may round the number of distinct readers.
+                    slack = 0.02 if field == "reach" else 0
+                    if doc in answer and not low * (1 - slack) <= answer[doc][field] <= high * (1 + slack):
                         raise ValueError("views outside the observed range")
 
 
@@ -202,8 +204,8 @@ async def measure(args):
     stack = feed.Stack(receipt, chosen, args.workers)
     stack.boot()
     state = {r["name"]: r["value"] for r in stack.sql("SELECT name, argMax(value, updated_at) AS value FROM index_state GROUP BY name")}
-    waiting = [k for k, v in state.items() if (k in ("builtin", "memberships") or k.startswith("index:")) and v != "ready"]
-    if waiting or not {"builtin", "memberships"} <= state.keys():
+    waiting = [k for k, v in state.items() if (k in ("builtin", "memberships", "event_totals") or k.startswith("index:")) and v not in ("ready", "removed", "cleared")]
+    if waiting or not {"builtin", "memberships", "event_totals"} <= state.keys():
         raise ValueError(f"indexes are not ready: {waiting}")
     sizes = [args.serial, *(round(rate * args.seconds) for rate in args.rates)]
     pool, phases = manifest["readers"][1:], []

@@ -5233,8 +5233,13 @@ def content_event_views_for_docs(doc_ids: list[str], service: str, group_ids: li
     service (the ``doc_groups`` join), so a reader only sees the metrics for
     docs they can read. The counts themselves are global — the group filter
     limits WHICH docs the reader can query, not the count. No window filter:
-    the on-surface number is a lifetime count (bounded by the table's 1-year
-    TTL). A doc with no events is absent (the caller treats absent as 0)."""
+    the on-surface number is a lifetime count. A doc with no events is absent
+    (the caller treats absent as 0).
+
+    Kept totals answer this once they are built. Reach is then exact for small
+    documents and within about 1% for large ones."""
+    from app.v3.services import indexes
+
     if not doc_ids or not group_ids:
         return {}
     unique = list(dict.fromkeys(doc_ids))
@@ -5242,11 +5247,12 @@ def content_event_views_for_docs(doc_ids: list[str], service: str, group_ids: li
     group_placeholders = ", ".join(f"%(g{i})s" for i in range(len(group_ids)))
     params = {f"d{i}": d for i, d in enumerate(unique)}
     params.update({f"g{i}": g for i, g in enumerate(group_ids)})
+    kept = indexes.ready("event_totals")
     result = client.query(
         f"SELECT e.doc_id, "
-        f"count() AS impressions, "
-        f"countDistinct(e.reader_key) AS reach "
-        f"FROM content_events e "
+        f"{'sum(e.n)' if kept else 'count()'} AS impressions, "
+        f"{'uniqCombined64Merge(e.readers)' if kept else 'countDistinct(e.reader_key)'} AS reach "
+        f"FROM {'content_event_totals' if kept else 'content_events'} e "
         f"WHERE e.service = %(svc)s "
         f"AND e.event_type = 'delivery' "
         f"AND e.doc_id IN ({placeholders}) "

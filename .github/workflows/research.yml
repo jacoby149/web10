@@ -68,6 +68,7 @@ jobs:
           python rack_feed.test.py
           python rack_discover.test.py
           python rack_indexed.test.py
+          python rack_mixed.test.py
       - name: Check DAU ingress over a loopback HTTP socket
         working-directory: research/experiments/costfn
         run: python dau_ingress.test.py

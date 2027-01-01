@@ -79,7 +79,10 @@ jobs:
           cache-dependency-glob: api/uv.lock
       - run: uv sync --frozen --extra test
       - name: Random and simultaneous writes against a full recount
-        run: uv run python -m tests.indexes_clickhouse
+        run: |
+          uv run python -m tests.indexes_clickhouse
+          curl -sf -u web10:web10 http://localhost:8123/ --data-binary 'CREATE DATABASE index_test_rankings'
+          CLICKHOUSE_DATABASE=index_test_rankings uv run python -m tests.rankings_clickhouse
         env:
           CLICKHOUSE_HOST: localhost
           CLICKHOUSE_PORT: '8123'

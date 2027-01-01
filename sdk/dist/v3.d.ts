@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { createV3Client } from 'web10-npm'
+import { createV3Client } from 'web10-npm'
  *
  * const w = createV3Client({ apiOrigin: 'https://api.web10.app' })
  *
@@ -30,6 +30,7 @@
  * const groups = await w.getMyGroups()
  * ```
  */
+import type { V3RankingSpec } from './ranking';
 import type { TokenPayload } from './types';
 export interface V3ClientOptions {
     /** API origin (e.g. "https://api.web10.app" or "http://api.localhost") */
@@ -365,8 +366,11 @@ export interface V3IndexSpec {
     })[];
     sum?: string;
 }
-export interface V3Index extends V3IndexSpec {
+export interface V3Index extends Partial<V3IndexSpec> {
     name: string;
+    /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
+    knobs?: string[];
+    settings?: number;
     status: 'ready' | 'building';
     builtin: boolean;
 }
@@ -635,7 +639,7 @@ export interface V3Client {
         contentService?: string;
         explain?: boolean;
     }): Promise<V3QueryResult>;
-    declareIndexes(service: string, indexes: Record<string, V3IndexSpec>): Promise<V3Index[]>;
+    declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]>;
     listIndexes(service: string): Promise<V3Index[]>;
     removeIndex(service: string, name: string): Promise<V3Index[]>;
     indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>;

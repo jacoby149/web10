@@ -7,7 +7,7 @@
  *
  * @example
  * ```ts
- * import { createV3Client } from 'web10-npm'
+import { createV3Client } from 'web10-npm'
  *
  * const w = createV3Client({ apiOrigin: 'https://api.web10.app' })
  *
@@ -30,6 +30,8 @@
  * const groups = await w.getMyGroups()
  * ```
  */
+
+import type { V3RankingSpec } from './ranking'
 
 import { authPost, authGet, Web10Error } from './http'
 import { isPopupMessage, trackAuthPopup } from './popup'
@@ -544,8 +546,11 @@ export interface V3IndexSpec {
   sum?: string
 }
 
-export interface V3Index extends V3IndexSpec {
+export interface V3Index extends Partial<V3IndexSpec> {
   name: string
+  /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
+  knobs?: string[]
+  settings?: number
   status: 'ready' | 'building'
   builtin: boolean
 }
@@ -1416,7 +1421,7 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
      * await w.query('SELECT product_id, total / n AS stars FROM reviews.by_product_totals')
      * ```
      */
-    async declareIndexes(service: string, indexes: Record<string, V3IndexSpec>): Promise<V3Index[]> {
+    async declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]> {
       return (await v3Post<{ indexes: V3Index[] }>('indexes/declare', { service, indexes })).indexes
     },
 
@@ -2050,7 +2055,7 @@ export interface V3Client {
   contentViews(opts: { service: string; docIds: string[]; groups: string[] }): Promise<Record<string, { impressions: number; reach: number }>>
   readById(docId: string, collection: string, opts?: { surface?: string }): Promise<V3Document>
   query(sql: string, opts?: { groups?: string[]; prepare?: V3Prepare; withGroupMeta?: boolean; surface?: string; contentService?: string; explain?: boolean }): Promise<V3QueryResult>
-  declareIndexes(service: string, indexes: Record<string, V3IndexSpec>): Promise<V3Index[]>
+  declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]>
   listIndexes(service: string): Promise<V3Index[]>
   removeIndex(service: string, name: string): Promise<V3Index[]>
   indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>

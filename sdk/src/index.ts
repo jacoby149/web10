@@ -8,6 +8,7 @@
  */
 
 // V3 client
+export { powerMeanRanking, knobsKey, MAX_RANKING_SETTINGS, type V3RankingInput, type V3RankingSpec } from './ranking'
 export { createV3Client, pickThumbnail, diffGroupContract, mergeGroupRolesForReconcile, findDanglingGrants, type V3Client } from './v3'
 export type {
   V3ClientOptions,
