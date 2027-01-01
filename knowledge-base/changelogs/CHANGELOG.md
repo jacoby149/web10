@@ -1,3 +1,7 @@
+6.110.2 || 01.01.2027
+docs(ops): **record the 6.110.1 deploys** to production and the TorahAnytime demo ([server log](../../ubuntu-deployment/OPS-LOG.md), [demo log](../../whitelabel-demo/OPS-LOG.md)).
+- Both kept their row counts. Production's fast lists are all ready; the demo's Social lists start when an admin opens it.
+
 6.110.1 || 01.01.2027
 docs(research): **a daily-user model with real habits** ([model](../../research/experiments/costfn/DAU-MODEL.md)).
 - One server is about 28,000 daily users in the middle case, and 6,700 to 104,000 across the habits tried. Most habits are still assumptions.
