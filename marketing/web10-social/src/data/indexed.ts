@@ -11,7 +11,8 @@ import { getActingAuthor, matchesActingAuthor } from './actingIdentity';
 export const SOCIAL_INDEXES: Record<string, Record<string, V3IndexSpec>> = {
   reactions: { by_target: { by: ['ref_value', 'type'] } },
   comments: { by_post: { by: ['post_id'] } },
-  posts: { by_repost: { by: ['repost_of'] } },
+  posts: { by_repost: { by: ['repost_of'] }, words: { text: ['title', 'text'] } },
+  profile: { names: { text: ['display_name'] } },
 };
 
 /**
@@ -81,6 +82,25 @@ export const sqlList = (values: string[]) => values.map(quote).join(', ');
 export function indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T> {
   const w = getV3Client();
   return w.indexed ? w.indexed(name, fast, plain) : plain();
+}
+
+/**
+ * Discover posts with these words in the title or caption, newest first, without ads. One
+ * read covers every kind: the limit applies to videos, shorts and other posts separately.
+ * The word still being typed matches anywhere once it has four letters. Shorter ones must
+ * match a whole word.
+ */
+export function wordsSql(query: string, limit: number): string | null {
+  const words = query.toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).slice(0, 8);
+  if (!words.length) return null;
+  const whole = words.at(-1)!.length < 4 ? words : words.slice(0, -1);
+  const tests = [
+    ...(whole.length ? [`hasAllTokens(text, ${sqlList([whole.join(' ')])})`] : []),
+    ...(whole.length < words.length ? [`lowerUTF8(text) LIKE ${sqlList([`%${words.at(-1)}%`])}`] : []),
+    "NOT has(tags, 'ad')", "NOT has(tags, 'product')",
+  ];
+  return `SELECT doc_id, author_key, group_id FROM posts.words WHERE ${tests.join(' AND ')} ` +
+    `ORDER BY newest_first LIMIT ${limit} BY has(tags, 'video'), has(tags, 'short')`;
 }
 
 let declared = '';

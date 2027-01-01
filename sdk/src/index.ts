@@ -30,6 +30,7 @@ export type {
   V3GroupContractDiff,
   V3UserGroupMembership,
   V3UserGroupsPage,
+  V3GroupCount,
   V3InviteResponse,
   V3JoinRequest,
   V3ServiceContract,

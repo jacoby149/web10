@@ -13,6 +13,7 @@ from app.v3.models import (
     AcceptInvite,
     AddGroupMember,
     BlockUserInGroup,
+    CountGroupMembers,
     CreateGroup,
     DeclineInvite,
     DeleteGroup,
@@ -321,6 +322,19 @@ def get_group_members(data: ListGroupMembers):
     return ch.get_group_members(data.group_id, limit=data.limit, offset=data.offset)
 
 
+@router.post("/members/count")
+def count_group_members(data: CountGroupMembers):
+    """Who is in each of these groups, as numbers. Same visibility as ``/members/list``:
+    a hidden group the reader is not in is left out, exactly like one that does not exist.
+
+    ``joined`` counts people by role, without the group's creator and without the
+    ``anyone`` / ``authenticated`` / ``anon`` rows. ``my_role`` is the reader's own role,
+    or null. ``matching`` is how many of ``members`` are among those counted.
+    """
+    reader = _principal(data) if data.token else None
+    return {"groups": ch.count_group_members(data.group_ids, reader, data.members)}
+
+
 @router.post("/members/add")
 def add_group_member(data: AddGroupMember):
     """Add a member to a group."""
@@ -503,7 +517,7 @@ def get_groups_manages(data: TokenOnly):
 
 
 @router.get("/directory")
-def list_directory(limit: int = 50, offset: int = 0, sort: str = "name"):
+def list_directory(limit: int = 50, offset: int = 0, sort: str = "name", q: str = ""):
     """The public group directory: the minimal list of discoverable groups.
 
     Anon (no token needed). Returns id, name (the slug), owner, join policy,
@@ -512,11 +526,11 @@ def list_directory(limit: int = 50, offset: int = 0, sort: str = "name"):
     in an app-named identity service (D60); a surface fetches it separately and
     composes it with this list. A view over group_contracts ⋈ group_members.
     """
-    if sort not in {"name", "popular", "newest"} or not 1 <= limit <= 100 or offset < 0:
+    if sort not in {"name", "popular", "newest"} or not 1 <= limit <= 100 or offset < 0 or len(q) > 100:
         raise HTTPException(status_code=400, detail="Invalid directory page or sort")
-    groups = ch.list_discoverable_groups(limit=limit, offset=offset, sort=sort)
+    groups = ch.list_discoverable_groups(limit=limit, offset=offset, sort=sort, q=q.strip())
     group_ids = [g["group_id"] for g in groups]
-    counts = ch._get_group_member_counts(group_ids)
+    counts = ch.group_member_counts(group_ids)
     out = []
     for g in groups:
         gid = g["group_id"]
@@ -533,11 +547,11 @@ def list_directory(limit: int = 50, offset: int = 0, sort: str = "name"):
                 "permission_summary": _permission_summary(g["roles"]),
             }
         )
-    return {"groups": out, "limit": limit, "offset": offset, "sort": sort}
+    return {"groups": out, "limit": limit, "offset": offset, "sort": sort, "q": q}
 
 
 @router.get("/by-user")
-def list_user_groups(user: str, tag: str | None = None, limit: int = 50, offset: int = 0):
+def list_user_groups(user: str, tag: str | None = None, limit: int = 50, offset: int = 0, count: bool = False):
     """D80: the public "what groups is user X in?" read.
 
     Anon (no token needed). Returns the user's memberships in **public-
@@ -551,6 +565,8 @@ def list_user_groups(user: str, tag: str | None = None, limit: int = 50, offset:
 
     ``user`` is the member key — the bare username (v3 same-node) or the full
     ``provider/username`` form; both resolve to the same membership rows.
+
+    ``count`` adds ``roles``: how many of these groups, over every page, by role.
     """
     groups = ch.get_user_public_groups(_normalize_member_key(user), tag=tag, limit=limit, offset=offset)
     out = []
@@ -569,7 +585,10 @@ def list_user_groups(user: str, tag: str | None = None, limit: int = 50, offset:
                 "tags": g["tags"],
             }
         )
-    return {"groups": out, "limit": limit, "offset": offset}
+    page = {"groups": out, "limit": limit, "offset": offset}
+    if count:
+        page["roles"] = ch.count_user_public_groups(_normalize_member_key(user), tag)
+    return page
 
 
 @router.get("/detail")

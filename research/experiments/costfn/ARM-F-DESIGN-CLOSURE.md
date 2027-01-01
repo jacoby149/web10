@@ -961,13 +961,13 @@ No production source edit or new endpoint is authorized.
 
 ```text
 772f96a8fb1a26ee2044189e7ca543507386c7bb9f776ac78ebed7f5890b786b  api/app/v3/endpoints/documents.py
-2d652ed67b90b038dfd5dabc1086412b70c00bb17f3c4d62d7ae3fe50a5056b3  api/app/v3/endpoints/groups.py
-7a976341df41b988541701d99fe9d19b9c137ddcf6a98bcc66be40c226a9e95e  api/app/v3/services/clickhouse.py
-ca5d0e2a56b4cefe044a18b7060373144e6680ce79c8ad1ec5d5dd9fb6971c74  api/app/v3/services/safe_query.py
-dfaf2266bfa535f5f49efdc08da58fe90e8178c0d8678fad2c7312a735d36284  marketing/web10-social/src/data/feed.ts
+fcd2724fdfe4a0ddbe9ad91b1b7d3503ff6a5642d664c58e66fbe7418bf691b8  api/app/v3/endpoints/groups.py
+ea8f012e804c61b5af470fc852ee4187cf17655144e4559b9b184b5ac0222894  api/app/v3/services/clickhouse.py
+21536d2ec6ad0321883a1634bcafd98b3319ea025b2ad471a77a0ffe08843618  api/app/v3/services/safe_query.py
+3426832eac8205f622e2a61376b5d3975d9d35aed3f337bb10755dd978a29c9d  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
-4c464904c6d6c2a0818f0090c7b696e9e328e56c56b0f9bceefebf6b67b0696b  research/experiments/costfn/evidence/core-feed-wire-v10.json
+6251e078e1758b237a1349c4f8ad8bdf205c50244fa2a8e0aa01ca278089039f  research/experiments/costfn/evidence/core-feed-wire-v10.json
 b51f94c2f54ce84f9cc9bb0755f83956b365f0c793af880d88ec255ffd3a869c  research/experiments/costfn/arm_satellite_serve.py
 d0a177abee4e2d00be88f68d20bf01f7b3f9e38782f42728a8b11d54a6c02095  research/experiments/costfn/arm_satellite_counts.py
 69ba73271e91849b032dc1af7f88d7df9e6acf3d1e27e742b228da59f1b9a0e4  research/experiments/costfn/arm_satellite_metadata.py
@@ -1025,6 +1025,9 @@ hashes only and admits no run.
 28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
 portrait-only Shorts rule. The feed query and captured requests are identical.
 This moves hashes only and admits no run.
+
+1 January second pin move: the pins move again after member counts and node-wide search. The
+captured feed requests are identical. This moves hashes only and admits no run.
 
 1 January source-refresh pin move (Ink moderation / generic Discover moderation): `documents.py`, `groups.py`, and `clickhouse.py` re-pin after generalizing Discover moderation across services and adding optional `service` filters on `/v3/moderation/flags` and `/v3/groups/hidden`. This moves hashes only and admits no run.
 

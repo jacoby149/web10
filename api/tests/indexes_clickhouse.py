@@ -32,6 +32,7 @@ GROUPS = [BOARD, CLUB, PRIVATE]
 SERVICE = "reviews"
 PEOPLE = [f"p{n}" for n in range(6)]
 TARGETS = [f"item-{n}" for n in range(5)] + ["it's \\ odd", "日本"]
+WORDS = ["Pizza", "pizzeria", "café", "d'accord", "100%_sure", "new york", "日本 語"]
 ROLES = [
     {"name": "member", "permissions": {s: ["readAll", "create", "updateOwn", "deleteOwn"] for s in (SERVICE, "posts")}}
 ]
@@ -59,7 +60,9 @@ def prepare():
 
 
 def body(rng):
-    result = {"product_id": rng.choice([*TARGETS, ""]), "verdict": rng.choice(["good", "bad"]), "text": "x"}
+    result = {"product_id": rng.choice([*TARGETS, ""]), "verdict": rng.choice(["good", "bad"])}
+    result["text"] = " ".join(rng.sample(WORDS, rng.randint(0, 3)))
+    result["title"] = rng.choice(["", "Zebra-Crossing", "ÉCOLE 9"])
     if rng.random() < 0.9:
         result["stars"] = rng.randint(1, 5)
     return result
@@ -162,6 +165,200 @@ def compare(label):
         totals[names[idx], group, k1, k2] = (n, total)
     assert totals == wanted, (label, set(totals.items()) ^ set(wanted.items()))
     print(f"[ok] {label}: {sum(want.values())} rows, {len(wanted)} totals")
+    same_words(label)
+
+
+def same_words(label):
+    """Every search against one done in Python over the raw documents."""
+    import string
+
+    docs, split = {}, re.compile(f"[{re.escape(string.punctuation + string.whitespace)}]+")
+    for author, doc_id, raw in ch.client.query(
+        f"SELECT author_key, doc_id, argMax(body, (updated_at, deleted)) FROM documents WHERE collection_name = '{SERVICE}' GROUP BY 1, 2"
+    ).result_rows:
+        data = ch._parse_json(raw)
+        docs[author, doc_id] = f"{data.get('title', '')} {data.get('text', '')}".lower()
+    live = {(author, doc, group) for name, group, _, _, author, doc, _ in expected() if name == "newest"}
+    checked = 0
+    for looked_for in ("pizza", "PIZZA café", "zebra", "crossing zebra", "école", "9", "york new", "piz", "missing"):
+        want = {
+            key
+            for key in live
+            if set(looked_for.lower().split()) <= {w for w in split.split(docs[key[0], key[1]]) if w}
+        }
+        got = set(
+            ch.client.query(
+                "SELECT author_key, doc_id, group_id FROM index_texts FINAL WHERE startsWith(idx, 'words~') "
+                f"AND hasAllTokens(text, '{looked_for}')"
+            ).result_rows
+        )
+        assert got == want, (label, looked_for, len(got), len(want), list(got ^ want)[:4])
+        checked += len(want)
+    kept = set(ch.client.query("SELECT author_key, doc_id, group_id FROM index_texts FINAL").result_rows)
+    assert kept == {key for key in live if docs[key[0], key[1]].strip()}, label
+    print(f"[ok] words, {label}: {checked} matches in {len(kept)} rows")
+
+
+def directories():
+    """People and Groups must give the same pages from the kept sizes as from a full count."""
+    home = settings.PROVIDER
+    public = {"name": "reader", "permissions": {"profile": ["readAll"]}}
+    rng, names = random.Random(8), [f"person_{n}" for n in range(30)] + ["Zoë", "a%b"]
+    for n, name in enumerate(names):
+        group = f"{home}/groups/users/{name}/followers"
+        ch.create_user(name, "unused")
+        roles = [
+            {"name": "member", "permissions": {"profile": ["readAll"]}},
+            {"name": "none", "permissions": {}},
+            public,
+        ]
+        ch.create_group(group, roles, "open", discoverable=n % 2 == 0)
+        ch.add_group_member(group, name, "member")
+        for follower in rng.sample(names, rng.randint(0, 9)):
+            ch.add_group_member(group, follower, "member")
+        if n % 5:
+            ch.add_group_member(
+                group, rng.choice(["anyone", "authenticated"]), rng.choice(["reader", "reader", "none"])
+            )
+        if n % 3:
+            doc = ch.insert_document(
+                name, "profile", {"display_name": f"{rng.choice(WORDS)} {n}", "bio": "pizza"}, posted_by=name
+            )
+            ch.attach_doc_to_groups(doc["doc_id"], [group])
+            indexes.refresh("profile", name, doc["doc_id"])
+    indexes.declare("profile", {"names": {"text": ["display_name"]}}, "admin")
+    indexes.run_once("worker-a")
+
+    def pages():
+        out = {}
+        for reader in ("anon", *names[:4], PEOPLE[0]):
+            for sort in ("popular", "newest"):
+                for q in ("", "PERSON_1", "pizz", "zoë", "%", "nobody"):
+                    for offset in (0, 3):
+                        out[reader, sort, q, offset] = ch.list_public_users(
+                            reader, reader != "anon", 7, offset, sort, q
+                        )
+        for sort in ("popular", "newest", "name"):
+            for q in ("", "person_2", "FOLLOWERS", "%"):
+                out["groups", sort, q] = [g["group_id"] for g in ch.list_discoverable_groups(6, 1, sort, q)]
+        return out
+
+    def listed(sort, q):
+        """The directory worked out in Python from each group's own contract and members."""
+        out = []
+        for (group,) in ch.client.query("SELECT DISTINCT group_id FROM group_contracts").result_rows:
+            contract = ch.get_group(group)
+            if contract and contract["discoverable"] and any(q.lower() in p.lower() for p in group.split("/")[-2:]):
+                made = contract["created_at"] if sort == "newest" else ""
+                size = len(ch.get_group_members(group, limit=1000)) if sort == "popular" else 0
+                out.append((made, size, group))
+        out.sort(key=lambda g: g[2])
+        return [g[2] for g in sorted(out, key=lambda g: g[:2], reverse=True)]
+
+    def check(label):
+        assert indexes.ready("group_sizes")
+        for sort in ("popular", "newest", "name"):
+            for q in ("", "person_2", "FOLLOWERS", "%"):
+                got = [g["group_id"] for g in ch.list_discoverable_groups(6, 1, sort, q)]
+                assert got == listed(sort, q)[1:7], (label, sort, q)
+        fast = pages()
+        # Only the kept sizes are switched off: the profile word index decides what ``q`` searches.
+        ready, indexes.ready = indexes.ready, lambda name="builtin": name != "group_sizes" and ready(name)
+        plain = pages()
+        indexes.ready = ready
+        for key in plain:
+            assert fast[key] == plain[key], (label, key, fast[key][:3], plain[key][:3])
+        assert sum(map(bool, plain.values())) > len(plain) / 2, label
+        print(f"[ok] {label}: {len(plain)} directory pages match a full count")
+
+    indexes.follow_group_sizes("worker-a")
+    check("People and Groups")
+    for _ in range(60):
+        group = f"{home}/groups/users/{rng.choice(names)}/followers"
+        who = rng.choice([*names, "anyone"])
+        ch.remove_group_member(group, who) if rng.random() < 0.5 else ch.add_group_member(
+            group, who, "member" if who != "anyone" else "reader"
+        )
+    indexes._set_state("lease:group_sizes", "")
+    assert indexes.follow_group_sizes("worker-b") > 0
+    check("after 60 follows and unfollows")
+
+
+def newest_pages():
+    """A page found through a cutoff must equal the page from a full read, also when the
+    cutoff is too early because old versions and hidden posts filled it."""
+    real, used = indexes.cutoff, Counter()
+
+    def short(service, index, groups, tag, enough):
+        found = real(service, index, groups, tag, max(1, enough // 20))
+        used[found is not None] += 1
+        return found
+
+    for reader in ("anon", *PEOPLE[:3]):
+        for group in GROUPS:
+            for tags in (None, ["a"], ["node_ad"]):
+                for limit, offset in ((1, 0), (5, 0), (20, 3), (500, 0)):
+                    pages = []
+                    for indexes.cutoff in (lambda *_: None, real, short):
+                        docs = ch.read_documents_in_groups(
+                            [group], reader, SERVICE, limit, offset, require_membership=False, tags=tags
+                        )
+                        pages.append([d["created_at"] for d in docs])
+                    assert pages[0] == pages[1] == pages[2], (reader, group, tags, limit, offset)
+    indexes.cutoff = real
+    assert used[True] > 20, used
+    print(f"[ok] newest pages are the same with and without a cutoff ({used[True]} used one)")
+
+
+def member_counts():
+    """Counts for many groups at once, against the full member lists."""
+    home, rng = settings.PROVIDER, random.Random(11)
+    names = [f"fan{n}" for n in range(25)]
+    groups = [f"{home}/groups/users/{name}/followers" for name in names] + [f"{home}/groups/club/{n}" for n in range(5)]
+    for n, group in enumerate(groups):
+        ch.create_group(group, ROLES, "open", membership_visibility="public" if n % 4 else "hidden", tags=["fans"])
+        for key in rng.sample([*names, "anyone", f"{home}/users/fan1", "far.test/users/fan2"], rng.randint(0, 20)):
+            ch.add_group_member(group, key, rng.choice(["member", "member", "owner"]))
+        for key in rng.sample(names, 6):
+            ch.remove_group_member(group, key)
+    gone = groups[-1]
+    ch.delete_group(gone)
+    indexes._set_state("lease:group_sizes", "")
+    indexes.follow_group_sizes("worker-a")
+    fresh = f"{home}/groups/club/fresh"
+    ch.create_group(fresh, ROLES, "open", membership_visibility="public")
+    ch.add_group_member(fresh, "fan1", "member")
+    assert indexes.ready("group_sizes") and ch.group_member_counts([fresh]) == {fresh: 1}, (
+        "a new group shows its members at once"
+    )
+    ready = indexes.ready
+    for kept, reader in (
+        (k, r) for k in (True, False) for r in (None, "fan1", "fan2", "far.test/users/fan2", "stranger")
+    ):
+        indexes.ready = ready if kept else lambda name="builtin": name != "group_sizes" and ready(name)
+        forms = {reader, f"{home}/users/{reader}"} if reader and "/" not in reader else {reader}
+        want = {}
+        for n, group in enumerate(groups[:-1]):
+            rows = {m["member_key"]: m["role"] for m in ch.get_group_members(group, limit=1000)}
+            mine = [rows[k] for k in rows if k in forms]
+            if n % 4 == 0 and not mine:
+                continue  # hidden, and the reader is not in it
+            maker = names[n] if n < len(names) else None
+            people = {
+                k: r for k, r in rows.items() if k not in {"anyone", maker, f"{home}/{maker}", f"{home}/users/{maker}"}
+            }
+            want[group] = (Counter(people.values()), len(set(people) & set(names[:9])), mine)
+        got = ch.count_group_members([*groups, "no/such/group"], reader, names[:9])
+        assert got.keys() == want.keys(), reader
+        for group, (joined, matching, mine) in want.items():
+            assert (got[group]["joined"], got[group]["matching"]) == (joined, matching), (reader, group)
+            assert got[group]["my_role"] in (mine or [None]), (reader, group)
+    indexes.ready = ready
+    for name in names:
+        rows = ch.get_user_public_groups(name, tag="fans", limit=1000)
+        assert ch.count_user_public_groups(name, "fans") == Counter(r["role"] for r in rows), name
+        assert not ch.count_user_public_groups(name, "other")
+    print(f"[ok] member counts for {len(groups)} groups match their member lists, kept or counted now")
 
 
 def together(jobs):
@@ -291,8 +488,17 @@ def queries(client, token):
         f"SELECT doc_id, author_key, group_id FROM {SERVICE}.newest ORDER BY newest_first LIMIT 10",
         prepare={"documents": True}, explain=True,
     )  # fmt: skip
-    assert page["rows"] and all(r["body"]["text"] == "x" for r in page["rows"])
+    assert page["rows"] and all("text" in r["body"] for r in page["rows"])
     assert page["stats"]["rows_read"] > 0 and page["stats"]["hints"] == []
+    for text in ("hasAllTokens(text, 'pizza CAFÉ')", "lowerUTF8(text) LIKE '%pizz%'"):
+        found = ask(
+            f"SELECT doc_id, author_key, group_id FROM {SERVICE}.words WHERE {text} ORDER BY newest_first LIMIT 5",
+            prepare={"documents": True},
+        )["rows"]
+        assert found and all("pizz" in r["body"]["text"].lower() for r in found), text
+        made = [datetime.fromisoformat(r["created_at"]) for r in found]  # as text, a whole second sorts wrongly
+        assert made == sorted(made, reverse=True)
+    ask(f"SELECT * FROM {SERVICE}.words", 403, reader=PEOPLE[4], groups=[PRIVATE])
     plain = ask(f"SELECT count() AS n FROM {SERVICE}", explain=True)
     assert "read in full" in plain["stats"]["hints"][0] and f"{SERVICE}.by_product" in plain["stats"]["hints"][0]
 
@@ -369,11 +575,14 @@ def main():
     watch(random.Random(5), old.docs, 40)
     indexes.declare(SERVICE, {"by_product": {"by": ["product_id", "verdict"], "sum": "stars"}}, "admin")
     indexes.declare(SERVICE, {"by_stars": {"by": [{"field": "stars", "type": "number"}]}}, "admin")
+    indexes.declare(SERVICE, {"words": {"text": ["title", "text"]}}, "admin")
     indexes.declare(SERVICE, {"by_product": {"by": ["product_id", "verdict"], "sum": "stars"}}, "admin")
     for wrong in (
         {"by_product": {"by": ["verdict"]}},
         {"newest": {"by": ["a"]}},
         {"x": {"by": ["body"]}},
+        {"x": {"text": []}},
+        {"x": {"text": ["title"], "by": ["title"]}},
         {"X": {"by": ["a"]}},
     ):
         try:
@@ -451,6 +660,9 @@ def main():
     queries(client, signed)
     same_answers(client)
     node_ads()
+    newest_pages()
+    directories()
+    member_counts()
 
     indexes.remove(SERVICE, "by_stars")
     indexes.run_once("worker-a")

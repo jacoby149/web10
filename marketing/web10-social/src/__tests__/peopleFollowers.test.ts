@@ -1,99 +1,90 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { client, members, listFollowers, getFollowersCount } = vi.hoisted(() => ({
-  client: { readToken: vi.fn(), read: vi.fn(), query: vi.fn(), getMyGroups: vi.fn() },
-  members: vi.fn(),
+const { client, listFollowers, getFollowersCount, readFollowCounts } = vi.hoisted(() => ({
+  client: { readToken: vi.fn(), query: vi.fn(), getMyGroups: vi.fn() },
   listFollowers: vi.fn(),
   getFollowersCount: vi.fn(),
+  readFollowCounts: vi.fn(),
 }));
 vi.mock('@/data/v3', () => ({ getV3Client: () => client }));
 vi.mock('@/data/groups', () => ({
   followersGroupId: (username: string, provider = 'home.test') => `${provider}/groups/users/${username}/followers`,
-  getGroupMembers: members,
+  getGroupMembers: vi.fn(),
 }));
-vi.mock('@/data/follows', () => ({ listFollowers, getFollowersCount }));
+vi.mock('@/data/follows', () => ({ listFollowers, getFollowersCount, readFollowCounts }));
 
-import { fetchMyFollowersCards, fetchMyFollowingCards } from '@/data/people';
+import { fetchMyFollowersCards, fetchMyFollowingCards, resolvePersonCards } from '@/data/people';
 
-describe('Followers cards use the listed person’s follower count', () => {
+const person = (username: string, provider = 'home.test') => ({ username, provider });
+const group = (username: string, provider = 'home.test') => `${provider}/groups/users/${username}/followers`;
+const count = (member: number, my_role: string | null = null) => ({ joined: { member, owner: 1 }, my_role, matching: 0 });
+
+describe('cards for known people', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     client.readToken.mockReturnValue({ username: 'me', provider: 'home.test' });
-    client.read.mockResolvedValue([]);
     client.query.mockResolvedValue({ rows: [], count: 0 });
-    members.mockResolvedValue(Array.from({ length: 13 }, (_, i) => ({ member_key: `viewer-fan-${i}` })));
-    listFollowers.mockResolvedValue([
-      { username: 'alice', provider: 'home.test' },
-      { username: 'bob', provider: 'home.test' },
-      { username: 'carol', provider: 'home.test' },
-    ]);
-    getFollowersCount.mockImplementation(async (username: string) => ({ alice: 2, bob: 7, carol: 0 })[username]);
+    listFollowers.mockResolvedValue([person('alice'), person('bob'), person('carol')]);
+    readFollowCounts.mockResolvedValue({ [group('alice')]: count(2, 'member'), [group('bob')]: count(7), [group('carol')]: count(0) });
   });
 
-  it('returns distinct per-person counts, including a real zero, rather than the viewer’s 13', async () => {
+  it('shows each person’s own count, including a real zero, and whether I follow them back', async () => {
     const cards = await fetchMyFollowersCards();
     expect(cards.map(card => card.followers_count)).toEqual([2, 7, 0]);
-    for (const username of ['alice', 'bob', 'carol']) {
-      expect(getFollowersCount).toHaveBeenCalledWith(username, 'home.test');
-    }
-    expect(members).not.toHaveBeenCalled();
-  });
-
-  it('isolates a denied count from readable faces and other people’s counts', async () => {
-    getFollowersCount.mockImplementation(async (username: string) => {
-      if (username === 'bob') throw new Error('membership denied');
-      return username === 'alice' ? 2 : 0;
-    });
-    client.read.mockImplementation(async (_service: string, { groups }: { groups: string[] }) =>
-      groups[0].includes('/bob/') ? [{ body: { display_name: 'Bob' } }] : []);
-    const cards = await fetchMyFollowersCards();
-    expect(cards.map(card => card.followers_count)).toEqual([2, 0, 0]);
-    expect(cards[1].display_name).toBe('Bob');
-  });
-
-  it('does not read memberships or counts when signed out', async () => {
-    client.readToken.mockReturnValue(null);
-    expect(await fetchMyFollowersCards()).toEqual([]);
-    expect(listFollowers).not.toHaveBeenCalled();
+    expect(cards.map(card => card.is_following)).toEqual([true, false, false]);
+    expect(readFollowCounts).toHaveBeenCalledExactlyOnceWith(['alice', 'bob', 'carol'].map((name) => group(name)));
     expect(getFollowersCount).not.toHaveBeenCalled();
   });
 
-  it('retains counts when profile reads fail and forwards each card’s provider', async () => {
-    listFollowers.mockResolvedValue([
-      { username: 'alice', provider: 'home.test' },
-      { username: 'bob', provider: 'other.test' },
-    ]);
-    client.read.mockRejectedValue(new Error('profile denied'));
-    const cards = await fetchMyFollowersCards();
-    expect(cards.map(card => card.followers_count)).toEqual([2, 7]);
-    expect(cards.map(card => card.display_name)).toEqual(['alice', 'bob']);
-    expect(getFollowersCount).toHaveBeenCalledWith('bob', 'other.test');
+  it('reads a whole page in three requests, however many people are on it', async () => {
+    await resolvePersonCards(Array.from({ length: 100 }, (_, i) => person(`p${i}`)));
+    expect(client.query).toHaveBeenCalledTimes(2);
+    expect(readFollowCounts).toHaveBeenCalledTimes(1);
+    await resolvePersonCards(Array.from({ length: 101 }, (_, i) => person(`p${i}`)));
+    expect(readFollowCounts).toHaveBeenCalledTimes(3);
   });
 
-  it('deduplicates repeated followers before resolving their counts and profiles', async () => {
-    listFollowers.mockResolvedValue([
-      { username: 'alice', provider: 'home.test' },
-      { username: 'alice', provider: 'home.test' },
-      { username: 'bob', provider: 'home.test' },
-    ]);
-    const cards = await fetchMyFollowersCards();
-    expect(cards.map(card => card.username)).toEqual(['alice', 'bob']);
-    expect(getFollowersCount).toHaveBeenCalledTimes(2);
-    expect(client.read).toHaveBeenCalledTimes(2);
+  it('fills in names, bios and pictures', async () => {
+    client.query.mockImplementation(async (_sql: string, { prepare }: { prepare: { face: { urlField: string } } }) => ({
+      rows: [{ author_key: 'bob', body: { display_name: 'Bob', bio: 'hi', avatar_ref: 'a', banner_ref: 'b' }, [prepare.face.urlField]: `https://x/${prepare.face.urlField}` }],
+    }));
+    const [alice, bob] = await fetchMyFollowersCards();
+    expect(bob).toMatchObject({ display_name: 'Bob', bio: 'hi', avatar_url: 'https://x/avatar_url', banner_url: 'https://x/banner_url' });
+    expect(alice.display_name).toBe('alice');
   });
 
-  it('Following resolves each person’s own count and deduplicates group rows', async () => {
-    client.getMyGroups.mockResolvedValue([
-      { group_id: 'home.test/groups/users/me/followers' },
-      { group_id: 'home.test/groups/users/alice/followers' },
-      { group_id: 'home.test/groups/users/alice/followers' },
-      { group_id: 'home.test/groups/users/bob/followers' },
-      { group_id: 'home.test/groups/users/carol/followers' },
-    ]);
+  it('keeps faces when counts fail, and counts when faces fail', async () => {
+    readFollowCounts.mockRejectedValueOnce(new Error('offline'));
+    client.query.mockResolvedValue({ rows: [{ author_key: 'bob', body: { display_name: 'Bob' } }] });
+    let cards = await fetchMyFollowersCards();
+    expect(cards.map(card => [card.display_name, card.followers_count])).toEqual([['alice', 0], ['Bob', 0], ['carol', 0]]);
+    client.query.mockRejectedValue(new Error('profile denied'));
+    cards = await fetchMyFollowersCards();
+    expect(cards.map(card => [card.display_name, card.followers_count])).toEqual([['alice', 2], ['bob', 7], ['carol', 0]]);
+  });
+
+  it('counts one by one on a node that cannot count together', async () => {
+    readFollowCounts.mockResolvedValue(null);
+    getFollowersCount.mockImplementation(async (username: string) => {
+      if (username === 'bob') throw new Error('membership denied');
+      return 2;
+    });
+    expect((await fetchMyFollowersCards()).map(card => card.followers_count)).toEqual([2, 0, 2]);
+    listFollowers.mockResolvedValue([person('dan', 'other.test')]);
+    await fetchMyFollowersCards();
+    expect(getFollowersCount).toHaveBeenLastCalledWith('dan', 'other.test');
+  });
+
+  it('reads nothing when signed out', async () => {
+    client.readToken.mockReturnValue(null);
+    expect(await fetchMyFollowersCards()).toEqual([]);
+    expect(listFollowers).not.toHaveBeenCalled();
+    expect(readFollowCounts).not.toHaveBeenCalled();
+  });
+
+  it('Following leaves me out and lists each person once', async () => {
+    client.getMyGroups.mockResolvedValue(['me', 'alice', 'alice', 'bob', 'carol'].map((name) => ({ group_id: group(name) })));
     const cards = await fetchMyFollowingCards();
-    expect(cards.map(card => [card.username, card.followers_count])).toEqual([
-      ['alice', 2], ['bob', 7], ['carol', 0],
-    ]);
-    expect(getFollowersCount).toHaveBeenCalledTimes(3);
+    expect(cards.map(card => [card.username, card.followers_count])).toEqual([['alice', 2], ['bob', 7], ['carol', 0]]);
   });
 });

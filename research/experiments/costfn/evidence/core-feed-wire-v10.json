@@ -4,15 +4,15 @@
   "sources": {
     "feed": {
       "path": "marketing/web10-social/src/data/feed.ts",
-      "sha256": "dfaf2266bfa535f5f49efdc08da58fe90e8178c0d8678fad2c7312a735d36284"
+      "sha256": "3426832eac8205f622e2a61376b5d3975d9d35aed3f337bb10755dd978a29c9d"
     },
     "sdk": {
       "path": "sdk/src/v3.ts",
-      "sha256": "03eb940ffd23348912d55453e42ee6f01bc2866f9da22ec2411482e34ed1c67e"
+      "sha256": "516d3fd72a356ac8e109963e60e7913b85a745500610b2ed38f149817086c1f1"
     },
     "posts": {
       "path": "marketing/web10-social/src/data/posts.ts",
-      "sha256": "42954026c136677c559bfe9cb7f697ba1a237b7150683c172be6056852d7ae1d"
+      "sha256": "a6ec50345c027398f96c35bd7f3b7ba169a0760211bfd900d1c02a07cc769a77"
     },
     "types": {
       "path": "marketing/web10-social/src/data/types.ts",

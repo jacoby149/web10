@@ -1803,17 +1803,21 @@ class TestListDiscoverableGroups:
 
     def test_lists_discoverable(self):
         with _patch_client() as mock_client:
-            mock_client.query.return_value = _mock_result_rows(
-                [
-                    (
-                        "web10.app/groups/alice/jazz",
-                        "open",
-                        '[{"name": "member", "permissions": ["readAll"]}]',
-                        datetime(2026, 1, 1),
-                    ),
-                    ("web10.app/groups/bob/chess", "request", "[]", datetime(2026, 1, 2)),
-                ]
-            )
+            # The page's order comes from the first read, its contracts from the second.
+            mock_client.query.side_effect = [
+                _mock_result_rows([("web10.app/groups/alice/jazz",), ("web10.app/groups/bob/chess",)]),
+                _mock_result_rows(
+                    [
+                        ("web10.app/groups/bob/chess", "request", "[]", datetime(2026, 1, 2)),
+                        (
+                            "web10.app/groups/alice/jazz",
+                            "open",
+                            '[{"name": "member", "permissions": ["readAll"]}]',
+                            datetime(2026, 1, 1),
+                        ),
+                    ]
+                ),
+            ]
             result = ch.list_discoverable_groups()
             assert [g["group_id"] for g in result] == [
                 "web10.app/groups/alice/jazz",
@@ -1821,8 +1825,10 @@ class TestListDiscoverableGroups:
             ]
             assert result[0]["join_policy"] == "open"
             assert result[0]["roles"][0]["name"] == "member"
-            # the query filters on discoverable = 1
-            assert "discoverable = 1" in mock_client.query.call_args[0][0]
+            # both reads leave out a group that is no longer listed
+            picking, details = (call.args[0] for call in mock_client.query.call_args_list)
+            assert "argMax(discoverable, (updated_at, deleted)) = 1" in picking
+            assert "WHERE deleted = 0 AND discoverable = 1" in details
 
     def test_empty(self):
         with _patch_client() as mock_client:
@@ -1831,7 +1837,7 @@ class TestListDiscoverableGroups:
 
     def test_sorts_canonical_creation_or_current_membership_before_limit(self):
         for sort, order in [
-            ("newest", "gc.created_at DESC, gc.group_id"),
+            ("newest", "gc.made DESC, gc.group_id"),
             ("popular", "coalesce(mc.cnt, 0) DESC, gc.group_id"),
         ]:
             with _patch_client() as mock_client:
@@ -1839,12 +1845,11 @@ class TestListDiscoverableGroups:
                 ch.list_discoverable_groups(limit=2, offset=3, sort=sort)
                 sql, params = mock_client.query.call_args.args
                 assert f"ORDER BY {order} LIMIT" in sql
-                assert "WHERE rn = 1 AND deleted = 0 AND discoverable = 1" in sql
-                assert "ORDER BY updated_at DESC, deleted DESC" in sql
+                assert "argMax(deleted, (updated_at, deleted)) = 0" in sql
+                assert "argMax(created_at, (updated_at, deleted)) AS made" in sql
                 assert params == {"limit": 2, "offset": 3}
                 if sort == "popular":
-                    assert "PARTITION BY group_id, member_key" in sql
-                    assert ") WHERE deleted = 0 GROUP BY group_id" in sql
+                    assert "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0" in sql
 
 
 class TestMigrateDiscoverableDefaultFlip:

@@ -15,3 +15,5 @@ class ListPeopleDirectory(BaseModel):
     limit: int = Field(default=20, ge=1, le=100)
     offset: int = Field(default=0, ge=0)
     sort: Literal["popular", "newest"] = "popular"
+    # Part of a handle, or of a profile field the node indexes for search.
+    q: str = Field(default="", max_length=100)

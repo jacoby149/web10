@@ -244,7 +244,7 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
     }
     LOG('loadPeoplePage — offset:', offset, 'append:', append);
     try {
-      const result = await fetchPeoplePage({ limit: PAGE_SIZE, offset, sort, onProgress: publish });
+      const result = await fetchPeoplePage({ limit: PAGE_SIZE, offset, sort, ...(query.trim() ? { q: query } : {}), onProgress: publish });
       publish(result);
     } catch (e) {
       LOG('loadPeoplePage — failed:', e);
@@ -255,7 +255,7 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
         setPeopleLoadingMore(false);
       }
     }
-  }, [mixing, sort]);
+  }, [mixing, sort, query]);
 
   useEffect(() => {
     if (!profilesActivated) return;
@@ -364,11 +364,16 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
     }
     LOG('loadPage — offset:', offset, 'append:', append);
     try {
-      const page = await readGroupDirectory(PAGE_SIZE, offset, groupSort);
+      // The node searches names and owners. A group's title lives with the app, so the
+      // ordinary page is still read and filtered by title here.
+      const [page, named] = await Promise.all([
+        readGroupDirectory(PAGE_SIZE, offset, groupSort),
+        query.trim() && !append ? readGroupDirectory(PAGE_SIZE, 0, groupSort, query) : [],
+      ]);
       if (generation !== groupGeneration.current) return;
       LOG('loadPage — got', page.length, 'group(s)');
       groupsNextOffsetRef.current = offset + page.length;
-      setGroups((prev) => (append ? [...prev, ...page] : page));
+      setGroups((prev) => (append ? [...prev, ...page] : [...new Map([...named, ...page].map((g) => [g.group_id, g])).values()]));
       setGroupsHasMore(page.length === PAGE_SIZE);
     } catch (e) {
       LOG('loadPage — failed:', e);
@@ -376,7 +381,7 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
     } finally {
       if (generation === groupGeneration.current) { setGroupsLoading(false); setGroupsLoadingMore(false); }
     }
-  }, [mixing, groupSort]);
+  }, [mixing, groupSort, query]);
 
   useEffect(() => {
     if (!groupsActivated) return;
@@ -723,7 +728,7 @@ export default function DiscoverExploreTab({ query }: DiscoverExploreTabProps) {
                 <p className="px-1 py-2 text-sm text-muted-foreground" data-testid="explore-people-no-results">
                   No people match “{query.trim()}”.
                 </p>
-              ) : personFilter === 'all' && peopleQuiet ? (
+              ) : personFilter === 'all' && peopleQuiet && !query.trim() ? (
                 <p className="px-1 py-2 text-sm text-muted-foreground" data-testid="explore-people-quiet">
                   It's quiet here — follow a few people to get started.
                 </p>

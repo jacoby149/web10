@@ -1,4 +1,6 @@
-from pydantic import BaseModel
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.v3.service_names import GroupRoles, GroupService
 
@@ -58,6 +60,17 @@ class ListGroupMembers(BaseModel):
     # D80: pagination (the followers list can be large).
     limit: int = 100
     offset: int = 0
+
+
+_Key = Annotated[str, StringConstraints(min_length=1, max_length=512)]
+
+
+class CountGroupMembers(BaseModel):
+    # Optional: a public-visibility group's counts are anon-readable, like its members.
+    token: str | None = None
+    group_ids: list[_Key] = Field(min_length=1, max_length=100)
+    # Also say how many of these are members of each group.
+    members: list[_Key] = Field(default=[], max_length=5000)
 
 
 class ListUserGroups(BaseModel):

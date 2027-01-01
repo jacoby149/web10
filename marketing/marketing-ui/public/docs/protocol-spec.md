@@ -611,6 +611,7 @@ POST /v3/groups/invite        Body: { token, group_id, member_key, role }
 POST /v3/groups/accept-invite Body: { token, group_id }
 POST /v3/groups/decline-invite Body: { token, group_id }
 POST /v3/groups/members/list  Body: { token, group_id }              → [ { member_key, role } ]
+POST /v3/groups/members/count Body: { token?, group_ids, members? }  → { groups: { group_id: { joined: { role: n }, my_role, matching } } }
 POST /v3/groups/members/add   Body: { token, group_id, member_key, role }   // requires assignRoles
 POST /v3/groups/members/remove Body: { token, group_id, member_key }        // requires revokeRoles
 POST /v3/groups/requests/join/list    Body: { token, group_id }    // requires assignRoles
@@ -621,7 +622,7 @@ POST /v3/groups/requests/join/deny    Body: { token, group_id, requester_key }
 **The directory + detail (D53):**
 
 ```
-GET /v3/groups/directory?limit=50&offset=0     // anon-browsable; discoverable groups only
+GET /v3/groups/directory?limit=50&offset=0&q=   // anon-browsable; discoverable groups only; q matches name or owner
 → { "groups": [ { "group_id", "name", "owner", "join_policy", "member_count", "permission_summary" } ], "limit", "offset" }
 
 GET /v3/groups/detail?group_id=...&token=...   // unlisted-model: any existing group is reachable

@@ -49,6 +49,36 @@ Rules:
   that uses it early gets HTTP 409, and one that names an unknown index gets 404.
   `w.indexed(name, fast, plain)` in the library falls back to a plain query for both.
 
+## Search words
+
+```js
+await w.declareIndexes('posts', { words: { text: ['title', 'text'] } })
+
+const { rows } = await w.query(
+  "SELECT doc_id, author_key, group_id FROM posts.words WHERE hasAllTokens(text, 'sourdough') ORDER BY newest_first LIMIT 20",
+  { groups, prepare: { documents: true } },
+)
+```
+
+A word index takes one to four body fields and keeps their first 10,000 characters. Its table
+has the columns of `newest` plus `text`. `hasAllTokens` matches whole words quickly. `LIKE`
+matches part of a word and reads more.
+
+Declaring one on `profile` also lets the people directory search those fields. Without
+it, the directory searches handles only.
+
+## Member counts
+
+The node keeps the size of every group, so these need no setup:
+
+- `w.countGroupMembers(ids, { members })` answers for up to 100 groups: how many people
+  joined by role, the reader's own role, and how many of `members` are in each.
+- `w.byUserGroups(user, { tag, count: true })` adds how many groups there are in all.
+- `w.listPeopleDirectory({ q })` and `GET /v3/groups/directory?q=` search the whole node.
+
+Counts can be a few seconds old. A new group is counted at once. The reader's own role and who may see a group never are.
+A hidden group the reader is not in is left out, as in the member list.
+
 ## Query it
 
 Index tables sit beside ordinary services in `w.query`. Permission is applied the
@@ -107,6 +137,9 @@ deleted and rebuilt from them.
 | `index_stamps` | author, document | detects two updates at once |
 | `index_declarations`, `index_state` | name | what exists, and whether it is ready |
 | `group_members_by_member` | member, group | which groups am I in |
+| `index_texts` | service, index, group, newest first | words, with ClickHouse's own word index |
+| `group_sizes` | group | members, and how many joined by role |
+| `group_size_changes` | time | which groups to count again |
 
 After any write to a document or its groups, the node **refreshes** that document:
 
