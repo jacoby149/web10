@@ -76,7 +76,7 @@ The node keeps the size of every group, so these need no setup:
 - `w.byUserGroups(user, { tag, count: true })` adds how many groups there are in all.
 - `w.listPeopleDirectory({ q })` and `GET /v3/groups/directory?q=` search the whole node.
 
-Counts can be a few seconds old. The reader's own role and who may see a group never are.
+Counts can be a few seconds old. A new group is counted at once. The reader's own role and who may see a group never are.
 A hidden group the reader is not in is left out, as in the member list.
 
 ## Query it

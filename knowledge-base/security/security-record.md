@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Member counts and node-wide search (`clickhouse.py`, `indexes.py`, `/v3/groups/members/count`, `/v3/groups/directory`, `/v3/users/directory`, 01.01.2027) — feature review, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` built and self-reviewed this. Counts use the member list's rule: a hidden group is left out unless the reader is in it, and that check plus the reader's own role always come from `group_members` and `group_contracts`, never from the kept counts. People candidates still go through `readable_groups_batched`, and a search match is checked again against the profile that reader may see. Word-index rows apply the same group, block, pause, hide and ban rules as the other index tables. `api/tests/indexes_clickhouse.py` compares all of it with full reads on a real ClickHouse for five kinds of reader. **Independent review is open:** a second agent was started and stopped before reporting.
+
 ## Table rebuild (`table_blocks.py`, `clickhouse.py`, 01.01.2027) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` built and self-reviewed the block rebuild. It copies `documents` and `doc_groups`, which decide access, so a lost removal would show someone a post again. `api/tests/table_blocks_clickhouse.py` runs every step on a real ClickHouse while eight people post, edit, delete, share and unshare: each accepted write is there afterwards, and links removed in the same millisecond they were made stay removed. Only an operator in the API container can run it. App queries cannot name the second copy (`test_table_blocks.py`). `clickhouse.py` now repeats a write only on `TABLE_UUID_MISMATCH`. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.

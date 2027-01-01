@@ -325,6 +325,12 @@ def member_counts():
     ch.delete_group(gone)
     indexes._set_state("lease:group_sizes", "")
     indexes.follow_group_sizes("worker-a")
+    fresh = f"{home}/groups/club/fresh"
+    ch.create_group(fresh, ROLES, "open", membership_visibility="public")
+    ch.add_group_member(fresh, "fan1", "member")
+    assert indexes.ready("group_sizes") and ch.group_member_counts([fresh]) == {fresh: 1}, (
+        "a new group shows its members at once"
+    )
     ready = indexes.ready
     for kept, reader in (
         (k, r) for k in (True, False) for r in (None, "fan1", "fan2", "far.test/users/fan2", "stranger")

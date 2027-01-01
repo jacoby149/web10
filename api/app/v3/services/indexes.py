@@ -585,12 +585,17 @@ def group_sizes_sql(only: str) -> str:
 
 
 def group_sizes(group_ids: list[str]) -> dict[str, tuple[int, dict[str, int]]]:
-    """(members, joined by role) of each group, from the kept sizes or counted now."""
-    if not group_ids:
-        return {}
-    only = f"group_id IN ({', '.join(q(g) for g in group_ids)})"
-    kept = ready("group_sizes")
-    rows = _rows(f"SELECT group_id, n, joined FROM group_sizes FINAL WHERE {only}" if kept else group_sizes_sql(only))
+    """(members, joined by role) of each group, from the kept sizes. A group without one,
+    such as a new group, is counted now."""
+
+    def only(ids):
+        return f"group_id IN ({', '.join(q(g) for g in ids)})"
+
+    rows = []
+    if group_ids and ready("group_sizes"):
+        rows = _rows(f"SELECT group_id, n, joined FROM group_sizes FINAL WHERE {only(group_ids)}")
+    if missing := set(group_ids) - {row[0] for row in rows}:
+        rows += _rows(group_sizes_sql(only(sorted(missing))))
     return {group: (int(n), {role: int(c) for role, c in joined.items() if c}) for group, n, joined in rows}
 
 
