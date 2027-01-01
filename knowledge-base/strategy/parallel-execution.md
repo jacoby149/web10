@@ -121,6 +121,9 @@ small product tasks; no rack run or implementation is admitted by this note.
 - [✓ 6.110.0; not deployed] **NODE-SPEED-TAB** — Node Settings Speed tab (`/node-settings?tab=speed`) showing built-in and Social list status, manual Set up button, and read-block command.
 - [✓ 6.109.0; not deployed] **FAST-PAGES** — People, Groups, profiles, follower lists and search at a million accounts. [Results](../../research/experiments/costfn/evidence/rack-pages-20270101/RESULTS.md).
 - [ ] **FAST-PAGES-REVIEW** — independent review of who can see counts and search matches.
+- [✓ 6.110.1] **DAU-MODEL** — daily users from measured page costs and stated habits. [Model](../../research/experiments/costfn/DAU-MODEL.md).
+- [ ] **DISCOVER-SHARED-RANKING** — reading the ranking costs about 0.28 CPU-seconds however few posts are shown, and is the same work for everyone. Share it for a few seconds, and still check blocks, bans and hidden posts for each reader. Acceptance: exact order and access, and 6 then 6 posts cost less than 50 do today.
+- [ ] **VISIT-HABITS** — count visits, seconds, screens, phone or wide, and the busiest ten minutes, without content, to replace the model's guesses.
 - [ ] **WRITE-INDEX-LATER** — save a like or post first, then update its indexes in batches just after. Keep the permission check and the save immediate, show people their own writes at once, and limit the backlog. Acceptance: the full mix before and after.
 - [ ] **READ-BLOCKS-ROLLOUT** — after 6.107.0 is running: back up, then [rebuild](../web10-v3/db/clickhouse.md#read-blocks) dev, compare, then production. Needs the operator's go-ahead.
 - [ ] **RANKINGS-SHOP** — a small shop ranks products with a formula of its own and no node code.
