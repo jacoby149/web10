@@ -2086,6 +2086,70 @@ def get_user_public_groups(member_key: str, tag: str | None = None, limit: int =
     ]
 
 
+def count_user_public_groups(member_key: str, tag: str | None = None) -> dict[str, int]:
+    """How many groups :func:`get_user_public_groups` lists in all, by role."""
+    memberships = _memberships_table()
+    result = client.query(
+        "SELECT gm.role, count() FROM (SELECT group_id, argMax(role, (updated_at, deleted)) AS role "
+        f"FROM {memberships} WHERE member_key = %(member_key)s GROUP BY group_id "
+        "HAVING argMax(deleted, (updated_at, deleted)) = 0) gm "
+        "JOIN (SELECT group_id FROM group_contracts "
+        f"WHERE group_id IN (SELECT group_id FROM {memberships} WHERE member_key = %(member_key)s) GROUP BY group_id "
+        "HAVING argMax(deleted, (updated_at, deleted)) = 0 "
+        "AND argMax(membership_visibility, (updated_at, deleted)) = 'public'"
+        + (" AND has(argMax(tags, (updated_at, deleted)), %(tag)s)" if tag else "")
+        + ") gc ON gm.group_id = gc.group_id GROUP BY gm.role",
+        {"member_key": member_key, **({"tag": tag} if tag else {})},
+    )
+    return {row[0]: int(row[1]) for row in result.result_rows}
+
+
+def count_group_members(group_ids: list[str], reader: str | None, members: list[str]) -> dict[str, dict]:
+    """Counts for many groups in one read. ``reader`` is a certified principal, or None."""
+    group_ids = sorted(set(group_ids))
+    mine = [reader] if reader else []
+    if reader and "/" not in reader:
+        mine.append(f"{settings.PROVIDER}/users/{reader}")  # D84: either form of a local person
+    roles = {}
+    if mine:
+        rows = client.query(
+            "SELECT group_id, argMax(role, (updated_at, deleted)) FROM group_members "
+            "WHERE group_id IN %(groups)s AND member_key IN %(mine)s GROUP BY group_id, member_key "
+            "HAVING argMax(deleted, (updated_at, deleted)) = 0",
+            {"groups": group_ids, "mine": mine},
+        ).result_rows
+        roles = dict(rows)
+    public = {
+        row[0]: row[1] == "public"
+        for row in client.query(
+            "SELECT group_id, argMax(membership_visibility, (updated_at, deleted)) FROM group_contracts "
+            "WHERE group_id IN %(groups)s GROUP BY group_id HAVING argMax(deleted, (updated_at, deleted)) = 0",
+            {"groups": group_ids},
+        ).result_rows
+    }
+    out = {g: {"joined": {}, "my_role": roles.get(g), "matching": 0} for g in public if public[g] or g in roles}
+    if not out:
+        return out
+    creators = []
+    for group in out:
+        provider, marker, rest = group.partition("/groups/users/")
+        if marker:
+            name = rest.split("/")[0]
+            creators += [(group, key) for key in (name, f"{provider}/{name}", f"{provider}/users/{name}")]
+    rows = client.query(
+        "SELECT group_id, role, count(), countIf(member_key IN %(members)s) FROM ("
+        "SELECT group_id, member_key, argMax(role, (updated_at, deleted)) AS role FROM group_members "
+        "WHERE group_id IN %(groups)s AND member_key NOT IN ('anyone', 'authenticated', 'anon') "
+        + ("AND (group_id, member_key) NOT IN %(creators)s " if creators else "")
+        + "GROUP BY group_id, member_key HAVING argMax(deleted, (updated_at, deleted)) = 0) GROUP BY group_id, role",
+        {"groups": list(out), "members": members or [""], **({"creators": creators} if creators else {})},
+    ).result_rows
+    for group, role, n, matching in rows:
+        out[group]["joined"][role] = int(n)
+        out[group]["matching"] += int(matching)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # Group Join Requests
 # ---------------------------------------------------------------------------

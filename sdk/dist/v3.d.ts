@@ -490,6 +490,15 @@ export interface V3UserGroupsPage {
     groups: V3UserGroupMembership[];
     limit: number;
     offset: number;
+    /** With `count`: how many groups there are over every page, by role. */
+    roles?: Record<string, number>;
+}
+export interface V3GroupCount {
+    /** People by role, without the group's creator and the `anyone` style rows. */
+    joined: Record<string, number>;
+    my_role: string | null;
+    /** How many of the given `members` are in the group. */
+    matching: number;
 }
 /** Overall verdict. `inconclusive` = a check couldn't run (store unreadable)
  *  and nothing is decisively wrong — the client takes no action, retries later. */
@@ -743,7 +752,11 @@ export interface V3Client {
         tag?: string;
         limit?: number;
         offset?: number;
+        count?: boolean;
     }): Promise<V3UserGroupsPage>;
+    countGroupMembers(groupIds: string[], opts?: {
+        members?: string[];
+    }): Promise<Record<string, V3GroupCount>>;
     addGroupMember(groupId: string, memberKey: string, role: string): Promise<V3GroupMember>;
     removeGroupMember(groupId: string, memberKey: string): Promise<V3GroupMember>;
     inviteMember(groupId: string, memberKey: string, role: string): Promise<V3InviteResponse>;

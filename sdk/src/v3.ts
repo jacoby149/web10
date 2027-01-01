@@ -715,6 +715,16 @@ export interface V3UserGroupsPage {
   groups: V3UserGroupMembership[]
   limit: number
   offset: number
+  /** With `count`: how many groups there are over every page, by role. */
+  roles?: Record<string, number>
+}
+
+export interface V3GroupCount {
+  /** People by role, without the group's creator and the `anyone` style rows. */
+  joined: Record<string, number>
+  my_role: string | null
+  /** How many of the given `members` are in the group. */
+  matching: number
 }
 
 // ── Access health (verifyAccess) ────────────────────────────────────────────
@@ -1704,14 +1714,28 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
      */
     async byUserGroups(
       user: string,
-      opts?: { tag?: string; limit?: number; offset?: number },
+      opts?: { tag?: string; limit?: number; offset?: number; count?: boolean },
     ): Promise<V3UserGroupsPage> {
       return get<V3UserGroupsPage>(`${apiOrigin}/v3/groups/by-user`, {
         user,
         tag: opts?.tag,
         limit: opts?.limit,
         offset: opts?.offset,
+        ...(opts?.count ? { count: 'true' } : {}),
       })
+    },
+
+    /**
+     * Member counts for up to 100 groups in one request, with the reader's own role in
+     * each. `members` also asks how many of those people are in each group. A group whose
+     * members the reader may not list is missing from the answer.
+     */
+    async countGroupMembers(groupIds: string[], opts?: { members?: string[] }): Promise<Record<string, V3GroupCount>> {
+      const body: Record<string, unknown> = { group_ids: groupIds }
+      if (opts?.members?.length) body.members = opts.members
+      const token = state.token ?? readTokenCookie()
+      if (token) body.token = token
+      return (await post<{ groups: Record<string, V3GroupCount> }>(`${apiOrigin}/v3/groups/members/count`, body)).groups
     },
 
     async addGroupMember(
@@ -2100,7 +2124,8 @@ export interface V3Client {
   requestJoin(groupId: string): Promise<{ group_id: string; status: string }>
   leaveGroup(groupId: string, opts?: { author_as?: string }): Promise<V3GroupMember>
   getGroupMembers(groupId: string, opts?: { limit?: number; offset?: number }): Promise<V3GroupMember[]>
-  byUserGroups(user: string, opts?: { tag?: string; limit?: number; offset?: number }): Promise<V3UserGroupsPage>
+  byUserGroups(user: string, opts?: { tag?: string; limit?: number; offset?: number; count?: boolean }): Promise<V3UserGroupsPage>
+  countGroupMembers(groupIds: string[], opts?: { members?: string[] }): Promise<Record<string, V3GroupCount>>
   addGroupMember(groupId: string, memberKey: string, role: string): Promise<V3GroupMember>
   removeGroupMember(groupId: string, memberKey: string): Promise<V3GroupMember>
   inviteMember(groupId: string, memberKey: string, role: string): Promise<V3InviteResponse>

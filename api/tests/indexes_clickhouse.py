@@ -268,6 +268,44 @@ def directories():
     check("after 60 follows and unfollows")
 
 
+def member_counts():
+    """Counts for many groups at once, against the full member lists."""
+    home, rng = settings.PROVIDER, random.Random(11)
+    names = [f"fan{n}" for n in range(25)]
+    groups = [f"{home}/groups/users/{name}/followers" for name in names] + [f"{home}/groups/club/{n}" for n in range(5)]
+    for n, group in enumerate(groups):
+        ch.create_group(group, ROLES, "open", membership_visibility="public" if n % 4 else "hidden", tags=["fans"])
+        for key in rng.sample([*names, "anyone", f"{home}/users/fan1", "far.test/users/fan2"], rng.randint(0, 20)):
+            ch.add_group_member(group, key, rng.choice(["member", "member", "owner"]))
+        for key in rng.sample(names, 6):
+            ch.remove_group_member(group, key)
+    gone = groups[-1]
+    ch.delete_group(gone)
+    for reader in (None, "fan1", "fan2", "far.test/users/fan2", "stranger"):
+        forms = {reader, f"{home}/users/{reader}"} if reader and "/" not in reader else {reader}
+        want = {}
+        for n, group in enumerate(groups[:-1]):
+            rows = {m["member_key"]: m["role"] for m in ch.get_group_members(group, limit=1000)}
+            mine = [rows[k] for k in rows if k in forms]
+            if n % 4 == 0 and not mine:
+                continue  # hidden, and the reader is not in it
+            maker = names[n] if n < len(names) else None
+            people = {
+                k: r for k, r in rows.items() if k not in {"anyone", maker, f"{home}/{maker}", f"{home}/users/{maker}"}
+            }
+            want[group] = (Counter(people.values()), len(set(people) & set(names[:9])), mine)
+        got = ch.count_group_members([*groups, "no/such/group"], reader, names[:9])
+        assert got.keys() == want.keys(), reader
+        for group, (joined, matching, mine) in want.items():
+            assert (got[group]["joined"], got[group]["matching"]) == (joined, matching), (reader, group)
+            assert got[group]["my_role"] in (mine or [None]), (reader, group)
+    for name in names:
+        rows = ch.get_user_public_groups(name, tag="fans", limit=1000)
+        assert ch.count_user_public_groups(name, "fans") == Counter(r["role"] for r in rows), name
+        assert not ch.count_user_public_groups(name, "other")
+    print(f"[ok] member counts for {len(groups)} groups match their member lists")
+
+
 def together(jobs):
     failures = []
 
@@ -567,6 +605,7 @@ def main():
     same_answers(client)
     node_ads()
     directories()
+    member_counts()
 
     indexes.remove(SERVICE, "by_stars")
     indexes.run_once("worker-a")

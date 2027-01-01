@@ -34,6 +34,7 @@ from app.v3.models.documents import (
 from app.v3.models.groups import (
     AcceptInvite,
     AddGroupMember,
+    CountGroupMembers,
     CreateGroup,
     DeclineInvite,
     DeleteGroup,
@@ -89,6 +90,7 @@ __all__ = [
     # blocking
     "BlockUser",
     "BlockUserInGroup",
+    "CountGroupMembers",
     "SetSharing",
     # contracts
     "AddAppContract",

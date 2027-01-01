@@ -1071,6 +1071,15 @@ class TestGroupByUser:
         assert resp.status_code == 200
         m.assert_called_once_with("alice", tag="web10-social-followers", limit=50, offset=0)
 
+    def test_count_covers_every_page(self, client):
+        with (
+            patch("app.v3.services.clickhouse.get_user_public_groups", return_value=[]),
+            patch("app.v3.services.clickhouse.count_user_public_groups", return_value={"member": 240}) as m,
+        ):
+            resp = client.get("/v3/groups/by-user", params={"user": "api.localhost/alice", "tag": "t", "count": "true"})
+        assert resp.json()["roles"] == {"member": 240}
+        m.assert_called_once_with("alice", "t")
+
     def test_provider_username_form_normalizes_to_bare(self, client):
         """The documented ``provider/username`` form resolves to the same rows
         as the bare username — the node stores ``member_key`` as the bare
@@ -1767,6 +1776,44 @@ class TestGroupMembersList:
             ]
             resp = client.post("/v3/groups/members/list", json={"group_id": "g1"})
         assert resp.status_code == 401
+
+
+class TestCountGroupMembers:
+    """Counts follow the member list's visibility: nothing a reader could not already list."""
+
+    def ask(self, client, body, roles=(), visibility=(), counts=()):
+        with patch("app.v3.services.clickhouse.client") as db:
+            answers = [roles] if body.get("token") else []
+            db.query.side_effect = [MagicMock(result_rows=list(rows)) for rows in (*answers, visibility, counts)]
+            return client.post("/v3/groups/members/count", json=body), db
+
+    def test_hidden_group_is_left_out_like_a_missing_one(self, client):
+        resp, db = self.ask(
+            client,
+            {"group_ids": ["open", "secret", "none"]},
+            (),
+            [("open", "public"), ("secret", "hidden")],
+            [("open", "member", 3, 0)],
+        )
+        assert resp.json() == {"groups": {"open": {"joined": {"member": 3}, "my_role": None, "matching": 0}}}
+        assert db.query.call_args.args[1]["groups"] == ["open"]  # the hidden one is never counted
+
+    def test_member_sees_a_hidden_group(self, client, token):
+        resp, _ = self.ask(
+            client,
+            {"token": token, "group_ids": ["secret"], "members": ["bob"]},
+            [("secret", "member")],
+            [("secret", "hidden")],
+            [("secret", "member", 2, 1)],
+        )
+        assert resp.json()["groups"]["secret"] == {"joined": {"member": 2}, "my_role": "member", "matching": 1}
+
+    def test_bad_token_is_refused_not_read_as_anon(self, client):
+        assert self.ask(client, {"token": "junk", "group_ids": ["open"]})[0].status_code == 401
+
+    def test_limits(self, client):
+        for body in ({"group_ids": []}, {"group_ids": ["g"] * 101}, {"group_ids": ["g"], "members": ["m"] * 5001}):
+            assert self.ask(client, body)[0].status_code == 422
 
 
 # ---------------------------------------------------------------------------

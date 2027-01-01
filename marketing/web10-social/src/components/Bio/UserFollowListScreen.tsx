@@ -7,12 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import {
   listUserFollowing,
   listUserFollowers,
-  readUserProfile,
-  getFollowersCount,
-  resolveMediaRefs,
+  resolvePersonCards,
   followUser,
   unfollowUser,
-  readFollow,
   type PersonCard,
 } from '@/data';
 import { getWapi } from '@/data/wapi';
@@ -176,50 +173,6 @@ export default function UserFollowListScreen({ kind, onBack }: UserFollowListScr
 
   const isOwn = getWapi().readToken()?.username === target;
 
-  const resolvePeople = useCallback(async (entries: { username: string; provider: string }[]): Promise<PersonCard[]> => {
-    // The reader's follow set (for the Follow/Unfollow button state).
-    let myFollowing = new Set<string>();
-    if (!isOwn) {
-      try {
-        const fr = await readFollow(target, provider);
-        if (fr?.status === 'active') myFollowing.add(target);
-      } catch { /* degrade to no follows */ }
-    }
-    return Promise.all(entries.map(async (entry): Promise<PersonCard> => {
-      const card: PersonCard = {
-        username: entry.username,
-        provider: entry.provider,
-        display_name: entry.username,
-        followers_count: 0,
-        mutuals: 0,
-        is_following: myFollowing.has(entry.username),
-      };
-      try {
-        const profile = await readUserProfile(entry.username, entry.provider);
-        if (profile) {
-          card.display_name = profile.display_name || entry.username;
-          card.bio = profile.bio;
-          card.avatar_ref = profile.avatar_ref;
-          card.banner_ref = profile.banner_ref;
-        }
-      } catch { /* no profile */ }
-      try {
-        card.followers_count = await getFollowersCount(entry.username);
-      } catch { /* count unavailable */ }
-      const refs = [card.avatar_ref, card.banner_ref].filter(Boolean) as string[];
-      if (refs.length) {
-        try {
-          const media = await resolveMediaRefs(refs, { username: entry.username, provider: entry.provider }, 'public_media');
-          for (const m of media) {
-            if (m._id === card.avatar_ref) card.avatar_url = m.url;
-            else if (m._id === card.banner_ref) card.banner_url = m.url;
-          }
-        } catch { /* face media failed */ }
-      }
-      return card;
-    }));
-  }, [isOwn, target, provider]);
-
   const loadPage = useCallback(async (offset: number, append: boolean) => {
     if (append) setLoadingMore(true);
     else {
@@ -232,10 +185,11 @@ export default function UserFollowListScreen({ kind, onBack }: UserFollowListScr
         kindRef.current === 'following'
           ? await listUserFollowing(target, provider, { limit: PAGE_SIZE, offset })
           : await listUserFollowers(target, provider, { limit: PAGE_SIZE, offset });
-      const resolved = await resolvePeople(entries);
-      nextOffsetRef.current = offset + resolved.length;
+      // The page also holds the owner and the public grant rows, which are not people to list.
+      const resolved = await resolvePersonCards(entries.filter((e) => e.role === 'member'));
+      nextOffsetRef.current = offset + entries.length;
       setPeople((prev) => (append ? [...prev, ...resolved] : resolved));
-      setHasMore(resolved.length === PAGE_SIZE);
+      setHasMore(entries.length === PAGE_SIZE);
     } catch (e) {
       LOG('loadPage — failed:', e);
       if (!append) setError(true);
@@ -243,7 +197,7 @@ export default function UserFollowListScreen({ kind, onBack }: UserFollowListScr
       setLoading(false);
       setLoadingMore(false);
     }
-  }, [target, provider, resolvePeople]);
+  }, [target, provider]);
 
   useEffect(() => {
     loadPage(0, false);

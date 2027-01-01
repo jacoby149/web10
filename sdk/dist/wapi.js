@@ -829,8 +829,18 @@
           user,
           tag: opts?.tag,
           limit: opts?.limit,
-          offset: opts?.offset
+          offset: opts?.offset,
+          ...opts?.count ? { count: "true" } : {}
         });
+      },
+      async countGroupMembers(groupIds, opts) {
+        const body = { group_ids: groupIds };
+        if (opts?.members?.length)
+          body.members = opts.members;
+        const token = state.token ?? readTokenCookie();
+        if (token)
+          body.token = token;
+        return (await post(`${apiOrigin}/v3/groups/members/count`, body)).groups;
       },
       async addGroupMember(groupId, memberKey, role) {
         return v3Post("groups/members/add", {

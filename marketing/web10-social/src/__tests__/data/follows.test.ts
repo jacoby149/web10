@@ -157,6 +157,45 @@ describe('follows v3 data layer', () => {
     });
   });
 
+  describe('on a node that counts groups together', () => {
+    const bob = 'web10.app/groups/users/bob/followers';
+    let node: { countGroupMembers: ReturnType<typeof vi.fn> };
+    beforeEach(() => { node = mock as never; node.countGroupMembers = vi.fn(async () => ({ [bob]: { joined: { member: 5200, owner: 1 }, my_role: 'member', matching: 0 } })); });
+
+    it('takes one request for a count of any size, and one for whether I follow', async () => {
+      await expect(follows.getFollowersCount('bob')).resolves.toBe(5200);
+      await expect(follows.isFollowing('bob')).resolves.toBe(true);
+      await expect(follows.isFollowing('carol')).resolves.toBe(false);
+      expect(node.countGroupMembers).toHaveBeenCalledTimes(3);
+      expect(mock.getGroupMembers).not.toHaveBeenCalled();
+      expect(mock.getMyGroups).not.toHaveBeenCalled();
+    });
+
+    it('says a hidden list is unavailable instead of zero', async () => {
+      await expect(follows.getFollowersCount('carol')).rejects.toThrow('not visible');
+    });
+
+    it('takes the following total from the first page', async () => {
+      mock.byUserGroups.mockResolvedValue({ groups: Array.from({ length: 100 }, (_, i) => ({ group_id: `g${i}`, role: 'member' })), roles: { member: 340, owner: 1 } });
+      await expect(follows.countUserFollowingReal('alice')).resolves.toBe(340);
+      expect(mock.byUserGroups).toHaveBeenCalledExactlyOnceWith('alice', { tag: 'web10-social-followers', limit: 100, offset: 0, count: true });
+    });
+
+    it('counts the old way on an older node, but not after any other failure', async () => {
+      node.countGroupMembers.mockRejectedValueOnce(Object.assign(new Error('gone'), { status: 404 }));
+      mock.getGroupMembers.mockResolvedValue([{ member_key: 'x', role: 'member' }]);
+      await expect(follows.getFollowersCount('bob')).resolves.toBe(1);
+      node.countGroupMembers.mockRejectedValueOnce(Object.assign(new Error('busy'), { status: 503 }));
+      await expect(follows.getFollowersCount('bob')).rejects.toThrow('busy');
+    });
+  });
+
+  it('lists followers, not the owner or the public rows', async () => {
+    mock.getGroupMembers.mockResolvedValue([
+      { member_key: 'alice', role: 'owner' }, { member_key: 'anyone', role: 'reader' }, { member_key: 'bob', role: 'member' }]);
+    expect((await follows.listFollowers('alice')).map((f) => f.username)).toEqual(['bob']);
+  });
+
   describe('exact follower counts', () => {
     it('counts member-role followers, not owners, reserved principals or profile readers', async () => {
       mock.getGroupMembers.mockResolvedValue([

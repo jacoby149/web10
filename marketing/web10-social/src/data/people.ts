@@ -1,6 +1,6 @@
 import { getV3Client } from './v3';
 import { followersGroupId, getGroupMembers } from './groups';
-import { getFollowersCount, listFollowers } from './follows';
+import { getFollowersCount, listFollowers, readFollowCounts } from './follows';
 import { extractUsername } from './types';
 import { peopleFaceSql, reduceFaceRows, facePrepare } from '@web10/discover/face';
 import { mapMediaReads, mediaReadLifetime } from '@web10/discover/media-recovery';
@@ -75,6 +75,57 @@ async function resolveFaces(
     if (face?.avatar_url) p.avatar_url = face.avatar_url;
     if (face?.banner_url) p.banner_url = face.banner_url;
   }
+}
+
+/**
+ * Cards for known people: name, face, follower count and whether the reader follows them.
+ * Every 100 people take three requests. Whatever cannot be read keeps its plain default.
+ */
+export async function resolvePersonCards(
+  people: { username: string; provider: string }[],
+  following = false,
+): Promise<PersonCard[]> {
+  const w = getV3Client();
+  const current = mediaReadLifetime();
+  const cards = uniquePeople(people).map((p): PersonCard => ({
+    username: p.username, provider: p.provider, display_name: p.username, followers_count: 0, mutuals: 0, is_following: following,
+  }));
+  const batches = Array.from({ length: Math.ceil(cards.length / 100) }, (_, i) => cards.slice(i * 100, (i + 1) * 100));
+  await mapMediaReads(batches, async (batch) => {
+    const groups = batch.map((p) => followersGroupId(p.username, p.provider));
+    const byName = new Map(batch.map((p) => [p.username, p]));
+    const face = async (ref: 'avatar_ref' | 'banner_ref', url: 'avatar_url' | 'banner_url') => {
+      try {
+        const { rows } = await w.query(peopleFaceSql([...byName.keys()]), { groups, prepare: { face: facePrepare(ref, url) } });
+        for (const row of rows) {
+          const card = byName.get(String(row.author_key));
+          const body = (row.body ?? {}) as Record<string, string | undefined>;
+          if (!card) continue;
+          card.display_name = body.display_name || card.username;
+          card.bio = body.bio || undefined;
+          card[ref] = body[ref] || undefined;
+          if (typeof row[url] === 'string') card[url] = row[url];
+        }
+      } catch (e) {
+        LOG('resolvePersonCards —', ref, 'failed (keeping plain cards):', e);
+      }
+    };
+    const counts = async () => {
+      try {
+        const found = await readFollowCounts(groups);
+        if (!found) return void await mapMediaReads(batch, resolveFollowerCount, current);
+        batch.forEach((card, i) => {
+          card.followers_count = found[groups[i]]?.joined.member ?? 0;
+          card.is_following = found[groups[i]]?.my_role === 'member';
+        });
+      } catch (e) {
+        LOG('resolvePersonCards — counts failed (degrading to 0):', e);
+      }
+    };
+    await Promise.all([face('avatar_ref', 'avatar_url'), face('banner_ref', 'banner_url'), counts()]);
+  }, current);
+  LOG('resolvePersonCards —', cards.length, 'card(s) in', batches.length, 'batch(es)');
+  return cards;
 }
 
 // ── People browser (discover-reorg D2) ───────────────────────────────────────
@@ -269,7 +320,14 @@ export async function fetchPeoplePage(opts: {
       publish();
       // D60: retain the existing generic membership read and denial behavior.
       if (token && myFollowing.size > 0) {
-        await mapMediaReads(people, async (card) => {
+        const groups = people.map((card) => followersGroupId(card.username, card.provider));
+        const mine = [...myFollowing].filter((name) => name !== token.username);
+        const counts = await readFollowCounts(groups, mine).catch((e) => {
+          LOG('fetchPeoplePage — mutuals read failed (degrading to 0):', e);
+          return {} as NonNullable<Awaited<ReturnType<typeof readFollowCounts>>>;
+        });
+        if (counts) people.forEach((card, i) => { card.mutuals = counts[groups[i]]?.matching ?? 0; });
+        else await mapMediaReads(people, async (card) => {
           try {
             const members = await getGroupMembers(followersGroupId(card.username, card.provider));
             card.mutuals = members.filter((m) => myFollowing.has(extractUsername(m.member_key))).length;
@@ -317,48 +375,7 @@ export async function fetchMyFollowersCards(): Promise<PersonCard[]> {
     return [];
   }
   LOG('fetchMyFollowersCards — got', followers.length, 'follower(s)');
-
-  const myFollowing = new Set<string>(followers.map((f) => f.username));
-
-  const cards = await mapMediaReads(uniquePeople(followers), async (f): Promise<PersonCard> => {
-      const card: PersonCard = {
-        username: f.username,
-        provider: f.provider || provider,
-        display_name: f.username,
-        followers_count: 0,
-        mutuals: 0,
-        is_following: myFollowing.has(f.username),
-      };
-      await resolveFollowerCount(card);
-      // Resolve the face (display name + avatar/banner) — degrades to the
-      // username + gradient fallback when the profile is unreadable.
-      try {
-        const docs = await w.read('profile', { groups: [followersGroupId(f.username, f.provider)] });
-        if (docs.length > 0) {
-          const latest = docs.reduce((a, b) => ((a.updated_at ?? '') >= (b.updated_at ?? '') ? a : b));
-          const body = latest.body as Record<string, unknown>;
-          card.display_name = (body.display_name as string) || f.username;
-          card.bio = (body.bio as string) || undefined;
-          card.avatar_ref = (body.avatar_ref as string) || undefined;
-          card.banner_ref = (body.banner_ref as string) || undefined;
-        }
-      } catch {
-        // No readable face — the card renders from the username alone.
-      }
-      return card;
-    }, current);
-
-  // Face media (avatar + banner) — one batched author-scoped face-prepare over
-  // the followers (I3-gated; a face the reader can't read keeps the gradient
-  // fallback).
-  try {
-    await resolveFaces(w, cards);
-  } catch (e) {
-    LOG('fetchMyFollowersCards — face media failed (degrading to faceless cards):', e);
-  }
-
-  LOG('fetchMyFollowersCards — returned', cards.length, 'card(s)');
-  return cards;
+  return resolvePersonCards(followers.map((f) => ({ ...f, provider: f.provider || provider })));
 }
 
 /**
@@ -397,41 +414,5 @@ export async function fetchMyFollowingCards(): Promise<PersonCard[]> {
   }
   LOG('fetchMyFollowingCards — got', following.length, 'following');
 
-  const cards = await mapMediaReads(uniquePeople(following), async (f): Promise<PersonCard> => {
-      const card: PersonCard = {
-        username: f.username,
-        provider: f.provider || provider,
-        display_name: f.username,
-        followers_count: 0,
-        mutuals: 0,
-        is_following: true,
-      };
-      await resolveFollowerCount(card);
-      try {
-        const docs = await w.read('profile', { groups: [followersGroupId(f.username, f.provider)] });
-        if (docs.length > 0) {
-          const latest = docs.reduce((a, b) => ((a.updated_at ?? '') >= (b.updated_at ?? '') ? a : b));
-          const body = latest.body as Record<string, unknown>;
-          card.display_name = (body.display_name as string) || f.username;
-          card.bio = (body.bio as string) || undefined;
-          card.avatar_ref = (body.avatar_ref as string) || undefined;
-          card.banner_ref = (body.banner_ref as string) || undefined;
-        }
-      } catch {
-        // No readable face — the card renders from the username alone.
-      }
-      return card;
-    }, current);
-
-  // Face media (avatar + banner) — one batched author-scoped face-prepare over
-  // the following (I3-gated; a face the reader can't read keeps the gradient
-  // fallback).
-  try {
-    await resolveFaces(w, cards);
-  } catch (e) {
-    LOG('fetchMyFollowingCards — face media failed (degrading to faceless cards):', e);
-  }
-
-  LOG('fetchMyFollowingCards — returned', cards.length, 'card(s)');
-  return cards;
+  return resolvePersonCards(following, true);
 }

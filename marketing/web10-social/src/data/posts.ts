@@ -406,11 +406,10 @@ export async function readMyPosts(opts?: { limit?: number; surface?: string }): 
     'ORDER BY toUnixTimestamp64Milli(p.created_at) DESC ' +
     `LIMIT ${limit}`;
   try {
-    const result = await w.query(sql, {
-      groups: myGroups,
-      ...(opts?.surface ? { surface: opts.surface, contentService: 'posts' } : {}),
-      prepare: { media: true, ads: true },
-    });
+    const scope = { groups: myGroups, ...(opts?.surface ? { surface: opts.surface, contentService: 'posts' } : {}) };
+    const result = await indexed('newest',
+      () => w.query(newestPostsSql(limit), { ...scope, prepare: { documents: true, media: true, ads: true } }),
+      () => w.query(sql, { ...scope, prepare: { media: true, ads: true } }));
     return dropAdPosts(result.rows.map((r) => fromV3DocToPost(r as unknown as V3Document)));
   } catch (e) {
     console.error('[social-feed] readMyPosts — query failed, falling back to group read:', e);
@@ -418,6 +417,11 @@ export async function readMyPosts(opts?: { limit?: number; surface?: string }): 
     return dropAdPosts(posts);
   }
 }
+
+/** The newest posts in these groups, without ads and products, looked up instead of searched for. */
+const newestPostsSql = (limit: number) =>
+  'SELECT p.doc_id AS doc_id, p.author_key AS author_key, p.group_id AS group_id FROM posts.newest p ' +
+  `WHERE NOT has(p.tags, 'ad') AND NOT has(p.tags, 'product') ORDER BY p.newest_first LIMIT ${limit}`;
 
 /**
  * Read posts for a specific user's followers group.
@@ -438,10 +442,10 @@ export async function readUserPosts(username: string, optsOrProvider?: { limit?:
     `LIMIT ${limit}`;
   try {
     const w = getV3Client();
-    const result = await w.query(sql, {
-      groups: [followersGroupId(username)],
-      prepare: { media: true, ads: true },
-    });
+    const groups = [followersGroupId(username)];
+    const result = await indexed('newest',
+      () => w.query(newestPostsSql(limit), { groups, prepare: { documents: true, media: true, ads: true } }),
+      () => w.query(sql, { groups, prepare: { media: true, ads: true } }));
     return dropAdPosts(result.rows.map((r) => fromV3DocToPost(r as unknown as V3Document)));
   } catch (e) {
     console.error('[social-feed] readUserPosts — query failed, falling back to group read:', e);
