@@ -711,6 +711,8 @@ function createV3Client(options = {}) {
         payload.offset = opts.offset;
       if (opts?.sort != null)
         payload.sort = opts.sort;
+      if (opts?.q)
+        payload.q = opts.q;
       const token = state.token ?? readTokenCookie();
       if (token)
         payload.token = token;

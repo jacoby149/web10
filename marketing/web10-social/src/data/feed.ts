@@ -5,7 +5,7 @@ import { getActingAuthor, actingPostGroups } from './actingIdentity';
 import { fromV3DocToPost, fromV3DocToProfile, fromV3FeedPost, extractUsername, mediaRefId, dropAdPosts, type PostRecord, type ResolvedMediaRef } from './types';
 import { isPostShortMedia, shortMediaRefs } from '@/lib/shortCrop';
 import { resolveMediaRefs, resolvePostAuthors } from './posts';
-import { boardSql, indexed, readOwnMarks, readPostTotals, sqlList } from './indexed';
+import { boardSql, indexed, readOwnMarks, readPostTotals, sqlList, wordsSql } from './indexed';
 import type { MediaRecord } from './types';
 import { knobStateToSort } from '@/lib/powerMean';
 import { musicTrackFromPost, type ListeningTag, type MusicTrack } from './musicTrack';
@@ -83,6 +83,21 @@ export async function readDiscoverFeed(
   }
 }
 
+/** Posts on the whole board with these words, or none on a node without the word index. */
+export async function searchDiscoverPosts(query: string, limit: number, tag?: string): Promise<PostRecord[]> {
+  const sql = wordsSql(query, limit, tag);
+  if (!sql) return [];
+  try {
+    const { rows } = await indexed('words', () => getV3Client().query(sql, {
+      groups: [getDiscoverGroupId()], prepare: { documents: true, media: true },
+    }), async () => ({ rows: [], count: 0 }));
+    return resolvePostAuthors(dropAdPosts((rows as unknown as import('./v3').V3Document[]).map(fromV3DocToPost)));
+  } catch (e) {
+    console.log('[discover] word search failed:', e);
+    return [];
+  }
+}
+
 /** Optional batched personal identities; callers distinguish pending from absent. */
 export async function resolveDiscoverProfiles(posts: PostRecord[]): Promise<PostRecord[]> {
   const keys = [...new Set(posts.filter((post) => !post.author_key?.includes('/groups/'))
@@ -153,10 +168,11 @@ export interface ShortsPage {
  * size, before the 9:16 gate). See {@link readShortsFeed} for the two-layer
  * filter; this is the same read, paged.
  */
-export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage> {
+export async function readShortsPage(limit = 50, offset = 0, query?: string): Promise<ShortsPage> {
   // surface: 'shorts' — the D86 delivery capture for the shorts wall (the
   // on-surface "N views" is the reach over these deliveries).
-  const posts = await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
+  const posts = query ? await searchDiscoverPosts(query, limit, 'short')
+    : await readDiscoverFeed(null, limit, ['short'], offset, 'shorts');
   // The board page size (before the render-time gate) — the paging signal.
   const hasMore = posts.length >= limit;
   const withMedia = posts.filter((p) => shortMediaRefs(p).length === 1);
@@ -243,8 +259,8 @@ export async function readShortsPage(limit = 50, offset = 0): Promise<ShortsPage
  * genuine 9:16 shorts for the first page. The paged variant (the wall's
  * infinite scroll) is {@link readShortsPage}, which also returns `hasMore`.
  */
-export async function readShortsFeed(limit = 50, offset = 0): Promise<ShortPost[]> {
-  const { shorts } = await readShortsPage(limit, offset);
+export async function readShortsFeed(limit = 50, offset = 0, query?: string): Promise<ShortPost[]> {
+  const { shorts } = await readShortsPage(limit, offset, query);
   return shorts;
 }
 

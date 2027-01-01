@@ -288,7 +288,7 @@ class TestPeopleDirectoryEndpoint:
         assert data["offset"] == 0
         assert data["users"][0]["username"] == "bob"
         # anon principal, not authenticated
-        m.assert_called_once_with("anon", False, 20, 0, sort="popular")
+        m.assert_called_once_with("anon", False, 20, 0, sort="popular", q="")
 
     def test_signed_in_token_reads_as_user(self):
         token = _make_token("carol")
@@ -297,7 +297,7 @@ class TestPeopleDirectoryEndpoint:
                 resp = c.post("/v3/users/directory", json={"token": token, "limit": 5, "offset": 0})
         assert resp.status_code == 200
         assert resp.json()["users"] == []
-        m.assert_called_once_with("carol", True, 5, 0, sort="popular")
+        m.assert_called_once_with("carol", True, 5, 0, sort="popular", q="")
 
     def test_invalid_token_rejected(self):
         with patch.object(ch, "list_public_users", return_value=[]):
@@ -314,4 +314,4 @@ class TestPeopleDirectoryEndpoint:
                 assert c.post("/v3/users/directory", json={"sort": "updated_at"}).status_code == 422
                 assert c.post("/v3/users/directory", json={"limit": 101}).status_code == 422
                 assert c.post("/v3/users/directory", json={"offset": -1}).status_code == 422
-        read.assert_called_once_with("anon", False, 1, 3, sort="newest")
+        read.assert_called_once_with("anon", False, 1, 3, sort="newest", q="")

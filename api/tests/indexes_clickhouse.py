@@ -32,6 +32,7 @@ GROUPS = [BOARD, CLUB, PRIVATE]
 SERVICE = "reviews"
 PEOPLE = [f"p{n}" for n in range(6)]
 TARGETS = [f"item-{n}" for n in range(5)] + ["it's \\ odd", "日本"]
+WORDS = ["Pizza", "pizzeria", "café", "d'accord", "100%_sure", "new york", "日本 語"]
 ROLES = [
     {"name": "member", "permissions": {s: ["readAll", "create", "updateOwn", "deleteOwn"] for s in (SERVICE, "posts")}}
 ]
@@ -59,7 +60,9 @@ def prepare():
 
 
 def body(rng):
-    result = {"product_id": rng.choice([*TARGETS, ""]), "verdict": rng.choice(["good", "bad"]), "text": "x"}
+    result = {"product_id": rng.choice([*TARGETS, ""]), "verdict": rng.choice(["good", "bad"])}
+    result["text"] = " ".join(rng.sample(WORDS, rng.randint(0, 3)))
+    result["title"] = rng.choice(["", "Zebra-Crossing", "ÉCOLE 9"])
     if rng.random() < 0.9:
         result["stars"] = rng.randint(1, 5)
     return result
@@ -162,6 +165,107 @@ def compare(label):
         totals[names[idx], group, k1, k2] = (n, total)
     assert totals == wanted, (label, set(totals.items()) ^ set(wanted.items()))
     print(f"[ok] {label}: {sum(want.values())} rows, {len(wanted)} totals")
+    same_words(label)
+
+
+def same_words(label):
+    """Every search against one done in Python over the raw documents."""
+    import string
+
+    docs, split = {}, re.compile(f"[{re.escape(string.punctuation + string.whitespace)}]+")
+    for author, doc_id, raw in ch.client.query(
+        f"SELECT author_key, doc_id, argMax(body, (updated_at, deleted)) FROM documents WHERE collection_name = '{SERVICE}' GROUP BY 1, 2"
+    ).result_rows:
+        data = ch._parse_json(raw)
+        docs[author, doc_id] = f"{data.get('title', '')} {data.get('text', '')}".lower()
+    live = {(author, doc, group) for name, group, _, _, author, doc, _ in expected() if name == "newest"}
+    checked = 0
+    for looked_for in ("pizza", "PIZZA café", "zebra", "crossing zebra", "école", "9", "york new", "piz", "missing"):
+        want = {
+            key
+            for key in live
+            if set(looked_for.lower().split()) <= {w for w in split.split(docs[key[0], key[1]]) if w}
+        }
+        got = set(
+            ch.client.query(
+                "SELECT author_key, doc_id, group_id FROM index_texts FINAL WHERE startsWith(idx, 'words~') "
+                f"AND hasAllTokens(text, '{looked_for}')"
+            ).result_rows
+        )
+        assert got == want, (label, looked_for, len(got), len(want), list(got ^ want)[:4])
+        checked += len(want)
+    kept = set(ch.client.query("SELECT author_key, doc_id, group_id FROM index_texts FINAL").result_rows)
+    assert kept == {key for key in live if docs[key[0], key[1]].strip()}, label
+    print(f"[ok] words, {label}: {checked} matches in {len(kept)} rows")
+
+
+def directories():
+    """People and Groups must give the same pages from the kept sizes as from a full count."""
+    home = settings.PROVIDER
+    public = {"name": "reader", "permissions": {"profile": ["readAll"]}}
+    rng, names = random.Random(8), [f"person_{n}" for n in range(30)] + ["Zoë", "a%b"]
+    for n, name in enumerate(names):
+        group = f"{home}/groups/users/{name}/followers"
+        ch.create_user(name, "unused")
+        roles = [
+            {"name": "member", "permissions": {"profile": ["readAll"]}},
+            {"name": "none", "permissions": {}},
+            public,
+        ]
+        ch.create_group(group, roles, "open", discoverable=n % 2 == 0)
+        ch.add_group_member(group, name, "member")
+        for follower in rng.sample(names, rng.randint(0, 9)):
+            ch.add_group_member(group, follower, "member")
+        if n % 5:
+            ch.add_group_member(
+                group, rng.choice(["anyone", "authenticated"]), rng.choice(["reader", "reader", "none"])
+            )
+        if n % 3:
+            doc = ch.insert_document(
+                name, "profile", {"display_name": f"{rng.choice(WORDS)} {n}", "bio": "pizza"}, posted_by=name
+            )
+            ch.attach_doc_to_groups(doc["doc_id"], [group])
+            indexes.refresh("profile", name, doc["doc_id"])
+    indexes.declare("profile", {"names": {"text": ["display_name"]}}, "admin")
+    indexes.run_once("worker-a")
+
+    def pages():
+        out = {}
+        for reader in ("anon", *names[:4], PEOPLE[0]):
+            for sort in ("popular", "newest"):
+                for q in ("", "PERSON_1", "pizz", "zoë", "%", "nobody"):
+                    for offset in (0, 3):
+                        out[reader, sort, q, offset] = ch.list_public_users(
+                            reader, reader != "anon", 7, offset, sort, q
+                        )
+        for sort in ("popular", "newest", "name"):
+            for q in ("", "person_2", "FOLLOWERS", "%"):
+                out["groups", sort, q] = [g["group_id"] for g in ch.list_discoverable_groups(6, 1, sort, q)]
+        return out
+
+    def check(label):
+        assert indexes.ready("group_sizes")
+        fast = pages()
+        # Only the kept sizes are switched off: the profile word index decides what ``q`` searches.
+        ready, indexes.ready = indexes.ready, lambda name="builtin": name != "group_sizes" and ready(name)
+        plain = pages()
+        indexes.ready = ready
+        for key in plain:
+            assert fast[key] == plain[key], (label, key, fast[key][:3], plain[key][:3])
+        assert sum(map(bool, plain.values())) > len(plain) / 2, label
+        print(f"[ok] {label}: {len(plain)} directory pages match a full count")
+
+    indexes.follow_group_sizes("worker-a")
+    check("People and Groups")
+    for _ in range(60):
+        group = f"{home}/groups/users/{rng.choice(names)}/followers"
+        who = rng.choice([*names, "anyone"])
+        ch.remove_group_member(group, who) if rng.random() < 0.5 else ch.add_group_member(
+            group, who, "member" if who != "anyone" else "reader"
+        )
+    indexes._set_state("lease:group_sizes", "")
+    assert indexes.follow_group_sizes("worker-b") > 0
+    check("after 60 follows and unfollows")
 
 
 def together(jobs):
@@ -291,8 +395,16 @@ def queries(client, token):
         f"SELECT doc_id, author_key, group_id FROM {SERVICE}.newest ORDER BY newest_first LIMIT 10",
         prepare={"documents": True}, explain=True,
     )  # fmt: skip
-    assert page["rows"] and all(r["body"]["text"] == "x" for r in page["rows"])
+    assert page["rows"] and all("text" in r["body"] for r in page["rows"])
     assert page["stats"]["rows_read"] > 0 and page["stats"]["hints"] == []
+    for text in ("hasAllTokens(text, 'pizza CAFÉ')", "lowerUTF8(text) LIKE '%pizz%'"):
+        found = ask(
+            f"SELECT doc_id, author_key, group_id FROM {SERVICE}.words WHERE {text} ORDER BY newest_first LIMIT 5",
+            prepare={"documents": True},
+        )["rows"]
+        assert found and all("pizz" in r["body"]["text"].lower() for r in found), text
+        assert found == sorted(found, key=lambda r: r["created_at"], reverse=True)
+    ask(f"SELECT * FROM {SERVICE}.words", 403, reader=PEOPLE[4], groups=[PRIVATE])
     plain = ask(f"SELECT count() AS n FROM {SERVICE}", explain=True)
     assert "read in full" in plain["stats"]["hints"][0] and f"{SERVICE}.by_product" in plain["stats"]["hints"][0]
 
@@ -369,11 +481,14 @@ def main():
     watch(random.Random(5), old.docs, 40)
     indexes.declare(SERVICE, {"by_product": {"by": ["product_id", "verdict"], "sum": "stars"}}, "admin")
     indexes.declare(SERVICE, {"by_stars": {"by": [{"field": "stars", "type": "number"}]}}, "admin")
+    indexes.declare(SERVICE, {"words": {"text": ["title", "text"]}}, "admin")
     indexes.declare(SERVICE, {"by_product": {"by": ["product_id", "verdict"], "sum": "stars"}}, "admin")
     for wrong in (
         {"by_product": {"by": ["verdict"]}},
         {"newest": {"by": ["a"]}},
         {"x": {"by": ["body"]}},
+        {"x": {"text": []}},
+        {"x": {"text": ["title"], "by": ["title"]}},
         {"X": {"by": ["a"]}},
     ):
         try:
@@ -451,6 +566,7 @@ def main():
     queries(client, signed)
     same_answers(client)
     node_ads()
+    directories()
 
     indexes.remove(SERVICE, "by_stars")
     indexes.run_once("worker-a")

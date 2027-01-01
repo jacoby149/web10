@@ -192,6 +192,8 @@ export async function fetchPeoplePage(opts: {
   limit: number;
   offset: number;
   sort?: 'popular' | 'newest';
+  /** Part of a name or handle. An older node ignores it, so callers still filter. */
+  q?: string;
   /** Immutable base/enrichment snapshots; the returned promise remains fully settled. */
   onProgress?: (page: PeoplePage) => void;
 }): Promise<PeoplePage> {
@@ -205,6 +207,7 @@ export async function fetchPeoplePage(opts: {
     limit: opts.limit,
     offset: opts.offset,
     ...(opts.sort ? { sort: opts.sort } : {}),
+    ...(opts.q?.trim() ? { q: opts.q.trim() } : {}),
   });
   if (opts.sort && page.sort !== opts.sort) throw new Error('This server does not support the selected directory sort.');
   LOG('fetchPeoplePage — got', page.users.length, 'user(s)');

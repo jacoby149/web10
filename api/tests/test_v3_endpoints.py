@@ -1027,7 +1027,7 @@ class TestGroupDirectory:
             response = client.get("/v3/groups/directory?sort=newest&limit=2&offset=3")
             assert response.status_code == 200
             assert response.json()["sort"] == "newest"
-            read.assert_called_once_with(limit=2, offset=3, sort="newest")
+            read.assert_called_once_with(limit=2, offset=3, sort="newest", q="")
             for query in ["sort=updated_at", "limit=0", "limit=101", "offset=-1", "sort=popular%20DESC"]:
                 assert client.get(f"/v3/groups/directory?{query}").status_code == 400
 

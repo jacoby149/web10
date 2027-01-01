@@ -359,14 +359,19 @@ export interface V3QueryResult {
     };
 }
 /** One index: up to two fields to look up by, and optionally a number to add up. */
-export interface V3IndexSpec {
+export interface V3KeyIndexSpec {
     by: (string | {
         field: string;
         type: 'text' | 'number';
     })[];
     sum?: string;
 }
-export interface V3Index extends Partial<V3IndexSpec> {
+/** A word index: up to four body fields whose words can be searched. */
+export interface V3WordIndexSpec {
+    text: string[];
+}
+export type V3IndexSpec = V3KeyIndexSpec | V3WordIndexSpec;
+export interface V3Index extends Partial<V3KeyIndexSpec>, Partial<V3WordIndexSpec> {
     name: string;
     /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
     knobs?: string[];
@@ -647,6 +652,7 @@ export interface V3Client {
         limit?: number;
         offset?: number;
         sort?: 'popular' | 'newest';
+        q?: string;
     }): Promise<V3PeoplePage>;
     update(docId: string, body: Record<string, unknown>, opts?: {
         groups?: string[];

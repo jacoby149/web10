@@ -541,12 +541,19 @@ export interface V3QueryResult {
 }
 
 /** One index: up to two fields to look up by, and optionally a number to add up. */
-export interface V3IndexSpec {
+export interface V3KeyIndexSpec {
   by: (string | { field: string; type: 'text' | 'number' })[]
   sum?: string
 }
 
-export interface V3Index extends Partial<V3IndexSpec> {
+/** A word index: up to four body fields whose words can be searched. */
+export interface V3WordIndexSpec {
+  text: string[]
+}
+
+export type V3IndexSpec = V3KeyIndexSpec | V3WordIndexSpec
+
+export interface V3Index extends Partial<V3KeyIndexSpec>, Partial<V3WordIndexSpec> {
   name: string
   /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
   knobs?: string[]
@@ -1460,11 +1467,13 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
      * but a missing token reads as the node's anon member (the public subset).
      * A signed-in reader sees more (their follows + the public subset).
      */
-    async listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest' }): Promise<V3PeoplePage> {
+    async listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest'; q?: string }): Promise<V3PeoplePage> {
       const payload: Record<string, unknown> = {}
       if (opts?.limit != null) payload.limit = opts.limit
       if (opts?.offset != null) payload.offset = opts.offset
       if (opts?.sort != null) payload.sort = opts.sort
+      // Part of a handle or display name. An older node ignores it, so filter the page too.
+      if (opts?.q) payload.q = opts.q
       const token = state.token ?? readTokenCookie()
       if (token) payload.token = token
       return post<V3PeoplePage>(`${apiOrigin}/v3/users/directory`, payload)
@@ -2059,7 +2068,7 @@ export interface V3Client {
   listIndexes(service: string): Promise<V3Index[]>
   removeIndex(service: string, name: string): Promise<V3Index[]>
   indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>
-  listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest' }): Promise<V3PeoplePage>
+  listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest'; q?: string }): Promise<V3PeoplePage>
   update(docId: string, body: Record<string, unknown>, opts?: { groups?: string[]; ad_preference?: V3AdPreference; author_as?: string }): Promise<V3Document>
   delete(docId: string, opts?: { author_as?: string }): Promise<{ doc_id: string; status: string }>
 

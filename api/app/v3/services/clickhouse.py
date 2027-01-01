@@ -1917,16 +1917,33 @@ def _get_group_member_counts(group_ids: list[str]) -> dict[str, int]:
     return {row[0]: row[1] for row in result.result_rows}
 
 
-def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name") -> list[dict]:
+def group_member_counts(group_ids: list[str]) -> dict[str, int]:
+    """Member counts from the kept sizes, a few seconds old at most, or counted now."""
+    from app.v3.services import indexes
+
+    if not group_ids or not indexes.ready("group_sizes"):
+        return _get_group_member_counts(group_ids)
+    result = client.query(
+        "SELECT group_id, n FROM group_sizes FINAL WHERE group_id IN %(group_ids)s", {"group_ids": group_ids}
+    )
+    return {row[0]: int(row[1]) for row in result.result_rows}
+
+
+def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name", q: str = "") -> list[dict]:
     """List the discoverable groups (the directory). Minimal: id, join_policy,
-    roles. The endpoint layers on member count + identity (name, tags)."""
+    roles. The endpoint layers on member count + identity (name, tags). ``q`` keeps
+    groups whose name or owner contains it."""
+    from app.v3.services import indexes
+
     order = {
         "name": "gc.group_id",
         "newest": "gc.created_at DESC, gc.group_id",
         "popular": "coalesce(mc.cnt, 0) DESC, gc.group_id",
     }[sort]
     counts_join = (
-        (
+        " LEFT JOIN (SELECT group_id, n AS cnt FROM group_sizes FINAL) mc ON gc.group_id = mc.group_id "
+        if sort == "popular" and indexes.ready("group_sizes")
+        else (
             " LEFT JOIN (SELECT group_id, count() AS cnt FROM ("
             "SELECT group_id, member_key, deleted FROM group_members "
             "QUALIFY row_number() OVER (PARTITION BY group_id, member_key "
@@ -1940,10 +1957,18 @@ def list_discoverable_groups(limit: int = 50, offset: int = 0, sort: str = "name
         "SELECT gc.group_id, gc.join_policy, gc.roles, gc.created_at "
         "FROM (SELECT group_id, join_policy, roles, discoverable, deleted, created_at, "
         "row_number() OVER (PARTITION BY group_id ORDER BY updated_at DESC, deleted DESC) as rn "
-        "FROM group_contracts) gc " + counts_join + "WHERE rn = 1 AND deleted = 0 AND discoverable = 1 "
-        f"ORDER BY {order} "
+        "FROM group_contracts) gc "
+        + counts_join
+        + "WHERE rn = 1 AND deleted = 0 AND discoverable = 1 "
+        + (
+            "AND arrayExists(part -> positionCaseInsensitiveUTF8(part, %(q)s) > 0, "
+            "arraySlice(splitByChar('/', gc.group_id), -2)) "
+            if q
+            else ""
+        )
+        + f"ORDER BY {order} "
         "LIMIT %(limit)s OFFSET %(offset)s",
-        {"limit": limit, "offset": offset},
+        {"limit": limit, "offset": offset, **({"q": q} if q else {})},
     )
     return [
         {"group_id": row[0], "join_policy": row[1], "roles": _parse_json(row[2]), "created_at": _iso_utc(row[3])}
@@ -4364,8 +4389,113 @@ def list_users(include_created_at: bool = False) -> list[dict]:
     ]
 
 
+def _profile_fields() -> tuple[str, tuple[str, ...]]:
+    """The word index someone declared on ``profile``, if any: its id and fields."""
+    from app.v3.services import indexes
+
+    for index in indexes.for_service("profile").values() if indexes.ready() else ():
+        if getattr(index, "text", ()) and indexes.ready(f"index:profile:{index.id}"):
+            return index.id, index.text
+    return "", ()
+
+
+def _user_matches(q: str, username: str, face: dict, fields: tuple[str, ...]) -> bool:
+    """The handle, or a profile field that is indexed for search."""
+    return any(q.lower() in str(v).lower() for v in (username, *(face.get(f) or "" for f in fields)))
+
+
+def _latest_faces(docs: list[dict]) -> dict[str, dict]:
+    found: dict[str, dict] = {}
+    for doc in docs:
+        current = found.get(doc["author_key"])
+        if current is None or doc["created_at"] > current["created_at"]:
+            found[doc["author_key"]] = doc
+    return found
+
+
+def _public_users_page(reader: str, authenticated: bool, limit: int, offset: int, sort: str, q: str) -> list[dict]:
+    """The same directory, a page at a time. A readable group always has a member row for
+    the reader or for everyone, so those rows give every candidate. Candidates are taken
+    in order, and each still goes through :func:`readable_groups_batched`."""
+    from app.v3.services.safe_query import quote_sql_string as quote
+
+    prefix, suffix = f"{settings.PROVIDER}/groups/users/", "/followers"
+    keys = ["anyone", "anon", *(["authenticated"] if authenticated else []), reader]
+    name = f"substring(group_id, {len(prefix) + 1}, length(group_id) - {len(prefix) + len(suffix)})"
+    groups = (
+        f"SELECT group_id FROM group_members_by_member WHERE member_key IN ({', '.join(map(quote, keys))}) "
+        f"AND deleted = 0 AND startsWith(group_id, {quote(prefix)}) AND endsWith(group_id, {quote(suffix)})"
+    )
+    index_id, fields = _profile_fields() if q else ("", ())
+    match = ""
+    if q:
+        match = f" AND (positionCaseInsensitiveUTF8(username, {quote(q)}) > 0"
+        if index_id:
+            like = q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            match += (
+                f" OR username IN (SELECT author_key FROM index_texts FINAL WHERE service = 'profile' "
+                f"AND idx = {quote(index_id)} AND lowerUTF8(text) LIKE {quote(f'%{like}%')})"
+            )
+        match += ")"
+    if sort == "newest":
+        candidates = (
+            "SELECT username FROM (SELECT username, argMax(created_at, (updated_at, deleted)) AS made, "
+            f"argMax(deleted, (updated_at, deleted)) AS gone FROM users WHERE username IN (SELECT {name} FROM ({groups})) "
+            f"GROUP BY username) WHERE gone = 0{match} ORDER BY made DESC, username"
+        )
+    else:
+        candidates = (
+            f"SELECT username FROM (SELECT {name} AS username, n FROM group_sizes FINAL WHERE group_id IN ({groups})) "
+            f"WHERE 1 = 1{match} ORDER BY n DESC, username"
+        )
+    found: list[dict] = []
+    at, size = 0, max(100, 2 * (offset + limit))
+    while len(found) < offset + limit:
+        names = [row[0] for row in client.query(f"{candidates} LIMIT {size} OFFSET {at}").result_rows]
+        if not names:
+            break
+        by_group = {f"{prefix}{username}{suffix}": username for username in names}
+        readable = readable_groups_batched(reader, "profile", authenticated, list(by_group))
+        made = dict(
+            client.query(
+                "SELECT username, argMax(created_at, (updated_at, deleted)) FROM users WHERE username IN %(names)s "
+                "GROUP BY username HAVING argMax(deleted, (updated_at, deleted)) = 0",
+                {"names": names},
+            ).result_rows
+        )
+        keep = [(g, by_group[g]) for g in readable if by_group[g] in made]
+        faces = _page_faces(keep, reader) if q else {}
+        for group, username in keep:
+            if not q or _user_matches(q, username, faces.get(username, {}), fields):
+                found.append({"group": group, "username": username, "created_at": _iso_utc(made[username])})
+        at, size = at + size, size * 2
+    page = found[offset : offset + limit]
+    faces = _page_faces([(row["group"], row["username"]) for row in page], reader)
+    counts = group_member_counts([row["group"] for row in page])
+    return [
+        {
+            "username": row["username"],
+            "follower_count": counts.get(row["group"], 0),
+            "profile": faces.get(row["username"]) or {"display_name": row["username"]},
+            "created_at": row["created_at"],
+        }
+        for row in page
+    ]
+
+
+def _page_faces(people: list[tuple[str, str]], reader: str) -> dict[str, dict]:
+    """The profile each person keeps in their own followers group."""
+    if not people:
+        return {}
+    names = {username for _, username in people}
+    docs = read_documents_in_groups(
+        [group for group, _ in people], reader, "profile", limit=10_000, require_membership=False
+    )
+    return {author: doc["body"] for author, doc in _latest_faces(docs).items() if author in names}
+
+
 def list_public_users(
-    reader: str, authenticated: bool, limit: int = 20, offset: int = 0, sort: str = "popular"
+    reader: str, authenticated: bool, limit: int = 20, offset: int = 0, sort: str = "popular", q: str = ""
 ) -> list[dict]:
     """The public people directory (D0, discover-reorg): one server-side
     composition returning a page of user cards ranked by follower count.
@@ -4394,6 +4524,11 @@ def list_public_users(
     primitive (a user's followers = the member list of their followers
     group), so the node never learns an app's concepts.
     """
+    from app.v3.services import indexes
+
+    if all(map(indexes.ready, ("builtin", "memberships", "group_sizes"))):
+        return _public_users_page(reader, authenticated, limit, offset, sort, q)
+
     users = list_users(include_created_at=True)
     if not users:
         return []
@@ -4427,16 +4562,13 @@ def list_public_users(
     # DISTINCT profile docs, where the newest face has the newest created_at).
     # Store the DOC (not the body) so the comparison key is available; the body
     # is extracted per user below.
-    face_by_user: dict[str, dict] = {}
-    for doc in faces:
-        current = face_by_user.get(doc["author_key"])
-        if current is None or doc["created_at"] > current["created_at"]:
-            face_by_user[doc["author_key"]] = doc
+    face_by_user = _latest_faces(faces)
 
     # The unspoofable follower count: count(group_members) per followers group.
     counts = _get_group_member_counts(readable)
 
     created = {u["username"]: u.get("created_at") for u in users}
+    fields = _profile_fields()[1] if q else ()
     rows = []
     for username, gid in user_to_group.items():
         if gid not in readable_set:
@@ -4447,6 +4579,8 @@ def list_public_users(
         # app concept: the directory is populated from birth instead of reading
         # empty until every user opens their profile.
         face = (face_by_user.get(username) or {}).get("body") or {"display_name": username}
+        if q and not _user_matches(q, username, face, fields):
+            continue
         rows.append(
             {
                 "username": username,

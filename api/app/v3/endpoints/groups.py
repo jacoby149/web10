@@ -503,7 +503,7 @@ def get_groups_manages(data: TokenOnly):
 
 
 @router.get("/directory")
-def list_directory(limit: int = 50, offset: int = 0, sort: str = "name"):
+def list_directory(limit: int = 50, offset: int = 0, sort: str = "name", q: str = ""):
     """The public group directory: the minimal list of discoverable groups.
 
     Anon (no token needed). Returns id, name (the slug), owner, join policy,
@@ -512,11 +512,11 @@ def list_directory(limit: int = 50, offset: int = 0, sort: str = "name"):
     in an app-named identity service (D60); a surface fetches it separately and
     composes it with this list. A view over group_contracts ⋈ group_members.
     """
-    if sort not in {"name", "popular", "newest"} or not 1 <= limit <= 100 or offset < 0:
+    if sort not in {"name", "popular", "newest"} or not 1 <= limit <= 100 or offset < 0 or len(q) > 100:
         raise HTTPException(status_code=400, detail="Invalid directory page or sort")
-    groups = ch.list_discoverable_groups(limit=limit, offset=offset, sort=sort)
+    groups = ch.list_discoverable_groups(limit=limit, offset=offset, sort=sort, q=q.strip())
     group_ids = [g["group_id"] for g in groups]
-    counts = ch._get_group_member_counts(group_ids)
+    counts = ch.group_member_counts(group_ids)
     out = []
     for g in groups:
         gid = g["group_id"]
@@ -533,7 +533,7 @@ def list_directory(limit: int = 50, offset: int = 0, sort: str = "name"):
                 "permission_summary": _permission_summary(g["roles"]),
             }
         )
-    return {"groups": out, "limit": limit, "offset": offset, "sort": sort}
+    return {"groups": out, "limit": limit, "offset": offset, "sort": sort, "q": q}
 
 
 @router.get("/by-user")

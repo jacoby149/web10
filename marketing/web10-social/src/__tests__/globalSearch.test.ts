@@ -24,12 +24,17 @@ vi.mock('@/data/groups', () => ({
 vi.mock('@/data/feed', () => ({
   readDiscoverFeed: vi.fn(),
   readShortsFeed: vi.fn(),
+  searchDiscoverPosts: vi.fn(async () => []),
 }));
 
 import { globalSearch, searchPeople, searchGroups, searchPosts, searchVideo, searchShorts } from '@/data/search';
 import { fetchPeoplePage } from '@/data/people';
 import { readGroupDirectory } from '@/data/groups';
-import { readDiscoverFeed, readShortsFeed } from '@/data/feed';
+import { readDiscoverFeed, readShortsFeed, searchDiscoverPosts } from '@/data/feed';
+
+/** The recent shorts. A node with no word index finds nothing for the other read. */
+const recentShorts = (shorts: unknown) =>
+  vi.mocked(readShortsFeed).mockImplementation(async (_limit, _offset, query) => (query ? [] : shorts) as any);
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -196,6 +201,15 @@ describe('searchPosts', () => {
     expect(results.map((r) => r._id).sort()).toEqual(['p1', 'p4', 'v1']);
   });
 
+  it('puts matches from the whole node first, once each', async () => {
+    const old = { _id: 'old', text: 'Synthwave from last year', created_at: '2025-01-01T00:00:00Z' };
+    vi.mocked(searchDiscoverPosts).mockResolvedValueOnce([old, postsPool[2]] as any);
+    vi.mocked(readDiscoverFeed).mockResolvedValue(postsPool as any);
+    const results = await searchPosts('synthwave');
+    expect(results.map((r) => r._id)).toEqual(['old', 'p3', 'p1', 'v1']);
+    expect(searchDiscoverPosts).toHaveBeenCalledWith('synthwave', 50);
+  });
+
   it('caps at limit', async () => {
     const largePool = Array.from({ length: 10 }, (_, i) => ({
       _id: `p${i}`,
@@ -253,13 +267,13 @@ describe('searchShorts', () => {
   beforeEach(() => vi.clearAllMocks());
 
   it('filters by the short text', async () => {
-    vi.mocked(readShortsFeed).mockResolvedValue(shortsPool as any);
+    recentShorts(shortsPool);
     const results = await searchShorts('synthwave');
     expect(results.map((r) => r.post._id)).toEqual(['s1']);
   });
 
   it('filters by author username', async () => {
-    vi.mocked(readShortsFeed).mockResolvedValue(shortsPool as any);
+    recentShorts(shortsPool);
     const results = await searchShorts('bob');
     expect(results.map((r) => r.post._id)).toEqual(['s2']);
   });
@@ -269,7 +283,7 @@ describe('searchShorts', () => {
       post: { _id: `s${i}`, text: `Vertical delta ${i}`, author_username: `a${i}`, created_at: `2026-01-0${(i % 9) + 1}T00:00:00Z` },
       media: { _id: `m${i}`, mime_type: 'video/mp4', width: 720, height: 1280 },
     }));
-    vi.mocked(readShortsFeed).mockResolvedValue(large as any);
+    recentShorts(large);
     const results = await searchShorts('delta');
     expect(results).toHaveLength(5);
   });
@@ -295,7 +309,7 @@ describe('globalSearch', () => {
     vi.mocked(fetchPeoplePage).mockResolvedValue({ people: peoplePool, hasMore: false } as any);
     vi.mocked(readGroupDirectory).mockResolvedValue(groupsPool as any);
     vi.mocked(readDiscoverFeed).mockResolvedValue(postsPool as any);
-    vi.mocked(readShortsFeed).mockResolvedValue(shortsPool as any);
+    recentShorts(shortsPool);
     const results = await globalSearch('a');
     // 'a' matches many things across all five sections
     expect(results.people.length).toBeGreaterThan(0);
@@ -306,7 +320,7 @@ describe('globalSearch', () => {
     expect(fetchPeoplePage).toHaveBeenCalledTimes(1);
     expect(readGroupDirectory).toHaveBeenCalledTimes(1);
     expect(readDiscoverFeed).toHaveBeenCalledTimes(1);
-    expect(readShortsFeed).toHaveBeenCalledTimes(1);
+    expect(readShortsFeed).toHaveBeenCalledTimes(2); // by word, and the latest
   });
 
   it('clears the in-flight board pool after settle and fences by credentials', async () => {
@@ -369,7 +383,7 @@ describe('globalSearch', () => {
     vi.mocked(fetchPeoplePage).mockResolvedValue({ people: largePeople, hasMore: false } as any);
     vi.mocked(readGroupDirectory).mockResolvedValue(largeGroups as any);
     vi.mocked(readDiscoverFeed).mockResolvedValue(largePosts as any);
-    vi.mocked(readShortsFeed).mockResolvedValue(largeShorts as any);
+    recentShorts(largeShorts);
     const results = await globalSearch('gamma');
     // 'gamma' matches all groups + posts + shorts but no people (usernames are user0-19)
     expect(results.people).toHaveLength(0);
@@ -383,7 +397,7 @@ describe('globalSearch', () => {
     vi.mocked(fetchPeoplePage).mockRejectedValue(new Error('people read failed'));
     vi.mocked(readGroupDirectory).mockResolvedValue(groupsPool as any);
     vi.mocked(readDiscoverFeed).mockResolvedValue(postsPool as any);
-    vi.mocked(readShortsFeed).mockResolvedValue(shortsPool as any);
+    recentShorts(shortsPool);
     // 'synthwave' matches groups (g1), posts (p1, p3, v1) and shorts (s1) —
     // people is mocked to fail.
     const results = await globalSearch('synthwave');

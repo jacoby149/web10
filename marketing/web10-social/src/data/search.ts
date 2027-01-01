@@ -1,6 +1,6 @@
 import { fetchPeoplePage, filterPeople, type PersonCard } from './people';
 import { readGroupDirectory, type GroupDirectoryEntry } from './groups';
-import { readDiscoverFeed, readShortsFeed, type ShortPost } from './feed';
+import { readDiscoverFeed, readShortsFeed, searchDiscoverPosts, type ShortPost } from './feed';
 import { getV3Client, readTokenCookie } from './v3';
 import type { PostRecord } from './types';
 
@@ -8,9 +8,8 @@ const LOG = (...args: unknown[]) => console.log('[social:search]', ...args);
 
 // The per-section cap (the plan: "top ~5 each").
 const DEFAULT_LIMIT = 5;
-// The pool size to pull before client-side filtering. Larger than the cap so
-// the filter has something to work with; small enough to stay cheap (v1 floor
-// — the node multi-entity search endpoint is the scale fix, not v1).
+// The node searches everyone and every post. This many are read before the browser
+// filters, which also covers a node without the search indexes.
 const POOL_SIZE = 50;
 
 // In-flight coalescing only (V2-06): searchPosts and searchVideo read the exact
@@ -68,6 +67,11 @@ function postHasVideo(post: PostRecord): boolean {
   return !!(post.tags?.includes('video') || hasVideoRef);
 }
 
+/** Matches from the whole node first, then the latest posts, which also match by author. */
+function merge<T>(found: T[], recent: T[], id: (item: T) => string | undefined, limit: number): T[] {
+  return [...new Map([...found, ...recent].map((item) => [id(item), item])).values()].slice(0, limit);
+}
+
 function normalize(query: string): string {
   return query.trim().toLowerCase();
 }
@@ -75,16 +79,13 @@ function normalize(query: string): string {
 /**
  * Search people by username or display name.
  *
- * Data source: the node's public people directory (D0, discover-reorg) via
- * `fetchPeoplePage` — a paged, follower-ranked, I3-gated read. We pull one
- * pool page and filter it client-side with the D2 canonical `filterPeople`
- * (name or handle). The node multi-entity search endpoint is the scale fix
- * (follow-up, not v1).
+ * The node's people directory searches everyone the reader may see, most followed
+ * first. `filterPeople` repeats the match for a node that does not search.
  */
 export async function searchPeople(query: string, limit = DEFAULT_LIMIT): Promise<PersonCard[]> {
   const q = query.trim();
   if (!q) return [];
-  const { people: pool } = await fetchPeoplePage({ limit: POOL_SIZE, offset: 0 });
+  const { people: pool } = await fetchPeoplePage({ limit: POOL_SIZE, offset: 0, q });
   const filtered = filterPeople(pool, q);
   LOG('searchPeople —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);
@@ -100,7 +101,7 @@ export async function searchPeople(query: string, limit = DEFAULT_LIMIT): Promis
 export async function searchGroups(query: string, limit = DEFAULT_LIMIT): Promise<GroupDirectoryEntry[]> {
   const q = normalize(query);
   if (!q) return [];
-  const pool = await readGroupDirectory(POOL_SIZE);
+  const pool = await readGroupDirectory(POOL_SIZE, 0, undefined, q);
   const filtered = pool.filter(
     (g) =>
       g.name.toLowerCase().includes(q) ||
@@ -133,8 +134,8 @@ function postMatches(post: PostRecord, q: string): boolean {
 export async function searchPosts(query: string, limit = DEFAULT_LIMIT): Promise<PostRecord[]> {
   const q = normalize(query);
   if (!q) return [];
-  const pool = await readSharedDiscoverPool(POOL_SIZE);
-  const filtered = pool.filter((p) => postMatches(p, q));
+  const [found, pool] = await Promise.all([searchDiscoverPosts(q, POOL_SIZE), readSharedDiscoverPool(POOL_SIZE)]);
+  const filtered = merge(found, pool.filter((p) => postMatches(p, q)), (p) => p._id, limit);
   LOG('searchPosts —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);
 }
@@ -149,10 +150,8 @@ export async function searchPosts(query: string, limit = DEFAULT_LIMIT): Promise
 export async function searchVideo(query: string, limit = DEFAULT_LIMIT): Promise<PostRecord[]> {
   const q = normalize(query);
   if (!q) return [];
-  const pool = await readSharedDiscoverPool(POOL_SIZE);
-  const filtered = pool.filter(
-    (p) => postHasVideo(p) && postMatches(p, q),
-  );
+  const [found, pool] = await Promise.all([searchDiscoverPosts(q, POOL_SIZE, 'video'), readSharedDiscoverPool(POOL_SIZE)]);
+  const filtered = merge(found, pool.filter((p) => postHasVideo(p) && postMatches(p, q)), (p) => p._id, limit);
   LOG('searchVideo —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);
 }
@@ -167,13 +166,8 @@ export async function searchVideo(query: string, limit = DEFAULT_LIMIT): Promise
 export async function searchShorts(query: string, limit = DEFAULT_LIMIT): Promise<ShortPost[]> {
   const q = normalize(query);
   if (!q) return [];
-  const pool = await readShortsFeed(POOL_SIZE);
-  const filtered = pool.filter(
-    (s) =>
-      (s.post.title && s.post.title.toLowerCase().includes(q)) ||
-      (s.post.text && s.post.text.toLowerCase().includes(q)) ||
-      (s.post.author_username && s.post.author_username.toLowerCase().includes(q)),
-  );
+  const [found, pool] = await Promise.all([readShortsFeed(POOL_SIZE, 0, q), readShortsFeed(POOL_SIZE)]);
+  const filtered = merge(found, pool.filter((s) => postMatches(s.post, q)), (s) => s.post._id, limit);
   LOG('searchShorts —', q, '→', filtered.length, 'of', pool.length, 'pool');
   return filtered.slice(0, limit);
 }
