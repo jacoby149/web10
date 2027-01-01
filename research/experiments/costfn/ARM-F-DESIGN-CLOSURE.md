@@ -962,12 +962,12 @@ No production source edit or new endpoint is authorized.
 ```text
 8b2dfb6a7df2458f5c34722314af17aeaa8ae92da67ea3a4452ab5198d29ab67  api/app/v3/endpoints/documents.py
 1ef04503a22a02c263ac2189b8c411bd1eeade27c7f8505e581a5a2bfe2b84cf  api/app/v3/endpoints/groups.py
-fb48de90f6e59fe562ce05c4643e22b153597ec1555b40ad8b9a2e82c5af3267  api/app/v3/services/clickhouse.py
-117deb1c2540076f6b6e6b2aadb15a7918668a193dc57a900f14b4b926c123ae  api/app/v3/services/safe_query.py
-c71d898edcc53ae8e2994457844bf3ad5d6b8c7064a58a3e88624b940b09a055  marketing/web10-social/src/data/feed.ts
+a7c5d5153f832e1406de05f4cfa17ec2f72dfb1b81bf78c994c49e78b827c824  api/app/v3/services/clickhouse.py
+ca5d0e2a56b4cefe044a18b7060373144e6680ce79c8ad1ec5d5dd9fb6971c74  api/app/v3/services/safe_query.py
+dfaf2266bfa535f5f49efdc08da58fe90e8178c0d8678fad2c7312a735d36284  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
 a91133de21e61fed81b10fb2e2bcbd20eeb73f3c4e782170873aa92fbd553bfb  research/experiments/costfn/arm_satellite_pull.py
-9a661563719f44030b411f873403792cc91233665340da70be67a7928ae90ad6  research/experiments/costfn/evidence/core-feed-wire-v10.json
+4c464904c6d6c2a0818f0090c7b696e9e328e56c56b0f9bceefebf6b67b0696b  research/experiments/costfn/evidence/core-feed-wire-v10.json
 b51f94c2f54ce84f9cc9bb0755f83956b365f0c793af880d88ec255ffd3a869c  research/experiments/costfn/arm_satellite_serve.py
 d0a177abee4e2d00be88f68d20bf01f7b3f9e38782f42728a8b11d54a6c02095  research/experiments/costfn/arm_satellite_counts.py
 69ba73271e91849b032dc1af7f88d7df9e6acf3d1e27e742b228da59f1b9a0e4  research/experiments/costfn/arm_satellite_metadata.py
@@ -1025,6 +1025,9 @@ hashes only and admits no run.
 28 December source-refresh pin move: `feed.ts` and both captures re-pin after the
 portrait-only Shorts rule. The feed query and captured requests are identical.
 This moves hashes only and admits no run.
+
+1 January source-refresh pin move: `clickhouse.py` re-pins after the read-block rebuild. The
+hooked functions are unchanged. This moves hashes only and admits no run.
 
 31 December source-refresh pin move: the pins move again after rankings (D132). The
 captured plain requests are identical. This moves hashes only and admits no run.

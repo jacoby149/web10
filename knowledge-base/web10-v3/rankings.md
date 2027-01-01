@@ -186,8 +186,8 @@ read far past them.
 
 Measured on a million accounts, 16 vCPUs
 ([results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md)):
-ranking fell from 3.9 CPU-seconds a load to 0.1. Social's 127 lists of 4 million posts take
-12.9 GiB and built in 10 minutes. A like is no slower for the person who made it.
+ranking fell from 3.9 CPU-seconds a load to about 0.25. Social's 164 lists of 4 million posts
+take 16.6 GiB and built in 16 minutes. A like is no slower for the person who made it.
 
 ## Limits
 

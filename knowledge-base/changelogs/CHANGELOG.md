@@ -1,9 +1,20 @@
+6.107.0 || 01.01.2027
+feat(node): **`documents` and `doc_groups` use smaller read blocks** (256 rows instead of 8,192), so a page reads far fewer rows it does not need.
+- **1,000,000 accounts, 16 vCPUs:** Discover holds 8/s instead of 6/s and feeds 15/s instead of 12.5/s. [Results](../../research/experiments/costfn/evidence/rack-read-blocks-20270101/RESULTS.md).
+- **New nodes get this by themselves.** Existing nodes need one command, which keeps the node running and can be undone: [how to rebuild](../web10-v3/db/clickhouse.md#read-blocks). It took 31 minutes at a million accounts, with slower feeds while it copied.
+- A write that meets the swap is repeated instead of failing.
+- Not run on any live node.
+
 6.106.0 || 31.12.2026
 feat(node,sdk,social): **rankings: any app can keep documents sorted by its own formula** (D132, [contract](../web10-v3/rankings.md)).
 - **The app writes the formula, the node only sorts.** Scores never use the current time, so a stored order holds still. `powerMeanRanking` in the library builds a tunable mixer.
 - **Social's Discover board** reads a ready list for each of its knob positions instead of scoring every post.
 - **1,000,000 accounts, 16 vCPUs:** a Discover load went from 1.4 s to 0.58 s, and holds 4/s instead of 1/s. Likes are no slower. [Results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
 - **Changed:** Balanced now keeps counting age after 3 days, so large old posts sink. Boards show different posts than before.
+- **The order is the same as before.** Two lists merged give it exactly.
+- **View counts come from kept totals** instead of every view event. Reach is within about 1% for posts with many readers.
+- **1,000,000 accounts, 16 vCPUs:** a Discover load went from 1.4 s to about 0.75 s, and holds 6/s instead of 1/s. Feeds, Discover, likes and posts at the same time were all correct. [Results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
+- **Cost:** about 18 GiB at a million accounts. The first build took 20 minutes.
 - A ranking has at most 1,024 knob settings. Not deployed.
 
 6.105.0 || 31.12.2026

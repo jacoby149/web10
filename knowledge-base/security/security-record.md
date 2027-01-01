@@ -15,9 +15,13 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Table rebuild (`table_blocks.py`, `clickhouse.py`, 01.01.2027) — feature review, OPEN
+
+`openrouter/anthropic/claude-opus-5.6` built and self-reviewed the block rebuild. It copies `documents` and `doc_groups`, which decide access, so a lost removal would show someone a post again. `api/tests/table_blocks_clickhouse.py` runs every step on a real ClickHouse while eight people post, edit, delete, share and unshare: each accepted write is there afterwards, and links removed in the same millisecond they were made stay removed. Only an operator in the API container can run it. App queries cannot name the second copy (`test_table_blocks.py`). `clickhouse.py` now repeats a write only on `TABLE_UUID_MISMATCH`. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
+
 ## Rankings (`rankings.py`, `/v3/indexes/declare`, 31.12.2026) — feature review, OPEN
 
-`openrouter/anthropic/claude-opus-5.6` built and self-reviewed rankings (D132). A node admin's formula is parsed, then written again from a short list of allowed math, so none of the submitted text reaches ClickHouse. `test_indexes.py` checks that `now()`, `sleep`, subqueries, strings, unknown names and more than 1,024 settings are refused. Ranking rows are limited to readable groups and apply the block, pause, hide and ban rules. `prepare.documents` checks access again. The public index list hides which groups are ranked. `api/tests/rankings_clickhouse.py` checks private groups and blocks on a real ClickHouse. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
+`openrouter/anthropic/claude-opus-5.6` built and self-reviewed rankings (D132). A node admin's formula is parsed, then written again from a short list of allowed math, so none of the submitted text reaches ClickHouse. `test_indexes.py` checks that `now()`, `sleep`, subqueries, strings, unknown names and more than 1,024 settings are refused. Ranking rows are limited to readable groups and apply the block, pause, hide and ban rules. `prepare.documents` checks access again. The public index list hides which groups are ranked. `api/tests/rankings_clickhouse.py` checks private groups and blocks on a real ClickHouse. View totals (`content_event_totals`) are a reserved table that queries cannot name, and the view count still covers only documents in groups the reader can read. The PR is over the 500-line limit; the operator chose one PR. Independent review and rollout remain OPEN; no L1–L4 pass is claimed.
 
 ## Fast indexes (`indexes.py`, `safe_query.py`, `/v3/query`, `/v3/indexes/*`, 31.12.2026) — feature review, OPEN
 

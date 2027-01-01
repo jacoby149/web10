@@ -68,6 +68,13 @@ Social's indexes declared:
 python rack_indexed.py DATASET --receipt restore.json --out indexed-1 --rates 1 2 7.5
 ```
 
+`rack_mixed.py` sends feeds, Discover, likes and posts at the same time. Its writers first let
+the app write, and every write is deleted:
+
+```sh
+python rack_mixed.py DATASET --receipt restore.json --out mixed.json --feeds 2 3 4 5
+```
+
 `rack_writes.py` times what the indexes add to a write. It deletes
 what it wrote. Stop the API first, then pipe the script into Python in a container of the
 API's image, on the same network and with its `CLICKHOUSE_*` and `PROVIDER` settings.
@@ -89,3 +96,4 @@ sustained capacity, and they are not comparable with the cloud numbers.
 - [Discover, 31 December 2026](evidence/rack-discover-20261231/RESULTS.md)
 - [Both with fast indexes, 31 December 2026](evidence/rack-indexed-20261231/RESULTS.md)
 - [Discover on rankings, 31 December 2026](evidence/rack-rankings-20261231/RESULTS.md)
+- [Smaller read blocks, 1 January 2027](evidence/rack-read-blocks-20270101/RESULTS.md)

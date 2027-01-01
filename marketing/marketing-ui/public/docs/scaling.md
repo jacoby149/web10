@@ -12,7 +12,7 @@ One server with 16 CPU threads and 32 GB of memory, holding a million test accou
 | Screen | Plain queries | With indexes |
 |---|---|---|
 | Feed | Never loaded | 0.36 s, and held 7.5 loads a second |
-| Discover board | Never loaded | 0.5 s, and held 4 loads a second |
+| Discover board | Never loaded | 0.75 s, and held 6 loads a second |
 
 These were one-minute tests on made-up data, not a promise for your app. Each write took
 about 0.1 s longer, and the indexes used about twice the disk of the documents.

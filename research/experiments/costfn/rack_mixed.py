@@ -39,6 +39,15 @@ def plan(rates, seconds):
     return sorted(due)
 
 
+async def approve(client, origin, token):
+    """The data set's people only let the app read. Writers also let it write, as they
+    would on the consent screen. This stays in the restored copy."""
+    allowed = {s: ["readAll"] for s in ("posts", "profile", "reactions", "comments")}
+    allowed.update({s: ["readAll", "create", "deleteOwn"] for s in ("posts", "reactions")})
+    answer = await client.post("/v3/app-contracts/add", json={"token": token, "allowed_origin": origin, "permissions": allowed})
+    answer.raise_for_status()
+
+
 async def write(client, origin, token, kind, target, start, due, new):
     record = {"kind": kind, "due_s": due, "ok": False, "failure": None}
     body = {"token": token, "groups": [discover.DISCOVER], **(
@@ -87,6 +96,8 @@ async def phase(stack, args, manifest, wire, readers, rates, facts, targets):
         people = [next(pool) for _, kind in schedule if kind in ("feed", "discover")]
         writers = [next(pool) for _ in range(args.writers)]
         sessions, _ = await feed.sign_in(client, manifest, [*people, *writers], facts["feed"])
+        for writer in writers:
+            await approve(client, manifest["origin"], sessions[writer][0])
         feeders, scribes, posts = iter(people), 0, iter(targets * 9)
         usage, wall, start, tasks = stack.usage(), time.time(), time.perf_counter(), []
         for due, kind in schedule:

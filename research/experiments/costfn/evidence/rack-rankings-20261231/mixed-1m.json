@@ -1,0 +1,292 @@
+{
+ "host": "rack:web10-research",
+ "profile": {
+  "cpus": 16,
+  "ram_gib": 32,
+  "api_gib": 8,
+  "engine_gib": 18,
+  "server_gib": 14,
+  "name": "16x32",
+  "usable_bytes": 33659998208
+ },
+ "api_workers": 4,
+ "dataset_id": "2d6bbc4d89dfa5f9bfc43da3d8bc1395a915ae26061a4f120a0f1e3e19f8dddd",
+ "accounts": 1000000,
+ "seconds": 60,
+ "drain_check_s": 3,
+ "sources": {
+  "api_python_sha256": "39053b39d3af109ab10454be5d7f56c8222229d05a74ab08b81c2279e5822bba",
+  "api_lock_sha256": "ecaa9988e333b039c47ba7e7ef0284c6af5ad03259b766eb122d30783ed38ea8",
+  "research_compose_sha256": "45e0b7c1100367e166abbbab8e4f3b9945e10f15a13fbac10c44e4583d8aea78",
+  "harness_python_sha256": "a73aff615507165ca5b94ee2707573b8a8d301477bb909a31cb183894a460a52",
+  "pagination_capture_sha256": "b17f4ace250469a0d08d5be31f75d1aa7c02ad41c78c9fda86721e92878175d7",
+  "wire_sha256": "d84d577a7262c4fda2674b19238d2eb1d0f9779783902fdeb6368f95d99ad80d"
+ },
+ "phases": [
+  {
+   "phase": "feed2-discover0.6-like2-post0.2",
+   "rates_per_s": {
+    "feed": 2.0,
+    "discover": 0.6,
+    "like": 2.0,
+    "post": 0.2
+   },
+   "wall_s": 59.96,
+   "discover": {
+    "offered": 36,
+    "correct": 36,
+    "correct_in_window": 36,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 825.1,
+     "p95": 997.2
+    },
+    "failures": {}
+   },
+   "feed": {
+    "offered": 120,
+    "correct": 120,
+    "correct_in_window": 120,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 368.6,
+     "p95": 549.5
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 120,
+    "correct": 120,
+    "correct_in_window": 120,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 287.1,
+     "p95": 489.5
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 12,
+    "correct": 12,
+    "correct_in_window": 12,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 241.4,
+     "p95": 434.7
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 38.7,
+    "clickhouse": 228.0,
+    "minio": 0.0
+   },
+   "memory_bytes": {
+    "api": 466173952,
+    "clickhouse": 16268177408,
+    "minio": 96514048
+   },
+   "written": 132,
+   "deleted": 132
+  },
+  {
+   "phase": "feed3-discover0.9-like3-post0.3",
+   "rates_per_s": {
+    "feed": 3.0,
+    "discover": 0.9,
+    "like": 3.0,
+    "post": 0.3
+   },
+   "wall_s": 60.0,
+   "discover": {
+    "offered": 54,
+    "correct": 54,
+    "correct_in_window": 54,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 793.8,
+     "p95": 1144.5
+    },
+    "failures": {}
+   },
+   "feed": {
+    "offered": 180,
+    "correct": 180,
+    "correct_in_window": 180,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 375.0,
+     "p95": 575.5
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 180,
+    "correct": 180,
+    "correct_in_window": 180,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 292.1,
+     "p95": 499.0
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 18,
+    "correct": 18,
+    "correct_in_window": 18,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 248.5,
+     "p95": 318.1
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 55.0,
+    "clickhouse": 292.9,
+    "minio": 0.0
+   },
+   "memory_bytes": {
+    "api": 467066880,
+    "clickhouse": 17207218176,
+    "minio": 96477184
+   },
+   "written": 198,
+   "deleted": 198
+  },
+  {
+   "phase": "feed4-discover1.2-like4-post0.4",
+   "rates_per_s": {
+    "feed": 4.0,
+    "discover": 1.2,
+    "like": 4.0,
+    "post": 0.4
+   },
+   "wall_s": 60.18,
+   "discover": {
+    "offered": 72,
+    "correct": 72,
+    "correct_in_window": 72,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 890.5,
+     "p95": 1520.7
+    },
+    "failures": {}
+   },
+   "feed": {
+    "offered": 240,
+    "correct": 240,
+    "correct_in_window": 239,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 436.5,
+     "p95": 806.2
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 240,
+    "correct": 240,
+    "correct_in_window": 239,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 341.8,
+     "p95": 573.5
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 24,
+    "correct": 24,
+    "correct_in_window": 24,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 291.9,
+     "p95": 460.9
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 74.7,
+    "clickhouse": 412.3,
+    "minio": 0.0
+   },
+   "memory_bytes": {
+    "api": 475377664,
+    "clickhouse": 17935273984,
+    "minio": 96526336
+   },
+   "written": 264,
+   "deleted": 264
+  },
+  {
+   "phase": "feed5-discover1.5-like5-post0.5",
+   "rates_per_s": {
+    "feed": 5.0,
+    "discover": 1.5,
+    "like": 5.0,
+    "post": 0.5
+   },
+   "wall_s": 60.47,
+   "discover": {
+    "offered": 90,
+    "correct": 90,
+    "correct_in_window": 89,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 945.5,
+     "p95": 2230.3
+    },
+    "failures": {}
+   },
+   "feed": {
+    "offered": 300,
+    "correct": 300,
+    "correct_in_window": 298,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 473.4,
+     "p95": 1196.2
+    },
+    "failures": {}
+   },
+   "like": {
+    "offered": 300,
+    "correct": 300,
+    "correct_in_window": 297,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 573.5,
+     "p95": 891.5
+    },
+    "failures": {}
+   },
+   "post": {
+    "offered": 30,
+    "correct": 30,
+    "correct_in_window": 30,
+    "unfinished_at_drain_check": 0,
+    "ms": {
+     "p50": 372.8,
+     "p95": 768.4
+    },
+    "failures": {}
+   },
+   "cpu_s": {
+    "api": 93.7,
+    "clickhouse": 516.9,
+    "minio": 0.1
+   },
+   "memory_bytes": {
+    "api": 486928384,
+    "clickhouse": 17282854912,
+    "minio": 96518144
+   },
+   "written": 330,
+   "deleted": 330
+  }
+ ],
+ "scope": "One-minute bursts with the load generator on the same VM. Not sustained capacity."
+}
