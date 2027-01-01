@@ -60,7 +60,7 @@ takes. We also report what does not carry over. On asynchronously replicated
 servers the unmodified permission check admits removed members, and a removal
 can be lost for good. Making writes wait for every server ends the lost
 removals, reports the ones that have not taken effect, and leaves reads fast. Seven kinds of application, from a file drive to games, share
-the node and each other's data, and the node names none of them.
+the node and each other's data.
 \end{abstract}
 \maketitle
 
@@ -994,7 +994,8 @@ we wrote at the start.
 
 \textbf{Genericity is kept by deletion.} The primary application asked for a feed
 endpoint, a table of group faces, a followers check in sign-in, and an advert
-path tied to posts. We built all four and removed all four. The question that
+path tied to posts. We built all four and removed all four, though one
+unused table is still in the schema. The question that
 settled each case was whether a notes application, a music application or a shop
 would use it. Indexes passed. A feed table would not have.
 
