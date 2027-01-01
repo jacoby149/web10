@@ -3,6 +3,18 @@
 Newest at top. Format per AGENT-OPS.md §8. Read the top entries
 BEFORE doing ops work — someone may already be mid-fix.
 
+## 01.01.2027 — OpenCode (iqaluit) — 6.110.1 on production, dev and the TorahAnytime demo
+did:
+  - VM 102: added `CLICKHOUSE_PASSWORD` to the four dev and prod env files, with the value the
+    databases already used. Deploys had been refused without it since 6.102.9.
+  - Promoted `dev` to `main` (#1945). Production went from 6.102.0 to 6.110.1 (`5d1dd0c1a`).
+  - VM 103: updated the TorahAnytime demo to the same commit. See
+    [its log](../whitelabel-demo/OPS-LOG.md).
+state: All production smoke checks pass. `documents` (1,299), `doc_groups` (990) and
+  `group_members` (1,437) kept their row counts. Every fast list is ready. Both stacks on VM 102
+  still use 8,192-row read blocks.
+next: The 256-row rebuild is optional. Independent review of the fast pages is open.
+
 ## 01.01.2027 — OpenCode (iqaluit) — read-block tests on VM 104
 did: Rebuilt `documents` and `doc_groups` with 256-row blocks on the million-account test node,
   under load, and repeated the feed, Discover and write tests.

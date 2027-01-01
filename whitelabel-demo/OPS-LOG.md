@@ -6,6 +6,17 @@ Never include secrets, private addresses, signed URLs or credential screenshots.
 Failed/inconclusive checks stay in the record. Host-specific authoritative
 ops logs must also be updated when required.
 
+## 01.01.2027 — 6.110.1 on VM 103
+
+- **Change:** `api`, `ui`, `social`, `mcp` and `rtc` now run `5d1dd0c1a`, the same commit as production. The database, media storage and password gate were not recreated; the front proxy was restarted.
+- **Local edits dropped:** the three uncommitted social files. `main` already has the 2,000 read limit and signed-out counts, or a newer version of them.
+- **Setting:** `stack.env` now has `CLICKHOUSE_PASSWORD`, copied from `DEMO_DB_PASSWORD`.
+- **Data:** row counts are unchanged: 1,529 documents, 1,401 group links, 280 memberships, 6,350 view events, 45 users.
+- **Checked:** Video, Feed, Shiurim, Shorts, Music and Speakers all show content at desktop and 375px, signed out, over an SSH tunnel that skips the gate. The gate still answers `302`/`401`. Not checked: signing in, or playing media.
+- **Fast lists:** the node's four are ready. Social's six start when `demo` or `jacoby149` opens Social; until then pages use the slower path.
+- **Direct database edits:** rows written with old timestamps can now be missed by the lists. Keep this in mind before running another backdating script.
+- **Rollback:** images tagged `pre-6.110.1`; `stack.env.bak-pre-6.110.1`; `backups/source-pre-6.110.1.{sha,patch}`; database backup `nightly-20270101T174046Z.zip`.
+
 ## 29.12.2026 — siyum date/hashtag, full Shorts/Music/text vibrancy, `demo` profile, and 2,000 engagement read cap on VM 103
 
 - **Drive/Ink (Item 6):** dropped from the demo by operator direction.
