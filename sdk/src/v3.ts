@@ -2141,7 +2141,7 @@ contracts: V3CR[],
  * The v3 client interface.
  */
 export interface V3Client {
-  documentAttachment(docId: string, groupId: string, opts?: { author_as?: string; attached?: boolean }): Promise<{ doc_id: string; group_id: string; attached: boolean }>
+  documentAttachment(docId: string, groupId: string, opts?: { author_as?: string; attached?: boolean }): Promise<{ doc_id: string; group_id: string; attached: boolean; pending_groups?: string[] }>
   state: {
     apiOrigin: string
     token: string | null

@@ -593,6 +593,7 @@ export interface V3Client {
         doc_id: string;
         group_id: string;
         attached: boolean;
+        pending_groups?: string[];
     }>;
     state: {
         apiOrigin: string;
