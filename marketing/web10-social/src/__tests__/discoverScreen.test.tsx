@@ -2470,12 +2470,20 @@ describe('DiscoverScreen — the control rows keep the desktop gutter (operator 
       reposts: 0,
       score: i,
     });
-    // Page 1: a FULL board page (50 posts → hasMore true). Page 2: a short
-    // page (2 posts → hasMore false, the last one).
-    const page1 = Array.from({ length: 50 }, (_, i) => boardPost(i));
-    const page2 = [boardPost(100), boardPost(101)];
+    // Page 1: a FULL board page (12 posts → hasMore true, immediately grabs
+    // page 2 right after first paint). Page 2: also full (12 posts → sentinel
+    // stays). Page 3: short (2 posts → hasMore false, the last one).
+    const page1 = Array.from({ length: 12 }, (_, i) => boardPost(i));
+    const page2 = Array.from({ length: 12 }, (_, i) => boardPost(50 + i));
+    const page3 = [boardPost(100), boardPost(101)];
+    let releasePage2!: (value: typeof page2) => void;
+    const page2Promise = new Promise<typeof page2>((resolve) => { releasePage2 = resolve; });
     (data.readDiscoverFeed as ReturnType<typeof vi.fn>).mockImplementation(
-      async (_sort: unknown, _limit: number, _tags: unknown, offset: number) => (offset === 0 ? page1 : page2),
+      async (_sort: unknown, _limit: number, _tags: unknown, offset: number) => {
+        if (offset === 0) return page1;
+        if (offset === 12) return page2Promise;
+        return page3;
+      },
     );
 
     const { default: DiscoverScreen } = await import('@/components/Discover/DiscoverScreen');
@@ -2484,28 +2492,52 @@ describe('DiscoverScreen — the control rows keep the desktop gutter (operator 
         <DiscoverScreen />
       </MemoryRouter>,
     );
-    // Page 1 lands — the board has all 50 posts.
-    await waitFor(() => expect(screen.getAllByTestId('discover-card')).toHaveLength(50));
-    // The sentinel is present (hasMore true — a full board page).
+    // Page 1 paints first (12 posts) while page 2 is already in flight.
+    await waitFor(() => expect(screen.getAllByTestId('discover-card')).toHaveLength(12));
+    await waitFor(() =>
+      expect(data.readDiscoverFeed).toHaveBeenCalledWith(expect.anything(), 12, undefined, 12, 'discover'),
+    );
+    expect(data.readDiscoverFeed).toHaveBeenNthCalledWith(1, expect.anything(), 12, undefined, 0, 'discover');
+
+    // Page 2 arrives and appends without waiting for scroll.
+    await act(async () => { releasePage2(page2); });
+    await waitFor(() => expect(screen.getAllByTestId('discover-card')).toHaveLength(24));
+    // The sentinel is present (hasMore true — page 2 was full).
     expect(screen.getByTestId('discover-board-sentinel')).toBeInTheDocument();
 
-    // The sentinel is visible → the observer fires → loadMore appends page 2
-    // (offset 50).
+    // The sentinel is visible → the observer fires → loadMore appends page 3
+    // (offset 24).
     expect(intersect).toBeDefined();
     await act(async () => {
       intersect!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver);
     });
-    await waitFor(() => expect(screen.getAllByTestId('discover-card')).toHaveLength(52));
-    // The second page was fetched with the next board offset (PAGE_SIZE = 50).
-    expect(data.readDiscoverFeed).toHaveBeenLastCalledWith(expect.anything(), 50, undefined, 50, 'discover');
-    // hasMore is now false (page 2 was short) → the sentinel is gone (the board
+    await waitFor(() => expect(screen.getAllByTestId('discover-card')).toHaveLength(26));
+    expect(data.readDiscoverFeed).toHaveBeenLastCalledWith(expect.anything(), 12, undefined, 24, 'discover');
+    // hasMore is now false (page 3 was short) → the sentinel is gone (the board
     // is exhausted).
     expect(screen.queryByTestId('discover-board-sentinel')).toBeNull();
   });
 
+  it('loads six posts at a time on a phone', async () => {
+    const width = window.innerWidth;
+    onTestFinished(() => { Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: width }); });
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 });
+    const read = (data.readDiscoverFeed as ReturnType<typeof vi.fn>);
+    read.mockClear();
+    read.mockImplementation(async (_sort: unknown, limit: number, _tags: unknown, offset: number) =>
+      Array.from({ length: offset ? 1 : limit }, (_, i) => ({
+        _id: `phone-${offset + i}`, post_id: `phone-${offset + i}`, author: 'a', author_username: 'a', provider: 'api.web10.app',
+        text: 'hi', tags: [], created_at: new Date().toISOString(), likes: 0, comments: 0, reposts: 0, score: 0,
+      })));
+    const { default: DiscoverScreen } = await import('@/components/Discover/DiscoverScreen');
+    render(<MemoryRouter initialEntries={['/hot-gossip']}><DiscoverScreen /></MemoryRouter>);
+    await waitFor(() => expect(screen.getAllByTestId('discover-card')).toHaveLength(7));
+    expect(read.mock.calls.map(([, limit, , offset]) => [limit, offset])).toEqual([[6, 0], [6, 6]]);
+  });
+
   it('no board sentinel when the first page is the last (hasMore false)', async () => {
-    // The board's first page is short (2 posts < 50) → hasMore false → no
-    // sentinel, no "load more" (the board is exhausted on page one).
+    // The board's first page is short (2 posts < 12) → hasMore false → no
+    // sentinel, no prefetch, no "load more" (the board is exhausted on page one).
     (data.readDiscoverFeed as ReturnType<typeof vi.fn>).mockResolvedValue([
       {
         author: 'a',

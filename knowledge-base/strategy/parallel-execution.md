@@ -118,9 +118,12 @@ small product tasks; no rack run or implementation is admitted by this note.
 - [✓ 6.106.0; not deployed] **RANKINGS (D132)** — the node keeps documents sorted by a formula the app writes. [Contract](../web10-v3/rankings.md), [results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
 - [✓ 6.106.0] **RANKINGS-BALANCED-FEEL** — the operator chose the old order. Two lists merged give it exactly.
 - [✓ 6.107.0; not deployed] **READ-BLOCKS** — `documents` and `doc_groups` read 256 rows at a time instead of 8,192. [Results](../../research/experiments/costfn/evidence/rack-read-blocks-20270101/RESULTS.md).
+- [✓ 6.110.1; not deployed] **DISCOVER-SMALL-PAGES** — Discover loads 6 posts on phones and 12 on wider screens, then the next page after the first is shown.
 - [✓ 6.110.0; not deployed] **NODE-SPEED-TAB** — Node Settings Speed tab (`/node-settings?tab=speed`) showing built-in and Social list status, manual Set up button, and read-block command.
 - [✓ 6.109.0; not deployed] **FAST-PAGES** — People, Groups, profiles, follower lists and search at a million accounts. [Results](../../research/experiments/costfn/evidence/rack-pages-20270101/RESULTS.md).
 - [ ] **FAST-PAGES-REVIEW** — independent review of who can see counts and search matches.
+- [ ] **DISCOVER-SMALL-PAGES-RACK** — repeat the full mix with the smaller Discover pages, 80% of visits from phones, and update the daily-user estimate.
+- [ ] **NEXT-SCREEN-PRELOAD** — finish the open screen first, then load the one likely next, one at a time. Skip it on slow connections and data saver, never load video ahead, and count no views until the screen is opened. Acceptance: server load before and after.
 - [ ] **WRITE-INDEX-LATER** — save a like or post first, then update its indexes in batches just after. Keep the permission check and the save immediate, show people their own writes at once, and limit the backlog. Acceptance: the full mix before and after.
 - [ ] **READ-BLOCKS-ROLLOUT** — after 6.107.0 is running: back up, then [rebuild](../web10-v3/db/clickhouse.md#read-blocks) dev, compare, then production. Needs the operator's go-ahead.
 - [ ] **RANKINGS-SHOP** — a small shop ranks products with a formula of its own and no node code.

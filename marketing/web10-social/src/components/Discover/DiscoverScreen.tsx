@@ -409,6 +409,13 @@ function modeFromPath(pathname: string): DiscoverMode {
   return 'video';
 }
 
+// Posts fill even rows at one, two and three columns. The video wall keeps only the videos
+// from each page, so it reads more.
+const BOARD_PAGE_SIZE = 12;
+const PHONE_BOARD_PAGE_SIZE = 6;
+const PHONE_WIDTH = 640; // below Tailwind's `sm` the grid is one column
+const VIDEO_BOARD_PAGE_SIZE = 50;
+
 export default function DiscoverScreen({ mode: modeOverride }: { mode?: DiscoverMode }) {
   const { pathname } = useLocation();
   const [searchParams] = useSearchParams();
@@ -461,9 +468,11 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
   // always reads the latest).
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  const loadingMoreRef = useRef(false);
   const nextOffsetRef = useRef(0);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const sortRef = useRef<PowerMeanSortConfig | null>(null);
+  const searchQueryRef = useRef('');
 
   // Deep-link: active tag from ?tag= (refresh-safe, shareable)
   const [searchParams, setSearchParams] = useSearchParams();
@@ -473,6 +482,7 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
   // Deep-link: search query from ?q= (refresh-safe, shareable)
   const urlQuery = searchParams.get('q') || '';
   const [searchQuery, setSearchQuery] = useState<string>(urlQuery);
+  searchQueryRef.current = searchQuery;
 
   // Sync activeTag with ?tag= search param
   useEffect(() => {
@@ -755,15 +765,53 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
     return inlineMap;
   }, []);
 
+  // Chosen once: a new size after turning the phone would reload the board.
+  const [boardPageSize] = useState(() => (window.innerWidth < PHONE_WIDTH ? PHONE_BOARD_PAGE_SIZE : BOARD_PAGE_SIZE));
+  const pageSize = mode === 'video' ? VIDEO_BOARD_PAGE_SIZE : boardPageSize;
+
+  const appendHomeBoardPage = useCallback(async (generation: number, sort: PowerMeanSortConfig | null, surface: 'video' | 'discover') => {
+    if (loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const page = await readDiscoverFeed(sort, pageSize, undefined, nextOffsetRef.current, surface);
+      if (generation !== faceGeneration.current) return;
+      const results = page.map(withPendingFace);
+      // Advance by the BOARD page size (not the filtered count) — the video
+      // wall filters to video posts, so advancing by page.length would re-read
+      // posts. A full board page (hasMore true) is exactly pageSize.
+      nextOffsetRef.current += pageSize;
+      setHasMore(results.length >= pageSize);
+      LOG('appendBoardPage — got', results.length, 'more posts');
+      const home = results.filter(post => !isForeignPost(post));
+      const inlineMap = inlineMediaMap(home);
+      if (Object.keys(inlineMap).length) setMediaMap((prev) => ({ ...prev, ...inlineMap }));
+      setPosts((prev) => {
+        const seen = new Set(prev.map(boardKey).filter(Boolean));
+        return [...prev, ...results.filter((p) => !boardKey(p) || !seen.has(boardKey(p)))];
+      });
+      enrichBoard(home);
+    } catch (e) {
+      console.error('[social:discover] loadMore failed:', e);
+    } finally {
+      if (generation === faceGeneration.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
+    }
+  }, [inlineMediaMap, enrichBoard, pageSize]);
+
   const loadDiscover = useCallback(async (sort: PowerMeanSortConfig | null = null) => {
     const generation = ++faceGeneration.current;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
     // `loading` is the INITIAL skeleton only — a knob-triggered re-read keeps
     // the previous grid on screen (no skeleton flash per twist).
     if (!hasLoadedRef.current) setLoading(true);
     LOG('loadDiscover — start, sort:', sort ? JSON.stringify(sort) : '(chronological)');
     try {
       // The node ranks the board (the D36 power-mean sort, server-side) — a
-      // knob twist is a re-read, not a client-side shuffle of the same 50.
+      // knob twist is a re-read, not a client-side shuffle of the same page.
       // PAGE ONE (offset 0) — a knob re-read resets to page one (the ranking
       // changed, so the board's order changed with it). The D86 surface label:
       // the node logs a delivery impression per post (the read path's delivery
@@ -778,6 +826,7 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
         hasLoadedRef.current = true;
         return;
       }
+      const surface = mode === 'video' ? 'video' : 'discover';
       let results: PostRecord[];
       if (mixedReader) {
         const page = await mixedReader.next();
@@ -787,13 +836,13 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
         results = (page.posts as PostRecord[]).map(post => isForeignPost(post) ? post : withPendingFace(post));
         setHasMore(page.has_more);
       } else {
-        const page = await readDiscoverFeed(sort, 50, undefined, 0, mode === 'video' ? 'video' : 'discover');
+        const page = await readDiscoverFeed(sort, pageSize, undefined, 0, surface);
         if (generation !== faceGeneration.current) return;
         results = page.map(withPendingFace);
         // The board page size (before the video-wall filter) — the paging
-        // signal. A full page (>= PAGE_SIZE) means there may be another.
-        nextOffsetRef.current = 50;
-        setHasMore(results.length >= 50);
+        // signal. A full page (>= pageSize) means there may be another.
+        nextOffsetRef.current = pageSize;
+        setHasMore(results.length >= pageSize);
       }
       LOG('loadDiscover — got', results.length, 'posts');
       sortRef.current = sort;
@@ -808,6 +857,10 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
       // Enrich in the background (never blocks the first paint). Home rows
       // only — foreign rows are source-owned reads.
       enrichBoard(home);
+      // Ask for the next page right after the first paint so scrolling feels instant.
+      if (!mixedReader && mode !== 'video' && results.length >= pageSize && searchQueryRef.current.trim() === '') {
+        void appendHomeBoardPage(generation, sort, surface);
+      }
     } catch (e) {
       LOG('loadDiscover — failed:', e);
       // A failed re-read (a knob twist) keeps the previous grid on screen —
@@ -816,7 +869,7 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
     } finally {
       setLoading(false);
     }
-  }, [inlineMediaMap, enrichBoard, mixedReader, sourcesPaused, mode]);
+  }, [inlineMediaMap, enrichBoard, appendHomeBoardPage, mixedReader, sourcesPaused, mode, pageSize]);
 
   // Infinite scroll: append the next board page (the sentinel's
   // IntersectionObserver fires this). A full page means there may be another;
@@ -825,30 +878,21 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
   // page reads, a new post posted mid-scroll) and enriched in the background
   // (the same pass as page one, merging the maps).
   const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore) return;
+    if (loadingMoreRef.current || !hasMore) return;
+    if (!mixedReader) {
+      await appendHomeBoardPage(faceGeneration.current, sortRef.current, mode === 'video' ? 'video' : 'discover');
+      return;
+    }
+    const generation = faceGeneration.current;
+    loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const generation = faceGeneration.current;
-      let results: PostRecord[];
-      if (mixedReader) {
-        const page = await mixedReader.next();
-        if (generation !== faceGeneration.current) return;
-        setSourceErrors(page.errors);
-        setSourceAllocations(page.allocations);
-        results = (page.posts as PostRecord[]).map(post => isForeignPost(post) ? post : withPendingFace(post));
-        setHasMore(page.has_more);
-      } else {
-        // The surface label rides every page (D86 delivery capture), not
-        // just page one.
-        const page = await readDiscoverFeed(sortRef.current, 50, undefined, nextOffsetRef.current, mode === 'video' ? 'video' : 'discover');
-        if (generation !== faceGeneration.current) return;
-        results = page.map(withPendingFace);
-        // Advance by the BOARD page size (not the filtered count) — the video
-        // wall filters to video posts, so advancing by page.length would re-read
-        // posts. A full board page (hasMore true) is exactly PAGE_SIZE.
-        nextOffsetRef.current += 50;
-        setHasMore(results.length >= 50);
-      }
+      const page = await mixedReader.next();
+      if (generation !== faceGeneration.current) return;
+      setSourceErrors(page.errors);
+      setSourceAllocations(page.allocations);
+      const results = (page.posts as PostRecord[]).map(post => isForeignPost(post) ? post : withPendingFace(post));
+      setHasMore(page.has_more);
       LOG('loadMore — got', results.length, 'more posts');
       const home = results.filter(post => !isForeignPost(post));
       const inlineMap = inlineMediaMap(home);
@@ -861,9 +905,12 @@ function DiscoverBoard({ mode }: { mode: Exclude<DiscoverMode, 'people'> }) {
     } catch (e) {
       console.error('[social:discover] loadMore failed:', e);
     } finally {
-      setLoadingMore(false);
+      if (generation === faceGeneration.current) {
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+      }
     }
-  }, [loadingMore, hasMore, inlineMediaMap, enrichBoard, mixedReader, mode]);
+  }, [hasMore, inlineMediaMap, enrichBoard, appendHomeBoardPage, mixedReader, mode]);
 
   // Infinite scroll: a sentinel at the bottom of the board triggers loadMore
   // when it scrolls into view (rootMargin prefetches a page early). Only

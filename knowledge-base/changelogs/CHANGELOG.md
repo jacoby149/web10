@@ -1,3 +1,9 @@
+6.110.1 || 01.01.2027
+perf(social): **Discover shows its first posts sooner, then loads the next ones right away.**
+- Phones load 6 posts, then 6 more once those are on screen. Wider screens load 12, then 12. It was 50 at once.
+- The Video wall still loads 50, because it picks the videos out of each page.
+- Speed and server load are not measured yet.
+
 6.110.0 || 01.01.2027
 feat(node,sdk,social): **Node Settings gets a Speed tab** (`/node-settings?tab=speed`) showing fast-list status, a manual **Set up** button, and read-block status.
 - **Node (generic, admin-only):** `POST /v3/indexes/status` reports built-in fast-table states (`builtin`, `memberships`, `event_totals`, `group_sizes`) and read-block layout (`documents`, `doc_groups`).
