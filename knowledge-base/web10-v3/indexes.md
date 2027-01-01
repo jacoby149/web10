@@ -158,7 +158,8 @@ The highest version wins. Why this is enough:
 - Repeating a refresh gives the same rows. A retry cannot count twice.
 
 This needs one ClickHouse server, which is what a node runs, and a clock that does
-not jump backwards.
+not jump backwards. On replicas, totals go wrong unless each write waits for every server
+([tested](../../research/experiments/costfn/evidence/rack-replicas-20270101/RESULTS.md)).
 
 **First build and repair use the same statement**, for many documents at once. A
 build then refreshes everything written since it began before it reports `ready`.

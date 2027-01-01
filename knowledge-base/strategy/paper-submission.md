@@ -1,5 +1,9 @@
 # Paper submission target — D121 (DECIDED)
 
+**1 January 2027:** the operator asked for a new draft built on the million-account results:
+[ninth draft](../../research/ninth-draft/README.md). Whether to submit it on January 10 and 17
+is not confirmed yet.
+
 **11 December 2026 — shelved by the operator.** No SIGMOD or fallback
 submission, and no paid continuation. The dates and venue choices below are
 historical. See the [research closeout and product handoff](research-closeout-2026-12-11.md).

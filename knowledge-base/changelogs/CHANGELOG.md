@@ -1,3 +1,8 @@
+6.110.3 || 01.01.2027
+docs(research): **ninth paper draft** ([PDF](../../research/ninth-draft/main.pdf), [notes](../../research/ninth-draft/README.md)), rebuilt around a million accounts on one server, with a build for anonymous review.
+- **Tested web10 on three database replicas.** At default settings, 14 of 300 removals were lost for good and the kept totals were wrong. Making each write wait for every server fixed both. [Results](../../research/experiments/costfn/evidence/rack-replicas-20270101/RESULTS.md).
+- Live nodes use one database server and are not affected. No product code changed.
+
 6.110.1 || 01.01.2027
 docs(research): **a daily-user model with real habits** ([model](../../research/experiments/costfn/DAU-MODEL.md)).
 - One server is about 28,000 daily users in the middle case, and 6,700 to 104,000 across the habits tried. Most habits are still assumptions.
