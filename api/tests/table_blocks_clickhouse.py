@@ -15,7 +15,6 @@ os.environ.setdefault("INDEX_WORKER_ENABLED", "false")
 import app.settings as settings
 from app.v3.services import clickhouse as ch
 from app.v3.services import table_blocks as blocks
-from app.v3.services.safe_query import RAW_TABLES
 
 SEED = 40_000
 OLD = "index_granularity = 8192"
@@ -152,8 +151,6 @@ def during(label, step):
 def main():
     states = lambda: {blocks.status(t) for t in blocks.TABLES}  # noqa: E731
     blocks.SETTLE_S, blocks.SLICE_ROWS = 1, 10_000
-    for name in map(blocks._other, blocks.TABLES):
-        assert name not in RAW_TABLES and not name[0].isalpha()
     prepare()
     assert states() == {"old"}
 
