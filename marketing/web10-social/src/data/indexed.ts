@@ -1,5 +1,5 @@
 import { getV3Client } from './v3';
-import { knobsKey, type V3IndexSpec, type V3RankingSpec } from 'web10-npm';
+import { knobsKey, Web10Error, type V3IndexSpec, type V3NodeIndexStatus, type V3RankingSpec } from 'web10-npm';
 import { RECENCY_WEIGHTS, WEIGHT_DETENTS, type PowerMeanSortConfig } from '@/lib/powerMean';
 import { getDiscoverGroupId } from './groups';
 import { getActingAuthor, matchesActingAuthor } from './actingIdentity';
@@ -103,25 +103,99 @@ export function wordsSql(query: string, limit: number): string | null {
     `ORDER BY newest_first LIMIT ${limit} BY has(tags, 'video'), has(tags, 'short')`;
 }
 
+export const SOCIAL_INDEX_ENTRIES = [
+  { service: 'posts', name: 'hot', label: 'Discover ranking' },
+  { service: 'posts', name: 'words', label: 'Post search' },
+  { service: 'posts', name: 'by_repost', label: 'Repost counts' },
+  { service: 'reactions', name: 'by_target', label: 'Like counts' },
+  { service: 'comments', name: 'by_post', label: 'Comment counts' },
+  { service: 'profile', name: 'names', label: 'Profile name search' },
+] as const;
+
+export type SocialListState = 'ready' | 'building' | 'missing' | 'error';
+
+export interface SocialListStatus {
+  service: string;
+  name: string;
+  label: string;
+  status: SocialListState;
+}
+
+export interface SocialSpeedStatus {
+  /** Built-in fast tables and read-block layout; null on older nodes without /v3/indexes/status. */
+  node: V3NodeIndexStatus | null;
+  lists: SocialListStatus[];
+}
+
+export interface DeclareIndexesResult {
+  ok: boolean;
+  errors: string[];
+}
+
+export function isSpeedStatusBuilding(status: SocialSpeedStatus): boolean {
+  const nodeBuilding = status.node ? Object.values(status.node.tables).includes('building') : false;
+  return nodeBuilding || status.lists.some((item) => item.status === 'building');
+}
+
+export async function readSocialSpeedStatus(): Promise<SocialSpeedStatus> {
+  const w = getV3Client();
+  const nodePromise: Promise<V3NodeIndexStatus | null> = w.nodeIndexStatus
+    ? w.nodeIndexStatus().catch((error) => {
+        if (error instanceof Web10Error && (error.status === 404 || error.status === 405)) {
+          console.log('[social:indexes] node status unavailable on this node:', error.status);
+          return null;
+        }
+        throw error;
+      })
+    : Promise.resolve(null);
+  const services = [...new Set(SOCIAL_INDEX_ENTRIES.map((entry) => entry.service))];
+  const [node, serviceRows] = await Promise.all([
+    nodePromise,
+    Promise.all(
+      services.map(async (service) => {
+        try {
+          return [service, await w.listIndexes(service)] as const;
+        } catch (error) {
+          console.error('[social:indexes] list failed:', service, error);
+          return [service, null] as const;
+        }
+      }),
+    ),
+  ]);
+  const byService = new Map(serviceRows);
+  const lists: SocialListStatus[] = SOCIAL_INDEX_ENTRIES.map((entry) => {
+    const rows = byService.get(entry.service);
+    if (!rows) return { ...entry, status: 'error' };
+    const found = rows.find((row) => row.name === entry.name);
+    if (!found) return { ...entry, status: 'missing' };
+    return { ...entry, status: found.status === 'ready' ? 'ready' : 'building' };
+  });
+  return { node, lists };
+}
+
 let declared = '';
 
-/** Called when a node admin opens the app. The node ignores repeats. */
-export async function declareSocialIndexes(): Promise<void> {
+/** Called when a node admin opens the app or taps Set up. The node ignores repeats. */
+export async function declareSocialIndexes(opts?: { force?: boolean }): Promise<DeclareIndexesResult> {
   const w = getV3Client();
   const token = w.readToken();
   const key = `${token?.provider}/${token?.username}`;
-  if (declared === key) return;
+  if (!opts?.force && declared === key) return { ok: true, errors: [] };
   declared = key;
   // The ranking counts the totals above it, so it comes last.
   const all: [string, Record<string, V3IndexSpec | V3RankingSpec>][] = [...Object.entries(SOCIAL_INDEXES), ['posts', { hot: boardRanking() }]];
+  const errors: string[] = [];
   for (const [service, indexes] of all) {
     try {
       await w.declareIndexes(service, indexes);
     } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      errors.push(`${service}: ${message}`);
       console.warn('[social:indexes] declare failed; plain queries stay in use:', service, e);
     }
   }
-  console.log('[social:indexes] declared');
+  console.log('[social:indexes] declared', { ok: errors.length === 0, errors });
+  return { ok: errors.length === 0, errors };
 }
 
 export interface PostTotals {

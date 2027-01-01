@@ -19,6 +19,8 @@ export type {
   V3QueryResult,
   V3Index,
   V3IndexSpec,
+  V3BlockStatus,
+  V3NodeIndexStatus,
   V3Prepare,
   V3PrepareFace,
   V3FeedPost,
