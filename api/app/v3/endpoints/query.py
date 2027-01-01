@@ -621,3 +621,10 @@ def remove_index(data: RemoveIndex):
     """Remove a declared index and its rows (node admin). Documents are untouched."""
     check_admin(Token(token=data.token))
     return _index_request(indexes.remove, data.service, data.name)
+
+
+@router.post("/indexes/status")
+def node_index_status(data: Token):
+    """Built-in fast tables and read-block layout status (node admin)."""
+    check_admin(data)
+    return indexes.node_status()

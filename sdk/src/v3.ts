@@ -587,6 +587,17 @@ export interface V3WordIndexSpec {
 
 export type V3IndexSpec = V3KeyIndexSpec | V3WordIndexSpec
 
+export interface V3BlockStatus {
+  status: 'old' | 'copying' | 'swapped' | 'done' | 'unknown'
+  rows_per_block: number
+}
+
+export interface V3NodeIndexStatus {
+  enabled: boolean
+  tables: Record<string, 'ready' | 'building' | 'pending' | 'unavailable'>
+  blocks: Record<string, V3BlockStatus>
+}
+
 export interface V3Index extends Partial<V3KeyIndexSpec>, Partial<V3WordIndexSpec> {
   name: string
   /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
@@ -1486,6 +1497,11 @@ export function createV3Client(options: V3ClientOptions = {}): V3Client {
       return (await v3Post<{ indexes: V3Index[] }>('indexes/remove', { service, name })).indexes
     },
 
+    /** Built-in fast tables and read-block layout status. Needs the node's admin. */
+    async nodeIndexStatus(): Promise<V3NodeIndexStatus> {
+      return v3Post<V3NodeIndexStatus>('indexes/status', {})
+    },
+
     /**
      * Read through an index, or the plain way when this node cannot yet: an older
      * node, an index nobody declared, or one still building. A miss is remembered
@@ -2169,6 +2185,7 @@ export interface V3Client {
   declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]>
   listIndexes(service: string): Promise<V3Index[]>
   removeIndex(service: string, name: string): Promise<V3Index[]>
+  nodeIndexStatus(): Promise<V3NodeIndexStatus>
   indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>
   listPeopleDirectory(opts?: { limit?: number; offset?: number; sort?: 'popular' | 'newest'; q?: string }): Promise<V3PeoplePage>
   update(docId: string, body: Record<string, unknown>, opts?: { groups?: string[]; ad_preference?: V3AdPreference; author_as?: string }): Promise<V3Document>

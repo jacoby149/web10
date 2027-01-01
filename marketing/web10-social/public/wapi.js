@@ -656,6 +656,9 @@
       async removeIndex(service, name) {
         return (await v3Post("indexes/remove", { service, name })).indexes;
       },
+      async nodeIndexStatus() {
+        return v3Post("indexes/status", {});
+      },
       async indexed(name, fast, plain) {
         if ((indexMisses.get(name) ?? 0) > Date.now())
           return plain();

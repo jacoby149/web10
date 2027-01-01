@@ -400,6 +400,15 @@ export interface V3WordIndexSpec {
     text: string[];
 }
 export type V3IndexSpec = V3KeyIndexSpec | V3WordIndexSpec;
+export interface V3BlockStatus {
+    status: 'old' | 'copying' | 'swapped' | 'done' | 'unknown';
+    rows_per_block: number;
+}
+export interface V3NodeIndexStatus {
+    enabled: boolean;
+    tables: Record<string, 'ready' | 'building' | 'pending' | 'unavailable'>;
+    blocks: Record<string, V3BlockStatus>;
+}
 export interface V3Index extends Partial<V3KeyIndexSpec>, Partial<V3WordIndexSpec> {
     name: string;
     /** A ranking lists its knobs and how many settings it keeps instead of `by`. */
@@ -685,6 +694,7 @@ export interface V3Client {
     declareIndexes(service: string, indexes: Record<string, V3IndexSpec | V3RankingSpec>): Promise<V3Index[]>;
     listIndexes(service: string): Promise<V3Index[]>;
     removeIndex(service: string, name: string): Promise<V3Index[]>;
+    nodeIndexStatus(): Promise<V3NodeIndexStatus>;
     indexed<T>(name: string, fast: () => Promise<T>, plain: () => Promise<T>): Promise<T>;
     listPeopleDirectory(opts?: {
         limit?: number;

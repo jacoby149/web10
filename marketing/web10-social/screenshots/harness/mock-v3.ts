@@ -33,6 +33,22 @@ const client = {
       created_at: new Date().toISOString(),
     }),
     trackContentEvent: async () => ({ recorded: true }),
+    nodeIndexStatus: async () => ({
+      enabled: true,
+      tables: { builtin: 'ready', memberships: 'ready', event_totals: 'ready', group_sizes: 'ready' },
+      blocks: { documents: { status: 'old', rows_per_block: 8192 }, doc_groups: { status: 'done', rows_per_block: 256 } },
+    }),
+    listIndexes: async (service: string) => {
+      if (service === 'posts') return [
+        { name: 'hot', status: 'ready', builtin: false },
+        { name: 'words', status: 'building', builtin: false },
+        { name: 'by_repost', status: 'ready', builtin: false },
+      ];
+      if (service === 'reactions') return [{ name: 'by_target', status: 'ready', builtin: false }];
+      if (service === 'comments') return [{ name: 'by_post', status: 'ready', builtin: false }];
+      return [];
+    },
+    declareIndexes: async () => [],
     listPeopleDirectory: async () => ({ users: [
       { username: 'nova', profile: { display_name: 'Nova Lane' } },
       { username: 'noah', profile: { display_name: 'Noah Reed' } },

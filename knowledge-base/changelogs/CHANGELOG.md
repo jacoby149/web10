@@ -6,6 +6,13 @@ feat(node,sdk,social,ink): **approval before publishing (`submit` permission + p
 - **Ink (`appathon/ink/`):** adds the **Approval queue** to `/?tab=moderation` (filtered to `web10_ink_articles`), pending status toast on publish, and author-visible review banner in `ReaderView`.
 - **Docs & security:** records D133 in `decisions.md`, adds [groups/reviews.md](../web10-v3/groups/reviews.md), updates `groups/access.md`, `web10-v3/README.md`, `security/learnings.md`, and `security/security-record.md`. Independent review and deployment remain OPEN.
 
+6.110.0 || 01.01.2027
+feat(node,sdk,social): **Node Settings gets a Speed tab** (`/node-settings?tab=speed`) showing fast-list status, a manual **Set up** button, and read-block status.
+- **Node (generic, admin-only):** `POST /v3/indexes/status` reports built-in fast-table states (`builtin`, `memberships`, `event_totals`, `group_sizes`) and read-block layout (`documents`, `doc_groups`).
+- **SDK:** `w.nodeIndexStatus()` and `V3NodeIndexStatus` / `V3BlockStatus` types.
+- **Social:** shows Ready / Building / Not set up / Error for built-in and Social lists, polls every 5 seconds while building, lets admins re-run setup with real error feedback, and displays the copyable `table_blocks` command when a rebuild or finish step is needed. Degrades cleanly on older nodes without `/v3/indexes/status`.
+- Not deployed.
+
 6.109.0 || 01.01.2027
 feat(node,sdk,social): **People, Groups, profiles, follower lists and search work at a million accounts.**
 - **Any app can use these:** declare a word index with `{ text: [...] }`, count up to 100 groups at once with `countGroupMembers`, and search the whole node with `q` on the people and group directories. [Contract](../web10-v3/indexes.md).

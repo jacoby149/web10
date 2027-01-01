@@ -1,33 +1,36 @@
 import { useSearchParams } from 'react-router-dom';
-import { Shield, Users, Link2, LayoutGrid, Loader2 } from 'lucide-react';
+import { Shield, Users, Link2, LayoutGrid, Gauge, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useNodeAdmin } from '@/components/Monetization/useNodeAdmin';
 import { ModerationTab } from './ModerationTab';
 import { PeopleTab } from './PeopleTab';
 import { LinkTab } from './LinkTab';
 import { ContentTab } from './ContentTab';
+import { SpeedTab } from './SpeedTab';
 
 const TABS = [
   { id: 'moderation', label: 'Moderation', icon: Shield },
   { id: 'people', label: 'People', icon: Users },
   { id: 'link', label: 'Link', icon: Link2 },
   { id: 'content', label: 'Content', icon: LayoutGrid },
+  { id: 'speed', label: 'Speed', icon: Gauge },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
 
 /**
- * The Node Settings surface — the node owner's moderation controls, in the
- * social app (not the authenticator — it's social-related). Gated by
+ * The Node Settings surface — the node owner's moderation and node controls, in
+ * the social app (not the authenticator — it's social-related). Gated by
  * `useNodeAdmin` (the node owner). Deep-linked at `/node-settings`; the URL
- * holds the tab (`?tab=people` | `?tab=link` | default `moderation`).
+ * holds the tab (`?tab=people` | `?tab=link` | `?tab=content` | `?tab=speed` | default `moderation`).
  *
- * Three levers (all built on existing node primitives, D59):
+ * Five levers (all built on existing node primitives, D59/D60):
  *   - **Moderation** — the sensitive-words blocklist + auto-hide toggles + the
  *     review queue (ported from the authenticator's Node Config card).
  *   - **People** — search the node's people, see their posts, hide a user.
- *   - **Content** — pages, their order and names, content kinds, upload limits.
  *   - **Link** — paste a web10 permalink, pull up the post + user, hide either.
+ *   - **Content** — pages, their order and names, content kinds, upload limits.
+ *   - **Speed** — fast-list status, manual Set up button, and read-block status.
  *
  * KB: knowledge-base/web10-v3/social/content-moderation.md
  */
@@ -36,7 +39,8 @@ export default function NodeSettingsScreen() {
   const { isAdmin, loading: adminLoading } = useNodeAdmin();
 
   const rawTab = searchParams.get('tab');
-  const tab: TabId = rawTab === 'people' || rawTab === 'link' || rawTab === 'content' ? rawTab : 'moderation';
+  const tab: TabId =
+    rawTab === 'people' || rawTab === 'link' || rawTab === 'content' || rawTab === 'speed' ? rawTab : 'moderation';
 
   const setTab = (id: TabId) => {
     const next = new URLSearchParams(searchParams);
@@ -84,8 +88,7 @@ export default function NodeSettingsScreen() {
         <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">Node Settings</h1>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
-        Moderation for this node, and what its app shows: pages, content kinds and
-        upload limits.
+        Moderation, pages, upload limits and speed for this node.
       </p>
 
       {/* The tab row — deep-linkable (?tab=), the app's idiom. */}
@@ -114,6 +117,7 @@ export default function NodeSettingsScreen() {
         {tab === 'people' && <PeopleTab />}
         {tab === 'link' && <LinkTab />}
         {tab === 'content' && <ContentTab />}
+        {tab === 'speed' && <SpeedTab />}
       </div>
     </div>
   );

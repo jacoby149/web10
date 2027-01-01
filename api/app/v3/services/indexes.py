@@ -280,6 +280,9 @@ def _total_ids(ranking: rankings.Ranking) -> list[tuple[str, str]]:
     return found
 
 
+BUILTIN_TABLES = ("builtin", "memberships", "event_totals", "group_sizes")
+
+
 def describe(service: str) -> list[dict]:
     if not _enabled:
         return []
@@ -289,6 +292,32 @@ def describe(service: str) -> list[dict]:
          "builtin": i.name in BUILTIN}
         for i in for_service(service).values()
     ]  # fmt: skip
+
+
+def node_status() -> dict:
+    """Status of the node's built-in fast tables and read-block layout."""
+    from app.v3.services import table_blocks
+
+    tables: dict[str, str] = {}
+    if _enabled:
+        state = _load(force=True)[1]
+        for name in BUILTIN_TABLES:
+            value = state.get(name)
+            tables[name] = value if value in ("ready", "building") else "pending"
+    else:
+        for name in BUILTIN_TABLES:
+            tables[name] = "unavailable"
+    blocks: dict[str, dict] = {}
+    for table in table_blocks.TABLES:
+        try:
+            blocks[table] = {
+                "status": table_blocks.status(table),
+                "rows_per_block": table_blocks.block_rows(table),
+            }
+        except Exception as e:
+            log.warning("[indexes] block status read failed for %s: %s", table, type(e).__name__)
+            blocks[table] = {"status": "unknown", "rows_per_block": 0}
+    return {"enabled": _enabled, "tables": tables, "blocks": blocks}
 
 
 def declare(service: str, specs: dict, declared_by: str) -> list[dict]:

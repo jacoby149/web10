@@ -112,6 +112,7 @@ The RD4 records below preserve their stop/pass status. The 11 December closeout
 supersedes their run directives; no line below authorizes a new cloud run.
 
 - [✓ 6.103.0] **RACK-FEED-BASELINE** — real Social feed bursts against ordinary web10 on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+- [✓ 6.110.0; not deployed] **NODE-SPEED-TAB** — Node Settings Speed tab (`/node-settings?tab=speed`), admin-only `/v3/indexes/status`, manual Set up button, and read-block command.
 - [✓ 6.109.0; not deployed] **FAST-PAGES** — People, Groups, profiles, follower lists and search at a million accounts. [Results](../../research/experiments/costfn/evidence/rack-pages-20270101/RESULTS.md).
 - [✓ 6.107.0; not deployed] **READ-BLOCKS** — smaller read blocks for `documents` and `doc_groups`, with a live rebuild for existing nodes. [Results](../../research/experiments/costfn/evidence/rack-read-blocks-20270101/RESULTS.md).
 - [✓ 6.106.0; not deployed] **RANKINGS (D132)** — Discover sorted ahead of time at every knob position, by a formula the app writes. [Contract](../web10-v3/rankings.md).

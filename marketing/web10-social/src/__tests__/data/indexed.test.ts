@@ -3,7 +3,7 @@ import { knobsKey, MAX_RANKING_SETTINGS, Web10Error } from 'web10-npm';
 import { knobStateToSort, scorePost as scoreSocial } from '../../lib/powerMean';
 import * as v3 from '../../data/v3';
 import { buildIndexedPosts, readDiscoverFeed, readFeedPage } from '../../data/feed';
-import { boardRanking, boardSql, declareSocialIndexes, SOCIAL_INDEXES } from '../../data/indexed';
+import { boardRanking, boardSql, declareSocialIndexes, isSpeedStatusBuilding, readSocialSpeedStatus, SOCIAL_INDEXES } from '../../data/indexed';
 import { getDiscoverGroupId } from '../../data/groups';
 import { engagementQueries } from '../helpers/engagementQueries';
 
@@ -142,9 +142,42 @@ describe('Social on the public indexes', () => {
   it('declares its indexes once per admin, and survives a refusal', async () => {
     const w = client(async () => ({ rows: [] }));
     w.declareIndexes.mockRejectedValueOnce(new Web10Error('NOT_ADMIN', 401));
-    await declareSocialIndexes();
-    await declareSocialIndexes();
+    const first = await declareSocialIndexes();
+    const second = await declareSocialIndexes();
+    expect(first.ok).toBe(false);
+    expect(first.errors.length).toBe(1);
+    expect(second.ok).toBe(true);
     expect(w.declareIndexes).toHaveBeenCalledTimes(Object.keys(SOCIAL_INDEXES).length + 1);
     expect(Object.keys(w.declareIndexes.mock.calls.at(-1)![1])).toEqual(['hot']);
+    await declareSocialIndexes({ force: true });
+    expect(w.declareIndexes).toHaveBeenCalledTimes(2 * (Object.keys(SOCIAL_INDEXES).length + 1));
+  });
+
+  it('reads speed status and degrades gracefully on older nodes without /v3/indexes/status', async () => {
+    const w = client(async () => ({ rows: [] }));
+    const nodeStatus = {
+      enabled: true,
+      tables: { builtin: 'ready', memberships: 'ready', event_totals: 'building', group_sizes: 'ready' },
+      blocks: { documents: { status: 'done', rows_per_block: 256 }, doc_groups: { status: 'old', rows_per_block: 8192 } },
+    };
+    const listIndexes = vi.fn(async (service: string) => {
+      if (service === 'posts') return [{ name: 'hot', status: 'building', builtin: false }, { name: 'words', status: 'ready', builtin: false }];
+      if (service === 'reactions') return [{ name: 'by_target', status: 'ready', builtin: false }];
+      if (service === 'comments') return [];
+      return [{ name: 'names', status: 'ready', builtin: false }];
+    });
+    Object.assign(w, { nodeIndexStatus: vi.fn().mockResolvedValue(nodeStatus), listIndexes });
+    const status = await readSocialSpeedStatus();
+    expect(status.node).toEqual(nodeStatus);
+    expect(status.lists.find((l) => l.name === 'hot')?.status).toBe('building');
+    expect(status.lists.find((l) => l.name === 'by_repost')?.status).toBe('missing');
+    expect(status.lists.find((l) => l.name === 'by_post')?.status).toBe('missing');
+    expect(status.lists.find((l) => l.name === 'names')?.status).toBe('ready');
+    expect(isSpeedStatusBuilding(status)).toBe(true);
+
+    (w as unknown as { nodeIndexStatus: ReturnType<typeof vi.fn> }).nodeIndexStatus.mockRejectedValueOnce(new Web10Error('Not Found', 404));
+    const oldNode = await readSocialSpeedStatus();
+    expect(oldNode.node).toBeNull();
+    expect(oldNode.lists).toHaveLength(6);
   });
 });
