@@ -17,9 +17,10 @@ log = logging.getLogger(__name__)
 @router.post("/flags", tags=["admin"])
 def moderation_flags(data: ModerationFlags):
     """The content-moderation review queue (D59): users with auto-hidden /
-    flagged posts, newest first. Admin only."""
+    flagged docs, newest first. Optional ``service`` narrows to one service.
+    Admin only."""
     check_admin(Token(token=data.token))
-    return {"flags": moderation.get_flags()}
+    return {"flags": moderation.get_flags(service=data.service)}
 
 
 @router.post("/auto-hide", tags=["admin"])

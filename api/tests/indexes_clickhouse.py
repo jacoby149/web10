@@ -496,7 +496,8 @@ def queries(client, token):
             prepare={"documents": True},
         )["rows"]
         assert found and all("pizz" in r["body"]["text"].lower() for r in found), text
-        assert found == sorted(found, key=lambda r: r["created_at"], reverse=True)
+        made = [datetime.fromisoformat(r["created_at"]) for r in found]  # as text, a whole second sorts wrongly
+        assert made == sorted(made, reverse=True)
     ask(f"SELECT * FROM {SERVICE}.words", 403, reader=PEOPLE[4], groups=[PRIVATE])
     plain = ask(f"SELECT count() AS n FROM {SERVICE}", explain=True)
     assert "read in full" in plain["stats"]["hints"][0] and f"{SERVICE}.by_product" in plain["stats"]["hints"][0]

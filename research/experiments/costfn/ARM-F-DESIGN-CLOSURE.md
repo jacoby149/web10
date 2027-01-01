@@ -960,9 +960,9 @@ No production source edit or new endpoint is authorized.
 | `research/experiments/costfn/arm_satellite_api.py`: `compile_query`, `generation`; `arm_satellite_pull.py`: `pull_page` |155,123;19| New isolated F/P-document-stream adapter; original unscoped guards preserved, explicitly scoped banked-spot infrastructure branch, canonical resolution before preparation/signing |
 
 ```text
-8b2dfb6a7df2458f5c34722314af17aeaa8ae92da67ea3a4452ab5198d29ab67  api/app/v3/endpoints/documents.py
-47da41e9cb874a03442556f64b072c133ec1027b26586285bc9f6b891051fb0b  api/app/v3/endpoints/groups.py
-58ed0cc6d821f2485fb92f6dd129e06abd7fce68a9b820cfa8dff850880d82ea  api/app/v3/services/clickhouse.py
+772f96a8fb1a26ee2044189e7ca543507386c7bb9f776ac78ebed7f5890b786b  api/app/v3/endpoints/documents.py
+fcd2724fdfe4a0ddbe9ad91b1b7d3503ff6a5642d664c58e66fbe7418bf691b8  api/app/v3/endpoints/groups.py
+ea8f012e804c61b5af470fc852ee4187cf17655144e4559b9b184b5ac0222894  api/app/v3/services/clickhouse.py
 21536d2ec6ad0321883a1634bcafd98b3319ea025b2ad471a77a0ffe08843618  api/app/v3/services/safe_query.py
 3426832eac8205f622e2a61376b5d3975d9d35aed3f337bb10755dd978a29c9d  marketing/web10-social/src/data/feed.ts
 517a664daea23fda704826ba052625182545c56264d8924e881e347991fd472b  research/experiments/costfn/arm_satellite_api.py
@@ -1028,6 +1028,8 @@ This moves hashes only and admits no run.
 
 1 January second pin move: the pins move again after member counts and node-wide search. The
 captured feed requests are identical. This moves hashes only and admits no run.
+
+1 January source-refresh pin move (Ink moderation / generic Discover moderation): `documents.py`, `groups.py`, and `clickhouse.py` re-pin after generalizing Discover moderation across services and adding optional `service` filters on `/v3/moderation/flags` and `/v3/groups/hidden`. This moves hashes only and admits no run.
 
 1 January source-refresh pin move: `clickhouse.py` re-pins after the read-block rebuild. The
 hooked functions are unchanged. This moves hashes only and admits no run.

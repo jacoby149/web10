@@ -167,3 +167,4 @@ class UnhideDoc(BaseModel):
 class ListHiddenDocs(BaseModel):
     token: str
     group_id: str
+    service: str | None = None

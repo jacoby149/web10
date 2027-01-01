@@ -285,7 +285,7 @@ export function parseRoute(search: string): InkRoute {
     return { view: 'author', username }
   }
   const rawTab = params.get('tab')
-  const tab: FeedTab = rawTab === 'following' || rawTab === 'stories' ? rawTab : 'discover'
+  const tab: FeedTab = rawTab === 'following' || rawTab === 'stories' || rawTab === 'moderation' ? rawTab : 'discover'
   const rawStatus = params.get('status')
   const status: StoryFilter = rawStatus === 'draft' || rawStatus === 'published' ? rawStatus : 'all'
   const tag = params.get('tag') ? normalizeTag(params.get('tag')!) : null

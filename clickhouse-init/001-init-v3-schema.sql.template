@@ -100,6 +100,7 @@ CREATE TABLE IF NOT EXISTS moderation_flags (
     username String,
     doc_id String,
     matched_words Array(String),
+    service String DEFAULT '',
     created_at DateTime64(3)
 ) ENGINE = MergeTree
 ORDER BY (username, created_at);

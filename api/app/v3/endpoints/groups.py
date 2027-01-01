@@ -745,4 +745,4 @@ def list_hidden_docs(data: ListHiddenDocs):
     """List the documents currently hidden from a group's discover."""
     user = _user(data)
     _require_moderation_any(data.group_id, user, data.token)
-    return {"hidden": ch.get_hidden_docs(data.group_id)}
+    return {"hidden": ch.get_hidden_docs(data.group_id, service=data.service)}
