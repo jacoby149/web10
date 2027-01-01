@@ -96,3 +96,4 @@ sustained capacity, and they are not comparable with the cloud numbers.
 - [Discover, 31 December 2026](evidence/rack-discover-20261231/RESULTS.md)
 - [Both with fast indexes, 31 December 2026](evidence/rack-indexed-20261231/RESULTS.md)
 - [Discover on rankings, 31 December 2026](evidence/rack-rankings-20261231/RESULTS.md)
+- [Smaller read blocks, 1 January 2027](evidence/rack-read-blocks-20270101/RESULTS.md)

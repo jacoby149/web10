@@ -117,6 +117,8 @@ small product tasks; no rack run or implementation is admitted by this note.
 - [✓ 6.106.0; not deployed] **DISCOVER-VIEWS-TOTAL** — deliveries and distinct readers are kept per document. Distinct readers are within about 1% for posts with many. [Results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
 - [✓ 6.106.0; not deployed] **RANKINGS (D132)** — the node keeps documents sorted by a formula the app writes. [Contract](../web10-v3/rankings.md), [results](../../research/experiments/costfn/evidence/rack-rankings-20261231/RESULTS.md).
 - [✓ 6.106.0] **RANKINGS-BALANCED-FEEL** — the operator chose the old order. Two lists merged give it exactly.
+- [✓ 6.107.0; not deployed] **READ-BLOCKS** — `documents` and `doc_groups` read 256 rows at a time instead of 8,192. [Results](../../research/experiments/costfn/evidence/rack-read-blocks-20270101/RESULTS.md).
+- [ ] **READ-BLOCKS-ROLLOUT** — after 6.107.0 is running: back up, then [rebuild](../web10-v3/db/clickhouse.md#read-blocks) dev, compare, then production. Needs the operator's go-ahead.
 - [ ] **RANKINGS-SHOP** — a small shop ranks products with a formula of its own and no node code.
 - [ ] **ENGAGEMENT-COUNT-ONCE** — a like or comment attached to several groups the reader can see is counted once per group, on the old and new paths. Social can create these from the photo viewer and Music. Count each once.
 - [ ] **RACK-PEOPLE-DIRECTORY-BOUND** — People loads every account into the API before choosing 20. Page it in the database with the same access rules. Needs a data set with public profiles.

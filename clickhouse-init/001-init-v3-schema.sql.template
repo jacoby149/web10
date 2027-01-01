@@ -15,7 +15,9 @@ CREATE TABLE IF NOT EXISTS documents (
     ad_target String DEFAULT '',
     posted_by String DEFAULT ''
 ) ENGINE = ReplacingMergeTree(updated_at)
-ORDER BY (author_key, doc_id);
+ORDER BY (author_key, doc_id)
+-- Small read blocks: a page fetches a few rows from all over the table.
+SETTINGS index_granularity = 256;
 
 CREATE TABLE IF NOT EXISTS doc_groups (
     doc_id String,
@@ -24,7 +26,8 @@ CREATE TABLE IF NOT EXISTS doc_groups (
     updated_at DateTime64(3),
     deleted UInt8 DEFAULT 0
 ) ENGINE = ReplacingMergeTree(updated_at)
-ORDER BY (doc_id, group_id);
+ORDER BY (doc_id, group_id)
+SETTINGS index_granularity = 256;
 
 CREATE TABLE IF NOT EXISTS group_contracts (
     group_id String,

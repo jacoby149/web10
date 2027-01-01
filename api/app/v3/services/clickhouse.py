@@ -56,6 +56,27 @@ class _LazyClickHouse:
     def __getattr__(self, name):
         return getattr(_get_client(), name)
 
+    def command(self, *args, **kwargs):
+        return _through_swap(lambda: _get_client().command(*args, **kwargs))
+
+    def insert(self, *args, **kwargs):
+        return _through_swap(lambda: _get_client().insert(*args, **kwargs))
+
+
+def _through_swap(write):
+    """Repeat a write that met two tables changing places (``table_blocks.py``).
+
+    ClickHouse refuses it with this one error. Rows carry versions, so saving the same
+    one twice changes nothing."""
+    for wait in (0.05, 0.2, 0.5, 1):
+        try:
+            return write()
+        except _ch_exceptions.Error as error:
+            if "TABLE_UUID_MISMATCH" not in str(error):
+                raise
+            time.sleep(wait)
+    return write()
+
 
 client = _LazyClickHouse()
 

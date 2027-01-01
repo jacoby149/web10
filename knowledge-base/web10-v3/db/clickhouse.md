@@ -201,7 +201,8 @@ CREATE TABLE documents (
     ad_mode String DEFAULT 'none',
     ad_target String DEFAULT ''
 ) ENGINE = ReplacingMergeTree(updated_at)
-ORDER BY (author_key, doc_id);
+ORDER BY (author_key, doc_id)
+SETTINGS index_granularity = 256;
 ```
 
 **Primary key:** `(author_key, doc_id)` — fast lookups by author and by document ID.
@@ -230,10 +231,35 @@ CREATE TABLE doc_groups (
     updated_at DateTime64(3),
     deleted UInt8 DEFAULT 0
 ) ENGINE = ReplacingMergeTree(updated_at)
-ORDER BY (doc_id, group_id);
+ORDER BY (doc_id, group_id)
+SETTINGS index_granularity = 256;
 ```
 
 **Primary key:** `(doc_id, group_id)`. No `permission` column — roles define access, not per-attachment permissions.
+
+## Read blocks
+
+ClickHouse reads whole blocks of rows. A page fetches a few rows from all over these two
+tables, so their blocks are 256 rows. Nodes made before 6.107.0 have 8,192, and ClickHouse
+cannot change that in place. Run this once in the API container:
+
+```sh
+python -m app.v3.services.table_blocks            # report only
+python -m app.v3.services.table_blocks --apply    # copy, check and swap
+python -m app.v3.services.table_blocks --undo     # go back, keeping newer writes
+python -m app.v3.services.table_blocks --finish   # delete the old copy
+```
+
+- **Before:** install 6.107.0 first, take a backup, and pick a quiet hour. It needs three
+  times each table's size free and refuses without it. Feeds are slower while it copies.
+- **How it stays complete:** a view copies each new write into the other table, before and
+  after the swap. Every row is compared before the swap and again after it. A deletion wins a tie.
+- **If it stops half way,** the live table is untouched. Run `--apply` again to start over, or
+  `--undo` to clear up.
+- **Do not deploy between `--apply` and `--finish`.** A new column would be missing from the view.
+
+[Measured](../../../research/experiments/costfn/evidence/rack-read-blocks-20270101/RESULTS.md) at a
+million accounts. Test: `python -m tests.table_blocks_clickhouse`.
 
 ## Group Contracts
 

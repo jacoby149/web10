@@ -112,6 +112,7 @@ The RD4 records below preserve their stop/pass status. The 11 December closeout
 supersedes their run directives; no line below authorizes a new cloud run.
 
 - [✓ 6.103.0] **RACK-FEED-BASELINE** — real Social feed bursts against ordinary web10 on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-baseline-20261231/RESULTS.md).
+- [✓ 6.107.0; not deployed] **READ-BLOCKS** — smaller read blocks for `documents` and `doc_groups`, with a live rebuild for existing nodes. [Results](../../research/experiments/costfn/evidence/rack-read-blocks-20270101/RESULTS.md).
 - [✓ 6.106.0; not deployed] **RANKINGS (D132)** — Discover sorted ahead of time at every knob position, by a formula the app writes. [Contract](../web10-v3/rankings.md).
 - [✓ 6.105.0; not deployed] **FAST-INDEXES (D131)** — the performance toolkit: indexes and totals any app can use, with Social's feed and Discover rebuilt on them. [Results](../../research/experiments/costfn/evidence/rack-indexed-20261231/RESULTS.md). [Contract](../web10-v3/indexes.md), [queue](parallel-execution.md).
 - [✓ 6.104.0] **RACK-DISCOVER-BASELINE** — Discover posts, People and Groups on the research VM, at 10,000 and 1,000,000 accounts. [Results](../../research/experiments/costfn/evidence/rack-discover-20261231/RESULTS.md).
