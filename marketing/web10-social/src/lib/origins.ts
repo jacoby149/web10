@@ -36,22 +36,6 @@ export const RTC_ORIGIN: string = `${rtcProtocol}://${rtcHost}`;
 export const GATE_CREDENTIALS: boolean =
   env?.VITE_GATE_CREDENTIALS === 'true' || env?.VITE_GATE_CREDENTIALS === '1';
 
-function safeHttpUrl(raw: string | undefined): string {
-  if (!raw) return '';
-  try {
-    const parsed = new URL(raw);
-    if ((parsed.protocol !== 'https:' && parsed.protocol !== 'http:') || parsed.username || parsed.password) return '';
-    return parsed.href;
-  } catch {
-    return '';
-  }
-}
-
-// Opt-in web10 Drive URL (e.g. https://drive.web10.app/drive/ once deployed,
-// or http://drive.localhost:4174/drive/ locally). Empty by default so Social
-// never links to Drive before it and the 6.56.1 revocation fix are live.
-export const DRIVE_URL: string = safeHttpUrl(env?.VITE_DRIVE_URL);
-
 export const GATE_MEDIA_ORIGIN: string = env?.VITE_GATE_MEDIA_ORIGIN || '';
 
 function normalizeOrigin(raw: string): string | null {
