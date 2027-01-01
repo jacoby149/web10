@@ -1,3 +1,12 @@
+6.109.0 || 01.01.2027
+feat(node,sdk,social): **People, Groups, profiles, follower lists and search work at a million accounts.**
+- **Any app can use these:** declare a word index with `{ text: [...] }`, count up to 100 groups at once with `countGroupMembers`, and search the whole node with `q` on the people and group directories. [Contract](../web10-v3/indexes.md).
+- **1,000,000 accounts, 16 vCPUs:** each page kept up at 4 loads a second, typically in 0.08 to 0.36 s. People and popular Groups never loaded before. [Results](../../research/experiments/costfn/evidence/rack-pages-20270101/RESULTS.md).
+- **Fixed:** follower lists now show whether you follow each person, and leave out the owner and public-access rows.
+- **Cost:** about 250 MB at a million accounts, built in under 3 minutes. Counts can be a few seconds old.
+- **After deploying,** a node admin opens Social once to turn on its search indexes. Older data is filled in by the node.
+- Nothing existing was removed. Service names `index_texts`, `group_sizes` and `group_size_changes` are now reserved. Independent review is open. Not deployed.
+
 6.108.0 || 01.01.2027
 feat(node,ink): **add moderation to web10 Ink and generalize Discover moderation across services (D59/D60).**
 - **Backend (generic, zero Ink-specific routes):** `_moderate_document` now checks **any** document service attached to `DISCOVER_GROUP_ID` (scanning `title`/`subtitle`/`text`/`markdown`) across `/v3/create`, `/v3/update` (when attached to Discover), and `/v3/attachment` (`attached=true`, used when publishing an existing draft). `moderation_flags` adds `service String DEFAULT ''` (DDL template + boot `ALTER TABLE`), `/v3/moderation/flags` accepts optional `service` and returns `doc_ids`, and `/v3/groups/hidden` returns `service` and accepts optional `service`. Social omits `service` and behaves identically.

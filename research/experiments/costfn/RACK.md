@@ -79,6 +79,14 @@ python rack_mixed.py DATASET --receipt restore.json --out mixed.json --feeds 2 3
 what it wrote. Stop the API first, then pipe the script into Python in a container of the
 API's image, on the same network and with its `CLICKHOUSE_*` and `PROVIDER` settings.
 
+`rack_pages.py` loads People, Groups, profiles, follower lists and search. `--mixed` runs
+everything at once:
+
+```sh
+python rack_pages.py DATASET --receipt restore.json --out pages.json \
+  --kinds people groups profile own followers following search --rates 2 4 --biggest
+```
+
 ## Reading the results
 
 - `correct_in_window`: correct feeds finished before the burst ended.
@@ -97,3 +105,4 @@ sustained capacity, and they are not comparable with the cloud numbers.
 - [Both with fast indexes, 31 December 2026](evidence/rack-indexed-20261231/RESULTS.md)
 - [Discover on rankings, 31 December 2026](evidence/rack-rankings-20261231/RESULTS.md)
 - [Smaller read blocks, 1 January 2027](evidence/rack-read-blocks-20270101/RESULTS.md)
+- [People, Groups, profiles and search, 1 January 2027](evidence/rack-pages-20270101/RESULTS.md)
