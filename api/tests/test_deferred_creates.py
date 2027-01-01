@@ -47,6 +47,7 @@ def deferred(monkeypatch):
     monkeypatch.setattr(transcode, "submit_transcode_job", Mock())
     can_write = Mock(side_effect=lambda *args: authority["group"])
     monkeypatch.setattr(ch, "can_write_group", can_write)
+    monkeypatch.setattr(ch, "can_submit_to_group", lambda *args: False)
 
     def insert(**kwargs):
         doc = {"doc_id": kwargs["doc_id"], **kwargs}

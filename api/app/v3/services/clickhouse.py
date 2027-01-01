@@ -235,6 +235,17 @@ def ensure_apps_schema():
             ") ENGINE = MergeTree ORDER BY (username, created_at)"
         )
         client.command("ALTER TABLE moderation_flags ADD COLUMN IF NOT EXISTS service String DEFAULT ''")
+        # Reviews (D133) share the hidden-docs table, so every read that already
+        # leaves hidden documents out leaves unapproved ones out too.
+        for column in (
+            "state LowCardinality(String) DEFAULT 'hidden'",
+            "author_key String DEFAULT ''",
+            "submitted_by String DEFAULT ''",
+            "reasons Array(String) DEFAULT []",
+            "note String DEFAULT ''",
+            "node UInt8 DEFAULT 0",
+        ):
+            client.command(f"ALTER TABLE group_hidden_docs ADD COLUMN IF NOT EXISTS {column}")
         # bug_reports — the bug-report store (D70). Pre-existing volumes
         # predate the table; the DDL template covers fresh volumes.
         client.command(
@@ -1725,6 +1736,11 @@ def can_write_group(group_id: str, principal: str, service: str, authenticated: 
     return _effective_allows(perms, service, "create")
 
 
+def can_submit_to_group(group_id: str, principal: str, service: str) -> bool:
+    """May ``principal`` offer ``service`` content to this group for approval (D133)?"""
+    return _effective_allows(effective_role_perms(group_id, principal, authenticated=True), service, "submit")
+
+
 def readable_groups(principal: str, service: str, authenticated: bool, candidate_group_ids: list[str]) -> list[str]:
     """Production read gate: bounded metadata round-trips, with explicit rollback."""
     resolve = readable_groups_batched if settings.READABLE_RESOLUTION_MODE == "batched" else readable_groups_per_group
@@ -2241,16 +2257,22 @@ def has_pending_or_invited_request(group_id: str, requester_key: str) -> bool:
 
 
 def hide_doc_from_group(group_id: str, doc_id: str, moderator_key: str):
-    """Hide a document from a group's discover."""
+    """Hide a document from a group's discover. One that review already keeps out
+    stays in review: hiding it must not turn into a way to release it."""
+    review = get_review(group_id, doc_id)
+    if review and review["state"] in HELD_STATES:
+        return
     now = _now()
     client.insert(
         "group_hidden_docs",
         [[group_id, doc_id, moderator_key, now, now, 0]],
+        column_names=["group_id", "doc_id", "moderator_key", "hidden_at", "updated_at", "deleted"],
     )
 
 
-def unhide_doc_from_group(group_id: str, doc_id: str):
-    """Unhide a document from a group's discover.
+def unhide_doc_from_group(group_id: str, doc_id: str) -> bool:
+    """Unhide a document from a group's discover. False when review keeps it out,
+    which only a review decision can change.
 
     now64(6) (microsecond) — not now() (second) — so the tombstone's
     updated_at is never earlier than the active hide row it supersedes when
@@ -2259,11 +2281,194 @@ def unhide_doc_from_group(group_id: str, doc_id: str):
     invisible until a background merge (same house pattern as the unblock
     tombstones).
     """
+    review = get_review(group_id, doc_id)
+    if review and review["state"] in HELD_STATES:
+        return False
     client.command(
         "INSERT INTO group_hidden_docs (group_id, doc_id, moderator_key, hidden_at, updated_at, deleted) "
         "SELECT group_id, doc_id, moderator_key, hidden_at, now64(6), 1 "
         "FROM group_hidden_docs WHERE group_id = %(group_id)s AND doc_id = %(doc_id)s AND deleted = 0",
         {"group_id": group_id, "doc_id": doc_id},
+    )
+    return True
+
+
+# ---------------------------------------------------------------------------
+# Reviews (D133) — a document's status in one group. Rules: services/reviews.py
+# ---------------------------------------------------------------------------
+
+# Kept out by review. 'hidden' is the older board takedown, which Unhide reverses.
+HELD_STATES = ("pending", "rejected", "revoked")
+_HELD = ", ".join(f"'{s}'" for s in HELD_STATES)
+_LATEST_REVIEW = "row_number() OVER (PARTITION BY group_id, doc_id ORDER BY updated_at DESC, deleted DESC) AS rn"
+
+
+def held_sql(where: str) -> str:
+    """(group_id, doc_id) pairs that review currently keeps out."""
+    return (
+        f"SELECT group_id, doc_id FROM (SELECT group_id, doc_id, state, deleted, {_LATEST_REVIEW} "
+        f"FROM group_hidden_docs WHERE {where}) WHERE rn = 1 AND deleted = 0 AND state IN ({_HELD})"
+    )
+
+
+def get_review(group_id: str, doc_id: str) -> dict | None:
+    """The current record. ``state`` is '' once a hidden document was unhidden."""
+    rows = client.query(
+        "SELECT state, author_key, submitted_by, reasons, node, deleted FROM group_hidden_docs "
+        "WHERE group_id = %(group_id)s AND doc_id = %(doc_id)s ORDER BY updated_at DESC, deleted DESC LIMIT 1",
+        {"group_id": group_id, "doc_id": doc_id},
+    ).result_rows
+    if not rows:
+        return None
+    state, author, submitted_by, reasons, node, deleted = rows[0]
+    return {
+        "state": "" if deleted and state != "approved" else state,
+        "author_key": author,
+        "submitted_by": submitted_by,
+        "reasons": reasons,
+        "node": bool(node),
+    }
+
+
+def save_review(
+    group_id: str,
+    doc_id: str,
+    state: str,
+    *,
+    author_key: str,
+    submitted_by: str,
+    reasons: list[str],
+    node: bool,
+    reviewer: str = "",
+    note: str = "",
+) -> None:
+    """Append a status that outranks every earlier one. Approved rows count as
+    removed, because reads leave out whatever is still listed."""
+    client.command(
+        "INSERT INTO group_hidden_docs (group_id, doc_id, moderator_key, hidden_at, updated_at, deleted, state, "
+        "author_key, submitted_by, reasons, note, node) SELECT %(group_id)s, %(doc_id)s, %(reviewer)s, "
+        + ("now64(3)" if state == "pending" else "if(count() = 0, now64(3), argMax(hidden_at, updated_at))")
+        + ", greatest(now64(3), max(updated_at) + INTERVAL 1 MILLISECOND), %(deleted)s, %(state)s, %(author_key)s, "
+        "%(submitted_by)s, %(reasons)s, %(note)s, %(node)s "
+        "FROM group_hidden_docs WHERE group_id = %(group_id)s AND doc_id = %(doc_id)s",
+        {
+            "group_id": group_id,
+            "doc_id": doc_id,
+            "reviewer": reviewer,
+            "deleted": int(state == "approved"),
+            "state": state,
+            "author_key": author_key,
+            "submitted_by": submitted_by,
+            "reasons": list(reasons),
+            "note": note,
+            "node": int(node),
+        },
+    )
+
+
+def held_groups(doc_id: str) -> set[str]:
+    """Groups where review currently keeps this document out."""
+    rows = client.query(held_sql("doc_id = %(doc_id)s"), {"doc_id": doc_id}).result_rows
+    return {row[0] for row in rows}
+
+
+def list_reviews(
+    status: str | None,
+    *,
+    group_id: str | None = None,
+    author: str | None = None,
+    services: list[str] | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict]:
+    """Current records with their current documents, oldest submission first for
+    pending ones. A board takedown is listed as revoked."""
+    where, params = [], {"limit": int(limit), "offset": int(offset)}
+    if group_id is not None:
+        where.append("group_id = %(group_id)s")
+        params["group_id"] = group_id
+    if author is not None:
+        where.append(
+            "(submitted_by = %(author)s OR doc_id IN (SELECT doc_id FROM documents WHERE author_key = %(author)s))"
+        )
+        params["author"] = author
+    only = ""
+    if services is not None:
+        if not services:
+            return []
+        only = "AND d.collection_name IN %(services)s "
+        params["services"] = services
+    current = {
+        None: "(deleted = 0 OR state = 'approved')",
+        "approved": "deleted = 1 AND state = 'approved'",
+        "revoked": "deleted = 0 AND state IN ('revoked', 'hidden')",
+    }.get(status, "deleted = 0 AND state = %(status)s")
+    params["status"] = status or ""
+    records = (
+        "SELECT group_id, doc_id, moderator_key, hidden_at, updated_at, state, author_key, submitted_by, reasons, note, node "
+        f"FROM (SELECT *, {_LATEST_REVIEW} FROM group_hidden_docs WHERE {' AND '.join(where) or '1 = 1'}) "
+        f"WHERE rn = 1 AND {current}"
+    )
+    rows = client.query(
+        "SELECT r.group_id, r.doc_id, r.moderator_key, r.hidden_at, r.updated_at, r.state, r.submitted_by, r.reasons, "
+        "r.note, r.node, d.author_key, d.posted_by, d.collection_name, d.body, d.tags, d.ref_value, d.updated_at "
+        f"FROM ({records}) r JOIN (SELECT * FROM (SELECT doc_id, author_key, posted_by, collection_name, body, tags, "
+        "ref_value, updated_at, deleted, row_number() OVER (PARTITION BY doc_id, author_key "
+        f"ORDER BY updated_at DESC, deleted DESC) AS rn FROM documents WHERE doc_id IN (SELECT doc_id FROM ({records}))) "
+        "WHERE rn = 1 AND deleted = 0) d ON d.doc_id = r.doc_id "
+        # A document taken out of the group is no longer waiting for it.
+        "WHERE (r.author_key = '' OR d.author_key = r.author_key) "
+        "AND (r.doc_id, r.group_id) IN (SELECT doc_id, group_id FROM (SELECT doc_id, group_id, deleted, "
+        "row_number() OVER (PARTITION BY doc_id, group_id ORDER BY updated_at DESC, deleted DESC) AS rn FROM doc_groups "
+        f"WHERE doc_id IN (SELECT doc_id FROM ({records}))) WHERE rn = 1 AND deleted = 0) {only}"
+        f"ORDER BY r.hidden_at {'ASC' if status == 'pending' else 'DESC'}, r.doc_id, r.group_id "
+        "LIMIT %(limit)s OFFSET %(offset)s",
+        params,
+    ).result_rows
+    return [
+        {
+            "group_id": row[0],
+            "doc_id": row[1],
+            "status": "revoked" if row[5] == "hidden" else row[5],
+            "submitted_at": _iso_utc(row[3]),
+            "reviewed_at": None if row[5] == "pending" else _iso_utc(row[4]),
+            "reviewed_by": "" if row[5] == "pending" else row[2],
+            "submitted_by": row[6] or row[11] or row[10],
+            "reasons": list(row[7]),
+            "note": row[8],
+            "node": bool(row[9]),
+            "author_key": row[10],
+            "posted_by": row[11],
+            "service": row[12],
+            "body": _parse_json(row[13]),
+            "tags": list(row[14]),
+            "ref_value": row[15],
+            "version": _iso_utc(row[16]),
+        }
+        for row in rows
+    ]
+
+
+def hold_unreviewed(group_id: str, services: list[str], since: int, trusted: list[str]) -> None:
+    """Send a group's documents written since then (microseconds) to review, unless a
+    review came after the last edit. Used just before a private group becomes public."""
+    if not services:
+        return
+    client.command(
+        "INSERT INTO group_hidden_docs (group_id, doc_id, moderator_key, hidden_at, updated_at, deleted, state, "
+        "author_key, submitted_by, reasons, note, node) SELECT %(group_id)s, d.doc_id, '', now64(3), "
+        "greatest(now64(3), r.at + INTERVAL 1 MILLISECOND), 0, 'pending', d.author_key, d.human, [], '', 1 "
+        "FROM (SELECT doc_id, author_key, updated_at, if(posted_by = '', author_key, posted_by) AS human FROM ("
+        "SELECT doc_id, author_key, posted_by, updated_at, deleted, row_number() OVER (PARTITION BY doc_id, author_key "
+        "ORDER BY updated_at DESC, deleted DESC) AS rn FROM documents WHERE collection_name IN %(services)s "
+        "AND doc_id IN (SELECT doc_id FROM (SELECT doc_id, deleted, row_number() OVER (PARTITION BY doc_id "
+        "ORDER BY updated_at DESC, deleted DESC) AS rn FROM doc_groups WHERE group_id = %(group_id)s) "
+        "WHERE rn = 1 AND deleted = 0)) WHERE rn = 1 AND deleted = 0) d "
+        "LEFT JOIN (SELECT doc_id, max(updated_at) AS at FROM group_hidden_docs WHERE group_id = %(group_id)s "
+        "GROUP BY doc_id) r ON r.doc_id = d.doc_id "
+        "WHERE d.updated_at >= fromUnixTimestamp64Micro(%(since)s) AND d.updated_at > r.at "
+        "AND d.human NOT IN %(trusted)s",
+        {"group_id": group_id, "services": services, "since": int(since), "trusted": trusted or [""]},
     )
 
 
@@ -3740,6 +3945,8 @@ def get_active_node_ads() -> list[dict]:
                 )
             )
             + ") pg WHERE pg.rn = 1 AND pg.deleted = 0) "
+            # An ad still waiting for approval, or refused, is not inventory (D133).
+            f"AND doc_id NOT IN (SELECT doc_id FROM ({held_sql('group_id = %(discover)s')}) h) "
             "ORDER BY updated_at DESC LIMIT 20",
             {"discover": DISCOVER_GROUP_ID},
         )

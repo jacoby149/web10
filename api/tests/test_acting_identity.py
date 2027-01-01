@@ -79,6 +79,7 @@ def test_group_memberships_deny_missing_or_revoked_identity(exists, status):
 def test_denied_target_cannot_leave_an_inserted_document():
     ch = MagicMock()
     ch.can_write_group.return_value = False
+    ch.can_submit_to_group.return_value = False
     with (
         patch.object(documents, "ch", ch),
         patch.object(documents.identities, "ch", ch),

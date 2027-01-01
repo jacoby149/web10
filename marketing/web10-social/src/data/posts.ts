@@ -190,8 +190,10 @@ export async function createPost(
   }
   ensureDraftActive(signal);
   console.log('[social-feed] createPost — success, doc_id:', doc.doc_id);
-  for (const username of mentionedUsernames(post.text)) {
-    sendNotification({ username, provider: token.provider }, { type: 'post_mention', from: authorAs || token.username, ref_doc_id: doc.doc_id });
+  if (!doc.pending_groups?.length) {
+    for (const username of mentionedUsernames(post.text)) {
+      sendNotification({ username, provider: token.provider }, { type: 'post_mention', from: authorAs || token.username, ref_doc_id: doc.doc_id });
+    }
   }
   return fromV3DocToPost(doc);
 }

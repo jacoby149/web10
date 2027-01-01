@@ -162,6 +162,25 @@ export function ReaderView({
           </figure>
         )}
 
+        {article.mine && article.reviewStatus && article.reviewStatus !== 'approved' && (
+          <div className="ink-mod-item" role="status" data-testid="ink-review-banner">
+            <div className="ink-mod-item-copy">
+              <strong>
+                {article.reviewStatus === 'pending'
+                  ? 'Waiting for approval'
+                  : article.reviewStatus === 'rejected'
+                    ? 'Not approved for Discover'
+                    : 'Removed from Discover'}
+              </strong>
+              <span>
+                {article.reviewNote || (article.reviewStatus === 'pending'
+                  ? 'Only you and reviewers can see this until it is approved.'
+                  : 'Your private copy is intact. You can edit and submit again.')}
+              </span>
+            </div>
+          </div>
+        )}
+
         <MarkdownBody markdown={article.markdown} />
 
         {article.tags.length > 0 && (

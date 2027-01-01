@@ -89,7 +89,15 @@ CREATE TABLE IF NOT EXISTS group_hidden_docs (
     moderator_key String,
     hidden_at DateTime64(3),
     updated_at DateTime64(3),
-    deleted UInt8 DEFAULT 0
+    deleted UInt8 DEFAULT 0,
+    -- A document's review status in this group (D133). Approved rows are stored as
+    -- removed (deleted = 1), so reads keep only what is not approved out.
+    state LowCardinality(String) DEFAULT 'hidden',
+    author_key String DEFAULT '',
+    submitted_by String DEFAULT '',
+    reasons Array(String) DEFAULT [],
+    note String DEFAULT '',
+    node UInt8 DEFAULT 0
 ) ENGINE = ReplacingMergeTree(updated_at)
 ORDER BY (group_id, doc_id);
 

@@ -173,6 +173,10 @@ def effective_config() -> dict:
         "auto_moderate": True,
         "moderation_enabled": True,
         "auto_hide_users": [],
+        # Approval before publishing (D133). Off until an admin turns it on.
+        "review_scope": "off",
+        "review_services": [],
+        "review_trusted_users": [],
         "node_ad_percentage": 10,
         # When true, a node ad that fires on a post with a creator's ad drops
         # the creator's ad (only the node ad shows). Default false — the D57

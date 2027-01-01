@@ -45,6 +45,16 @@ def _indexes_off():
     indexes._enabled = False
 
 
+@pytest.fixture(autouse=True)
+def _review_off(monkeypatch):
+    """Approval before publishing is off, as on a node that never turned it on. The mocked
+    database has no saved config to read. tests/reviews_clickhouse.py covers it for real."""
+    from app.v3.services import reviews
+
+    monkeypatch.setattr(reviews, "rules", reviews.Rules)
+    monkeypatch.setattr(reviews, "_needed", lambda *_: None)
+
+
 def _make_token(payload: dict) -> str:
     return jwt.encode(payload, settings.PRIVATE_KEY, algorithm=settings.ALGORITHM)
 

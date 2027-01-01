@@ -122,6 +122,8 @@ export interface PostRecord {
   // it is the JWT username while author_key is the group_id. Server-set,
   // unforgeable. Shown as "posted by {username}" under the group's name.
   posted_by?: string;
+  /** Groups where this post is held pending approval (D133). */
+  pending_groups?: string[];
   // Group-as-author: the group's face (name, avatar_ref, banner_ref) from
   // the `web10-social-group-identity` service, joined by the feed query when
   // author_key is a group_id. When present, the post header renders the
@@ -211,6 +213,7 @@ export function fromV3DocToPost(doc: V3Document): PostRecord {
     // for a group-authored post it is the username while author_key is the
     // group_id.
     posted_by: doc.posted_by || undefined,
+    pending_groups: doc.pending_groups?.length ? doc.pending_groups : undefined,
     // Backward compat aliases for DiscoveryPost consumers
     author: username,
     provider,

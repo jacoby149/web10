@@ -35,6 +35,10 @@ that matters for orient:
 
 ## Findings → fixes (the dated learnings)
 
+### 2027-01-01: Approval-before-publishing status lives outside the document body (D133)
+
+Putting `pending`/`approved` inside `documents.body` lets authors approve themselves and forces one global verdict across groups. Storing per-`(group_id, doc_id)` state in `group_hidden_docs` (with `deleted = 0` for `pending`/`rejected`/`revoked`/`hidden`, and `deleted = 1` for `approved`) reuses every existing read-path exclusion automatically. Five invariants are pinned in `api/tests/reviews_clickhouse.py`: (1) save the hold **before** attaching or saving new text (fail-closed); (2) edits return `approved` to `pending`, and approvals verify `version` both before and after writing; (3) `unhide` refuses docs in review; (4) node holds require a node admin so group owners cannot self-approve; (5) `list_reviews` checks `(r.author_key = '' OR d.author_key = r.author_key)` against doc-id collisions across authors. Independent review is open.
+
 ### 2026-12-28: Acting as another account is a third kind of authority
 
 The node identity grant lets one local account write as the others. Three rules

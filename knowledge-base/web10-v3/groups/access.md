@@ -306,6 +306,7 @@ discover feed is K=1 (one board group — flat by design).
   via the `anyone` grant) and who writes it (the higher role).
 - `discoverability.md` — the directory and the `discoverable` blasting flag.
 - `detail.md` — the by-ID principal-based read.
+- `reviews.md` — approval before publishing (D133): the `submit` op alongside `create` and per-group review state.
 - `social-contracts.md` — the concrete role JSON for the five social group
   types, in the per-service map shape.
 - D58 in `strategy/decisions.md` — the decision and its reasoning.

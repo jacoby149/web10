@@ -1,3 +1,4 @@
+import { toast } from '@/components/shared/Toast';
 import { composerKindChoices, usesContentKinds, type ContentKind } from '@/lib/contentProfile';
 import { useState, useRef, useEffect, useCallback, useId } from 'react';
 import { ReliableImage } from '@web10/discover/image';
@@ -1460,6 +1461,9 @@ export default function PostComposer({
         }
       }
 
+      if (postRecord.pending_groups?.length) {
+        toast.info('Submitted — waiting for approval before it appears.');
+      }
       completeSuccessfulPost();
     } catch (e) {
       if (draftSignal?.aborted) return;

@@ -85,6 +85,8 @@ jobs:
           CLICKHOUSE_DATABASE=index_test_rankings uv run python -m tests.rankings_clickhouse
           curl -sf -u web10:web10 http://localhost:8123/ --data-binary 'CREATE DATABASE index_test_blocks'
           CLICKHOUSE_DATABASE=index_test_blocks uv run python -m tests.table_blocks_clickhouse
+          curl -sf -u web10:web10 http://localhost:8123/ --data-binary 'CREATE DATABASE index_test_reviews'
+          CLICKHOUSE_DATABASE=index_test_reviews uv run python -m tests.reviews_clickhouse
         env:
           CLICKHOUSE_HOST: localhost
           CLICKHOUSE_PORT: '8123'

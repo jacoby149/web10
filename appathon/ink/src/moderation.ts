@@ -15,6 +15,26 @@ export interface ModerationFlag {
   doc_ids: string[]
 }
 
+export type ReviewStatus = 'pending' | 'approved' | 'rejected' | 'revoked'
+export type ReviewDecision = 'approve' | 'reject' | 'revoke'
+
+export interface InkReviewItem {
+  group_id: string
+  doc_id: string
+  status: ReviewStatus
+  submitted_at: string
+  reviewed_at: string | null
+  submitted_by: string
+  reasons: string[]
+  note: string
+  node: boolean
+  can_decide?: boolean
+  author_key: string
+  service: string
+  body: Record<string, unknown>
+  version: string
+}
+
 export interface HiddenStory {
   doc_id: string
   author_key: string
@@ -194,6 +214,41 @@ export class InkModeration {
       group_id: this.discoverGroup,
       doc_id: docId,
     })
+  }
+
+  /** Approval-before-publishing queue for Ink stories on Discover (D133). */
+  async readReviewQueue(status: ReviewStatus = 'pending'): Promise<InkReviewItem[]> {
+    const data = await this.adminPost<{ items?: InkReviewItem[] }>('/v3/reviews/queue', {
+      group_id: this.discoverGroup,
+      service: ARTICLES_SERVICE,
+      status,
+      limit: 50,
+    })
+    return Array.isArray(data.items) ? data.items : []
+  }
+
+  /** Approve, reject, or revoke one Ink story on Discover (D133). */
+  async decideReview(
+    docId: string,
+    decision: ReviewDecision,
+    opts: { version?: string; note?: string } = {},
+  ): Promise<void> {
+    await this.adminPost('/v3/reviews/decide', {
+      doc_id: docId,
+      group_ids: [this.discoverGroup],
+      decision,
+      ...(opts.version ? { version: opts.version } : {}),
+      ...(opts.note ? { note: opts.note } : {}),
+    })
+  }
+
+  /** Caller's own Ink story review statuses (D133). */
+  async readMyReviews(): Promise<InkReviewItem[]> {
+    const data = await this.adminPost<{ items?: InkReviewItem[] }>('/v3/reviews/mine', {
+      service: ARTICLES_SERVICE,
+      limit: 100,
+    })
+    return Array.isArray(data.items) ? data.items : []
   }
 
   /**

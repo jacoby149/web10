@@ -17,7 +17,7 @@ from app.v3.models import (
 )
 from app.v3.models.documents import DocumentAttachment
 from app.v3.services import clickhouse as ch
-from app.v3.services import identities, indexes, moderation
+from app.v3.services import identities, indexes, moderation, reviews
 
 router = APIRouter(tags=["documents"])
 log = logging.getLogger(__name__)
@@ -296,6 +296,7 @@ def create_as(
         raise HTTPException(status_code=403, detail="no write access to the requested group")
     if exact_targets and set(writable) != set(data.groups or []):
         raise HTTPException(status_code=403, detail="one or more intended destinations are no longer writable")
+    review_rules = reviews.rules()
 
     result = ch.insert_document(
         author_key=display_author,
@@ -316,6 +317,10 @@ def create_as(
         # role grants `create` on this service. A bystander with no write grant
         # to any requested group gets a 403; non-writable groups are dropped
         # from the attachment.
+        # Saved before the attachment: if this fails, nobody else can see the document.
+        pending = reviews.hold(
+            doc_id, data.service, display_author, real_author, data.body, writable, review_rules, acting=data.author_as
+        )
         if version_time:
             ch.attach_doc_to_groups(doc_id, writable, version_time=version_time)
         else:
@@ -324,6 +329,8 @@ def create_as(
         indexes.refresh(data.service, display_author, doc_id)
         # Moderation: check the REAL author (the human), not the group.
         _moderate_document(real_author, doc_id, data.service, data.body, writable)
+        if pending:
+            result["pending_groups"] = pending
 
     _record_app_action(real_author, client_id, "create", data.service, doc_id)
     return result
@@ -361,6 +368,9 @@ def read_documents(request: Request, data: ReadDocuments):
         doc["groups"] = ch.readable_groups(
             reader_principal, data.service, authenticated, ch.get_doc_groups(data.doc_id)
         )
+        if reader_principal not in (doc["author_key"], doc.get("posted_by")):
+            held = ch.held_groups(data.doc_id)
+            doc["groups"] = [g for g in doc["groups"] if g not in held]
         if not doc["groups"]:
             raise exceptions.ENTRY_NOT_FOUND
         # D86: a single-doc read is a content view (the watch/short/permalink
@@ -509,6 +519,18 @@ def update_document(request: Request, data: UpdateDocument):
                 raise HTTPException(status_code=403, detail="no write access to the requested group")
 
     merged_body = {**existing["body"], **data.body}
+    attached = ch.get_doc_groups(data.doc_id)
+    targets = attached if data.groups is None else data.groups
+
+    def hold():
+        return reviews.hold(
+            data.doc_id, existing["service"], author, human, merged_body, targets, review_rules,
+            acting=data.author_as or (author if author != human else None),
+            attached=attached, changed=merged_body != existing["body"],
+        )  # fmt: skip
+
+    review_rules = reviews.rules()
+    hold()
     # Preserve the existing ad preference unless the update sets one.
     ad_mode = data.ad_preference.mode if data.ad_preference else existing.get("ad_mode", "none")
     ad_target = (data.ad_preference.target or "") if data.ad_preference else existing.get("ad_target", "")
@@ -523,6 +545,8 @@ def update_document(request: Request, data: UpdateDocument):
         ad_target=ad_target,
     )
 
+    # Again, so an approval of the old text that landed in between does not cover the new.
+    pending = hold()
     if data.groups is not None:
         ch.replace_doc_groups(data.doc_id, data.groups)
         result["groups"] = data.groups
@@ -530,6 +554,8 @@ def update_document(request: Request, data: UpdateDocument):
         result["groups"] = ch.get_doc_groups(data.doc_id)
     indexes.refresh(existing["service"], author, data.doc_id)
     _moderate_document(human, data.doc_id, existing["service"], merged_body, result["groups"])
+    if pending:
+        result["pending_groups"] = pending
 
     _record_app_action(human, client_id_of(data), "update", existing["service"], data.doc_id)
     return result
@@ -557,6 +583,11 @@ def document_attachment(request: Request, data: DocumentAttachment):
         )
         if not allowed:
             raise HTTPException(status_code=403, detail="no write access to the requested group")
+    pending = []
+    if data.attached is True and not attached:
+        pending = reviews.hold(
+            data.doc_id, service, author, human, existing.get("body") or {}, [data.group_id], acting=data.author_as
+        )
     if data.attached is not None:
         ch.set_doc_attachment(data.doc_id, data.group_id, data.attached)
         indexes.refresh(service, author, data.doc_id)
@@ -565,7 +596,12 @@ def document_attachment(request: Request, data: DocumentAttachment):
             _moderate_document(human, data.doc_id, service, existing.get("body") or {}, [data.group_id])
         _record_app_action(human, client_id_of(data), "attach" if attached else "detach", service, data.doc_id)
     log.info("[documents] attachment: mutation=%s attached=%s", data.attached is not None, attached)
-    return {"doc_id": data.doc_id, "group_id": data.group_id, "attached": attached}
+    return {
+        "doc_id": data.doc_id,
+        "group_id": data.group_id,
+        "attached": attached,
+        **({"pending_groups": pending} if pending else {}),
+    }
 
 
 @router.post("/delete")

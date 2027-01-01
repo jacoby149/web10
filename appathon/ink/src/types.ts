@@ -32,6 +32,8 @@ export interface Article {
   readMinutes: number
   status: 'draft' | 'published'
   publishedAt: string | null
+  reviewStatus?: 'pending' | 'approved' | 'rejected' | 'revoked'
+  reviewNote?: string
   createdAt: string
   updatedAt: string
   homeGroup: string

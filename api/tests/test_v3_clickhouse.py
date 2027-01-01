@@ -842,6 +842,7 @@ class TestGetPendingRequests:
 class TestHideDocFromGroup:
     def test_hide(self):
         with _patch_client() as mock_client:
+            mock_client.query.return_value.result_rows = []
             ch.hide_doc_from_group("g1", "doc-1", "moderator")
             mock_client.insert.assert_called_once()
             call_args = mock_client.insert.call_args[0]
@@ -851,6 +852,7 @@ class TestHideDocFromGroup:
 class TestUnhideDocFromGroup:
     def test_unhide(self):
         with _patch_client() as mock_client:
+            mock_client.query.return_value.result_rows = []
             ch.unhide_doc_from_group("g1", "doc-1")
             mock_client.command.assert_called_once()
 

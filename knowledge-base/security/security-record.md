@@ -15,6 +15,10 @@ live in the cartridge: [`ai-pack/ai-security-theory/the-security-record/`](../..
 > the final boss). The order is L1 → L2 → L3 → L4, each to 100% before the next,
 > backend-first. When all four are 100%, the surface has **passed the AI pentest**.
 
+## Approval before publishing (`reviews.py`, `endpoints/reviews.py`, `documents.py`, `groups.py`, `clickhouse.py`, 01.01.2027) — feature review, OPEN
+
+Built per D133 (`knowledge-base/web10-v3/groups/reviews.md`). Per-`(group_id, doc_id)` state reuses `group_hidden_docs`, keeping every existing feed, `w.query`, index, ranking, ad, and carrier-post read exclusion intact. Fail-closed holds precede attachment and updates; delegated assistant tokens are refused on `/v3/reviews/*`; non-admin `/v3/reviews/decide` returns uniform `401` on unauthorized groups and missing docs; `list_reviews` matches `author_key` when recorded; `before_opening` holds recent unreviewed docs when a private group opens under `review_scope="public"`. Verified with `api/tests/reviews_clickhouse.py` (real ClickHouse) and `api/tests/test_reviews.py`. **Independent review and rollout remain OPEN; no L1–L4 pass is claimed.**
+
 ## Member counts and node-wide search (`clickhouse.py`, `indexes.py`, `/v3/groups/members/count`, `/v3/groups/directory`, `/v3/users/directory`, 01.01.2027) — feature review, OPEN
 
 `openrouter/anthropic/claude-opus-5.6` built and self-reviewed this. Counts use the member list's rule: a hidden group is left out unless the reader is in it, and that check plus the reader's own role always come from `group_members` and `group_contracts`, never from the kept counts. People candidates still go through `readable_groups_batched`, and a search match is checked again against the profile that reader may see. Word-index rows apply the same group, block, pause, hide and ban rules as the other index tables. `api/tests/indexes_clickhouse.py` compares all of it with full reads on a real ClickHouse for five kinds of reader. **Independent review is open:** a second agent was started and stopped before reporting.

@@ -391,6 +391,12 @@ def _tuples(rows) -> str:
     return ", ".join("(" + ", ".join(q(v) for v in row) + ")" for row in rows)
 
 
+def _held_sql(chunk: str) -> str:
+    return ch.held_sql(
+        f"(group_id, doc_id) IN (SELECT group_id, doc_id FROM index_entries WHERE ({_KEYS}) IN ({chunk}))"
+    )
+
+
 def _recount(keys: list[tuple]) -> None:
     """Recount whole keys. The clock is read after the rows were saved."""
     for at in range(0, len(keys), 200):
@@ -400,6 +406,8 @@ def _recount(keys: list[tuple]) -> None:
             "INSERT INTO index_totals (service, idx, group_id, k1, k2, n, total, version) "
             f"SELECT {_KEYS}, countIf(live = 1), sumIf(num, live = 1), {version} FROM ("
             f"SELECT {_KEYS}, num, 1 AS live FROM index_entries FINAL WHERE ({_KEYS}) IN ({chunk}) "
+            # Totals are shared by every reader, so they leave out what review keeps out.
+            f"AND (group_id, doc_id) NOT IN ({_held_sql(chunk)}) "
             f"UNION ALL SELECT x.1, x.2, x.3, x.4, x.5, toFloat64(0), 0 FROM (SELECT arrayJoin([{chunk}]) AS x)"
             f") GROUP BY {_KEYS}"
         )
@@ -489,7 +497,8 @@ def _changed_since(start: int, service: str | None = None) -> dict[str, list[tup
     found: dict[str, list[tuple[str, str]]] = {}
     for name, author, doc in _rows(
         "SELECT DISTINCT collection_name, author_key, doc_id FROM documents WHERE (updated_at >= "
-        f"{since} OR doc_id IN (SELECT doc_id FROM doc_groups WHERE updated_at >= {since})){only}"
+        f"{since} OR doc_id IN (SELECT doc_id FROM doc_groups WHERE updated_at >= {since}) "
+        f"OR doc_id IN (SELECT doc_id FROM group_hidden_docs WHERE updated_at >= {since})){only}"
     ):
         found.setdefault(name, []).append((author, doc))
     return found
@@ -541,7 +550,8 @@ def build(indexes: list[Index], service: str | None = None, heartbeat=lambda: No
         ch.client.command(
             "INSERT INTO index_totals (service, idx, group_id, k1, k2, n, total, version) "
             f"SELECT {_KEYS}, count(), sum(num), {version} FROM index_entries FINAL "
-            f"WHERE idx IN ({', '.join(q(i) for i in counted)}) AND cityHash64(k1) % {buckets} = {bucket}"
+            f"WHERE idx IN ({', '.join(q(i) for i in counted)}) AND cityHash64(k1) % {buckets} = {bucket} "
+            f"AND (group_id, doc_id) NOT IN ({ch.held_sql('1 = 1')})"
             + (f" AND service = {q(service)}" if service else "")
             + f" GROUP BY {_KEYS} SETTINGS max_threads = {BUILD_THREADS}"
         )

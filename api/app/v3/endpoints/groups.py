@@ -34,7 +34,7 @@ from app.v3.models import (
 )
 from app.v3.models.common import TokenOnly
 from app.v3.services import clickhouse as ch
-from app.v3.services import identities
+from app.v3.services import identities, reviews
 
 router = APIRouter(tags=["group-contracts"])
 
@@ -54,6 +54,12 @@ def _require_group_permission(group_id: str, user: str, permission: str, provide
         return
     if not ch.has_mgmt_permission(group_id, user, permission):
         raise exceptions.CRUD
+
+
+def _add_member(group_id: str, member_key: str, role: str) -> None:
+    """Every route that lets someone name the member. ``anyone`` opens the group."""
+    reviews.before_opening(group_id, added=(member_key, role))
+    ch.add_group_member(group_id, member_key, role)
 
 
 def _require_moderation(group_id: str, user: str, token: str, service: str):
@@ -191,11 +197,11 @@ def create_group(data: CreateGroup):
 
     for m in data.members:
         if not ch.get_group_member(group_id, m["member_key"]):
-            ch.add_group_member(group_id, m["member_key"], m.get("role", "member"))
+            _add_member(group_id, m["member_key"], m.get("role", "member"))
 
     for m in data.members:
         if not ch.get_group_member(group_id, m["member_key"]):
-            ch.add_group_member(group_id, m["member_key"], m.get("role", "member"))
+            _add_member(group_id, m["member_key"], m.get("role", "member"))
 
     # The creator is the owner by definition. This guards against clients that
     # pass the creator's member row in a key form the node's permission checks
@@ -283,6 +289,8 @@ def update_group(data: UpdateGroup):
         if data.membership_visibility is not None
         else existing.get("membership_visibility", "hidden")
     )
+    if data.roles or data.join_policy:
+        reviews.before_opening(data.group_id, roles=data.roles, join_policy=data.join_policy)
     result = ch.update_group(
         data.group_id,
         roles=data.roles or existing["roles"],
@@ -345,7 +353,7 @@ def add_group_member(data: AddGroupMember):
         "assignRoles",
         provider=(decode_token(data.token, private_key=False).provider or settings.PROVIDER),
     )
-    ch.add_group_member(data.group_id, data.member_key, data.role)
+    _add_member(data.group_id, data.member_key, data.role)
     return {"group_id": data.group_id, "member_key": data.member_key, "role": data.role}
 
 
@@ -481,7 +489,7 @@ def approve_join_request(data: JoinRequestOp):
     invite = next((r for r in pending if r["requester_key"] == data.requester_key), None)
     role = invite.get("role", "member") if invite and invite.get("role") else "member"
     ch.resolve_join_request(data.group_id, data.requester_key, "approved")
-    ch.add_group_member(data.group_id, data.requester_key, role)
+    _add_member(data.group_id, data.requester_key, role)
     return {"group_id": data.group_id, "requester_key": data.requester_key, "status": "approved", "role": role}
 
 
@@ -736,7 +744,8 @@ def unhide_doc(data: UnhideDoc):
     if not doc:
         raise exceptions.ENTRY_NOT_FOUND
     _require_moderation(data.group_id, user, data.token, doc["service"])
-    ch.unhide_doc_from_group(data.group_id, data.doc_id)
+    if ch.unhide_doc_from_group(data.group_id, data.doc_id) is False:
+        raise HTTPException(status_code=409, detail="this document is in review; approve it instead")
     return {"group_id": data.group_id, "doc_id": data.doc_id, "status": "restored"}
 
 

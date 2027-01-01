@@ -10,6 +10,7 @@ const LOG = (...args: unknown[]) => console.log('[social:groups:manage:roles]', 
 const KNOWN_PERMISSIONS = [
   { key: 'readAll', label: 'Read all' },
   { key: 'create', label: 'Create' },
+  { key: 'submit', label: 'Submit (needs approval)' },
   { key: 'updateOwn', label: 'Update own' },
   { key: 'deleteOwn', label: 'Delete own' },
   { key: 'hideAll', label: 'Hide all (mod)' },
@@ -221,8 +222,57 @@ export default function ManageRolesSection({
     }
   };
 
+  const setApproval = (service: string, required: boolean) => {
+    setRoleList((prev) => prev.map((r) => {
+      if (r.name !== 'member') return r;
+      const perms = { ...((r.permissions as Record<string, string[]>) || {}) };
+      const current = new Set(perms[service] || []);
+      if (required) {
+        current.delete('create');
+        current.add('submit');
+      } else {
+        current.delete('submit');
+        current.add('create');
+      }
+      perms[service] = [...current];
+      return { ...r, permissions: perms };
+    }));
+  };
+  const memberPerms = ((roleList.find((r) => r.name === 'member')?.permissions) as Record<string, string[]> | undefined) || {};
+  const needsApproval = (service: string) => Boolean(memberPerms[service]?.includes('submit') && !memberPerms[service]?.includes('create'));
+
   return (
     <div className="space-y-5">
+      {roleList.some((r) => r.name === 'member') && (
+        <div className="rounded-lg border border-border bg-surface p-3 space-y-2" data-testid="manage-roles-approval">
+          <p className="text-xs font-medium text-foreground">Approval before publishing</p>
+          <p className="text-xs text-muted-foreground">
+            Switches the member role between create (publishes immediately) and submit (waits in the Reviews tab). Remember to save roles.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {(['posts', 'comments'] as const).map((svc) => {
+              const on = needsApproval(svc);
+              return (
+                <Button
+                  key={svc}
+                  type="button"
+                  variant={on ? 'brand' : 'outline'}
+                  size="sm"
+                  onClick={() => setApproval(svc, !on)}
+                  data-testid={`manage-roles-approval-${svc}`}
+                >
+                  {svc === 'posts' ? 'Posts' : 'Comments'}: {on ? 'needs approval' : 'posts directly'}
+                </Button>
+              );
+            })}
+          </div>
+          {roleList.some((r) => r.name !== 'member' && r.name !== 'owner' && r.name !== 'moderator' && (['posts', 'comments'].some((svc) => needsApproval(svc) && Boolean(((r.permissions as Record<string, string[]>) || {})[svc]?.includes('create'))))) && (
+            <p className="text-xs text-danger">
+              Another role also grants create on posts or comments — permissions add up, so remove create from public/other roles if you want approval enforced.
+            </p>
+          )}
+        </div>
+      )}
       <div className="space-y-3">
         {roleList.map((role, idx) => (
           <RoleEditor
