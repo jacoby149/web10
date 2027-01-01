@@ -24,7 +24,7 @@
   frame=single,framesep=4pt,rulecolor=\color{gray!50},backgroundcolor=\color{gray!6}}
 \pgfplotsset{every axis/.append style={font=\footnotesize,axis lines=left,
   ymajorgrids,grid style={gray!20},tick align=outside,legend style={draw=none,fill=none}}}
-\title{Your Data, Your Rules: Composing Applications and Communities over User-Controlled Data}
+\title{Your Data, Your Rules: \texorpdfstring{\\}{}Extending the Decentralized Web with web10}
 \author{Jacob Hoffman}
 \affiliation{\institution{Independent}\country{}}
 \tikzset{>=Stealth,
@@ -244,39 +244,8 @@ the name and picture they chose in a social application, leaving out anyone who
 has not shared theirs. The data comes from two applications and many people, and
 each person has their own rules. Every architecture must do this join somewhere.
 
-\begin{figure*}[t]
-\centering
-\begin{tikzpicture}[node distance=5mm]
-% Solid
-\node[font=\small\bfseries] (t1) {Solid: the application joins};
-\node[own,below=2mm of t1,text width=50mm] (sa) {\textbf{The game}\\fetch, check, join, sort, page};
-\node[card,below left=13mm and -14mm of sa,text width=10mm] (p1) {pod\\Ana};
-\node[card,right=2.5mm of p1,text width=10mm] (p2) {pod\\Ben};
-\node[card,right=2.5mm of p2,text width=10mm] (p3) {pod\\Chloe};
-\node[card,right=2.5mm of p3,text width=10mm] (p4) {pod\\\ldots};
-\foreach \p in {p1,p2,p3,p4}{\draw[<->,gray!80] (sa) -- (\p);}
-\node[own,below=5mm of $(p2.south)!0.5!(p3.south)$,text width=50mm] (si) {or an added index that copies pods\\and must honor every pod's rules};
-% AT
-\node[font=\small\bfseries,right=23mm of t1] (t2) {AT Protocol: a new backend joins};
-\node[own,below=2mm of t2,text width=50mm] (aa) {\textbf{The game}};
-\node[own,below=4.5mm of aa,text width=50mm] (a3) {serve queries over the copy};
-\node[own,below=2.5mm of a3,text width=50mm] (a2) {store it: engine, schema, indexes};
-\node[own,below=2.5mm of a2,text width=50mm] (a1) {copy records: create, update, delete};
-\node[card,below=4.5mm of a1,text width=50mm] (ar) {people's repositories};
-\draw[->] (ar)--(a1);\draw[->] (a1)--(a2);\draw[->] (a2)--(a3);\draw[->] (a3)--(aa);
-% web10
-\node[font=\small\bfseries,right=17mm of t2] (t3) {\sys{}: the node joins};
-\node[own,below=2mm of t3,text width=50mm] (wa) {\textbf{The game}: one SQL query};
-\node[guard,below=8.5mm of wa,text width=50mm] (w1) {the boundary: only rows this reader may see};
-\node[given,below=4mm of w1,text width=50mm] (w2) {scores, profiles, posts, files:\\one store, with declared indexes};
-\draw[->] ([xshift=-8mm]wa.south) -- node[left,font=\scriptsize]{SQL, token} ([xshift=-8mm]w1.north);
-\draw[<-] ([xshift=8mm]wa.south) -- node[right,font=\scriptsize]{rows} ([xshift=8mm]w1.north);
-\draw[<->] (w1)--(w2);
-\end{tikzpicture}
-\caption{The same leaderboard on three architectures. Orange is what the
-application's developer builds and runs; green and violet are supplied by the node.}
-\label{fig:compare}
-\end{figure*}
+\input{figs/vs-solid}
+\input{figs/vs-at}
 
 \begin{table*}[t]
 \caption{What the interfaces provide for a new application. ``Yes'' means that it
@@ -299,7 +268,7 @@ What people give up & fast views across people & custom views without a service 
 \end{tabular}
 \end{table*}
 
-Figure~\ref{fig:compare} draws three answers. \textbf{In Solid}, data stays in
+Figures~\ref{fig:solid} and~\ref{fig:compare} draw the answers. \textbf{In Solid}, data stays in
 pods. The application visits each player's pod, which makes latency follow the
 number of people, or it relies on an index outside the pods. That index can be
 built, and it then has to learn and enforce what every pod would have said.
@@ -311,7 +280,8 @@ application does this with a synchronization tool, SQLite and a web
 server~\cite{at-statusphere}. \textbf{In \sys{}}, both services are already in one
 store, under the rules their owners set, and the developer writes the query.
 Mastodon's interface supplies profiles and posts but no place for scores, so the
-game runs a server for them.
+game runs a server for them. A shop that wants sellers to appear under the same names
+meets the same choice again, as does every application after it.
 
 Table~\ref{tab:compare} sets out the trade. \sys{} is not free: people on a node
 share its capacity and trust its operator, where a pod can have an operator of its
@@ -644,8 +614,8 @@ posts and nothing else. Its share is set by the reader, who can see where each p
 came from and turn the fader down.
 
 \textbf{Failure.} Each source keeps its own position. If a node is unreachable or
-refuses the reader, its seats go to the others, the page says so, and its position
-does not move, so nothing is skipped when it returns. A refused token is never
+refuses the reader, that page is short by its seats and says so. Later pages give those
+seats to the others. Its position does not move, so nothing is skipped when it returns. A refused token is never
 retried anonymously. Adding a server to the list does not send it anything; the
 reader approves each address before their token goes there.
 
@@ -667,11 +637,14 @@ decide what to do with it.
 
 Certification reads the issuing node, and never its database. The mixer of
 \S\ref{sec:mixer} rests on this: every node that supplies part of a page has
-checked the reader against its own rules.
+checked the reader against its own rules (Figure~\ref{fig:cross}).
+
+\input{figs/cross-node}
+\input{figs/domain}
 
 \textbf{An address that outlives an account.} A follow that names an account dies
 with it. In our prototype a creator publishes a DNS record that names their
-current node and username, the node checks that the record points back at the
+current node and username (Figure~\ref{fig:domain}), the node checks that the record points back at the
 account, and the reader's follow stores only the domain. Changing operators means
 changing the record. The old operator can neither prevent the move nor see it
 coming. Only public discovery moves in this way. Private grants belong to the node
@@ -1107,9 +1080,12 @@ The applications did shape the node. Attaching a document to a group, hiding a
 document of any service, and letting a program sign in for a person were all added
 because one of them needed it, and each was added for any service.
 
+\input{figs/interop}
+
 \textbf{Revocation.} In an isolated browser test, a game displayed the profile a
 person had saved in the social application. Revoking the approval made its next
-query fail with an access error, and the page cleared
+query fail with an access error, and the page cleared. Figure~\ref{fig:interop} shows the
+same profile in that game and in a marketplace
 (\evidence{research/interoperability-demo}{receipt}).
 
 \textbf{Across nodes.} A principal from one node was granted access to a group
@@ -1128,13 +1104,44 @@ prototype; follows in the social application are still tied to a node.
 \subsection{Does the mixer keep its promises?}
 \label{sec:ev-mixer}
 
-Not yet measured end to end. We have built a two-node harness that runs the
-application's own mixer code against two isolated nodes with independent signing
-keys (\texttt{research/mixer-demo/}), testing share allocation across
-weights, removal of a foreign member, node outage and recovery, and resuming from
-a saved cursor. A passing run is pending: the first attempt passed the mix and
-order checks but failed the check that resuming from a saved cursor matches an
-uninterrupted read, which remains to be diagnosed.
+\begin{table}[t]
+\caption{A quiet node's posts in a page of 20, beside a node whose posts all have more
+likes. Ranked by score alone, it gets none of the first 100.}
+\label{tab:mixer}
+\small
+\begin{tabular}{rccccc r}
+\toprule
+& \multicolumn{5}{c}{Posts on page} & \\
+Share set & 1 & 2 & 3 & 4 & 5 & Of 100 \\
+\midrule
+1\% & 0 & 0 & 1 & 0 & 0 & 1 \\
+10\% & 2 & 2 & 2 & 2 & 2 & 10 \\
+25\% & 5 & 5 & 5 & 5 & 5 & 25 \\
+50\% & 10 & 10 & 10 & 10 & 10 & 50 \\
+90\% & 18 & 18 & 18 & 18 & 18 & 90 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We ran the social application's own mixer against two isolated nodes with separate
+databases and signing keys
+(\href{https://github.com/jacoby149/web10/tree/294811bdfe7307d4c62f1a7235bc6565acb18379/research/mixer-demo}{receipt}).
+The reader has an account on one and follows people on both. Every post on the first
+node has four likes, and every post on the second has one. Table~\ref{tab:mixer} shows
+that the quiet node gets what the reader gave it, on each page and in total. Each
+node's own order was kept, and nothing appeared twice.
+
+\textbf{Reopening.} We saved the reader's position after each page and reopened the
+feed from it, 20 times across the five settings. Every reopened feed matched the one
+that was never closed. An earlier run had failed this check, and its log does not say
+why. The test did not then tell a node that failed to answer from a feed that changed.
+It does now, and the failure has not returned.
+
+\textbf{Failure and removal.} With the second node stopped, the page on which it failed
+was five posts short, and the next two were filled by the first. When it came back, the
+saved position gave it its full share again. When one of its authors removed the reader,
+that author's posts were gone from the next feed, though the reader's token was still
+valid. The run checks correctness on one laptop and not speed.
 
 \subsection{Where should access be checked?}
 \label{sec:ev-where}

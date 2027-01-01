@@ -1,0 +1,21 @@
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=1mm,y=1mm,every node/.append style={font=\footnotesize}]
+\node[card,text width=34mm] (r) at (62,45) {\textbf{Ana}, signed in at Home};
+\draw[gray!55,rounded corners=3pt] (0,0) rectangle (32,32);
+\draw[new,rounded corners=3pt,line width=.8pt] (42,0) rectangle (84,32);
+\node[font=\footnotesize\bfseries] at (16,28.5) {Home node};
+\node[font=\footnotesize\bfseries,text=new] at (63,28.5) {Town node};
+\node[card,text width=23mm] (c) at (16,19.5) {signed her token};
+\node[card,text width=23mm,densely dashed] at (16,6.5) {its own data,\\never touched};
+\node[guard,text width=33mm] (v) at (63,19.5) {\textbf{Who is this?} ask Home};
+\node[guard,text width=33mm] (k) at (63,6.5) {\textbf{What may she read?}\\Town's own rows decide};
+\draw[->] (54,42.3) -- node[left,font=\scriptsize]{1. query, token} (54,32);
+\draw[<-] (72,42.3) -- node[right,font=\scriptsize]{4. rows} (72,32);
+\draw[<->] (v.west) -- node[above,font=\scriptsize]{2} (c.east);
+\draw[->] (v) -- node[right,font=\scriptsize]{3. on every read} (k);
+\end{tikzpicture}
+\caption{Reading from another community. Home vouches for who Ana is, once per token.
+Town alone decides what she may read, and can change its mind at the next read.}
+\label{fig:cross}
+\end{figure}

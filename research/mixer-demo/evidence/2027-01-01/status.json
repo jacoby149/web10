@@ -1,0 +1,1 @@
+{"result": "passed", "cleanup": true, "cleanup_details": {"compose_down": true, "containers": true, "networks": true, "volumes": true, "image_tag": true}, "private_material_removed": true}

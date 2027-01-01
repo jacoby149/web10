@@ -21,6 +21,7 @@ DOMAIN_MODE = domain_setting == "1"
 MIXER_MODE = os.environ.get("WEB10_MIXER_DEMO") == "1"
 MIXER_ROOT = ROOT / "research/mixer-demo"
 BUN = "ghcr.io/jacoby149/base-bun:1-alpine"
+LAB = os.environ.get("WEB10_LAB_NET", "11.252.77")
 DOMAIN_ROOT = ROOT / "research/domain-portability-demo"
 domain_hooks = None
 if DOMAIN_MODE:
@@ -93,6 +94,9 @@ for source in [
     *sorted((ROOT / "clickhouse-init").glob("*.template")),
 ]:
     shutil.copyfile(source, OUT / source.name)
+if MIXER_MODE:
+    for source in [*MIXER_ROOT.glob("*.py"), *MIXER_ROOT.glob("*.ts"), ROOT / "marketing/shared/discover/src/mixedFeed.ts"]:
+        shutil.copyfile(source, OUT / ("mixer-" + source.name))
 if DOMAIN_MODE:
     for source in DOMAIN_ROOT.iterdir():
         if source.is_file() and source.suffix in (".py", ".mjs", ".html", ".css"):
@@ -216,7 +220,7 @@ with (
             "networks": {
                 "lab": {
                     "aliases": [host],
-                    "ipv4_address": f"11.252.77.{10 if node == 'a' else 11}",
+                    "ipv4_address": f"{LAB}.{10 if node == 'a' else 11}",
                 }
             },
         }
@@ -231,7 +235,7 @@ with (
         "networks": {
             "lab": {
                 "internal": True,
-                "ipam": {"config": [{"subnet": "11.252.77.0/24"}]},
+                "ipam": {"config": [{"subnet": f"{LAB}.0/24"}]},
             }
         },
     }
